@@ -298,4 +298,87 @@ final class SmallFleetCollectTests: XCTestCase {
         XCTAssertEqual(merged.protectAlertCounts, ["high": 1])
         XCTAssertEqual(merged.fileVaultPct, 75, "the new run's own figures win")
     }
+
+    // MARK: - Defect candidate: a cold workspace stopped at its first source
+
+    /// FAILS on the branch: on a workspace with no snapshots yet, a scheduled run stopped for a
+    /// manual refresh before its first source logs `[partial] summary not written`, so Run
+    /// History reads Partial, although "a stop is never Partial". Stops are new on this branch.
+    func testAStopAtTheFirstSourceOnAColdWorkspaceIsNotPartial() async throws {
+        let stub = try refreshStub("coldstop")
+        let lines = Lines()
+        let watcher = CollectHonestyWatcher()
+        _ = try? await ReportEngine.$runStop.withValue({ .manualRefresh }) {
+            try await ReportEngine.collect(
+                workspace: WorkspaceID(validating: "coldstop"),
+                profile: "coldstop", workspacePaths: WorkspacePaths.self, tiers: [.refresh],
+                force: true, authConfirmationProbe: { _, _ in true },
+                locateJamfCLI: { stub }, refreshSOFA: { _ in (.empty, []) },
+                onLine: { lines.add($0); watcher.observe($0.text) })
+        }
+        XCTAssertTrue(lines.all.contains { $0.hasPrefix(ReportEngine.stoppedEarlyMarker) })
+        XCTAssertFalse(watcher.incomplete, "a run that was only stopped is not Partial: \(lines.all)")
+    }
+
+    // MARK: - 3b. Add-on products, unforced, same day
+
+    /// The second unforced Protect collect of a local day, inside 12 hours, runs no Protect
+    /// command and logs nothing Partial; the first collects every Protect source.
+    func testAnUnforcedProtectCollectRunsOnceADay() async throws {
+        let profile = "protect-small"
+        let ws = workspacesRoot.appendingPathComponent(profile, isDirectory: true)
+        let data = ws.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        let calls = ws.appendingPathComponent("calls")
+        let stub = ws.appendingPathComponent("stub-cli")
+        try "#!/bin/sh\necho x >> '\(calls.path)'\nprintf '[]'\n"
+            .write(to: stub, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        func run() async throws -> [String] {
+            let lines = Lines()
+            _ = try await ReportEngine.$addOnCollectForced.withValue(false) {
+                try await ReportEngine.protectCollect(
+                    profile: profile, dataDir: data, locateJamfCLI: { stub }, onLine: lines.add)
+            }
+            return lines.all
+        }
+        func callCount() -> Int {
+            ((try? String(contentsOf: calls, encoding: .utf8)) ?? "")
+                .split(separator: "\n").count
+        }
+        let matrix = ReportEngine.protectCommandMatrix(profile: profile)
+        let first = try await run()
+        XCTAssertEqual(callCount(), matrix.count, "\(first)")
+        let second = try await run()
+        XCTAssertEqual(callCount(), matrix.count, "no Protect call the second time: \(second)")
+        XCTAssertFalse(second.contains { $0.hasPrefix("[partial]") }, "\(second)")
+    }
+
+    // MARK: - 2b. A timed-out source on a small fleet
+
+    func testASourceThatTimedOutTwiceIsHeldOnAnUnforcedRunOnly() throws {
+        let dir = root.appendingPathComponent("hold-state", isDirectory: true)
+        let store = StateFileStore(directory: dir)
+        let now = Date()
+        for back in [7_200.0, 3_600] {
+            store.record(.failed(exitCode: CLIBridge.exitCodeTimedOut),
+                         report: "patch-status", at: now.addingTimeInterval(-back))
+        }
+        let matrix = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
+        func plan(force: Bool) -> [ReportEngine.PlannedKind] {
+            ReportEngine.planCollect(
+                commands: matrix,
+                inputs: ReportEngine.CollectPlanInputs(
+                    tiers: [.refresh], force: force, skipExpensive: false, nonPlatformAuth: nil,
+                    tenantLevel: false, collectSkip: [], dashboardSupported: true,
+                    installedVersion: "1.29.0", now: now),
+                timeoutHold: { store.timeoutHoldUntil(report: $0) },
+                lastRun: { store.lastRun(report: $0) })
+        }
+        let held = plan(force: false)
+        XCTAssertNotNil(held.first { $0.kind == "patch-status" }?.skip)
+        XCTAssertNil(held.first { $0.kind == "overview" }?.skip, "other sources still run")
+        XCTAssertNil(plan(force: true).first { $0.kind == "patch-status" }?.skip,
+                     "Collect now still tries it")
+    }
 }
