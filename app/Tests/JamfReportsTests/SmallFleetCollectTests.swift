@@ -14,7 +14,8 @@ final class SmallFleetCollectTests: XCTestCase {
         root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-Small-\(UUID().uuidString)", isDirectory: true)
         workspacesRoot = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
-        try FileManager.default.createDirectory(at: workspacesRoot, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: workspacesRoot, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", workspacesRoot.path, 1)
         addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
     }
@@ -120,8 +121,8 @@ final class SmallFleetCollectTests: XCTestCase {
                                "\(tag): \(lines)")
                 XCTAssertTrue(lines.contains("[ok] mdm-command-health: \(count) device(s)"),
                               "\(tag): \(lines)")
-                XCTAssertTrue(lines.contains("[ok] ddm-device-status: \((count + 1) / 2) device(s)"),
-                              "\(tag): \(lines)")
+                let ddm = "[ok] ddm-device-status: \((count + 1) / 2) device(s)"
+                XCTAssertTrue(lines.contains(ddm), "\(tag): \(lines)")
                 XCTAssertFalse(lines.contains {
                     $0.hasPrefix("[partial] mdm-command-health")
                         || $0.hasPrefix("[partial] ddm-device-status")
@@ -258,7 +259,9 @@ final class SmallFleetCollectTests: XCTestCase {
         XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: summaries.path).isEmpty)
         let lines = Lines()
         let watcher = CollectHonestyWatcher()
-        _ = try? await ReportEngine.$runStop.withValue({ .manualRefresh }) {
+        _ = try? await ReportEngine.$runStop.withValue({
+            .manualRefresh(sameWorkspaceFull: true)
+        }) {
             try await ReportEngine.collect(
                 workspace: WorkspaceID(validating: "firststop"),
                 profile: "firststop", workspacePaths: WorkspacePaths.self, tiers: [.refresh],
@@ -269,7 +272,8 @@ final class SmallFleetCollectTests: XCTestCase {
         XCTAssertEqual(lines.all.filter { $0.hasPrefix(ReportEngine.stoppedEarlyMarker) }.count, 1,
                        "\(lines.all)")
         XCTAssertFalse(lines.all.contains { $0.hasPrefix("[info] collecting ") }, "\(lines.all)")
-        XCTAssertFalse(watcher.incomplete, "a run that was only stopped is not Partial: \(lines.all)")
+        XCTAssertFalse(
+            watcher.incomplete, "a run that was only stopped is not Partial: \(lines.all)")
         XCTAssertTrue(watcher.retryCouldHelp(profile: "firststop"))
         let state = StateFileStore(directory: try WorkspacePaths.stateDir(for: "firststop"))
         for kind in ReportEngine.collectCommandMatrix(profile: "firststop", staleDays: 30)
@@ -299,16 +303,17 @@ final class SmallFleetCollectTests: XCTestCase {
         XCTAssertEqual(merged.fileVaultPct, 75, "the new run's own figures win")
     }
 
-    // MARK: - Defect candidate: a cold workspace stopped at its first source
+    // MARK: - A cold workspace stopped at its first source
 
-    /// FAILS on the branch: on a workspace with no snapshots yet, a scheduled run stopped for a
-    /// manual refresh before its first source logs `[partial] summary not written`, so Run
-    /// History reads Partial, although "a stop is never Partial". Stops are new on this branch.
+    /// On a workspace with no snapshots yet, a scheduled run stopped for a manual refresh before
+    /// its first source is not Partial: a stop is never Partial, even with no summary to write.
     func testAStopAtTheFirstSourceOnAColdWorkspaceIsNotPartial() async throws {
         let stub = try refreshStub("coldstop")
         let lines = Lines()
         let watcher = CollectHonestyWatcher()
-        _ = try? await ReportEngine.$runStop.withValue({ .manualRefresh }) {
+        _ = try? await ReportEngine.$runStop.withValue({
+            .manualRefresh(sameWorkspaceFull: true)
+        }) {
             try await ReportEngine.collect(
                 workspace: WorkspaceID(validating: "coldstop"),
                 profile: "coldstop", workspacePaths: WorkspacePaths.self, tiers: [.refresh],
@@ -317,7 +322,8 @@ final class SmallFleetCollectTests: XCTestCase {
                 onLine: { lines.add($0); watcher.observe($0.text) })
         }
         XCTAssertTrue(lines.all.contains { $0.hasPrefix(ReportEngine.stoppedEarlyMarker) })
-        XCTAssertFalse(watcher.incomplete, "a run that was only stopped is not Partial: \(lines.all)")
+        XCTAssertFalse(
+            watcher.incomplete, "a run that was only stopped is not Partial: \(lines.all)")
     }
 
     // MARK: - 3b. Add-on products, unforced, same day
@@ -331,7 +337,14 @@ final class SmallFleetCollectTests: XCTestCase {
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         let calls = ws.appendingPathComponent("calls")
         let stub = ws.appendingPathComponent("stub-cli")
-        try "#!/bin/sh\necho x >> '\(calls.path)'\nprintf '[]'\n"
+        // The version probe answers a version every gated Protect source accepts and is not
+        // counted as a collect call.
+        try """
+        #!/bin/sh
+        [ "$1" = "--version" ] && { echo "jamf-cli version 1.38.0"; exit 0; }
+        echo x >> '\(calls.path)'
+        printf '[]'
+        """
             .write(to: stub, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         func run() async throws -> [String] {
@@ -370,7 +383,7 @@ final class SmallFleetCollectTests: XCTestCase {
                 commands: matrix,
                 inputs: ReportEngine.CollectPlanInputs(
                     tiers: [.refresh], force: force, skipExpensive: false, nonPlatformAuth: nil,
-                    tenantLevel: false, collectSkip: [], dashboardSupported: true,
+                    tenantLevel: false, collectSkip: [],
                     installedVersion: "1.29.0", now: now),
                 timeoutHold: { store.timeoutHoldUntil(report: $0) },
                 lastRun: { store.lastRun(report: $0) })
