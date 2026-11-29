@@ -102,6 +102,7 @@ Sign it first if your organization requires signed profiles.
 | `jamf-reports-skip-expensive-collections.plist` | `skipExpensiveCollections` to `true` |
 | `jamf-reports-workspace-location.plist` | `workspacesRootPath` to a placeholder path; change it before upload |
 | `jamf-reports-example.mobileconfig` | Every key above, with a comment on each |
+| `jamf-reports-background-item.mobileconfig` | Not a preference: a Managed Login Items rule (Team ID `HH6NWGU4G8`) that approves the app's background item. Upload it as its own computer-level profile, or add the same rule in Jamf Pro's Managed Login Items payload; see [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro). |
 
 ### Testing with `defaults`
 
@@ -123,7 +124,7 @@ it. Use a profile when the value must hold.
 ### Checking what applies
 
 ```sh
-# What the app reads, managed values included
+# The user's own values; a profile's values do not show here
 defaults read com.tonyyo.jamfreports
 
 # Values from a profile scoped to the computer, then to one user

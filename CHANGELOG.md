@@ -28,6 +28,8 @@ versions in this repository map to git tags.
 - The HTML report has a Protect agents section with the same three counts, and Needs attention names each one that is above zero.
 - The daily summary records the three Protect agent counts, so Trends draws them over time and the Overview can show them as score cards. Alert rules can use `protect_signatures_behind_count`, `protect_agent_behind_count` and `protect_disconnected_count`; a count the app could not judge that day is left out, so it never fires as 0.
 - The Jamf Protect screen's Plans card ends with two counts: plans with no USB control set and plans with no prevent list. They are counts only, with no colour, because whether a plan needs either is the organization's call. The prevent list count needs jamf-cli 1.37 or later and says so on older versions.
+- A [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) guide: a read-only API role and client, the packages and install policy, the app's settings profile, pre-approving the background item, first launch, checking the install, updating and removal, with Jamf Pro screenshots.
+- `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
 
 ### Changed
 
@@ -62,6 +64,7 @@ versions in this repository map to git tags.
 - Leaving the Setup tab in the middle of a setup that has already saved a jamf-cli profile or workspace folder keeps it: coming back resumes it, and Start over (now offered in the app as well as on first launch) removes what it saved.
 - When `jamf_cli.data_dir` names a folder the app refuses, Computers, Device Lookup, Data Sources and the Trends history backfills now read nothing and say why, instead of quietly reading the workspace's default `jamf-cli-data` folder.
 - A patch failure scan whose output has no device-failures section is no longer saved as "no failures". It is recorded as a failed attempt with its cause, so it cannot read as every failure clearing at once.
+- The managed preferences notes said `defaults read com.tonyyo.jamfreports` shows a profile's values. It shows only the user's own; the profile's are in `/Library/Managed Preferences`.
 - Short labels in the translated app now carry a note for translators saying whether each is a button, a label or a status. Some translations that read the wrong sense were corrected, such as Japanese "Previous" on the Overview drill-down, which read as "go back". The Environment card's button now reads "Change…" and the Policies table's column reads "Finding", so neither shares its text with a label that means something else.
 - School Devices no longer runs wider than the window in Spanish, German, Portuguese and Italian: when the five filter buttons do not fit beside the search field, the filter becomes a menu.
 - A Jamf School device scan that was due could be skipped by an unforced run that included the scan tier, because `school-devices` had already landed that day; such a run now collects the devices list whenever the scan is due.
