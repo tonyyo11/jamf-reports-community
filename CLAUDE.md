@@ -77,8 +77,9 @@ context, independent verification, or reading far more than the loop needs) and 
 main loop; the controller reads small, plain fix diffs instead of dispatching a re-review. The
 recurring controller steps are project skills in `.claude/skills/`: `review-package`,
 `class-sweep`, `changelog-union`, `bundle-wave`, `stack-adopt` (person-started), `tip-test`,
-`loop-eval`, which scores a wave against the committed baseline, and `wave-review`, which runs a
-wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`).
+`loop-eval`, which scores a wave against the committed baseline, `wave-review`, which runs a
+wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`), and `verify`,
+which runs the included CLI on the committed fixtures before a change is called done.
 
 **No scaffolding without wiring.** Do not add a new
 Service/View/Model/Engine file unless a caller for it lands in the same
