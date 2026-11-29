@@ -32,7 +32,7 @@ Overview, Devices and Trends screens and a workbook of its own; see
 
 ## Reports
 
-![Fleet Overview](images/overview.png)
+![Overview](images/overview.png)
 
 - **Overview** — the fleet home screen: headline KPIs and score cards (including SIP,
   Firewall and Gatekeeper, chosen with Customize), an OS-distribution donut, top
