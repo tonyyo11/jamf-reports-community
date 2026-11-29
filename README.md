@@ -153,6 +153,8 @@ decisions and the threat model in [`docs/architecture/`](docs/architecture).
   [Diagnostics & Troubleshooting](https://github.com/tonyyo11/jamf-reports-community/wiki/09-Diagnostics-and-Troubleshooting)
   for what it holds.
 - Security problems: report them privately, as [`SECURITY.md`](SECURITY.md) describes.
+- Accessibility barriers: what the app and reports support, and how to report one, is in
+  [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 
 ## License and trademarks
 
