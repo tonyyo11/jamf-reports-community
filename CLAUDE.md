@@ -70,15 +70,18 @@ the output.
 shared reader, validator, timeout, product gate, redactor, escape, calculator) is fixed at
 every sibling site in the same PR, with the grep in the PR body; one site of a known class
 is an incomplete fix. `docs/superpowers/review-checklist.md` lists the nineteen classes that
-recurred from 2.8.0 to 2.12.0 and the check for each; reviewers read it first.
+recurred from 2.8.0 to 2.12.0 and the check for each; reviewers read it first. Every review,
+a local `/code-review` included (it reads this file, not `REVIEW.md`), follows `REVIEW.md`:
+the review order, the MUST-FIX / SHOULD-FIX / CONSIDER tags and what is out of scope.
 
 **Agent loop.** `docs/superpowers/agent-loop.md` says which work gets a subagent (parallel fresh
 context, independent verification, or reading far more than the loop needs) and which stays in the
 main loop; the controller reads small, plain fix diffs instead of dispatching a re-review. The
 recurring controller steps are project skills in `.claude/skills/`: `review-package`,
 `class-sweep`, `changelog-union`, `bundle-wave`, `stack-adopt` (person-started), `tip-test`,
-`loop-eval`, which scores a wave against the committed baseline, and `wave-review`, which runs a
-wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`).
+`loop-eval`, which scores a wave against the committed baseline, `wave-review`, which runs a
+wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`), and `verify`,
+which runs the included CLI on the committed fixtures before a change is called done.
 
 **No scaffolding without wiring.** Do not add a new
 Service/View/Model/Engine file unless a caller for it lands in the same
