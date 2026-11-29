@@ -1,0 +1,240 @@
+# Deploy with Jamf Pro
+
+This page deploys Jamf Reports to the Macs of the people who run reports, using Jamf Pro: the
+app, jamf-cli, the app's managed settings and its background item. Each person then signs in
+to Jamf once, in the app.
+
+Jamf Reports is for administrators' Macs, not the whole fleet. Scope everything here to the
+Macs of the people who build reports.
+
+## Requirements
+
+| Component | Requirement |
+|---|---|
+| Mac | macOS Sequoia 15 or later, Apple silicon. The `.pkg` is arm64 only. |
+| Jamf Reports | 2.12.0 (the current release), from [Releases](https://github.com/tonyyo11/jamf-reports-community/releases/latest) |
+| jamf-cli | 1.29.0 or later, from [jamf-cli releases](https://github.com/Jamf-Concepts/jamf-cli/releases). 2.12.0 was tested with jamf-cli 1.38.0. |
+| Jamf Pro | Jamf Cloud or on-premises. A direct connection uses an API role and client. The Jamf Platform API is Jamf Cloud only. This guide was tested on Jamf Pro 11.34 (Jamf Cloud), deploying to a Mac running macOS Sequoia 15.7. |
+| Jamf School | Optional, instead of Jamf Pro: an API key with read methods. See [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School). |
+| Jamf Protect | Optional: an API client with a read-only role. |
+
+Jamf Reports reads from Jamf and never writes to it. The credential needs read access only.
+
+## 1. Create a read-only credential
+
+Create one of these before deploying, so each person can sign in on first launch:
+
+- **Jamf Cloud:** a Jamf Account integration for the Jamf Platform API, at the environment
+  level. jamf-cli recommends it.
+- **On-premises or GovCloud:** a Jamf Pro API role and client (**Settings › System › API roles
+  and clients**).
+
+Grant **Read** only, for the report areas you want.
+[Permissions & Access](https://github.com/tonyyo11/jamf-reports-community/wiki/13-Permissions-and-Access)
+lists the privilege for each area, and gives step-by-step instructions for both credentials.
+
+For a direct connection, the role and client look like this:
+
+![A Jamf Pro API role named Jamf Reports (read only), with Read privileges only](images/deploy/api-role.png)
+
+![A Jamf Pro API client named Jamf Reports, using that role, with no client secret generated yet](images/deploy/api-client.png)
+
+Generate the client secret when the person who will connect is ready to enter it, and give it
+to them directly. The app hands it to jamf-cli, which stores it in the keychain.
+
+## 2. Upload the packages
+
+Download both installers. Both are signed with a Developer ID and notarized by Apple.
+
+- `JamfReports-2.12.0.pkg`, from the Jamf Reports release. It installs `JamfReports.app` to
+  `/Applications`. The package identifier is `com.tonyyo.jamfreports.pkg`.
+- `jamf-cli-<version>.pkg`, from the jamf-cli release.
+
+Check each download against the release's checksum file (`SHA256SUMS` for Jamf Reports,
+`checksums.txt` for jamf-cli):
+
+```bash
+shasum -a 256 JamfReports-2.12.0.pkg
+```
+
+In Jamf Pro, go to **Settings › Computer management › Packages**, choose **New**, and upload
+each package. The package's SHA-256 hash in Jamf Pro should match the release's checksum file.
+
+![The JamfReports-2.12.0.pkg package in Jamf Pro, with its SHA-256 hash](images/deploy/package.png)
+
+## 3. Install them with a policy
+
+1. Go to **Computers › Policies** and choose **New**.
+2. **General:** name it, for example `Install Jamf Reports`. Choose a trigger: **Recurring
+   Check-in** with **Once per computer**, or no trigger and make it available in Self Service.
+3. **Packages:** add `jamf-cli-<version>.pkg` and `JamfReports-2.12.0.pkg`, both with the
+   **Install** action.
+4. **Scope:** the Macs of the people who build reports.
+5. **Self Service** (optional): turn it on, and give it a display name such as
+   `Jamf Reports`.
+6. Save.
+
+The Jamf Reports package does not replace a newer version that is already installed: the policy
+reports success and the newer app stays.
+
+![The Install Jamf Reports policy's Packages payload, installing jamf-cli and then Jamf Reports](images/deploy/policy-packages.png)
+
+## 4. Set the app's settings (optional)
+
+A configuration profile can set the app's per-user settings: where workspaces live, the
+daily update check, the AI policy, and jamf-cli auto-update.
+
+1. Go to **Computers › Configuration Profiles** and choose **New**.
+2. Choose the **Level**:
+   - **User Level** reaches only accounts that are MDM-enabled, such as one created during
+     enrollment. A plain local account gets nothing.
+   - **Computer Level** gives every account on the Mac the same values. Use it when the
+     people who run reports have plain local accounts.
+3. Add the **Application & Custom Settings** payload and choose **Upload**.
+4. Set **Preference Domain** to `com.tonyyo.jamfreports`.
+5. Upload a `.plist` from
+   [`application_management/`](https://github.com/tonyyo11/jamf-reports-community/tree/main/application_management),
+   or your own with the keys you want. For example, `jamf-reports-disable-update-check.plist`
+   turns the update check off; the profile below sets three keys.
+6. Scope it like the policy, and save.
+
+Every key, its default and what it does is on
+[Managed Preferences](https://github.com/tonyyo11/jamf-reports-community/wiki/14-Managed-Preferences).
+A managed value shows in the app as "Set by your organization's configuration profile".
+
+![A configuration profile's Application & Custom Settings payload for com.tonyyo.jamfreports, with an uploaded plist](images/deploy/profile-settings.png)
+
+## 5. Pre-approve the background item (optional)
+
+Scheduled runs use one background item inside the app. The first time someone turns on
+automation, macOS shows a "Background Items Added" notification, and the item can be turned
+off in **System Settings › General › Login Items & Extensions**. To approve it ahead of time
+and keep it on, deploy a Managed Login Items rule (macOS 13 or later):
+
+1. Go to **Computers › Configuration Profiles** and choose **New**. Leave **Level** at
+   **Computer Level**.
+2. Add the **Managed Login Items** payload and turn on **Include** for **Managed Login Item
+   rules**.
+3. Set **Rule type** to **Team Identifier** and **Rule value** to `HH6NWGU4G8`, the
+   Developer ID Jamf Reports is signed with. Add a comment if you like.
+4. Scope it to the same Macs as the policy, and save.
+
+![The Managed Login Items payload with a Team Identifier rule for HH6NWGU4G8](images/deploy/managed-login-items.png)
+
+To approve only this one item instead of everything signed by the same team, use **Rule
+type** **Label** with the value `com.github.tonyyo11.jamf-reports-community.tick`.
+
+The same rule is in
+[`jamf-reports-background-item.mobileconfig`](https://github.com/tonyyo11/jamf-reports-community/blob/main/application_management/jamf-reports-background-item.mobileconfig),
+for **Upload** in Jamf Pro or for another MDM.
+
+The background item is registered only while something is scheduled. With managed automation
+off and no schedules, the app registers nothing.
+
+## 6. First launch on each Mac
+
+Each person does this once:
+
+1. Open **Jamf Reports** from `/Applications` or Self Service.
+2. Choose how to connect:
+   - **Connect with Jamf Account** for the Platform API,
+   - **Connect a Jamf Pro server** for an API client,
+   - **Connect Jamf School**,
+   - or **Try the demo first**.
+3. Enter the credential from step 1. jamf-cli saves it in that person's login keychain; the
+   app never stores a secret.
+4. The app checks the connection, collects a first snapshot and builds a first report.
+
+[App Onboarding](https://github.com/tonyyo11/jamf-reports-community/wiki/02-App-Onboarding)
+covers each screen.
+
+## Verify
+
+On a Mac the policy ran on:
+
+```bash
+ls -d /Applications/JamfReports.app
+```
+
+```bash
+jamf-cli --version
+```
+
+```bash
+cat "/Library/Managed Preferences/com.tonyyo.jamfreports.plist"
+```
+
+```bash
+sudo sfltool dumpbtm | grep -A6 "jamf-reports-community.tick"
+```
+
+The first command shows the app is installed and the second that jamf-cli is 1.29.0 or
+later. The third shows the values a computer-level profile sets; for a user-level profile, use
+`/Library/Managed Preferences/<username>/com.tonyyo.jamfreports.plist`. `defaults read
+com.tonyyo.jamfreports` does not show them. The fourth, once automation is on, shows the
+background item with `Flags: [ managed ]` and `Disposition: [enabled, allowed, …]` when the
+Managed Login Items profile has arrived.
+
+In the app:
+
+- **Data Sources › Connection health** shows whether the credential works.
+- **Run History** lists each collect and scheduled run.
+- **Health Audit › Config Doctor** reports configuration problems.
+- When automation is on and the background item is off, the app shows **Background item
+  disabled** with an **Open Login Items** button.
+
+## Updating
+
+- **Jamf Reports:** upload the new `.pkg`, replace it in the policy, and flush the policy's
+  logs, or use a separate update policy. While the app is open it checks GitHub once a day and
+  shows a notice when a newer release is out; nothing is downloaded. Turn this off with
+  `checkForAppUpdates`.
+- **jamf-cli:** upload the new `.pkg` the same way. Or set `autoUpdateJamfCLI` to `true`, so
+  the app installs jamf-cli updates at launch.
+
+Each person's workspaces, history and credentials are kept across updates.
+
+## Removing it
+
+1. In the app, turn managed automation off and delete any schedules (**Automation**), so the
+   background item is unregistered.
+2. Remove the app:
+
+```bash
+sudo rm -rf /Applications/JamfReports.app
+```
+
+```bash
+sudo pkgutil --forget com.tonyyo.jamfreports.pkg
+```
+
+jamf-cli's package receipt is `com.jamf.concepts.jamf-cli`; leave jamf-cli installed if other
+tools use it.
+
+3. If someone installed the command-line tool from Settings, remove its link:
+
+```bash
+sudo rm /usr/local/bin/jamf-reports
+```
+
+4. Per person, only if their data should go too:
+   - Workspaces: `~/Jamf-Reports`, or the folder `workspacesRootPath` names.
+   - App state: `~/Library/Application Support/JamfReports`.
+   - Logs and diagnostic bundles: `~/Library/Logs/JamfReports`.
+   - jamf-cli profiles and their keychain items: `jamf-cli config remove-profile <name>`.
+
+## Support
+
+- Bugs and questions:
+  [GitHub Issues](https://github.com/tonyyo11/jamf-reports-community/issues). The bug form asks
+  for the app and jamf-cli versions.
+- How-to and ideas:
+  [Discussions](https://github.com/tonyyo11/jamf-reports-community/discussions).
+- Attach a diagnostic bundle (**Settings › Generate diagnostic bundle now**). It removes
+  credentials and device details; see
+  [Diagnostics & Troubleshooting](https://github.com/tonyyo11/jamf-reports-community/wiki/09-Diagnostics-and-Troubleshooting).
+- Security problems: report them privately, as
+  [SECURITY.md](https://github.com/tonyyo11/jamf-reports-community/blob/main/SECURITY.md)
+  describes.
+
+Jamf Reports is a community project, not a Jamf product. Jamf Support does not support it.
