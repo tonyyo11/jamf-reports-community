@@ -8,6 +8,10 @@ profile, Jamf Protect only with Jamf Protect connected, and Mobile Devices only 
 environment has mobile devices. A Jamf School workspace and a Protect-only workspace show a
 shorter list.
 
+Most screenshots here use the app's demo data. The ones captioned "Test server" come from a
+Jamf Pro NFR test server with four virtual Macs, so they show what a small real fleet looks
+like; serial numbers and user names in them are blurred.
+
 Most dashboards read cached `jamf-cli` snapshots already on disk — opening a dashboard
 does not issue new API calls. Data is refreshed by collection (see
 [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation)).
@@ -58,6 +62,12 @@ Overview, Devices and Trends screens and a workbook of its own; see
   [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends).
   Data source: daily summary digest (tier 3) over time; see Data Provenance for metric
   definitions.
+![Health Audit on a test server](images/live/health-audit.png)
+*Test server: a Jamf Pro NFR server with four virtual Macs.*
+
+![Config Doctor on a test server](images/live/config-doctor.png)
+*Test server: a Jamf Pro NFR server with four virtual Macs.*
+
 - **Health Audit** — instance health findings plus computer-group hygiene (empty and
   unused smart/static groups). Also hosts the Config Doctor's checks — config drift,
   Alerts rule validation, and Data accuracy (EA parse health, device-count
@@ -129,6 +139,9 @@ A Jamf School workspace gets a Device health card instead; see
 
 ![Computers](images/devices.png)
 
+![Computers on a test server](images/live/computers.png)
+*Test server: a Jamf Pro NFR server with four virtual Macs.* Serials and user names blurred.
+
 - **Computers** — the computer inventory table with search, sort, and a Priority Action
   filter. The detail panel shows a per-device risk breakdown. Freshness chips show the
   age of each underlying data source (a red "never" chip flags a kind that's never been
@@ -153,6 +166,9 @@ A Jamf School workspace gets a Device health card instead; see
   User and Location sections, tier 1) and profiles (tier 2).
 - **Device Lookup** — find one device by serial, hostname, asset tag, or ID.
   Data source: per-device snapshot of computer detail from `pro device <id>` (tier 1).
+![Jamf Protect on a test server](images/live/jamf-protect.png)
+*Test server: a Jamf Pro NFR server with four virtual Macs.*
+
 - **Jamf Protect** — Protect alerts, agent health, and plans. A **Jamf Pro match** card
   shows which Protect computers match a Jamf Pro computer (by hardware UUID or serial
   number, never by name), which have no Jamf Pro record, and which Jamf Pro Macs have no
@@ -254,6 +270,9 @@ A Jamf School workspace gets a Device health card instead; see
   [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation) and
   [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
   Data source: no tier (configuration and schedule management).
+![Run History on a test server](images/live/run-history.png)
+*Test server: a Jamf Pro NFR server with four virtual Macs.*
+
 - **Run History** — streamed output from past collect and generate runs, including an
   "Explain this run" AI action on failed runs. A collect you start in the app (the first
   collect, Refresh, the Overview prompt, Collect now) is listed as "Manual collect"; the
