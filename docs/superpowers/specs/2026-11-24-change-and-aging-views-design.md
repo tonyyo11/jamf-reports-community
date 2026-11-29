@@ -1,7 +1,8 @@
 # Change and aging views from data already on disk (2.13, wave B)
 
 *   **Author:** Tony Young
-*   **Status:** In Review (revision 2, after the Stage 5-8 review)
+*   **Status:** Approved; B1 and B2 built on `dev/2-13-0` (#464). B3 (aging cache) and B4
+    (mobile, Jamf School, weekly digest) are not built
 *   **Date:** 2026-11-25
 *   **Epic:** [#421](https://github.com/tonyyo11/jamf-reports-community/issues/421), section
     "Surfacing data the app already holds"

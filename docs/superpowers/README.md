@@ -1,12 +1,12 @@
 # Design specs
 
-The files in `specs/` are point-in-time design specs from the 2.7.0 to 2.12.0 cycles. They record what was intended and why, not what the app does now. `CLAUDE.md`, `CHANGELOG.md` and `docs/wiki` are the authority on shipped behaviour.
+The files in `specs/` are point-in-time design specs from the 2.7.0 to 2.13.0 cycles. They record what was intended and why, not what the app does now. `CLAUDE.md`, `CHANGELOG.md` and `docs/wiki` are the authority on shipped behaviour.
 
 **Outstanding work is not listed here.** The GitHub epic issues are the list: #305 (2.12), #421 (2.13) and #390 (Jamf Pro 11.32 to 11.34 API), indexed by `BACKLOG.md`. The Epic column below only says which epic holds what a spec left unbuilt.
 
 **Archive.** Executed implementation plans are in [archive/plans/](archive/plans/) (18 plans, 2.8.0 to 2.12.0, with their own [status table](archive/plans/README.md)), and specs that were never built are in [archive/specs/](archive/specs/). A plan moves there once its work has merged; a plan still being executed lives in `plans/`. Nothing is deleted.
 
-Each spec's own `Status:` line agrees with this table. Status was last checked on 2026-11-15 against `dev/2-12-0` (app 2.12.0 in development, so "2.12" below means built and not yet released).
+Each spec's own `Status:` line agrees with this table. Status was last checked on 2026-11-29 against `dev/2-13-0` (app 2.13.0 in development, so "2.13" below means built and not yet released).
 
 ## Specs
 
@@ -28,8 +28,29 @@ Each spec's own `Status:` line agrees with this table. Status was last checked o
 | [2026-11-11-site-limited-login-design.md](specs/2026-11-11-site-limited-login-design.md) | Detect a site-limited jamf-cli login and say reports cover only what it sees | Shipped | 2.12 | none |
 | [2026-11-15-management-health-design.md](specs/2026-11-15-management-health-design.md) | Management health from fields already collected; account names in saved snapshots | Built (#422). Summary object, Trends metrics, alert keys, server version read and policy levels are later work | 2.12 | #421 |
 | [2026-11-15-school-device-scan-design.md](specs/2026-11-15-school-device-scan-design.md) | Jamf School per-device scan: battery, enrollment type and storage, every 7 days | Built (#423). The School Devices screen has no columns for it yet | 2.12 | #421 |
+| [2026-11-17-large-fleet-design.md](specs/2026-11-17-large-fleet-design.md) | Fleets of 1,000 to 12,000 devices: timeout holds, short runs first, a run budget, scan passes, fleet-aware collecting | Partly shipped: L1 to L4 and L7; of L5, the data-folder suggestion. L6 (sites) not built | 2.12 | #421 (sites) |
+| [2026-11-24-change-and-aging-views-design.md](specs/2026-11-24-change-and-aging-views-design.md) | Per-version patch history, a Mac change view, an aging cache (wave B) | Partly built: B1 and B2 (#464). B3 and B4 not built | 2.13 | #421 (B3, B4) |
+| [2026-11-24-protect-configuration-posture-design.md](specs/2026-11-24-protect-configuration-posture-design.md) | Jamf Protect agent health and plan configuration (wave E) | Built (#460) | 2.13 | #421 |
+| [2026-11-24-server-expiry-admin-health-design.md](specs/2026-11-24-server-expiry-admin-health-design.md) | Server credential expiry and opt-in admin hygiene (wave A) | Built (#461) | 2.13 | #421 |
+| [2026-11-25-deployment-and-patch-policy-health-design.md](specs/2026-11-25-deployment-and-patch-policy-health-design.md) | App Installers deployments and patch policies (wave C) | Built (#463) | 2.13 | #421 |
+| [2026-11-25-split-collect-design.md](specs/2026-11-25-split-collect-design.md) | Continue a collect that stops at its run budget (wave D) | Built (#462) | 2.13 | #421 |
 
 Archived spec: [archive/specs/2026-10-04-model-providers-and-app-intents-design.md](archive/specs/2026-10-04-model-providers-and-app-intents-design.md), remote model providers and App Intents. Not built, by decision: the app is on-device only (wiki page 03b) and 2.9 removed `ai.external`. It is not outstanding work and no epic tracks it.
+
+## How the maintainer works
+
+Not needed to contribute. These files describe the maintainer's agent workflow (Claude Code,
+its project skills in `.claude/skills/`, and local plugins); a pull request is reviewed the same
+way whether or not it used them. Contributors start at [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+
+- [review-checklist.md](review-checklist.md): the nineteen defect classes that recurred from
+  2.8.0 to 2.12.0, with the check for each. Every reviewer runs it, and
+  [`REVIEW.md`](../../REVIEW.md) says in what order.
+- [agent-loop.md](agent-loop.md): which work gets a subagent, the project skills, and which
+  plugin owns each stage.
+- [agent-loop-plan.md](agent-loop-plan.md): each change made to that loop and its measured
+  result.
+- [agent-loop-eval/](agent-loop-eval/): scored waves for `loop-eval`.
 
 ## Known divergences
 

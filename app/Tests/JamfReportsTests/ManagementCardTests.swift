@@ -196,6 +196,31 @@ final class ManagementCardTests: XCTestCase {
         XCTAssertEqual(rows.count, 3)
     }
 
+    func testEnrollmentTypeReadsInJamfProWording() {
+        let expected = [
+            "none": "None", "supervised": "Supervised", "device": "Device",
+            "user": "User", "unknown": "Unknown", " Supervised ": "Supervised",
+            "SOMETHING_NEW": "Something new",
+        ]
+        for (raw, shown) in expected {
+            XCTAssertEqual(ManagementDetail.enrollmentTypeValue(raw), shown, raw)
+        }
+        var facts = ManagementFacts(item: [:])
+        facts.appleEnrollmentType = "supervised"
+        let rows = Dictionary(
+            uniqueKeysWithValues: ManagementDetail.rows(facts, now: now, calendar: calendar))
+        XCTAssertEqual(rows["Enrollment type"], "Supervised")
+
+        let list = [
+            mac("a") { $0.appleEnrollmentType = "supervised" },
+            mac("b") { $0.appleEnrollmentType = "supervised" },
+            mac("c") { $0.appleEnrollmentType = "device" },
+        ]
+        let card = ManagementCard.build(health: health(list), tokens: .empty)
+        XCTAssertEqual(row(card, "values.appleEnrollmentType")?.breakdown,
+                       "Supervised 2 · Device 1")
+    }
+
     func testRemediationFollowsTheGaps() {
         var facts = ManagementFacts(item: [:])
         XCTAssertTrue(ManagementDetail.remediation(facts, warningDays: 90, now: now).isEmpty)
@@ -261,6 +286,28 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.statusValue("NOT_COLLECTED"), "Not collected")
         XCTAssertEqual(ManagementDetail.statusValue("JSMITH"), "JSMITH", "a name in capitals")
         XCTAssertEqual(ManagementDetail.statusValue("FINANCE"), "FINANCE")
+    }
+
+    /// Values as jamf-cli and Jamf send them: `pro audit` WARNING/INFO, `policy-status` warning,
+    /// Protect High/Informational and its disconnect codes, a report's `device_type`.
+    func testJamfValuesSentAsCodesReadAsWords() {
+        XCTAssertEqual(ManagementDetail.severityValue("WARNING"), "Warning")
+        XCTAssertEqual(ManagementDetail.severityValue("INFO"), "Info")
+        XCTAssertEqual(ManagementDetail.severityValue("warning"), "Warning")
+        XCTAssertEqual(ManagementDetail.severityValue("High"), "High")
+        XCTAssertEqual(ManagementDetail.severityValue("Informational"), "Informational")
+        XCTAssertEqual(ManagementDetail.severityValue("NEW_LEVEL"), "New level")
+        XCTAssertEqual(ManagementDetail.disconnectReasonValue("MQTT_KEEP_ALIVE_TIMEOUT"),
+                       "Keep-alive timed out")
+        XCTAssertEqual(ManagementDetail.disconnectReasonValue("CONNECTION_LOST"), "Connection lost")
+        XCTAssertEqual(ManagementDetail.disconnectReasonValue("SERVER_INITIATED_DISCONNECT"),
+                       "Server initiated disconnect")
+        XCTAssertEqual(ManagementDetail.policyCheckValue("no_scope"), "No scope")
+        XCTAssertEqual(ManagementDetail.policyCheckValue("future_check"), "future_check")
+        XCTAssertEqual(ManagementDetail.deviceTypeValue("Mobile"), "Mobile")
+        XCTAssertEqual(ManagementDetail.securityValue("false"), "Off")
+        XCTAssertEqual(ManagementDetail.securityValue("APP_STORE_AND_IDENTIFIED_DEVELOPERS"),
+                       "App store and identified developers")
     }
 
     func testTimestampTextKeepsWhatItCannotParse() {

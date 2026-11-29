@@ -681,7 +681,8 @@ struct ReportEngine: Sendable {
         do {
             let data = try encoder.encode(summary)
             try data.write(to: url, options: .atomic)
-            let msg = "[ok] wrote \(url.lastPathComponent) — trend chart and StaleDataBanner will reflect this run"
+            let msg = "\(summaryWrittenMarker)\(url.lastPathComponent) — trend chart and StaleDataBanner "
+                + "will reflect this run"
             AppLogger.collect.info("\(msg, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .ok, text: msg))
             return true
@@ -733,6 +734,12 @@ struct ReportEngine: Sendable {
     /// not be written. `[partial]` is the marker `RunHistoryService.isPartialRun`
     /// scans for, and the prefix is what `CollectHonestyWatcher` matches on.
     static let summaryNotWrittenMarker = "[partial] summary not written:"
+
+    /// Prefix of the line `writeSummaryFile` emits once the day's summary is on disk.
+    static let summaryWrittenMarker = "[ok] wrote "
+
+    /// The line a run logs when it wrote the day's summary early, before its slow sources.
+    static let earlySummaryWrittenLine = "[info] summary written before the slow sources"
 
     /// Prefix of the line `collect` emits when shared-workspace coordination
     /// told this Mac to stand down. Same `[partial]` contract as above: nothing
@@ -2552,6 +2559,11 @@ struct ReportEngine: Sendable {
         // Listed at most once per run, by whichever compliance kind runs first.
         var benchmarkDiscovery: BenchmarkDiscovery?
         var stoppedEarly = false
+        // A stopped run starts nothing after the matrix, so a stop inside it leaves these too.
+        let leftAfterMatrix = (scanPlan == .due ? ["device scan"] : []) + afterMatrix
+        func left(from index: Int) -> [String] {
+            plan[index...].filter { $0.skip == nil }.map(\.kind) + leftAfterMatrix
+        }
         // Written once, before the first slow source or the device scan, so Trends advance in
         // the run's first minutes; the end of the run rebuilds it with what landed later.
         var wroteEarlySummary = false
@@ -2569,7 +2581,7 @@ struct ReportEngine: Sendable {
                 await writeEarlySummary()
             }
             if planned.skip == nil, Self.stopsRun(
-                left: plan[index...].filter { $0.skip == nil }.map(\.kind), onLine: onLine) {
+                left: left(from: index), onLine: onLine) {
                 stoppedEarly = true
                 break
             }
@@ -2622,7 +2634,7 @@ struct ReportEngine: Sendable {
                     collectStart: collectStart, limits: patchDefinitionLimits,
                     afterReportTimeout: false, onLine: onLine) else {
                     stoppedEarly = Self.stopsRun(
-                        left: plan[index...].filter { $0.skip == nil }.map(\.kind), onLine: onLine)
+                        left: left(from: index), onLine: onLine)
                     break
                 }
                 result = walked
@@ -2655,7 +2667,7 @@ struct ReportEngine: Sendable {
                         } else {
                             outcomes.append(result.outcome)
                             stoppedEarly = Self.stopsRun(
-                                left: plan[index...].filter { $0.skip == nil }.map(\.kind),
+                                left: left(from: index),
                                 onLine: onLine)
                             break
                         }
@@ -2699,7 +2711,7 @@ struct ReportEngine: Sendable {
         // A stopped run starts nothing else: the scan and the release-date walk stay due.
         if !stoppedEarly, scanPlan == .due || !afterMatrix.isEmpty {
             stoppedEarly = Self.stopsRun(
-                left: (scanPlan == .due ? ["device scan"] : []) + afterMatrix, onLine: onLine)
+                left: leftAfterMatrix, onLine: onLine)
         }
         let scanSaved = await Self.runDeviceScanPhase(
             profile: profile, bin: bin, dataDir: dataDir,
@@ -2937,8 +2949,7 @@ struct ReportEngine: Sendable {
             liveKinds: buildLiveKinds(savedKinds: savedKinds, sofaRefreshed: false),
             day: day, onLine: { _ in })
         if outcome == .wrote {
-            onLine(.init(timestamp: Date(), level: .info,
-                         text: "[info] summary written before the slow sources"))
+            onLine(.init(timestamp: Date(), level: .info, text: earlySummaryWrittenLine))
         }
     }
 

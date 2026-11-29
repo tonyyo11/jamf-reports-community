@@ -1,7 +1,7 @@
 # Server and admin health
 
 *   **Author:** Tony Young
-*   **Status:** Approved (Tony, 2026-11-24)
+*   **Status:** Approved (Tony, 2026-11-24); built on `dev/2-13-0` (#461)
 *   **Date:** 2026-11-24
 
 --------------------------------------------------------------------------------

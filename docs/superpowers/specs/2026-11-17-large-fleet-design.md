@@ -1,7 +1,8 @@
 # Large fleets — design
 
-Status: approved by the owner on 2026-11-17, with the decisions recorded at the end. All of it
-is for 2.12. Part L1 is built on the branch that carries this file. Written after a 2.12.0-rc1 report from a fleet of
+Status: approved by the owner on 2026-11-17, with the decisions recorded at the end. L1 to L4
+and L7 shipped in 2.12 (#431, #432); of L5, only the data-folder suggestion is built; L6 (sites)
+was agreed for 2.13 and is not built. Written after a 2.12.0-rc1 report from a fleet of
 about 5,900 Macs, where every manual refresh was refused because a scheduled run held the lock
 for most of the day.
 
