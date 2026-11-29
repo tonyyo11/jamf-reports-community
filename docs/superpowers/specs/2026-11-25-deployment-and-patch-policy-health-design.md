@@ -1,7 +1,7 @@
 # Deployment and patching: App Installers deployments and patch policies (wave C)
 
 *   **Author:** Tony Young
-*   **Status:** Proposed
+*   **Status:** Built on `dev/2-13-0` (#463)
 *   **Date:** 2026-11-25
 
 --------------------------------------------------------------------------------

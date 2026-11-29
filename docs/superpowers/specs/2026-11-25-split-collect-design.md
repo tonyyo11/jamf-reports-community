@@ -1,7 +1,7 @@
 # Continue today's collect (split collect) — 2.13, wave D
 
 *   **Author:** Tony Young
-*   **Status:** Approved (Tony, 2026-11-25); built on `dev/wave-d-automation-bdab91`
+*   **Status:** Approved (Tony, 2026-11-25); built on `dev/2-13-0` (#462)
 *   **Date:** 2026-11-25
 *   **Epic:** [#421](https://github.com/tonyyo11/jamf-reports-community/issues/421) (Automation).
     Follows the 2.12 large-fleet design (`docs/superpowers/specs/2026-11-17-large-fleet-design.md`,

@@ -76,6 +76,8 @@ Project skills live in `.claude/skills/` (tracked despite the ignored `.claude/`
 | `tip-test REF` | Build and test a ref from a local-disk worktree; prints the totals. |
 | `loop-eval LEDGER` | Score a ledger; compare with a baseline. |
 | `wave-review PLAN TASK...` | A wave's first reviews as one workflow run (`.claude/workflows/wave-review.js`); returns ledger lines and any seat that died. |
+| `verify` | Runs the included CLI's `generate` and `html` on the committed fixtures; for an engine, CLI or HTML report change. |
+| `gt-check REF` | A General Translation second opinion on catalog strings added since a ref. |
 
 Scripts are zsh (the changelog union and the eval are Python: they parse structure). Each script
 that would write to git or GitHub has `--dry-run`; none pushes, merges to a shared branch or opens a
@@ -96,7 +98,7 @@ stage.
 
 | Stage | Owner | Notes |
 |---|---|---|
-| Spec and plan | superpowers `brainstorming`, `writing-plans` (vendored into `~/.claude/skills`; the plugin is off) | EGM's `egm-brainstorm` and `egm-draft` are not used. |
+| Spec and plan | EGM `egm-brainstorm`, `egm-draft`, then `egm-resolve` after the review (from 2.13); superpowers `writing-plans` (vendored into `~/.claude/skills`; the plugin is off) for a step-by-step plan | Before 2.13, superpowers `brainstorming` wrote the specs. `egm-lite` runs each build step in a wave. |
 | Spec review, before `writing-plans` | EGM `egm-review` (a local plugin, not part of the repository) | Its reviewers run with `omitClaudeMd`, so they read the spec cold: independent verification under rule 2. Pass them `review-checklist.md` as context, since they do not load CLAUDE.md. The person starts EGM skills (`disable-model-invocation`); no skill or workflow here calls them. |
 | Implementation and fix rounds | superpowers `subagent-driven-development`, Agent tool | Unchanged. |
 | Task review | `wave-review` (Workflow tool) | This document's reviewer and security-reviewer seats. |

@@ -12,7 +12,7 @@ and [JSON](agent-loop-eval/2026-10-28-waves-0-6.json).
 
 - [x] Verdicts written (agent-loop.md, "The audit").
 - [x] Eval defined and baseline measured (`loop-eval`, waves 0 to 6).
-- [ ] Verdicts agreed after the first wave scored with the eval. As of 2026-11-12 no wave after the 2026-10-28 baseline has been scored: the 2.12 NFR wave and the environment-model stack ran without a `loop-eval` comparison, so every "Pending" below still stands.
+- [ ] Verdicts agreed after the first wave scored with the eval. As of 2026-11-29 no wave after the 2026-10-28 baseline has been scored: the 2.12 NFR wave, the environment-model stack and the 2.13 waves A to E (planned with EGM) ran without a `loop-eval` comparison, so every "Pending" below still stands.
 
 ## Changes
 
