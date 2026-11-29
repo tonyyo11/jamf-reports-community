@@ -1,7 +1,7 @@
 # Jamf Protect configuration posture (2.13 wave E)
 
 *   **Author:** Tony Young
-*   **Status:** Approved
+*   **Status:** Approved; built on `dev/2-13-0` (#460)
 *   **Date:** 2026-11-24
 *   **Epic:** [#421](https://github.com/tonyyo11/jamf-reports-community/issues/421),
     section "Jamf Protect configuration posture"

@@ -139,7 +139,8 @@ configuration, scheduling and troubleshooting. Good places to start:
 - [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School)
 - [Diagnostics & Troubleshooting](https://github.com/tonyyo11/jamf-reports-community/wiki/09-Diagnostics-and-Troubleshooting)
 
-Release history is in [`CHANGELOG.md`](CHANGELOG.md). For contributors: the build steps are in
+Release history is in [`CHANGELOG.md`](CHANGELOG.md). To contribute, start with
+[`CONTRIBUTING.md`](CONTRIBUTING.md). The build steps are in
 [`app/README.md`](app/README.md), the tests in [`docs/testing.md`](docs/testing.md), and design
 decisions and the threat model in [`docs/architecture/`](docs/architecture).
 

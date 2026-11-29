@@ -24,14 +24,16 @@ This directory holds documentation that is versioned alongside the code:
 - [`images/`](images/) — the screenshots and bento tiles the repository README uses.
 - [`../app/Localization/glossary.md`](../app/Localization/glossary.md) — the glossary the
   translations follow.
-- [`../.claude/skills/`](../.claude/skills/) — the project skills the agent loop uses
-  (`review-package`, `class-sweep`, `changelog-union`, `bundle-wave`, `stack-adopt`,
-  `tip-test`, `loop-eval`, `wave-review`); [`superpowers/agent-loop.md`](superpowers/agent-loop.md)
-  says when each runs.
-- [`superpowers/`](superpowers/) — point-in-time design specs from the 2.7.0 to 2.12.0
+- [`../.claude/skills/`](../.claude/skills/) — the project skills the maintainer's agent loop
+  uses (`review-package`, `class-sweep`, `changelog-union`, `bundle-wave`, `stack-adopt`,
+  `tip-test`, `loop-eval`, `wave-review`, `verify`, `gt-check`);
+  [`superpowers/agent-loop.md`](superpowers/agent-loop.md) says when each runs. Contributors do
+  not need them.
+- [`superpowers/`](superpowers/) — point-in-time design specs from the 2.7.0 to 2.13.0
   cycles; [`superpowers/README.md`](superpowers/README.md) indexes them, says which shipped
   and where the shipped code diverged. Executed plans and unbuilt specs are in
   [`superpowers/archive/`](superpowers/archive/).
 
 For a quick overview of the project, see the repository [`README.md`](../README.md).
-Contributor and code-level conventions are in [`CLAUDE.md`](../CLAUDE.md).
+How to contribute is in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the code-level conventions
+are in [`CLAUDE.md`](../CLAUDE.md).
