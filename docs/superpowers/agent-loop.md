@@ -37,7 +37,7 @@ Verdicts use the kit's words: `main` (the controller), `fold` (into the main loo
 script), `as-tool` (keeps its own context, called for one bounded job, returns a compact result).
 `keep` in the kit means an agent that must hold the conversation itself; none here does, so every
 subagent that stays is `as-tool`. The numbers come from the wave 0 to 6 ledger (see
-[the baseline](agent-loop-eval/2026-10-28-waves-0-6.md)): 28 tasks seen, 24 completed, 40 fix rounds, 39
+[the baseline](archive/agent-loop-eval/2026-10-28-waves-0-6.md)): 28 tasks seen, 24 completed, 40 fix rounds, 39
 review verdicts.
 
 | Role | What it reads | What it returns | Calls per task | Verdict | Reason |
@@ -122,7 +122,7 @@ prose; the parser is tolerant (a line it cannot read is counted and listed) and 
 section gives the line format to use from now on.
 
 **Baseline, waves 0 to 6** (ledger of 173 lines, 2026-10-29; the full table and JSON are in
-[agent-loop-eval](agent-loop-eval/2026-10-28-waves-0-6.md)): 28 tasks seen, 24 complete; 40 fix
+[agent-loop-eval](archive/agent-loop-eval/2026-10-28-waves-0-6.md)): 28 tasks seen, 24 complete; 40 fix
 rounds (median 2 per completed task; 2 tasks needed none, 7 one, 12 two, 3 three); 39 review
 verdicts (14 Approved, 25 Needs fixes: 24 reviewer, 8 security, 7 re-review); tags 6 MUST-FIX, 25
 SHOULD-FIX, 24 CONSIDER; fix rounds read by the controller instead of re-reviewed: 8 confirmed by
@@ -138,7 +138,7 @@ reviews in the table). The baseline reads the first 173 non-blank ledger lines, 
 **The rule for the next wave.** Score it with the same skill and compare with `--baseline`:
 
 ```
-loop-eval <next ledger> --wave <name> --baseline docs/superpowers/agent-loop-eval/2026-10-28-waves-0-6.json
+loop-eval <next ledger> --wave <name> --baseline docs/superpowers/archive/agent-loop-eval/2026-10-28-waves-0-6.json
 ```
 
 A loop change (a folded seat, a new skill, a changed threshold) is judged on that delta, one change
