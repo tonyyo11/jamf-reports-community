@@ -45,7 +45,9 @@ behaviour is there but nothing checks it automatically.
 
 ## Known limitations
 
-None of these has an issue yet. If one blocks you, open an issue and it will be tracked there.
+Each is an item in the Accessibility section of epic
+[#421](https://github.com/tonyyo11/jamf-reports-community/issues/421). If one blocks you, say
+so there or open an issue.
 
 - **App:** the Differentiate Without Color setting is not read. Status is spoken in words
   where the tests above cover it, but not every colored mark has a text label.
