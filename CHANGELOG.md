@@ -7,8 +7,14 @@ versions in this repository map to git tags.
 
 ## [Unreleased]
 
+### Added
+
+- A [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) guide: a read-only API role and client, the packages and install policy, the app's settings profile, pre-approving the background item, first launch, checking the install, updating and removal, with Jamf Pro screenshots.
+- `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
+
 ### Fixed
 
+- The managed preferences notes said `defaults read com.tonyyo.jamfreports` shows a profile's values. It shows only the user's own; the profile's are in `/Library/Managed Preferences`.
 - Short labels in the translated app now carry a note for translators saying whether each is a button, a label or a status. Some translations that read the wrong sense were corrected, such as Japanese "Previous" on the Overview drill-down, which read as "go back". The Environment card's button now reads "Change…" and the Policies table's column reads "Finding", so neither shares its text with a label that means something else.
 - Send test notification now sends its card in English, as every other webhook card is. In a translated app it went out in the app's language.
 

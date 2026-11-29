@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<!--
+				Managed Login Items (com.apple.servicemanagement, macOS 13 or later). Approves the
+				Jamf Reports background item, so the "Background Items Added" notification does not
+				ask the user and the item cannot be turned off in Login Items & Extensions.
+			-->
+			<key>PayloadDisplayName</key>
+			<string>Managed Login Items</string>
+			<key>PayloadIdentifier</key>
+			<string>com.tonyyo.jamfreports.backgrounditem.rules</string>
+			<key>PayloadType</key>
+			<string>com.apple.servicemanagement</string>
+			<key>PayloadUUID</key>
+			<string>4F488C91-7CE3-4FDC-884E-211BC964E6AD</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Rules</key>
+			<array>
+				<!--
+					TeamIdentifier matches items signed by the Jamf Reports Developer ID. To match
+					the app's one background item only, use RuleType Label, RuleValue
+					com.github.tonyyo11.jamf-reports-community.tick.
+				-->
+				<dict>
+					<key>Comment</key>
+					<string>Jamf Reports scheduled runs</string>
+					<key>RuleType</key>
+					<string>TeamIdentifier</string>
+					<key>RuleValue</key>
+					<string>HH6NWGU4G8</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Approves the Jamf Reports background item that runs scheduled reports.</string>
+	<key>PayloadDisplayName</key>
+	<string>Jamf Reports background item</string>
+	<key>PayloadIdentifier</key>
+	<string>A2D47960-CA57-490C-B82B-3AE30E1F3D32</string>
+	<key>PayloadOrganization</key>
+	<string>Your Organization</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<!-- Managed Login Items is a device payload: System scope. -->
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>A2D47960-CA57-490C-B82B-3AE30E1F3D32</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

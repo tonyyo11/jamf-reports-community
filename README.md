@@ -126,6 +126,9 @@ The full walkthrough is in
   is on [Managed Preferences](https://github.com/tonyyo11/jamf-reports-community/wiki/14-Managed-Preferences).
 - Each user signs in to Jamf once, in the app. The credentials live in that user's keychain.
 
+The step-by-step guide, with version requirements, pre-approving the background item, updating
+and removal, is [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro).
+
 ## Documentation
 
 The [wiki](https://github.com/tonyyo11/jamf-reports-community/wiki) covers setup, every screen,
