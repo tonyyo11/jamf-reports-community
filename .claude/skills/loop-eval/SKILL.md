@@ -17,7 +17,7 @@ The eval for `docs/superpowers/agent-loop.md`. Run
   lines it could not read. The same data goes to `--json-out` (default
   `loop-eval.json` beside the ledger).
 - `--baseline FILE` adds a table of deltas for the totals against an earlier JSON. The committed
-  baseline is `docs/superpowers/agent-loop-eval/2026-10-28-waves-0-6.json`.
+  baseline is `docs/superpowers/archive/agent-loop-eval/2026-10-28-waves-0-6.json`.
 - Score the next wave with this skill and compare with `--baseline`; judge a loop change on that
   delta, one change per wave.
 - Tolerant by design: a line with no event it knows is counted and listed, never a crash. Tags are

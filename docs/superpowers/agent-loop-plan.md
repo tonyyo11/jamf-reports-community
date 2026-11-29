@@ -5,8 +5,8 @@ rules are in [agent-loop.md](agent-loop.md). A change is judged on the next wave
 [loop-eval](agent-loop.md#the-eval) delta against the baseline, one change per wave; the result
 column is filled in from that delta and a reverted change keeps its row.
 
-Audit date: 2026-10-29. Baseline: waves 0 to 6, [table](agent-loop-eval/2026-10-28-waves-0-6.md)
-and [JSON](agent-loop-eval/2026-10-28-waves-0-6.json).
+Audit date: 2026-10-29. Baseline: waves 0 to 6, [table](archive/agent-loop-eval/2026-10-28-waves-0-6.md)
+and [JSON](archive/agent-loop-eval/2026-10-28-waves-0-6.json).
 
 ## Status
 
