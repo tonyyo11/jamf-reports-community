@@ -1184,16 +1184,13 @@ struct AuditView: View {
             findings = AuditRows.merged(decoded, platform: platformNow)
             lastAuditDate = current.modified
 
-            let currentKeys = Set(decoded.map(\.driftKey))
+            var previous: [AuditFinding]?
             if let previousSnapshot = auditSnapshots.dropFirst().first {
                 do {
                     let previousAll = try decoder.decode(
                         [AuditFinding].self, from: previousSnapshot.data)
-                    let previous = withoutSupersededRows(
+                    previous = withoutSupersededRows(
                         previousAll, commandHealthDetected: scanned).shown
-                    let previousKeys = Set(previous.map(\.driftKey))
-                    newFindingKeys = currentKeys.subtracting(previousKeys)
-                    resolvedFindings = previous.filter { !currentKeys.contains($0.driftKey) }
                     hasPreviousAudit = true
                 } catch {
                     AppLogger.ui.warning(
@@ -1203,11 +1200,11 @@ struct AuditView: View {
                     // leave them empty rather than misreporting all current findings as new.
                 }
             }
-            let platformDrift = AuditRows.platformDrift(
-                now: platformNow, before: decodedFindings(platformSnapshots.dropFirst().first),
-                auditKeys: currentKeys)
-            newFindingKeys.formUnion(platformDrift.new)
-            resolvedFindings += platformDrift.resolved
+            let drift = AuditRows.drift(
+                audit: decoded, before: previous, platform: platformNow,
+                platformBefore: decodedFindings(platformSnapshots.dropFirst().first))
+            newFindingKeys = drift.new
+            resolvedFindings = drift.resolved
         }
 
         commandFindings = commandHealthFindings(

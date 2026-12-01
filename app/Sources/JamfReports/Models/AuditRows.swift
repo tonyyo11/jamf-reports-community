@@ -30,15 +30,27 @@ enum AuditRows {
         return audit + platform.filter { !held.contains($0.driftKey) }
     }
 
-    /// What changed in the Platform checks since their own previous snapshot: nothing without one,
-    /// so the first snapshot after pairing is not read as all new. Rows `audit` holds are its own.
-    static func platformDrift(
-        now: [AuditFinding], before: [AuditFinding]?, auditKeys: Set<String>
+    /// What changed since the previous audit. A finding is resolved only when neither the audit
+    /// nor the Platform checks hold it now: a merged history can have the Platform rows in either
+    /// (a Platform API login's own `audit` includes them). A finding is new only against an
+    /// earlier snapshot of its own kind, so the first Platform snapshot is not read as all new.
+    static func drift(
+        audit now: [AuditFinding], before: [AuditFinding]?,
+        platform platformNow: [AuditFinding], platformBefore: [AuditFinding]?
     ) -> (new: Set<String>, resolved: [AuditFinding]) {
-        guard let before else { return ([], []) }
-        let nowKeys = Set(now.map(\.driftKey)).subtracting(auditKeys)
-        return (nowKeys.subtracting(before.map(\.driftKey)),
-                before.filter { !nowKeys.contains($0.driftKey) && !auditKeys.contains($0.driftKey) })
+        let nowKeys = Set((now + platformNow).map(\.driftKey))
+        let earlier = (before ?? []) + (platformBefore ?? [])
+        let earlierKeys = Set(earlier.map(\.driftKey))
+        var new: Set<String> = []
+        if before != nil { new.formUnion(Set(now.map(\.driftKey)).subtracting(earlierKeys)) }
+        if platformBefore != nil {
+            new.formUnion(Set(platformNow.map(\.driftKey)).subtracting(earlierKeys))
+        }
+        var listed: Set<String> = []
+        let resolved = earlier.filter {
+            !nowKeys.contains($0.driftKey) && listed.insert($0.driftKey).inserted
+        }
+        return (new, resolved)
     }
 
     private static func rowKey(_ row: [String: Any]) -> String {

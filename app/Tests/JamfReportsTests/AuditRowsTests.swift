@@ -36,8 +36,9 @@ final class AuditRowsTests: XCTestCase {
 
     /// The first Platform snapshot after pairing has nothing to compare with: none of its rows is new.
     func testTheFirstPlatformSnapshotIsNotAllNew() {
-        let drift = AuditRows.platformDrift(
-            now: [finding("platform", "Empty platform scope")], before: nil, auditKeys: [])
+        let drift = AuditRows.drift(
+            audit: [], before: [], platform: [finding("platform", "Empty platform scope")],
+            platformBefore: nil)
         XCTAssertTrue(drift.new.isEmpty)
         XCTAssertTrue(drift.resolved.isEmpty)
     }
@@ -46,21 +47,40 @@ final class AuditRowsTests: XCTestCase {
         let scope = finding("platform", "Empty platform scope")
         let blueprints = finding("platform", "Undeployed blueprints")
         let monitor = finding("platform", "Compliance benchmarks in MONITOR mode")
-        let drift = AuditRows.platformDrift(
-            now: [scope, monitor], before: [scope, blueprints], auditKeys: [])
+        let drift = AuditRows.drift(
+            audit: [], before: [], platform: [scope, monitor], platformBefore: [scope, blueprints])
         XCTAssertEqual(drift.new, [monitor.driftKey])
         XCTAssertEqual(drift.resolved.map(\.name), ["Undeployed blueprints"])
     }
 
-    /// A row the Jamf Pro audit also holds drifts with the audit, not twice.
-    func testRowsTheAuditHoldsAreLeftToIt() {
-        let blueprints = finding("platform", "Undeployed blueprints")
-        let drift = AuditRows.platformDrift(
-            now: [blueprints], before: [], auditKeys: [blueprints.driftKey])
+    /// After merging a Platform API workspace, the earlier `audit` snapshots (its own) hold the
+    /// Platform rows and the newer one (the Jamf Pro login's) does not. While `audit-platform`
+    /// still has them, they are neither resolved nor new.
+    func testMergedHistoryDoesNotResolveRowsThePlatformChecksStillHold() {
+        let fileVault = finding("security", "Unencrypted devices")
+        let scope = finding("platform", "Empty platform scope")
+        let drift = AuditRows.drift(
+            audit: [fileVault], before: [fileVault, scope], platform: [scope], platformBefore: nil)
+        XCTAssertTrue(drift.resolved.isEmpty, "\(drift.resolved.map(\.name))")
         XCTAssertTrue(drift.new.isEmpty)
-        let gone = AuditRows.platformDrift(
-            now: [], before: [blueprints], auditKeys: [blueprints.driftKey])
-        XCTAssertTrue(gone.resolved.isEmpty)
+    }
+
+    func testAuditDriftIsUnchanged() {
+        let a = finding("security", "Unencrypted devices")
+        let b = finding("hygiene", "Empty smart groups")
+        let drift = AuditRows.drift(audit: [a], before: [b], platform: [], platformBefore: nil)
+        XCTAssertEqual(drift.new, [a.driftKey])
+        XCTAssertEqual(drift.resolved.map(\.name), ["Empty smart groups"])
+        let none = AuditRows.drift(audit: [a], before: nil, platform: [], platformBefore: nil)
+        XCTAssertTrue(none.new.isEmpty, "no previous audit, nothing is new")
+    }
+
+    /// A finding both kinds held earlier is resolved once.
+    func testAFindingResolvedInBothKindsIsListedOnce() {
+        let scope = finding("platform", "Empty platform scope")
+        let drift = AuditRows.drift(
+            audit: [], before: [scope], platform: [], platformBefore: [scope])
+        XCTAssertEqual(drift.resolved.count, 1)
     }
 
     // MARK: - When the kind applies
