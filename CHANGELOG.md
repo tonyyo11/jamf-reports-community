@@ -51,6 +51,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- A Platform API workspace's daily summary lists Platform among its products. It listed Jamf Pro only, although the Platform reports had landed.
 - Setup's Validate step no longer fails a working Jamf Pro or Platform API profile when jamf-cli holds a Jamf School profile. jamf-cli then exits 1 and prints its error after the results, which the app could not read. jamf-cli prints a partial failure (exit 7) the same way, so the data that did arrive was not saved and the reason jamf-cli gave was lost; both are now kept.
 - The Computers detail panel and the Health Audit's Management card show a Mac's Apple enrollment type in Jamf Pro's words ("Supervised", "Device", "User", "None", "Unknown"), not as the API sends it ("supervised"). Jamf Pro reports it for Macs on macOS 27 or later. The workbook keeps Jamf's value.
 - A tile title that may take two lines (Overview score cards, the new platform sections) no longer cuts off after one line when the line under the number also wraps.

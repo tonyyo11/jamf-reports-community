@@ -1848,9 +1848,13 @@ struct ReportEngine: Sendable {
     /// for an unknown method. Unknown fails toward collecting: never skip a
     /// kind because we could not ask.
     static func platformSlotApplies(
-        separateProfile: Bool, profileAuthIsPlatform: Bool, source: EnvironmentProfiles.Source
+        separateProfile: Bool, profileAuthIsPlatform: Bool, platformSlotSet: Bool,
+        source: EnvironmentProfiles.Source
     ) -> Bool {
-        separateProfile || (profileAuthIsPlatform && source == .legacyKeys)
+        // Under a block the Platform kinds run only through the slot, which may name the
+        // workspace's own profile (a Platform API workspace).
+        separateProfile || (source == .profilesBlock && platformSlotSet)
+            || (profileAuthIsPlatform && source == .legacyKeys)
     }
 
     static func nonPlatformAuthMethod(_ authMethod: String?) -> String? {
@@ -2724,13 +2728,13 @@ struct ReportEngine: Sendable {
             scanStop: scanStop, onLine: onLine
         )
         savedKinds.formUnion(scanSaved)
-        // P9-R1: Platform-only kinds count under `platform` for a separate profiles.platform, or
-        // (no profiles: block) a Jamf Pro profile that logs in with the Platform API.
+        // P9-R1: Platform-only kinds count under `platform` when they ran through profiles.platform,
+        // or (no profiles: block) a Jamf Pro profile that logs in with the Platform API.
+        let environment = EnvironmentProfiles.resolve(config: loadedConfig, workspace: workspace.name)
         let platformSlot = platformSlotApplies(
             separateProfile: platformSeparate,
             profileAuthIsPlatform: profileAuth?.method?.isPlatform == true,
-            source: EnvironmentProfiles.resolve(
-                config: loadedConfig, workspace: workspace.name).source)
+            platformSlotSet: environment.platform != nil, source: environment.source)
         let platformLanded = savedKinds.intersection(platformOnlyKinds)
         landedSources?.record(
             .jamfPro, platformSlot ? savedKinds.subtracting(platformLanded) : savedKinds)
