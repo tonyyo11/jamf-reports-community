@@ -50,6 +50,15 @@ final class ValidationVerdictTests: XCTestCase {
         XCTAssertEqual(verdict.failures, ["pro not found in jamf-cli's config"])
     }
 
+    /// jamf-cli's real output on a failing exit: the rows, then its error envelope. Another
+    /// profile's apikey row failed the run; this profile's rows pass.
+    func testRowsFollowedByTheErrorEnvelopeAreRead() {
+        let verdict = CLIBridge.validationVerdict(
+            stdout: JamfCLIOutputToleranceTests.rowsThenEnvelope, exitCode: 1, profile: "pro")
+        XCTAssertEqual(verdict.exit, 0)
+        XCTAssertTrue(verdict.failures.isEmpty)
+    }
+
     func testUnparseableOutputKeepsTheExitCode() {
         let junk = Data("not json".utf8)
         XCTAssertEqual(CLIBridge.validationVerdict(stdout: junk, exitCode: 7, profile: "pro").exit, 7)

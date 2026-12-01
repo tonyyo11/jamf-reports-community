@@ -3238,7 +3238,7 @@ struct ReportEngine: Sendable {
             // v1.23.0+ only. Observed behavior on jamf-cli 1.21.1 (production, 2026-07):
             // an older binary exits 2 (usage — unrecognized subcommand), NOT Cobra's
             // exit-0-with-parent-help; exit 2 falls through the exit-0/exit-7 success
-            // check below and is never saved. The isJSONSnapshot guard is kept as
+            // check below and is never saved. The jsonPayload guard is kept as
             // defense-in-depth for any jamf-cli build that does print help at exit 0
             // (see the classic-macos-profiles rename comment), but the real-world
             // failure mode on old binaries is a clean non-zero exit.
@@ -4458,7 +4458,7 @@ struct ReportEngine: Sendable {
                 // Cobra prints the parent help and exits 0 for an unknown
                 // subcommand — saving that as a snapshot poisons the cache.
                 // See the matching guard in the Pro collect loop above.
-                guard isJSONSnapshot(data) else {
+                guard let payload = jsonPayload(from: data) else {
                     onLine(.init(timestamp: Date(), level: .warn,
                         text: "[warn] \(kind): output is not JSON (renamed/unsupported "
                             + "command on this jamf-cli?) — snapshot not saved"))
@@ -4468,10 +4468,10 @@ struct ReportEngine: Sendable {
                     continue
                 }
                 try saveRecordingFailure(
-                    data, kind: kind, dataDir: dataDir, exitCode: exitCode,
+                    payload, kind: kind, dataDir: dataDir, exitCode: exitCode,
                     stateStore: stateStore, at: collectStart, onLine: onLine)
                 schoolSaved.insert(kind)
-                if kind == SchoolFleetService.devicesKind { landedSources?.schoolDevices = data }
+                if kind == SchoolFleetService.devicesKind { landedSources?.schoolDevices = payload }
                 stateStore?.record(.landed, report: kind, at: collectStart)
                 onLine(.init(timestamp: Date(), level: .ok,
                              text: "[ok] \(kind): \(data.count) bytes"))
@@ -4672,7 +4672,7 @@ struct ReportEngine: Sendable {
                 // Cobra prints the parent help and exits 0 for an unknown
                 // subcommand — saving that as a snapshot poisons the cache.
                 // See the matching guard in the Pro collect loop above.
-                guard isJSONSnapshot(data) else {
+                guard let payload = jsonPayload(from: data) else {
                     onLine(.init(timestamp: Date(), level: .warn,
                         text: "[warn] \(kind): output is not JSON (renamed/unsupported "
                             + "command on this jamf-cli?) — snapshot not saved"))
@@ -4685,8 +4685,7 @@ struct ReportEngine: Sendable {
                 // not saved on a guess.
                 let saved: Data
                 if reducedProtectKinds[kind] != nil {
-                    guard let reduced = jsonPayload(from: data)
-                            .flatMap({ reducingProtect(kind: kind, data: $0) }) else {
+                    guard let reduced = reducingProtect(kind: kind, data: payload) else {
                         onLine(.init(timestamp: Date(), level: .warn,
                             text: "[warn] \(kind) not saved: unexpected shape"))
                         unlanded.append(kind)
@@ -4697,7 +4696,7 @@ struct ReportEngine: Sendable {
                     }
                     saved = reduced
                 } else {
-                    saved = data
+                    saved = payload
                 }
                 try saveRecordingFailure(
                     saved, kind: kind, dataDir: dataDir, exitCode: exitCode,
@@ -4921,9 +4920,7 @@ struct ReportEngine: Sendable {
     ///
     /// Truncated to keep one bad call from flooding a run log.
     static func jamfCLIErrorMessage(in data: Data, limit: Int = 300) -> String? {
-        guard let payload = jsonPayload(from: data),
-              let object = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
-              let message = object["message"] as? String else { return nil }
+        guard let message = JamfCLIErrorEnvelope.parse(data)?.message else { return nil }
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return trimmed.count > limit ? String(trimmed.prefix(limit)) + "…" : trimmed
@@ -4937,10 +4934,6 @@ struct ReportEngine: Sendable {
             suffix += " — hint: " + hint.components(separatedBy: .newlines).joined(separator: " ")
         }
         return suffix
-    }
-
-    static func isJSONSnapshot(_ data: Data) -> Bool {
-        jsonPayload(from: data) != nil
     }
 
     /// The JSON payload in `data`, tolerating decorative text printed ahead of it.
@@ -4957,9 +4950,9 @@ struct ReportEngine: Sendable {
     /// banner, skip to the first `[` or `{` and parse from there — the same
     /// repair works for whatever decoration a future release adds.
     ///
-    /// This only forgives a *prefix*. Anything that still fails to parse is
-    /// still rejected, so a genuinely broken or truncated payload is never
-    /// promoted to a snapshot.
+    /// This only forgives a *prefix*, and jamf-cli's error envelope after the
+    /// payload. Anything that still fails to parse is still rejected, so a
+    /// genuinely broken or truncated payload is never promoted to a snapshot.
     /// Snapshot kinds whose jamf-cli command emits several `── section ──`
     /// blocks on stdout rather than one document. Only `patch-status
     /// --scan-failures` does this: its sibling `update-status --scan-failures`
@@ -4980,10 +4973,14 @@ struct ReportEngine: Sendable {
         func flush() {
             let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
             current = ""
-            guard !trimmed.isEmpty, let chunk = trimmed.data(using: .utf8),
-                  (try? JSONSerialization.jsonObject(with: chunk, options: [])) != nil
-            else { return }
-            sections.append(chunk)
+            guard !trimmed.isEmpty, let chunk = trimmed.data(using: .utf8) else { return }
+            if (try? JSONSerialization.jsonObject(with: chunk, options: [])) != nil {
+                sections.append(chunk)
+            } else if chunk.first == UInt8(ascii: "[") || chunk.first == UInt8(ascii: "{"),
+                      let values = jsonValues(in: chunk) {
+                // A failing exit prints jamf-cli's error envelope after the last document.
+                sections.append(contentsOf: values)
+            }
         }
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.hasPrefix("\u{2500}\u{2500}") {
@@ -5327,14 +5324,70 @@ struct ReportEngine: Sendable {
         if (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil {
             return data
         }
-        guard let start = data.firstIndex(where: {
-            $0 == UInt8(ascii: "[") || $0 == UInt8(ascii: "{")
-        }), start > data.startIndex else { return nil }
-        let trimmed = data[start...]
-        guard (try? JSONSerialization.jsonObject(with: trimmed, options: [])) != nil else {
-            return nil
+        // After the payload only jamf-cli's error envelope is forgiven: with `--output json` a
+        // failing exit (exit 7's partial data, `config validate`) prints it there (`formatErrorTo`).
+        guard let values = jsonValues(in: data), let first = values.first,
+              values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
+        return first
+    }
+
+    /// The top-level arrays and objects in `data`, in order, after any text before the first one;
+    /// nil when anything but whitespace sits between or after them, or one of them does not parse.
+    static func jsonValues(in data: Data) -> [Data]? {
+        let bytes = [UInt8](data)
+        let opens: Set<UInt8> = [UInt8(ascii: "["), UInt8(ascii: "{")]
+        guard var index = bytes.firstIndex(where: opens.contains) else { return nil }
+        var values: [Data] = []
+        while index < bytes.count {
+            if [0x20, 0x09, 0x0A, 0x0D].contains(bytes[index]) {
+                index += 1
+                continue
+            }
+            guard opens.contains(bytes[index]), let end = jsonValueEnd(bytes, from: index) else {
+                return nil
+            }
+            let value = Data(bytes[index..<end])
+            guard (try? JSONSerialization.jsonObject(with: value)) != nil else { return nil }
+            values.append(value)
+            index = end
         }
-        return Data(trimmed)
+        return values
+    }
+
+    /// One past the bracket that closes the array or object opening at `start`, or nil.
+    private static func jsonValueEnd(_ bytes: [UInt8], from start: Int) -> Int? {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for i in start..<bytes.count {
+            let byte = bytes[i]
+            if inString {
+                if escaped {
+                    escaped = false
+                } else if byte == UInt8(ascii: "\\") {
+                    escaped = true
+                } else if byte == UInt8(ascii: "\"") {
+                    inString = false
+                }
+                continue
+            }
+            switch byte {
+            case UInt8(ascii: "\""): inString = true
+            case UInt8(ascii: "["), UInt8(ascii: "{"): depth += 1
+            case UInt8(ascii: "]"), UInt8(ascii: "}"):
+                depth -= 1
+                if depth == 0 { return i + 1 }
+            default: break
+            }
+        }
+        return nil
+    }
+
+    /// jamf-cli's error envelope, which always carries `error` and `exitCode`.
+    static func isErrorEnvelope(_ value: Data) -> Bool {
+        guard let object = (try? JSONSerialization.jsonObject(with: value)) as? [String: Any]
+        else { return false }
+        return object["error"] is String && object["exitCode"] is NSNumber
     }
 
     @discardableResult

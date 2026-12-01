@@ -9,7 +9,8 @@ struct JamfCLIErrorEnvelope: Decodable, Equatable, Sendable {
     let hint: String?
 
     static func parse(_ data: Data) -> JamfCLIErrorEnvelope? {
-        guard let payload = ReportEngine.jsonPayload(from: data) else { return nil }
+        // On a failing exit the envelope comes after any data jamf-cli printed first.
+        guard let payload = ReportEngine.jsonValues(in: data)?.last else { return nil }
         return try? JSONDecoder().decode(JamfCLIErrorEnvelope.self, from: payload)
     }
 }

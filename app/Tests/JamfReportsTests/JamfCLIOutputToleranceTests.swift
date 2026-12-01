@@ -18,7 +18,6 @@ final class JamfCLIOutputToleranceTests: XCTestCase {
         let payload = try XCTUnwrap(ReportEngine.jsonPayload(from: raw))
         let decoded = try JSONSerialization.jsonObject(with: payload) as? [[String: Any]]
         XCTAssertEqual(decoded?.count, 1)
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(raw))
     }
 
     func testHeaderBeforeObjectIsStripped() throws {
@@ -78,5 +77,88 @@ final class JamfCLIOutputToleranceTests: XCTestCase {
         let raw = Data("{\"message\":\"\(long)\"}".utf8)
         let message = ReportEngine.jamfCLIErrorMessage(in: raw, limit: 100)
         XCTAssertEqual(message?.count, 101, "100 characters plus the ellipsis")
+    }
+
+    // MARK: - Error envelope after the payload
+
+    /// What jamf-cli 1.38.0 printed on stdout for `config validate --output json` on a Mac with a
+    /// Jamf School profile (exit 1): the rows, then the envelope `formatErrorTo` writes on a
+    /// failing exit. Profile names replaced; layout and keys as captured.
+    static let rowsThenEnvelope = Data("""
+    [
+      {
+        "scope": "config",
+        "name": "file-exists",
+        "status": "pass"
+      },
+      {
+        "scope": "school",
+        "name": "auth-method",
+        "status": "fail",
+        "message": "invalid \\"apikey\\""
+      },
+      {
+        "scope": "pro",
+        "name": "client-secret",
+        "status": "set"
+      }
+    ]
+    {
+      "error": "general",
+      "exitCode": 1,
+      "exitCodeName": "general",
+      "message": "config validation failed"
+    }
+
+    """.utf8)
+
+    func testPayloadFollowedByTheErrorEnvelopeIsKept() throws {
+        let payload = try XCTUnwrap(ReportEngine.jsonPayload(from: Self.rowsThenEnvelope))
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [[String: Any]])
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertEqual(rows[1]["message"] as? String, #"invalid "apikey""#)
+    }
+
+    func testTheEnvelopeAfterAPayloadIsTheOneParsed() {
+        XCTAssertEqual(JamfCLIErrorEnvelope.parse(Self.rowsThenEnvelope)?.message,
+                       "config validation failed")
+        XCTAssertEqual(ReportEngine.jamfCLIErrorMessage(in: Self.rowsThenEnvelope),
+                       "config validation failed")
+    }
+
+    /// Exit 7: the partial result is an object, then the envelope.
+    func testPartialObjectThenEnvelope() throws {
+        let raw = Data("""
+        Fetching things...
+        {"total":3,"note":"a } and a ] inside a \\"string\\""}
+        {"error":"partial_failure","exitCode":7,"exitCodeName":"partial_failure","message":"2 of 5 failed"}
+        """.utf8)
+        let payload = try XCTUnwrap(ReportEngine.jsonPayload(from: raw))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        XCTAssertEqual(object["total"] as? Int, 3)
+        XCTAssertEqual(JamfCLIErrorEnvelope.parse(raw)?.message, "2 of 5 failed")
+    }
+
+    /// Only the envelope is forgiven after the payload: a second document, text, or a truncated
+    /// envelope still rejects the output.
+    func testOtherTrailingOutputIsStillRejected() {
+        XCTAssertNil(ReportEngine.jsonPayload(from: Data("[1]\n[2]".utf8)))
+        XCTAssertNil(ReportEngine.jsonPayload(from: Data("[1]\n{\"id\":1}".utf8)))
+        XCTAssertNil(ReportEngine.jsonPayload(from: Data("[1]\nUsage: jamf-cli".utf8)))
+        XCTAssertNil(ReportEngine.jsonPayload(
+            from: Data("[1]\n{\"error\":\"general\",\"exitCode\":1".utf8)))
+    }
+
+    /// `patch-status --scan-failures` on a failing exit: the 1.29 document, then the envelope.
+    func testScanFailuresDocumentFollowedByTheEnvelope() {
+        let raw = Data("""
+        [{"section":"device_failures","fetch_error":"","data":[{"device_id":"7","policy":"Firefox"}]}]
+        {"error":"partial_failure","exitCode":7,"exitCodeName":"partial_failure","message":"x"}
+        """.utf8)
+        guard case .rows(let rows) = ReportEngine.patchDeviceFailurePayload(from: raw) else {
+            return XCTFail("the device rows were not found")
+        }
+        let decoded = (try? JSONSerialization.jsonObject(with: rows)) as? [[String: Any]]
+        XCTAssertEqual(decoded?.first?["device_id"] as? String, "7")
     }
 }

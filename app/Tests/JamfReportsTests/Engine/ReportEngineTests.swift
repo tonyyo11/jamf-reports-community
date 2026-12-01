@@ -774,41 +774,40 @@ final class ReportEngineTests: XCTestCase {
     /// Cobra prints parent help + exit 0 for unknown subcommands; that output
     /// must never be saved as a snapshot (it poisoned classic-macos-profiles
     /// when the upstream command was renamed).
-    func testIsJSONSnapshotRejectsCobraHelpText() {
+    func testJSONPayloadRejectsCobraHelpText() {
         let helpText = Data("Commands for interacting with Jamf Pro\n\nUsage:\n  jamf-cli pro [command]\n".utf8)
-        XCTAssertFalse(ReportEngine.isJSONSnapshot(helpText))
+        XCTAssertNil(ReportEngine.jsonPayload(from: helpText))
 
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("[]".utf8)))
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("{\"a\": 1}".utf8)))
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("[{\"id\": 1}]".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("[]".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("{\"a\": 1}".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("[{\"id\": 1}]".utf8)))
 
         // JSON fragments ("null", "0", string literals) must be accepted — parity
         // with Python's json.loads, which also accepts these forms.
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("null".utf8)))
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("0".utf8)))
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("\"text\"".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("null".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("0".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("\"text\"".utf8)))
     }
 
-    /// schoolCollect and protectCollect gate saves on the same isJSONSnapshot
-    /// check as the Pro collect loop — Cobra's exit-0 help text for a renamed/
-    /// unsupported `school`/`protect` subcommand must never poison the cache
-    /// (both entry points call the shared `isJSONSnapshot` before saveSnapshot).
-    func testIsJSONSnapshotRejectsCobraHelpTextForSchoolAndProtectCommands() {
+    /// schoolCollect and protectCollect save what the shared `jsonPayload` returns, as the Pro
+    /// collect loop does — Cobra's exit-0 help text for a renamed/unsupported `school`/`protect`
+    /// subcommand must never poison the cache.
+    func testJSONPayloadRejectsCobraHelpTextForSchoolAndProtectCommands() {
         let schoolHelpText = Data(
             "Commands for interacting with Jamf School\n\nUsage:\n  jamf-cli school [command]\n".utf8
         )
-        XCTAssertFalse(ReportEngine.isJSONSnapshot(schoolHelpText),
+        XCTAssertNil(ReportEngine.jsonPayload(from: schoolHelpText),
                        "School Cobra help text must be rejected as a snapshot payload")
 
         let protectHelpText = Data(
             "Commands for interacting with Jamf Protect\n\nUsage:\n  jamf-cli protect [command]\n".utf8
         )
-        XCTAssertFalse(ReportEngine.isJSONSnapshot(protectHelpText),
+        XCTAssertNil(ReportEngine.jsonPayload(from: protectHelpText),
                        "Protect Cobra help text must be rejected as a snapshot payload")
 
         // Valid JSON school/protect payloads must still pass the same gate.
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("[{\"id\": \"1\", \"name\": \"school-class\"}]".utf8)))
-        XCTAssertTrue(ReportEngine.isJSONSnapshot(Data("[{\"id\": \"1\", \"type\": \"protect-alert\"}]".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("[{\"id\": \"1\", \"name\": \"school-class\"}]".utf8)))
+        XCTAssertNotNil(ReportEngine.jsonPayload(from: Data("[{\"id\": \"1\", \"type\": \"protect-alert\"}]".utf8)))
     }
 
     // MARK: - Fix 1: buildLiveKinds only includes actually-saved kinds

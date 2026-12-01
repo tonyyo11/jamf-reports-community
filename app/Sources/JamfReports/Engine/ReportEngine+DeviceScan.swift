@@ -767,9 +767,11 @@ extension ReportEngine {
             let t = tally(
                 pass.results, outcome: \.history
             ) { (r: DeviceResult, exit: Int32, data: Data) -> MDMCommandHealthRecord? in
+                // Exit 7 prints jamf-cli's error envelope after the data; jsonPayload drops it.
                 guard exit == 0 || exit == CLIBridge.exitCodePartialFailure,
+                      let payload = jsonPayload(from: data),
                       let decoded = try? JSONDecoder().decode(
-                          ComputerHistoryCommands.self, from: data
+                          ComputerHistoryCommands.self, from: payload
                       ) else { return nil }
                 return DeviceScanBuilders.healthRecord(
                     deviceId: r.target.id, name: r.target.name, history: decoded, now: now
@@ -802,8 +804,9 @@ extension ReportEngine {
                 )
             }
             guard exit == 0 || exit == CLIBridge.exitCodePartialFailure,
+                  let json = jsonPayload(from: data),
                   let payload = try? JSONDecoder().decode(
-                      DDMStatusItemsPayload.self, from: data
+                      DDMStatusItemsPayload.self, from: json
                   ) else { return nil }
             return DeviceScanBuilders.ddmRecord(
                 deviceId: r.target.id, name: r.target.name,

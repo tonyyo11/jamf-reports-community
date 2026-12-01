@@ -1089,8 +1089,9 @@ try await ReportEngine.schoolGenerateReport(
         }
         // `config validate` ignores -p and checks every profile in jamf-cli's file, so the
         // verdict is taken from the JSON rows that concern this profile. runAndCapture keeps
-        // stdout out of onLine; its stderr "Error: config validation failed" is dropped here
-        // because another profile may be the one that failed.
+        // stdout, where a failing exit also prints jamf-cli's error envelope after the rows, out
+        // of onLine; a stderr "config validation failed" is dropped here because another profile
+        // may be the one that failed.
         let (code, stdout) = try await runAndCapture(
             executable: bin,
             arguments: Self.configValidateArguments(profile: profile),
@@ -1121,7 +1122,8 @@ try await ReportEngine.schoolGenerateReport(
     nonisolated static func validationVerdict(
         stdout: Data, exitCode: Int32, profile: String
     ) -> (exit: Int32, failures: [String]) {
-        guard let checks = try? JSONDecoder().decode([ValidateCheck].self, from: stdout) else {
+        guard let payload = ReportEngine.jsonPayload(from: stdout),
+              let checks = try? JSONDecoder().decode([ValidateCheck].self, from: payload) else {
             return (exitCode, [])
         }
         let failures = checks
