@@ -298,7 +298,7 @@ final class MobileOnlySummaryReaderTests: XCTestCase {
             PeriodReportModel.fleetValue("totalDevices", day("2026-10-13", macs: 7)), 7)
         XCTAssertEqual(
             PeriodMetricCatalog.fleetMetrics(in: []).first { $0.id == "totalDevices" }?.label,
-            "Managed Macs")
+            "Macs")
     }
 
     func testManagedComputersHasAGapNotAZeroOnAMobileOnlyDay() {
@@ -341,14 +341,14 @@ final class MobileOnlySummaryReaderTests: XCTestCase {
 
     func testTheInsightCallsTheMacCountMacsAndLeavesItOutForAFleetWithNone() {
         let withMacs = FleetInsightInput.fleet(current: day("2026-10-13", macs: 12), previous: nil)
-        XCTAssertEqual(withMacs.facts.first?.label, "Managed Macs")
+        XCTAssertEqual(withMacs.facts.first?.label, "Macs")
 
         let mobileOnly = FleetInsightInput.fleet(
             current: day("2026-10-13", macs: 0, mobile: 6),
             previous: day("2026-10-12", macs: 0, mobile: 4))
         XCTAssertEqual(mobileOnly.facts.count, 1)
         let fact = mobileOnly.facts[0]
-        XCTAssertTrue(fact.label.contains("mobile devices"), fact.label)
+        XCTAssertEqual(fact.label, "Mobile devices (no Macs in this fleet)")
         XCTAssertEqual(fact.value, .count(6))
         XCTAssertEqual(fact.prior, .count(4))
         XCTAssertFalse(mobileOnly.promptContext().contains("Total managed devices"))

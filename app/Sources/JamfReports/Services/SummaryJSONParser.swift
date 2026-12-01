@@ -51,7 +51,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
              // R4: which of the digest's input kinds came from this collect
              // (live), an older snapshot (cache), or nowhere (absent).
              collectionSources,
-             // Mobile device count for the "Managed Devices" trend/tile.
+             // Mobile device count for the Overview's "Devices" tile.
              mobileDeviceCount,
              // 2.7.0: which machine produced this day's data. Only written on a
              // shared workspace, where "whose collect was this?" is a real

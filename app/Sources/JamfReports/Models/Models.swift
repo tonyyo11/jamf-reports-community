@@ -1106,7 +1106,7 @@ struct TrendSeries: Identifiable, Sendable {
         /// of device counts by compliance band (Pass/Low/Medium/High) over time.
         /// Only appears in TrendsView metric picker when mscpBands history exists.
         case mscpBandTrend
-        /// Historical Mac count (`totalDevices`; labelled "Managed Computers"). Jamf Pro itself
+        /// Historical Mac count (`totalDevices`, every computer record; labelled "Computers"). Jamf Pro itself
         /// can't answer "how many managed Macs did we have on <past date>", but every archived
         /// summary can. Mobile devices are `.mobileManaged`. Raw value kept for stored selections.
         case managedDevices
@@ -1269,7 +1269,7 @@ struct TrendSeries: Identifiable, Sendable {
             case .patch:         return L("Patch Compliance")
             case .securityScore: return L("Security Score (Weighted)")
             case .mscpBandTrend: return L("mSCP Compliance Bands")
-            case .managedDevices: return L("Managed Computers")
+            case .managedDevices: return L("Computers")
             case .sip:           return L("System Integrity Protection")
             case .firewall:      return L("Firewall Enabled")
             case .gatekeeper:    return L("Gatekeeper Enabled")

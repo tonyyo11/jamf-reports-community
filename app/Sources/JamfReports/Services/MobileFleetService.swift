@@ -649,7 +649,7 @@ struct MobileFleetService: Sendable {
     // MARK: - Summary count derivation
 
     /// Device count from a raw `mobile-devices-list` snapshot's bytes, for the
-    /// "Managed Devices" summary/trend field. Tries the current bare-array
+    /// "Devices" summary/tile field. Tries the current bare-array
     /// shape first (mirrors `loadDeviceList`'s decode), then a
     /// `{totalCount, results}` envelope (preferring `totalCount` when
     /// present, falling back to `results.count`). Returns nil when the data

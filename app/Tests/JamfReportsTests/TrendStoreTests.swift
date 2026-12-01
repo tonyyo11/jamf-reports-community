@@ -529,7 +529,7 @@ final class TrendStoreTests: XCTestCase {
                        "a measured zero still earns the stale component")
     }
 
-    // MARK: - .managedDevices — Managed Computers
+    // MARK: - .managedDevices — Computers
 
     /// The value is the Mac count for every summary; mobile devices have their own metric.
     func testManagedDevicesMetricPointsMatchTotalDevices() {
@@ -555,7 +555,7 @@ final class TrendStoreTests: XCTestCase {
         )
 
         XCTAssertEqual(store.points(metric: .managedDevices).map(\.value), [100])
-        XCTAssertEqual(TrendSeries.Metric.managedDevices.displayLabel, "Managed Computers")
+        XCTAssertEqual(TrendSeries.Metric.managedDevices.displayLabel, "Computers")
     }
 }
 

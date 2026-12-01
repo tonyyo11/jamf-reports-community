@@ -907,7 +907,7 @@ struct ReportEngine: Sendable {
             totalDevices = rows.reduce(0) { $0 + $1.count }
         }
 
-        // Mobile device count for the "Managed Devices" trend/tile — nil (not
+        // Mobile device count for the Overview's "Devices" tile — nil (not
         // 0) when the mobile-devices-list snapshot is absent or undecodable;
         // most tenants that only manage Macs will never populate this.
         var mobileDeviceCount: Int? = nil

@@ -22,7 +22,7 @@ enum OverviewSection: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .managedDevices:  L("Managed Devices")
+        case .managedDevices:  L("Devices")
         case .scoreCards:      L("Score Cards")
         case .aiInsight:       L("AI Fleet Insight")
         case .changes:         L("Since last collect")

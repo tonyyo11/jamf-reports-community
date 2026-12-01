@@ -217,7 +217,7 @@ final class SchoolSummaryTests: XCTestCase {
         }
     }
 
-    /// Managed Computers counts Macs only, so an iPad-only day is counted by the mobile metric.
+    /// Computers counts Macs only, so an iPad-only day is counted by the mobile metric.
     func testIPadOnlyDayIsCountedAsMobileNotAsComputers() throws {
         try writeDevices([
             SchoolRows.device(3, ["name": "Cart iPad 01"],
