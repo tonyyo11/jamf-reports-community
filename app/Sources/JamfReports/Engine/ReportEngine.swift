@@ -136,6 +136,8 @@ struct ReportEngine: Sendable {
                                  optInKinds: SharedConfigPin.collectOptIn(
                                      configured: config.jamfCli?.collectOptIn,
                                      profile: workspaceName),
+                                 includesPlatformAudit: AuditRows.includesPlatform(
+                                     config: config, workspace: workspaceName),
                                  now: now)
         let registry = SheetRegistry(plan: core.sheetPlan)
         for sheetID in template.includedSheets {
@@ -1833,7 +1835,14 @@ struct ReportEngine: Sendable {
         "compliance-rules",
         "ddm-status",
         "blueprint-status",
+        platformAuditKind,
     ]
+
+    /// `pro audit --checks platform` run as `profiles.platform`: the Platform checks a Jamf Pro
+    /// (OAuth2) login skips, collected only when the Platform kinds run as another profile.
+    static let platformAuditKind = "audit-platform"
+    /// The kinds `pro audit` writes; with no findings it prints nothing and exits 0.
+    static let auditKinds: Set<String> = ["audit", platformAuditKind]
 
     /// Kinds Jamf Account cannot grant a tenant-level Platform API integration: it offers neither
     /// the Compliance Benchmarks nor the Blueprints permission at that level.
@@ -1909,6 +1918,7 @@ struct ReportEngine: Sendable {
         "device-enrollment-instances",
         // Health audit — cheap single call; see collect command matrix entry above.
         "audit",
+        "audit-platform",
         // Duplicate-serial records (v1.23.0+) — data-integrity aggregate query.
         "duplicate-serials",
         // Server-health (jamf-cli 1.38.0+): the built-in CA's expiry.
@@ -2334,7 +2344,7 @@ struct ReportEngine: Sendable {
     }
 
     /// Where the Platform kinds run and what skips them, resolved once per run.
-    private struct PlatformRun {
+    struct PlatformRun {
         var profile: String
         var unavailable: String?
         var nonPlatformAuth: String?
@@ -2346,7 +2356,7 @@ struct ReportEngine: Sendable {
     /// Jamf Pro (spec 3.1) skips them and `profile` stands in, so `platformProfile != profile`
     /// still means "the Platform kinds ran on another profile". An organization-level one
     /// skips them too, but `profile` stays the named one, which its verdicts then judge.
-    private static func resolvePlatformRun(
+    static func resolvePlatformRun(
         environment: EnvironmentProfiles, workspace: WorkspaceID, profile: String,
         profileAuth: ProfileAuthMethod.Resolved?, bin: URL,
         platformHosts: PlatformHostCheck.Lookup,
@@ -2512,6 +2522,8 @@ struct ReportEngine: Sendable {
             configured: loadedConfig?.jamfCli?.collectOptIn, profile: workspace.name)
         planInputs.workspaceAuthIsPlatform =
             JamfCLIAuthMethod(raw: profileAuth?.authMethod)?.isPlatform == true
+        // `resolvePlatformRun` keeps `profile` when the Platform kinds do not run elsewhere.
+        planInputs.platformRunsSeparately = platformProfile != profile
         let lastDuration: (String) -> Int? = { stateStore?.lastDuration(for: $0) }
         let plan = Self.slowLast(
             Self.planCollect(
@@ -3237,8 +3249,10 @@ struct ReportEngine: Sendable {
              "device-enrollment-instances"),
             // Health audit — single cheap server call; matches CLIBridge.audit() shape that
             // AuditView and WorkspaceStore+Refresh all consume as "audit".
-            // audit-platform-checks omitted: no Swift reader for that kind yet.
             (auditArguments(profile: profile, staleDays: staleDays), "audit"),
+            // Its Platform checks, which only a Platform API login runs (`AuditRows.merged`).
+            (auditArguments(profile: profile, staleDays: staleDays, category: "platform"),
+             platformAuditKind),
             // v1.23.0+ only. Observed behavior on jamf-cli 1.21.1 (production, 2026-07):
             // an older binary exits 2 (usage — unrecognized subcommand), NOT Cobra's
             // exit-0-with-parent-help; exit 2 falls through the exit-0/exit-7 success
@@ -3365,7 +3379,16 @@ struct ReportEngine: Sendable {
                     + "saving an empty report"
             ))
         }
-        let payload = noBlueprints ? Data("[]".utf8) : (emptyUpdates ?? data)
+        // `pro audit` with no findings: exit 0, nothing on stdout, "All checks passed" on stderr.
+        let noFindings = exitCode == 0 && data.isEmpty && stderrWatcher.sawNoAuditFindings
+            && auditKinds.contains(kind)
+        if noFindings {
+            onLine(.init(
+                timestamp: Date(), level: .info,
+                text: "[info] \(kind): jamf-cli found nothing to report — saving an empty list"
+            ))
+        }
+        let payload = noBlueprints || noFindings ? Data("[]".utf8) : (emptyUpdates ?? data)
         guard exitCode == 0 || isPartialFailure, !payload.isEmpty else {
             return try Self.recordUnlandedAttempt(
                 kind: kind, exitCode: exitCode, data: data,

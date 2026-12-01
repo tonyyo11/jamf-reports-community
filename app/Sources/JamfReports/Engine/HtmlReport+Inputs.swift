@@ -137,6 +137,11 @@ extension HtmlReport {
         inputs.updateFailures = Self.updateFailureRows(
             from: rows("Update device failures", ["update-device-failures", "update-failures"]))
         inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
+        if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
+            inputs.auditFindings = AuditRows.merged(
+                inputs.auditFindings,
+                platform: rows("Platform audit checks", [ReportEngine.platformAuditKind]))
+        }
 
         let buildings = rows("Buildings", ["buildings"])
         let departments = rows("Departments", ["departments"])

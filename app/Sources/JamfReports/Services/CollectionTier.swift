@@ -100,6 +100,7 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         // Single cheap server call; WorkspaceStore+Refresh already probes "audit" for
         // staleness, so keeping it fresh is required at the refresh cadence.
         "audit":                          .refresh,
+        "audit-platform":                 .refresh,
         // SOFA OS currency feeds — cheap network fetch, no jamf-cli required.
         "sofa":                           .refresh,
         // Merged patch release dates — lightweight post-patch-status step.

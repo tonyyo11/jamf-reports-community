@@ -67,6 +67,8 @@ struct CollectSourcesPlan: Equatable, Sendable {
         var platformUnavailable: String?
         /// The workspace's own login uses Platform auth (not the routed Platform slot's).
         var workspaceAuthIsPlatform = false
+        /// The Platform kinds run as another profile (`PlatformRoute.runsSeparately`).
+        var platformRunsSeparately = false
         /// Server-health kinds the API role refuses or the server has not set up
         /// (`StateFileStore.isAdvisory`), with the cause on file.
         var advisory: [String: FailureCause] = [:]
@@ -152,7 +154,8 @@ struct CollectSourcesPlan: Equatable, Sendable {
                 platformUnavailable: inputs.platformUnavailable,
                 skippedSides: inputs.fleet.skipped,
                 workspaceAuthIsPlatform: inputs.workspaceAuthIsPlatform,
-                optInKinds: ReportEngine.listedOptInKinds(inputs.optInList)),
+                optInKinds: ReportEngine.listedOptInKinds(inputs.optInList),
+                platformRunsSeparately: inputs.platformRunsSeparately),
             lastRun: { _ in nil })
         return plan.map { planned in
             // A forced plan ignores the weekly hold, but Data Sources still says why.

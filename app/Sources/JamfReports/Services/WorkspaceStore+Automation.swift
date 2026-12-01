@@ -564,7 +564,8 @@ extension WorkspaceStore {
         skippedSides: Set<FleetSide> = [],
         workspaceAuthIsPlatform: Bool = false,
         advisory: Set<String> = [],
-        optIn: Set<String> = []
+        optIn: Set<String> = [],
+        platformRunsSeparately: Bool = false
     ) -> [String] {
         let skipsPlatform = ReportEngine.nonPlatformAuthMethod(authMethod) != nil
         let allows = { ReportEngine.jamfCLIAllows($0, installed: jamfCLIVersion) }
@@ -583,6 +584,7 @@ extension WorkspaceStore {
                 return false
             }
             if collectSkip.contains(kind) { return false }
+            if kind == ReportEngine.platformAuditKind, !platformRunsSeparately { return false }
             if ReportEngine.serverHealthOptInKinds.contains(kind), !optIn.contains(kind) {
                 return false
             }

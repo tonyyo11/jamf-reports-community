@@ -13,13 +13,14 @@ final class CollectPlanTests: XCTestCase {
         tiers: Set<CollectionTier> = Set(CollectionTier.allCases), force: Bool = false,
         skipExpensive: Bool = false, nonPlatformAuth: String? = nil, tenantLevel: Bool = false,
         collectSkip: Set<String> = [], installedVersion: String? = "1.38.0",
-        optIn: Set<String> = []
+        optIn: Set<String> = [], platformRunsSeparately: Bool = false
     ) -> ReportEngine.CollectPlanInputs {
         var planInputs = ReportEngine.CollectPlanInputs(
             tiers: tiers, force: force, skipExpensive: skipExpensive,
             nonPlatformAuth: nonPlatformAuth, tenantLevel: tenantLevel, collectSkip: collectSkip,
             installedVersion: installedVersion, now: now)
         planInputs.optInKinds = optIn
+        planInputs.platformRunsSeparately = platformRunsSeparately
         return planInputs
     }
 
@@ -364,7 +365,9 @@ final class CollectPlanTests: XCTestCase {
     func testALongListWrapsUnderTheLimitAndLosesNothing() {
         let longProfile = String(repeating: "p", count: 60)
         let plan = ReportEngine.planCollect(
-            commands: matrix, inputs: inputs(optIn: ReportEngine.serverHealthOptInKinds),
+            commands: matrix,
+            inputs: inputs(
+                optIn: ReportEngine.serverHealthOptInKinds, platformRunsSeparately: true),
             lastRun: { _ in nil })
         let lines = ReportEngine.collectPlanLines(
             profile: longProfile, plan: plan, deviceScan: .due)

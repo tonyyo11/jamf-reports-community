@@ -9,6 +9,7 @@ versions in this repository map to git tags.
 
 ### Added
 
+- The Health Audit shows Jamf's Platform checks (Compliance Benchmarks in monitor mode, an empty platform scope, undeployed blueprints) for a Jamf Pro workspace that has its own Platform API profile. They come from `pro audit --checks platform` run as that profile, with the daily refresh and whenever the audit runs, and the workbook's Audit Summary and the HTML report list them too. A Platform API workspace already had them in its own audit. Data Sources lists the new source under Platform API, with a switch.
 - A cross-platform overview on Fleet Overview (Jamf Pro) and on the School Overview (Jamf School): one section for each platform the daily summaries name (macOS, iOS, iPadOS, tvOS), with its device count, OS version breakdown (the newest four versions, then one "macOS 11 or older" bar for the rest), version adoption over the last 12 weeks and a button that opens that platform's device list. It reads the daily summaries the app already writes, so it works on-prem and needs no new collect. macOS also shows how many model families it has, its share on the current release and its FileVault, SIP and firewall gaps (the Security Posture P0 count); a figure the summaries do not hold for a platform is left out.
 - Apple Vision Pro shows as its own device type on Mobile Devices, the Overview's mobile card, the daily summary (`visionOS` in the OS map) and the HTML report, instead of "Other". It counts in the managed, supervised, passcode and data protection shares and, like Apple TV, not in "OS current" (there is no visionOS release feed). Vision Pro rows in OS Updates and its failure tables are kept like any other device.
 - The Health Audit has a "Server and admin health" card that shows when the Jamf Pro server's built-in certificate authority expires, from jamf-cli 1.38.0. A login without the privilege, or a server without the feature, is shown as such and checked again weekly, never as a failed run. The HTML report's Needs attention list names an expired or expiring certificate.
@@ -51,6 +52,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - A Platform API workspace's daily summary lists Platform among its products. It listed Jamf Pro only, although the Platform reports had landed.
 - Setup's Validate step no longer fails a working Jamf Pro or Platform API profile when jamf-cli holds a Jamf School profile. jamf-cli then exits 1 and prints its error after the results, which the app could not read. jamf-cli prints a partial failure (exit 7) the same way, so the data that did arrive was not saved and the reason jamf-cli gave was lost; both are now kept.
 - The Computers detail panel and the Health Audit's Management card show a Mac's Apple enrollment type in Jamf Pro's words ("Supervised", "Device", "User", "None", "Unknown"), not as the API sends it ("supervised"). Jamf Pro reports it for Macs on macOS 27 or later. The workbook keeps Jamf's value.

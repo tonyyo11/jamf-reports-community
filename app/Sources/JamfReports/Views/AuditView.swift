@@ -30,12 +30,7 @@ struct AuditFinding: Identifiable, Codable {
             ? L("Failed MDM commands (commands, all device types)") : name
     }
 
-    var driftKey: String {
-        [
-            category.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-            name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-        ].joined(separator: "|")
-    }
+    var driftKey: String { AuditRows.key(category: category, name: name) }
 
     /// Human-readable affected count.
     ///
@@ -1164,6 +1159,21 @@ struct AuditView: View {
         let decoder = JSONDecoder()
         let auditSnapshots = await bridge.cachedJSONSnapshots(profile: loadProfile, type: "audit", limit: 2)
         guard !superseded() else { return }
+        let includesPlatform = await Task.detached(priority: .userInitiated) {
+            let config = ProfileService.workspaceURL(for: loadProfile).flatMap {
+                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+            }
+            return AuditRows.includesPlatform(config: config, workspace: loadProfile)
+        }.value
+        let platformSnapshots = includesPlatform
+            ? await bridge.cachedJSONSnapshots(
+                profile: loadProfile, type: ReportEngine.platformAuditKind, limit: 2)
+            : []
+        guard !superseded() else { return }
+        func decodedFindings(_ snapshot: CLIBridge.CachedJSONSnapshot?) -> [AuditFinding]? {
+            snapshot.flatMap { try? decoder.decode([AuditFinding].self, from: $0.data) }
+        }
+        let platformNow = decodedFindings(platformSnapshots.first) ?? []
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
@@ -1171,7 +1181,7 @@ struct AuditView: View {
             let split = withoutSupersededRows(decodedAll, commandHealthDetected: scanned)
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
-            findings = decoded
+            findings = AuditRows.merged(decoded, platform: platformNow)
             lastAuditDate = current.modified
 
             let currentKeys = Set(decoded.map(\.driftKey))
@@ -1193,6 +1203,11 @@ struct AuditView: View {
                     // leave them empty rather than misreporting all current findings as new.
                 }
             }
+            let platformDrift = AuditRows.platformDrift(
+                now: platformNow, before: decodedFindings(platformSnapshots.dropFirst().first),
+                auditKeys: currentKeys)
+            newFindingKeys.formUnion(platformDrift.new)
+            resolvedFindings += platformDrift.resolved
         }
 
         commandFindings = commandHealthFindings(

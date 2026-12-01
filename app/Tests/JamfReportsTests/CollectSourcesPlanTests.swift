@@ -127,10 +127,15 @@ final class CollectSourcesPlanTests: XCTestCase {
         XCTAssertTrue(platform.allSatisfy {
             $0.skipReason?.contains("requires a Platform API profile") == true
         })
-        XCTAssertTrue(plan(auth: "platform").sources(for: .platformAPI)
-            .allSatisfy { $0.skipReason == nil })
-        XCTAssertTrue(plan(auth: nil).sources(for: .platformAPI)
-            .allSatisfy { $0.skipReason == nil }, "an unknown method skips nothing, as collect")
+        // audit-platform runs only for another Platform profile; the workspace's own audit has it.
+        let ownAudit = ReportEngine.CollectSkipReason.platformChecksInAudit.skipDetail
+        for auth in ["platform", nil] as [String?] {
+            let sources = plan(auth: auth).sources(for: .platformAPI)
+            XCTAssertTrue(sources.filter { $0.kind != ReportEngine.platformAuditKind }
+                .allSatisfy { $0.skipReason == nil }, "an unknown method skips nothing, as collect")
+            XCTAssertEqual(
+                sources.first { $0.kind == ReportEngine.platformAuditKind }?.skipReason, ownAudit)
+        }
     }
 
     func testATenantLevelProfileSkipsTheEnvironmentLevelReports() {
@@ -139,7 +144,8 @@ final class CollectSourcesPlanTests: XCTestCase {
         // The admin-hygiene sources are skipped too: they are off until opted in.
         XCTAssertEqual(
             Set(skipped),
-            ReportEngine.environmentLevelKinds.union(ReportEngine.serverHealthOptInKinds))
+            ReportEngine.environmentLevelKinds.union(ReportEngine.serverHealthOptInKinds)
+                .union([ReportEngine.platformAuditKind]))
     }
 
     func testProtectIsListedOnlyWhenConnected() {
@@ -198,7 +204,7 @@ final class CollectSourcesPlanTests: XCTestCase {
     @MainActor
     func testTheGroupLineAndRowStatusSayWhatRunsAndWhy() {
         let sources = plan().sources(for: .platformAPI)
-        XCTAssertEqual(SourcesView.groupSummary(sources, cachedAt: [:]), "0 runs · 4 skipped")
+        XCTAssertEqual(SourcesView.groupSummary(sources, cachedAt: [:]), "0 runs · 5 skipped")
         let pro = plan().sources(for: .jamfPro)
         let one = [pro[0].kind: Date(timeIntervalSince1970: 0)]
         XCTAssertTrue(SourcesView.groupSummary(pro, cachedAt: one).contains("1 cached"))

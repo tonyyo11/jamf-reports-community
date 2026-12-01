@@ -1822,17 +1822,68 @@ try await ReportEngine.inventoryCSV(
             profile: profile, staleDays: Self.auditStaleDays(profile: profile),
             category: category)
 
+        let watcher = StderrSignalWatcher()
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
-            onLine: onLine
+            onLine: watcher.forwarding(to: onLine)
         )
-        if code == 0, !data.isEmpty {
-            saveJSONSnapshot(data: data, profile: profile, type: "audit", onLine: onLine)
+        if code == 0, let payload = Self.auditPayload(data, watcher: watcher) {
+            saveJSONSnapshot(data: payload, profile: profile, type: "audit", onLine: onLine)
+        }
+        // The whole audit: its Platform checks too, when they run as another login.
+        if category == nil, code == 0 {
+            await auditPlatformChecks(profile: profile, bin: bin, onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
         return code
+    }
+
+    /// An exit-0 `pro audit` answer to save: the JSON, or `[]` when jamf-cli printed nothing and
+    /// said every check passed. nil for anything else.
+    nonisolated static func auditPayload(_ data: Data, watcher: StderrSignalWatcher) -> Data? {
+        guard !data.isEmpty else { return watcher.sawNoAuditFindings ? Data("[]".utf8) : nil }
+        return ReportEngine.jsonPayload(from: data)
+    }
+
+    /// `pro audit --checks platform` as `profiles.platform`, saved as `audit-platform`, when
+    /// collect's route and host check run the Platform kinds as another profile than `profile`.
+    private func auditPlatformChecks(
+        profile: String, bin: URL, onLine: @Sendable @escaping (LogLine) -> Void
+    ) async {
+        guard let workspace = WorkspaceID(profile) else { return }
+        let platform: String? = await Task.detached(priority: .userInitiated) {
+            let config = ProfileService.workspaceURL(for: profile).flatMap {
+                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+            }
+            let run = ReportEngine.resolvePlatformRun(
+                environment: EnvironmentProfiles.resolve(config: config, workspace: profile),
+                workspace: workspace, profile: profile,
+                profileAuth: ProfileAuthMethod.resolve(profile: profile, binary: bin),
+                bin: bin, platformHosts: PlatformHostCheck.live, onLine: onLine)
+            guard run.profile != profile, run.unavailable == nil, run.nonPlatformAuth == nil
+            else { return nil }
+            return run.profile
+        }.value
+        guard let platform else { return }
+        let watcher = StderrSignalWatcher()
+        let args = ReportEngine.auditArguments(
+            profile: platform, staleDays: Self.auditStaleDays(profile: profile),
+            category: "platform")
+        let result = try? await runAndCapture(
+            executable: bin, arguments: args, environment: Self.environmentForJamfCLI(),
+            onLine: watcher.forwarding(to: onLine))
+        if let (code, data) = result, code == 0,
+           let payload = Self.auditPayload(data, watcher: watcher) {
+            saveJSONSnapshot(
+                data: payload, profile: profile, type: ReportEngine.platformAuditKind,
+                onLine: onLine)
+        } else {
+            let exit = result.map { ReportEngine.exitText($0.0) }
+            onLine(.init(timestamp: Date(), level: .warn,
+                         text: "[warn] Platform audit checks not saved: \(exit ?? "jamf-cli did not start")"))
+        }
     }
 
     func groupHygiene(

@@ -168,6 +168,13 @@ enum PlatformRoute: Equatable, Sendable {
     case profile(String)
     /// The block leaves them out; the text is the `[skip]` and `[plan]` reason.
     case unavailable(String)
+
+    /// They run as another profile than `workspace`'s own, so that profile's checks (the Platform
+    /// part of `pro audit`) are not in the workspace profile's answers.
+    func runsSeparately(from workspace: String) -> Bool {
+        if case .profile(let named) = self { return named != workspace }
+        return false
+    }
 }
 
 extension EnvironmentProfiles {

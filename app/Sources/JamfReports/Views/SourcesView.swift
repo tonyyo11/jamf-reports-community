@@ -973,6 +973,7 @@ struct SourcesView: View {
                     platformUnavailable: routed.unavailable,
                     workspaceAuthIsPlatform:
                         JamfCLIAuthMethod(raw: workspaceAuth?.authMethod)?.isPlatform == true,
+                    platformRunsSeparately: route.runsSeparately(from: profile),
                     advisory: StateFileStore.advisoryCauses(profile: profile),
                     optInList: optInList.effective, optInDrifted: optInList.drifted,
                     optInInFile: optInList.drifted ? config?.jamfCli?.collectOptIn ?? [] : nil))
