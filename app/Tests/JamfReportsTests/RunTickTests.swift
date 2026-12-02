@@ -90,6 +90,20 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(order.values, ["run", "cleanup"])
     }
 
+    /// A Run now (the GUI, `schedules run`) does not wait on the cleanup; the next wake runs it.
+    func testARunNowSkipsThePerMacCleanup() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        env.perMacCleanup = { _ in order.add("cleanup") }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(order.values, ["run"])
+    }
+
     /// A run that held the lock past its limit gave it up: nothing more runs on that wake.
     func testThePerMacCleanupDoesNotRunOnceTheLockIsGivenUp() async throws {
         let order = Counter()

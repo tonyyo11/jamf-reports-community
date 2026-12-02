@@ -167,8 +167,9 @@ func runTick(
             }
         })
     // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
-    // lock gave it up: then nothing more is done on this wake.
-    if hold.isHeld {
+    // lock gave it up: then nothing more is done on this wake. A Run now leaves it to the next
+    // wake, so the GUI's streamed run does not wait on it.
+    if hold.isHeld, !arguments.contains("--now") {
         await hold.keepingAlive(
             every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
             onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
