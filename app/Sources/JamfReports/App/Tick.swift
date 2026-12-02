@@ -26,6 +26,10 @@ struct TickEnvironment: Sendable {
     }
     /// This Mac's own cleanup after the due runs (`perMacCleanup(now:)`), under the tick's lock.
     var perMacCleanup: @Sendable (Date) -> Void = { TickEnvironment.perMacCleanup(now: $0) }
+    /// R5: a schedule `runDue` ran to the end retires its pre-2.8 plist, under the tick's lock.
+    var retireLegacyPlist: @Sendable (Schedule) -> Void = {
+        TickEnvironment.retireLegacyPlist($0)
+    }
     var heartbeatEvery: Duration = TickLock.heartbeatInterval
     var heartbeatLimit: Duration = TickLock.heartbeatLimit
     var exit: @Sendable (Int32) -> Void = { Darwin.exit($0) }
@@ -40,6 +44,17 @@ struct TickEnvironment: Sendable {
         WorkspaceMigration.runIfNeededAtMostDaily(
             day: SummaryJSONParser.dateFormatter.string(from: now))
         LegacyResidueCleanup.sweepPerMac()
+    }
+
+    /// `LegacyResidueCleanup.retireAfterSuccess` for the schedule's label. A test process does
+    /// nothing unless it injects it: the live agents folder is the real `~/Library/LaunchAgents`.
+    static func retireLegacyPlist(_ schedule: Schedule) {
+        #if DEBUG
+        if NSClassFromString("XCTestCase") != nil { return }
+        #endif
+        guard let label = schedule.launchAgentLabel else { return }
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: schedule.enabled, deps: .live)
     }
 
     /// The stored policy. A test process shares `UserDefaults.standard` across suites, so a
@@ -149,6 +164,15 @@ func runTick(
         },
         recordFailure: failures.record,
         holdsLock: { hold.isHeld },
+        // Inside the heartbeat like the runs: two bounded launchctl calls can take a minute.
+        retireLegacyPlist: { schedule in
+            await hold.keepingAlive(
+                every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
+                onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
+            ) {
+                environment.retireLegacyPlist(schedule)
+            }
+        },
         // Once per wake, after all runs, so a schedule that just fired is not
         // reported overdue by the same process. Inside the heartbeat like the runs, so a slow
         // webhook send cannot let the lock read as stale.

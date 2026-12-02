@@ -17,6 +17,14 @@ enum LegacyResidueCleanup {
         var log: @Sendable (String) -> Void
         var logOncePerDay: @Sendable (_ key: String, _ line: String) -> Void
         var claimDay: @Sendable (_ key: String) -> Bool
+        /// `~/Library/LaunchAgents`.
+        var agentsDir: URL
+        /// The running app's executable, which a plist the retire takes must run; nil retires
+        /// nothing.
+        var ownExecutable: URL?
+        var bootout: LaunchAgentService.LaunchctlCall
+        /// `launchctl print`, whose 113 says the job is not loaded.
+        var loadedState: LaunchAgentService.LaunchctlCall
         /// Called before each write into the archive folder and before a source is removed, so a
         /// test can stage what a racing sweep (the tick beside the GUI) does there.
         var interleave: @Sendable (Race, URL) -> Void = { _, _ in }
@@ -40,7 +48,11 @@ enum LegacyResidueCleanup {
                         noteLogFailure(error)
                     }
                 },
-                claimDay: { LegacyResidueLog.claimDay(key: $0) })
+                claimDay: { LegacyResidueLog.claimDay(key: $0) },
+                agentsDir: LaunchAgentService.agentsDir,
+                ownExecutable: Bundle.main.executableURL,
+                bootout: { LaunchAgentService.launchctl("bootout", $0) },
+                loadedState: { LaunchAgentService.launchctl("print", $0) })
         }
 
         private static func noteLogFailure(_ error: Error) {
@@ -53,6 +65,48 @@ enum LegacyResidueCleanup {
 
     static func sweepPerMac(deps: Dependencies = .live) {
         moveArchivedPlists(deps: deps)
+    }
+
+    // MARK: - R5
+
+    /// R5: the tick just ran `label`'s schedule to the end (`TickLoop.runDue`), so a pre-2.8
+    /// plist launchd still fires for it is a second copy. `<label>.plist` is retired through
+    /// `LaunchAgentService.archiveAndRemove` (reserved labels too) only when the schedule is
+    /// enabled and the plist runs this app: its `ProgramArguments[0]`, links resolved, is
+    /// `ownExecutable`, links resolved. A Python-era plist, one at another path and a disabled
+    /// schedule's are left for the Doctor row. Nothing is stored, so a plist laid down again is
+    /// retired at the next success; a kept one is logged once a local day and tried again then.
+    static func retireAfterSuccess(label: String, enabled: Bool, deps: Dependencies) {
+        guard enabled, label != AutomationHealth.tickerLabel, let own = deps.ownExecutable
+        else { return }
+        var info = stat()
+        // The common case on every run: no plist, one file check.
+        guard lstat(deps.agentsDir.appendingPathComponent("\(label).plist").path, &info) == 0
+        else { return }
+        let result = LaunchAgentService.archiveAndRemove(
+            labels: [label], includingManaged: true, in: deps.agentsDir,
+            archiveDir: deps.archiveDir, bootout: deps.bootout, loadedState: deps.loadedState,
+            accept: { runs(own, $0) })
+        if result.removed == [label] {
+            let notify = result.notifyLabels.isEmpty ? ""
+                : "; its --notify webhook was not carried over (redacted in the archive copy)"
+            deps.log("retired the pre-2.8 plist \(label): archived and removed, since the "
+                + "background item runs this schedule\(notify)")
+        } else if result.rejected == [label] {
+            deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): launchd "
+                + "did not confirm its job is unloaded, or it could not be archived or removed; "
+                + "the next successful run tries again")
+        }
+    }
+
+    /// The plist's program, links resolved, is `own`.
+    private static func runs(_ own: URL, _ plist: Data) -> Bool {
+        guard let dict = try? PropertyListSerialization.propertyList(from: plist, format: nil)
+                as? [String: Any],
+              let program = (dict["ProgramArguments"] as? [String])?.first, program.hasPrefix("/")
+        else { return false }
+        return URL(fileURLWithPath: program).resolvingSymlinksInPath().path
+            == own.resolvingSymlinksInPath().path
     }
 
     // MARK: - R10
