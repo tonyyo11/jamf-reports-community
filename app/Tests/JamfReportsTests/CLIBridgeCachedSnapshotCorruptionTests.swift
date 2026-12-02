@@ -97,6 +97,17 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
                       "Valid older snapshot must still be returned even when a newer one is corrupted")
     }
 
+    /// A corrupted newest file gives its place to the next readable one, so asking for one
+    /// snapshot still finds the valid older audit.
+    func testACorruptedNewestDoesNotUseUpTheLimit() async throws {
+        let dir = try snapshotDir(type: "audit")
+        let valid = Data("[0]".utf8)
+        try valid.write(to: dir.appendingPathComponent("audit_20260101T120000.json"))
+        try Data("{".utf8).write(to: dir.appendingPathComponent("audit_20260515T120000.json"))
+        let snapshots = await CLIBridge().cachedJSONSnapshots(profile: profile, type: "audit", limit: 1)
+        XCTAssertEqual(snapshots.map(\.data), [valid])
+    }
+
     // MARK: - All-corrupted → empty (does not crash)
 
     func testAllCorruptedReturnsEmptyWithoutCrash() async throws {

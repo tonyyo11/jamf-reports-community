@@ -1171,13 +1171,13 @@ struct AuditView: View {
         let decoder = JSONDecoder()
         let auditSnapshots = await bridge.cachedJSONSnapshots(profile: loadProfile, type: "audit", limit: 2)
         guard !superseded() else { return }
-        let includesPlatform = await Task.detached(priority: .userInitiated) {
+        let platformSource = await Task.detached(priority: .userInitiated) {
             let config = ProfileService.workspaceURL(for: loadProfile).flatMap {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
             }
-            return AuditRows.includesPlatform(config: config, workspace: loadProfile)
+            return AuditRows.platformSource(config: config, workspace: loadProfile)
         }.value
-        let platformSnapshots = includesPlatform
+        let platformSnapshots = platformSource == .snapshot
             ? await bridge.cachedJSONSnapshots(
                 profile: loadProfile, type: ReportEngine.platformAuditKind, limit: 2)
             : []
@@ -1185,10 +1185,11 @@ struct AuditView: View {
         func decodedFindings(_ snapshot: CLIBridge.CachedJSONSnapshot?) -> [AuditFinding]? {
             snapshot.flatMap { try? decoder.decode([AuditFinding].self, from: $0.data) }
         }
-        // nil: the Platform checks belong here but were not read, which is not "no findings".
-        let platformNow: [AuditFinding]? = includesPlatform
-            ? decodedFindings(platformSnapshots.first) : []
-        platformChecksNotRead = platformNow == nil
+        // nil: the Platform checks belong here but were not read or are turned off, which is
+        // not "no findings". Only the unread case is the reader's to explain.
+        let platformNow = AuditRows.platformFindings(platformSource) {
+            decodedFindings(platformSnapshots.first)
+        }
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
@@ -1197,6 +1198,7 @@ struct AuditView: View {
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
             findings = AuditRows.merged(decoded, platform: platformNow ?? [])
+            platformChecksNotRead = platformSource == .snapshot && platformNow == nil
             lastAuditDate = current.modified
 
             var previous: [AuditFinding]?

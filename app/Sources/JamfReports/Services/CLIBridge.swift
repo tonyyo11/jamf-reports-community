@@ -141,11 +141,12 @@ final class CLIBridge {
 
             // The pickers' rules: no manifest or sync-conflict copy, newest by the filename
             // stamp (a sync provider restamps mtimes), dated by that stamp.
-            return entries
+            return Array(entries
                 .filter { $0.pathExtension == "json" && FileManager.isSelectableSnapshot($0) }
                 .sorted { FileManager.isOlderSnapshot($1, than: $0) }
                 .map { (url: $0, modified: FileManager.snapshotDate(of: $0) ?? .distantPast) }
-                .prefix(max(limit, 0))
+                // Lazily, so a file that cannot be read gives its place to the next one.
+                .lazy
                 .compactMap { item -> CachedJSONSnapshot? in
                     let data: Data
                     do {
@@ -177,6 +178,7 @@ final class CLIBridge {
                     }
                     return CachedJSONSnapshot(data: data, modified: item.modified)
                 }
+                .prefix(max(limit, 0)))
         }.value
     }
 
@@ -1821,10 +1823,12 @@ try await ReportEngine.inventoryCSV(
             category: category)
 
         let watcher = StderrSignalWatcher()
+        // Bounded: the launch sweep runs this unattended, not only the screen's button.
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
+            timeout: ReportEngine.collectKindTimeout,
             onLine: watcher.forwarding(to: onLine)
         )
         if code == 0, let payload = Self.auditPayload(data, watcher: watcher) {
@@ -1890,9 +1894,12 @@ try await ReportEngine.inventoryCSV(
            let payload = Self.auditPayload(data, watcher: watcher) {
             saveJSONSnapshot(data: payload, profile: profile, type: kind, onLine: onLine)
         } else {
+            // Log lines stay English (FailureCause.label is localized).
             let reason = result.map { code, data in
                 code == 0 ? "the answer held no findings list"
-                    : "\(ReportEngine.exitText(code)), \(FailureCause.classify(exitCode: code, stdout: data).label)"
+                    : Localization.english {
+                        "\(ReportEngine.exitText(code)), \(FailureCause.classify(exitCode: code, stdout: data).label)"
+                    }
             } ?? "jamf-cli did not start"
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] Platform audit checks not saved: \(reason)"))

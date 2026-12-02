@@ -108,6 +108,30 @@ final class AuditRowsTests: XCTestCase {
 
     // MARK: - When the kind applies
 
+    /// Turned off on a merged workspace: the earlier audit's Platform rows are unknown, so they
+    /// are not resolved, and nothing about them is said.
+    func testATurnedOffSourceIsUnknownNotEmpty() {
+        let kind = ReportEngine.platformAuditKind
+        let route = PlatformRoute.profile("example-platform")
+        XCTAssertEqual(
+            AuditRows.platformSource(route: route, workspace: "example", collectSkip: [kind]),
+            .turnedOff)
+        XCTAssertEqual(
+            AuditRows.platformSource(route: route, workspace: "example", collectSkip: []),
+            .snapshot)
+        XCTAssertEqual(
+            AuditRows.platformSource(route: .workspaceProfile, workspace: "example", collectSkip: [kind]),
+            .inAudit)
+        let scope = finding("platform", "Empty platform scope")
+        let off = AuditRows.platformFindings(.turnedOff) { [scope] }
+        XCTAssertNil(off)
+        XCTAssertEqual(AuditRows.platformFindings(.inAudit) { nil }?.count, 0)
+        XCTAssertEqual(AuditRows.platformFindings(.snapshot) { [scope] }?.count, 1)
+        let drift = AuditRows.drift(
+            audit: [], before: [scope], platform: off, platformBefore: nil)
+        XCTAssertTrue(drift.resolved.isEmpty)
+    }
+
     func testTurningTheSourceOffLeavesThePlatformChecksOut() {
         let route = PlatformRoute.profile("example-platform")
         XCTAssertTrue(AuditRows.includesPlatform(route: route, workspace: "example", collectSkip: []))
