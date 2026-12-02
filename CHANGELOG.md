@@ -55,10 +55,13 @@ versions in this repository map to git tags.
 - The HTML report's mobile OS version bars are split by platform ("iPadOS 26.5", "tvOS 26.5"), so an Apple TV and an iPhone on the same version no longer share a bar.
 - The workbook's OS Currency tab and the HTML report's OS currency section have visionOS rows. On a fleet with Apple TV or Vision Pro, the daily summary's mobile OS current share counts those devices from the first collect after updating, so its Trends line and a `mobile_os_current_pct` alert can move that day without any device changing.
 - A diagnostic bundle now includes `legacy-cleanup.log` from `~/Library/Logs/JamfReports` when this Mac has one, redacted like a shared log.
+- Schedule files that versions 2.2 to 2.9 archived into `_archived-launchagents` in the workspaces folder now move to `~/Library/Application Support/JamfReports/archived-launchagents/` on this Mac, with any webhook address removed. A file is removed from the old folder only after its copy is in place; one whose name is taken by a different file gets a numbered name. On a synced or shared workspaces folder the files stay where they are, with the webhook address removed. Each cleanup is recorded in `legacy-cleanup.log`.
+- The permission sweep now also makes each workspace folder itself, and the app's `_archive`, `_archived-launchagents`, `_fleet-reports` and `_merged` folders in the workspaces folder, readable by your user account only. Other folders there are not touched. The background item runs it too, at most once a day until it finishes, so a Mac where the app is never opened gets it.
 
 ### Fixed
 
 - On a Mac west of UTC, release dates showed one day early in the workbook's OS Currency tab, the HTML report's OS currency section, OS Updates (all from SOFA) and Patch Compliance's Version History card. They now show the day the source gives.
+- One file the permission sweep cannot change (on a network folder, for example) no longer makes the sweep run again at every launch; it is counted in `legacy-cleanup.log` instead.
 - A scan time far in the future, or a scan file stamped in the future, no longer makes a Mac look freshly scanned; it is rescanned and shows no Scanned date.
 - Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.
 - The Policy Health sheet shows a dash for a summary figure jamf-cli did not report, instead of 0.

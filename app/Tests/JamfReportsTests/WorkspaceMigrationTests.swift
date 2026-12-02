@@ -153,6 +153,118 @@ final class WorkspaceMigrationTests: XCTestCase {
         XCTAssertEqual(try mode(of: profilePath("delta", "x.json")), 0o600)
     }
 
+    // MARK: - Folders the sweep did not reach (R11)
+
+    /// The enumerator starts below the workspace, so the folder itself kept the mode it was made
+    /// with.
+    func test_run_makesTheWorkspaceFolderItselfOwnerOnly() throws {
+        try makeProfile(name: "alpha", files: [:], includeMarker: true)
+        WorkspaceMigration.run(defaults: defaults)
+        XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("alpha")), 0o700)
+    }
+
+    /// The app's own `_` folders in the root are swept by exact name; an operator's `_notes`
+    /// beside them keeps its modes.
+    func test_run_sweepsTheAppsUnderscoreFoldersAndLeavesOthers() throws {
+        let names = ["_archive", "_archived-launchagents", "_fleet-reports", "_merged", "_notes"]
+        for name in names {
+            let folder = tempRoot.appendingPathComponent(name, isDirectory: true)
+            let inner = folder.appendingPathComponent("inner", isDirectory: true)
+            try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: inner.appendingPathComponent("f.txt"))
+            chmod(inner.appendingPathComponent("f.txt").path, 0o644)
+            chmod(inner.path, 0o755)
+            chmod(folder.path, 0o755)
+        }
+
+        WorkspaceMigration.run(defaults: defaults)
+
+        for name in names.dropLast() {
+            let folder = tempRoot.appendingPathComponent(name, isDirectory: true)
+            XCTAssertEqual(try mode(of: folder), 0o700, name)
+            XCTAssertEqual(try mode(of: folder.appendingPathComponent("inner")), 0o700, name)
+            XCTAssertEqual(try mode(of: folder.appendingPathComponent("inner/f.txt")), 0o600, name)
+        }
+        let notes = tempRoot.appendingPathComponent("_notes", isDirectory: true)
+        XCTAssertEqual(try mode(of: notes), 0o755)
+        XCTAssertEqual(try mode(of: notes.appendingPathComponent("inner")), 0o755)
+        XCTAssertEqual(try mode(of: notes.appendingPathComponent("inner/f.txt")), 0o644)
+    }
+
+    /// A link at an allow-listed name is not followed: its target keeps its modes.
+    func test_run_leavesALinkedUnderscoreFolderAlone() throws {
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-migration-outside-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        try Data("x".utf8).write(to: outside.appendingPathComponent("f.txt"))
+        chmod(outside.appendingPathComponent("f.txt").path, 0o644)
+        chmod(outside.path, 0o755)
+        try FileManager.default.createSymbolicLink(
+            at: tempRoot.appendingPathComponent("_merged"), withDestinationURL: outside)
+
+        let result = WorkspaceMigration.run(defaults: defaults)
+
+        XCTAssertEqual(result.chmodFailures, 0, "a link is skipped, not a failure")
+        XCTAssertEqual(try mode(of: outside), 0o755)
+        XCTAssertEqual(try mode(of: outside.appendingPathComponent("f.txt")), 0o644)
+    }
+
+    /// One chmod that fails (EPERM on a network root, here an immutable file) is counted, and no
+    /// longer keeps the sentinel unstamped, which reran the whole migration on every launch.
+    func test_runIfNeeded_aChmodFailureStillStampsTheSentinel() throws {
+        try makeProfile(name: "alpha", files: ["locked.json": 0o644], includeMarker: true)
+        let locked = profilePath("alpha", "locked.json")
+        XCTAssertEqual(chflags(locked.path, UInt32(UF_IMMUTABLE)), 0)
+        addTeardownBlock { chflags(locked.path, 0) }
+
+        XCTAssertEqual(WorkspaceMigration.run(defaults: defaults).chmodFailures, 1)
+        XCTAssertTrue(WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1"))
+        XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "test-v1")
+    }
+
+    /// The tick tries at most once a local day, so a failure that leaves the sentinel unstamped
+    /// does not rerun the sweep on every 300 s wake.
+    func test_runIfNeededAtMostDaily_runsOncePerDay() throws {
+        try makeProfile(name: "alpha", files: ["doc.json": 0o644], includeMarker: true)
+        let tried = tempRoot.appendingPathComponent("support/workspace-migration-tried")
+        try FileManager.default.createDirectory(
+            at: tried.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("2026-12-02".utf8).write(to: tried)
+
+        XCTAssertFalse(WorkspaceMigration.runIfNeededAtMostDaily(
+            day: "2026-12-02", defaults: defaults, version: "test-v1", triedURL: tried))
+        XCTAssertEqual(try mode(of: profilePath("alpha", "doc.json")), 0o644)
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey))
+
+        XCTAssertTrue(WorkspaceMigration.runIfNeededAtMostDaily(
+            day: "2026-12-03", defaults: defaults, version: "test-v1", triedURL: tried))
+        XCTAssertEqual(try mode(of: profilePath("alpha", "doc.json")), 0o600)
+        XCTAssertEqual(try String(contentsOf: tried, encoding: .utf8), "2026-12-03")
+        XCTAssertEqual(try mode(of: tried), 0o600)
+    }
+
+    /// A day that cannot be recorded is not tried, or every wake would try again.
+    func test_runIfNeededAtMostDaily_skipsWhenTheDayCannotBeRecorded() throws {
+        try makeProfile(name: "alpha", files: ["doc.json": 0o644], includeMarker: true)
+        let blocker = tempRoot.appendingPathComponent("not-a-folder")
+        try Data().write(to: blocker)
+        let tried = blocker.appendingPathComponent("workspace-migration-tried")
+
+        XCTAssertFalse(WorkspaceMigration.runIfNeededAtMostDaily(
+            day: "2026-12-02", defaults: defaults, version: "test-v1", triedURL: tried))
+        XCTAssertEqual(try mode(of: profilePath("alpha", "doc.json")), 0o644)
+    }
+
+    /// A version already done costs the tick nothing and writes no stamp.
+    func test_runIfNeededAtMostDaily_skipsWhenTheSentinelMatches() throws {
+        let tried = tempRoot.appendingPathComponent("workspace-migration-tried")
+        defaults.set("test-v1", forKey: WorkspaceMigration.sentinelKey)
+        XCTAssertFalse(WorkspaceMigration.runIfNeededAtMostDaily(
+            day: "2026-12-02", defaults: defaults, version: "test-v1", triedURL: tried))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tried.path))
+    }
+
     // MARK: - Helpers
 
     private func makeProfile(

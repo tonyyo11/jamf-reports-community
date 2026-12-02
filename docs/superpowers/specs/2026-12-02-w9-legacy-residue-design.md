@@ -125,7 +125,8 @@ at the top of every Jamf Pro collect, on any storage, is a named exception and s
 *   **G5: no credential stays in an old copy.** `config.yaml.bak-*` copies are rewritten through
     `ConfigService.scrubbedForBackup`, run logs in `automation/logs` through `LogRedactor.redact`,
     and archived plists through `LaunchAgentService.redactedPlistData`, on local and shared storage,
-    keeping each file's mode and modification date.
+    keeping each file's modification date, and its mode except an archived plist, which becomes
+    0600 (section 1).
 *   **G6: the app's own folders get the modes every workspace folder gets.** The permission sweep
     covers the workspace folders themselves and `_archive`, `_archived-launchagents`,
     `_fleet-reports` and `_merged` in the root. `_archived-launchagents` on a local root moves to

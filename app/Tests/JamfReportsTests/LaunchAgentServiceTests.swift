@@ -622,6 +622,18 @@ final class LaunchAgentServiceTests: XCTestCase {
         XCTAssertTrue(args.contains("snapshot-only"), "non-secret args are preserved")
     }
 
+    /// A copy already redacted is not a change, so a sweep of a shared archive folder that leaves
+    /// its files in place rewrites and logs nothing on the next wake.
+    func testRedactedPlistDataReturnsNilWhenAlreadyRedacted() throws {
+        let url = try writePlist([
+            "Label": "\(prefix).dummy.notify-sched",
+            "ProgramArguments": [
+                "/usr/local/bin/jamf-cli-reports", "--notify", "<redacted-on-archive>",
+            ],
+        ])
+        XCTAssertNil(LaunchAgentService.redactedPlistData(at: url))
+    }
+
     func testRedactedPlistDataReturnsNilWhenNoSecret() throws {
         let url = try writePlist([
             "Label": "\(prefix).dummy.plain-sched",

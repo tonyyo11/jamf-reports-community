@@ -16,6 +16,8 @@ import Foundation
 /// 3. Triggers `WorkspacePermissionHardener.tighten(profile:)` on each
 ///    workspace to backfill 0644 artifacts created by older app builds or
 ///    by CLI runs that bypassed Wave 1 hooks.
+/// 4. (2.13, R11) Makes each workspace folder itself 0700 and sweeps the root's own
+///    `_archive`, `_archived-launchagents`, `_fleet-reports` and `_merged` folders.
 ///
 /// The migration is idempotent — it gates on a per-version `UserDefaults`
 /// sentinel (`JRC_SpotlightPurge_DoneForVersion`) and short-circuits when
@@ -56,6 +58,33 @@ enum WorkspaceMigration {
         return true
     }
 
+    /// Where the tick records the local day it last tried the migration (`yyyy-MM-dd`).
+    static func triedURL() -> URL {
+        AppSupport.directory().appendingPathComponent("workspace-migration-tried")
+    }
+
+    /// `runIfNeeded` for the tick, at most once per local `day`: a failure that leaves the
+    /// sentinel unstamped would otherwise rerun the whole sweep on every 300 s wake. The day is
+    /// recorded before the run, and a day that cannot be recorded skips it.
+    @discardableResult
+    static func runIfNeededAtMostDaily(
+        day: String, defaults: UserDefaults = .standard, version: String = currentAppVersion(),
+        triedURL: URL = triedURL()
+    ) -> Bool {
+        guard defaults.string(forKey: sentinelKey) != version else { return false }
+        let tried = (try? BoundedFile.read(triedURL, limit: 64, followSymlinks: false))
+            .map { String(decoding: $0, as: UTF8.self) }
+        guard tried != day else { return false }
+        do {
+            try AtomicInstall.write(Data(day.utf8), to: triedURL, mode: 0o600)
+        } catch {
+            AppLogger.collect.warning(
+                "WorkspaceMigration: day not recorded, skipped: \(error.englishDescription, privacy: .private)")
+            return false
+        }
+        return runIfNeeded(defaults: defaults, version: version)
+    }
+
     /// Per-profile migration outcome — `succeeded` is the AND of marker drop,
     /// Spotlight disable, and the permission sweep for the profile.
     struct ProfileResult: Sendable, Equatable {
@@ -67,6 +96,11 @@ enum WorkspaceMigration {
     /// `runIfNeeded`) gate the per-version sentinel on `allSucceeded`.
     struct RunResult: Sendable, Equatable {
         let profiles: [ProfileResult]
+        /// Entries a chmod failed on. Counted apart: one EPERM on a network root must not keep
+        /// the sentinel unstamped and rerun the migration on every launch.
+        var chmodFailures = 0
+        /// Entries whose mode the run changed.
+        var tightened = 0
 
         var allSucceeded: Bool { profiles.allSatisfy { $0.succeeded } }
         var failedProfiles: [String] { profiles.filter { !$0.succeeded }.map { $0.profile } }
@@ -87,6 +121,7 @@ enum WorkspaceMigration {
             "WorkspaceMigration: starting Spotlight + permissions backfill for \(profiles.count, privacy: .public) profile(s)"
         )
 
+        var counts = RunResult(profiles: [])
         var results: [ProfileResult] = []
         for profile in profiles {
             guard let workspace = ProfileService.workspaceURL(for: profile) else {
@@ -95,11 +130,55 @@ enum WorkspaceMigration {
             }
             let marker = dropNeverIndexMarker(at: workspace)
             let spotlight = disableSpotlight(at: workspace)
+            // The hardener's walk starts below the workspace, so the folder itself is done here.
+            counts.add(ownerOnly(workspace))
             let sweep = WorkspacePermissionHardener.tighten(profile: profile)
-            let succeeded = marker && spotlight && (sweep.enumerated && sweep.failed == 0)
-            results.append(ProfileResult(profile: profile, succeeded: succeeded))
+            counts.add(sweep)
+            results.append(ProfileResult(
+                profile: profile, succeeded: marker && spotlight && sweep.enumerated))
         }
-        return RunResult(profiles: results)
+        for name in appFolderNames {
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            // Exact names only, and a link at one is never followed.
+            var info = stat()
+            guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
+            counts.add(ownerOnly(folder))
+            counts.add(WorkspacePermissionHardener.tighten(directory: folder))
+        }
+        let result = RunResult(
+            profiles: results, chmodFailures: counts.chmodFailures, tightened: counts.tightened)
+        if result.tightened > 0 || result.chmodFailures > 0 {
+            let line = "permission sweep: tightened \(result.tightened) entries,"
+                + " chmod failed on \(result.chmodFailures)"
+            AppLogger.collect.notice("WorkspaceMigration: \(line, privacy: .public)")
+            log(line)
+        }
+        return result
+    }
+
+    /// The app's own folders in the workspaces root, which hold no `config.yaml`. An operator's
+    /// other `_` folders (`_notes`) are never touched.
+    static let appFolderNames = ["_archive", "_archived-launchagents", "_fleet-reports", "_merged"]
+
+    private static func log(_ line: String) {
+        do { try LegacyResidueLog.append(line) } catch {
+            AppLogger.collect.warning(
+                "legacy-cleanup.log not written: \(error.englishDescription, privacy: .private)")
+        }
+    }
+
+    /// `folder` itself to 0700 through a descriptor opened without following a link.
+    private static func ownerOnly(_ folder: URL) -> WorkspacePermissionHardener.SweepResult {
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return .init(touched: 0, failed: 1, enumerated: true) }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { return .init(touched: 0, failed: 1, enumerated: true) }
+        if info.st_mode & 0o7777 == 0o700 { return .init(touched: 1, failed: 0, enumerated: true) }
+        guard fchmod(fd, 0o700) == 0 else {
+            return .init(touched: 0, failed: 1, enumerated: true)
+        }
+        return .init(touched: 1, failed: 0, enumerated: true, changed: 1)
     }
 
     /// Helper: app's `CFBundleShortVersionString`, falling back to a constant
@@ -207,5 +286,12 @@ enum WorkspaceMigration {
             )
         }
         return true
+    }
+}
+
+private extension WorkspaceMigration.RunResult {
+    mutating func add(_ sweep: WorkspacePermissionHardener.SweepResult) {
+        chmodFailures += sweep.failed
+        tightened += sweep.changed
     }
 }
