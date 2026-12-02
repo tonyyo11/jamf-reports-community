@@ -188,6 +188,21 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertEqual(result.unreadableKinds, [])
     }
 
+    /// A peer can name a file for the year 2999; that date is no collection time and no first sight.
+    func testAFarFutureStampDatesNeitherTheEvaluationNorTheFirstSeen() throws {
+        let dir = try dataDir()
+        let far = Date(timeIntervalSince1970: 32_472_144_000)
+        let file = try write("[]", kind: "protect-computers", at: far, in: dir)
+        let result = try XCTUnwrap(ProtectAgentHealthLoader.load(
+            dataDir: dir, computers: try rows(#"[{"connectionStatus":"Connected"}]"#),
+            computersFile: file, clock: now))
+        XCTAssertEqual(result.health.disconnected, .unavailable(.noCollectionTime))
+        let folder = dir.appendingPathComponent(ReportEngine.protectInstallerKind)
+        try write(#"[{"installerVersion":"5.1"}]"#, kind: ReportEngine.protectInstallerKind,
+                  at: far, in: dir)
+        XCTAssertNil(ProtectAgentHealthLoader.firstSeen([5, 1], in: folder, now: now))
+    }
+
     func testAComputersFileWithNoStampEvaluatesNothing() throws {
         let dir = try dataDir()
         let file = try write("[]", kind: "protect-computers", at: nil, in: dir)

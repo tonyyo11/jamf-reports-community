@@ -174,6 +174,59 @@ struct StringOrIgnored: Decodable {
     }
 }
 
+/// A list item read as the text retry in `decodeConfig` reads it: a string, or an unquoted number
+/// as its digits (`26`, `26.10` stays as written). A quoted `"true"` arrives as a boolean and keeps
+/// its text. Mappings, lists and nulls read as nil.
+struct TextOrIgnored: Decodable {
+    let value: String?
+    init(from decoder: Decoder) throws {
+        let single = try decoder.singleValueContainer()
+        value = (try? single.decode(String.self)) ?? (try? single.decode(Int.self)).map(String.init)
+            ?? (try? single.decode(Bool.self)).map { $0 ? "true" : "false" }
+    }
+
+    /// The same test on a raw document value, for Config Doctor.
+    static func readsAsText(_ raw: Any) -> Bool { raw is String || raw is Int || raw is Bool }
+}
+
+extension KeyedDecodingContainer {
+    /// A text list that keeps its text and number items; any other item is dropped, a non-list
+    /// reads as nil.
+    func lenientStrings(forKey key: Key) -> [String]? {
+        (try? decodeIfPresent([TextOrIgnored].self, forKey: key))?.compactMap(\.value)
+    }
+}
+
+extension CustomEAConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        column = try c.decode(String.self, forKey: .column)
+        type = try c.decode(EAType.self, forKey: .type)
+        trueValue = try c.decodeIfPresent(String.self, forKey: .trueValue)
+        warningThreshold = try c.decodeIfPresent(Int.self, forKey: .warningThreshold)
+        criticalThreshold = try c.decodeIfPresent(Int.self, forKey: .criticalThreshold)
+        currentVersions = c.lenientStrings(forKey: .currentVersions)
+        warningDays = try c.decodeIfPresent(Int.self, forKey: .warningDays)
+    }
+}
+
+extension SheetsConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        only = c.lenientStrings(forKey: .only)
+        skip = c.lenientStrings(forKey: .skip)
+        order = c.lenientStrings(forKey: .order)
+    }
+}
+
+extension PlatformConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        complianceBenchmarks = c.lenientStrings(forKey: .complianceBenchmarks)
+    }
+}
+
 extension JamfCLIConfig {
     /// A mistyped `keep_account_names` reads as false rather than failing the whole decode; the
     /// other keys decode as the synthesized initializer did.

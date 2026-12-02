@@ -54,6 +54,27 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertFalse(health.hasAttempt)
     }
 
+    func testAFarFutureStampIsNotTheSnapshotsDate() throws {
+        try #"{"notAfter":1900000000}"#.write(
+            to: dir.appendingPathComponent("\(kind)/\(kind)_29990101T000000.json"),
+            atomically: true, encoding: .utf8)
+        let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
+        XCTAssertNil(health.credentials.first?.asOf, "a 2999 stamp dates nothing")
+        XCTAssertEqual(health.credentials.first?.fact, .unreadable,
+                       "no trusted date is never read as a current value")
+    }
+
+    func testAStampAheadOfNowIsCappedAtNow() throws {
+        try #"{"notAfter":1900000000}"#.write(
+            to: dir.appendingPathComponent("\(kind)/\(kind)_20260921T180000.json"),
+            atomically: true, encoding: .utf8)
+        let early = DateComponents(calendar: .current, year: 2026, month: 9, day: 21, hour: 12)
+            .date!
+        let asOf = ServerHealth.load(dataDir: dir, warningDays: 90, now: early)
+            .credentials.first?.asOf
+        XCTAssertEqual(asOf, early)
+    }
+
     func testALandedCredentialIsAValue() throws {
         try snapshot(#"{"notAfter":\#(Int(now.timeIntervalSince1970) + 40 * 86_400)}"#)
         guard case .value(.credential(let credential), let stale)? = fact() else {

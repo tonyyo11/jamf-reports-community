@@ -139,7 +139,6 @@ struct MSCPChartDataBuilder: Sendable {
 
         // --- Source 2: ea-results snapshots (preferred — full fidelity backfill) ---
         let eaResultsDir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
-        let fm = FileManager.default
         guard let files = FileManager.snapshotFolderEntries(in: eaResultsDir) else {
             return sortedByBaseline(byBaseline)
         }
@@ -160,7 +159,8 @@ struct MSCPChartDataBuilder: Sendable {
                 )
                 continue
             }
-            let snapshotDate = dateFromSnapshotFilename(url, fm: fm)
+            // No trusted date (a far-future stamp) is no point, never 0001-01-01.
+            guard let snapshotDate = FileManager.snapshotDate(of: url) else { continue }
             let dayKey = SummaryJSONParser.dateFormatter.string(from: snapshotDate)
             let isSalvaged = EAResultRow.isSalvageReason(decoded.reason)
 

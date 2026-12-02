@@ -33,6 +33,7 @@ extension ConfigDoctorService {
         rows += thresholdValueRows(config)
         rows += wholeNumberRows(raw)
         rows += customEAValueRows(config)
+        rows += textListRows(raw)
         rows += alertValueRows(config.alerts, raw: raw)
         rows += productValueRows(config, profile: profile)
         rows += displayValueRows(raw)
@@ -385,6 +386,44 @@ extension ConfigDoctorService {
                 L("Set a whole number of days from 1 to 365, or remove the key.")))
         }
         return rows
+    }
+
+    /// The text-list keys the decoder reads leniently: a value that is no list reads as unset and a
+    /// non-text item is skipped, so each is named from the file as typed.
+    private static func textListRows(_ raw: [String: Any]) -> [DoctorRow] {
+        var found: [(key: String, value: Any?)] = ["only", "skip", "order"].map {
+            ("sheets.\($0)", ConfigLoader.rawValue(at: ["sheets", $0], in: raw))
+        }
+        let benchmarks = "platform.compliance_benchmarks"
+        found.append((benchmarks, ConfigLoader.rawValue(
+            at: benchmarks.split(separator: ".").map(String.init), in: raw)))
+        let eas = ConfigLoader.rawValue(at: ["custom_eas"], in: raw) as? [Any] ?? []
+        for (index, ea) in eas.enumerated() {
+            found.append(("custom_eas[\(index)].current_versions",
+                          (ea as? [String: Any])?["current_versions"]))
+        }
+        var rows: [DoctorRow] = []
+        for (key, value) in found {
+            guard let value, !(value is NSNull) else { continue }
+            guard let items = value as? [Any] else {
+                rows.append(valueRow(
+                    key, L("\(key) is not a list, so the app ignores it."),
+                    L("Write it as a list of text values."), tag: ".notList"))
+                continue
+            }
+            let strays = items.filter { !TextOrIgnored.readsAsText($0) }.map { ConfigSchema.displayText(yamlish($0)) }
+            if !strays.isEmpty {
+                let detail = strays.count == 1
+                    ? L("\(listed(strays)) in \(key) is not text, so the app skips it.")
+                    : L("\(listed(strays)) in \(key) are not text, so the app skips them.")
+                // An empty sheets list does nothing (`SheetsConfig.applyTo`).
+                let hint = key.hasPrefix("sheets.") && strays.count == items.count
+                    ? L("Quote them to keep them as text. With every item skipped, the list is empty and does nothing.")
+                    : L("Quote it to keep it as text.")
+                rows.append(valueRow(key, detail, hint, tag: ".dropped"))
+            }
+        }
+        return Array(rows.prefix(20))
     }
 
     /// `true_value` is left out: the period report reads it for any type.

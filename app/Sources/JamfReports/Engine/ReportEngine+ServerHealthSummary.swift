@@ -14,8 +14,9 @@ extension ReportEngine {
             guard let url = try? latestSnapshotURL(
                 kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
             else { return nil }
-            return SummaryJSONParser.dateFormatter.string(
-                from: MSCPChartDataBuilder.dateFromSnapshotFilename(url))
+            // No trusted date (a stamp planted far ahead) is no figure, never 0001-01-01.
+            return FileManager.snapshotDate(of: url, now: now)
+                .map(SummaryJSONParser.dateFormatter.string(from:))
         }
         let health = ServerHealth.load(
             dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
