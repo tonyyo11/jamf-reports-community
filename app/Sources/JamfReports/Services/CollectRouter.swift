@@ -176,6 +176,7 @@ enum CollectRouter {
         gate: @escaping Gate = realGate,
         locateJamfCLI: @escaping @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         schoolScanLimits: ReportEngine.SchoolDeviceScanLimits = .init(),
+        claimRenewal: TimeInterval = SharedWorkspace.claimRenewal,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws {
         try await AttentionLog.recording(profile: workspace.name) {
@@ -187,7 +188,8 @@ enum CollectRouter {
                 schoolCollect: schoolCollect, protectCollect: protectCollect,
                 securityCollect: securityCollect,
                 resolved: resolved, gate: gate, locateJamfCLI: locateJamfCLI,
-                schoolScanLimits: schoolScanLimits, now: now, onLine: onLine)
+                schoolScanLimits: schoolScanLimits, claimRenewal: claimRenewal, now: now,
+                onLine: onLine)
             }
         }
     }
@@ -207,6 +209,7 @@ enum CollectRouter {
         gate: Gate,
         locateJamfCLI: @escaping @Sendable () -> URL?,
         schoolScanLimits: ReportEngine.SchoolDeviceScanLimits,
+        claimRenewal: TimeInterval,
         now: Date,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws {
@@ -283,7 +286,8 @@ enum CollectRouter {
             // Renewed while the run lasts: one source can run longer than the claim's TTL.
             let renewal = holdsClaim ? SharedWorkspace.ClaimRenewal.start(
                 profile: profile, operation: "collect",
-                ttl: config?.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL) : nil
+                ttl: config?.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL,
+                every: claimRenewal) : nil
             defer {
                 renewal?.stop()
                 if holdsClaim { SharedWorkspace.release(profile: profile) }
