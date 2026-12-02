@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.
 - The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
 - Reports and Data Sources no longer freeze the window while they list and open every report workbook and snapshot family.

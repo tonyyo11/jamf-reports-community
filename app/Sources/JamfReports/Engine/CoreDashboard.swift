@@ -2607,7 +2607,8 @@ struct CoreDashboard: Sendable {
             let latest: String
             let adjTotal: Int
             let adjSecondary: Int
-            let adjPct: Double
+            /// Nil for a title with no devices: it has no share, so no band.
+            let adjPct: Double?
         }
 
         let patchRows: [PatchRow] = patchItems.compactMap { item in
@@ -2620,7 +2621,7 @@ struct CoreDashboard: Sendable {
                 primary > 0 ? Int((Double(primary) * activeRatio).rounded()) : 0,
                 adjTotal
             )
-            let adjPct = adjTotal > 0 ? Double(adjPrimary) / Double(adjTotal) : 0.0
+            let adjPct = adjTotal > 0 ? Double(adjPrimary) / Double(adjTotal) : nil
             return PatchRow(
                 title: item.title,
                 latest: item.latest,
@@ -2632,11 +2633,12 @@ struct CoreDashboard: Sendable {
 
         let totalTitles = patchRows.count
         let fleetPct = PatchStatusService.fleetCompliancePct(patchItems)
-        let excellent = patchRows.filter { $0.adjPct >= 0.95 }.count
-        let good = patchRows.filter { $0.adjPct >= 0.80 && $0.adjPct < 0.95 }.count
-        let warning = patchRows.filter { $0.adjPct >= 0.50 && $0.adjPct < 0.80 }.count
-        let critical = patchRows.filter { $0.adjPct < 0.50 }.count
-        let top10 = patchRows.sorted { $0.adjPct < $1.adjPct }.prefix(10)
+        let measured = patchRows.compactMap { row in row.adjPct.map { (row, $0) } }
+        let excellent = measured.filter { $0.1 >= 0.95 }.count
+        let good = measured.filter { $0.1 >= 0.80 && $0.1 < 0.95 }.count
+        let warning = measured.filter { $0.1 >= 0.50 && $0.1 < 0.80 }.count
+        let critical = measured.filter { $0.1 < 0.50 }.count
+        let top10 = measured.sorted { $0.1 < $1.1 }.prefix(10)
 
         let ws = workbook.addSheet("Patch Summary Dashboard")
         let ts = ISO8601Time.string(Date())
@@ -2712,11 +2714,11 @@ struct CoreDashboard: Sendable {
         let top10Hdrs = ["Title", "Latest Version", "Adjusted Completion %", "Out of Date (Adj)"]
         for (col, h) in top10Hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
-        for pr in top10 {
-            let adjPctStr = config.percentFormat.text(pr.adjPct * 100)
+        for (pr, pct) in top10 {
+            let adjPctStr = config.percentFormat.text(pct * 100)
             ws.write(pr.title, row: row, col: 0, format: .cell)
             ws.write(pr.latest, row: row, col: 1, format: .cell)
-            ws.write(adjPctStr, row: row, col: 2, format: Self.colorForPct(pr.adjPct * 100))
+            ws.write(adjPctStr, row: row, col: 2, format: Self.colorForPct(pct * 100))
             ws.write(pr.adjSecondary, row: row, col: 3, format: .cell)
             row += 1
         }
