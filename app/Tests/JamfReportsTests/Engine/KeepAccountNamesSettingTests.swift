@@ -60,7 +60,8 @@ final class KeepAccountNamesSettingTests: XCTestCase {
     /// A comment is not a typed value.
     func testACommentNamingTheKeyIsStillAbsent() {
         XCTAssertEqual(ConfigLoader.keepAccountNamesSetting(
-            text: "# keep_account_names: true\njamf_cli:\n  profile: \"x\"  # keep_account_names\n"),
+            text: "# keep_account_names: true\njamf_cli:\n"
+                + "  profile: \"x\"  # keep_account_names\n"),
             .absent)
     }
 }

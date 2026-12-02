@@ -1,0 +1,401 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// `ReportEngine.reduceAccountNames`: the one-time removal of account names and purchasing
+/// details from snapshots saved before 2.12 (case matrix A1-A4, A18-A25).
+final class AccountNameReduceTests: XCTestCase {
+
+    private var root: URL!
+    private var workspace: URL!
+    private var dataDir: URL!
+    private let profile = "reduceprof"
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        func add(_ line: CLIBridge.LogLine) {
+            lock.lock(); defer { lock.unlock() }
+            stored.append(line.text)
+        }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
+    }
+
+    private static let names = #"""
+        [{"id":"1","general":{"name":"Mac-A","lastLoggedInUsernameMdm":"placeholder-user"},
+          "userAndLocation":{"username":"placeholder-user","realname":"Placeholder Name"},
+          "purchasing":{"poDate":"2022-06-01","vendor":"Example Vendor"}}]
+        """#
+    private static let mobileNames = #"""
+        [{"id":"7","general":{"udid":"U-1","lastLoggedInUsernameSelfService":"placeholder"},
+          "userAndLocation":{"username":"placeholder","realName":"Placeholder Name"}}]
+        """#
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("reduce-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        workspace = workspaces.appendingPathComponent(profile, isDirectory: true)
+        dataDir = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        try config("jamf_cli:\n  profile: \"\(profile)\"\n")
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        for dir in ["computers", "devices"] {
+            chmod(dataDir.appendingPathComponent(dir).path, 0o700)
+        }
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func config(_ text: String) throws {
+        try text.write(to: workspace.appendingPathComponent("config.yaml"),
+                       atomically: true, encoding: .utf8)
+    }
+
+    @discardableResult
+    private func snapshot(
+        _ kind: String, _ stamp: String, _ text: String, under base: URL? = nil
+    ) throws -> URL {
+        let folder = (base ?? dataDir).appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("\(kind)_\(stamp).json")
+        try Data(text.utf8).write(to: file)
+        return file
+    }
+
+    private func reduce(
+        mode: ReportEngine.AccountNameReduceMode = .automatic,
+        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines()
+    ) throws -> ReportEngine.AccountNameReduceRecord? {
+        var asked = 0
+        return ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: mode, now: now,
+            shouldStop: {
+                defer { asked += 1 }
+                return stopAfter.map { asked >= $0 } ?? false
+            },
+            stillHolds: { holds },
+            gateProbes: .init(home: root, hasPin: { _ in false }),
+            onLine: lines.add)
+    }
+
+    private func text(_ url: URL) throws -> String {
+        String(decoding: try Data(contentsOf: url), as: UTF8.self)
+    }
+
+    private func mtime(_ url: URL) throws -> Date? {
+        try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+    }
+
+    private var stateFiles: [String] {
+        (try? FileManager.default.contentsOfDirectory(
+            atPath: dataDir.appendingPathComponent("state").path)) ?? []
+    }
+
+    // MARK: - A1
+
+    func testA1AbsentOrFalseReducesEverySnapshotAndCompletes() throws {
+        for keep in ["", "  keep_account_names: false\n", "  keep_account_names: \"false\"\n"] {
+            try config("jamf_cli:\n  profile: \"\(profile)\"\n" + keep)
+            let computers = try snapshot("computers", "2026-01-01T000000", Self.names)
+            let mobile = try snapshot(MobileFleetService.deviceKind, "2026-01-02T000000",
+                                      Self.mobileNames)
+            let record = try XCTUnwrap(try reduce(), keep)
+            XCTAssertTrue(record.complete, keep)
+            XCTAssertEqual(record.reduced, 2, keep)
+            for (file, gone) in [(computers, "lastLoggedInUsernameMdm"), (computers, "realname"),
+                                 (computers, "Example Vendor"), (mobile, "Placeholder Name")] {
+                XCTAssertFalse(try text(file).contains(gone), "\(keep) \(gone)")
+            }
+            XCTAssertTrue(try text(computers).contains("2022-06-01"), "poDate stays")
+            XCTAssertTrue(try text(computers).contains("\"username\""), "username stays")
+            XCTAssertEqual(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.complete, true)
+            try FileManager.default.removeItem(at: dataDir)
+            try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        }
+    }
+
+    /// Newest first: a pass stopped after one file has reduced the newest.
+    func testA1TheNewestFileIsReducedFirst() throws {
+        let older = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let newer = try snapshot("computers", "2026-03-01T000000", Self.names)
+        _ = try reduce(stopAfter: 1)
+        XCTAssertFalse(try text(newer).contains("Placeholder Name"))
+        XCTAssertTrue(try text(older).contains("Placeholder Name"))
+    }
+
+    // MARK: - A2-A4
+
+    func testA2AKeptValueChangesNoByte() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        for keep in ["true", "\"true\"", "yes", "1", "[true]"] {
+            try config("jamf_cli:\n  profile: \"\(profile)\"\n  keep_account_names: \(keep)\n")
+            for mode in [ReportEngine.AccountNameReduceMode.automatic, .operator] {
+                XCTAssertNil(try reduce(mode: mode), keep)
+            }
+            XCTAssertEqual(try text(file), Self.names, keep)
+            XCTAssertEqual(stateFiles, [], keep)
+        }
+    }
+
+    func testA3ASkippedLineOrAParseNoteChangesNoByte() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        for yaml in ["jamf_cli:\n  profile: \"\(profile)\"\n keep_account_names: true\n",
+                     "jamf_cli:\n  profile: \"\(profile)\"\nnotes: |\n  text\n"] {
+            try config(yaml)
+            XCTAssertNil(try reduce(), yaml)
+            XCTAssertEqual(try text(file), Self.names, yaml)
+        }
+    }
+
+    func testA4AConfigThatDoesNotDecodeOrIsMissingChangesNoByte() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        try config("jamf_cli: \"not a block\"\n")
+        XCTAssertNil(try reduce(mode: .operator))
+        try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertNil(try reduce(mode: .operator))
+        XCTAssertEqual(try text(file), Self.names)
+        XCTAssertEqual(stateFiles, [], "no checked list, no record")
+    }
+
+    // MARK: - Storage
+
+    func testAutomaticRefusesASharedWorkspaceTheOperatorModeDoesNot() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        try config("jamf_cli:\n  profile: \"\(profile)\"\nshared_workspace:\n  enabled: true\n")
+        XCTAssertNil(try reduce())
+        XCTAssertEqual(try text(file), Self.names)
+        XCTAssertNotNil(try reduce(mode: .operator))
+        XCTAssertFalse(try text(file).contains("Placeholder Name"))
+    }
+
+    // MARK: - A18-A25
+
+    func testA18KeptFilesAreReducedOnceTheValueTurnsFalse() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        try config("jamf_cli:\n  profile: \"\(profile)\"\n  keep_account_names: true\n")
+        XCTAssertNil(try reduce())
+        try config("jamf_cli:\n  profile: \"\(profile)\"\n  keep_account_names: false\n")
+        XCTAssertEqual(try reduce()?.reduced, 1)
+        XCTAssertFalse(try text(file).contains("Placeholder Name"))
+    }
+
+    func testA19ABudgetStopResumesOnTheNextPassWithNoStoppedEarlyMarker() throws {
+        let files = try (1...3).map {
+            try snapshot("computers", "2026-01-0\($0)T000000", Self.names)
+        }
+        let lines = Lines()
+        let first = try XCTUnwrap(try reduce(stopAfter: 2, lines: lines))
+        XCTAssertFalse(first.complete)
+        XCTAssertEqual(first.reduced, 2)
+        XCTAssertEqual(first.left, 1)
+        XCTAssertTrue(try text(files[0]).contains("Placeholder Name"), "the oldest is left")
+        XCTAssertFalse(lines.all.contains { $0.contains(ReportEngine.stoppedEarlyMarker) })
+        XCTAssertFalse(lines.all.contains { $0.hasPrefix("[partial]") })
+        XCTAssertTrue(lines.all.contains { $0.contains("1 files left for the next collect") })
+        let second = try XCTUnwrap(try reduce())
+        XCTAssertTrue(second.complete)
+        XCTAssertEqual(second.reduced, 1, "the finished files are on the checked list")
+        XCTAssertEqual(second.checked, 3)
+        XCTAssertFalse(try text(files[0]).contains("Placeholder Name"))
+    }
+
+    func testA20ACrashBetweenStampAndWriteIsRepairedWithTheSameBytes() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let reduced = try XCTUnwrap(ReportEngine.accountNameReducer(forKind: "computers")?
+            .reduce(Data(Self.names.utf8)))
+        // The manifest already names the reduced bytes; the file still holds the original.
+        try SnapshotManifest.record(snapshotFile: file, data: reduced)
+        XCTAssertEqual(try reduce()?.reduced, 1)
+        XCTAssertEqual(try Data(contentsOf: file), reduced)
+        XCTAssertEqual(SnapshotManifest.entries(in: file.deletingLastPathComponent())[
+            file.lastPathComponent]?.lowercased(), SnapshotManifest.sha256Hex(reduced))
+    }
+
+    func testA21AFailedWriteOrUnreadableFileKeepsThePassIncomplete() throws {
+        let readOnly = try snapshot("computers", "2026-01-01T000000", Self.names)
+        chmod(readOnly.deletingLastPathComponent().path, 0o500)
+        var record = try XCTUnwrap(try reduce())
+        XCTAssertFalse(record.complete)
+        XCTAssertEqual(record.skipped.writeFailed, 1)
+        chmod(readOnly.deletingLastPathComponent().path, 0o700)
+        let unreadable = try snapshot("app-status", "2026-01-01T000000",
+                                      #"[{"device_failures":[{"username":"x"}]}]"#)
+        chmod(unreadable.path, 0)
+        defer { chmod(unreadable.path, 0o600) }
+        record = try XCTUnwrap(try reduce())
+        XCTAssertFalse(record.complete)
+        XCTAssertEqual(record.skipped.unreadable, 1)
+        XCTAssertEqual(record.reduced, 1, "the write that failed is retried")
+    }
+
+    func testA22LinksHardLinksAndNonJSONAreCountedAndComplete() throws {
+        let target = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let folder = target.deletingLastPathComponent()
+        let outside = root.appendingPathComponent("outside.json")
+        try Data(Self.names.utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("computers_2026-01-02T000000.json"),
+            withDestinationURL: outside)
+        try FileManager.default.linkItem(
+            at: outside, to: folder.appendingPathComponent("computers_2026-01-03T000000.json"))
+        try Data("not json \"realname\"".utf8).write(
+            to: folder.appendingPathComponent("computers_2026-01-04T000000.json"))
+        let record = try XCTUnwrap(try reduce())
+        XCTAssertTrue(record.complete)
+        XCTAssertEqual(record.skipped.permanent, 3)
+        XCTAssertEqual(try text(outside), Self.names, "never written through a link")
+    }
+
+    func testA23AllowListResidueIsReduced() throws {
+        let enrollment = try snapshot(ReportEngine.enrollmentInstancesKind, "2026-01-01T000000",
+                                      #"[{"id":"1","name":"ADE","orgEmail":"org@example.com"}]"#)
+        let computers = try snapshot("computers", "2026-01-01T000000",
+                                     #"[{"id":"1","purchasing":{"poDate":"x","vendor":"V-1"}}]"#)
+        XCTAssertEqual(try reduce()?.reduced, 2)
+        XCTAssertFalse(try text(enrollment).contains("org@example.com"))
+        XCTAssertFalse(try text(computers).contains("V-1"))
+    }
+
+    /// A file 2.12 wrote holds nothing to remove: same bytes and date, and a rerun of a reduced
+    /// tree changes no byte.
+    func testA24AReducedFileIsLeftAsItIs() throws {
+        let saved = try XCTUnwrap(ReportEngine.reducingComputers(Data(Self.names.utf8)))
+        let file = try snapshot("computers", "2026-01-01T000000",
+                                String(decoding: saved, as: UTF8.self))
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: file.path)
+        XCTAssertEqual(try reduce()?.reduced, 0)
+        XCTAssertEqual(try Data(contentsOf: file), saved)
+        XCTAssertEqual(try mtime(file), old)
+    }
+
+    func testARerunChangesNoByteAndARewriteKeepsTheDate() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: file.path)
+        XCTAssertEqual(try reduce()?.reduced, 1)
+        XCTAssertEqual(try mtime(file), old, "freshness reads snapshot dates")
+        let once = try Data(contentsOf: file)
+        try FileManager.default.removeItem(
+            at: dataDir.appendingPathComponent("state/\(ReportEngine.accountNamesCheckedFile)"))
+        XCTAssertEqual(try reduce()?.reduced, 0)
+        XCTAssertEqual(try Data(contentsOf: file), once)
+    }
+
+    /// The hold is asked again right before the swap: a lock given up mid-file writes nothing.
+    func testAHoldLostBeforeTheWriteWritesNothing() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let asked = Counter()
+        let record = ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { asked.next() < 2 },
+            gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
+        XCTAssertEqual(record?.skipped.writeFailed, 1)
+        XCTAssertEqual(try text(file), Self.names)
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func next() -> Int { lock.lock(); defer { count += 1; lock.unlock() }; return count }
+    }
+
+    func testA25NothingIsWrittenWithoutTheLock() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        XCTAssertNil(try reduce(holds: false))
+        XCTAssertEqual(try text(file), Self.names)
+        XCTAssertEqual(stateFiles, [])
+    }
+
+    // MARK: - Folders
+
+    func testTheArchiveAndBothCacheFoldersAreReduced() throws {
+        let archived = try snapshot("computers", "2025-01-01T000000", Self.names,
+                                    under: workspace.appendingPathComponent(
+                                        "_archive/jamf-cli-data"))
+        let cache = dataDir.appendingPathComponent("devices/C02TEST-abc.json")
+        try FileManager.default.createDirectory(
+            at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let row = #"[{"section":"User & Location","resource":"Full Name","#
+            + #""value":"Placeholder Name"}]"#
+        try Data(row.utf8).write(to: cache)
+        let meta = cache.appendingPathExtension("meta")
+        try Data("2026-01-01".utf8).write(to: meta)
+        let mobileCache = try snapshot("mobile-devices", "x", #"{"location":{"realName":"P N"}}"#)
+        let record = try XCTUnwrap(try reduce())
+        XCTAssertEqual(record.reduced, 3)
+        XCTAssertFalse(try text(archived).contains("Placeholder Name"))
+        XCTAssertFalse(try text(cache).contains("Placeholder Name"))
+        XCTAssertFalse(try text(mobileCache).contains("P N"))
+        XCTAssertEqual(try text(meta), "2026-01-01", "the sidecar is left as is")
+        let list = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: dataDir
+            .appendingPathComponent("state/\(ReportEngine.accountNamesCheckedFile)")))
+            as? [String: Any])
+        let keys = try XCTUnwrap(list["files"] as? [String: Any]).keys
+        XCTAssertEqual(Set(keys), ["archive/computers/\(archived.lastPathComponent)"],
+                       "the cache is checked on every pass")
+    }
+
+    /// A cache file is checked on every pass, even when a (forged) list entry names it.
+    func testACacheEntryOnTheCheckedListIsIgnored() throws {
+        let cache = try snapshot("devices", "x", #"{"userAndLocation":{"realname":"P N"}}"#)
+        let fixed = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: fixed], ofItemAtPath: cache.path)
+        let state = dataDir.appendingPathComponent("state")
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let size = try Data(contentsOf: cache).count
+        let list = #"{"version":1,"files":{"devices/\#(cache.lastPathComponent)":"#
+            + #"{"size":\#(size),"mtime":"2023-11-14T22:13:20Z"}}}"#
+        try Data(list.utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesCheckedFile))
+        XCTAssertEqual(try reduce()?.reduced, 1)
+        XCTAssertFalse(try text(cache).contains("P N"))
+    }
+
+    /// A changed file (size or date) is checked again; the list does not hide it.
+    func testAFileChangedSinceItWasCheckedIsCheckedAgain() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", #"[{"id":"1"}]"#)
+        XCTAssertEqual(try reduce()?.reduced, 0)
+        try Data(Self.names.utf8).write(to: file)
+        XCTAssertEqual(try reduce()?.reduced, 1)
+    }
+
+    /// An interrupted swap leaves the unreduced original at a hidden staging name, and a failed
+    /// swap-back a `.recovered-` copy: neither keeps the names.
+    func testLeftoversOfAnInterruptedRewriteDoNotKeepTheNames() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let staged = AtomicInstall.stagedURL(for: file)
+        try Data(Self.names.utf8).write(to: staged)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)],
+            ofItemAtPath: staged.path)
+        let recovered = file.deletingLastPathComponent()
+            .appendingPathComponent("\(file.lastPathComponent).recovered-1")
+        try Data(Self.names.utf8).write(to: recovered)
+        XCTAssertEqual(try reduce()?.reduced, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path))
+        XCTAssertFalse(try text(recovered).contains("Placeholder Name"))
+    }
+
+    /// A list of another version names nothing as checked; one of this version is honoured.
+    func testACheckedListOfAnotherVersionChecksEveryFileAgain() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let fixed = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: fixed], ofItemAtPath: file.path)
+        let state = dataDir.appendingPathComponent("state")
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let entry = #"{"computers/\#(file.lastPathComponent)":{"size":\#(Self.names.utf8.count),"#
+            + #""mtime":"2023-11-14T22:13:20Z"}}"#
+        let list = state.appendingPathComponent(ReportEngine.accountNamesCheckedFile)
+        try Data(#"{"version":1,"files":\#(entry)}"#.utf8).write(to: list)
+        XCTAssertEqual(try reduce()?.reduced, 0, "a version 1 list is honoured")
+        try Data(#"{"version":2,"files":\#(entry)}"#.utf8).write(to: list)
+        XCTAssertEqual(try reduce()?.reduced, 1)
+    }
+}

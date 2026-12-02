@@ -33,7 +33,8 @@ final class AccountNameReduceGateTests: XCTestCase {
     ) -> AccountNameReduceGate.Probes {
         AccountNameReduceGate.Probes(
             volumeIsLocal: { _ in local },
-            syncProbe: CloudStorage.SyncProbe(fileProviderDomain: domain, isUbiquitous: { _ in false }),
+            syncProbe: CloudStorage.SyncProbe(
+                fileProviderDomain: domain, isUbiquitous: { _ in false }),
             home: root, hasPin: { _ in pin })
     }
 
@@ -53,7 +54,8 @@ final class AccountNameReduceGateTests: XCTestCase {
     /// The live probes on a temp tree with no `_archive` yet: a folder that does not exist is
     /// not written, so it is not judged.
     func testALocalTreeWithMissingFoldersIsLocal() {
-        let folders = [dataDir!, workspace.appendingPathComponent("_archive/jamf-cli-data/computers"),
+        let folders = [dataDir!,
+                       workspace.appendingPathComponent("_archive/jamf-cli-data/computers"),
                        dataDir.appendingPathComponent("devices")]
         XCTAssertEqual(AccountNameReduceGate.storage(
             workspace: id, workspaceURL: workspace, configText: localConfig, folders: folders,

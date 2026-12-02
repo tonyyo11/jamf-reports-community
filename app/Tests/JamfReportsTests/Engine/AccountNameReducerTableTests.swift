@@ -69,8 +69,8 @@ final class AccountNameReducerTableTests: XCTestCase {
             let reducer = try XCTUnwrap(ReportEngine.accountNameReducer(forKind: input.kind))
             XCTAssertTrue(reducer.prefilter(input.data), input.kind)
             let reduced = try XCTUnwrap(reducer.reduce(input.data), input.kind)
-            XCTAssertEqual(try parsed(reduced), try parsed(chain(kind: input.chainKind, input.data)),
-                           input.kind)
+            let saved = try chain(kind: input.chainKind, input.data)
+            XCTAssertEqual(try parsed(reduced), try parsed(saved), input.kind)
         }
     }
 
