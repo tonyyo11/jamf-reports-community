@@ -66,6 +66,9 @@ struct EnrollmentTokenSnapshot: Sendable, Equatable {
     ) -> EnrollmentTokenSnapshot {
         let kindDir = dataDir.appendingPathComponent(
             "device-enrollment-instances", isDirectory: true)
+        if FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") != nil {
+            return .unreadable
+        }
         guard let url = FileManager.newestJSONFile(in: kindDir) else { return .empty }
         guard let data = BoundedFile.readLogged(url, inside: dataDir),
               let rows = Self.rows(in: data) else { return .unreadable }

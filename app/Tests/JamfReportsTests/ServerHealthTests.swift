@@ -37,6 +37,17 @@ final class ServerHealthTests: XCTestCase {
                      cause: FailureCause(kind: cause, names: names, hint: nil, exitCode: exit))
     }
 
+    func testALinkAtTheNewestStampIsUnreadableNotNotCollected() throws {
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data(#"{"notAfter":1900000000}"#.utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("\(kind)/\(kind)_20260921T120000.json"),
+            withDestinationURL: outside)
+        guard case .unreadable? = fact() else {
+            return XCTFail("a planted link must not read as not collected: \(String(describing: fact()))")
+        }
+    }
+
     func testNeverAttemptedIsNotCollectedAndTheCardHasNothingToSay() {
         let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
         XCTAssertEqual(fact(), .notCollected)

@@ -233,6 +233,9 @@ struct ServerHealth: Sendable, Equatable {
         let failed = store.failures(report: kind) != nil
         let cause = failed ? store.cause(for: kind) : nil
         let kindDir = dataDir.appendingPathComponent(kind, isDirectory: true)
+        if FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") != nil {
+            return (.unreadable, nil)
+        }
         let newest = FileManager.newestJSONFile(in: kindDir)
         let asOf = newest.flatMap { CloudStorage.snapshotTimestamp(of: $0) }
         if cause?.kind == .notConfiguredOnServer { return (.notConfigured, asOf) }

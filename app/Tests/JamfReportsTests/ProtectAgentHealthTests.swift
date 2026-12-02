@@ -308,6 +308,27 @@ final class ProtectAgentHealthTests: XCTestCase {
             ProtectDashboardService.Snapshot.empty, landed: []), "not landed: earlier value stands")
     }
 
+    func testALinkAtTheNewestStampReadsCouldNotBeReadNotNotCollected() throws {
+        let dir = try dataDir()
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data("[]".utf8).write(to: outside)
+        for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind] {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent("\(kind)_20261201T120000.json"),
+                withDestinationURL: outside)
+        }
+        var unreadable: [String] = []
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadPublished(dataDir: dir, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectSignatureVersionsKind)))
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadInstaller(dataDir: dir, now: now, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectInstallerKind)))
+        XCTAssertEqual(unreadable.count, 2)
+    }
+
     func testTheDemoShowsEveryFinding() throws {
         let health = try XCTUnwrap(DemoData.protectSnapshot.agentHealth)
         XCTAssertEqual(health.macs.count, DemoData.protectSnapshot.computers.count)

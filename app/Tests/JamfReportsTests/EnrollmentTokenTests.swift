@@ -43,6 +43,20 @@ final class EnrollmentTokenTests: XCTestCase {
         XCTAssertEqual(token("2026-11-20").name, "Placeholder Instance")
     }
 
+    func testALinkAtTheNewestStampIsUnreadableNotEmpty() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("enroll-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let kind = dir.appendingPathComponent("device-enrollment-instances", isDirectory: true)
+        try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data("[]".utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: kind.appendingPathComponent("device-enrollment-instances_20261115T100000.json"),
+            withDestinationURL: outside)
+        XCTAssertEqual(EnrollmentTokenSnapshot.load(dataDir: dir, warningDays: 90), .unreadable)
+    }
+
     func testLoaderTellsNoSnapshotFromUnreadableFromRows() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("enroll-\(UUID().uuidString)", isDirectory: true)

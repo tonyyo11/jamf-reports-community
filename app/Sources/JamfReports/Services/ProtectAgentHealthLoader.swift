@@ -40,6 +40,12 @@ enum ProtectAgentHealthLoader {
         dataDir: URL, unreadable: inout [String]
     ) -> ProtectAgentHealth.Input<[ProtectAgentHealth.PublishedSignature]> {
         let kind = ReportEngine.protectSignatureVersionsKind
+        // A link at the newest stamp is dropped by the picker; it must not read as not collected.
+        if FileManager.plantedNewestSnapshot(
+            in: folder(dataDir, kind), fileExtension: "json") != nil {
+            unreadable.append(kind)
+            return .unavailable(.unreadable(kind: kind))
+        }
         guard let file = FileManager.newestJSONFile(in: folder(dataDir, kind)) else {
             return .unavailable(.notCollected(kind: kind))
         }
@@ -80,6 +86,10 @@ enum ProtectAgentHealthLoader {
     ) -> ProtectAgentHealth.Input<ProtectAgentHealth.InstallerBaseline> {
         let kind = ReportEngine.protectInstallerKind
         let dir = folder(dataDir, kind)
+        if FileManager.plantedNewestSnapshot(in: dir, fileExtension: "json") != nil {
+            unreadable.append(kind)
+            return .unavailable(.unreadable(kind: kind))
+        }
         guard let newest = FileManager.newestJSONFile(in: dir) else {
             return .unavailable(.notCollected(kind: kind))
         }
