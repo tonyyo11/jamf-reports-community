@@ -61,6 +61,8 @@ enum AccountNameReduceGate {
         guard lstat(folder.path, &info) == 0 else {
             return errno == ENOENT ? nil : "a folder could not be checked"
         }
+        // The volume probe answers for a path that leads nowhere as for its parent.
+        guard stat(folder.path, &info) == 0 else { return "a link leads nowhere" }
         if let storage = CloudStorage.sharedStorage(
             for: folder, volumeIsLocal: probes.volumeIsLocal, syncProbe: probes.syncProbe,
             home: probes.home) {
