@@ -174,6 +174,43 @@ struct StringOrIgnored: Decodable {
     }
 }
 
+extension KeyedDecodingContainer {
+    /// A text list that keeps its text items; a non-text item is dropped, a non-list reads as nil.
+    func lenientStrings(forKey key: Key) -> [String]? {
+        (try? decodeIfPresent([StringOrIgnored].self, forKey: key))?.compactMap(\.value)
+    }
+}
+
+extension CustomEAConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        column = try c.decode(String.self, forKey: .column)
+        type = try c.decode(EAType.self, forKey: .type)
+        trueValue = try c.decodeIfPresent(String.self, forKey: .trueValue)
+        warningThreshold = try c.decodeIfPresent(Int.self, forKey: .warningThreshold)
+        criticalThreshold = try c.decodeIfPresent(Int.self, forKey: .criticalThreshold)
+        currentVersions = c.lenientStrings(forKey: .currentVersions)
+        warningDays = try c.decodeIfPresent(Int.self, forKey: .warningDays)
+    }
+}
+
+extension SheetsConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        only = c.lenientStrings(forKey: .only)
+        skip = c.lenientStrings(forKey: .skip)
+        order = c.lenientStrings(forKey: .order)
+    }
+}
+
+extension PlatformConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        complianceBenchmarks = c.lenientStrings(forKey: .complianceBenchmarks)
+    }
+}
+
 extension JamfCLIConfig {
     /// A mistyped `keep_account_names` reads as false rather than failing the whole decode; the
     /// other keys decode as the synthesized initializer did.
