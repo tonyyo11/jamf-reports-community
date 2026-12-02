@@ -56,14 +56,16 @@ extension ReportEngine {
             == today { return }
 
         var tally = ScrubTally()
-        scrub(in: workspace, root: workspace, log: false, tally: &tally,
-              including: { ConfigService.isBackupName($0.lastPathComponent) },
+        // A backup is a copy of config.yaml, so it gets config.yaml's own read limit.
+        scrub(in: workspace, root: workspace, log: false, limit: ConfigLoader.maxConfigBytes,
+              tally: &tally, including: { ConfigService.isBackupName($0.lastPathComponent) },
               transform: ConfigService.scrubbedForBackup)
         if let logs = WorkspacePaths.confinedFolderOrWarn(
             ["automation", "logs"], under: workspace, onLine: onLine) {
             if let named = LegacyResidueCleanup.remainingOutputPaths(in: agentsDir) {
                 let namedForms = Set(named.joined())
-                scrub(in: logs, root: workspace, log: true, tally: &tally,
+                scrub(in: logs, root: workspace, log: true, limit: BoundedFile.documentLimit,
+                      tally: &tally,
                       including: { url in
                           url.pathExtension.lowercased() == "log"
                               && !ScheduledRunRecorder.isRunInProgress(logURL: url)
@@ -118,7 +120,7 @@ extension ReportEngine {
     }()
 
     private static func scrub(
-        in dir: URL, root: URL, log: Bool, tally: inout ScrubTally,
+        in dir: URL, root: URL, log: Bool, limit: Int, tally: inout ScrubTally,
         including: (URL) -> Bool, transform: (Data) -> Data
     ) {
         switch SnapshotRewriteWalk.list(
@@ -132,7 +134,7 @@ extension ReportEngine {
         case .files(let folder):
             for file in folder.files {
                 tally.count(SnapshotRewriteWalk.rewrite(
-                    file: file, in: folder, root: root, limit: BoundedFile.documentLimit,
+                    file: file, in: folder, root: root, limit: limit,
                     prefilter: { _ in true }, reduce: transform,
                     keepModificationDate: true, dependencies: scrubDependencies), log: log)
             }
@@ -148,8 +150,8 @@ extension ReportEngine {
                 + "copies and \(tally.logs) run logs")
         }
         if tally.skipped > 0 {
-            parts.append("\(tally.skipped) files not checked (over 1 MB, a link, not a regular "
-                + "file or not downloaded); checked again tomorrow")
+            parts.append("\(tally.skipped) files not checked (over the size limit, a link, not "
+                + "a regular file or not downloaded); checked again tomorrow")
         }
         if !tally.unchecked.isEmpty {
             parts.append("not checked: \(tally.unchecked.joined(separator: ", ")); checked "

@@ -265,9 +265,17 @@ final class CredentialScrubTests: XCTestCase {
         let lines = scrub()
 
         XCTAssertEqual(try text(log), big)
-        XCTAssertEqual(lines, ["[warn] credential scrub: 1 files not checked (over 1 MB, a link, "
-            + "not a regular file or not downloaded); checked again tomorrow"])
+        XCTAssertEqual(lines, ["[warn] credential scrub: 1 files not checked (over the size "
+            + "limit, a link, not a regular file or not downloaded); checked again tomorrow"])
         XCTAssertEqual(try text(marker), day(Self.day1))
+    }
+
+    /// A backup is a copy of config.yaml, so it is read up to config.yaml's own limit.
+    func testABackupOverTheLogLimitIsStillScrubbed() throws {
+        let padding = "# " + String(repeating: "x", count: BoundedFile.documentLimit) + "\n"
+        let bak = try write(Self.configText + padding, backup())
+        let lines = scrub()
+        XCTAssertFalse(try text(bak).contains("hooks.slack.com/services/T0000"), "\(lines)")
     }
 
     func testALinkIsNeverFollowed() throws {
