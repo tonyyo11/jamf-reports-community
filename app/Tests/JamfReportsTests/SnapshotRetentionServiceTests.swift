@@ -141,6 +141,58 @@ final class SnapshotRetentionServiceTests: XCTestCase {
         XCTAssertEqual(lines.texts.filter { $0.contains("no free archive name") }.count, 1)
     }
 
+    /// A dangling link at the archive name is an entry: it is neither followed nor replaced.
+    func testArchiveNeitherFollowsNorReplacesADanglingLinkAtTheName() throws {
+        let old = try writeSnapshot(kind: "computers", ageDays: 400)
+        let dir = archiveRoot.appendingPathComponent("jamf-cli-data/computers")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let link = dir.appendingPathComponent(old.lastPathComponent)
+        let target = root.appendingPathComponent("elsewhere.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        _ = SnapshotRetentionService.sweep(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: archiveRoot,
+            policy: policy(mode: .archive, keepDays: 365))
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path),
+                       target.path, "the link is still there")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), "not followed")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path), "moved aside it")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 2)
+    }
+
+    /// An archive folder that is the snapshot's own folder moves nothing and warns once.
+    func testArchiveFolderEqualToTheSourceLeavesTheFileInPlace() throws {
+        let old = try writeSnapshot(kind: "computers", ageDays: 400)
+        let lines = RetentionLineCollector()
+        _ = SnapshotRetentionService.sweepWithResult(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: root,
+            policy: policy(mode: .archive, keepDays: 365),
+            onLine: { lines.append($0.text) })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+        XCTAssertEqual(lines.texts.filter { $0.contains("is the folder") }.count, 1,
+                       "\(lines.texts)")
+    }
+
+    /// A file name from the snapshot folder is shown through displayText in a warning.
+    func testRetentionWarningNamesGoThroughDisplayText() throws {
+        let old = try writeSnapshot(kind: "computers", ageDays: 400)
+        let dir = archiveRoot.appendingPathComponent("jamf-cli-data/computers")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let base = old.deletingPathExtension().lastPathComponent
+        try "x".write(to: dir.appendingPathComponent(old.lastPathComponent),
+                      atomically: true, encoding: .utf8)
+        for n in 2...100 {
+            try "x".write(to: dir.appendingPathComponent("\(base)-\(n).json"),
+                          atomically: true, encoding: .utf8)
+        }
+        let lines = RetentionLineCollector()
+        _ = SnapshotRetentionService.sweepWithResult(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: archiveRoot,
+            policy: policy(mode: .archive, keepDays: 365), onLine: { lines.append($0.text) })
+        XCTAssertTrue(lines.texts.contains {
+            $0.contains(ConfigSchema.displayText(old.lastPathComponent))
+        })
+    }
+
     func testArchiveMovesOldFilesPreservingKind() throws {
         let old = try writeSnapshot(kind: "computers", ageDays: 400)
         let fresh = try writeSnapshot(kind: "computers", ageDays: 1)

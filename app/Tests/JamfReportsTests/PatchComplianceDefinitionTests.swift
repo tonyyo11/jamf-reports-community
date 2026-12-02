@@ -337,6 +337,7 @@ final class PatchComplianceDefinitionTests: XCTestCase {
             })
             return "\(try XCTUnwrap(beforeCells.first { $0.row == l.row && $0.col == 1 }).value)"
         }
+        XCTAssertEqual(try count("High Risk (<50%)"), "int(1)")
         XCTAssertEqual(try count("High Risk (<50%)"), try beforeCount("High Risk (<50%)"))
         XCTAssertEqual(try count("Total Patch Titles"), "int(4)")
     }

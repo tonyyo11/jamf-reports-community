@@ -57,8 +57,8 @@ versions in this repository map to git tags.
 - Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.
 - The Policy Health sheet shows a dash for a summary figure jamf-cli did not report, instead of 0.
 - The HTML report's computer compliance tile no longer counts a computer with no failure count as passing; it is left out of the share.
-- Snapshot retention in archive mode no longer overwrites a file of the same name already in the archive; the newly archived file gets a numbered name.
-- A security report with no total device count now shows P0 and P1 as not reported, and the workbook shows a dash for Total Computers, instead of 0.
+- Snapshot retention in archive mode no longer overwrites a file of the same name already in the archive; the newly archived file gets a numbered name. An archive folder that is the snapshot's own folder is left alone with a warning.
+- A security report with no total device count now shows P0 and P1 as not reported, and the workbook's security sheet shows a dash instead of 0 for Total Computers and for any figure it has no total to work out.
 - jamf-reports verify no longer crashes on a manifest that lists an artifact named "" or "/"; it reports the name as refused.
 - The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.
