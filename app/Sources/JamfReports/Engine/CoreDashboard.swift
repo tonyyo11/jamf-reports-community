@@ -911,20 +911,22 @@ struct CoreDashboard: Sendable {
 
         // Summary block
         if let summary = first["summary"] as? [String: Any] {
-            let fields: [(String, Any)] = [
-                ("Total Policies", asInt(summary["total_policies"]) ?? 0),
-                ("Enabled", asInt(summary["enabled"]) ?? 0),
-                ("Disabled", asInt(summary["disabled"]) ?? 0),
-                ("Config Findings", asInt(summary["config_findings"]) ?? 0),
-                ("Warnings", asInt(summary["warnings"]) ?? 0),
-                ("Info", asInt(summary["info"]) ?? 0),
+            let fields: [(String, Int?)] = [
+                ("Total Policies", asInt(summary["total_policies"])),
+                ("Enabled", asInt(summary["enabled"])),
+                ("Disabled", asInt(summary["disabled"])),
+                ("Config Findings", asInt(summary["config_findings"])),
+                ("Warnings", asInt(summary["warnings"])),
+                ("Info", asInt(summary["info"])),
             ]
             ws.write("Metric", row: row, col: 0, format: .header)
             ws.write("Count", row: row, col: 1, format: .header)
             row += 1
             for (label, value) in fields {
                 ws.write(label, row: row, col: 0, format: .cell)
-                ws.write(value as? Int ?? 0, row: row, col: 1, format: .cell)
+                // Absent in the snapshot is not 0.
+                if let value { ws.write(value, row: row, col: 1, format: .cell) }
+                else { ws.write("\u{2014}", row: row, col: 1, format: .cell) }
                 row += 1
             }
             row += 1
