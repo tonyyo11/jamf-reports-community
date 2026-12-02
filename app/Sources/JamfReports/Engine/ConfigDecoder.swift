@@ -1615,19 +1615,29 @@ enum ConfigLoader {
     /// of custom EAs needs a few dozen; a peer-written file of thousands would cost thousands of
     /// passes over up to `maxConfigBytes`.
     static let maxTextRetries = 256
+    /// The decoding the retries may do in all, as passes times the document's size.
+    static let maxRetryBytes = 16 * 1_048_576
+    /// Retries a file gets however large it is (up to `maxConfigBytes`).
+    static let minTextRetries = 8
 
     /// A quoted `"true"`, `"false"` or `"null"` reads as a boolean or null, so a hand-quoted
     /// `enabled: "true"` works. Where the decoder wants text instead (`true_value: "true"`, which
     /// the Config screen writes), that value is read again as the text it was and the decode
     /// retried, once per such value. An unquoted number where text is wanted (`true_value: 1`,
     /// `current_versions: [26]`, `profile: 2026`) is retried as its digits the same way. A file
-    /// that decodes on the first pass is unaffected. Past `maxTextRetries` such values the
-    /// decode fails with the error naming the next one: each retry decodes the whole file again.
+    /// that decodes on the first pass is unaffected. Past `maxTextRetries` such values, or past
+    /// about `maxRetryBytes` of decoding in all (never fewer than `minTextRetries`), the decode
+    /// fails with the error naming the next one: each retry decodes the whole file again.
     private static func decodeConfig(_ document: YAMLCodec.YAMLDocument) throws -> ReportConfig {
         var asText: Set<[String]> = []
+        var allowed = maxTextRetries
         while true {
             let object = nodeToJSONObject(document.root, keepingText: asText)
             let data = try JSONSerialization.data(withJSONObject: object, options: [])
+            if asText.isEmpty {
+                allowed = min(
+                    maxTextRetries, max(minTextRetries, maxRetryBytes / max(data.count, 1)))
+            }
             do {
                 return try JSONDecoder().decode(ReportConfig.self, from: data).withDefaults()
             } catch let error as DecodingError {
@@ -1636,7 +1646,7 @@ enum ConfigLoader {
                 let path = context.codingPath.map { key in
                     key.intValue.map { "[\($0)]" } ?? key.stringValue
                 }
-                guard asText.count < maxTextRetries,
+                guard asText.count < allowed,
                       isTextRetryable(node(at: path, in: document.root)),
                       asText.insert(path).inserted
                 else { throw error }

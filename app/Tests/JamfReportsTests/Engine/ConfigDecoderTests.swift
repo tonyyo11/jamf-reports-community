@@ -72,6 +72,21 @@ final class ConfigDecoderTests: XCTestCase {
         XCTAssertEqual(config.customEas?.last?.name, "\(ConfigLoader.maxTextRetries - 1)")
     }
 
+    /// A large file gets fewer retries: about `maxRetryBytes` of decoding in all, with at least
+    /// `minTextRetries`, so each retry of a 512 KB file costs its share.
+    func testALargeFileGetsFewerRetries() throws {
+        let pad = "notes: \"" + String(repeating: "x", count: 512 * 1024) + "\"\n"
+        XCTAssertNoThrow(try ConfigLoader.loadFromString(pad + mistypedNames(30)))
+        do {
+            _ = try ConfigLoader.loadFromString(pad + mistypedNames(40))
+            XCTFail("40 retries of a 512 KB file must not decode")
+        } catch let error as ConfigLoader.LoadError {
+            let detail = error.keyPathDetail ?? ""
+            XCTAssertTrue(detail.hasPrefix("custom_eas[") && detail.contains("].name"), detail)
+        }
+        XCTAssertGreaterThanOrEqual(ConfigLoader.minTextRetries, 8)
+    }
+
     /// `count` custom EAs, each named by an unquoted number where the decoder wants text.
     private func mistypedNames(_ count: Int) -> String {
         "custom_eas:\n" + (0..<count).map { "  - name: \($0)\n    column: c\n    type: text\n" }
