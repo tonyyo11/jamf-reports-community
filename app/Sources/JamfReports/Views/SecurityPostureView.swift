@@ -117,10 +117,15 @@ struct SecurityPostureView: View {
             factors: snapshot.scoreFactors, measures: snapshot.scoreMeasures)
     }
 
-    private var actionItems: (p0: Int, p1: Int, p2: Int) {
-        // P0 = FileVault, SIP or Firewall failures under the workspace's policy. P1 =
-        // Gatekeeper failures. P2 reserved. Matches v3.5 surface taxonomy.
-        (Self.p0TileCount(snapshot.fleetCounts), snapshot.fleetCounts.p1 ?? 0, 0)
+    private var actionItems: (p0: Int?, p1: Int?) { Self.actionItems(snapshot) }
+
+    /// P0 = FileVault, SIP or Firewall failures under the workspace's policy; P1 = Gatekeeper
+    /// failures. Nil (a dash) where the report has no device total or no count to judge.
+    static func actionItems(
+        _ snapshot: SecurityPostureService.Snapshot
+    ) -> (p0: Int?, p1: Int?) {
+        guard snapshot.hasTotal else { return (nil, nil) }
+        return (p0TileCount(snapshot.fleetCounts), snapshot.fleetCounts.p1)
     }
 
     /// An Action Items caption with the values the tile leaves out because Jamf did not
@@ -356,12 +361,12 @@ struct SecurityPostureView: View {
             name: .navigateToTab, object: nil, userInfo: filter.navigationUserInfo())
     }
 
-    private func actionTile(level: String, count: Int, caption: String,
+    private func actionTile(level: String, count: Int?, caption: String,
                             tone: Pill.Tone) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Pill(text: level, tone: tone)
-                Text("\(count)")
+                Text(count.map { "\($0)" } ?? "—")
                     .font(Theme.Fonts.serif(actionTileSize, weight: .bold))
                     .foregroundStyle(Theme.Colors.fg)
                     .monospacedDigit()

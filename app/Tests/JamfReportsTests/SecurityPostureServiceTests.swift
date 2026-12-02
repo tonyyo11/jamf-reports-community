@@ -21,6 +21,9 @@ final class SecurityPostureServiceTests: XCTestCase {
         let snapshot = try SecurityPostureService.load(from: url, policy: .default, hardware: [:])
         XCTAssertFalse(snapshot.hasTotal)
         XCTAssertNil(snapshot.fleetCounts.p0)
+        let items = SecurityPostureView.actionItems(snapshot)
+        XCTAssertNil(items.p0, "no total: P0 is not 0")
+        XCTAssertNil(items.p1, "no total: P1 is not 0")
         XCTAssertTrue(SecurityPostureService.Snapshot.empty.hasTotal)
     }
 
