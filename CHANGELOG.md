@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- The HTML report's computer compliance tile no longer counts a computer with no failure count as passing; it is left out of the share.
 - Snapshot retention in archive mode no longer overwrites a file of the same name already in the archive; the newly archived file gets a numbered name.
 - A security report with no total device count now shows P0 and P1 as not reported, and the workbook shows a dash for Total Computers, instead of 0.
 - jamf-reports verify no longer crashes on a manifest that lists an artifact named "" or "/"; it reports the name as refused.
