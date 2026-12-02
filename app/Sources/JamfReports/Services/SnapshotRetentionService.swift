@@ -117,7 +117,7 @@ enum SnapshotRetentionService {
         // A partially-failed sweep leaves the marker unwritten so the next collect
         // retries — mirrors the Python twin.
         if result.failed == 0 {
-            try? today.write(to: marker, atomically: true, encoding: .utf8)
+            try? AtomicInstall.write(Data(today.utf8), to: marker, mode: 0o600)
         } else {
             onLine(.init(
                 timestamp: now, level: .warn,

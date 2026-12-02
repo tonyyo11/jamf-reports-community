@@ -375,8 +375,7 @@ enum SharedWorkspace {
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            let data = try coder.encoder.encode(claim)
-            try data.write(to: url, options: .atomic)
+            try AtomicInstall.write(coder.encoder.encode(claim), to: url, mode: 0o600)
         } catch {
             AppLogger.collect.warning(
                 "workspace claim not written: \(error.englishDescription, privacy: .private)"
@@ -418,7 +417,7 @@ enum SharedWorkspace {
                 at: dir, withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            try coder.encoder.encode(activity).write(to: url, options: .atomic)
+            try AtomicInstall.write(coder.encoder.encode(activity), to: url, mode: 0o600)
         } catch {
             AppLogger.collect.warning(
                 "host activity not recorded: \(error.englishDescription, privacy: .private)"

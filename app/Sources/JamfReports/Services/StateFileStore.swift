@@ -69,9 +69,7 @@ struct StateFileStore: Sendable {
     /// drift back across the `elapsed >= cadence` boundary, which would
     /// flap reports near their cadence boundary in/out of "due."
     func recordRun(report: String, at date: Date) throws {
-        try FileManager.default.createDirectory(
-            at: directory, withIntermediateDirectories: true
-        )
+        try makeDirectory()
         let truncated = Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
         let body = ISO8601Time.string(truncated)
         guard let data = body.data(using: .utf8) else {
@@ -260,9 +258,7 @@ struct StateFileStore: Sendable {
     func recordFailure(
         report: String, at date: Date, exitCode: Int32? = nil, timedOut: Bool? = nil
     ) throws {
-        try FileManager.default.createDirectory(
-            at: directory, withIntermediateDirectories: true
-        )
+        try makeDirectory()
         // Saturates: a count read back from a damaged file can be Int.max.
         let next = min(failures(report: report)?.count ?? 0, Int.max - 1) + 1
         let truncated = Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
@@ -361,7 +357,7 @@ struct StateFileStore: Sendable {
     }
 
     private func writeCause(_ cause: FailureCause, report: String, at date: Date) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try makeDirectory()
         var stamped = cause
         stamped.recordedAt = Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
         let encoder = JSONEncoder()
@@ -484,7 +480,7 @@ struct StateFileStore: Sendable {
     }
 
     func recordPatchByTitle(at date: Date) {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? makeDirectory()
         try? atomicWrite(data: Data(ISO8601Time.string(date).utf8), to: patchByTitleURL)
     }
 
@@ -504,7 +500,7 @@ struct StateFileStore: Sendable {
 
     /// Best effort: a duration that cannot be written only costs the next run its ordering.
     func recordDuration(report: String, seconds: Int) {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? makeDirectory()
         try? atomicWrite(data: Data(String(max(seconds, 0)).utf8), to: tookURL(for: report))
     }
 
@@ -516,7 +512,7 @@ struct StateFileStore: Sendable {
     }
 
     func recordDeviceScanRound(_ round: DeviceScanRound) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try makeDirectory()
         try atomicWrite(data: JSONEncoder().encode(round), to: roundURL)
     }
 
@@ -544,7 +540,14 @@ struct StateFileStore: Sendable {
 
     /// Write `data` to `url` through a staged sibling and an atomic install, so a crash
     /// mid-write leaves the prior contents intact and a link at `url` is replaced.
+    /// Owner-only, as `WorkspacePermissionHardener` leaves the workspace.
     private func atomicWrite(data: Data, to url: URL) throws {
-        try AtomicInstall.write(data, to: url)
+        try AtomicInstall.write(data, to: url, mode: 0o600)
+    }
+
+    private func makeDirectory() throws {
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
     }
 }

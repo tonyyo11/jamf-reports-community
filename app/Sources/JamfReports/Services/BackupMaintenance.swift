@@ -394,7 +394,7 @@ enum BackupMaintenance {
     /// shared storage, which is the safe direction.
     static func stampOwnership(of backupDir: URL) {
         let url = backupDir.appendingPathComponent(ownerStampName)
-        try? Data(SharedWorkspace.currentHost.id.utf8).write(to: url, options: .atomic)
+        try? AtomicInstall.write(Data(SharedWorkspace.currentHost.id.utf8), to: url, mode: 0o600)
     }
 
     /// Host id recorded for `backupDir`, or nil when unstamped.

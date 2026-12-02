@@ -196,14 +196,16 @@ struct WorkspaceMergeJournal: Equatable, Sendable {
     @discardableResult
     static func write(planData: Data, to url: URL) throws -> String {
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
         try AtomicInstall.write(planData, to: url, mode: 0o600)
         return sha256Hex(planData)
     }
 
     static func write(_ progress: Progress, to url: URL) throws {
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try AtomicInstall.write(try encoder.encode(progress), to: url, mode: 0o600)

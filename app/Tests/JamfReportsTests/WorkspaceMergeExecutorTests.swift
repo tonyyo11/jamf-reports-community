@@ -124,6 +124,10 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
             seen.add("\(done)/\(total)")
         }
         XCTAssertEqual(seen.all.last, "\(j.plan.steps.count)/\(j.plan.steps.count)")
+        for folder in [root.appendingPathComponent("_merged"), merged(j)] {
+            XCTAssertEqual(try fm.attributesOfItem(atPath: folder.path)[.posixPermissions]
+                as? Int, 0o700, "the merge's folders are owner-only: \(folder.lastPathComponent)")
+        }
 
         XCTAssertEqual(read(url(tgt, snap + "c_2026-01-01_000000.json")), "a")
         XCTAssertEqual(read(url(tgt, snap + "c_2026-01-03_000000.json")), "same")

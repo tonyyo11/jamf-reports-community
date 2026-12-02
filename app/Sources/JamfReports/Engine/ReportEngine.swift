@@ -682,8 +682,7 @@ struct ReportEngine: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         do {
-            let data = try encoder.encode(summary)
-            try data.write(to: url, options: .atomic)
+            try AtomicInstall.write(encoder.encode(summary), to: url, mode: 0o600)
             let msg = "\(summaryWrittenMarker)\(url.lastPathComponent) — trend chart and StaleDataBanner "
                 + "will reflect this run"
             AppLogger.collect.info("\(msg, privacy: .private)")

@@ -120,6 +120,7 @@ versions in this repository map to git tags.
 - A config.yaml that does not decode no longer lets a Jamf Pro backup go to a shared folder whose only sign of being shared is `shared_workspace.enabled: true` in that file. The backup now skips Jamf Pro with the "config.yaml could not be read" line, as it already did on storage the app recognises as shared.
 - A config.yaml with hundreds of values typed as numbers where the app wants text now fails to load with an error naming the key, instead of being read again once for each value, which could hold up every scheduled run on a large file.
 - A workspace created from the existing-profiles setup or the Overview's Initialize is now kept out of Spotlight from the start. Only onboarding did this before; other new workspaces waited for the next app upgrade.
+- Run state files, the daily summary, the shared-workspace claim, the retention marker and the device lookup cache's freshness file are now written readable by your user account only (0600, their folders 0700), as the permission sweep after a run leaves them. Before, they were written at the default 0644 until that sweep, and kept it when a run stopped before the sweep.
 
 ## [2.12.0] - 2026-11-23
 

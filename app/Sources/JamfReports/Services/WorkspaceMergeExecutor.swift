@@ -622,7 +622,8 @@ enum WorkspaceMergeExecutor {
     private static func prepareParent(of url: URL) throws {
         try requireNoLinkedAncestor(url)
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
     }
 
     /// Refuses a link on the way to `url`, checked up to the workspaces root or the home folder

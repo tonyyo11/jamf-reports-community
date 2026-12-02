@@ -23,9 +23,11 @@ extension ReportEngine {
         guard result.writeFailures == 0 else { return }  // the next collect tries again
         do {
             try FileManager.default.createDirectory(
-                at: stateDir, withIntermediateDirectories: true)
-            try Data(SummaryJSONParser.dateFormatter.string(from: now).utf8)
-                .write(to: marker, options: .atomic)
+                at: stateDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            try AtomicInstall.write(
+                Data(SummaryJSONParser.dateFormatter.string(from: now).utf8), to: marker,
+                mode: 0o600)
         } catch {
             onLine(.init(timestamp: Date(), level: .warn,
                 text: "[warn] School history backfill marker not written: "

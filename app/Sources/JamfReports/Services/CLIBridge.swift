@@ -1470,7 +1470,7 @@ try await ReportEngine.schoolGenerateReport(
             return
         }
         do {
-            try data.write(to: sidecar, options: .atomic)
+            try AtomicInstall.write(data, to: sidecar, mode: 0o600)
         } catch {
             AppLogger.cli.warning(
                 "freshnessSidecar: write failed for \(sidecar.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
@@ -2903,7 +2903,8 @@ func runDeviceDetailProcess(
         do {
             try FileManager.default.createDirectory(
                 at: outputDirectory,
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
             )
             // One lookup may wait on several slow API calls; the limit only backstops a wedged
             // jamf-cli, and the caller falls back to the cached copy on any non-zero exit.

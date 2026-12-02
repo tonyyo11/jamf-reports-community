@@ -25,15 +25,12 @@ enum AutomationStateFile {
         }
     }
 
-    /// Creates the folder if needed and writes atomically. A file kept on this Mac is 0600.
+    /// Creates the folder if needed (0700) and writes atomically, owner-only (0600).
     static func write(_ data: Data, to url: URL) throws {
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
-        if isFallback(url) {
-            try FileManager.default.setAttributes(
-                [.posixPermissions: 0o600], ofItemAtPath: url.path)
-        }
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try AtomicInstall.write(data, to: url, mode: 0o600)
     }
 
     // MARK: - Exclusive claim
@@ -85,10 +82,6 @@ enum AutomationStateFile {
 
     private static var fallbackFolder: URL {
         AppSupport.directory().appendingPathComponent("automation-fallback", isDirectory: true)
-    }
-
-    private static func isFallback(_ url: URL) -> Bool {
-        url.deletingLastPathComponent().standardizedFileURL == fallbackFolder.standardizedFileURL
     }
 
     /// Keyed by a SHA-256 of the resolved workspace path and the file name, so two workspaces
