@@ -5,6 +5,9 @@ import Foundation
 struct ProtectConfiguration: Sendable, Equatable {
     /// Nil when no plan's value could be read, or no plan carries the key.
     let noUSBControl: MobileSummary.Share?
+    /// False when no plan carries the key; `noUSBControl` is then nil as "not reported", not
+    /// "could not be read".
+    let reportsUSBControl: Bool
     /// Nil when jamf-cli did not report prevent lists (before 1.37 no plan row carries the key).
     let noPreventList: MobileSummary.Share?
 
@@ -17,6 +20,7 @@ struct ProtectConfiguration: Sendable, Equatable {
         let reportsPreventList = plans.contains { $0.preventListSets != .absent }
         return ProtectConfiguration(
             noUSBControl: reportsUSBControl ? share(plans.map(\.usbControlSet)) : nil,
+            reportsUSBControl: reportsUSBControl,
             noPreventList: reportsPreventList ? share(plans.map(\.preventListSets)) : nil)
     }
 
@@ -37,11 +41,13 @@ struct ProtectConfiguration: Sendable, Equatable {
     /// Report rows (English): label and "N of M" or why it is not reported.
     var reportRows: [(String, String)] {
         [("Plans with no USB control set",
-          noUSBControl.map { "\($0.met) of \($0.of)" } ?? Self.unreadableNote),
+          noUSBControl.map { "\($0.met) of \($0.of)" }
+            ?? (reportsUSBControl ? Self.unreadableNote : Self.usbNotReportedNote)),
          ("Plans with no prevent list",
           noPreventList.map { "\($0.met) of \($0.of)" } ?? Self.notReportedNote)]
     }
 
     static let notReportedNote = "Not reported by this jamf-cli (needs 1.37 or later)"
+    static let usbNotReportedNote = "Not reported by this jamf-cli"
     static let unreadableNote = "Could not be read"
 }

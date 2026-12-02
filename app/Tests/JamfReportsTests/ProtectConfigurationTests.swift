@@ -71,6 +71,8 @@ final class ProtectConfigurationTests: XCTestCase {
             [ProtectPlanRow].self, from: JSONSerialization.data(withJSONObject: stripped))
         let counts = try XCTUnwrap(ProtectConfiguration.counts(plans: rows))
         XCTAssertNil(counts.noUSBControl)
+        XCTAssertEqual(counts.reportRows[0].1, ProtectConfiguration.usbNotReportedNote,
+                       "not reported is not the same as could not be read")
     }
 
     func testAJamfCLIBefore137DoesNotReportPreventLists() throws {

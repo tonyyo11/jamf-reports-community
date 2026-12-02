@@ -971,7 +971,8 @@ struct ProtectView: View {
         VStack(alignment: .leading, spacing: 4) {
             configurationRow(L("Plans with no USB control set"),
                              configuration.noUSBControl.map(Self.shareText)
-                                ?? L("Could not be read"))
+                                ?? (configuration.reportsUSBControl
+                                    ? L("Could not be read") : L("Not reported by this jamf-cli")))
             configurationRow(L("Plans with no prevent list"),
                              configuration.noPreventList.map(Self.shareText)
                                 ?? L("Not reported by this jamf-cli (needs 1.37 or later)"))
