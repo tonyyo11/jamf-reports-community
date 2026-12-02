@@ -394,8 +394,9 @@ extension ConfigDoctorService {
         var found: [(key: String, value: Any?)] = ["only", "skip", "order"].map {
             ("sheets.\($0)", ConfigLoader.rawValue(at: ["sheets", $0], in: raw))
         }
-        found.append(("platform.compliance_benchmarks",
-                      ConfigLoader.rawValue(at: ["platform", "compliance_benchmarks"], in: raw)))
+        let benchmarks = "platform.compliance_benchmarks"
+        found.append((benchmarks, ConfigLoader.rawValue(
+            at: benchmarks.split(separator: ".").map(String.init), in: raw)))
         let eas = ConfigLoader.rawValue(at: ["custom_eas"], in: raw) as? [Any] ?? []
         for (index, ea) in eas.enumerated() {
             found.append(("custom_eas[\(index)].current_versions",
