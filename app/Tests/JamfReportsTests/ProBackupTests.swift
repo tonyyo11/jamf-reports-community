@@ -324,6 +324,23 @@ final class ProBackupTests: XCTestCase {
         })
     }
 
+    /// With no pin, `shared_workspace.enabled: true` in a file that does not decode still marks
+    /// the share; a file that marks nothing, or says false, backs up as before.
+    func test_backup_anUndecodableConfigMarkedSharedSkipsWithNoPin() async throws {
+        let broken = "thresholds: not-a-mapping\n"
+        let marked = try makeContext(config: shared + broken)
+        let run = try await backup(marked, label: "scheduled-t")
+        XCTAssertEqual(try marked.calls().count, 0, "\(run.lines)")
+        let warn = try XCTUnwrap(run.lines.first { $0.hasPrefix("[warn] Jamf Pro not backed up") })
+        XCTAssertTrue(warn.contains("config.yaml could not be read"), warn)
+
+        for config in [broken, "shared_workspace:\n  enabled: false\n" + broken] {
+            let local = try makeContext(config: config)
+            _ = try await backup(local, label: "scheduled-t")
+            XCTAssertEqual(try local.calls().count, 1, "no shared mark: local as before")
+        }
+    }
+
     func test_backup_aPeerWritingSharedFalseOrBreakingTheFileDoesNotMakeItLocal() async throws {
         let ctx = try makeContext(config: shared)
         _ = SharedConfigPin.check(profile: ctx.profile)
