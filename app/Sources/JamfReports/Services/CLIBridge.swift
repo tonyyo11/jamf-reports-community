@@ -1822,7 +1822,7 @@ try await ReportEngine.inventoryCSV(
             onLine: watcher.forwarding(to: onLine)
         )
         if code == 0, let payload = Self.auditPayload(data, watcher: watcher) {
-            saveJSONSnapshot(data: payload, profile: profile, type: "audit", onLine: onLine)
+            Self.saveJSONSnapshot(data: payload, profile: profile, type: "audit", onLine: onLine)
         }
         // The whole audit: its Platform checks too, when they run as another login.
         if category == nil, code == 0 {
@@ -1882,7 +1882,7 @@ try await ReportEngine.inventoryCSV(
             timeout: ReportEngine.collectKindTimeout, onLine: watcher.forwarding(to: onLine))
         if let (code, data) = result, code == 0,
            let payload = Self.auditPayload(data, watcher: watcher) {
-            saveJSONSnapshot(data: payload, profile: profile, type: kind, onLine: onLine)
+            Self.saveJSONSnapshot(data: payload, profile: profile, type: kind, onLine: onLine)
         } else {
             // Log lines stay English (FailureCause.label is localized).
             let reason = result.map { code, data in
@@ -1926,7 +1926,7 @@ try await ReportEngine.inventoryCSV(
             onLine: onLine
         )
         if code == 0, !data.isEmpty {
-            saveJSONSnapshot(data: data, profile: profile, type: "group-tools-analyze", onLine: onLine)
+            Self.saveJSONSnapshot(data: data, profile: profile, type: "group-tools-analyze", onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
         return code
@@ -1942,7 +1942,7 @@ try await ReportEngine.inventoryCSV(
         return "\(type)_\(formatter.string(from: date)).json"
     }
 
-    private func saveJSONSnapshot(
+    nonisolated static func saveJSONSnapshot(
         data: Data,
         profile: String,
         type: String,
@@ -1966,7 +1966,8 @@ try await ReportEngine.inventoryCSV(
             // A type folder that is a symlink would send the snapshot wherever a peer pointed it.
             let dir = try WorkspacePaths.confinedFolder([type], under: dataDir)
             let file = dir.appendingPathComponent(Self.snapshotFileName(type: type, at: Date()))
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(
+                dir, inside: ProfileService.workspaceURL(for: profile))
             // S-01: write atomically so a crash, OOM, or full-disk
             // mid-write leaves no truncated <type>_<ts>.json poisoning
             // the cached-fallback path. Mirrors the .atomic discipline

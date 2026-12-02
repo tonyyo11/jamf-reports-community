@@ -91,6 +91,20 @@ final class WorkspaceFileModeTests: XCTestCase {
         }
     }
 
+    func testASavedSnapshotKindFolderAndANewWorkspaceFolderAreOwnerOnly() throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let workspace = root.appendingPathComponent("kinds", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        CLIBridge.saveJSONSnapshot(data: Data("[]".utf8), profile: "kinds", type: "audit")
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("jamf-cli-data/audit")), 0o700)
+
+        _ = try ConfigService.save(
+            profile: "fresh", state: ConfigState.defaultState, existingDocument: nil,
+            workspaceRoot: root)
+        XCTAssertEqual(try mode(root.appendingPathComponent("fresh")), 0o700)
+    }
+
     func testTheDeviceCacheSidecarIsOwnerOnly() throws {
         let cache = root.appendingPathComponent("device-1.json")
         CLIBridge.writeDeviceDetailFreshnessSidecar(for: cache)

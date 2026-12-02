@@ -345,7 +345,8 @@ enum ConfigService {
 
         let manager = FileManager.default
         let directory = url.deletingLastPathComponent()
-        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        // The workspace folder itself: owner-only when this save creates it.
+        try WorkspacePaths.createFolder(directory, inside: directory)
 
         var document: YAMLCodec.YAMLDocument
         if manager.fileExists(atPath: url.path) {
