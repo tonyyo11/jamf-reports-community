@@ -92,7 +92,9 @@ final class AccountNameReduceOperatorTests: XCTestCase {
     ) throws -> ReportEngine.OperatorReduceDependencies {
         var deps = ReportEngine.OperatorReduceDependencies.live
         if let hold {
-            deps.hold = { body in try await TickLock.$bodyHold.withValue(hold) { try await body() } }
+            deps.hold = { body in
+                try await TickLock.$bodyHold.withValue(hold) { try await body() }
+            }
         }
         deps.acquireClaim = { profile in
             calls.add("acquire")

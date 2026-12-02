@@ -121,8 +121,9 @@ extension ReportEngine {
                 attributes: [.posixPermissions: 0o700])
             try AtomicInstall.write(ownRecordCoder.encoder.encode(record), to: url, mode: 0o600)
         } catch {
+            let reason = error.englishDescription
             AppLogger.collect.warning(
-                "account names: this Mac's record not written: \(error.englishDescription, privacy: .private)")
+                "account names: this Mac's record not written: \(reason, privacy: .private)")
         }
     }
 
