@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- jamf-reports verify no longer crashes on a manifest that lists an artifact named "" or "/"; it reports the name as refused.
 - The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.
 - The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
