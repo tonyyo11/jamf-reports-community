@@ -119,6 +119,28 @@ final class SnapshotRetentionServiceTests: XCTestCase {
         XCTAssertEqual(names.count, 2, "the moved file sits beside the earlier one")
     }
 
+    /// With `name` and `-2` through `-100` taken, the source stays and one warning names it.
+    func testArchiveLeavesTheSourceWhenNoNumberedNameIsFree() throws {
+        let old = try writeSnapshot(kind: "computers", ageDays: 400)
+        let dir = archiveRoot.appendingPathComponent("jamf-cli-data/computers")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let base = old.deletingPathExtension().lastPathComponent
+        try "x".write(to: dir.appendingPathComponent(old.lastPathComponent),
+                      atomically: true, encoding: .utf8)
+        for n in 2...100 {
+            try "x".write(to: dir.appendingPathComponent("\(base)-\(n).json"),
+                          atomically: true, encoding: .utf8)
+        }
+        let lines = RetentionLineCollector()
+        _ = SnapshotRetentionService.sweepWithResult(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: archiveRoot,
+            policy: policy(mode: .archive, keepDays: 365),
+            onLine: { lines.append($0.text) })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path), "source stays")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 100)
+        XCTAssertEqual(lines.texts.filter { $0.contains("no free archive name") }.count, 1)
+    }
+
     func testArchiveMovesOldFilesPreservingKind() throws {
         let old = try writeSnapshot(kind: "computers", ageDays: 400)
         let fresh = try writeSnapshot(kind: "computers", ageDays: 1)

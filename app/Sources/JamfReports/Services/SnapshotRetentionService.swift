@@ -343,6 +343,9 @@ enum SnapshotRetentionService {
         return SweepResult(acted: acted, failed: failed)
     }
 
+    /// Most numbered names tried (`-2` through `-100`) before an archive move gives up.
+    static let maxArchiveNameTries = 100
+
     /// Archive (move) or delete one file. Returns true on success.
     ///
     /// Failures are emitted through `onLine` (as well as `AppLogger`) so the run log
@@ -374,10 +377,21 @@ enum SnapshotRetentionService {
             var dest = destDir.appendingPathComponent(url.lastPathComponent)
             do {
                 try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
-                // An archived file is never replaced: the newcomer takes a numbered name.
+                // An archived file is never replaced: the newcomer takes a numbered name. A
+                // peer can fill the archive, so the search is bounded; none free leaves the
+                // source where it is.
                 var n = 1
                 while fm.fileExists(atPath: dest.path) {
                     n += 1
+                    guard n <= maxArchiveNameTries else {
+                        let name = url.lastPathComponent
+                        AppLogger.collect.warning(
+                            "SnapshotRetentionService: no free archive name for \(name, privacy: .private)")
+                        onLine(.init(
+                            timestamp: Date(), level: .warn,
+                            text: "[warn] retention: no free archive name for \(name); left in place"))
+                        return false
+                    }
                     dest = destDir.appendingPathComponent(
                         url.deletingPathExtension().lastPathComponent + "-\(n)."
                             + url.pathExtension)
