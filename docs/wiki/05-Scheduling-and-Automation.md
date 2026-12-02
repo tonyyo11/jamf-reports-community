@@ -105,15 +105,37 @@ zero.
 Before 2.8.0 the app scheduled work through one legacy `~/Library/LaunchAgents` file per
 schedule. On first launch after upgrading, any of those legacy files are read once and
 turned into records the background item runs from now on. Managed ones are archived and
-removed immediately — the policy already describes them, so there is nothing to ask about.
+removed straight away — the policy already describes them, so there is nothing to ask about —
+under the retire rules below, and the import writes one line with the counts to
+`legacy-cleanup.log`. A managed file launchd does not confirm as unloaded stays, and the
+background item retires it after its schedule's next successful run.
 
-A hand-built one stays loaded, and the Automation screen surfaces a **consolidation card**,
-"Schedules now run by JamfReports," listing it: it now runs from the background item, but
-its old legacy file is still loaded too, so it fires **twice per wake** until you retire it.
-Select it and confirm; the legacy file is archived to `archived-launchagents` in the
+A hand-built one stays loaded at first: it now runs from the background item, but its old
+legacy file is still loaded too, so it can fire twice. From 2.13 the background item retires
+it on its own. After it runs that schedule to the end (not a run that was refused, skipped or
+stopped at its time budget), it retires `~/Library/LaunchAgents/<label>.plist` when:
+
+- the file's `Label` is the schedule's label, and the schedule is turned on;
+- the file runs this app: its first program argument, links resolved, is the app the
+  background item runs from, links resolved. A file from the Python tool, or one that runs an
+  app copy somewhere else, is left alone.
+
+Retiring copies the file, with any webhook address removed, to `archived-launchagents` in the
 app's folder under `~/Library/Application Support/JamfReports` (per Mac, never in a shared
-workspaces root) before removal, so it can be restored, if you change your mind, by copying
-it back to the legacy location under `~/Library/LaunchAgents`.
+workspaces root; folder readable by your user account only, files 0600). It then asks launchd
+to unload the job, and removes the file only when launchd says it unloaded the job or does not
+have it loaded. A file is never removed through a link, or when it changed since it was copied.
+When launchd does not answer, or gives any other answer, the file stays: the next successful
+run tries again. Each retire, and each file kept, is a line in
+`~/Library/Logs/JamfReports/legacy-cleanup.log` (a kept file at most once a day). A file put
+back later (Migration Assistant, a profile) is retired again at the schedule's next successful
+run.
+
+The Automation screen's **consolidation card**, "Schedules now run by JamfReports," lists a
+legacy file the background item has not retired yet. Select it and confirm to retire it now,
+under the same rules; it waits with a notice while a collect, a report or a scheduled run is
+running. Config Doctor names any legacy file still there with the command to stop it. To
+restore a retired file, copy it back from `archived-launchagents` to `~/Library/LaunchAgents`.
 
 ## The per-schedule builder (unmanaged mode)
 
