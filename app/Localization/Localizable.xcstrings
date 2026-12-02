@@ -138102,6 +138102,46 @@
         }
       }
     },
+    "The last pass finished, but %lld files it cannot use (a link, a second hard link, over the size limit or not JSON) may still hold account names and purchasing details. Delete or replace them; the pass does not change them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der letzte Durchlauf ist abgeschlossen, aber %lld Dateien, die er nicht verwenden kann (ein Link, ein zweiter harter Link, über der Größengrenze oder kein JSON), können noch Kontonamen und Kaufdetails enthalten. Löschen oder ersetzen Sie sie; der Durchlauf ändert sie nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El último proceso terminó, pero %lld archivos que no puede usar (un enlace, un segundo enlace físico, por encima del límite de tamaño o no JSON) pueden contener aún nombres de cuenta y detalles de compra. Elimínelos o sustitúyalos; el proceso no los modifica."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dernier traitement est terminé, mais %lld fichiers qu'il ne peut pas utiliser (un lien, un second lien physique, au-delà de la taille limite ou pas au format JSON) peuvent encore contenir des noms de compte et des détails d'achat. Supprimez-les ou remplacez-les ; le traitement ne les modifie pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'ultimo passaggio è terminato, ma %lld file che non può usare (un collegamento, un secondo collegamento fisico, oltre il limite di dimensione o non JSON) possono contenere ancora nomi account e dettagli di acquisto. Eliminarli o sostituirli; il passaggio non li modifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後の処理は完了しましたが、使用できない %lld 個のファイル（リンク、2 つ目のハードリンク、サイズ上限超過、または JSON 以外）にアカウント名と購入情報が残っている可能性があります。削除するか置き換えてください。この処理では変更されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O último processo terminou, mas %lld arquivos que ele não pode usar (um link, um segundo link físico, acima do limite de tamanho ou não JSON) ainda podem conter nomes de conta e detalhes de compra. Exclua-os ou substitua-os; o processo não os altera."
+          }
+        }
+      }
+    },
     "The latest backup has no Jamf Pro part: it was skipped. Run History has the reason; Diff compares Jamf Pro backups and skips this one." : {
       "localizations" : {
         "de" : {

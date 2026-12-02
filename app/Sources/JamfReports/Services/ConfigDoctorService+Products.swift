@@ -157,10 +157,15 @@ extension ConfigDoctorService {
             break
         }
         let complete = pass.record?.complete == true
+        // Files the pass can never use (a link, a hard link, oversize, not JSON) let it complete.
+        let unusable = complete ? pass.record?.skipped.permanent ?? 0 : 0
+        let unusableDetail = L("The last pass finished, but \(unusable) files it cannot use (a link, a second hard link, over the size limit or not JSON) may still hold account names and purchasing details. Delete or replace them; the pass does not change them.")
         let detail: String
         if !onSharedStorage(), pass.gateLocal {
-            guard !complete else { return [] }
-            if let record = pass.record {
+            guard !complete || unusable > 0 else { return [] }
+            if complete {
+                detail = unusableDetail
+            } else if let record = pass.record {
                 detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked); the next collect continues it. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             } else {
                 detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it. The removal cannot be undone and does not reach a sync provider's history or a backup.")
@@ -169,6 +174,8 @@ extension ConfigDoctorService {
             detail = L("This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here.")
         } else if let peer = pass.olderPeer {
             detail = L("'\(peer)' collected here after the last pass on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here.")
+        } else if unusable > 0 {
+            detail = unusableDetail
         } else {
             return []
         }
@@ -183,14 +190,20 @@ extension ConfigDoctorService {
     static func accountNamePass(profile: String, workspaceRoot: URL? = nil) -> AccountNamePass {
         let text = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))
             .flatMap { try? ConfigLoader.readText(at: $0) }
-        let record = (try? WorkspacePaths.dataDir(for: profile))
+        let root = workspaceRoot ?? ProfileService.workspacesRoot()
+        let workspace = (try? WorkspaceID(validating: profile)).map {
+            WorkspacePaths.workspaceURL(for: $0, under: root)
+                .resolvingSymlinksInPath().standardizedFileURL
+        }
+        let record = workspace.flatMap { try? WorkspacePaths.dataDir(workspace: $0) }
             .flatMap { ReportEngine.accountNameReduceRecord(dataDir: $0) }
         var gateLocal = true
         if let id = try? WorkspaceID(validating: profile),
-           case .shared? = ReportEngine.accountNameReduceStorage(workspace: id) {
+           case .shared? = ReportEngine.accountNameReduceStorage(
+               workspace: id, workspacesRoot: root) {
             gateLocal = false
         }
-        let hosts = ProfileService.workspaceURL(for: profile).flatMap {
+        let hosts = workspace.flatMap {
             try? WorkspacePaths.confinedFolder(["automation", "hosts"], under: $0)
         }
         return AccountNamePass(
@@ -204,15 +217,17 @@ extension ConfigDoctorService {
     /// The first Mac other than this one whose host record (`automation/hosts`, a folder peers
     /// write) shows a collect after `since` with a version below 2.12 or none that reads: its
     /// files may hold names again. Read leniently, since `HostActivity` drops a file without
-    /// `appVersion`; bounded per file and in count; the name only through `Host.display`.
+    /// `appVersion`; bounded per file, every file read; the name only through `Host.display`.
     static func accountNamesOlderPeer(
         hostsDir: URL?, since: Date, me: String = SharedWorkspace.currentHost.id
     ) -> String? {
-        guard let hostsDir, let names = try? FileManager.default.contentsOfDirectory(
-            atPath: hostsDir.path) else { return nil }
+        // Every entry: a peer that plants files must not push an older Mac out of view.
+        guard let hostsDir, let entries = FileManager.snapshotFolderEntries(
+            in: hostsDir, includingPropertiesForKeys: nil) else { return nil }
         let dates = ISO8601DateFormatter()
-        for name in names.filter({ $0.hasSuffix(".json") }).sorted().prefix(200) {
-            guard let data = BoundedFile.stateData(hostsDir.appendingPathComponent(name)),
+        for file in entries.filter({ $0.pathExtension == "json" })
+            .sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            guard let data = BoundedFile.stateData(file),
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let host = object["host"] as? [String: Any], let id = host["id"] as? String,
                   id != me,

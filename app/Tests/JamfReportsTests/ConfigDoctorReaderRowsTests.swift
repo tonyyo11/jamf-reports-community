@@ -173,6 +173,66 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertEqual(pass.record?.reduced, 1)
     }
 
+    /// Every host file is read: a peer cannot hide an older Mac behind 200 newer ones.
+    func testEveryHostRecordIsRead() throws {
+        let hosts = fileManager.temporaryDirectory
+            .appendingPathComponent("hosts-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: hosts, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: hosts) }
+        let since = Date(timeIntervalSince1970: 1_790_000_000)
+        let collected = ISO8601DateFormatter().string(from: since.addingTimeInterval(60))
+        func host(_ id: String, _ version: String) throws {
+            try JSONSerialization.data(withJSONObject: [
+                "host": ["id": id, "name": id], "lastCollectAt": collected,
+                "appVersion": version,
+            ]).write(to: hosts.appendingPathComponent("\(id).json"))
+        }
+        for index in 0..<250 { try host(String(format: "a%03d", index), "2.13.0") }
+        try host("zz-old", "2.11.0")
+        XCTAssertEqual(ConfigDoctorService.accountNamesOlderPeer(
+            hostsDir: hosts, since: since, me: "me"), "zz-old")
+    }
+
+    /// Files the pass can never use let it complete; the row still names them.
+    func testFilesSkippedForGoodAreNamedAfterACompletePass() {
+        var done = record(complete: true)
+        done.skipped.permanent = 2
+        for shared in [false, true] {
+            let row = rows(record: done, shared: shared)
+            XCTAssertEqual(row.map(\.severity), [.warn], "\(shared)")
+            XCTAssertTrue(row.first?.detail.contains("2 files") ?? false, "\(shared)")
+        }
+    }
+
+    /// The workspaces root the Doctor was asked about, not the default one.
+    func testThePassStateFollowsTheGivenWorkspacesRoot() throws {
+        let given = fileManager.temporaryDirectory
+            .appendingPathComponent("names-root-\(UUID().uuidString)", isDirectory: true)
+        let other = fileManager.temporaryDirectory
+            .appendingPathComponent("names-other-\(UUID().uuidString)", isDirectory: true)
+        let workspace = given.appendingPathComponent("namesroot", isDirectory: true)
+        let state = workspace.appendingPathComponent("jamf-cli-data/state", isDirectory: true)
+        try fileManager.createDirectory(at: state, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: other, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", other.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? fileManager.removeItem(at: given)
+            try? fileManager.removeItem(at: other)
+        }
+        try "shared_workspace:\n  enabled: true\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true,
+            encoding: .utf8)
+        let record = #"{"version":1,"startedAt":"2026-01-01T00:00:00Z","complete":true,"#
+            + #""checked":3,"reduced":1,"skipped":{"permanent":0,"unreadable":0,"#
+            + #""writeFailed":0,"placeholder":0,"folderFailed":0},"left":0}"#
+        try Data(record.utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesResultFile))
+        let pass = ConfigDoctorService.accountNamePass(profile: "namesroot", workspaceRoot: given)
+        XCTAssertEqual(pass.record?.reduced, 1)
+        XCTAssertFalse(pass.gateLocal)
+    }
+
     /// A17 and the other values that turn the pass off.
     func testAKeptOrUnreadableValueSaysThePassIsOff() {
         let waiting = rows(configured: true, setting: .keep, shared: true)
