@@ -1,0 +1,44 @@
+{
+  "SchemaVersion": "2026.11.15.1",
+  "OSName": "visionOS",
+  "Version": "2.0",
+  "UpdateHash": "4f3cb6293b0629bbc0c526c244b6cad06fb7eb4e48f062197a99cfa4c80e879b",
+  "LastCheck": "2026-12-02T06:55:02.934962964+00:00",
+  "OSVersions": [
+    {
+      "OSVersion": "visionOS 27",
+      "Latest": {
+        "ProductVersion": "27.2.1",
+        "Build": "24N6124",
+        "ReleaseDate": "2026-11-09T00:00:00Z",
+        "SecurityInfo": "https://support.apple.com/en-us/149724",
+        "ActivelyExploitedCVEs": [
+          "CVE-2026-111497"
+        ]
+      }
+    },
+    {
+      "OSVersion": "visionOS 26",
+      "Latest": {
+        "ProductVersion": "26.6.1",
+        "Build": "23O780",
+        "ReleaseDate": "2026-08-17T00:00:00Z",
+        "SecurityInfo": "https://support.apple.com/en-us/148353",
+        "ActivelyExploitedCVEs": []
+      }
+    },
+    {
+      "OSVersion": "visionOS 2",
+      "Latest": {
+        "ProductVersion": "2.6",
+        "Build": "",
+        "ReleaseDate": "2025-07-29T00:00:00Z",
+        "SecurityInfo": "https://support.apple.com/en-us/124154",
+        "ActivelyExploitedCVEs": [
+          "CVE-2025-31277",
+          "CVE-2025-6558"
+        ]
+      }
+    }
+  ]
+}

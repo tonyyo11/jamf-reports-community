@@ -154,7 +154,7 @@ final class MobileFindingsTests: XCTestCase {
                 at: dataDir.appendingPathComponent("mobile-devices-list"),
                 includingPropertiesForKeys: nil).first))
         let summary = try XCTUnwrap(MobileSummary.fromMobileDevicesList(
-            data, latestByMajor: context.latestByMajor, staleDays: context.staleDays, now: now,
+            data, latestByFeed: context.latestByFeed, staleDays: context.staleDays, now: now,
             updateErrors: ReportEngine.mobileUpdateErrorCount(scan)))
         for kind in MobileFinding.allCases {
             let card = try XCTUnwrap(finding(kind, in: list)).affected
@@ -163,6 +163,42 @@ final class MobileFindingsTests: XCTestCase {
             XCTAssertEqual(card, filtered, "\(kind) card vs filter")
             XCTAssertEqual(card, kind.count(in: summary), "\(kind) card vs summary")
         }
+    }
+
+    /// An Apple TV behind tvOS 26.6.1 and a Vision Pro on visionOS 1, which the feed does not
+    /// list: the card, the filter and the summary judge both against their own feed.
+    func testAppleTVAndVisionProCountTheSameInTheCardTheFilterAndTheSummary() throws {
+        var extra = try rows()
+        for (id, identifier, version) in [
+            ("7", "AppleTV14,1", "26.5"), ("8", "RealityDevice14,1", "1.3"),
+        ] {
+            var row = extra[0]
+            row["mobileDeviceId"] = id
+            row["hardware"] = ["modelIdentifier": identifier]
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["osVersion"] = version
+            row["general"] = general
+            extra.append(row)
+        }
+        try write(extra, scan: false)
+        for platform in ["tvos", "visionos"] {
+            try FileManager.default.copyItem(
+                at: TestFixtures.dir("sofa-captured/\(platform)_data_feed.json"),
+                to: dataDir.appendingPathComponent("sofa/\(platform)_data_feed.json"))
+        }
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        let context = snapshot.findingContext(staleDays: 30, now: now)
+        let card = try XCTUnwrap(finding(.osBehind, in: mobileDevicesFindings(
+            snapshot, context: context))).affected
+        XCTAssertEqual(card, 3, "18.1, 18.2 and the Apple TV; the Vision Pro is unknown")
+        XCTAssertEqual(snapshot.devices(
+            snapshot.richDevices, affectedBy: .osBehind, context: context).count, card)
+        let data = try Data(contentsOf: dataDir.appendingPathComponent(
+            "mobile-devices-list/mobile-devices-list_2026-10-18T120000000000.json"))
+        let summary = try XCTUnwrap(MobileSummary.fromMobileDevicesList(
+            data, latestByFeed: context.latestByFeed, staleDays: 30, now: now))
+        XCTAssertEqual(summary.osCurrent, .init(met: 2, of: 5), "devices 1 and 3 are current")
+        XCTAssertEqual(MobileFinding.osBehind.count(in: summary), card)
     }
 
     // MARK: - Absent is not failing
@@ -313,7 +349,7 @@ final class MobileFindingsTests: XCTestCase {
         XCTAssertEqual(items.map(\.text), [
             "2 mobile devices are not managed.",
             "5 mobile devices do not meet the passcode requirement.",
-            "1 mobile device is behind the current iOS or iPadOS release.",
+            "1 mobile device is behind the current release of its OS.",
             "1 mobile device has not updated inventory for more than 30 days.",
         ], "no data protection share, no update scan and no jailbreak: no lines")
         XCTAssertTrue(items.allSatisfy { $0.anchor == "mobile-fleet" })
@@ -329,7 +365,7 @@ final class MobileFindingsTests: XCTestCase {
                 at: dataDir.appendingPathComponent("mobile-devices-list"),
                 includingPropertiesForKeys: nil).first))
         let mobile = try XCTUnwrap(MobileSummary.fromMobileDevicesList(
-            data, latestByMajor: context.latestByMajor, staleDays: 30, now: now,
+            data, latestByFeed: context.latestByFeed, staleDays: 30, now: now,
             updateErrors: snapshot.updateErrors?.count))
         var inputs = HtmlReport.Inputs()
         inputs.summaries = [ReportEngine.mobileOnlySummary(

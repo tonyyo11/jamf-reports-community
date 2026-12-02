@@ -168,7 +168,7 @@ enum SummaryDeviceMaps {
 
     /// The form factor's platform; the device's own OS type only for a device the form factor
     /// cannot place (Jamf reports iPads with `deviceType` "iOS", so it cannot come first).
-    private static func mobilePlatform(
+    static func mobilePlatform(
         deviceType: String?, form: MobileFleetService.FormFactor
     ) -> String {
         switch form {

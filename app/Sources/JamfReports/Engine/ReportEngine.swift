@@ -1170,10 +1170,10 @@ struct ReportEngine: Sendable {
     }
 
     /// The summary's `mobile` object from a `mobile-devices-list` snapshot, judged now against
-    /// the cached iOS feed, with update errors from a `--scan-failures` snapshot when one exists.
+    /// the cached iOS, tvOS and visionOS feeds, with update errors from a `--scan-failures` snapshot when one exists.
     private func mobileFigures(_ data: Data, updateFailures: Data?) -> MobileSummary? {
         return MobileSummary.fromMobileDevicesList(
-            data, latestByMajor: SOFAFeedService.iOSLatestByMajor(
+            data, latestByFeed: SOFAFeedService.mobileLatestByMajor(
                 SOFAFeedService.load(dataDir: dataDir).rows),
             staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: Date(),
             updateErrors: updateFailures.flatMap(Self.mobileUpdateErrorCount))

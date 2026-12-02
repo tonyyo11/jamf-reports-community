@@ -32,8 +32,8 @@ final class MobileSummaryTests: XCTestCase {
         }
     }
 
-    private var iOSLatest: [Int: String] {
-        SOFAFeedService.latestByMajor(SOFAFeedService.load(
+    private var iOSLatest: [String: [Int: String]] {
+        SOFAFeedService.mobileLatestByMajor(SOFAFeedService.load(
             from: TestFixtures.dir("sofa").appendingPathComponent("ios_data_feed.json"),
             platform: "ios"))
     }
@@ -42,7 +42,7 @@ final class MobileSummaryTests: XCTestCase {
 
     func testTheRealListShapeGivesEachShareOverTheDevicesThatReportIt() throws {
         let mobile = try XCTUnwrap(MobileSummary.fromMobileDevicesList(
-            try fixtureData, latestByMajor: iOSLatest, staleDays: 30, now: now))
+            try fixtureData, latestByFeed: iOSLatest, staleDays: 30, now: now))
         XCTAssertEqual(mobile.managed, 6)
         XCTAssertEqual(mobile.unmanaged, 0)
         XCTAssertEqual(mobile.supervised, .init(met: 0, of: 6))
@@ -57,33 +57,36 @@ final class MobileSummaryTests: XCTestCase {
 
     func testOSCurrencyAgainstTheIOSFeedLeavesAnUntrackedMajorUnknown() {
         let devices = ["18.7.8", "18.1", "26.5.0", "17.5"].map {
-            MobileSummary.Device(managed: true, iOSVersion: $0)
+            MobileSummary.Device(managed: true, os: .init(feed: "ios", version: $0))
         } + [MobileSummary.Device(managed: true)]
-        let mobile = MobileSummary.build(devices, latestByMajor: iOSLatest, staleDays: 30, now: now)
-        XCTAssertEqual(mobile?.osCurrent, .init(met: 2, of: 3), "17.5 and the TV are not judged")
-        XCTAssertNil(MobileSummary.build(devices, latestByMajor: [:], staleDays: 30, now: now)?
+        let mobile = MobileSummary.build(devices, latestByFeed: iOSLatest, staleDays: 30, now: now)
+        XCTAssertEqual(mobile?.osCurrent, .init(met: 2, of: 3), "17.5 and the device with no OS are not judged")
+        XCTAssertNil(MobileSummary.build(devices, latestByFeed: [:], staleDays: 30, now: now)?
             .osCurrent, "no feed cached")
     }
 
-    func testAnAppleTVIsNotJudgedAgainstTheIOSFeed() {
-        let tv = MobileDeviceInventoryItem(
-            deviceType: "tvOS",
-            hardware: .init(model: "Apple TV 4K", modelIdentifier: "AppleTV11,1"))
-        XCTAssertNil(MobileSummary.device(tv).iOSVersion)
+    func testAnAppleTVIsJudgedAgainstTheTVOSFeedNotTheIOSFeed() throws {
+        let tv = try JSONDecoder().decode(MobileDeviceInventoryItem.self, from: Data((
+            #"{"deviceType":"tvOS","hardware":{"model":"Apple TV 4K","#
+                + #""modelIdentifier":"AppleTV11,1"},"general":{"osVersion":"26.5"}}"#).utf8))
+        XCTAssertEqual(MobileSummary.device(tv).os, .init(feed: "tvos", version: "26.5"))
+        XCTAssertNil(MobileSummary.build(
+            [MobileSummary.device(tv)], latestByFeed: iOSLatest, staleDays: 30, now: now)?
+            .osCurrent, "the iOS feed lists 26 but never judges an Apple TV")
     }
 
     func testAPairNoDeviceReportsIsAbsentAndNoMobileDeviceIsNoObject() {
         let mobile = MobileSummary.build(
-            [MobileSummary.Device(managed: false)], latestByMajor: [:], staleDays: 30, now: now)
+            [MobileSummary.Device(managed: false)], latestByFeed: [:], staleDays: 30, now: now)
         XCTAssertEqual(mobile?.unmanaged, 1)
         XCTAssertNil(mobile?.supervised)
         XCTAssertNil(mobile?.passcode)
         XCTAssertNil(mobile?.stale)
         XCTAssertNil(mobile?.jailbroken)
-        XCTAssertNil(MobileSummary.build([], latestByMajor: [:], staleDays: 30, now: now))
+        XCTAssertNil(MobileSummary.build([], latestByFeed: [:], staleDays: 30, now: now))
         let flat = Data(#"[{"id":"1","name":"Device 1","deviceType":"iOS"}]"#.utf8)
         XCTAssertNil(MobileSummary.fromMobileDevicesList(
-            flat, latestByMajor: [:], staleDays: 30, now: now),
+            flat, latestByFeed: [:], staleDays: 30, now: now),
             "a row with no section says nothing")
     }
 

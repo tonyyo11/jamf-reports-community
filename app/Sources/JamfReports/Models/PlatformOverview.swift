@@ -46,7 +46,8 @@ struct PlatformOverview: Equatable, Sendable {
     }
 
     let platforms: [Platform]
-    /// Every non-Mac device together (`MobileSummary`): iOS and iPadOS share these figures.
+    /// Every non-Mac device together (`MobileSummary`); OS current judges each device against
+    /// its own platform's SOFA feed.
     let mobileOSCurrent: MobileSummary.Share?
     let mobileJailbroken: Int?
 

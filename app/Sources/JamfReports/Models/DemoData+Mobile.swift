@@ -10,13 +10,14 @@ extension DemoData {
 
     /// The newest iOS and iPadOS release of each major the demo devices run, as an iOS feed
     /// would list them: the devices on 18.2.1 and 17.6.1 are current, those on 18.1.1 are not.
-    private static let demoLatestByMajor: [Int: String] = [18: "18.2.1", 17: "17.6.1"]
+    /// No tvOS or visionOS feed, so a demo Apple TV stays unknown.
+    static let demoLatestByFeed: [String: [Int: String]] = ["ios": [18: "18.2.1", 17: "17.6.1"]]
 
     static let mobileSummary: MobileSummary? = {
         let devices = MobileFleetView.makeDemoSnapshot().richDevices
             .map { MobileSummary.device($0) }
         return MobileSummary.build(
-            devices, latestByMajor: demoLatestByMajor, staleDays: 30, now: referenceDate)
+            devices, latestByFeed: demoLatestByFeed, staleDays: 30, now: referenceDate)
     }()
 
     /// The 524 demo Macs and 25 mobile devices as `SummaryDeviceMaps` writes a live summary's

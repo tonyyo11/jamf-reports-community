@@ -32,8 +32,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
         var dataProtected: Bool?
         var activationLock: Bool?
         var jailbroken: Bool?
-        /// An iOS or iPadOS version; nil for a platform the iOS feed does not cover.
-        var iOSVersion: String?
+        /// The OS version and the SOFA feed that judges it; nil when neither is known.
+        var os: OSReading?
         var lastSeen: Date?
 
         /// Jamf Pro lists the device as unmanaged; an unknown management state is not.
@@ -46,11 +46,19 @@ struct MobileSummary: Codable, Sendable, Equatable {
         max(0, Int(now.timeIntervalSince(lastSeen) / 86_400)) > staleDays
     }
 
-    /// The figures for `devices`, nil when there are none. `latestByMajor` is the iOS feed's
-    /// (`SOFAFeedService.latestByMajor`); empty leaves `osCurrent` out. A device is stale when
-    /// `lastSeen` is MORE than `staleDays` whole days before `now`.
+    /// A device's OS version with the mobile feed slug that judges it ("ios", "tvos",
+    /// "visionos", `SOFAFeedService.mobileFeeds`).
+    struct OSReading: Sendable, Equatable {
+        let feed: String
+        let version: String
+    }
+
+    /// The figures for `devices`, nil when there are none. `latestByFeed` is
+    /// `SOFAFeedService.mobileLatestByMajor`; a device whose feed is not cached, or does not list
+    /// its major, is left out of `osCurrent`. A device is stale when `lastSeen` is MORE than
+    /// `staleDays` whole days before `now`.
     static func build(
-        _ devices: [Device], latestByMajor: [Int: String], staleDays: Int, now: Date,
+        _ devices: [Device], latestByFeed: [String: [Int: String]], staleDays: Int, now: Date,
         updateErrors: Int? = nil
     ) -> MobileSummary? {
         guard !devices.isEmpty else { return nil }
@@ -61,8 +69,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
         }
         func count(_ values: [Bool?]) -> Int? { share(values)?.met }
         let seen = devices.compactMap(\.lastSeen)
-        let current = devices.compactMap(\.iOSVersion).map {
-            SOFAFeedService.isCurrent($0, latestByMajor: latestByMajor)
+        let current = devices.compactMap(\.os).map {
+            SOFAFeedService.isCurrent($0.version, feed: $0.feed, in: latestByFeed)
         }
         return MobileSummary(
             managed: devices.filter { $0.managed == true }.count,
@@ -86,12 +94,14 @@ struct MobileSummary: Codable, Sendable, Equatable {
     }
 
     /// The Jamf Pro reading of one `mobile-devices-list` row (`MobileFleetService` accessors).
-    /// Apple TV and Vision Pro are outside the iOS feed, so their version is not judged; every
-    /// other share counts them.
+    /// The form factor picks the feed: an Apple TV is judged against tvOS, a Vision Pro against
+    /// visionOS, and a device nothing places against iOS, as before tvOS and visionOS counted.
     static func device(_ item: MobileDeviceInventoryItem) -> Device {
-        let isTV = [.appleTV, .visionPro].contains(MobileFleetService.classifyFormFactor(
+        let form = MobileFleetService.classifyFormFactor(
             model: item.hardware?.model, modelIdentifier: item.hardware?.modelIdentifier,
-            deviceType: item.deviceType))
+            deviceType: item.deviceType)
+        let feed = SOFAFeedService.mobileFeed(platform: SummaryDeviceMaps.mobilePlatform(
+            deviceType: item.deviceType, form: form)) ?? "ios"
         return Device(
             managed: item.general?.managed,
             supervised: item.general?.supervised,
@@ -100,18 +110,22 @@ struct MobileSummary: Codable, Sendable, Equatable {
             activationLock: MobileFleetService.activationLockEnabled(of: item),
             jailbroken: MobileFleetService.jailbreakStatus(of: item)
                 .map { isJailbroken(status: $0) },
-            iOSVersion: isTV ? nil : MobileFleetService.firstNonBlank(item.general?.osVersion),
+            os: MobileFleetService.firstNonBlank(item.general?.osVersion)
+                .map { OSReading(feed: feed, version: $0) },
             lastSeen: item.general?.lastInventoryUpdateDate.flatMap(DateParser().parse))
     }
 
     /// The Jamf School reading of one device: its rows carry no passcode, data protection,
-    /// Activation Lock or jailbreak field, and staleness is by last check-in.
+    /// Activation Lock or jailbreak field, and staleness is by last check-in. The platform word
+    /// in `os` picks the feed (no School Apple TV or Vision Pro row has been captured yet).
     static func device(_ school: SchoolFleetService.Device) -> Device {
-        let isIOS = ["iOS", "iPadOS"].contains(school.platform)
+        let feed = SOFAFeedService.mobileFeed(platform: school.platform)
         let version = school.os.drop { !$0.isNumber }
         return Device(
             managed: school.isManaged, supervised: school.isSupervised,
-            iOSVersion: isIOS && !version.isEmpty ? String(version) : nil,
+            os: feed.flatMap {
+                version.isEmpty ? nil : OSReading(feed: $0, version: String(version))
+            },
             lastSeen: school.lastCheckin)
     }
 
@@ -119,14 +133,14 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// decode or no row has a GENERAL or SECURITY section (a row without either, such as an
     /// "Unknown" record or the flat list older jamf-cli wrote, says nothing a figure counts).
     static func fromMobileDevicesList(
-        _ data: Data, latestByMajor: [Int: String], staleDays: Int, now: Date,
+        _ data: Data, latestByFeed: [String: [Int: String]], staleDays: Int, now: Date,
         updateErrors: Int? = nil
     ) -> MobileSummary? {
         guard let rows = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
         else { return nil }
         let devices = rows.filter(MobileFleetService.reportsPosture).map { device($0) }
         return build(
-            devices, latestByMajor: latestByMajor, staleDays: staleDays, now: now,
+            devices, latestByFeed: latestByFeed, staleDays: staleDays, now: now,
             updateErrors: updateErrors)
     }
 

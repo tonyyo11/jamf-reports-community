@@ -8,7 +8,7 @@ extension ReportEngine {
     /// `staleCount`, `osCurrentPct`), every other platform but "Unknown" is `mobileDeviceCount`
     /// and `mobile`, each nil when there is none of that type. Staleness is a check-in more than
     /// `staleDays` ago. `osCurrentPct` is the Pro definition (`osCurrentPercent`) against
-    /// `sofaRows`' macOS feed and `mobile.osCurrent` against its iOS feed; no feed leaves them
+    /// `sofaRows`' macOS feed and `mobile.osCurrent` against each device's own mobile feed; no feed leaves them
     /// out. School rows carry no other Mac security figure. Nil when there are no devices.
     static func schoolSummary(
         from snapshot: SchoolFleetService.Snapshot, date: String, staleDays: Int, now: Date,
@@ -36,7 +36,7 @@ extension ReportEngine {
             collectedByHost: collectedByHost,
             mobile: MobileSummary.build(
                 mobileDevices.map { MobileSummary.device($0) },
-                latestByMajor: SOFAFeedService.iOSLatestByMajor(sofaRows),
+                latestByFeed: SOFAFeedService.mobileLatestByMajor(sofaRows),
                 staleDays: staleDays, now: now),
             osMajorCounts: maps.osMajor, lastSeenBuckets: maps.lastSeen)
     }
