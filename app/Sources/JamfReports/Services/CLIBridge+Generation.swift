@@ -59,12 +59,15 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
     /// A workspace merge is running in this app, so nothing that reads or writes a workspace
     /// starts. Nothing is queued.
     case mergeInProgress
+    /// The Automation card is retiring legacy plists.
+    case retireInProgress
 
     /// True for the ways a collect or report is turned away before it starts. A refusal is
     /// not a failure: it is shown as information and leaves no Run History record.
     var isCollectRefusal: Bool {
         self == .tickLockHeld || self == .collectInProgress || self == .toolUpdateInProgress
             || self == .generateInProgress || self == .mergeInProgress
+            || self == .retireInProgress
     }
 
     /// `isCollectRefusal` for an error of unknown type.
@@ -118,6 +121,8 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
             return L("A report is being generated — try again when it finishes")
         case .mergeInProgress:
             return L("A workspace merge is running — try again when it finishes")
+        case .retireInProgress:
+            return L("Old schedule files are being retired — try again when it finishes")
         }
     }
 }

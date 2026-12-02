@@ -198,8 +198,11 @@ struct AutomationView: View {
         let (candidates, hasHandBuilt) = await Task.detached(priority: .utility) {
             let installed = LaunchAgentService.installedLegacy().schedules
             let storeLabels = Set(ScheduleStore().load().map(\.label))
+            let fileNames = Set((try? FileManager.default.contentsOfDirectory(
+                atPath: LaunchAgentService.agentsDir.path)) ?? [])
             return (ScheduleConsolidation.stillLoaded(
-                installed: installed, storeLabels: storeLabels), !storeLabels.isEmpty)
+                installed: installed, storeLabels: storeLabels, fileNames: fileNames),
+                !storeLabels.isEmpty)
         }.value
         hasHandBuiltSchedule = hasHandBuilt
         consolidationCandidates = candidates
@@ -215,9 +218,7 @@ struct AutomationView: View {
         guard !labels.isEmpty else { return }
         let result: LaunchAgentService.ConsolidationRemovalResult
         do {
-            result = try await CLIBridge.holdingTickLock {
-                await Task.detached { LaunchAgentService.archiveAndRemove(labels: labels) }.value
-            }
+            result = try await ScheduleConsolidation.retire(labels)
         } catch {
             workspace.toast = WorkspaceStore.collectFailureToast(
                 error, operation: L("Retire & archive"))

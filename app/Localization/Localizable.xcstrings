@@ -100149,6 +100149,46 @@
         }
       }
     },
+    "Old schedule files are being retired — try again when it finishes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Zeitplandateien werden stillgelegt — versuchen Sie es erneut, wenn der Vorgang abgeschlossen ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se están retirando archivos de programación antiguos — inténtelo de nuevo cuando termine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des anciens fichiers de planification sont en cours de retrait — réessayez à la fin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È in corso il ritiro di vecchi file di pianificazione — riprovare al termine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いスケジュールファイルを廃止中です — 完了後にもう一度お試しください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de agendamento antigos estão sendo aposentados — tente novamente quando terminar"
+          }
+        }
+      }
+    },
     "On" : {
       "comment" : "Toggle value. Adjective: turned on.",
       "localizations" : {

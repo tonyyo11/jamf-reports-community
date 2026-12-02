@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import JamfReports
 
@@ -17,12 +18,44 @@ final class ScheduleConsolidationTests: XCTestCase {
         let managed = schedule("\(prefix).multi.managed-scan", profile: "")
         let out = ScheduleConsolidation.stillLoaded(
             installed: [imported, notImported, managed],
-            storeLabels: ["\(prefix).alpha.nightly"])
+            storeLabels: ["\(prefix).alpha.nightly"],
+            fileNames: ["\(prefix).alpha.nightly.plist", "\(prefix).alpha.weird.plist"])
         XCTAssertEqual(out.map(\.label), ["\(prefix).alpha.nightly"])
         XCTAssertEqual(out.first?.coveredBy, "the JamfReports background item")
     }
 
     func testNoPlistsNoCandidates() {
-        XCTAssertTrue(ScheduleConsolidation.stillLoaded(installed: [], storeLabels: ["x"]).isEmpty)
+        XCTAssertTrue(ScheduleConsolidation.stillLoaded(
+            installed: [], storeLabels: ["x"], fileNames: []).isEmpty)
+    }
+
+    /// The retire reads `<label>.plist` only, so a plist under another name is not offered
+    /// (Config Doctor still names it).
+    func testAPlistUnderAnotherFileNameIsNotOffered() {
+        let label = "\(prefix).alpha.nightly"
+        let out = ScheduleConsolidation.stillLoaded(
+            installed: [schedule(label)], storeLabels: [label],
+            fileNames: ["\(prefix).alpha.nightly-copy.plist"])
+        XCTAssertEqual(out, [])
+    }
+
+    /// The card's Retire takes a hold of its own, so it never runs inside a report's hold.
+    @MainActor
+    func testRetireIsRefusedWhileAReportIsBeingGenerated() async throws {
+        _ = useTemporaryTickLock()
+        let removed = OSAllocatedUnfairLock(initialState: false)
+        do {
+            try await CLIBridge.holdingGenerate {
+                _ = try await ScheduleConsolidation.retire(["x"]) { labels in
+                    removed.withLock { $0 = true }
+                    return LaunchAgentService.ConsolidationRemovalResult(
+                        removed: labels, rejected: [], archiveDir: nil)
+                }
+            }
+            XCTFail("the retire ran inside the report's hold")
+        } catch let error as CLIBridgeError {
+            XCTAssertEqual(error, .generateInProgress)
+        }
+        XCTAssertFalse(removed.withLock { $0 })
     }
 }

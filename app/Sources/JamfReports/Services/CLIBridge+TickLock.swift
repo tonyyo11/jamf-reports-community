@@ -21,6 +21,8 @@ extension CLIBridge {
         /// A workspace merge (P7): it moves snapshots and summaries between workspaces, so no
         /// collect, report or tick may run under it.
         case merge
+        /// The Automation card retiring legacy plists: it boots jobs out, so nothing runs under it.
+        case retire
 
         /// English: it is read only by log lines.
         var label: String {
@@ -29,6 +31,7 @@ extension CLIBridge {
             case .generate: "Report"
             case .toolUpdate: "jamf-cli update"
             case .merge: "Workspace merge"
+            case .retire: "Legacy plist retire"
             }
         }
     }
@@ -83,6 +86,7 @@ extension CLIBridge {
         case .generate: .generateInProgress
         case .toolUpdate: .toolUpdateInProgress
         case .merge: .mergeInProgress
+        case .retire: .retireInProgress
         case nil: nil
         }
     }
