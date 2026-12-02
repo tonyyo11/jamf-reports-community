@@ -299,7 +299,9 @@ extension ProtectAgentHealth {
     var reportRows: [ReportRow] {
         [("Signatures behind", signaturesBehind), ("Agent behind the installer", agentBehind),
          ("Disconnected for more than a day", disconnected)].map { title, finding in
-            let value = finding.share.map { "\($0.met) of \($0.of)" } ?? "Not evaluated"
+            let value = finding.share.map {
+                "\($0.met) of \($0.of) " + ($0.of == 1 ? "computer" : "computers")
+            } ?? "Not evaluated"
             let detail = finding.notEvaluated?.englishText
                 ?? finding.baseline.map { "Compared with \($0.englishText)" } ?? ""
             return ReportRow(finding: title, value: value, detail: detail)

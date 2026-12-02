@@ -110,8 +110,16 @@ struct ProtectDashboardService: Sendable {
             snapshot.agentHealth = result.health
             snapshot.unreadableKinds += result.unreadableKinds
         }
+        // The picker drops a link at the newest stamp, which would read as "not detected".
+        for kind in ["protect-overview", "protect-alerts", "protect-computers", "protect-plans"]
+        where !snapshot.unreadableKinds.contains(kind)
+            && ServerHealth.newestIsPlanted(dataDir: dir, kind: kind) {
+            snapshot.unreadableKinds.append(kind)
+        }
         for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind] {
-            guard let url = FileManager.newestJSONFile(in: dir.appendingPathComponent(kind)),
+            // Not a file the agent loader refused as planted: the caption dates a file that was read.
+            guard !ServerHealth.newestIsPlanted(dataDir: dir, kind: kind),
+                  let url = FileManager.newestJSONFile(in: dir.appendingPathComponent(kind)),
                   let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                       .contentModificationDate else { continue }
             snapshot.sourceDates[kind] = date

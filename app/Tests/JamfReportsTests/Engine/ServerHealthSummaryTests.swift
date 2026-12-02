@@ -213,6 +213,19 @@ final class ServerHealthSummaryTests: XCTestCase {
         XCTAssertEqual(try summary().jamfProNotificationCount, 0)
     }
 
+    func testAnUnreadableADESnapshotKeepsTheEarlierExpiries() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try save(#"[{"id":"1","tokenExpirationDate":"2027-03-01"}]"#,
+                 "device-enrollment-instances", stamp: Self.stamp(hoursBefore: 2))
+        try finalize(landed: [.jamfPro: ["device-enrollment-instances"]])
+        XCTAssertNotNil(try summary().serverCredentialExpiries?["ade:1"])
+        try save("{not json", "device-enrollment-instances")
+        try finalize(landed: [.jamfPro: ["device-enrollment-instances"]])
+        XCTAssertNotNil(try summary().serverCredentialExpiries?["ade:1"],
+                        "an unreadable list is not measured, so it is not an empty one")
+    }
+
     func testADETokensAreKeyedByIdWithTheDayAndNoName() throws {
         try makeRoot()
         try writeMDMSummary()

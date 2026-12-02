@@ -253,6 +253,22 @@ final class CollectOptInTests: XCTestCase {
             profile: profile, jamfCLIVersion: "1.38.0", auth: nil).contains("api-integrations"))
     }
 
+    func testAStrayNameInTheFileDoesNotRefuseTheSwitch() throws {
+        try write("[admin-accounts, typo-source]")
+        try confirm(on: macA)
+        try CollectSkipConfigWriter.setOptedIn(
+            true, kind: "api-integrations", profile: profile, appSupport: macA)
+        XCTAssertEqual(
+            try typed(), ["admin-accounts", "api-integrations", "typo-source"])
+        XCTAssertEqual(try effective(on: macA), ["admin-accounts", "api-integrations"])
+    }
+
+    func testANonStringItemKeepsTheValidEntriesLikeThePin() throws {
+        try write("[admin-accounts, 7]", shared: false)
+        XCTAssertEqual(try typed(), ["admin-accounts"])
+        XCTAssertEqual(try effective(on: macA), ["admin-accounts"])
+    }
+
     // MARK: - Config Doctor
 
     func testDoctorNamesAnUnknownEntryAndANonList() throws {

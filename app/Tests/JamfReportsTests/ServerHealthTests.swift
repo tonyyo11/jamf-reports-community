@@ -37,6 +37,17 @@ final class ServerHealthTests: XCTestCase {
                      cause: FailureCause(kind: cause, names: names, hint: nil, exitCode: exit))
     }
 
+    func testALinkAtTheNewestStampIsUnreadableNotNotCollected() throws {
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data(#"{"notAfter":1900000000}"#.utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("\(kind)/\(kind)_20260921T120000.json"),
+            withDestinationURL: outside)
+        guard case .unreadable? = fact() else {
+            return XCTFail("a planted link must not read as not collected: \(String(describing: fact()))")
+        }
+    }
+
     func testNeverAttemptedIsNotCollectedAndTheCardHasNothingToSay() {
         let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
         XCTAssertEqual(fact(), .notCollected)
@@ -127,9 +138,13 @@ final class ServerHealthTests: XCTestCase {
         let names = (1...8).map { "Read\u{202E} \($0)" }
         fail(.missingPermission, names: names, exit: 5)
         guard case .notPermitted(let shown)? = fact() else { return XCTFail("expected refusal") }
-        XCTAssertEqual(shown.count, ServerHealth.Notifications.maxShownTypes)
+        XCTAssertEqual(shown.count, names.count, "the state keeps them all; the text caps")
         XCTAssertFalse(shown.joined().contains("\u{202E}"))
-        XCTAssertFalse(ServerHealth.text(for: .notPermitted(names)).contains("Read 6"))
+        let text = ServerHealth.text(for: .notPermitted(shown))
+        XCTAssertFalse(text.contains("Read 6"))
+        XCTAssertTrue(text.hasSuffix("(5 of 8 shown)"), text)
+        XCTAssertFalse(ServerHealth.text(for: .notPermitted(Array(shown.prefix(5))))
+            .contains("shown"))
     }
 
     func testATypeNamedLikeTheUnknownLabelIsNotMergedWithAMissingType() {
@@ -204,7 +219,48 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertTrue(none?.detail.contains("cannot read") == true)
     }
 
+    func testALinkedKindFolderIsUnreadableNotNotCollected() throws {
+        let real = dir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.removeItem(at: dir.appendingPathComponent(kind))
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent(kind), withDestinationURL: real)
+        guard case .unreadable? = fact() else {
+            return XCTFail("a linked kind folder: \(String(describing: fact()))")
+        }
+    }
+
+    func testAPlantedLinkDoesNotHideARecordedRefusal() throws {
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data(#"{"notAfter":1900000000}"#.utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("\(kind)/\(kind)_20260921T120000.json"),
+            withDestinationURL: outside)
+        fail(.missingPermission, names: ["Read X"], exit: 5)
+        XCTAssertEqual(fact(), .notPermitted(["Read X"]))
+        fail(.notConfiguredOnServer, exit: 4)
+        XCTAssertEqual(fact(), .notConfigured)
+    }
+
+    func testAPrivilegeListPastTheStoredBoundSaysItsTrueTotal() {
+        let names = (1...60).map { "Read \($0)" }
+        XCTAssertTrue(ServerHealth.privilegeText(names).hasSuffix("(5 of 60 shown)"),
+                      ServerHealth.privilegeText(names))
+    }
+
     func testAJamfSchoolWorkspaceGetsNoDoctorRowAndNoTab() throws {
+        // State a Jamf Pro workspace turns into a row: only the product guard keeps School clear.
+        let root = dir.appendingPathComponent("root", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("schoolws"), withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let stateStore = StateFileStore(directory: try WorkspacePaths.stateDir(for: "schoolws"))
+        stateStore.record(.failed(exitCode: 5), report: kind, at: now, cause: FailureCause(
+            kind: .missingPermission, names: ["Read X"], hint: nil, exitCode: 5))
+        let proConfig = try ConfigLoader.loadFromString("jamf_cli:\n  profile: schoolws\n")
+        XCTAssertFalse(ConfigDoctorService.serverHealthRows(profile: "schoolws", config: proConfig)
+            .isEmpty, "the seeded refusal makes a Jamf Pro workspace a row")
         let config = try ConfigLoader.loadFromString("school_cli:\n  enabled: true\n")
         XCTAssertEqual(ProfileProductType.detect(from: config, profile: "schoolws").type,
                        .jamfSchool)

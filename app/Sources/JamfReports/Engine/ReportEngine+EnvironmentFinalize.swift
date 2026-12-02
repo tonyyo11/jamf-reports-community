@@ -137,8 +137,16 @@ extension ReportEngine {
         _ snapshot: ProtectDashboardService.Snapshot, landed: Set<String>
     ) -> ProtectSummaryFigures.Agent? {
         let computers = "protect-computers"
-        guard landed.contains(computers), !snapshot.unreadableKinds.contains(computers),
-              let health = snapshot.agentHealth else { return nil }
+        guard landed.contains(computers), !snapshot.unreadableKinds.contains(computers)
+        else { return nil }
+        // A landed empty list is a measured zero Macs: every finding is absent, never the
+        // earlier day's share beside a count of 0.
+        guard let health = snapshot.agentHealth else {
+            return snapshot.computers.isEmpty
+                ? .init(signaturesBehind: .init(nil), agentBehind: .init(nil),
+                        disconnected: .init(nil))
+                : nil
+        }
         func measured(_ kind: String, _ finding: ProtectAgentHealth.Finding)
             -> ProtectSummaryFigures.Measured? {
             landed.contains(kind) && !snapshot.unreadableKinds.contains(kind)

@@ -61,6 +61,16 @@ versions in this repository map to git tags.
 - An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
 - Exporting the log from Settings tells you when the file cannot be written.
 - `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.
+- The Protect Plans card and tab say "Not reported by this jamf-cli" for the USB control count when no plan carries the field, and keep "Could not be read" for a field that is there but unreadable.
+- A link or other non-regular file in place of the newest Protect overview, alerts, computers or plans snapshot now reads "could not be read" instead of "not detected".
+- When more than five privileges are missing, the server health card, tab and Config Doctor row say how many are shown ("5 of 8 shown").
+- The Protect agents card, the workbook and the HTML report give the unit in the counts ("3 of 11 computers"). In the workbook this changes the text of those cells.
+- The wiki and `config.example.yaml` now say which keys a shared workspace pins (all 23), that a collect or report started in the app also uses the safe values, that opt-in sources are not listed in `collect_skip`, and that a logo outside the workspace needs no opt-in.
+- An enrollment-token list that cannot be read no longer clears the ADE token expiries the daily summary already recorded; the earlier ones stay until a readable list replaces them.
+- A day with no Jamf Protect computers no longer keeps the earlier day's disconnected, signature and agent counts beside a computer count of 0; they read as not reported.
+- A link or other non-regular file in place of the newest Protect signature, Protect installer, certificate authority or enrollment-token snapshot now reads "could not be read" instead of "not collected".
+- A config.yaml whose `jamf_cli.collect_skip` holds an item that is not text (a bare number, a nested list or a mapping) no longer stops the app reading the whole file; the item is skipped, as the shared-workspace pin does, and Config Doctor names it. A `collect_skip` that is not a list at all (`collect_skip: sofa`) turns nothing off and Config Doctor says so. The Data Sources switch also reads the list the way the pin does, so such an item no longer makes it refuse with "changed on another Mac".
+- Turning an admin hygiene source on or off in Data Sources no longer fails with "changed on another Mac" when `jamf_cli.collect_opt_in` also holds a name that is not a source, and a list with one item that is not text keeps its valid sources instead of turning them all off.
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - With `jamf_cli.require_manifest` on, the Health Audit read the snapshot manifest as its newest audit and showed no findings. It now skips the manifest and sync-conflict copies, orders audits and group analyses by when they were collected rather than when a sync service last touched the file, and shows that date.
 - The Health Audit the app runs on its own at launch gives up after an hour when jamf-cli never answers, as a collect does, instead of waiting until the app quits.
