@@ -104,6 +104,7 @@ final class CLIBridge {
 
     struct CachedJSONSnapshot: Sendable {
         let data: Data
+        /// When it was collected: the filename stamp, else the file's modification time.
         let modified: Date
     }
 
@@ -138,16 +139,14 @@ final class CLIBridge {
                 return []
             }
 
-            return entries
-                .filter { $0.pathExtension == "json" }
-                .compactMap { url -> (url: URL, modified: Date)? in
-                    let modified = (try? url.resourceValues(
-                        forKeys: [.contentModificationDateKey]
-                    ))?.contentModificationDate ?? Date.distantPast
-                    return (url, modified)
-                }
-                .sorted { $0.modified > $1.modified }
-                .prefix(max(limit, 0))
+            // The pickers' rules: no manifest or sync-conflict copy, newest by the filename
+            // stamp (a sync provider restamps mtimes), dated by that stamp.
+            return Array(entries
+                .filter { $0.pathExtension == "json" && FileManager.isSelectableSnapshot($0) }
+                .sorted { FileManager.isOlderSnapshot($1, than: $0) }
+                .map { (url: $0, modified: FileManager.snapshotDate(of: $0) ?? .distantPast) }
+                // Lazily, so a file that cannot be read gives its place to the next one.
+                .lazy
                 .compactMap { item -> CachedJSONSnapshot? in
                     let data: Data
                     do {
@@ -179,6 +178,7 @@ final class CLIBridge {
                     }
                     return CachedJSONSnapshot(data: data, modified: item.modified)
                 }
+                .prefix(max(limit, 0)))
         }.value
     }
 
@@ -1823,10 +1823,12 @@ try await ReportEngine.inventoryCSV(
             category: category)
 
         let watcher = StderrSignalWatcher()
+        // Bounded: the launch sweep runs this unattended, not only the screen's button.
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
+            timeout: ReportEngine.collectKindTimeout,
             onLine: watcher.forwarding(to: onLine)
         )
         if code == 0, let payload = Self.auditPayload(data, watcher: watcher) {
@@ -1848,14 +1850,28 @@ try await ReportEngine.inventoryCSV(
     }
 
     /// `pro audit --checks platform` as `profiles.platform`, saved as `audit-platform`, when
-    /// collect's route and host check run the Platform kinds as another profile than `profile`.
+    /// collect's route and host check run the Platform kinds as another profile than `profile`
+    /// and the source is not turned off. Bounded like the collect's own attempt, since the
+    /// launch sweep runs it unattended through the gateway.
     private func auditPlatformChecks(
         profile: String, bin: URL, onLine: @Sendable @escaping (LogLine) -> Void
     ) async {
         guard let workspace = WorkspaceID(profile) else { return }
+        let kind = ReportEngine.platformAuditKind
         let platform: String? = await Task.detached(priority: .userInitiated) {
             let config = ProfileService.workspaceURL(for: profile).flatMap {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+            }
+            let route = ReportEngine.platformRoute(config: config, workspace: workspace)
+            guard route.runsSeparately(from: profile) else { return nil }
+            // Before the host check, so a turned-off source sends nothing at all.
+            let skip = SharedConfigPin.collectSkip(
+                configured: config?.jamfCli?.collectSkip, profile: profile)
+            guard AuditRows.includesPlatform(route: route, workspace: profile, collectSkip: skip)
+            else {
+                let detail = ReportEngine.CollectSkipReason.collectSkip.skipDetail ?? ""
+                onLine(.init(timestamp: Date(), level: .info, text: "[skip] \(kind): \(detail)"))
+                return nil
             }
             let run = ReportEngine.resolvePlatformRun(
                 environment: EnvironmentProfiles.resolve(config: config, workspace: profile),
@@ -1873,16 +1889,20 @@ try await ReportEngine.inventoryCSV(
             category: "platform")
         let result = try? await runAndCapture(
             executable: bin, arguments: args, environment: Self.environmentForJamfCLI(),
-            onLine: watcher.forwarding(to: onLine))
+            timeout: ReportEngine.collectKindTimeout, onLine: watcher.forwarding(to: onLine))
         if let (code, data) = result, code == 0,
            let payload = Self.auditPayload(data, watcher: watcher) {
-            saveJSONSnapshot(
-                data: payload, profile: profile, type: ReportEngine.platformAuditKind,
-                onLine: onLine)
+            saveJSONSnapshot(data: payload, profile: profile, type: kind, onLine: onLine)
         } else {
-            let exit = result.map { ReportEngine.exitText($0.0) }
+            // Log lines stay English (FailureCause.label is localized).
+            let reason = result.map { code, data in
+                code == 0 ? "the answer held no findings list"
+                    : Localization.english {
+                        "\(ReportEngine.exitText(code)), \(FailureCause.classify(exitCode: code, stdout: data).label)"
+                    }
+            } ?? "jamf-cli did not start"
             onLine(.init(timestamp: Date(), level: .warn,
-                         text: "[warn] Platform audit checks not saved: \(exit ?? "jamf-cli did not start")"))
+                         text: "[warn] Platform audit checks not saved: \(reason)"))
         }
     }
 

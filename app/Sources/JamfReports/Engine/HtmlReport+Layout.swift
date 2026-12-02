@@ -248,7 +248,10 @@ extension HtmlReport {
         case .exceptionList: return buildExceptionList()
         case .protectAlerts: return buildProtectAlerts(protectDataDir: protectDir)
         case .protectAgents: return buildProtectAgents(inputs.protectAgents)
-        case .auditEvidence: return buildAuditEvidence(auditFindings: inputs.auditFindings)
+        case .auditEvidence:
+            return buildAuditEvidence(
+                auditFindings: inputs.auditFindings,
+                platformNotRead: inputs.platformAuditNotRead)
         case .patchBar:
             return buildPatchChart(patchStatus: inputs.patchStatus)
         case .patchQueue: return buildPatchQueue(patchStatus: inputs.patchStatus)

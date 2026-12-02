@@ -97,6 +97,17 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
                       "Valid older snapshot must still be returned even when a newer one is corrupted")
     }
 
+    /// A corrupted newest file gives its place to the next readable one, so asking for one
+    /// snapshot still finds the valid older audit.
+    func testACorruptedNewestDoesNotUseUpTheLimit() async throws {
+        let dir = try snapshotDir(type: "audit")
+        let valid = Data("[0]".utf8)
+        try valid.write(to: dir.appendingPathComponent("audit_20260101T120000.json"))
+        try Data("{".utf8).write(to: dir.appendingPathComponent("audit_20260515T120000.json"))
+        let snapshots = await CLIBridge().cachedJSONSnapshots(profile: profile, type: "audit", limit: 1)
+        XCTAssertEqual(snapshots.map(\.data), [valid])
+    }
+
     // MARK: - All-corrupted → empty (does not crash)
 
     func testAllCorruptedReturnsEmptyWithoutCrash() async throws {
@@ -110,6 +121,37 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
         let snapshots = await bridge.cachedJSONSnapshots(profile: profile, type: "audit", limit: 5)
         XCTAssertTrue(snapshots.isEmpty,
                       "When every candidate is corrupted, return an empty list — do not surface corrupted bytes")
+    }
+
+    // MARK: - The pickers' rules
+
+    /// `manifest.json` is written after the snapshot, so it is the newest file by mtime; a
+    /// sync-conflict copy carries a fresh mtime too. Neither is a snapshot.
+    func testManifestAndConflictCopiesAreNotSnapshots() async throws {
+        let dir = try snapshotDir(type: "audit")
+        let audit = Data(#"[{"name":"No FileVault"}]"#.utf8)
+        try audit.write(to: dir.appendingPathComponent("audit_20260515T120000.json"))
+        try Data(#"{"version":2,"files":{}}"#.utf8)
+            .write(to: dir.appendingPathComponent("manifest.json"))
+        try Data(#"[{"name":"conflict"}]"#.utf8)
+            .write(to: dir.appendingPathComponent("audit_20260515T120000 2.json"))
+        let snapshots = await CLIBridge().cachedJSONSnapshots(profile: profile, type: "audit", limit: 5)
+        XCTAssertEqual(snapshots.map(\.data), [audit])
+    }
+
+    /// A sync provider restamps the mtime of a file it downloads; the filename stamp is when the
+    /// snapshot was collected, so it orders and dates them.
+    func testTheFilenameStampOrdersAndDatesSnapshots() async throws {
+        let dir = try snapshotDir(type: "audit")
+        let older = dir.appendingPathComponent("audit_20260101T120000.json")
+        let newer = dir.appendingPathComponent("audit_20260515T120000.json")
+        try Data("[1]".utf8).write(to: newer)
+        try Data("[0]".utf8).write(to: older)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-86_400)], ofItemAtPath: newer.path)
+        let snapshots = await CLIBridge().cachedJSONSnapshots(profile: profile, type: "audit", limit: 5)
+        XCTAssertEqual(snapshots.map(\.data), [Data("[1]".utf8), Data("[0]".utf8)])
+        XCTAssertEqual(snapshots.first?.modified, CloudStorage.snapshotTimestamp(of: newer))
     }
 
     // MARK: - Empty list when no snapshots present

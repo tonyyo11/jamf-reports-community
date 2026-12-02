@@ -135246,6 +135246,46 @@
         }
       }
     },
+    "The Platform API checks are not in these findings: their snapshot is missing or could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Platform-API-Prüfungen fehlen in diesen Befunden: Ihr Snapshot fehlt oder konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las comprobaciones de la Platform API no están en estos hallazgos: su instantánea falta o no se pudo leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les contrôles de la Platform API ne figurent pas dans ces constats : leur instantané est absent ou illisible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I controlli della Platform API non sono in questi rilevamenti: il loro snapshot manca o non è leggibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platform API のチェックはこの検出事項に含まれていません: スナップショットがないか、読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As verificações da Platform API não estão nestes achados: o snapshot está ausente ou não pôde ser lido."
+          }
+        }
+      }
+    },
     "The Protect profile may belong to another environment, Protect may be installed on Macs this %@ does not manage, or the two products may report different hardware identifiers." : {
       "localizations" : {
         "de" : {

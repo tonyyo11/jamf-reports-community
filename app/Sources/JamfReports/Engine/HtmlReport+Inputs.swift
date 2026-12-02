@@ -45,6 +45,8 @@ extension HtmlReport {
         var patchHistoryNow = Date()
         var updateFailures: [[String: Any]] = []
         var auditFindings: [[String: Any]] = []
+        /// The Platform checks belong in `auditFindings` but their snapshot was not read.
+        var platformAuditNotRead = false
         var eaRows: [EAResultRow]?
         var fleet: SecurityFleetCounts?
         /// Oldest first, as `SummaryJSONParser.parseDirectory` returns them.
@@ -138,9 +140,18 @@ extension HtmlReport {
             from: rows("Update device failures", ["update-device-failures", "update-failures"]))
         inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
-            inputs.auditFindings = AuditRows.merged(
-                inputs.auditFindings,
-                platform: rows("Platform audit checks", [ReportEngine.platformAuditKind]))
+            // Not `rows`: an empty list is the checks all passing, not a missing snapshot.
+            let kind = ReportEngine.platformAuditKind
+            if let url = newestSnapshotURL(kind: kind),
+               let data = BoundedFile.readLogged(url, inside: dataDir),
+               let platform = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] {
+                sources.append(.init(
+                    label: "Platform audit checks", kind: kind,
+                    date: FileManager.snapshotDate(of: url)))
+                inputs.auditFindings = AuditRows.merged(inputs.auditFindings, platform: platform)
+            } else {
+                inputs.platformAuditNotRead = true
+            }
         }
 
         let buildings = rows("Buildings", ["buildings"])

@@ -83,7 +83,63 @@ final class AuditRowsTests: XCTestCase {
         XCTAssertEqual(drift.resolved.count, 1)
     }
 
+    // MARK: - Not read
+
+    /// The Platform checks run separately but their snapshot is missing or unreadable: their
+    /// rows, and the Platform rows an earlier audit held, are unknown, not resolved.
+    func testPlatformChecksNotReadResolveNothingOfTheirs() {
+        let fileVault = finding("security", "Unencrypted devices")
+        let scope = finding("platform", "Empty platform scope")
+        let blueprints = finding("platform", "Undeployed blueprints")
+        let drift = AuditRows.drift(
+            audit: [fileVault], before: [fileVault, scope], platform: nil,
+            platformBefore: [blueprints])
+        XCTAssertTrue(drift.resolved.isEmpty, "\(drift.resolved.map(\.name))")
+        XCTAssertTrue(drift.new.isEmpty)
+    }
+
+    func testAuditRowsStillResolveWhenThePlatformChecksWereNotRead() {
+        let smart = finding("hygiene", "Empty smart groups")
+        let drift = AuditRows.drift(
+            audit: [], before: [smart, finding(" Platform ", "Empty platform scope")],
+            platform: nil, platformBefore: nil)
+        XCTAssertEqual(drift.resolved.map(\.name), ["Empty smart groups"])
+    }
+
     // MARK: - When the kind applies
+
+    /// Turned off on a merged workspace: the earlier audit's Platform rows are unknown, so they
+    /// are not resolved, and nothing about them is said.
+    func testATurnedOffSourceIsUnknownNotEmpty() {
+        let kind = ReportEngine.platformAuditKind
+        let route = PlatformRoute.profile("example-platform")
+        XCTAssertEqual(
+            AuditRows.platformSource(route: route, workspace: "example", collectSkip: [kind]),
+            .turnedOff)
+        XCTAssertEqual(
+            AuditRows.platformSource(route: route, workspace: "example", collectSkip: []),
+            .snapshot)
+        XCTAssertEqual(
+            AuditRows.platformSource(route: .workspaceProfile, workspace: "example", collectSkip: [kind]),
+            .inAudit)
+        let scope = finding("platform", "Empty platform scope")
+        let off = AuditRows.platformFindings(.turnedOff) { [scope] }
+        XCTAssertNil(off)
+        XCTAssertEqual(AuditRows.platformFindings(.inAudit) { nil }?.count, 0)
+        XCTAssertEqual(AuditRows.platformFindings(.snapshot) { [scope] }?.count, 1)
+        let drift = AuditRows.drift(
+            audit: [], before: [scope], platform: off, platformBefore: nil)
+        XCTAssertTrue(drift.resolved.isEmpty)
+    }
+
+    func testTurningTheSourceOffLeavesThePlatformChecksOut() {
+        let route = PlatformRoute.profile("example-platform")
+        XCTAssertTrue(AuditRows.includesPlatform(route: route, workspace: "example", collectSkip: []))
+        XCTAssertFalse(AuditRows.includesPlatform(
+            route: route, workspace: "example", collectSkip: [ReportEngine.platformAuditKind]))
+        XCTAssertFalse(AuditRows.includesPlatform(
+            route: .workspaceProfile, workspace: "example", collectSkip: []))
+    }
 
     func testOnlyAnotherProfileRunsThePlatformChecksSeparately() {
         XCTAssertTrue(PlatformRoute.profile("example-platform").runsSeparately(from: "example"))
@@ -137,5 +193,107 @@ final class AuditRowsTests: XCTestCase {
         XCTAssertTrue(WorkspaceStore.expectedKinds(
             skipExpensive: false, authMethod: "platform", platformRunsSeparately: true)
             .contains(ReportEngine.platformAuditKind))
+    }
+}
+
+/// The readers of `audit-platform` on a workspace whose Platform kinds run as another profile:
+/// a missing snapshot is said, an empty one is the checks all passing, a turned-off source is
+/// left out.
+final class PlatformAuditReadTests: XCTestCase {
+
+    nonisolated(unsafe) private var root: URL!
+    private let workspace = "platformauditread"
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("JRC-PlatformAuditRead-\(UUID().uuidString)", isDirectory: true)
+        let folder = root.appendingPathComponent("Jamf-Reports/\(workspace)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.appendingPathComponent("Jamf-Reports").path, 1)
+        try write(config: "")
+        try snapshot("audit", [["category": "security", "name": "No FileVault",
+                                "severity": "WARNING", "affected": 2, "recommendation": "r"]])
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try? FileManager.default.removeItem(at: root)
+        try super.tearDownWithError()
+    }
+
+    private var folder: URL {
+        root.appendingPathComponent("Jamf-Reports/\(workspace)", isDirectory: true)
+    }
+    private var dataDir: URL { folder.appendingPathComponent("jamf-cli-data", isDirectory: true) }
+
+    private func write(config extra: String) throws {
+        try Data("""
+            profiles:
+              jamf_pro: \(workspace)
+              platform: \(workspace)-platform
+            \(extra)
+            """.utf8).write(to: folder.appendingPathComponent("config.yaml"))
+    }
+
+    private func snapshot(_ kind: String, _ rows: [[String: Any]]) throws {
+        let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: rows)
+            .write(to: dir.appendingPathComponent("\(kind)_20261201T060000.json"))
+    }
+
+    private func config() throws -> ReportConfig {
+        try ConfigLoader.load(from: folder.appendingPathComponent("config.yaml"))
+    }
+
+    private func htmlInputs() throws -> HtmlReport.Inputs {
+        var report = HtmlReport(config: try config(), dataDir: dataDir)
+        report.workspace = WorkspaceID(workspace)
+        return report.loadInputs(for: Set(SectionID.allCases))
+    }
+
+    private func auditSheet() throws -> [String] {
+        let workbook = Workbook()
+        let dash = CoreDashboard(
+            config: try config(), dataDir: dataDir, workbook: workbook,
+            includesPlatformAudit: AuditRows.includesPlatform(
+                config: try config(), workspace: workspace))
+        try dash.writeAuditSummary()
+        return (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+    }
+
+    func testThePairedWorkspaceTakesThePlatformChecks() throws {
+        XCTAssertTrue(AuditRows.includesPlatform(config: try config(), workspace: workspace))
+    }
+
+    func testAMissingSnapshotIsSaidNotReadAsNoFindings() throws {
+        XCTAssertTrue(try htmlInputs().platformAuditNotRead)
+        XCTAssertTrue(try auditSheet().contains(AuditRows.platformNotReadNote))
+    }
+
+    func testAnEmptySnapshotIsTheChecksAllPassing() throws {
+        try snapshot(ReportEngine.platformAuditKind, [])
+        let inputs = try htmlInputs()
+        XCTAssertFalse(inputs.platformAuditNotRead)
+        XCTAssertEqual(inputs.auditFindings.count, 1)
+        XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
+    }
+
+    func testPlatformRowsJoinTheFindings() throws {
+        try snapshot(ReportEngine.platformAuditKind, [
+            ["category": "platform", "name": "Empty platform scope", "severity": "WARNING",
+             "affected": 1, "recommendation": "r"]])
+        XCTAssertEqual(try htmlInputs().auditFindings.count, 2)
+        XCTAssertTrue(try auditSheet().contains("platform"))
+    }
+
+    func testATurnedOffSourceIsLeftOutAndNotNamed() throws {
+        try write(config: "jamf_cli:\n  collect_skip: [audit-platform]")
+        XCTAssertFalse(AuditRows.includesPlatform(config: try config(), workspace: workspace))
+        XCTAssertFalse(try htmlInputs().platformAuditNotRead)
+        XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
 }
