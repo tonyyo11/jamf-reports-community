@@ -412,9 +412,14 @@ extension ConfigDoctorService {
             }
             let strays = items.filter { !($0 is String) }.map { ConfigSchema.displayText(yamlish($0)) }
             if !strays.isEmpty {
-                rows.append(valueRow(
-                    key, L("\(listed(strays)) in \(key) is not text, so the app skips it."),
-                    L("Quote it to keep it as text."), tag: ".dropped"))
+                let detail = strays.count == 1
+                    ? L("\(listed(strays)) in \(key) is not text, so the app skips it.")
+                    : L("\(listed(strays)) in \(key) are not text, so the app skips them.")
+                // An empty sheets list does nothing (`SheetsConfig.applyTo`).
+                let hint = key.hasPrefix("sheets.") && strays.count == items.count
+                    ? L("Quote them to keep them as text. With every item skipped, the list is empty and does nothing.")
+                    : L("Quote it to keep it as text.")
+                rows.append(valueRow(key, detail, hint, tag: ".dropped"))
             }
         }
         return rows

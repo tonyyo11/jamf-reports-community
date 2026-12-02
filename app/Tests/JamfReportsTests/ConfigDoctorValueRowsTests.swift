@@ -261,6 +261,9 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(hit("config.value.platform.compliance_benchmarks.dropped"),
                        "\"5\" in platform.compliance_benchmarks is not text, so the app skips it.")
         XCTAssertNil(hit("config.value.sheets.order.notList"))
+        let many = try rows("sheets:\n  only: [{a: 1}, [2]]\n")
+        XCTAssertEqual(many.first { $0.id == "config.value.sheets.only.dropped" }?.detail,
+                       "\"{a: 1}\", \"[2]\" in sheets.only are not text, so the app skips them.")
     }
 
     func testCollectSkipNamesCoreAndUnknownEntries() throws {

@@ -17,7 +17,8 @@ enum ProtectAgentHealthLoader {
     ) -> Result? {
         guard !computers.isEmpty else { return nil }
         // A peer's fast clock cannot move the 24-hour cutoff past this Mac's own time.
-        guard let now = computersFile.flatMap({ CloudStorage.trustedSnapshotTimestamp(of: $0, now: clock) })
+        guard let now = computersFile
+            .flatMap({ CloudStorage.trustedSnapshotTimestamp(of: $0, now: clock) })
             .map({ min($0, clock) }) else {
             return Result(
                 health: .notEvaluated(computerCount: computers.count, reason: .noCollectionTime),
@@ -122,7 +123,9 @@ enum ProtectAgentHealthLoader {
     static func firstSeen(_ version: [Int], in dir: URL, now: Date) -> Date? {
         let stamped = (FileManager.snapshotFolderEntries(in: dir) ?? [])
             .filter { FileManager.isSelectableSnapshot($0) && $0.pathExtension == "json" }
-            .compactMap { url in CloudStorage.trustedSnapshotTimestamp(of: url, now: now).map { (url, $0) } }
+            .compactMap { url in
+                CloudStorage.trustedSnapshotTimestamp(of: url, now: now).map { (url, $0) }
+            }
             .sorted { FileManager.isOlderSnapshot($0.0, than: $1.0) }
         for (url, stamp) in stamped.suffix(ProtectAgentHealth.maxInstallerFiles) {
             guard let data = BoundedFile.readSnapshotLogged(url),

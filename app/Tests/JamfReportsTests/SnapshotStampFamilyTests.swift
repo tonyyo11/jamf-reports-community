@@ -20,3 +20,13 @@ final class SnapshotStampFamilyTests: XCTestCase {
         XCTAssertNil(DDMDeviceStatusService.load(url: ddm).snapshotDate)
     }
 }
+
+extension SnapshotStampFamilyTests {
+    func testServerHealthSummaryGivesNoDateForAFarFutureStamp() throws {
+        let url = try planted(kind: ServerHealth.caKind, json: #"{"notAfter":1900000000}"#)
+        let dataDir = url.deletingLastPathComponent().deletingLastPathComponent()
+        let figures = ReportEngine.serverHealthSummaryFigures(
+            dataDir: dataDir, landed: [], maxCacheAgeHours: 0)
+        XCTAssertNil(figures?.expiries?["ca"], "a 2999 stamp is no as-of day, not 0001-01-01")
+    }
+}

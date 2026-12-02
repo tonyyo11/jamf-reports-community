@@ -5250,6 +5250,52 @@
         }
       }
     },
+    "%@ in %@ are not text, so the app skips them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ in %2$@ sind kein Text, daher überspringt die App sie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ in %@ are not text, so the app skips them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@ no son texto, así que la app los omite."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dans %2$@ ne sont pas du texte ; l’app les ignore."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ in %2$@ non sono testo, quindi l’app li salta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ の %1$@ はテキストではないため、アプリはスキップします。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ em %2$@ não são texto, então o app os ignora."
+          }
+        }
+      }
+    },
     "%@ in %@ is not text, so the app skips it." : {
       "localizations" : {
         "de" : {
@@ -110404,6 +110450,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coloque-o entre aspas para mantê-lo como texto."
+          }
+        }
+      }
+    },
+    "Quote them to keep them as text. With every item skipped, the list is empty and does nothing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie sie in Anführungszeichen, damit sie Text bleiben. Wenn jeder Eintrag übersprungen wird, ist die Liste leer und bewirkt nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Quote them to keep them as text. With every item skipped, the list is empty and does nothing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Póngalos entre comillas para que sigan siendo texto. Si se omiten todos los elementos, la lista queda vacía y no hace nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez-les entre guillemets pour les garder comme texte. Si tous les éléments sont ignorés, la liste est vide et ne fait rien."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettili tra virgolette per mantenerli come testo. Se tutti gli elementi vengono saltati, l’elenco è vuoto e non ha effetto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキストとして扱うには引用符で囲んでください。すべての項目がスキップされると、リストは空になり何も行いません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloque-os entre aspas para mantê-los como texto. Se todos os itens forem ignorados, a lista fica vazia e não faz nada."
           }
         }
       }
