@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.
 - The Policy Health sheet shows a dash for a summary figure jamf-cli did not report, instead of 0.
 - The HTML report's computer compliance tile no longer counts a computer with no failure count as passing; it is left out of the share.
 - Snapshot retention in archive mode no longer overwrites a file of the same name already in the archive; the newly archived file gets a numbered name.

@@ -26,4 +26,26 @@ final class PolicyHealthAbsentTests: XCTestCase {
         XCTAssertEqual(try value("Total Policies"), "int(12)")
         XCTAssertEqual(try value("Warnings"), "string(\"\u{2014}\")")
     }
+
+    /// No `total_devices` in the security summary: Total Computers is a dash, not 0.
+    func testSecuritySheetShowsADashForAMissingTotal() throws {
+        let root = GoldenFleetWorkspace.freshRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dataDir = root.appendingPathComponent("data", isDirectory: true)
+        try GoldenFleetWorkspace.writeJSON(
+            [["section": "summary", "data": ["filevault_encrypted": 3]]],
+            to: dataDir.appendingPathComponent("security", isDirectory: true)
+                .appendingPathComponent(
+                    "security_\(GoldenFleetClock.stamp(GoldenFleetClock.anchorNoon())).json"))
+        let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: Workbook())
+        try dash.writeSecurity()
+
+        let cells = try XCTUnwrap(dash.workbook.sheet(named: "Security Posture")).dedupedCells
+        let label = try XCTUnwrap(cells.first {
+            if case .string(let s) = $0.value { return $0.col == 0 && s == "Total Computers" }
+            return false
+        })
+        let value = try XCTUnwrap(cells.first { $0.row == label.row && $0.col == 1 })
+        XCTAssertEqual("\(value.value)", "string(\"\u{2014}\")")
+    }
 }

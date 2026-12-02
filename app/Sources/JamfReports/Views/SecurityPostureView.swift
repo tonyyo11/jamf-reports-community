@@ -66,7 +66,7 @@ struct SecurityPostureView: View {
                     retry: { reloads += 1 }
                 )
             }
-        } else if snapshot.totalDevices == 0 {
+        } else if snapshot.hasTotal, snapshot.totalDevices == 0 {
             emptyState
         } else {
             heroScoreCard
@@ -78,7 +78,7 @@ struct SecurityPostureView: View {
     }
 
     private var subtitle: String? {
-        if snapshot.totalDevices == 0 { return nil }
+        if !snapshot.hasTotal || snapshot.totalDevices == 0 { return nil }
         let count = snapshot.totalDevices
         return (count == 1 ? L("Weighted across \(count) computer.") : L("Weighted across \(count) computers."))
     }
@@ -265,8 +265,9 @@ struct SecurityPostureView: View {
             kpiTile(label: L("Gatekeeper"), control: .gatekeeper, count: snapshot.gatekeeperEnabled)
             StatTile(
                 label: L("Total Computers"),
-                value: "\(snapshot.totalDevices)",
-                sub: L("Across active and recently inactive"),
+                value: snapshot.hasTotal ? "\(snapshot.totalDevices)" : "—",
+                sub: snapshot.hasTotal ? L("Across active and recently inactive")
+                    : L("Not reported"),
                 action: { openComputers(.all) },
                 actionHint: L("Opens Computers, every Mac in the latest inventory")
             )
@@ -415,7 +416,8 @@ struct SecurityPostureView: View {
         let result = DashboardChartExport.run(
             title: "macOS Version Distribution",
             subtitle: "Security Posture",
-            footnote: "Source: pro report security · \(total) devices",
+            footnote: snapshot.hasTotal ? "Source: pro report security · \(total) devices"
+                : "Source: pro report security",
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
