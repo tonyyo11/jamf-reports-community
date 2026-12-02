@@ -120,6 +120,24 @@ enum JamfCLIIdentity {
         return .success(())
     }
 
+    /// The file to launch for `executable`: for jamf-cli, its symlink-resolved path, verified
+    /// now (a cached fingerprint costs one `stat`), so a link repointed after an earlier check
+    /// never launches an unverified file; any other binary as given. Nil when it fails.
+    static func verifiedLaunchURL(
+        for executable: URL,
+        expectedTeamID: String? = JamfCLIIdentity.expectedTeamID,
+        verify: @Sendable (URL, String) -> Bool = { url, teamID in
+            CodeSignVerifier.verify(url: url, expectedTeamID: teamID)
+        }
+    ) -> URL? {
+        guard executable.lastPathComponent == "jamf-cli" else { return executable }
+        let resolved = executable.resolvingSymlinksInPath()
+        guard case .success = ensureVerifiedJamfCLI(
+            executable: resolved, expectedTeamID: expectedTeamID, verify: verify)
+        else { return nil }
+        return resolved
+    }
+
     /// Drop every cached fingerprint. Exposed for tests; not used in
     /// production. Calling between tests prevents one test's verifier
     /// stub from contaminating another.

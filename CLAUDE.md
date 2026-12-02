@@ -2010,7 +2010,9 @@ file (legacy import or live run) populates that field.
   the team ID an ad-hoc signature can carry; `JamfCLIIdentity` fingerprints the
   symlink-resolved binary by its size, inode, mtime and ctime, all from one `stat()`, and
   `OnboardingFlow.runWithPTY` re-verifies the resolved path immediately before `process.run()`
-  on both auth paths. Every jamf-cli child but the onboarding PTY gets
+  on both auth paths. `CLIBridge.run`, `runAndCapture` and `JamfCLIProbe` do the same at the
+  launch (`JamfCLIIdentity.verifiedLaunchURL`) and launch the resolved file they verified, so a
+  link repointed after a caller's gate runs nothing. Every jamf-cli child but the onboarding PTY gets
   `/dev/null` stdin; `JamfCLIProbe` (60 s, both pipes drained) runs the version probes and, through
   `runOutcome` (which tells a timeout from a launch failure), the `pro device` lookup with a
   180 s limit (`deviceDetailTimeout`: one request may wait 120 s and the lookup makes several),

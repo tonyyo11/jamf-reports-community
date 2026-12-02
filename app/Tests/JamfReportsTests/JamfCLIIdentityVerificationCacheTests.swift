@@ -99,6 +99,32 @@ final class JamfCLIIdentityVerificationCacheTests: XCTestCase {
         XCTAssertEqual(counter.value, 2, "An mtime bump (e.g. legitimate upgrade) must re-trigger verification")
     }
 
+    // MARK: - The launch uses what was verified
+
+    /// The launch URL is the file the gate verified, and a link repointed since launches
+    /// nothing: the gate here approves only `a`.
+    func testTheLaunchURLIsTheVerifiedTargetAndARepointedLinkLaunchesNothing() throws {
+        let a = tempDir.appendingPathComponent("a-cli")
+        let b = tempDir.appendingPathComponent("b-cli")
+        try Data("a".utf8).write(to: a)
+        try Data("b".utf8).write(to: b)
+        let bin = tempDir.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let link = bin.appendingPathComponent("jamf-cli")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: a)
+        let approved = a.resolvingSymlinksInPath().path
+        let verify: @Sendable (URL, String) -> Bool = { url, _ in url.path == approved }
+
+        XCTAssertEqual(JamfCLIIdentity.verifiedLaunchURL(
+            for: link, expectedTeamID: "TEAM", verify: verify)?.path, approved)
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: b)
+        XCTAssertNil(JamfCLIIdentity.verifiedLaunchURL(
+            for: link, expectedTeamID: "TEAM", verify: verify))
+        XCTAssertEqual(JamfCLIIdentity.verifiedLaunchURL(
+            for: b, expectedTeamID: "TEAM", verify: verify), b, "another binary runs as given")
+    }
+
     // MARK: - A symlinked path is fingerprinted by what it points at
 
     /// Homebrew's `/opt/homebrew/bin/jamf-cli` is a symlink into the Cellar. `attributesOfItem`

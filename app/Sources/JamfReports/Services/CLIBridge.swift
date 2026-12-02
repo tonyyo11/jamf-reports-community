@@ -225,9 +225,15 @@ final class CLIBridge {
         let code = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, Error>) in
                 let completion = ProcessCompletion(continuation)
+                // Verified again at the launch: the resolved file the gate approved is what
+                // runs, so a link repointed since the gate launches nothing.
+                guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(for: executable) else {
+                    completion.failWithLaunchError(.codesignRejected)
+                    return
+                }
                 let process = Process()
                 box.set(process)
-                process.executableURL = executable
+                process.executableURL = launchURL
                 process.arguments = arguments
                 if let cwd { process.currentDirectoryURL = cwd }
                 process.environment = environment
@@ -338,9 +344,15 @@ final class CLIBridge {
         let code = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, Error>) in
                 let completion = ProcessCompletion(continuation)
+                // Verified again at the launch: the resolved file the gate approved is what
+                // runs, so a link repointed since the gate launches nothing.
+                guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(for: executable) else {
+                    completion.failWithLaunchError(.codesignRejected)
+                    return
+                }
                 let process = Process()
                 processBox.set(process)
-                process.executableURL = executable
+                process.executableURL = launchURL
                 process.arguments = arguments
                 if let cwd { process.currentDirectoryURL = cwd }
                 process.environment = environment
