@@ -1,0 +1,5 @@
+[{"summary": {"days": 30, "total_errors": 1, "unique_devices": 1, "unique_profiles": 1},
+  "failures": [{"device_type": "Computer", "name": "Placeholder Profile", "id": "103",
+                "errors": 1, "devices": 1}],
+  "device_failures": [{"name": "Mac-A", "username": "placeholder"}],
+  "device_pending": [{"name": "Mac-B", "username": "placeholder"}]}]

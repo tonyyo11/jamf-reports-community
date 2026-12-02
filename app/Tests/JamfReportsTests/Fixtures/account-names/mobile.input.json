@@ -1,0 +1,8 @@
+[{"id": "7", "sharedUsers": [{"username": "placeholder"}],
+  "general": {"udid": "U-1", "lastLoggedInUsernameSelfService": "placeholder"},
+  "userAndLocation": {"username": "placeholder", "emailAddress": "a@example.com",
+                      "realName": "Placeholder Name", "phoneNumber": "555-0100",
+                      "position": "Role", "room": "1"},
+  "network": {"phoneNumber": "555-0101", "cellularTechnology": "LTE"},
+  "purchasing": {"vendor": "Example Vendor", "poNumber": "PO-1"},
+  "security": {"lostModeEnabled": true, "lostModeMessage": "Call the help desk"}}]
