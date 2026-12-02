@@ -535,6 +535,8 @@ enum DiagnosticBundleService {
         /// Folders `makeSources` did not collect because they are symlinks, as skipped entries.
         /// `stageFiles` reads neither `logsDir` nor `summariesDir` when its entry is here.
         var refused: [ManifestEntry] = []
+        /// This Mac's `legacy-cleanup.log`; nil stages none.
+        var legacyCleanupLog: URL?
     }
 
     struct ManifestEntry {
@@ -607,7 +609,9 @@ enum DiagnosticBundleService {
             cliProfile: profile,
             scopeIDs: options.redact ? scopeIDs(profile: profile) : [],
             serverHosts: options.redact ? serverHosts(profile: profile) : [],
-            refused: refused
+            refused: refused,
+            legacyCleanupLog: LegacyResidueLog.logsDirectory()
+                .appendingPathComponent(LegacyResidueLog.fileName)
         )
     }
 
@@ -864,7 +868,31 @@ enum DiagnosticBundleService {
         entries += try collectVersions(into: staging, redactor: redactor)
         entries += collectDoctor(
             cliProfile: sources.cliProfile, into: staging, redactor: redactor)
+        entries += collectLegacyCleanupLog(sources: sources, into: staging, redact: redactor != nil)
         return entries
+    }
+
+    /// The per-Mac `legacy-cleanup.log`, when there is one, through the same chain as a shared
+    /// log (`LogRedactor.redactedForSharing`), seeded with this bundle's profile, IDs and hosts.
+    private static func collectLegacyCleanupLog(
+        sources: Sources, into staging: URL, redact: Bool
+    ) -> [ManifestEntry] {
+        guard let url = sources.legacyCleanupLog,
+              FileManager.default.fileExists(atPath: url.path) else { return [] }
+        let arcname = LegacyResidueLog.fileName
+        guard let data = (try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024))?.data else {
+            return [.skipped(path: arcname, reason: "could not read log")]
+        }
+        var content = String(decoding: data, as: UTF8.self)
+        if redact {
+            content = LogRedactor.redactedForSharing(
+                content, profile: sources.cliProfile.isEmpty ? nil : sources.cliProfile,
+                scopeIDs: { _ in sources.scopeIDs }, serverHosts: { _ in sources.serverHosts })
+        }
+        guard (try? writeText(content, to: staging.appendingPathComponent(arcname))) != nil else {
+            return [.skipped(path: arcname, reason: "could not stage log")]
+        }
+        return [.file(path: arcname, size: content.utf8.count, redacted: redact)]
     }
 
     // MARK: - Collectors
