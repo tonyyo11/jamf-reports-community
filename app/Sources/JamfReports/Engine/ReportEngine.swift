@@ -3789,9 +3789,9 @@ struct ReportEngine: Sendable {
     /// Deliberately reads config itself rather than taking the already-loaded
     /// value: it runs before the main config load and before the jamf-cli
     /// check, so the decision never depends on the binary being installed. A
-    /// config that fails to decode still coordinates by its raw
-    /// `shared_workspace.enabled`, else by the storage, with default limits; the
-    /// real load reports the decode error properly.
+    /// config that fails to decode still coordinates when its raw
+    /// `shared_workspace.enabled` is true, else by the storage, with default
+    /// limits; the real load reports the decode error properly.
     static func coordinationGate(
         profile: String,
         force: Bool,
@@ -3807,9 +3807,10 @@ struct ReportEngine: Sendable {
             from: workspace.appendingPathComponent("config.yaml")
         )
         var shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
-        // A file with a typo elsewhere still says whether it is shared, as the pin reads it.
-        if config == nil, let raw = SharedConfigPin.current(workspace: workspace)?.sharedEnabled {
-            shared.enabled = Bool(raw)
+        // A file with a typo elsewhere still says it is shared, as the pin reads it; a raw false
+        // falls back to the storage, so a broken file never coordinates less than it says.
+        if config == nil, SharedConfigPin.current(workspace: workspace)?.sharedEnabled == "true" {
+            shared.enabled = true
         }
         guard SharedWorkspace.isEffectivelyShared(workspace: workspace, config: shared) else {
             return .proceed(idle, notes: [])

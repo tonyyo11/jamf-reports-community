@@ -388,6 +388,14 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
         try writeConfig(broken)
         XCTAssertEqual(proceedState(),
                        ReportEngine.CoordinationState(coordinating: false, holdsClaim: false))
+        // A broken file never coordinates less than the storage says: a raw false on a synced
+        // folder (a Syncthing marker here) still coordinates.
+        let marker = ProfileService.workspaceURL(for: profile)!.appendingPathComponent(".stfolder")
+        try FileManager.default.createDirectory(at: marker, withIntermediateDirectories: true)
+        try writeConfig("shared_workspace:\n  enabled: false\n" + broken)
+        XCTAssertEqual(proceedState(),
+                       ReportEngine.CoordinationState(coordinating: true, holdsClaim: true))
+        SharedWorkspace.release(profile: profile)
     }
 
     // MARK: - Claim renewal
