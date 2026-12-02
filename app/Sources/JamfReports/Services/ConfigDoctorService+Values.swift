@@ -410,7 +410,7 @@ extension ConfigDoctorService {
                     L("Write it as a list of text values."), tag: ".notList"))
                 continue
             }
-            let strays = items.filter { !($0 is String) }.map { ConfigSchema.displayText(yamlish($0)) }
+            let strays = items.filter { !TextOrIgnored.readsAsText($0) }.map { ConfigSchema.displayText(yamlish($0)) }
             if !strays.isEmpty {
                 let detail = strays.count == 1
                     ? L("\(listed(strays)) in \(key) is not text, so the app skips it.")
@@ -422,7 +422,7 @@ extension ConfigDoctorService {
                 rows.append(valueRow(key, detail, hint, tag: ".dropped"))
             }
         }
-        return rows
+        return Array(rows.prefix(20))
     }
 
     /// `true_value` is left out: the period report reads it for any type.

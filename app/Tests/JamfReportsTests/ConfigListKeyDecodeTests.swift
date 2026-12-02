@@ -37,4 +37,22 @@ final class ConfigListKeyDecodeTests: XCTestCase {
         XCTAssertEqual(config.customEas?.first?.currentVersions, ["15.7", "26.1"])
         XCTAssertEqual(config.platform?.complianceBenchmarks, ["CIS"])
     }
+
+    /// The text retry read an unquoted number as its digits; the lenient lists keep that.
+    func testAnUnquotedNumberInAListKeyReadsAsItsText() throws {
+        let config = try load("""
+        custom_eas:
+          - name: "OS"
+            column: "OS"
+            type: version
+            current_versions: [26, 26.10, "15.7"]
+        platform:
+          compliance_benchmarks: [5]
+        sheets:
+          only: [Overview, 7]
+        """)
+        XCTAssertEqual(config.customEas?.first?.currentVersions, ["26", "26.10", "15.7"])
+        XCTAssertEqual(config.platform?.complianceBenchmarks, ["5"])
+        XCTAssertEqual(config.sheets?.only, ["Overview", "7"])
+    }
 }

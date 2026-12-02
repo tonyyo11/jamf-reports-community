@@ -236,9 +236,13 @@ struct ServerHealth: Sendable, Equatable {
         // A planted file reads as no snapshot, after a recorded refusal and "not configured".
         let planted = newestIsPlanted(dataDir: dataDir, kind: kind)
         let newest = planted ? nil : FileManager.newestJSONFile(in: kindDir)
-        let asOf = newest.flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0, now: now) }
+        // A stamp planted far ahead dates nothing; an unstamped file takes its mtime. A zone-skewed
+        // stamp is capped at now, as Protect does.
+        let asOf = newest.flatMap { FileManager.snapshotDate(of: $0, now: now) }.map { min($0, now) }
         if cause?.kind == .notConfiguredOnServer { return (.notConfigured, asOf) }
         if let url = newest {
+            // No trusted date, so no way to say how old the value is: not read as current.
+            guard asOf != nil else { return (.unreadable, nil) }
             guard let data = BoundedFile.readSnapshotLogged(url),
                   let object = try? JSONSerialization.jsonObject(
                       with: data, options: [.fragmentsAllowed]),

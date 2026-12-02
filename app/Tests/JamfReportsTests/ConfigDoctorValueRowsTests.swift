@@ -248,7 +248,7 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
             type: version
             current_versions: "15.7"
         platform:
-          compliance_benchmarks: [CIS, 5]
+          compliance_benchmarks: [CIS, 5, [1]]
         """
         let found = try rows(yaml)
         func hit(_ id: String) -> String? { found.first { $0.id == id }?.detail }
@@ -259,7 +259,7 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(hit("config.value.custom_eas[0].current_versions.notList"),
                        "custom_eas[0].current_versions is not a list, so the app ignores it.")
         XCTAssertEqual(hit("config.value.platform.compliance_benchmarks.dropped"),
-                       "\"5\" in platform.compliance_benchmarks is not text, so the app skips it.")
+                       "\"[1]\" in platform.compliance_benchmarks is not text, so the app skips it.")
         XCTAssertNil(hit("config.value.sheets.order.notList"))
         let many = try rows("sheets:\n  only: [{a: 1}, [2]]\n")
         XCTAssertEqual(many.first { $0.id == "config.value.sheets.only.dropped" }?.detail,

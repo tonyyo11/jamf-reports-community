@@ -196,7 +196,8 @@ enum SchoolFleetService {
     /// The devices of one `school-devices` file, or nil when it does not decode as a row list.
     static func devicesSnapshot(at file: URL, inside root: URL? = nil) -> Snapshot? {
         guard let rows = decodedRows(at: file, inside: root) else { return nil }
-        return devicesSnapshot(rows: rows, date: snapshotDate(of: file))
+        guard let date = snapshotDate(of: file) else { return nil }
+        return devicesSnapshot(rows: rows, date: date)
     }
 
     private static func devicesSnapshot(rows: [[String: Any]], date: Date) -> Snapshot {
@@ -269,7 +270,9 @@ enum SchoolFleetService {
         let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
         guard let file = FileManager.newestSnapshotFile(in: dir) else { return .missing }
         guard let rows = decodedRows(at: file) else { return .unreadable }
-        return .rows(rows, snapshotDate(of: file))
+        // No trusted date (a far-future stamp): not read, rather than dated 0001-01-01.
+        guard let date = snapshotDate(of: file) else { return .unreadable }
+        return .rows(rows, date)
     }
 
     /// A whole count of the right type; a boolean, string or fraction is not one.
@@ -291,8 +294,8 @@ enum SchoolFleetService {
         return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
     }
 
-    private static func snapshotDate(of file: URL) -> Date {
-        FileManager.snapshotDate(of: file) ?? Date.distantPast
+    private static func snapshotDate(of file: URL) -> Date? {
+        FileManager.snapshotDate(of: file)
     }
 
     /// The first key holding a string or number, as text; "" when none does.

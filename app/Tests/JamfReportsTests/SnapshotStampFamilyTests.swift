@@ -29,4 +29,18 @@ extension SnapshotStampFamilyTests {
             dataDir: dataDir, landed: [], maxCacheAgeHours: 0)
         XCTAssertNil(figures?.expiries?["ca"], "a 2999 stamp is no as-of day, not 0001-01-01")
     }
+
+    func testSchoolDevicesWithAFarFutureStampReadAsUnreadableNotYearOne() throws {
+        let url = try planted(kind: SchoolFleetService.devicesKind, json: "[]")
+        let dataDir = url.deletingLastPathComponent().deletingLastPathComponent()
+        let snapshot = SchoolFleetService.load(dataDir: dataDir)
+        XCTAssertNil(snapshot.devicesDate)
+        XCTAssertTrue(snapshot.unreadable.contains(SchoolFleetService.devicesKind))
+    }
+
+    func testGroupsWithAFarFutureStampShowNoDate() throws {
+        let url = try planted(kind: "advanced-mobile-device-searches", json: "{\"results\":[]}")
+        let dataDir = url.deletingLastPathComponent().deletingLastPathComponent()
+        XCTAssertNil(GroupInventoryService.load(dataDir: dataDir).snapshotDate)
+    }
 }

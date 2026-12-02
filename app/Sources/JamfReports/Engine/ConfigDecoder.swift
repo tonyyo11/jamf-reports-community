@@ -174,10 +174,26 @@ struct StringOrIgnored: Decodable {
     }
 }
 
+/// A list item read as the text retry in `decodeConfig` reads it: a string, or an unquoted number
+/// as its digits (`26`, `26.10` stays as written). A quoted `"true"` arrives as a boolean and keeps
+/// its text. Mappings, lists and nulls read as nil.
+struct TextOrIgnored: Decodable {
+    let value: String?
+    init(from decoder: Decoder) throws {
+        let single = try decoder.singleValueContainer()
+        value = (try? single.decode(String.self)) ?? (try? single.decode(Int.self)).map(String.init)
+            ?? (try? single.decode(Bool.self)).map { $0 ? "true" : "false" }
+    }
+
+    /// The same test on a raw document value, for Config Doctor.
+    static func readsAsText(_ raw: Any) -> Bool { raw is String || raw is Int || raw is Bool }
+}
+
 extension KeyedDecodingContainer {
-    /// A text list that keeps its text items; a non-text item is dropped, a non-list reads as nil.
+    /// A text list that keeps its text and number items; any other item is dropped, a non-list
+    /// reads as nil.
     func lenientStrings(forKey key: Key) -> [String]? {
-        (try? decodeIfPresent([StringOrIgnored].self, forKey: key))?.compactMap(\.value)
+        (try? decodeIfPresent([TextOrIgnored].self, forKey: key))?.compactMap(\.value)
     }
 }
 
