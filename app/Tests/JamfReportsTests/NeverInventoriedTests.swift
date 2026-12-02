@@ -123,9 +123,9 @@ final class NeverInventoriedTests: XCTestCase {
             [DeviceComplianceRow].self, from: JSONSerialization.data(withJSONObject: rows))
         XCTAssertEqual(decoded.map(\.isNeverInventoried), [true, false])
         let rule = StaleRule(days: 30)
-        XCTAssertEqual(decoded[0].staleAge(rule, computers: nil), .never)
-        XCTAssertTrue(decoded[0].isStale(rule, computers: nil), "jamf-cli's stale: false is overruled")
-        XCTAssertFalse(decoded[1].isStale(rule, computers: nil))
+        XCTAssertEqual(decoded[0].staleAge(rule, computers: nil, now: Date()), .never)
+        XCTAssertTrue(decoded[0].isStale(rule, computers: nil, now: Date()), "jamf-cli's stale: false is overruled")
+        XCTAssertFalse(decoded[1].isStale(rule, computers: nil, now: Date()))
     }
 
     func testComputerRecordWithNoInventoryHasNoControlValues() {

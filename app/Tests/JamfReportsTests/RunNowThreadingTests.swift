@@ -80,4 +80,100 @@ final class RunNowThreadingTests: XCTestCase {
             if case .string(let s) = $0.value { return s.contains(stamp) } else { return false }
         }, "the header carries the run's now")
     }
+
+    // MARK: - Contact detail, Package Lifecycle, summary
+
+    private func cellStrings(_ sheet: Worksheet?) throws -> [String] {
+        try XCTUnwrap(sheet?.dedupedCells).compactMap {
+            if case .string(let s) = $0.value { return s } else { return nil }
+        }
+    }
+
+    private func computer(
+        _ id: Int, checkIn: Int, inventory: Int, contact: Int
+    ) -> [String: Any] {
+        ["id": String(id),
+         "general": ["name": "Mac-\(id)", "managed": true, "lastCheckIn": isoDays(checkIn),
+                     "reportDate": isoDays(inventory), "lastContact": isoDays(contact),
+                     "remoteManagement": ["managed": true],
+                     "mdmProfileExpiration": isoDays(-5)],
+         "hardware": ["serialNumber": "SER\(id)"], "operatingSystem": ["version": "26.0"]]
+    }
+
+    func testContactGapDetailFollowsTheRunsNow() throws {
+        let root = GoldenFleetWorkspace.freshRoot()
+        roots.append(root)
+        let dataDir = root.appendingPathComponent("data", isDirectory: true)
+        // Contact a day old, check-in 20 days old: a gap at `now`, nothing at the wall clock.
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "computers", dataDir: dataDir, at: now,
+            rows: [computer(1, checkIn: -20, inventory: -1, contact: -1)])
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "device-compliance", dataDir: dataDir, at: now,
+            rows: [["name": "Mac-1", "serial": "SER1", "managed": true, "stale": false,
+                    "days_since_contact": "3"]])
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir,
+            workbook: Workbook(), now: now)
+        try dash.writeCheckinHealth()
+        let strings = try cellStrings(dash.workbook.sheet(named: "Check-in Health"))
+        XCTAssertTrue(strings.contains("Last Contact") && strings.contains("Mac-1"), "\(strings)")
+    }
+
+    func testPackageAgeFollowsTheRunsNow() throws {
+        let root = GoldenFleetWorkspace.freshRoot()
+        roots.append(root)
+        let dataDir = root.appendingPathComponent("data", isDirectory: true)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "packages", dataDir: dataDir, at: now,
+            rows: [["name": "Pkg", "uploadDate": isoDays(-5), "size": 1_048_576]])
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir,
+            workbook: Workbook(), now: now)
+        try dash.writePackageLifecycle()
+        let cells = try XCTUnwrap(dash.workbook.sheet(named: "Package Lifecycle")?.dedupedCells)
+        XCTAssertTrue(cells.contains { if case .int(5) = $0.value { true } else { false } },
+                      "age is 5 days at the run's now")
+        XCTAssertTrue(try cellStrings(dash.workbook.sheet(named: "Package Lifecycle"))
+            .contains("0-30 days"))
+    }
+
+    /// The stale count and the last-seen buckets take the summary's day, not the wall clock.
+    func testSummaryStaleCountAndBucketsFollowTheDay() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-now-sum-\(UUID().uuidString)", isDirectory: true)
+        roots.append(dataDir)
+        let stampFormat = DateFormatter()
+        stampFormat.locale = Locale(identifier: "en_US_POSIX")
+        stampFormat.dateFormat = "yyyyMMdd'T'HHmmss"
+        let stamp = stampFormat.string(from: now.addingTimeInterval(-3_600))
+        func put(_ kind: String, _ payload: Any) throws {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: payload)
+                .write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        try put("security", [["section": "summary", "data": [
+            "total_devices": 2, "filevault_encrypted": 2, "sip_enabled": 2,
+            "firewall_enabled": 2, "gatekeeper_enabled": 2]]])
+        func row(_ serial: String) -> [String: Any] {
+            ["name": "Mac-\(serial)", "serial": serial, "managed": true, "stale": false,
+             "days_since_contact": "3"]
+        }
+        try put("device-compliance", [row("AAA"), row("BBB")])
+        var a = computer(1, checkIn: -3, inventory: -3, contact: -1)
+        var b = computer(2, checkIn: -20, inventory: -50, contact: -1)
+        a["hardware"] = ["serialNumber": "AAA"]
+        b["hardware"] = ["serialNumber": "BBB"]
+        try put("computers", [a, b])
+        let summaries = dataDir.appendingPathComponent("summaries", isDirectory: true)
+        let config = try ConfigLoader.loadFromString(
+            "thresholds:\n  stale_basis: [check_in, inventory]\n")
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: now)
+        let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
+        XCTAssertEqual(summary.staleCount, 1, "only the 50-day inventory is stale at the day")
+        XCTAssertEqual(summary.lastSeenBuckets?.computers?.sevenDaysOrMore, 1)
+        XCTAssertEqual(summary.lastSeenBuckets?.computers?.underSevenDays, 1)
+    }
 }

@@ -68,7 +68,7 @@ final class HtmlReportAttentionLinksTests: XCTestCase {
 
     func testTheListHoldsStaleGapAndBothMacsOnceEach() throws {
         let report = try report(write: [("computers", computers)])
-        let html = report.buildInterventionList(computersInventory: computers).html
+        let html = report.buildInterventionList(computersInventory: computers, now: Date()).html
         let rows = try tableRows(html)
 
         XCTAssertEqual(rows.map { $0[0] }, ["Both", "GapOnly", "InventoryGap", "StaleOnly"],
@@ -92,9 +92,9 @@ final class HtmlReportAttentionLinksTests: XCTestCase {
         let report = try report(write: [("computers", computers)])
         let inputs = report.loadInputs(for: Set(SectionID.allCases))
         let rows = try tableRows(
-            report.buildInterventionList(computersInventory: computers).html)
+            report.buildInterventionList(computersInventory: computers, now: Date()).html)
 
-        let stale = report.staleComputers(computers).count
+        let stale = report.staleComputers(computers, now: Date()).count
         let gaps = inputs.contactGapCounts.values.reduce(0, +)
         XCTAssertEqual(stale, 2)
         XCTAssertEqual(gaps, 3)
@@ -115,8 +115,8 @@ final class HtmlReportAttentionLinksTests: XCTestCase {
     /// filled all 100 rows and every Reason cell read "—").
     func testMacsWithAReasonComeBeforeStaleOnlyMacs() throws {
         let report = try report(write: [("computers", computers)])
-        let order = report.interventionMacs(computers).map { report.inventoryName($0.item) }
-        let reasons = report.interventionMacs(computers).map(\.reason)
+        let order = report.interventionMacs(computers, now: Date()).map { report.inventoryName($0.item) }
+        let reasons = report.interventionMacs(computers, now: Date()).map(\.reason)
         XCTAssertEqual(reasons.prefix(3).filter { $0 != "—" }.count, 3, "\(order)")
         XCTAssertEqual(reasons.last, "—", "the stale-only Mac is last: \(order)")
     }
@@ -125,7 +125,7 @@ final class HtmlReportAttentionLinksTests: XCTestCase {
         let stale = [computer("StaleOnly", checkIn: 60, inventory: 60, contact: nil),
                      computer("Healthy", checkIn: 2, inventory: 2, contact: 1)]
         let report = try report(write: [("computers", stale)])
-        let html = report.buildInterventionList(computersInventory: stale).html
+        let html = report.buildInterventionList(computersInventory: stale, now: Date()).html
         XCTAssertEqual(try tableRows(html).map { $0[0] }, ["StaleOnly"])
         XCTAssertTrue(html.contains("Macs with no check-in for more than 30 days (1)"), html)
         XCTAssertFalse(html.contains("contact gap."), "no gap, no breakdown note")
@@ -134,7 +134,7 @@ final class HtmlReportAttentionLinksTests: XCTestCase {
     func testNoStaleAndNoGapLeavesTheListOut() throws {
         let healthy = [computer("Healthy", checkIn: 2, inventory: 2, contact: 1)]
         let block = try report(write: [("computers", healthy)])
-            .buildInterventionList(computersInventory: healthy)
+            .buildInterventionList(computersInventory: healthy, now: Date())
         XCTAssertTrue(block.html.isEmpty)
         XCTAssertEqual(block.omission, "no Mac has gone more than 30 days without a check-in")
     }

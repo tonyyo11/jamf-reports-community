@@ -4,7 +4,7 @@ import XCTest
 /// One `generate` reads and parses each snapshot file once, whatever alias list names it.
 final class CoreDashboardSnapshotCacheTests: XCTestCase {
 
-    private var root: URL!
+    fileprivate var root: URL!
 
     override func setUp() {
         super.setUp()
@@ -46,5 +46,24 @@ final class CoreDashboardSnapshotCacheTests: XCTestCase {
         try dash.writeManagementHealth()
         XCTAssertEqual(dash.snapshotLoadCounts.reads, 1)
         XCTAssertEqual(dash.snapshotLoadCounts.parses, 1)
+    }
+}
+
+extension CoreDashboardSnapshotCacheTests {
+    /// A file over its limit is attempted, warned about and recorded once per report.
+    func testAnOversizeFileIsAttemptedOnceAcrossTwoCalls() throws {
+        let dataDir = root.appendingPathComponent("data", isDirectory: true)
+        let dir = dataDir.appendingPathComponent("policies", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("policies_20261004T100000.json")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit) + 1)  // sparse
+        try handle.close()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+        XCTAssertThrowsError(try dash.loadLatestJSON(names: ["policies"]))
+        XCTAssertThrowsError(try dash.loadLatestJSON(names: ["policies"]))
+        XCTAssertEqual(dash.snapshotLoadCounts.reads, 1)
     }
 }

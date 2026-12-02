@@ -811,7 +811,7 @@ struct ReportEngine: Sendable {
         let maxCacheAgeHours = config.jamfCli?.resolvedMaxCacheAgeHours ?? 168
         // A source turned off stops updating: its last snapshot must not feed today's figures.
         // A skipped fleet side's old snapshots are absent too (`FleetState`).
-        let fleetSides = FleetState.load(dataDir: dataDir)
+        let fleetSides = FleetState.load(dataDir: dataDir, now: now)
         let turnedOff = (turnedOffKinds ?? workspace.map {
             SharedConfigPin.collectSkip(
                 configured: config.jamfCli?.collectSkip, profile: $0.name, fleet: fleetSides)
@@ -824,7 +824,7 @@ struct ReportEngine: Sendable {
             if let hit = snapshotCache[kind] { return hit }
             do {
                 let d = try Self.loadLatestSnapshotData(
-                    kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours
+                    kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now
                 )
                 snapshotCache[kind] = d
                 recordSource(kind: kind, present: true)
@@ -920,7 +920,7 @@ struct ReportEngine: Sendable {
             let scan = turnedOff.contains("update-device-failures") ? nil
                 : try? Self.loadLatestSnapshotData(
                     kind: "update-device-failures", dataDir: dataDir,
-                    maxCacheAgeHours: maxCacheAgeHours)
+                    maxCacheAgeHours: maxCacheAgeHours, now: now)
             mobile = mobileFigures(mobileData, updateFailures: scan, now: now)
         }
 
@@ -962,7 +962,7 @@ struct ReportEngine: Sendable {
                 }
             }
             staleCount = rows.filter {
-                $0.isStale(staleRule, computers: computerDates)
+                $0.isStale(staleRule, computers: computerDates, now: now)
             }.count
             complianceRows = rows
         }
@@ -1100,13 +1100,13 @@ struct ReportEngine: Sendable {
         let score = SecurityScoreCalculator.score(
             factors: scoreFactors,
             measures: SecurityScoreInputs.measures(
-                for: scoreFactors, fleet: fleet, sources: scoreSources, config: config))
+                for: scoreFactors, fleet: fleet, sources: scoreSources, config: config, now: now))
         // Score is only meaningful when at least one factor contributed. Its value is
         // already rounded to a tenth by `SecurityScoreCalculator`.
         let securityScore: Double? = score.parts.isEmpty ? nil : score.value
         let facts = SecurityScoreInputs.measures(
             for: Self.summaryFactFactors(scoreFactors), fleet: fleet, sources: scoreSources,
-            config: config)
+            config: config, now: now)
         func factPct(_ kind: SecurityScoreFactor.Kind) -> Double? {
             facts[kind.rawValue]?.share.map(round1)
         }
@@ -5529,10 +5529,11 @@ struct ReportEngine: Sendable {
     static func loadLatestSnapshotData(
         kind: String,
         dataDir: URL,
-        maxCacheAgeHours: Int = 0
+        maxCacheAgeHours: Int = 0,
+        now: Date = Date()
     ) throws -> Data {
         let url = try latestSnapshotURL(
-            kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours)
+            kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
         return try BoundedFile.read(
             url, limit: BoundedFile.limit(for: url), followSymlinks: false, inside: dataDir)
     }
