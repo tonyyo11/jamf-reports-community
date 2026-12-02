@@ -735,6 +735,57 @@ not loaded, and a call that times out. Read the v2.7.0 tag's `LaunchAgentWriter`
 into `<workspace>/automation/logs` (`.out.log`/`.err.log`) and whether any of it can exceed
 `BoundedFile.documentLimit`. Record the results in this document; PRs 4 and 6 cite them.
 
+#### PR 0 results
+
+**launchctl exit codes.** Observed in the guest's own user session (uid 501) on the CI VMs, with a
+`/usr/bin/true` job (`KeepAlive` false) bootstrapped from a temp plist. The results are identical on
+both macOS versions.
+
+| Call | macOS 15.7.7 (Xcode 16.4 VM) | macOS 26.6.2 (Xcode 26.0.1 VM) |
+|------|------------------------------|--------------------------------|
+| `bootstrap gui/$UID <plist>` | 0 | 0 |
+| `print gui/$UID/<label>`, job loaded | 0 | 0 |
+| `bootout gui/$UID <plist>`, job loaded | 0 | 0 |
+| `bootout gui/$UID/<label>`, job loaded | 0 | 0 |
+| `print gui/$UID/<label>`, job not loaded | 113 | 113 |
+| `print gui/$UID/<label>`, label never known | 113 | 113 |
+| `bootout gui/$UID <plist>`, job not loaded | 5 ("Boot-out failed: 5: Input/output error") | 5 (same text) |
+| `bootout gui/$UID <path>`, path never bootstrapped | 5 (same text) | 5 (same text) |
+| a call bounded at 1 s that runs longer | 124 from the bounding wrapper | 124 from the bounding wrapper |
+
+Findings the later PRs rely on:
+
+*   `bootout` answers 5 both for "not loaded" and for a plist that was never bootstrapped, and 5 is
+    also launchd's generic I/O error. `bootout` alone cannot tell "not loaded" from a real failure.
+*   `print gui/$UID/<label>` answers 113 when no such service is loaded (the stderr text is
+    "Could not find service ... in domain for user gui"), and 0 when it is. The retire therefore
+    treats bootout 0, or bootout non-zero followed by `print` 113, as "gone", and keeps the plist for
+    every other answer. A `print` that answers anything but 0 or 113 keeps the plist.
+*   A real launchctl hang could not be produced. The timeout row shows what the bound gives (124),
+    not a launchctl behavior; the retire must treat a bound that fires as "unknown" and keep the plist.
+
+**v2.7.0 log files.** The v2.7.0 tag's writer did not write `.out.log`/`.err.log` into
+`<workspace>/automation/logs` for any plist it generated:
+
+*   `LaunchAgentWriter.swift:130-131` and `:485-486` set `StandardOutPath`/`StandardErrorPath` to
+    `~/Library/Logs/JamfReports/<label>/stdout.log` and `stderr.log` (dir 0700, lines 110-118 and
+    461-469). Those are outside the workspace and launchd appends to them with no rotation or cap
+    from the app.
+*   The manual multi-profile Run now appended to the same files through `appendHandle`
+    (`LaunchAgentWriter.swift:280-281`, `:826-827`, `:1093`); no size limit.
+*   The only code naming `<label>.out.log` / `<label>.err.log` under `automation/logs` is
+    `expectedStdoutURL`/`expectedStderrURL` (`LaunchAgentWriter.swift:934-945`), whose
+    `isExpected*` wrappers (`:948-953`) have no caller at the tag. The names appear to be a legacy
+    shape (`ScheduledRunRecorder.swift:27` says legacy `.out.log`/`.err.log` files are never pruned),
+    so a workspace can hold such files from a build older than v2.7.0.
+*   What v2.7.0 did rotate: `App/main.swift:264-280` runs `LaunchAgentLogRotator.rotateIfNeeded` over
+    every `*.log` in `automation/logs` at the start of each scheduled run, past 5 MiB with 3
+    generations (`LaunchAgentLogRotator.swift:18,21`). A `.out.log`/`.err.log` there was therefore
+    capped near 5 MiB plus one run's output, with `.1` to `.3` generations beside it.
+*   `BoundedFile.documentLimit` is `1_048_576` (1 MiB, `BoundedFile.swift:141`). A v2.7.0 `.log` in
+    `automation/logs` can exceed it (the rotation cap is 5 MiB), and the `~/Library/Logs/JamfReports`
+    files have no cap at all. PR 4 and PR 6 must not read either with `documentLimit`.
+
 ### PR 1: the shared walker and the per-Mac log (no change in behaviour)
 
 #### 1. `app/Sources/JamfReports/Engine/SnapshotRewriteWalk.swift` (Create)
