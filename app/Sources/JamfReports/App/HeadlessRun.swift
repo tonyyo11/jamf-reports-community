@@ -631,7 +631,9 @@ private func scheduledRunSingleBody(
             }
             ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
             recorder?.finish(exitCode: 0)
-            progress.ranToEnd = true
+            // A stand-down collected nothing: skipped on purpose, like a refusal.
+            progress.ranToEnd = !honesty.stoodDown
+            progress.refused = honesty.stoodDown
             return 0
         }
 
@@ -665,7 +667,8 @@ private func scheduledRunSingleBody(
             print(line)
             recorder?.record(line)
             recorder?.finish(exitCode: 0)
-            // Nothing rendered: not a run that did its work.
+            // Nothing rendered: skipped on purpose, like a refusal.
+            progress.refused = true
             return 0
         case .proceed(let state, let notes):
             holdsGenerateClaim = state.holdsClaim
