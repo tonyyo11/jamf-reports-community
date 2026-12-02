@@ -3767,25 +3767,32 @@ struct CoreDashboard: Sendable {
     /// enforced strict mode through the Python CLI's `--strict-manifest`
     /// flag).
     private func loadLatestJSONData(names: [String]) throws -> Data {
-        if let cached = snapshotData.stored.withLock({ $0[names] }) { return cached }
-        let data = try readLatestJSONData(names: names)
-        snapshotData.stored.withLock { $0[names] = data }
-        return data
+        try latestSnapshot(names: names).data
     }
 
-    private func readLatestJSONData(names: [String]) throws -> Data {
-        // One ordering rule for every reader: filename stamp first, manifest and
-        // sync-conflict copies excluded.
-        guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
-        else {
-            throw CoreDashboardError.noCachedData(names: names)
+    /// The newest snapshot of `names`, read once per file: two alias lists that resolve to
+    /// the same file share one read, one size-refusal record and one manifest check.
+    private func latestSnapshot(names: [String]) throws -> (url: URL, data: Data) {
+        let url: URL
+        if let known = snapshotData.urls.withLock({ $0[names] }) {
+            url = known
+        } else {
+            // One ordering rule for every reader: filename stamp first, manifest and
+            // sync-conflict copies excluded.
+            guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+            else { throw CoreDashboardError.noCachedData(names: names) }
+            snapshotData.urls.withLock { $0[names] = newest }
+            url = newest
         }
+        if let cached = snapshotData.data.withLock({ $0[url] }) { return (url, cached) }
         // An unreadable newest file is "no snapshot" (logged by name), not a thrown I/O error.
-        guard let data = BoundedFile.readLogged(newest, inside: dataDir) else {
+        guard let data = BoundedFile.readLogged(url, inside: dataDir) else {
             throw CoreDashboardError.noCachedData(names: names)
         }
-        SnapshotManifest.verify(snapshot: newest, data: data)
-        return data
+        SnapshotManifest.verify(snapshot: url, data: data)
+        snapshotData.data.withLock { $0[url] = data }
+        snapshotData.reads.withLock { $0 += 1 }
+        return (url, data)
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
@@ -3814,9 +3821,22 @@ struct CoreDashboard: Sendable {
         return candidates
     }
 
+    /// The parsed newest snapshot, decoded once per file for the whole report.
     func loadLatestJSON(names: [String]) throws -> Any {
-        let data = try loadLatestJSONData(names: names)
-        return try JSONSerialization.jsonObject(with: data)
+        let (url, data) = try latestSnapshot(names: names)
+        if let parsed = snapshotData.parsed.withLock({ $0[url] }) { return parsed }
+        snapshotData.parsed.withLock { $0[url] = try? JSONSerialization.jsonObject(with: data) }
+        guard let parsed = snapshotData.parsed.withLock({ $0[url] }) else {
+            // Not cached: parse again so the caller gets the parser's own error.
+            return try JSONSerialization.jsonObject(with: data)
+        }
+        snapshotData.parses.withLock { $0 += 1 }
+        return parsed
+    }
+
+    /// Files read and trees parsed so far by this dashboard, for the once-per-report tests.
+    var snapshotLoadCounts: (reads: Int, parses: Int) {
+        (snapshotData.reads.withLock { $0 }, snapshotData.parses.withLock { $0 })
     }
 
     /// Return the modification date of the newest snapshot file for `names`, or nil
@@ -4115,7 +4135,12 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
 /// The hardware index and the computers' dates read and parse the `computers` snapshot, so a
 /// dashboard builds each once however many sheets grade by it.
 private final class SnapshotDataCache: Sendable {
-    let stored = Mutex<[[String]: Data]>([:])
+    /// The file each alias list resolved to; the bytes and the parsed tree are keyed by file.
+    let urls = Mutex<[[String]: URL]>([:])
+    let data = Mutex<[URL: Data]>([:])
+    let parsed = Mutex<[URL: Any]>([:])
+    let reads = Mutex<Int>(0)
+    let parses = Mutex<Int>(0)
 }
 
 private final class OnceCache<Value: Sendable>: Sendable {
