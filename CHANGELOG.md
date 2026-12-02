@@ -52,9 +52,12 @@ versions in this repository map to git tags.
 - Workbook: the Protect Computers tab gains three columns at the end, Signatures Behind, Agent Behind and Disconnected Over 24 h (Yes, No, or blank when not judged); no existing column moves. The Protect Overview tab gains a Protect agents block below its rows, and is written with that block alone when there is no overview snapshot.
 - Workbook: the Protect Plans tab gains two rows below the plans, after a blank row: Plans with no USB control set and Plans with no prevent list, each as "N of M". No existing column moves.
 - A diagnostic bundle now includes `legacy-cleanup.log` from `~/Library/Logs/JamfReports` when this Mac has one, redacted like a shared log.
+- Schedule files that versions 2.2 to 2.9 archived into `_archived-launchagents` in the workspaces folder now move to `~/Library/Application Support/JamfReports/archived-launchagents/` on this Mac, with any webhook address removed. A file is removed from the old folder only after its copy is in place; one whose name is taken by a different file gets a numbered name. On a synced or shared workspaces folder the files stay where they are, with the webhook address removed. Each cleanup is recorded in `legacy-cleanup.log`.
+- The permission sweep now also makes each workspace folder itself, and the app's `_archive`, `_archived-launchagents`, `_fleet-reports` and `_merged` folders in the workspaces folder, readable by your user account only. Other folders there are not touched. The background item runs it too, at most once a day until it finishes, so a Mac where the app is never opened gets it.
 
 ### Fixed
 
+- One file the permission sweep cannot change (on a network folder, for example) no longer makes the sweep run again at every launch; it is counted in `legacy-cleanup.log` instead.
 - A scan time far in the future, or a scan file stamped in the future, no longer makes a Mac look freshly scanned; it is rescanned and shows no Scanned date.
 - Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.
 - The Policy Health sheet shows a dash for a summary figure jamf-cli did not report, instead of 0.
