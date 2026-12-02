@@ -115,6 +115,26 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
 
     // MARK: Tests
 
+    /// `_merged` sits beside the workspaces, outside every workspace's permission sweep, so a
+    /// finished merge tightens the folders and files an earlier merge left there.
+    func testAFinishedMergeTightensAnExistingMergedFolder() async throws {
+        let mergedRoot = root.appendingPathComponent("_merged", isDirectory: true)
+        let older = mergedRoot.appendingPathComponent("Old-20250101-000000/workspace/x.json")
+        try fm.createDirectory(at: older.deletingLastPathComponent(),
+                               withIntermediateDirectories: true,
+                               attributes: [.posixPermissions: 0o755])
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: mergedRoot.path)
+        try "old".write(to: older, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: older.path)
+        try await WorkspaceMergeExecutor.run(try journal(), deps: deps()) { _, _ in }
+        func mode(_ url: URL) throws -> Int? {
+            try fm.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+        }
+        XCTAssertEqual(try mode(mergedRoot), 0o700)
+        XCTAssertEqual(try mode(older.deletingLastPathComponent()), 0o700)
+        XCTAssertEqual(try mode(older), 0o600)
+    }
+
     func testFullRun() async throws {
         let calls = Calls()
         let j = try journal()

@@ -157,6 +157,18 @@ enum WorkspaceMergeExecutor {
             if let stopAfter, ran >= stopAfter, journal.done < total { throw CancellationError() }
         }
         AppLogger.event(.collect, .notice, "workspace merge finished: \(total) steps")
+        tightenMergedFolder()
+    }
+
+    /// `_merged` sits beside the workspaces, outside every workspace's permission sweep, so a
+    /// finished merge tightens it (0700 folders, 0600 files) itself. A link there is refused.
+    private static func tightenMergedFolder() {
+        guard let merged = try? WorkspacePaths.confinedFolder(
+                  ["_merged"], under: ProfileService.workspacesRoot()),
+              FileManager.default.fileExists(atPath: merged.path) else { return }
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: merged.path)
+        WorkspacePermissionHardener.tighten(directory: merged)
     }
 
     /// Start over: the unfinished merge's files move into its merged folder as
