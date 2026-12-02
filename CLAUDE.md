@@ -640,7 +640,7 @@ preferences, via `WorkspaceRootStore`. `enabled` is tri-state: absent means deci
 from the storage (`CloudStorage.isSharedStorage`), explicit values force it either way (a share the provider
 detection misses, or a local folder that merely sits under a synced path).
 Consumed by `ReportEngine.coordinationGate` — one decision covering freshness
-AND the claim. Since 2.12 (environment model P8) the once-per-day guard and that gate run in
+AND the claim. A config.yaml that does not decode still coordinates by its raw `enabled` (`SharedConfigPin.current`), else by the storage. Since 2.12 (environment model P8) the once-per-day guard and that gate run in
 `CollectRouter` (`ReportEngine.environmentGate`, after the pin checkpoint and before any product),
 not inside `collect`, so a stand-down or the guard stops Jamf Pro, Jamf School and Jamf Protect
 alike; "should I collect" still sits ahead of "can I collect", so a peer mid-collect is a reason to

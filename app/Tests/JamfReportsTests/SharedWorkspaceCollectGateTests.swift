@@ -376,6 +376,20 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
         XCTAssertNil(standDownReason())
     }
 
+    /// A config.yaml with a typo still says the folder is shared: the raw
+    /// `shared_workspace.enabled` decides, so two Macs never collect at once. A file that sets
+    /// nothing keeps the storage answer (local here).
+    func testAnUndecodableConfigStillCoordinatesWhenItSaysShared() throws {
+        let broken = "thresholds: not-a-mapping\n"
+        try writeConfig("shared_workspace:\n  enabled: true\n" + broken)
+        XCTAssertEqual(proceedState(),
+                       ReportEngine.CoordinationState(coordinating: true, holdsClaim: true))
+        SharedWorkspace.release(profile: profile)
+        try writeConfig(broken)
+        XCTAssertEqual(proceedState(),
+                       ReportEngine.CoordinationState(coordinating: false, holdsClaim: false))
+    }
+
     // MARK: - Claim renewal
 
     /// A run that holds the claim renews it on a timer and stops at `stop()`, so a collect
