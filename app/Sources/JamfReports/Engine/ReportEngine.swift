@@ -5355,14 +5355,19 @@ struct ReportEngine: Sendable {
     }
 
     static func jsonPayload(from data: Data) -> Data? {
+        let payload: Data
         if (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil {
-            return data
+            payload = data
+        } else {
+            // After the payload only jamf-cli's error envelope is forgiven: with `--output json`
+            // a failing exit (exit 7's partial data, `config validate`) prints it there
+            // (`formatErrorTo`).
+            guard let values = jsonValues(in: data), let first = values.first,
+                  values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
+            payload = first
         }
-        // After the payload only jamf-cli's error envelope is forgiven: with `--output json` a
-        // failing exit (exit 7's partial data, `config validate`) prints it there (`formatErrorTo`).
-        guard let values = jsonValues(in: data), let first = values.first,
-              values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
-        return first
+        // An envelope alone (exit 7 with no data) is no payload to save as a snapshot.
+        return isErrorEnvelope(payload) ? nil : payload
     }
 
     /// The top-level arrays and objects in `data`, in order, after any text before the first one;

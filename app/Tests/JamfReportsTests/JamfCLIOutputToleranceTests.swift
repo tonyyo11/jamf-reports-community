@@ -149,6 +149,15 @@ final class JamfCLIOutputToleranceTests: XCTestCase {
             from: Data("[1]\n{\"error\":\"general\",\"exitCode\":1".utf8)))
     }
 
+    /// An exit-7 that printed no data prints only the envelope; it is no payload to save.
+    func testAnEnvelopeAloneIsNoPayload() {
+        let envelope = """
+        {"error":"partial_failure","exitCode":7,"exitCodeName":"partial_failure","message":"x"}
+        """
+        XCTAssertNil(ReportEngine.jsonPayload(from: Data(envelope.utf8)))
+        XCTAssertNil(ReportEngine.jsonPayload(from: Data("Fetching...\n\(envelope)".utf8)))
+    }
+
     /// `patch-status --scan-failures` on a failing exit: the 1.29 document, then the envelope.
     func testScanFailuresDocumentFollowedByTheEnvelope() {
         let raw = Data("""
