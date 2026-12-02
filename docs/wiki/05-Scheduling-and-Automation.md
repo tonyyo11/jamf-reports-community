@@ -133,8 +133,8 @@ run.
 
 The Automation screen's **consolidation card**, "Schedules now run by JamfReports," lists a
 legacy file the background item has not retired yet. Select it and confirm to retire it now,
-under the same rules; it waits with a notice while a collect, a report or a scheduled run is
-running. Config Doctor names any legacy file still there with the command to stop it. To
+under the same rules; while a collect, a report or a scheduled run is running it is refused
+with a notice, so try again when that finishes. Config Doctor names any legacy file still there with the command to stop it. To
 restore a retired file, copy it back from `archived-launchagents` to `~/Library/LaunchAgents`.
 
 ## The per-schedule builder (unmanaged mode)
