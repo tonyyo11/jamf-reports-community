@@ -391,7 +391,8 @@ enum SnapshotRetentionService {
             let stem = url.deletingPathExtension().lastPathComponent
             let ext = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
             do {
-                try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
+                try fm.createDirectory(
+                    at: destDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                 // An archived entry is never replaced or followed: the move is exclusive and
                 // the newcomer takes the next numbered name. A peer can fill the archive, so
                 // the search is bounded; none free leaves the source where it is.

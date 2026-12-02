@@ -46,6 +46,18 @@ final class WorkspaceFileModeTests: XCTestCase {
         XCTAssertEqual(try mode(url.deletingLastPathComponent()), 0o700)
     }
 
+    func testTheDailySummaryAndItsFolderAreOwnerOnly() throws {
+        let url = root.appendingPathComponent("snapshots/summaries/summary_2026-12-02.json")
+        let summary = try JSONDecoder().decode(
+            DailySummary.self,
+            from: Data(#"{"date":"2026-12-02","totalDevices":1,"source":"jamf-cli"}"#.utf8))
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        XCTAssertTrue(ReportEngine.writeSummaryFile(summary, to: url, onLine: nil))
+        XCTAssertEqual(try mode(url), 0o600)
+    }
+
     func testTheDeviceCacheSidecarIsOwnerOnly() throws {
         let cache = root.appendingPathComponent("device-1.json")
         CLIBridge.writeDeviceDetailFreshnessSidecar(for: cache)

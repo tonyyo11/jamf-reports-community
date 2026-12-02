@@ -505,7 +505,9 @@ struct ReportEngine: Sendable {
     ) -> SummaryEmitOutcome {
         let fm = FileManager.default
         do {
-            try fm.createDirectory(at: summariesDir, withIntermediateDirectories: true)
+            try fm.createDirectory(
+                at: summariesDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
         } catch {
             let msg = "[warn] Could not create summaries dir: \(error.englishDescription)"
             AppLogger.collect.warning("\(msg, privacy: .private)")

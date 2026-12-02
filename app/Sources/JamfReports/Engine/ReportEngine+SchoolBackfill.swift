@@ -87,7 +87,8 @@ extension ReportEngine {
                 collectionSources: [kind: "live"], collectedByHost: nil) else { continue }
             do {
                 try FileManager.default.createDirectory(
-                    at: summariesDir, withIntermediateDirectories: true)
+                    at: summariesDir, withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700])
             } catch {
                 writeFailures += 1
                 continue
