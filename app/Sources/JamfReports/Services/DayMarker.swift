@@ -17,9 +17,15 @@ struct DayMarker: Sendable {
         lastStampedDay(in: workspace) == key
     }
 
-    /// Best-effort: creates the folder if needed and never throws.
-    func stamp(day: String, in workspace: URL) {
-        try? AutomationStateFile.write(Data(day.utf8), to: markerURL(in: workspace))
+    /// Creates the folder if needed and never throws. A lost stamp lets the next pass send again
+    /// (every five minutes for a digest), so the failure is logged, not dropped.
+    func stamp(day: String, in workspace: URL, onLine: (@Sendable (String) -> Void)? = nil) {
+        do {
+            try AutomationStateFile.write(Data(day.utf8), to: markerURL(in: workspace))
+        } catch {
+            log("[warn] \(name) stamp not saved (\(error.englishDescription)); the next pass "
+                + "may send again", onLine)
+        }
     }
 
     /// Gives the stamp back, so the day or hour counts as unclaimed. Best-effort.
@@ -70,7 +76,7 @@ struct DayMarker: Sendable {
         }
         if workspaces.contains(where: { isStamped(day, in: $0) }) { return .skipped }
         guard await send() else { return .failed }
-        workspaces.forEach { stamp(day: day, in: $0) }
+        workspaces.forEach { stamp(day: day, in: $0, onLine: onLine) }
         return .sent
     }
 

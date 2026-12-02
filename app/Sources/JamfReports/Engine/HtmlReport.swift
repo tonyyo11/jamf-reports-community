@@ -642,8 +642,12 @@ struct HtmlReport: Sendable {
         // Trim to last 365 entries
         if history.count > 365 { history = Array(history.suffix(365)) }
 
-        if let data = try? JSONSerialization.data(withJSONObject: history, options: [.prettyPrinted]) {
-            try? data.write(to: path, options: .atomic)
+        do {
+            let data = try JSONSerialization.data(
+                withJSONObject: history, options: [.prettyPrinted])
+            try data.write(to: path, options: .atomic)
+        } catch {
+            warn("[warn] html.history_file \"\(name)\" is not written: \(error.englishDescription)")
         }
     }
 
