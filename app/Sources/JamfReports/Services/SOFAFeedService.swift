@@ -175,8 +175,8 @@ struct SOFAFeedService: Sendable {
 
     /// Parse a SOFA date string into a `Date`.
     ///
-    /// Handles both ISO timestamp format (`2026-06-01T00:00:00Z`, used by macOS/iOS)
-    /// and date-only format (`2026-05-11`, used by tvOS/watchOS).
+    /// Handles both ISO timestamp format (`2026-06-01T00:00:00Z`, every v2 feed since late 2026)
+    /// and date-only format (`2026-05-11`, older tvOS/watchOS feeds).
     static func parseSOFADate(_ raw: String) -> Date? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -329,15 +329,8 @@ struct SOFAFeedService: Sendable {
             } else {
                 daysAgo = nil
             }
-            let relStr: String
-            if let pd = parsedDate {
-                let df = DateFormatter()
-                df.locale = Locale(identifier: "en_US_POSIX")
-                df.dateFormat = "yyyy-MM-dd"
-                relStr = df.string(from: pd)
-            } else {
-                relStr = ""
-            }
+            // In UTC: the feed's day is UTC midnight, the day before in the Mac's zone west of UTC.
+            let relStr = parsedDate.map(utcDayFormatter.string(from:)) ?? ""
             let cveCount = latest.activelyExploitedCVEs?.count ?? 0
             result.append(OSFamilyRow(
                 platform: label,
