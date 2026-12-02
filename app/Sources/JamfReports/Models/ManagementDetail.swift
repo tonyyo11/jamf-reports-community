@@ -112,6 +112,9 @@ enum ManagementDetail {
         "MEDIUM_SECURITY", "NO_SECURITY", "RESTART_NEEDED", "ALLOW_ONLY_SIGNED",
         "APP_STORE_AND_IDENTIFIED_DEVELOPERS", "ALLOW_BOOTING_FROM_EXTERNAL_MEDIA",
         "MDA_UNSUPPORTED_DUE_TO_HARDWARE", "SERVICE_RECOMMENDED",
+        // The "not collected" family `SecurityControlPolicy.reading` treats as no reading.
+        "NOT_SUPPORTED", "NOT_APPLICABLE", "NOT_AVAILABLE", "SOME_PARTITIONS", "NO_PARTITIONS",
+        "ENCRYPTING_PAUSED",
     ]
 
     static func rows(
