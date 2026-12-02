@@ -185,9 +185,6 @@ extension Theme.Metrics {
 
     /// Corner radius for text fields and inline input elements.
     static let fieldRadius: CGFloat = 6
-
-    /// Corner radius for profile/workspace chip surfaces.
-    static let chipRadius: CGFloat = 8
 }
 
 // MARK: - Severity semantic palette

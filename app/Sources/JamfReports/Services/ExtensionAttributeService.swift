@@ -51,9 +51,6 @@ struct ExtensionAttributeService: Sendable {
             let populatedDevices: Int
             let totalDevices: Int
             var id: String { eaName }
-            var coveragePct: Double {
-                totalDevices > 0 ? Double(populatedDevices) / Double(totalDevices) * 100 : 0
-            }
         }
 
         /// Bounded per-EA value frequency table. `top` holds the most common

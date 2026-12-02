@@ -77,7 +77,6 @@ struct SecurityPostureService: Sendable {
     }
 
     enum LoadError: Error, Equatable {
-        case dirMissing
         case noSnapshot
         case decodeFailed(String)
     }

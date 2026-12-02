@@ -149,7 +149,6 @@ struct JamfCLIConfig: Decodable, Sendable {
     var keepsAccountNames: Bool { keepAccountNames ?? false }
 
     var resolvedProfile: String { profile?.trimmingCharacters(in: .whitespaces) ?? "" }
-    var resolvedDataDir: String { dataDir?.trimmingCharacters(in: .whitespaces) ?? "jamf-cli-data" }
     var isCachedDataEnabled: Bool { useCachedData ?? true }
 
     /// PR-10 / threat-model T-11: when true, the Swift engine aborts on
@@ -385,7 +384,6 @@ struct ComplianceConfig: Decodable, Sendable {
     }
 
     var isEnabled: Bool { enabled ?? false }
-    var resolvedLabel: String { baselineLabel?.trimmingCharacters(in: .whitespaces) ?? "Compliance" }
     /// The compliance framework label as configured. Returns empty when no
     /// framework has been chosen. Renderers should treat empty as "no framework
     /// configured" and either omit the label or show "Not configured" — they
@@ -745,7 +743,6 @@ struct OutputConfig: Decodable, Sendable {
     }
 
     var resolvedOutputDir: String { outputDir?.trimmingCharacters(in: .whitespaces) ?? "Generated Reports" }
-    var isTimestampEnabled: Bool { timestampOutputs ?? true }
     var isArchiveEnabled: Bool { archiveEnabled ?? true }
     /// Never below 1: `archiveOldRuns` keeps this many, so 0 archived the report just written
     /// and a negative number trapped in `dropFirst`.

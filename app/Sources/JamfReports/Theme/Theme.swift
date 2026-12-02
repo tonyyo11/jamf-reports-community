@@ -40,7 +40,6 @@ enum Theme {
         static let warnSoft    = Color(hex: 0xFFCE7A)
         static let ok          = Color(hex: 0x30D158)
         static let info        = Color(hex: 0x0A84FF)
-        static let purple      = Color(hex: 0xBF5AF2)
     }
 
     // MARK: Typography
