@@ -113,6 +113,16 @@ extension ConfigDoctorService {
         let refused = Dictionary(
             plan.refused.map { ($0.label, $0.reason) }, uniquingKeysWith: { first, _ in first })
         let managed = Set(plan.managedLabels)
+        // The command names the file the listing found; its Label is display only.
+        let prefix = "\(LaunchAgentWriter.labelPrefix)."
+        var fileOfLabel: [String: String] = [:]
+        for url in (try? FileManager.default.contentsOfDirectory(
+            at: agentsDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        where url.pathExtension == "plist" && url.lastPathComponent.hasPrefix(prefix) {
+            if let label = LaunchAgentService.parse(url)?.launchAgentLabel {
+                fileOfLabel[label] = fileOfLabel[label] ?? url.lastPathComponent
+            }
+        }
         var entries: [(file: String, reason: String, refused: Bool)] = []
         for schedule in found.schedules {
             guard let label = schedule.launchAgentLabel,
@@ -125,7 +135,7 @@ extension ConfigDoctorService {
             } else {
                 reason = L("its schedule was imported, and launchd still loads this file, so the schedule can run twice")
             }
-            entries.append(("\(label).plist", reason, refused[label] != nil))
+            entries.append((fileOfLabel[label] ?? "\(label).plist", reason, refused[label] != nil))
         }
         for name in found.unparseable where name != "\(AutomationHealth.tickerLabel).plist" {
             entries.append((name, L("it could not be read, so the app cannot import it"), false))

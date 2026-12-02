@@ -152,6 +152,24 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: agents.path).sorted(), before)
     }
 
+    func testThePlistCommandNamesTheFileFoundNotTheLabel() throws {
+        let agents = try folder("LaunchAgents")
+        let prefix = LaunchAgentWriter.labelPrefix
+        try plist("\(prefix).prod.daily", args: [
+            "/Applications/JamfReports.app/Contents/MacOS/JamfReports", "--scheduled-run",
+            "--profile", "prod", "--mode", "jamf-cli-only",
+        ], in: agents)
+        let renamed = agents.appendingPathComponent("\(prefix).renamed.plist")
+        try fm.moveItem(at: agents.appendingPathComponent("\(prefix).prod.daily.plist"), to: renamed)
+
+        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+
+        XCTAssertEqual(rows.count, 1)
+        let hint = rows.first?.hint ?? ""
+        XCTAssertTrue(hint.contains(ProfileName.shellWord(renamed.path)), hint)
+        XCTAssertFalse(hint.contains("prod.daily.plist"), hint)
+    }
+
     // MARK: Wiring
 
     func testTheProbesOffRunBuildsNoResidueRows() throws {
