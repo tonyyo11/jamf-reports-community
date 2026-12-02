@@ -80827,6 +80827,52 @@
         }
       }
     },
+    "Last 90 days: median 1 day from release to 90%%, 90th percentile %lld, over %lld windows." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte 90 Tage: Median 1 Tag von der Veröffentlichung bis 90 %%, 90. Perzentil %1$lld, über %2$lld Zeiträume."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 90 days: median 1 day from release to 90%%, 90th percentile %1$lld, over %2$lld windows."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 90 días: mediana de 1 día desde la publicación hasta el 90 %%, percentil 90 de %1$lld, en %2$lld periodos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 derniers jours : médiane de 1 jour entre la publication et 90 %%, 90e centile %1$lld, sur %2$lld périodes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimi 90 giorni: mediana di 1 giorno dal rilascio al 90%%, 90° percentile %1$lld, su %2$lld periodi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去90日間：リリースから90%%までの中央値は1日、90パーセンタイルは%1$lld日（%2$lld件の期間）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 90 dias: mediana de 1 dia do lançamento até 90%%, percentil 90 de %1$lld, em %2$lld períodos."
+          }
+        }
+      }
+    },
     "Last Action" : {
       "localizations" : {
         "de" : {
