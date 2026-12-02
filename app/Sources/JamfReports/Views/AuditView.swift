@@ -289,6 +289,16 @@ struct AuditView: View {
         } message: {
             Text(exportError ?? L("Unknown error"))
         }
+        .confirmationDialog(
+            L("Remove account names from saved snapshots?"),
+            isPresented: accountNameReduceConfirmation, titleVisibility: .visible,
+            presenting: workspace.pendingAccountNameReduce
+        ) { profile in
+            Button(L("Remove account names"), role: .destructive) { runAccountNameReduce(profile) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(L("This cannot be undone. It rewrites saved snapshots in this workspace's folder, which other Macs read, removing account names, FileVault users, real names, phone numbers, positions, rooms, Shared iPad users, enrollment contact fields and purchasing details other than the PO date. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached."))
+        }
     }
 
     private var header: some View {
@@ -430,9 +440,25 @@ struct AuditView: View {
                 loadDoctorReport()
                 await workspace.refreshDataFreshness()
             }
-        case .reduceAccountNames:
-            break
+        case .reduceAccountNames(let profile):
+            workspace.requestAccountNameReduce(profile: profile)
         }
+    }
+
+    /// The confirmation's button: runs for the workspace the row named, then reloads the Doctor.
+    private func runAccountNameReduce(_ profile: String) {
+        Task {
+            if let toast = await workspace.runConfirmedAccountNameReduce(profile: profile) {
+                workspace.toast = toast
+            }
+            loadDoctorReport()
+        }
+    }
+
+    private var accountNameReduceConfirmation: Binding<Bool> {
+        Binding(
+            get: { workspace.pendingAccountNameReduce != nil },
+            set: { if !$0 { workspace.pendingAccountNameReduce = nil } })
     }
 
     @ViewBuilder
@@ -491,7 +517,10 @@ struct AuditView: View {
                 Divider().background(Theme.Colors.hairline)
                 VStack(spacing: 0) {
                     ForEach(Array(report.rows.enumerated()), id: \.element.id) { idx, row in
-                        DoctorRowView(row: row, onAction: runDoctorAction)
+                        DoctorRowView(
+                            row: row, onAction: runDoctorAction,
+                            reduce: workspace.accountNameReduce,
+                            onStop: { workspace.stopAccountNameReduce() })
                         if idx < report.rows.count - 1 {
                             Divider().background(Theme.Colors.hairline)
                         }
@@ -1875,6 +1904,9 @@ private struct DoctorItemView: View {
 private struct DoctorRowView: View {
     let row: DoctorRow
     let onAction: (DoctorAction) -> Void
+    /// The account-name removal running now, shown on its row in place of the button.
+    var reduce: ReportEngine.AccountNameReduceRun? = nil
+    var onStop: () -> Void = {}
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -1902,9 +1934,15 @@ private struct DoctorRowView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let action = row.action {
-                    Button(row.items.isEmpty ? "Confirm" : "Confirm all") { onAction(action) }
-                        .controlSize(.small)
-                        .padding(.top, 2)
+                    if case .reduceAccountNames(let profile) = action, let reduce,
+                       reduce.profile == profile {
+                        AccountNameReduceProgress(run: reduce, onStop: onStop)
+                    } else {
+                        Button(actionTitle(action)) { onAction(action) }
+                            .controlSize(.small)
+                            .padding(.top, 2)
+                            .disabled(reduce != nil)
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -1912,6 +1950,13 @@ private struct DoctorRowView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .accessibilityElement(children: hasButton ? .contain : .combine)
+    }
+
+    private func actionTitle(_ action: DoctorAction) -> String {
+        switch action {
+        case .confirmSharedConfig: row.items.isEmpty ? L("Confirm") : L("Confirm all")
+        case .reduceAccountNames: L("Remove account names…")
+        }
     }
 
     private var hasButton: Bool {
@@ -1945,3 +1990,44 @@ private struct DoctorRowView: View {
         }
     }
 }
+
+/// The account-name removal on its Doctor row while it runs: counts so far, and Stop. Polls the
+/// run, which the pass updates off the main actor.
+struct AccountNameReduceProgress: View {
+    let run: ReportEngine.AccountNameReduceRun
+    let onStop: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(Self.line(run.record, stopping: run.stopRequested))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                Button(L("Stop")) { onStop() }
+                    .controlSize(.small)
+                    .disabled(run.stopRequested)
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    nonisolated static func line(
+        _ record: ReportEngine.AccountNameReduceRecord?, stopping: Bool
+    ) -> String {
+        if stopping { return L("Stopping after the current file…") }
+        guard let record else { return L("Removing account names…") }
+        return L("Removing account names: \(record.checked) checked, \(record.reduced) reduced")
+    }
+}
+
+#if DEBUG
+#Preview("Account-name removal running") {
+    AccountNameReduceProgress(
+        run: ReportEngine.AccountNameReduceRun(profile: "Example"), onStop: {})
+        .padding()
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .preferredColorScheme(.dark)
+}
+#endif

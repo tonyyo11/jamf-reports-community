@@ -7048,6 +7048,46 @@
         }
       }
     },
+    "%@ is working in this workspace — try again when it finishes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ arbeitet in diesem Arbeitsbereich — versuchen Sie es erneut, wenn der Vorgang abgeschlossen ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está trabajando en este espacio de trabajo — inténtelo de nuevo cuando termine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ travaille dans cet espace de travail — réessayez à la fin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sta lavorando in questo spazio di lavoro — riprovare al termine."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ がこのワークスペースで作業中です — 完了後にもう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está trabalhando neste espaço de trabalho — tente novamente quando terminar."
+          }
+        }
+      }
+    },
     "%@ jamf-cli can't rename a profile, so add this connection again under a new name." : {
       "localizations" : {
         "de" : {
@@ -29236,6 +29276,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nomes de conta estão sendo removidos dos snapshots salvos — tente novamente quando terminar"
+          }
+        }
+      }
+    },
+    "Account names removed from %lld saved snapshots" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen aus %lld gespeicherten Snapshots entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de cuenta eliminados de %lld instantáneas guardadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms de compte retirés de %lld instantanés enregistrés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomi account rimossi da %lld snapshot salvati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの %lld 件のスナップショットからアカウント名を削除しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomes de conta removidos de %lld snapshots salvos"
+          }
+        }
+      }
+    },
+    "Account names removed from 1 saved snapshot" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen aus 1 gespeicherten Snapshot entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de cuenta eliminados de 1 instantánea guardada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms de compte retirés d'1 instantané enregistré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomi account rimossi da 1 snapshot salvato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの 1 件のスナップショットからアカウント名を削除しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomes de conta removidos de 1 snapshot salvo"
           }
         }
       }
@@ -99152,6 +99272,46 @@
         }
       }
     },
+    "Nothing was changed: keep_account_names is not false, config.yaml cannot be read, or this Mac could not take its lock." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: keep_account_names ist nicht false, config.yaml kann nicht gelesen werden oder dieser Mac konnte seine Sperre nicht übernehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: keep_account_names no es false, config.yaml no se puede leer o este Mac no pudo obtener su bloqueo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : keep_account_names n'est pas false, config.yaml ne peut pas être lu, ou ce Mac n'a pas pu prendre son verrou."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: keep_account_names non è false, config.yaml non può essere letto oppure questo Mac non ha potuto ottenere il proprio blocco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: keep_account_names が false ではない、config.yaml を読み込めない、またはこの Mac がロックを取得できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: keep_account_names não é false, o config.yaml não pode ser lido ou este Mac não conseguiu obter seu bloqueio."
+          }
+        }
+      }
+    },
     "Notice" : {
       "comment" : "Log level. Noun.",
       "localizations" : {
@@ -115142,6 +115302,126 @@
         }
       }
     },
+    "Remove account names" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar nombres de cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les noms de compte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi nomi account"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名を削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover nomes de conta"
+          }
+        }
+      }
+    },
+    "Remove account names from saved snapshots?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen aus gespeicherten Snapshots entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar nombres de cuenta de las instantáneas guardadas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les noms de compte des instantanés enregistrés ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere i nomi account dagli snapshot salvati?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みスナップショットからアカウント名を削除しますか？"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover nomes de conta dos snapshots salvos?"
+          }
+        }
+      }
+    },
+    "Remove account names…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen entfernen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar nombres de cuenta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les noms de compte…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi nomi account…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名を削除…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover nomes de conta…"
+          }
+        }
+      }
+    },
     "Remove from connection" : {
       "localizations" : {
         "de" : {
@@ -116070,6 +116350,178 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Removidos desde %@"
+          }
+        }
+      }
+    },
+    "Removing account names" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar nombres de cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrait des noms de compte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione dei nomi account"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名の削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remoção de nomes de conta"
+          }
+        }
+      }
+    },
+    "Removing account names stopped before it finished (%lld reduced, %lld left, %lld not checked). Choose Remove account names again to continue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Entfernen der Kontonamen wurde vor dem Abschluss beendet (%lld reduziert, %lld offen, %lld nicht geprüft). Wählen Sie erneut „Kontonamen entfernen“, um fortzufahren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removing account names stopped before it finished (%1$lld reduced, %2$lld left, %3$lld not checked). Choose Remove account names again to continue."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La eliminación de nombres de cuenta se detuvo antes de terminar (%lld reducidas, %lld pendientes, %lld sin comprobar). Elija de nuevo Eliminar nombres de cuenta para continuar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le retrait des noms de compte s'est arrêté avant la fin (%lld réduits, %lld restants, %lld non vérifiés). Choisissez de nouveau Retirer les noms de compte pour continuer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La rimozione dei nomi account si è fermata prima di terminare (%lld ridotti, %lld rimanenti, %lld non verificati). Scegli di nuovo Rimuovi nomi account per continuare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名の削除は完了前に停止しました（削減 %lld 件、残り %lld 件、未確認 %lld 件）。続行するには、もう一度「アカウント名を削除」を選んでください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A remoção de nomes de conta parou antes de terminar (%lld reduzidos, %lld restantes, %lld não verificados). Escolha Remover nomes de conta de novo para continuar."
+          }
+        }
+      }
+    },
+    "Removing account names: %lld checked, %lld reduced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen werden entfernt: %lld geprüft, %lld reduziert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removing account names: %1$lld checked, %2$lld reduced"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando nombres de cuenta: %lld comprobadas, %lld reducidas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrait des noms de compte : %lld vérifiés, %lld réduits"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione dei nomi account: %lld verificati, %lld ridotti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名を削除中: 確認 %lld 件、削減 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removendo nomes de conta: %lld verificados, %lld reduzidos"
+          }
+        }
+      }
+    },
+    "Removing account names…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen werden entfernt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando nombres de cuenta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrait des noms de compte…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimozione dei nomi account…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名を削除中…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removendo nomes de conta…"
           }
         }
       }
@@ -133618,6 +134070,86 @@
         }
       }
     },
+    "Stop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrompi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        }
+      }
+    },
+    "Stopping after the current file…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nach der aktuellen Datei beendet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se detendrá después del archivo actual…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêt après le fichier en cours…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interruzione dopo il file corrente…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のファイルの後で停止します…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parando após o arquivo atual…"
+          }
+        }
+      }
+    },
     "Storage" : {
       "localizations" : {
         "de" : {
@@ -140734,6 +141266,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Isto não pode ser desfeito."
+          }
+        }
+      }
+    },
+    "This cannot be undone. It rewrites saved snapshots in this workspace's folder, which other Macs read, removing account names, FileVault users, real names, phone numbers, positions, rooms, Shared iPad users, enrollment contact fields and purchasing details other than the PO date. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies lässt sich nicht rückgängig machen. Gespeicherte Snapshots im Ordner dieses Arbeitsbereichs, den andere Macs lesen, werden neu geschrieben; entfernt werden Kontonamen, FileVault-Benutzer, echte Namen, Telefonnummern, Positionen, Räume, Benutzer von Shared iPad, Kontaktfelder der Registrierung und Kaufdetails außer dem PO-Datum. Jamf bewahrt die früheren Werte nicht auf, sodass sie nicht erneut erfasst werden können, und Kopien im Verlauf eines Synchronisierungsanbieters oder in einem Backup werden nicht erreicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto no se puede deshacer. Reescribe las instantáneas guardadas en la carpeta de este espacio de trabajo, que leen otros Mac, y elimina nombres de cuenta, usuarios de FileVault, nombres reales, números de teléfono, cargos, salas, usuarios de Shared iPad, campos de contacto de la inscripción y detalles de compra salvo la fecha del pedido. Jamf no conserva los valores anteriores, así que no se pueden volver a recopilar, y no alcanza las copias en el historial de un proveedor de sincronización ni en una copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action est irréversible. Elle réécrit les instantanés enregistrés dans le dossier de cet espace de travail, que d'autres Mac lisent, et retire les noms de compte, les utilisateurs FileVault, les noms réels, les numéros de téléphone, les postes, les salles, les utilisateurs de Shared iPad, les champs de contact de l'inscription et les détails d'achat autres que la date de commande. Jamf ne conserve pas les valeurs antérieures, qui ne peuvent donc pas être collectées de nouveau, et les copies dans l'historique d'un fournisseur de synchronisation ou une sauvegarde ne sont pas atteintes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'operazione non può essere annullata. Riscrive gli snapshot salvati nella cartella di questo spazio di lavoro, che altri Mac leggono, rimuovendo nomi account, utenti FileVault, nomi reali, numeri di telefono, posizioni, stanze, utenti di Shared iPad, campi di contatto della registrazione e dettagli di acquisto diversi dalla data dell'ordine. Jamf non conserva i valori precedenti, quindi non possono essere raccolti di nuovo, e le copie nella cronologia di un provider di sincronizzazione o in un backup non vengono raggiunte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作は元に戻せません。他の Mac が読むこのワークスペースのフォルダ内の保存済みスナップショットを書き換え、アカウント名、FileVault ユーザ、本名、電話番号、役職、部屋、Shared iPad のユーザ、登録の連絡先フィールド、および発注日以外の購入情報を削除します。Jamf は以前の値を保持しないため再び収集することはできず、同期プロバイダの履歴やバックアップ内のコピーには及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso não pode ser desfeito. Reescreve os snapshots salvos na pasta deste espaço de trabalho, que outros Macs leem, removendo nomes de conta, usuários do FileVault, nomes reais, números de telefone, cargos, salas, usuários do Shared iPad, campos de contato do registro e detalhes de compra além da data do pedido. A Jamf não guarda os valores anteriores, então eles não podem ser coletados de novo, e cópias no histórico de um provedor de sincronização ou em um backup não são alcançadas."
           }
         }
       }

@@ -123,6 +123,10 @@ final class WorkspaceStore {
     /// running collect's, else nil ("Ready").
     var statusLine: String? { globalStatus ?? collectStatus }
     var toast: Toast? = nil
+    /// Config Doctor's Remove account names, waiting for its confirmation: the workspace.
+    var pendingAccountNameReduce: String?
+    /// That action's pass while it runs; the Doctor row polls it for progress and Stop.
+    private(set) var accountNameReduce: ReportEngine.AccountNameReduceRun?
     /// The setup on screen has registered a jamf-cli profile or created a workspace folder and
     /// is not finished; `AddSheetPlan.addRefusal` keeps the Add sheet closed meanwhile.
     var onboardingRunHasWork = false
@@ -984,6 +988,59 @@ final class WorkspaceStore {
         _ keys: Set<SharedConfigPin.Key>, written: [SharedConfigPin.Key: String]
     ) {
         SharedConfigPin.confirmWritten(written.filter { keys.contains($0.key) }, profile: profile)
+    }
+
+    /// Config Doctor's Remove account names: only asks for the confirmation.
+    func requestAccountNameReduce(profile: String) {
+        guard !demoMode, accountNameReduce == nil else { return }
+        pendingAccountNameReduce = profile
+    }
+
+    /// The pass the confirmation dialog's button starts, its one caller, for the workspace the
+    /// row named (W9 PR 8). Returns the toast; nil in demo mode or while one runs.
+    func runConfirmedAccountNameReduce(
+        profile: String, deps: ReportEngine.OperatorReduceDependencies = .live
+    ) async -> Toast? {
+        pendingAccountNameReduce = nil
+        guard !demoMode, accountNameReduce == nil,
+              let workspace = try? WorkspaceID(validating: profile) else { return nil }
+        let run = ReportEngine.AccountNameReduceRun(profile: profile)
+        accountNameReduce = run
+        defer { accountNameReduce = nil }
+        do {
+            let outcome = try await ReportEngine.reduceAccountNamesForOperator(
+                workspace: workspace, run: run, deps: deps,
+                onLine: { AppLogger.event(.collect, $0.level == .warn ? .error : .notice, $0.text) })
+            return Self.accountNameReduceToast(outcome)
+        } catch {
+            return Self.collectFailureToast(error, operation: L("Removing account names"))
+        }
+    }
+
+    func stopAccountNameReduce() { accountNameReduce?.requestStop() }
+
+    nonisolated static func accountNameReduceToast(
+        _ outcome: ReportEngine.OperatorReduceOutcome
+    ) -> Toast {
+        switch outcome {
+        case .ran(let record) where record.complete:
+            return Toast(message: record.reduced == 1
+                ? L("Account names removed from 1 saved snapshot")
+                : L("Account names removed from \(record.reduced) saved snapshots"),
+                style: .success)
+        case .ran(let record):
+            return Toast(
+                message: L("Removing account names stopped before it finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked). Choose Remove account names again to continue."),
+                style: .warning)
+        case .notRun:
+            return Toast(
+                message: L("Nothing was changed: keep_account_names is not false, config.yaml cannot be read, or this Mac could not take its lock."),
+                style: .warning)
+        case .peerClaim(let host):
+            return Toast(
+                message: L("\(ConfigSchema.displayText(host)) is working in this workspace — try again when it finishes."),
+                style: .info)
+        }
     }
 
     /// Each of these writes one setting to config.yaml, then adopts it and re-reads the file's
