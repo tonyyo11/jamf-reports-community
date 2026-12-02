@@ -974,8 +974,10 @@ private extension DeviceDetail {
             .joined(separator: " ")
     }
 
+    /// Control and format characters removed (the device-detail cache is peer-writable and
+    /// names are endpoint-set), then trimmed.
     static func cleaned(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
+        ConfigSchema.fullDisplayText(value).text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static var metadataKeys: Set<String> {

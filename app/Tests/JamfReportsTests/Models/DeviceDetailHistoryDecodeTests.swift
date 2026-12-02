@@ -12,6 +12,14 @@ import Testing
 /// priority-key lists in `DeviceDetail.buildSections`.
 struct DeviceDetailHistoryDecodeTests {
 
+    @Test("Control and bidi characters never reach a detail value")
+    func controlCharactersAreRemoved() throws {
+        let json = #"[{"section": "General", "resource": "Name", "value": "Mac\u202E-1\u0007x"}]"#
+        let detail = try DeviceDetail.decode(from: Data(json.utf8), lookupID: "42")
+        let item = try #require(detail.sections.first?.items.first)
+        #expect(item.value == "Mac-1x")
+    }
+
     @Test("MDM command history rows surface the combined state + completion date")
     func mdmCommandHistoryRowDecodes() throws {
         let json = """
