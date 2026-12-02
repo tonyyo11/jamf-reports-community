@@ -46,7 +46,8 @@ enum AutomationStateFile {
         _ url: URL, staleAfter: TimeInterval, now: Date = Date()
     ) throws -> Bool {
         try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
         for attempt in 0..<2 {
             let descriptor = open(url.path, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0o600)
             if descriptor >= 0 {

@@ -40,6 +40,12 @@ final class WorkspaceFileModeTests: XCTestCase {
         XCTAssertEqual(try mode(url.deletingLastPathComponent()), 0o700)
     }
 
+    func testAClaimTakenBeforeAnyMarkerMakesAnOwnerOnlyFolder() throws {
+        let url = root.appendingPathComponent("automation/.overdue-notify-sending")
+        XCTAssertTrue(try AutomationStateFile.claimExclusively(url, staleAfter: 600))
+        XCTAssertEqual(try mode(url.deletingLastPathComponent()), 0o700)
+    }
+
     func testTheDeviceCacheSidecarIsOwnerOnly() throws {
         let cache = root.appendingPathComponent("device-1.json")
         CLIBridge.writeDeviceDetailFreshnessSidecar(for: cache)
