@@ -66,6 +66,43 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
                        "\(lines.value)")
     }
 
+    /// Every new workspace is kept out of Spotlight from the start, not from the next upgrade.
+    func testEveryNewWorkspaceGetsTheNeverIndexMarker() throws {
+        try ReportEngine.initializeWorkspace(profile: "spot", workspacesRoot: root) { _ in }
+        try OnboardingFlow.createWorkspaceFolders(for: "spot-two")
+        for name in ["spot", "spot-two"] {
+            let marker = root.appendingPathComponent("\(name)/.metadata_never_index")
+            let mode = try FileManager.default.attributesOfItem(atPath: marker.path)[
+                .posixPermissions] as? Int
+            XCTAssertEqual(mode, 0o600, name)
+        }
+    }
+
+    /// The marker is written only into a folder made now: one removed on purpose stays removed.
+    func testInitializeDoesNotPutBackAMarkerRemovedOnPurpose() throws {
+        try ReportEngine.initializeWorkspace(profile: "keep", workspacesRoot: root) { _ in }
+        let marker = root.appendingPathComponent("keep/.metadata_never_index")
+        try FileManager.default.removeItem(at: marker)
+        try ReportEngine.initializeWorkspace(profile: "keep", workspacesRoot: root) { _ in }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        try OnboardingFlow.createWorkspaceFolders(for: "keep")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), "onboarding")
+    }
+
+    /// A link at the marker's name is not a marker: it is replaced by a file, never followed.
+    func testALinkAtTheMarkerNameIsReplacedNotFollowed() throws {
+        let workspace = root.appendingPathComponent("linked", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let target = root.appendingPathComponent("elsewhere")
+        try Data("theirs".utf8).write(to: target)
+        let marker = workspace.appendingPathComponent(".metadata_never_index")
+        try FileManager.default.createSymbolicLink(at: marker, withDestinationURL: target)
+        XCTAssertTrue(WorkspaceMigration.dropNeverIndexMarker(at: workspace))
+        let type = try FileManager.default.attributesOfItem(atPath: marker.path)[.type]
+        XCTAssertEqual(type as? FileAttributeType, .typeRegular)
+        XCTAssertEqual(try Data(contentsOf: target), Data("theirs".utf8), "not followed")
+    }
+
     /// The School setup's `school_cli` write finds the slot already naming the workspace.
     func testASchoolWorkspaceStartsWithItsSlotAndTheSchoolWriteKeepsIt() throws {
         try ReportEngine.initializeWorkspace(

@@ -21,6 +21,8 @@ struct Sidebar: View {
     /// Live badge counts, read off the main actor: `body` re-runs on every hover.
     @State private var liveTrendCount = 0
     @State private var liveReportCount = 0
+    /// Newest data-folder mtime per profile, read off the main actor; an absent key is unread.
+    @State private var syncedDates: [String: Date?] = [:]
 
     /// Groups filtered by user visibility. Empty groups are dropped entirely.
     private var visibleGroups: [Tab.NavGroup] {
@@ -245,6 +247,26 @@ struct Sidebar: View {
         return count > 0 ? "\(count)" : nil
     }
 
+    /// Reads the stored date; the timeline re-renders it each minute, so "5m ago" ticks.
+    @ViewBuilder
+    private var syncLabel: some View {
+        if workspace.demoMode {
+            // The demo was last synced by its Daily Snapshot Collection run.
+            syncText(L("Synced Apr 25, 06:01"))
+        } else if let newest = syncedDates[workspace.profile] {
+            TimelineView(.everyMinute) { context in
+                syncText(WorkspaceStore.syncLabel(newest: newest, now: context.date))
+            }
+        }
+    }
+
+    private func syncText(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Fonts.mono(10))
+            .tracking(0.4)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+    }
+
     private func loadBadgeCounts() async {
         let profile = workspace.profile
         guard !workspace.demoMode else { return }
@@ -253,6 +275,11 @@ struct Sidebar: View {
         guard !Task.isCancelled, profile == workspace.profile else { return }
         liveTrendCount = counts.trends
         liveReportCount = counts.reports
+        // After the badges, so the folder scan never delays them.
+        let newest = await Task.detached(priority: .utility) {
+            WorkspaceStore.newestSyncDate(profile: profile)
+        }.value
+        if !Task.isCancelled { syncedDates[profile] = .some(newest) }
     }
 
     private nonisolated static func readBadgeCounts(
@@ -294,10 +321,7 @@ struct Sidebar: View {
                             .font(Theme.Fonts.mono(12, weight: .semibold))
                             .foregroundStyle(Theme.Colors.fg)
                             .lineLimit(1)
-                        Text(workspace.lastSyncedRelative(for: workspace.profile))
-                            .font(Theme.Fonts.mono(10))
-                            .tracking(0.4)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                        syncLabel
                     }
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down")

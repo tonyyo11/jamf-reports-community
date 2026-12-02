@@ -360,6 +360,15 @@ final class HtmlReportTests: XCTestCase {
         XCTAssertTrue(html.contains("13 of 100"), "Should show 13 of 100 failing")
     }
 
+    /// A row with no count is not judged; it is neither passing nor failing.
+    func testComplianceTileLeavesARowWithoutACountOutOfTheShare() {
+        let report = makeReport()
+        let rows: [[String: Any]] = [["failure_count": 0], ["failure_count": 2], ["name": "x"]]
+        let html = report.buildComplianceTile(deviceCompliance: rows)
+        XCTAssertTrue(html.contains("50%"), html)
+        XCTAssertTrue(html.contains("1 of 2"), html)
+    }
+
     /// jamf-cli's device-compliance rows carry no failure count. Reading the missing count
     /// as zero put "100% Device Compliance" on a fleet with security gaps.
     func testComplianceTileAbsentWhenRowsCarryNoFailureCount() {

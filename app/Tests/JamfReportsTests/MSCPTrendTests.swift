@@ -399,6 +399,18 @@ final class MSCPTrendTests: XCTestCase {
         )
     }
 
+    /// A snapshot named for the year 2999 is no band point, and none is dated 0001-01-01.
+    func testAFarFutureStampedEAResultsFileMakesNoBandPoint() throws {
+        let tmp = try makeTempDataDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try writeEAResults(to: tmp, eaColumn: "Compliance Failures", passCount: 3,
+                           filename: "ea-results_29990101T120000.json")
+        let baseline = ComplianceBaselineConfig(
+            name: "NIST", failuresCountColumn: "Compliance Failures", ruleCount: nil)
+        XCTAssertTrue(MSCPChartDataBuilder.buildSeries(
+            baseline: baseline, dataDir: tmp, summaries: []).isEmpty)
+    }
+
     private func makeTempDataDir() throws -> URL {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("mscp-trend-\(UUID().uuidString)", isDirectory: true)

@@ -69,7 +69,8 @@ extension ReportEngine {
         AttentionLog.clear(.schoolZeroDevices)
         do {
             try FileManager.default.createDirectory(
-                at: summariesDir, withIntermediateDirectories: true)
+                at: summariesDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
         } catch {
             let msg = "\(summaryNotWrittenMarker) the summaries directory could not be created"
             AppLogger.collect.warning("\(msg, privacy: .private)")

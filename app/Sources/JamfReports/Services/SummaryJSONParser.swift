@@ -812,16 +812,25 @@ struct SummaryJSONParser {
         return summary
     }
 
-    static func parseDirectory(_ dir: URL) -> [DailySummary] {
+    static func parseDirectory(_ dir: URL) -> [DailySummary] { parseDirectory(dir, now: Date()) }
+
+    static func parseDirectory(_ dir: URL, now: Date) -> [DailySummary] {
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
             return []
         }
 
+        // A peer can write a future-dated summary; it must not stay "newest" for years.
+        let tomorrow = dateFormatter.string(from: now.addingTimeInterval(CloudStorage.futureStampLimit))
         let summaries = files
             .filter { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
             .compactMap { url -> DailySummary? in
                 do {
-                    return try parse(url)
+                    let summary = try parse(url)
+                    // The content date must be the day the file name says, or it is not
+                    // this file's day (a name and a body that disagree is a planted pair).
+                    guard CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:))
+                            == summary.date else { return nil }
+                    return summary
                 } catch {
                     AppLogger.collect.warning(
                         "SummaryJSONParser: skipping corrupt summary \(url.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
@@ -829,6 +838,7 @@ struct SummaryJSONParser {
                     return nil
                 }
             }
+            .filter { $0.date <= tomorrow }
             .sorted { $0.date < $1.date }
 
         return summaries

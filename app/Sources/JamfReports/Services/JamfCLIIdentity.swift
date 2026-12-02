@@ -99,25 +99,48 @@ enum JamfCLIIdentity {
         verify: @Sendable (URL, String) -> Bool = { url, teamID in
             CodeSignVerifier.verify(url: url, expectedTeamID: teamID)
         }
-    ) -> Result<Void, VerifyError> {
+    ) -> Result<URL, VerifyError> {
         guard let teamID = expectedTeamID else {
-            return .success(())
+            return .success(executable)
         }
 
-        guard let fingerprint = makeFingerprint(executable: executable) else {
+        guard let fingerprint = makeFingerprint(
+            path: executable.resolvingSymlinksInPath().path) else {
             return .failure(.probeFailed(path: executable.path))
         }
+        let verified = URL(fileURLWithPath: fingerprint.path)
 
         if cacheContains(fingerprint) {
-            return .success(())
+            return .success(verified)
         }
 
-        guard verify(URL(fileURLWithPath: fingerprint.path), teamID) else {
+        // The same file before and after the check, or the check may have seen another one
+        // (a link swapped in while it ran): only then is it trusted and cached.
+        guard verify(verified, teamID),
+              makeFingerprint(path: fingerprint.path) == fingerprint else {
             return .failure(.untrusted(path: executable.path, teamID: teamID))
         }
 
         cacheInsert(fingerprint)
-        return .success(())
+        return .success(verified)
+    }
+
+    /// The file to launch for `executable`: for jamf-cli, its symlink-resolved path, verified
+    /// now (a cached fingerprint costs one `stat`), so a link repointed after an earlier check
+    /// never launches an unverified file; any other binary as given. Nil when it fails.
+    static func verifiedLaunchURL(
+        for executable: URL,
+        expectedTeamID: String? = JamfCLIIdentity.expectedTeamID,
+        verify: @Sendable (URL, String) -> Bool = { url, teamID in
+            CodeSignVerifier.verify(url: url, expectedTeamID: teamID)
+        }
+    ) -> URL? {
+        guard executable.lastPathComponent == "jamf-cli" else { return executable }
+        // The path that was fingerprinted, never resolved again.
+        guard case .success(let verified) = ensureVerifiedJamfCLI(
+            executable: executable, expectedTeamID: expectedTeamID, verify: verify)
+        else { return nil }
+        return verified
     }
 
     /// Drop every cached fingerprint. Exposed for tests; not used in
@@ -129,12 +152,12 @@ enum JamfCLIIdentity {
 
     // MARK: - Cache primitives
 
-    private static func makeFingerprint(executable: URL) -> Fingerprint? {
-        // stat() follows the symlink, but the path is resolved first so the fingerprint names
-        // the file it describes. One stat() call supplies every field, so they describe one file.
-        let resolved = executable.resolvingSymlinksInPath().path
+    /// `path` is already resolved; `lstat` reads that entry itself and it must be a regular
+    /// file, so a link swapped in after the resolve is refused, not followed. One call supplies
+    /// every field, so they describe one file.
+    private static func makeFingerprint(path resolved: String) -> Fingerprint? {
         var info = stat()
-        guard stat(resolved, &info) == 0 else { return nil }
+        guard lstat(resolved, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
         return Fingerprint(
             path: resolved, size: Int64(info.st_size),
             mtimeNanos: nanos(info.st_mtimespec),

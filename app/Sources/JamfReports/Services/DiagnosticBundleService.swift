@@ -535,6 +535,15 @@ enum DiagnosticBundleService {
         /// Folders `makeSources` did not collect because they are symlinks, as skipped entries.
         /// `stageFiles` reads neither `logsDir` nor `summariesDir` when its entry is here.
         var refused: [ManifestEntry] = []
+        /// This Mac's `legacy-cleanup.log`; nil stages none.
+        var legacyCleanupLog: URL?
+        /// Every profile jamf-cli lists, with what to hide for it in that per-Mac log.
+        var macProfiles: [String: ProfileSeeds] = [:]
+    }
+
+    struct ProfileSeeds {
+        var scopeIDs: [String] = []
+        var serverHosts: [String] = []
     }
 
     struct ManifestEntry {
@@ -607,15 +616,27 @@ enum DiagnosticBundleService {
             cliProfile: profile,
             scopeIDs: options.redact ? scopeIDs(profile: profile) : [],
             serverHosts: options.redact ? serverHosts(profile: profile) : [],
-            refused: refused
+            refused: refused,
+            legacyCleanupLog: LegacyResidueLog.logsDirectory()
+                .appendingPathComponent(LegacyResidueLog.fileName),
+            macProfiles: options.redact ? macProfileSeeds() : [:]
         )
     }
 
     private static func makePrivateFolder(_ url: URL) throws {
-        let mode: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
-        try FileManager.default.createDirectory(
-            at: url, withIntermediateDirectories: true, attributes: mode)
-        try FileManager.default.setAttributes(mode, ofItemAtPath: url.path)
+        try WorkspacePaths.makeOwnerOnlyFolder(url)
+    }
+
+    /// Every profile jamf-cli lists, with its scope IDs and server: `legacy-cleanup.log` is per
+    /// Mac and can name any of them.
+    static func macProfileSeeds() -> [String: ProfileSeeds] {
+        let names = ProfileService.listJamfCLIProfiles(scheduleCounts: [:])?.map(\.name) ?? []
+        var seeds: [String: ProfileSeeds] = [:]
+        for name in names {
+            seeds[name] = ProfileSeeds(
+                scopeIDs: scopeIDs(profile: name), serverHosts: serverHosts(profile: name))
+        }
+        return seeds
     }
 
     private static let scopeIDKeys: Set<String> = ["tenant-id", "environment-id"]
@@ -773,16 +794,8 @@ enum DiagnosticBundleService {
         options: DiagnosticBundleOptions, now: Date
     ) throws -> URL {
         let fm = FileManager.default
-        // 0o700: diagnostic output is per-user sensitive; no group/world read.
-        try fm.createDirectory(
-            at: outputDir, withIntermediateDirectories: true,
-            attributes: [.posixPermissions: NSNumber(value: Int16(0o700))]
-        )
-        // createDirectory attributes are a no-op when the directory already
-        // exists (e.g. created 0o755 by an earlier app version) — tighten it.
-        try? fm.setAttributes(
-            [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: outputDir.path
-        )
+        // Diagnostic output is per-user sensitive; one made 0o755 by an earlier build is tightened.
+        try makePrivateFolder(outputDir)
         let stamp = timestamp(now)
         // Random suffix so a second app instance's defer-cleanup can't wipe this
         // run's staging mid-write if two bundles start in the same clock second.
@@ -864,7 +877,38 @@ enum DiagnosticBundleService {
         entries += try collectVersions(into: staging, redactor: redactor)
         entries += collectDoctor(
             cliProfile: sources.cliProfile, into: staging, redactor: redactor)
+        entries += collectLegacyCleanupLog(sources: sources, into: staging, redact: redactor != nil)
         return entries
+    }
+
+    /// The per-Mac `legacy-cleanup.log`, when there is one, through the same chain as a shared
+    /// log (`LogRedactor.redactedForSharing`), seeded with every profile jamf-cli lists and this
+    /// bundle's own, each with its IDs and hosts, and so every local workspace name.
+    private static func collectLegacyCleanupLog(
+        sources: Sources, into staging: URL, redact: Bool
+    ) -> [ManifestEntry] {
+        guard let url = sources.legacyCleanupLog,
+              FileManager.default.fileExists(atPath: url.path) else { return [] }
+        let arcname = LegacyResidueLog.fileName
+        guard let data = (try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024))?.data else {
+            return [.skipped(path: arcname, reason: "could not read log")]
+        }
+        var content = String(decoding: data, as: UTF8.self)
+        if redact {
+            var seeds = sources.macProfiles
+            if !sources.cliProfile.isEmpty {
+                seeds[sources.cliProfile] = ProfileSeeds(
+                    scopeIDs: sources.scopeIDs, serverHosts: sources.serverHosts)
+            }
+            content = LogRedactor.redactedForSharing(
+                content, profiles: seeds.keys.sorted(),
+                scopeIDs: { seeds[$0]?.scopeIDs ?? [] },
+                serverHosts: { seeds[$0]?.serverHosts ?? [] })
+        }
+        guard (try? writeText(content, to: staging.appendingPathComponent(arcname))) != nil else {
+            return [.skipped(path: arcname, reason: "could not stage log")]
+        }
+        return [.file(path: arcname, size: content.utf8.count, redacted: redact)]
     }
 
     // MARK: - Collectors

@@ -188,6 +188,21 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertEqual(result.unreadableKinds, [])
     }
 
+    /// A peer can name a file for the year 2999; that date is no collection time and no first sight.
+    func testAFarFutureStampDatesNeitherTheEvaluationNorTheFirstSeen() throws {
+        let dir = try dataDir()
+        let far = Date(timeIntervalSince1970: 32_472_144_000)
+        let file = try write("[]", kind: "protect-computers", at: far, in: dir)
+        let result = try XCTUnwrap(ProtectAgentHealthLoader.load(
+            dataDir: dir, computers: try rows(#"[{"connectionStatus":"Connected"}]"#),
+            computersFile: file, clock: now))
+        XCTAssertEqual(result.health.disconnected, .unavailable(.noCollectionTime))
+        let folder = dir.appendingPathComponent(ReportEngine.protectInstallerKind)
+        try write(#"[{"installerVersion":"5.1"}]"#, kind: ReportEngine.protectInstallerKind,
+                  at: far, in: dir)
+        XCTAssertNil(ProtectAgentHealthLoader.firstSeen([5, 1], in: folder, now: now))
+    }
+
     func testAComputersFileWithNoStampEvaluatesNothing() throws {
         let dir = try dataDir()
         let file = try write("[]", kind: "protect-computers", at: nil, in: dir)
@@ -288,6 +303,79 @@ final class ProtectAgentHealthTests: XCTestCase {
         var other = snapshot
         other.agentHealth = nil
         XCTAssertNotEqual(snapshot, other, "== sees agent health")
+    }
+
+    func testALandedEmptyComputersListMeasuresEveryAgentFindingAsAbsent() throws {
+        let figures = try XCTUnwrap(ReportEngine.protectAgentFigures(
+            ProtectDashboardService.Snapshot.empty, landed: ["protect-computers"]))
+        XCTAssertEqual(figures.disconnected, .init(nil), "never yesterday's share beside 0 Macs")
+        XCTAssertEqual(figures.signaturesBehind, .init(nil))
+        XCTAssertEqual(figures.agentBehind, .init(nil))
+        let older = DailySummary(
+            date: "2026-12-01", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", protectDisconnected: .init(met: 3, of: 9))
+        var protect = ProtectSummaryFigures()
+        protect.agent = figures
+        XCTAssertNil(older.withEnvironment(products: nil, protect: protect)
+            .protectDisconnected)
+        XCTAssertNil(ReportEngine.protectAgentFigures(
+            ProtectDashboardService.Snapshot.empty, landed: []), "not landed: earlier value stands")
+    }
+
+    func testALinkAtTheNewestStampReadsCouldNotBeReadNotNotCollected() throws {
+        let dir = try dataDir()
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data("[]".utf8).write(to: outside)
+        for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind] {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent("\(kind)_20261201T120000.json"),
+                withDestinationURL: outside)
+        }
+        var unreadable: [String] = []
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadPublished(dataDir: dir, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectSignatureVersionsKind)))
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadInstaller(dataDir: dir, now: now, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectInstallerKind)))
+        XCTAssertEqual(unreadable.count, 2)
+    }
+
+    func testALinkAtTheNewestProtectStampIsUnreadableNotNotDetected() throws {
+        let dir = try dataDir()
+        try write("[]", kind: "protect-alerts", at: hoursAgo(5), in: dir)
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data("[]".utf8).write(to: outside)
+        for kind in ["protect-computers", "protect-plans"] {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent("\(kind)_20261201T120000.json"),
+                withDestinationURL: outside)
+        }
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertEqual(Set(snapshot.unreadableKinds), ["protect-computers", "protect-plans"])
+    }
+
+    func testALinkedKindFolderIsUnreadableForTheLoaderAndTheDashboard() throws {
+        let dir = try dataDir()
+        let real = dir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        for kind in [ReportEngine.protectSignatureVersionsKind, "protect-computers"] {
+            try FileManager.default.createSymbolicLink(
+                at: dir.appendingPathComponent(kind), withDestinationURL: real)
+        }
+        var unreadable: [String] = []
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadPublished(dataDir: dir, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectSignatureVersionsKind)))
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertTrue(snapshot.unreadableKinds.contains("protect-computers"))
+        XCTAssertNil(snapshot.sourceDates[ReportEngine.protectSignatureVersionsKind],
+                     "no caption dates a file that was not read")
     }
 
     func testTheDemoShowsEveryFinding() throws {

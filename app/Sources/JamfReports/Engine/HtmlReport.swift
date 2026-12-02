@@ -255,14 +255,13 @@ struct HtmlReport: Sendable {
     /// count: jamf-cli's device-compliance rows (name, serial, managed, stale, days since
     /// contact) do not, and a missing count read as zero failures claimed 100%.
     func buildComplianceTile(deviceCompliance: [[String: Any]]) -> String {
-        guard deviceCompliance.contains(where: {
-            $0["failure_count"] != nil || $0["failures_count"] != nil
-        }) else { return "" }
-        let total = deviceCompliance.count
-        let passing = deviceCompliance.filter { item -> Bool in
-            let failCount = asInt(item["failure_count"]) ?? asInt(item["failures_count"]) ?? 0
-            return failCount == 0
-        }.count
+        // A row with no count was not judged: it is neither passing nor failing.
+        let counts = deviceCompliance.compactMap {
+            asInt($0["failure_count"]) ?? asInt($0["failures_count"])
+        }
+        guard !counts.isEmpty else { return "" }
+        let total = counts.count
+        let passing = counts.filter { $0 == 0 }.count
         let failing = total - passing
         let pct = total > 0 ? Double(passing) / Double(total) * 100 : 0
         let colorCls = pct >= 95 ? "compliance-hero-green"
@@ -379,7 +378,7 @@ struct HtmlReport: Sendable {
     /// Whole days from the date in `raw` to today (0 for a future date); nil when it does not read.
     func daysAgo(from raw: String) -> Int? {
         guard let date = DateParser().parse(raw) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: Date()).day.map { max($0, 0) }
+        return Calendar.current.dateComponents([.day], from: date, to: now).day.map { max($0, 0) }
     }
 
     // MARK: - Charts
@@ -642,8 +641,16 @@ struct HtmlReport: Sendable {
         // Trim to last 365 entries
         if history.count > 365 { history = Array(history.suffix(365)) }
 
-        if let data = try? JSONSerialization.data(withJSONObject: history, options: [.prettyPrinted]) {
-            try? data.write(to: path, options: .atomic)
+        do {
+            let data = try JSONSerialization.data(
+                withJSONObject: history, options: [.prettyPrinted])
+            // Owner-only inside the workspace; a file outside it keeps its mode.
+            try AtomicInstall.write(
+                data, to: path,
+                mode: WorkspacePaths.isInWorkspace(path, workspaceURL) ? 0o600 : nil)
+        } catch {
+            warn("[warn] html.history_file \"\(name)\" is not written: "
+                + ConfigSchema.displayText(error.englishDescription))
         }
     }
 

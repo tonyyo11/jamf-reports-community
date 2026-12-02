@@ -189,7 +189,7 @@ struct CoreDashboard: Sendable {
     func writeOverview() throws {
         let data = try loadLatestJSON(names: ["overview"])
         let ws = workbook.addSheet("Fleet Overview")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Fleet Overview"),
                                       subtitle: "Generated: \(ts)", ncols: 4)
         ws.setColumnWidth(0, 0, 24)
@@ -252,7 +252,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Security Posture")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Security Posture"),
                                       subtitle: snapshotSubtitle(names: ["security"], generated: ts),
                                       ncols: 5)
@@ -283,7 +283,7 @@ struct CoreDashboard: Sendable {
                     .map { percentLabel($0, total: total) } ?? "—"
             }
             var fields: [(String, String)] = [
-                ("Total Computers", "\(total)"),
+                ("Total Computers", s.totalDevices.map { "\($0)" } ?? "\u{2014}"),
                 ("FileVault Encrypted", onLabel(.fileVault, s.fileVaultEncrypted)),
                 ("Gatekeeper Enabled", onLabel(.gatekeeper, s.gatekeeperEnabled)),
                 ("SIP Enabled", onLabel(.sip, s.sipEnabled)),
@@ -344,7 +344,7 @@ struct CoreDashboard: Sendable {
 
         let ncols = hasReleaseDates ? 8 : 6
         let ws = workbook.addSheet("Patch Compliance")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Patch Compliance"),
                                       subtitle: snapshotSubtitle(names: ["patch-status", "patch_status"],
                                                                   generated: ts),
@@ -404,7 +404,7 @@ struct CoreDashboard: Sendable {
         let velocities = patchHistory.velocities
 
         let ws = workbook.addSheet("Patch Velocity")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Patch Velocity"),
             subtitle: "Adoption speed vs. release date — Generated: \(ts)",
@@ -474,7 +474,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Patch Version History"),
             subtitle: "Adoption of each version while it was the latest — Generated: "
-                + ISO8601Time.string(Date()),
+                + ISO8601Time.string(now),
             ncols: 8)
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 7, 16)
@@ -620,7 +620,7 @@ struct CoreDashboard: Sendable {
     func writePatchFailures() throws {
         let raw = try loadLatestJSON(names: ["patch-device-failures", "patch_device_failures"])
         let ws = workbook.addSheet("Patch Failures")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Patch Failures"),
                                       subtitle: snapshotSubtitle(
                                           names: ["patch-device-failures", "patch_device_failures"],
@@ -668,7 +668,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Update Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Update Status"),
                                       subtitle: snapshotSubtitle(
                                           names: ["update-status", "update_status"],
@@ -718,7 +718,7 @@ struct CoreDashboard: Sendable {
     func writeUpdateFailures() throws {
         let raw = try loadLatestJSON(names: ["update-device-failures", "update_device_failures"])
         let ws = workbook.addSheet("Update Failures")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Update Failures"),
                                       subtitle: snapshotSubtitle(
                                           names: ["update-device-failures", "update_device_failures"],
@@ -788,7 +788,7 @@ struct CoreDashboard: Sendable {
     func writeInventorySummary() throws {
         let raw = try loadLatestJSON(names: ["inventory-summary", "inventory_summary"])
         let ws = workbook.addSheet("Inventory Summary")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Inventory Summary"),
                                       subtitle: "Generated: \(ts)", ncols: 3)
         ws.setColumnWidth(0, 0, 36)
@@ -821,7 +821,7 @@ struct CoreDashboard: Sendable {
     func writeDeviceCompliance() throws {
         let items = try loadDeviceComplianceRows()
         let ws = workbook.addSheet("Device Compliance")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Device Compliance"),
                                       subtitle: snapshotSubtitle(
                                           names: ["device-compliance", "device_compliance"],
@@ -871,7 +871,7 @@ struct CoreDashboard: Sendable {
     }
 
     private func isStale(_ row: DeviceComplianceRow, rule: StaleRule) -> Bool {
-        row.isStale(rule, computers: computerDates(for: rule))
+        row.isStale(rule, computers: computerDates(for: rule), now: now)
     }
 
     /// The dates of each Mac in `computers`, only when `rule` counts a date the
@@ -898,7 +898,7 @@ struct CoreDashboard: Sendable {
     func writePolicyHealth() throws {
         let raw = try loadLatestJSON(names: ["policy-status", "policy_status"])
         let ws = workbook.addSheet("Policy Health")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Policy Health"),
                                       subtitle: "Generated: \(ts)", ncols: 6)
         ws.setColumnWidth(0, 0, 14)
@@ -911,20 +911,22 @@ struct CoreDashboard: Sendable {
 
         // Summary block
         if let summary = first["summary"] as? [String: Any] {
-            let fields: [(String, Any)] = [
-                ("Total Policies", asInt(summary["total_policies"]) ?? 0),
-                ("Enabled", asInt(summary["enabled"]) ?? 0),
-                ("Disabled", asInt(summary["disabled"]) ?? 0),
-                ("Config Findings", asInt(summary["config_findings"]) ?? 0),
-                ("Warnings", asInt(summary["warnings"]) ?? 0),
-                ("Info", asInt(summary["info"]) ?? 0),
+            let fields: [(String, Int?)] = [
+                ("Total Policies", asInt(summary["total_policies"])),
+                ("Enabled", asInt(summary["enabled"])),
+                ("Disabled", asInt(summary["disabled"])),
+                ("Config Findings", asInt(summary["config_findings"])),
+                ("Warnings", asInt(summary["warnings"])),
+                ("Info", asInt(summary["info"])),
             ]
             ws.write("Metric", row: row, col: 0, format: .header)
             ws.write("Count", row: row, col: 1, format: .header)
             row += 1
             for (label, value) in fields {
                 ws.write(label, row: row, col: 0, format: .cell)
-                ws.write(value as? Int ?? 0, row: row, col: 1, format: .cell)
+                // Absent in the snapshot is not 0.
+                if let value { ws.write(value, row: row, col: 1, format: .cell) }
+                else { ws.write("\u{2014}", row: row, col: 1, format: .cell) }
                 row += 1
             }
             row += 1
@@ -961,7 +963,7 @@ struct CoreDashboard: Sendable {
             throw CoreDashboardError.noCachedData(names: ["profile-status"])
         }
         let ws = workbook.addSheet("Profile Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         writeFailureReport(
             ws, report, title: "Profile Status", subject: "Profiles",
             subtitle: snapshotSubtitle(names: names, generated: ts),
@@ -978,7 +980,7 @@ struct CoreDashboard: Sendable {
             throw CoreDashboardError.noCachedData(names: ["app-status"])
         }
         let ws = workbook.addSheet("App Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         writeFailureReport(
             ws, report, title: "App Status", subject: "Apps",
             subtitle: snapshotSubtitle(names: names, generated: ts), warnAtErrors: 1)
@@ -1070,7 +1072,7 @@ struct CoreDashboard: Sendable {
     func writeSoftwareInstalls() throws {
         let raw = try loadLatestJSON(names: ["software-installs", "software_installs"])
         let ws = workbook.addSheet("Software Installs")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Software Installs"),
                                       subtitle: "Generated: \(ts)", ncols: 3)
         ws.setColumnWidth(0, 0, 40)
@@ -1099,7 +1101,7 @@ struct CoreDashboard: Sendable {
     func writeEADefinitions() throws {
         let raw = try loadLatestJSON(names: ["computer-extension-attributes", "ea-definitions"])
         let ws = workbook.addSheet("EA Definitions")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("EA Definitions"),
                                       subtitle: "Generated: \(ts)", ncols: 4)
         ws.setColumnWidth(0, 0, 8)
@@ -1133,7 +1135,7 @@ struct CoreDashboard: Sendable {
         guard let items = EAResultRow.decodeSnapshot(try loadLatestJSONData(names: names)).rows
         else { throw CoreDashboardError.noCachedData(names: names) }
         let ws = workbook.addSheet("EA Coverage")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("EA Coverage"),
                                       subtitle: "Generated: \(ts)", ncols: 5)
         ws.setColumnWidth(0, 0, 28)
@@ -1176,7 +1178,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Mobile Fleet Summary")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Fleet Summary"),
                                       subtitle: "Generated: \(ts)", ncols: 3)
         ws.setColumnWidth(0, 0, 30)
@@ -1252,7 +1254,7 @@ struct CoreDashboard: Sendable {
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0.model < $1.model }
 
         let ws = workbook.addSheet("Hardware Models")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Hardware Models"),
                                       subtitle: "Generated: \(ts)", ncols: 2)
         ws.setColumnWidth(0, 0, 40)
@@ -1281,7 +1283,7 @@ struct CoreDashboard: Sendable {
         let summary = summarizeMobileInventory(rows, staleDays: staleThreshold)
 
         let ws = workbook.addSheet("Mobile Inventory")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Inventory"),
                                       subtitle: "Generated: \(ts)", ncols: 20)
 
@@ -1356,7 +1358,7 @@ struct CoreDashboard: Sendable {
         let items = AuditRows.merged((raw as? [[String: Any]]) ?? [], platform: platform ?? [])
 
         let ws = workbook.addSheet("Audit Summary")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Health Audit Summary"),
                                       subtitle: "Generated: \(ts)", ncols: 5)
         ws.setColumnWidth(0, 0, 35)
@@ -1398,7 +1400,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Group Hygiene")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Group Hygiene: Unused Groups"),
                                       subtitle: "Generated: \(ts)", ncols: 4)
         ws.setColumnWidth(0, 0, 45)
@@ -1442,7 +1444,7 @@ struct CoreDashboard: Sendable {
         // The overdue window is its own threshold, counted over the dates `stale_basis` lists.
         let overdueRule = config.staleRule.with(days: threshold)
         let ws = workbook.addSheet("Check-in Health")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Check-in Health"),
             subtitle: "\(ruleSubtitle(overdueRule, window: "Threshold")) | Generated: \(ts)",
@@ -1491,7 +1493,7 @@ struct CoreDashboard: Sendable {
                 names: ["computers", "computers-list", "computers_list"]),
               let computers = raw as? [[String: Any]] else { return }
         let gapDays = config.contactGapDays
-        let now = Date()
+        let now = self.now
         struct Entry {
             let name: String
             let serial: String
@@ -1587,7 +1589,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Environment Stats")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Environment Stats"),
                                       subtitle: "Generated: \(ts)", ncols: 2)
         ws.setColumnWidth(0, 0, 36)
@@ -1619,7 +1621,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Mobile Config Profiles")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Config Profiles"),
                                       subtitle: "Generated: \(ts)", ncols: 5)
         ws.setColumnWidth(0, 0, 34)
@@ -1678,7 +1680,7 @@ struct CoreDashboard: Sendable {
         let managed = items.filter { $0.managed == true }.count
 
         let ws = workbook.addSheet("Active Devices")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
             subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2)
@@ -1711,7 +1713,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Smart Groups")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Smart Groups"),
                                       subtitle: "Generated: \(ts)", ncols: 7)
         ws.setColumnWidth(0, 0, 40)
@@ -1762,7 +1764,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Package Lifecycle")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Package Lifecycle"),
                                       subtitle: "Generated: \(ts)", ncols: 7)
         ws.setColumnWidth(0, 0, 40)
@@ -2038,7 +2040,7 @@ struct CoreDashboard: Sendable {
 
     private func daysSinceDate(_ raw: String) -> Int? {
         guard let date = DateParser().parse(raw) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: Date()).day
+        return Calendar.current.dateComponents([.day], from: date, to: now).day
     }
 
     // MARK: - Compliance Devices
@@ -2050,7 +2052,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("Compliance Devices")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Compliance Devices"),
                                       subtitle: "Generated: \(ts)", ncols: 6)
         ws.setColumnWidth(0, 0, 24)
@@ -2081,7 +2083,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("Compliance Rules")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Compliance Rules"),
                                       subtitle: "Generated: \(ts)", ncols: 8)
         ws.setColumnWidth(0, 0, 24)
@@ -2115,7 +2117,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("DDM Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("DDM Status"),
                                       subtitle: "Generated: \(ts)", ncols: 6)
         ws.setColumnWidth(0, 0, 40)
@@ -2145,7 +2147,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("Blueprint Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Blueprint Status"),
                                       subtitle: "Generated: \(ts)", ncols: 6)
         ws.setColumnWidth(0, 0, 36)
@@ -2176,7 +2178,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("DDM Device Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("DDM Device Status"),
                                       subtitle: "Generated: \(ts)", ncols: 11)
         ws.setColumnWidth(0, 0, 10)
@@ -2221,7 +2223,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("MDM Command Health")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("MDM Command Health"),
                                       subtitle: "Generated: \(ts)", ncols: 7)
         ws.setColumnWidth(0, 0, 10)
@@ -2260,7 +2262,7 @@ struct CoreDashboard: Sendable {
     /// The stamp of the scan snapshot the sheet reads, for rows an older build wrote.
     private func scanFileStamp(_ kind: String) -> Date? {
         FileManager.newestSnapshot(among: snapshotCandidates(names: [kind]))
-            .flatMap(CloudStorage.snapshotTimestamp(of:))
+            .flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
     }
 
     /// A row's scan time (`scannedAt`, else its file's stamp); blank when unknown.
@@ -2294,7 +2296,7 @@ struct CoreDashboard: Sendable {
                     + "the tab holds the Protect agents block only"))
         }
         let ws = workbook.addSheet("Protect Overview")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Overview"),
                                       subtitle: "Generated: \(ts)", ncols: 3)
         ws.setColumnWidth(0, 0, 24)
@@ -2365,7 +2367,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("Protect Alerts")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Alerts"),
                                       subtitle: "Generated: \(ts)", ncols: 6)
         ws.setColumnWidth(0, 0, 28)
@@ -2400,7 +2402,7 @@ struct CoreDashboard: Sendable {
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else { return }
         let ws = workbook.addSheet("Protect Computers")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Computers"),
                                       subtitle: "Generated: \(ts)", ncols: 13)
         ws.setColumnWidth(0, 0, 26)
@@ -2474,7 +2476,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Protect Plans")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Plans"),
                                       subtitle: "Generated: \(ts)", ncols: 7)
         ws.setColumnWidth(0, 0, 28)
@@ -2552,7 +2554,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Protect Threat Overview")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Threat Overview"),
                                       subtitle: "Generated: \(ts)", ncols: 6)
         ws.setColumnWidth(0, 0, 28)
@@ -2607,7 +2609,8 @@ struct CoreDashboard: Sendable {
             let latest: String
             let adjTotal: Int
             let adjSecondary: Int
-            let adjPct: Double
+            /// Nil for a title with no devices: it has no share, so no band.
+            let adjPct: Double?
         }
 
         let patchRows: [PatchRow] = patchItems.compactMap { item in
@@ -2620,7 +2623,7 @@ struct CoreDashboard: Sendable {
                 primary > 0 ? Int((Double(primary) * activeRatio).rounded()) : 0,
                 adjTotal
             )
-            let adjPct = adjTotal > 0 ? Double(adjPrimary) / Double(adjTotal) : 0.0
+            let adjPct = adjTotal > 0 ? Double(adjPrimary) / Double(adjTotal) : nil
             return PatchRow(
                 title: item.title,
                 latest: item.latest,
@@ -2632,14 +2635,15 @@ struct CoreDashboard: Sendable {
 
         let totalTitles = patchRows.count
         let fleetPct = PatchStatusService.fleetCompliancePct(patchItems)
-        let excellent = patchRows.filter { $0.adjPct >= 0.95 }.count
-        let good = patchRows.filter { $0.adjPct >= 0.80 && $0.adjPct < 0.95 }.count
-        let warning = patchRows.filter { $0.adjPct >= 0.50 && $0.adjPct < 0.80 }.count
-        let critical = patchRows.filter { $0.adjPct < 0.50 }.count
-        let top10 = patchRows.sorted { $0.adjPct < $1.adjPct }.prefix(10)
+        let measured = patchRows.compactMap { row in row.adjPct.map { (row, $0) } }
+        let excellent = measured.filter { $0.1 >= 0.95 }.count
+        let good = measured.filter { $0.1 >= 0.80 && $0.1 < 0.95 }.count
+        let warning = measured.filter { $0.1 >= 0.50 && $0.1 < 0.80 }.count
+        let critical = measured.filter { $0.1 < 0.50 }.count
+        let top10 = measured.sorted { $0.1 < $1.1 }.prefix(10)
 
         let ws = workbook.addSheet("Patch Summary Dashboard")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Patch Summary Dashboard"),
             subtitle: "Source: patch-status + device-compliance | "
@@ -2712,11 +2716,11 @@ struct CoreDashboard: Sendable {
         let top10Hdrs = ["Title", "Latest Version", "Adjusted Completion %", "Out of Date (Adj)"]
         for (col, h) in top10Hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
-        for pr in top10 {
-            let adjPctStr = config.percentFormat.text(pr.adjPct * 100)
+        for (pr, pct) in top10 {
+            let adjPctStr = config.percentFormat.text(pct * 100)
             ws.write(pr.title, row: row, col: 0, format: .cell)
             ws.write(pr.latest, row: row, col: 1, format: .cell)
-            ws.write(adjPctStr, row: row, col: 2, format: Self.colorForPct(pr.adjPct * 100))
+            ws.write(adjPctStr, row: row, col: 2, format: Self.colorForPct(pct * 100))
             ws.write(pr.adjSecondary, row: row, col: 3, format: .cell)
             row += 1
         }
@@ -2782,7 +2786,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Device Security State")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Device Security State"),
             subtitle: "Source: computers (security sections) | Generated: \(ts)",
@@ -2884,7 +2888,7 @@ struct CoreDashboard: Sendable {
         }
 
         let ws = workbook.addSheet("Mobile Supervision Status")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Supervision Status"),
                                       subtitle: "Generated: \(ts)", ncols: 5)
         ws.setColumnWidth(0, 0, 22)
@@ -2919,7 +2923,7 @@ struct CoreDashboard: Sendable {
         let sofaSnapshot = SOFAFeedService.load(dataDir: dataDir)
 
         let ws = workbook.addSheet("OS Currency")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         let headers = [
             "Platform", "OS Family", "Latest Version", "Build", "Released",
             "Days Since Release", "Actively Exploited CVEs",
@@ -3088,8 +3092,10 @@ struct CoreDashboard: Sendable {
     /// Workbook-free access to the SAME aggregates the Executive Summary sheet
     /// renders. Used by `ReportNarrative` (F3) so the AI narrative is grounded
     /// in exactly the sheet's numbers — never a second aggregation path.
-    static func executiveMetrics(config: ReportConfig, dataDir: URL) -> ExecutiveSummaryMetrics {
-        CoreDashboard(config: config, dataDir: dataDir, workbook: Workbook())
+    static func executiveMetrics(
+        config: ReportConfig, dataDir: URL, now: Date = Date()
+    ) -> ExecutiveSummaryMetrics {
+        CoreDashboard(config: config, dataDir: dataDir, workbook: Workbook(), now: now)
             .buildExecutiveMetrics()
     }
 
@@ -3100,7 +3106,7 @@ struct CoreDashboard: Sendable {
         for item in items {
             guard case .summary(let s) = item else { continue }
             let total = s.data.totalDevices ?? 0
-            m.totalDevices = total
+            m.totalDevices = s.data.totalDevices
             let fleet = securityFleet(items: items)
             applySecurityControlPcts(to: &m, data: s.data, total: total, fleet: fleet)
             if let fleet {
@@ -3164,7 +3170,7 @@ struct CoreDashboard: Sendable {
                 for: factors, fleet: fleet,
                 sources: SecurityScoreInputs.load(
                     dataDir: dataDir, factors: factors, staleRule: config.staleRule),
-                config: config))
+                config: config, now: now))
         m.securityScoreParts = score.parts
         if !score.parts.isEmpty {
             m.securityScore = score.value
@@ -3208,7 +3214,7 @@ struct CoreDashboard: Sendable {
         for tier in StaleDeviceService.Tier.allCases { tierCounts[tier] = 0 }
         for item in items {
             let tier = StaleDeviceService.Tier.tier(
-                forAge: item.staleAge(rule, computers: computers), staleDays: rule.days)
+                forAge: item.staleAge(rule, computers: computers, now: now), staleDays: rule.days)
             tierCounts[tier, default: 0] += 1
         }
         m.recentCount = tierCounts[.recent]
@@ -3326,7 +3332,7 @@ struct CoreDashboard: Sendable {
         // predates today (skip-expensive preset). Only the three headline-KPI kinds are
         // checked — "inventory-summary" is always-run (today) and would suppress the
         // clause permanently if included.
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         let subtitle = snapshotSubtitle(
             names: ["security", "patch-status", "patch_status", "device-compliance"],
             generated: ts,
@@ -3344,7 +3350,7 @@ struct CoreDashboard: Sendable {
     /// Self-documents every sheet so a first-time reader knows what to click.
     func writeCoverSheet() throws {
         let ws = workbook.addSheet("Cover")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         ws.setColumnWidth(0, 0, 42)
         ws.setColumnWidth(1, 1, 60)
 
@@ -3513,7 +3519,7 @@ struct CoreDashboard: Sendable {
     /// a top-20 non-compliant device table sorted by failure count descending.
     func writeCompliancePosture() throws {
         let ws = workbook.addSheet("Compliance Posture")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         let framework = config.compliance?.resolvedFramework ?? ""
         var row = ws.writeSheetHeader(title: t("Compliance Posture"),
                                       subtitle: "Generated: \(ts)", ncols: 3)
@@ -3763,25 +3769,39 @@ struct CoreDashboard: Sendable {
     /// enforced strict mode through the Python CLI's `--strict-manifest`
     /// flag).
     private func loadLatestJSONData(names: [String]) throws -> Data {
-        if let cached = snapshotData.stored.withLock({ $0[names] }) { return cached }
-        let data = try readLatestJSONData(names: names)
-        snapshotData.stored.withLock { $0[names] = data }
-        return data
+        try latestSnapshot(names: names).data
     }
 
-    private func readLatestJSONData(names: [String]) throws -> Data {
-        // One ordering rule for every reader: filename stamp first, manifest and
-        // sync-conflict copies excluded.
-        guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
-        else {
+    /// The newest snapshot of `names`, read once per file: two alias lists that resolve to
+    /// the same file share one read, one size-refusal record and one manifest check.
+    private func latestSnapshot(names: [String]) throws -> (url: URL, data: Data) {
+        let url: URL
+        if let known = snapshotData.urls.withLock({ $0[names] }) {
+            url = known
+        } else {
+            // One ordering rule for every reader: filename stamp first, manifest and
+            // sync-conflict copies excluded.
+            guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+            else { throw CoreDashboardError.noCachedData(names: names) }
+            snapshotData.urls.withLock { $0[names] = newest }
+            url = newest
+        }
+        if let cached = snapshotData.data.withLock({ $0[url] }) { return (url, cached) }
+        // A file that failed once fails again without a second read, warning or refusal record.
+        if snapshotData.failed.withLock({ $0.contains(url) }) {
             throw CoreDashboardError.noCachedData(names: names)
         }
+        #if DEBUG
+        snapshotData.attempts.withLock { $0 += 1 }
+        #endif
         // An unreadable newest file is "no snapshot" (logged by name), not a thrown I/O error.
-        guard let data = BoundedFile.readLogged(newest, inside: dataDir) else {
+        guard let data = BoundedFile.readLogged(url, inside: dataDir) else {
+            snapshotData.failed.withLock { $0.insert(url) }
             throw CoreDashboardError.noCachedData(names: names)
         }
-        SnapshotManifest.verify(snapshot: newest, data: data)
-        return data
+        SnapshotManifest.verify(snapshot: url, data: data)
+        snapshotData.data.withLock { $0[url] = data }
+        return (url, data)
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
@@ -3810,10 +3830,28 @@ struct CoreDashboard: Sendable {
         return candidates
     }
 
+    /// The parsed newest snapshot, decoded once per file for the whole report.
     func loadLatestJSON(names: [String]) throws -> Any {
-        let data = try loadLatestJSONData(names: names)
-        return try JSONSerialization.jsonObject(with: data)
+        let (url, data) = try latestSnapshot(names: names)
+        // One lock for the lookup and the parse, so concurrent callers parse a file once.
+        let parsed: Any? = snapshotData.parsed.withLock { cache in
+            if let hit = cache[url] { return hit }
+            #if DEBUG
+            snapshotData.parses.withLock { $0 += 1 }
+            #endif
+            cache[url] = try? JSONSerialization.jsonObject(with: data)
+            return cache[url]
+        }
+        // Not cached: parse again so the caller gets the parser's own error.
+        return try parsed ?? JSONSerialization.jsonObject(with: data)
     }
+
+    #if DEBUG
+    /// Read attempts (failed ones too) and trees parsed so far, for the once-per-report tests.
+    var snapshotLoadCounts: (reads: Int, parses: Int) {
+        (snapshotData.attempts.withLock { $0 }, snapshotData.parses.withLock { $0 })
+    }
+    #endif
 
     /// Return the modification date of the newest snapshot file for `names`, or nil
     /// when no file exists. Used by `snapshotSubtitle` to surface the data age.
@@ -3879,7 +3917,7 @@ struct CoreDashboard: Sendable {
     }
 
     private func percentLabel(_ value: Int?, total: Int) -> String {
-        guard let value, total > 0 else { return "0" }
+        guard let value, total > 0 else { return "\u{2014}" }
         let pct = Double(value) / Double(total) * 100
         return "\(value) (\(config.percentFormat.text(pct)))"
     }
@@ -3940,7 +3978,7 @@ struct CoreDashboard: Sendable {
         guard hasAnyData else { throw noBaselineValues() }
 
         let ws = workbook.addSheet("mSCP Compliance")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("mSCP Compliance"),
             subtitle: "Generated: \(ts)", ncols: 3
@@ -4042,7 +4080,7 @@ struct CoreDashboard: Sendable {
         guard !points.isEmpty else { throw noBaselineValues() }
 
         let ws = workbook.addSheet("Compliance Trend")
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Compliance Trend — \(primary.name)"),
             subtitle: "Generated: \(ts)", ncols: 7
@@ -4111,7 +4149,16 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
 /// The hardware index and the computers' dates read and parse the `computers` snapshot, so a
 /// dashboard builds each once however many sheets grade by it.
 private final class SnapshotDataCache: Sendable {
-    let stored = Mutex<[[String]: Data]>([:])
+    /// The file each alias list resolved to; the bytes and the parsed tree are keyed by file.
+    let urls = Mutex<[[String]: URL]>([:])
+    let data = Mutex<[URL: Data]>([:])
+    let parsed = Mutex<[URL: Any]>([:])
+    /// Files that could not be read, so a bad file is read and warned about once per report.
+    let failed = Mutex<Set<URL>>([])
+    #if DEBUG
+    let attempts = Mutex<Int>(0)
+    let parses = Mutex<Int>(0)
+    #endif
 }
 
 private final class OnceCache<Value: Sendable>: Sendable {

@@ -149,6 +149,65 @@ final class ScreenLoadTests: XCTestCase {
         XCTAssertFalse(cancelledProbe.ran, "\(screen): a cancelled load still read the snapshot")
     }
 
+    func testOutreachLoadsOffMain() async throws {
+        try workspaceWithComputer(serial: "C02TEST")
+        await assertScreenLoad("Outreach", loaded: { $0.totalDevices + $0.binaryMissingCount == 1 }) {
+            StaleDeviceService.snapshot(profile: "match", demoMode: false, staleDays: 30)
+        }
+    }
+
+    func testSidebarSyncLabelReadsTheNewestFileOffMain() async throws {
+        try workspaceWithComputer(serial: "C02TEST")
+        await assertScreenLoad("Sidebar sync", loaded: { $0 != nil }) {
+            WorkspaceStore.newestSyncDate(profile: "match")
+        }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(WorkspaceStore.syncLabel(newest: nil, now: now), L("Never synced"))
+        XCTAssertEqual(WorkspaceStore.syncLabel(newest: now, now: now), L("Synced just now"))
+        XCTAssertEqual(
+            WorkspaceStore.syncLabel(newest: now.addingTimeInterval(-300), now: now),
+            L("Synced \(5)m ago"))
+    }
+
+    func testReportsAndFamiliesLoadOffMainAndOpenWithoutListing() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScreenLoad-\(UUID().uuidString)", isDirectory: true)
+        let reports = root.appendingPathComponent("match/Generated Reports", isDirectory: true)
+        let summaries = root.appendingPathComponent("match/snapshots/summaries", isDirectory: true)
+        for dir in [reports, summaries] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        let name = "report_match_2026-06-01_080000.html"
+        try Data("<html></html>".utf8).write(to: reports.appendingPathComponent(name))
+        try Data(#"{"date":"2026-06-01","totalDevices":5}"#.utf8)
+            .write(to: summaries.appendingPathComponent("summary_2026-06-01.json"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        await assertScreenLoad("Reports", loaded: {
+            $0.0.map(\.name) == [name] && $0.1.count == 1
+                && $0.2[name]?.lastPathComponent == name
+        }) {
+            let library = ReportLibrary()
+            return (library.list(profile: "match"), library.stats(profile: "match"),
+                    library.urls(profile: "match"))
+        }
+        await assertScreenLoad("Data Sources families", loaded: {
+            $0.first { $0.name == "summaries" }?.snapshotCount == 1
+        }) {
+            SnapshotArchiveService().families(profile: "match")
+        }
+    }
+
+    func testListsReadForAnotherSourceAreClearedButTheSameSourceKeepsThem() {
+        XCTAssertTrue(ScreenLoad.mustClear(loadedSource: "false|a", current: "false|b"))
+        XCTAssertTrue(ScreenLoad.mustClear(loadedSource: "false|a", current: "true|a"))
+        XCTAssertTrue(ScreenLoad.mustClear(loadedSource: nil, current: "false|a"))
+        XCTAssertFalse(ScreenLoad.mustClear(loadedSource: "false|a", current: "false|a"))
+    }
+
     func testMobileDevicesLoadOffMain() async throws {
         let dir = try dataDir(["mobile-devices-list": ["mobile-devices-list.json"]])
         await assertScreenLoad("Mobile Devices", loaded: { $0.totalDevices > 0 }) {

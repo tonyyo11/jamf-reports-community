@@ -265,7 +265,7 @@ extension HtmlReport {
         case .osCurrency: return buildOSCurrencySection()
         case .interventionList:
             return buildInterventionList(
-                computersInventory: inputs.computers, management: inputs.management)
+                computersInventory: inputs.computers, now: now, management: inputs.management)
         case .policyTable: return buildPolicyHealthSection(inputs.policyStatus)
         case .profileTable:
             return buildProfileStatusSection(

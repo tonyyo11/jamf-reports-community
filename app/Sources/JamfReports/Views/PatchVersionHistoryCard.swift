@@ -162,7 +162,9 @@ struct PatchVersionHistoryCard: View {
 
     private var fleetFigure: some View {
         let figure = summary.median.map { median in
-            L("Last 90 days: median \(median) days from release to 90%, 90th percentile \(summary.p90 ?? median), over \(summary.crossed) windows.")
+            median == 1
+                ? L("Last 90 days: median 1 day from release to 90%, 90th percentile \(summary.p90 ?? median), over \(summary.crossed) windows.")
+                : L("Last 90 days: median \(median) days from release to 90%, 90th percentile \(summary.p90 ?? median), over \(summary.crossed) windows.")
         } ?? (summary.crossed == 1
             ? L("Last 90 days: 1 window reached 90%, too few for a median.")
             : L("Last 90 days: \(summary.crossed) windows reached 90%, too few for a median."))

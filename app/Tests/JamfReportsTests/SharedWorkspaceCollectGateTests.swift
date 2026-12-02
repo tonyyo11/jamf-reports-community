@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -374,4 +375,120 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
         try writePeerActivity(id: "PEER-1", name: "their-mac", collectedAt: Date())
         XCTAssertNil(standDownReason())
     }
+
+    /// A config.yaml with a typo still says the folder is shared: the raw
+    /// `shared_workspace.enabled` decides, so two Macs never collect at once. A file that sets
+    /// nothing keeps the storage answer (local here).
+    func testAnUndecodableConfigStillCoordinatesWhenItSaysShared() throws {
+        let broken = "thresholds: not-a-mapping\n"
+        try writeConfig("shared_workspace:\n  enabled: true\n" + broken)
+        XCTAssertEqual(proceedState(),
+                       ReportEngine.CoordinationState(coordinating: true, holdsClaim: true))
+        SharedWorkspace.release(profile: profile)
+        try writeConfig(broken)
+        XCTAssertEqual(proceedState(),
+                       ReportEngine.CoordinationState(coordinating: false, holdsClaim: false))
+        // A broken file never coordinates less than the storage says: a raw false on a synced
+        // folder (a Syncthing marker here) still coordinates.
+        let marker = ProfileService.workspaceURL(for: profile)!.appendingPathComponent(".stfolder")
+        try FileManager.default.createDirectory(at: marker, withIntermediateDirectories: true)
+        try writeConfig("shared_workspace:\n  enabled: false\n" + broken)
+        XCTAssertEqual(proceedState(),
+                       ReportEngine.CoordinationState(coordinating: true, holdsClaim: true))
+        SharedWorkspace.release(profile: profile)
+    }
+
+    // MARK: - Claim renewal
+
+    /// A run that holds the claim renews it on a timer and stops at `stop()`, so a collect
+    /// longer than the TTL is not taken over mid-run.
+    func testAClaimRenewalRenewsUntilStoppedAndNeverAfter() async throws {
+        let count = RenewCount()
+        let renewal = SharedWorkspace.ClaimRenewal(every: 0.01) { count.add(); return true }
+        try await waitFor { count.value >= 2 }
+        renewal.stop()
+        let stopped = count.value
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(count.value, stopped, "no renewal after stop")
+    }
+
+    /// A renewal never takes over another Mac's claim mid-run, even one that has expired: the
+    /// folder is no longer this run's to hold.
+    func testARenewalLeavesAnotherMacsClaimAlone() async throws {
+        let peer = SharedWorkspace.Claim(
+            host: SharedWorkspace.Host(id: "PEER-OLD", name: "old-mac"), operation: "collect",
+            startedAt: Date().addingTimeInterval(-7200),
+            expiresAt: Date().addingTimeInterval(-3600), pid: 1, appVersion: "x")
+        let url = ProfileService.workspaceURL(for: profile)!
+            .appendingPathComponent("automation/.workspace-claim.json")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(peer).write(to: url)
+
+        let renewal = SharedWorkspace.ClaimRenewal.start(
+            profile: profile, operation: "collect", ttl: 900, every: 0.01)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        renewal.stop()
+        XCTAssertEqual(SharedWorkspace.readClaim(profile: profile)?.host.id, "PEER-OLD")
+    }
+
+    /// The real renewal rewrites this Mac's claim, and the release after `stop()` leaves none.
+    func testARenewedClaimIsGoneAfterTheRelease() async throws {
+        try writeConfig("shared_workspace:\n  enabled: true\n")
+        XCTAssertEqual(proceedState()?.holdsClaim, true)
+        let first = try XCTUnwrap(SharedWorkspace.readClaim(profile: profile)).startedAt
+        let renewal = SharedWorkspace.ClaimRenewal.start(
+            profile: profile, operation: "collect", ttl: 900, every: 0.01)
+        try await waitFor {
+            (SharedWorkspace.readClaim(profile: self.profile)?.startedAt ?? first) > first
+        }
+        renewal.stop()
+        SharedWorkspace.release(profile: profile)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertNil(SharedWorkspace.readClaim(profile: profile))
+    }
+
+    /// A run's hold renews the claim until `end()`, which leaves no claim, also when the run
+    /// throws; a hold for a run that holds no claim writes nothing.
+    func testAClaimHoldRenewsUntilItEndsOnReturnAndOnThrow() async throws {
+        try writeConfig("shared_workspace:\n  enabled: true\n")
+        struct Failed: Error {}
+        for throwing in [false, true] {
+            XCTAssertEqual(proceedState()?.holdsClaim, true)
+            let first = try XCTUnwrap(SharedWorkspace.readClaim(profile: profile)).startedAt
+            func run() async throws {
+                let hold = SharedWorkspace.ClaimHold(
+                    profile: profile, operation: "generate", holds: true, ttl: 900, every: 0.01)
+                defer { hold.end() }
+                try await waitFor {
+                    (SharedWorkspace.readClaim(profile: self.profile)?.startedAt ?? first) > first
+                }
+                if throwing { throw Failed() }
+            }
+            do { try await run() } catch is Failed { XCTAssertTrue(throwing) }
+            try await Task.sleep(nanoseconds: 100_000_000)
+            XCTAssertNil(SharedWorkspace.readClaim(profile: profile), "throwing: \(throwing)")
+        }
+        let none = SharedWorkspace.ClaimHold(
+            profile: profile, operation: "generate", holds: false, ttl: 900, every: 0.01)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        none.end()
+        XCTAssertNil(SharedWorkspace.readClaim(profile: profile), "a run with no claim writes none")
+    }
+
+    private func waitFor(_ condition: @escaping () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail("condition not met in 5 s") }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+}
+
+private final class RenewCount: Sendable {
+    private let count = Mutex(0)
+    var value: Int { count.withLock { $0 } }
+    func add() { count.withLock { $0 += 1 } }
 }

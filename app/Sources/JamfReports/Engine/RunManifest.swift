@@ -267,7 +267,9 @@ struct RunManifest: Codable, Equatable, Sendable {
         let name = url.lastPathComponent
         guard name.hasSuffix(manifestSuffix) else { return [] }
         let stem = String(name.dropLast(manifestSuffix.count))
-        let listed = Set(manifest.artifacts.map { String($0.name.split(separator: "/")[0]) })
+        let listed = Set(manifest.artifacts.compactMap {
+            $0.name.split(separator: "/").first.map(String.init)
+        })
         let own: Set<String> = [name, timestampURL(forManifest: url).lastPathComponent]
         return (entries(of: url.deletingLastPathComponent()) ?? []).prefix(maxExtraEntriesRead)
             .map(\.lastPathComponent)

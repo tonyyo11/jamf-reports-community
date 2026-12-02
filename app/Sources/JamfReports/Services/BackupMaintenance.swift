@@ -22,9 +22,9 @@ enum BackupMaintenance {
     /// Age past which an orphaned `.tmp-*` staging dir is considered abandoned.
     static let staleTempAge: TimeInterval = 86_400  // 24 hours
 
-    /// The profile's `shared_workspace.enabled`: true when set to true, or (unless
-    /// `unreadableConfigIsShared` is false) when config.yaml exists but cannot be loaded. False
-    /// when there is no config.yaml.
+    /// The profile's `shared_workspace.enabled`: true when set to true, read from the raw file
+    /// when it does not decode, or (unless `unreadableConfigIsShared` is false) when config.yaml
+    /// exists but cannot be loaded. False when there is no config.yaml.
     private static func sharedWorkspaceEnabled(
         profile: String, unreadableConfigIsShared: Bool = true
     ) -> Bool {
@@ -37,6 +37,10 @@ enum BackupMaintenance {
             // true counts here, the auto case is the path check below.
             return config.sharedWorkspace?.isEnabled(workspaceIsSynced: false) ?? false
         } catch {
+            // The file still says `enabled: true` as the pin reads it, which the full decode lost.
+            if SharedConfigPin.current(workspace: workspace)?.sharedEnabled == "true" {
+                return true
+            }
             // A config that exists but will not load may still say the folder is shared.
             // Reading that as "not shared" would unscope the prune and could delete another
             // Mac's backups; keeping more is the safe failure.
@@ -390,7 +394,7 @@ enum BackupMaintenance {
     /// shared storage, which is the safe direction.
     static func stampOwnership(of backupDir: URL) {
         let url = backupDir.appendingPathComponent(ownerStampName)
-        try? Data(SharedWorkspace.currentHost.id.utf8).write(to: url, options: .atomic)
+        try? AtomicInstall.write(Data(SharedWorkspace.currentHost.id.utf8), to: url, mode: 0o600)
     }
 
     /// Host id recorded for `backupDir`, or nil when unstamped.

@@ -101,7 +101,7 @@ enum SummaryDeviceMaps {
         if let items = computersData.flatMap({ try? JSONSerialization.jsonObject(with: $0) })
             as? [[String: Any]], !items.isEmpty {
             let result = computers(
-                items.map { DeviceInventoryService.recordFromComputer($0, source: "computers") },
+                items.map { DeviceInventoryService.recordFromComputer($0, source: "computers", now: now) },
                 rule: rule, now: now)
             os = result.osMajor
             fields.modelFamily = nilIfEmpty(result.modelFamily)

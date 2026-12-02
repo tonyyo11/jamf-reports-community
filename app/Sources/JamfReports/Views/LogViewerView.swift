@@ -116,7 +116,13 @@ struct LogViewerView: View {
             let panel = NSSavePanel()
             panel.nameFieldStringValue = "jamf-reports-logs.txt"
             guard panel.runModal() == .OK, let url = panel.url else { return }
-            try? Data(scrubbed.utf8).write(to: url, options: .atomic)
+            do {
+                try Data(scrubbed.utf8).write(to: url, options: .atomic)
+            } catch {
+                workspace.toast = Toast(
+                    message: L("Could not export logs: \(error.localizedDescription)"),
+                    style: .danger)
+            }
         }
     }
 

@@ -88,6 +88,18 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
                       "history_file is read from the profile's workspace and resolved against it")
     }
 
+    /// A history file inside the workspace is written owner-only.
+    func testAHistoryFileInsideTheWorkspaceIsOwnerOnly() throws {
+        try writeConfig("html:\n  track_history: true\n  history_file: h.json\n")
+        var report = HtmlReport(config: try config(),
+                                dataDir: workspace.appendingPathComponent("jamf-cli-data"))
+        report.workspace = WorkspaceID(profile)
+        _ = report.buildHistorySection(
+            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+        XCTAssertEqual(try fm.attributesOfItem(atPath: workspace.appendingPathComponent(
+            "h.json").path)[.posixPermissions] as? Int, 0o600)
+    }
+
     func testTheHistoryLeavesOutUnknownOSVersions() throws {
         try writeConfig("""
         jamf_cli:

@@ -124,7 +124,8 @@ struct SOFAFeedService: Sendable {
         }
         do {
             try FileManager.default.createDirectory(
-                at: sofaDir, withIntermediateDirectories: true)
+                at: sofaDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
         } catch {
             let msg = "SOFA: could not create cache dir — \(error.englishDescription)"
             return (.empty, [msg])

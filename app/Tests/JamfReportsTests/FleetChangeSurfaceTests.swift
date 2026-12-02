@@ -188,6 +188,20 @@ final class FleetChangeSurfaceTests: XCTestCase {
         XCTAssertEqual(mirrored.computerRows.first?.value, "2")
     }
 
+    func testBenchmarkRulesFromAnotherDayAreNotShown() throws {
+        let rules = FleetChangeSummary(benchmarks: BenchmarkChanges(newlyFailing: 3))
+        let built = try XCTUnwrap(OverviewChanges.build(summaries: [
+            try day("2026-10-20", changes: rules), try day("2026-11-02", changes: counts),
+        ], format: .standard))
+        XCTAssertNil(built.benchmarks, "an older day's rules are not this comparison")
+        XCTAssertNil(built.benchmarkRow)
+        let same = try XCTUnwrap(OverviewChanges.build(summaries: [
+            try day("2026-11-02", changes: FleetChangeSummary(
+                computers: counts.computers, benchmarks: rules.benchmarks)),
+        ], format: .standard))
+        XCTAssertEqual(same.benchmarkRow?.value, "3")
+    }
+
     func testOldPatchPartIsNotShown() throws {
         let built = try XCTUnwrap(OverviewChanges.build(summaries: [
             try day("2026-10-10", changes: patch),

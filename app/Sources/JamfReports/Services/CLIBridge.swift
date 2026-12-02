@@ -199,13 +199,6 @@ final class CLIBridge {
         timeout: TimeInterval? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
-        // M-01: re-verify jamf-cli signature before each spawn so a
-        // post-onboarding binary swap on a user-writable path
-        // (/opt/homebrew/bin) cannot receive credentials.
-        if let gateError = Self.codesignGate(executable: executable, onLine: onLine) {
-            throw gateError
-        }
-
         // Gate the continuation resume on BOTH stdout EOF and stderr EOF in addition
         // to process termination. Resuming in terminationHandler alone races the final
         // readabilityHandler deliveries — they run on different GCD queues, so under
@@ -225,9 +218,19 @@ final class CLIBridge {
         let code = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, Error>) in
                 let completion = ProcessCompletion(continuation)
+                // M-01: jamf-cli's signature is checked here, at the launch, and the resolved
+                // file it approved is what runs, so a swap on a user-writable path
+                // (/opt/homebrew/bin) or a link repointed earlier cannot receive credentials.
+                let launchURL: URL
+                switch Self.verifiedLaunch(executable: executable, onLine: onLine) {
+                case .success(let url): launchURL = url
+                case .failure(let error):
+                    completion.failWithLaunchError(error)
+                    return
+                }
                 let process = Process()
                 box.set(process)
-                process.executableURL = executable
+                process.executableURL = launchURL
                 process.arguments = arguments
                 if let cwd { process.currentDirectoryURL = cwd }
                 process.environment = environment
@@ -268,11 +271,12 @@ final class CLIBridge {
 
                 box.setReadHandles([stdout.fileHandleForReading, stderr.fileHandleForReading])
                 process.terminationHandler = { proc in
-                    let status = proc.terminationStatus
-                    completion.markTerminated(status)
-                    guard box.didTimeOut else { return }
-                    DispatchQueue.global().asyncAfter(deadline: .now() + CLIBridge.eofGraceAfterExit) {
-                        if completion.forceResume(status) { box.clearReadHandlers() }
+                    completion.processExited(proc.terminationStatus, box: box) {
+                        for line in stdoutLines.finish() {
+                            onLine(.init(
+                                timestamp: Date(), level: LogLevel.from(line: line), text: line))
+                        }
+                        for line in stderrLines.finish() { onLine(Self.stderrLine(line)) }
                     }
                 }
 
@@ -318,11 +322,6 @@ final class CLIBridge {
     ) async throws -> (Int32, Data) {
         let box = DataBox()
 
-        // M-01: same gate as `run` — verify before spawn.
-        if let gateError = Self.codesignGate(executable: executable, onLine: onLine) {
-            throw gateError
-        }
-
         // Resumes the async continuation only once BOTH pipes have reached EOF
         // (an empty `availableData` delivery) and the process has terminated.
         // Resuming on `terminationHandler` alone races the final
@@ -337,9 +336,19 @@ final class CLIBridge {
         let code = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, Error>) in
                 let completion = ProcessCompletion(continuation)
+                // M-01: jamf-cli's signature is checked here, at the launch, and the resolved
+                // file it approved is what runs, so a swap on a user-writable path
+                // (/opt/homebrew/bin) or a link repointed earlier cannot receive credentials.
+                let launchURL: URL
+                switch Self.verifiedLaunch(executable: executable, onLine: onLine) {
+                case .success(let url): launchURL = url
+                case .failure(let error):
+                    completion.failWithLaunchError(error)
+                    return
+                }
                 let process = Process()
                 processBox.set(process)
-                process.executableURL = executable
+                process.executableURL = launchURL
                 process.arguments = arguments
                 if let cwd { process.currentDirectoryURL = cwd }
                 process.environment = environment
@@ -385,28 +394,9 @@ final class CLIBridge {
                     [stdout.fileHandleForReading, stderr.fileHandleForReading]
                 )
                 process.terminationHandler = { proc in
-                    processBox.disarmTimeout()
-                    if processBox.didTimeOut {
-                        // A timed-out call returns what it has; a grandchild holding a pipe
-                        // open must not keep it waiting for EOF.
-                        processBox.clearReadHandlers()
-                        // The stderr handler will not see EOF now; keep an unterminated last
-                        // line. stdout is captured whole, with no line reader to flush.
+                    // stdout is captured whole, with no line reader to flush.
+                    completion.processExited(proc.terminationStatus, box: processBox) {
                         for line in stderrLines.finish() { onLine(Self.stderrLine(line)) }
-                        completion.forceResume(proc.terminationStatus)
-                    } else {
-                        completion.markTerminated(proc.terminationStatus)
-                        // A grandchild that inherited a pipe keeps it open after the child is
-                        // gone. EOF normally lands within milliseconds of the exit; give up
-                        // waiting for it after the kill grace and return what was read.
-                        let status = proc.terminationStatus
-                        DispatchQueue.global().asyncAfter(
-                            deadline: .now() + CLIBridge.eofGraceAfterExit
-                        ) {
-                            guard completion.forceResume(status) else { return }
-                            processBox.clearReadHandlers()
-                            for line in stderrLines.finish() { onLine(Self.stderrLine(line)) }
-                        }
                     }
                 }
 
@@ -1488,7 +1478,7 @@ try await ReportEngine.schoolGenerateReport(
             return
         }
         do {
-            try data.write(to: sidecar, options: .atomic)
+            try AtomicInstall.write(data, to: sidecar, mode: 0o600)
         } catch {
             AppLogger.cli.warning(
                 "freshnessSidecar: write failed for \(sidecar.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
@@ -1832,7 +1822,7 @@ try await ReportEngine.inventoryCSV(
             onLine: watcher.forwarding(to: onLine)
         )
         if code == 0, let payload = Self.auditPayload(data, watcher: watcher) {
-            saveJSONSnapshot(data: payload, profile: profile, type: "audit", onLine: onLine)
+            Self.saveJSONSnapshot(data: payload, profile: profile, type: "audit", onLine: onLine)
         }
         // The whole audit: its Platform checks too, when they run as another login.
         if category == nil, code == 0 {
@@ -1892,7 +1882,7 @@ try await ReportEngine.inventoryCSV(
             timeout: ReportEngine.collectKindTimeout, onLine: watcher.forwarding(to: onLine))
         if let (code, data) = result, code == 0,
            let payload = Self.auditPayload(data, watcher: watcher) {
-            saveJSONSnapshot(data: payload, profile: profile, type: kind, onLine: onLine)
+            Self.saveJSONSnapshot(data: payload, profile: profile, type: kind, onLine: onLine)
         } else {
             // Log lines stay English (FailureCause.label is localized).
             let reason = result.map { code, data in
@@ -1936,7 +1926,7 @@ try await ReportEngine.inventoryCSV(
             onLine: onLine
         )
         if code == 0, !data.isEmpty {
-            saveJSONSnapshot(data: data, profile: profile, type: "group-tools-analyze", onLine: onLine)
+            Self.saveJSONSnapshot(data: data, profile: profile, type: "group-tools-analyze", onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
         return code
@@ -1952,7 +1942,7 @@ try await ReportEngine.inventoryCSV(
         return "\(type)_\(formatter.string(from: date)).json"
     }
 
-    private func saveJSONSnapshot(
+    nonisolated static func saveJSONSnapshot(
         data: Data,
         profile: String,
         type: String,
@@ -1976,7 +1966,8 @@ try await ReportEngine.inventoryCSV(
             // A type folder that is a symlink would send the snapshot wherever a peer pointed it.
             let dir = try WorkspacePaths.confinedFolder([type], under: dataDir)
             let file = dir.appendingPathComponent(Self.snapshotFileName(type: type, at: Date()))
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(
+                dir, inside: ProfileService.workspaceURL(for: profile))
             // S-01: write atomically so a crash, OOM, or full-disk
             // mid-write leaves no truncated <type>_<ts>.json poisoning
             // the cached-fallback path. Mirrors the .atomic discipline
@@ -2404,8 +2395,8 @@ try await ReportEngine.inventoryCSV(
         let read = ProBackup.readConfig(profile: profile)
         let config = read.config
         let decodeFailure = read.failure
-        // A config.yaml that does not decode cannot say the folder is shared; the storage and
-        // this Mac's pin can.
+        // A config.yaml that does not decode says the folder is shared only through its raw
+        // `shared_workspace.enabled`; the storage and this Mac's pin say it too.
         let place = BackupMaintenance.sharedStorageDescription(
             backupsRoot, profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
             unreadableConfigIsShared: false, pinnedIsShared: true)
@@ -2694,12 +2685,24 @@ try await ReportEngine.inventoryCSV(
         executable: URL,
         onLine: (LogLine) -> Void
     ) -> CLIBridgeError? {
+        if case .failure(let error) = verifiedLaunch(executable: executable, onLine: onLine) {
+            return error
+        }
+        return nil
+    }
+
+    /// `codesignGate` with the file to launch: jamf-cli's resolved path as verified, any other
+    /// binary as given. A refusal logs the `[fatal]` line once.
+    nonisolated static func verifiedLaunch(
+        executable: URL,
+        onLine: (LogLine) -> Void
+    ) -> Result<URL, CLIBridgeError> {
         guard executable.lastPathComponent == "jamf-cli" else {
-            return nil
+            return .success(executable)
         }
         switch JamfCLIIdentity.ensureVerifiedJamfCLI(executable: executable) {
-        case .success:
-            return nil
+        case .success(let verified):
+            return .success(verified)
         case .failure(let error):
             AppLogger.cli.error(
                 "CLIBridge: codesign gate rejected \(executable.path, privacy: .private): \(String(describing: error), privacy: .private)"
@@ -2709,7 +2712,7 @@ try await ReportEngine.inventoryCSV(
                 level: .fail,
                 text: "[fatal] jamf-cli signature verification failed — refusing to launch \(executable.path)"
             ))
-            return .codesignRejected
+            return .failure(.codesignRejected)
         }
     }
 
@@ -2921,7 +2924,8 @@ func runDeviceDetailProcess(
         do {
             try FileManager.default.createDirectory(
                 at: outputDirectory,
-                withIntermediateDirectories: true
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
             )
             // One lookup may wait on several slow API calls; the limit only backstops a wedged
             // jamf-cli, and the caller falls back to the cached copy on any non-zero exit.
@@ -3040,8 +3044,34 @@ private final class ProcessCompletion: Sendable {
         if claim() { continuation.resume(throwing: error) }
     }
 
-    /// Timeout path only: the child has exited but a grandchild may still hold the pipes, so do
-    /// not wait for their EOF. Shares the single-resume flag with `finish`.
+    /// The child exited. A timed-out call returns at once; otherwise EOF normally lands within
+    /// milliseconds, and the call stops waiting for it `CLIBridge.eofGraceAfterExit` after the
+    /// exit, since a grandchild that inherited a pipe can hold it open. `flush` emits the line
+    /// readers' unterminated last lines once the handlers are cleared. `run` and
+    /// `runAndCapture` both end here.
+    func processExited(
+        _ status: Int32, box: TimedProcessBox, flush: @escaping @Sendable () -> Void
+    ) {
+        box.disarmTimeout()
+        if box.didTimeOut {
+            box.clearReadHandlers()
+            flush()
+            forceResume(status)
+            return
+        }
+        markTerminated(status)
+        DispatchQueue.global().asyncAfter(deadline: .now() + CLIBridge.eofGraceAfterExit) {
+            // Claimed first, so EOF cannot resume meanwhile; resumed last, so the flushed
+            // lines reach `onLine` before the call returns.
+            guard self.claim() else { return }
+            box.clearReadHandlers()
+            flush()
+            self.continuation.resume(returning: status)
+        }
+    }
+
+    /// The child has exited but a grandchild may still hold the pipes, so do not wait for their
+    /// EOF. Shares the single-resume flag with `finish`.
     @discardableResult
     func forceResume(_ code: Int32) -> Bool {
         guard claim() else { return false }

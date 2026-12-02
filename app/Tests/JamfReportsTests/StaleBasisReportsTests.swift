@@ -208,10 +208,10 @@ final class StaleBasisReportsTests: XCTestCase {
 
     func testTheInterventionListFollowsTheBasisAndNamesIt() throws {
         let widened = try htmlReport(both, computers: computers)
-        let stale = widened.staleComputers(computers)
+        let stale = widened.staleComputers(computers, now: Date())
         XCTAssertEqual(stale.map { name($0.item) }, ["Mac-3"], "M3: inventory 40 days old")
         XCTAssertEqual(stale.map(\.age), [.days(40)])
-        let block = widened.buildInterventionList(computersInventory: computers)
+        let block = widened.buildInterventionList(computersInventory: computers, now: Date())
         // Mac-3 is stale on the inventory date and shows a gap; Mac-2 only shows a gap.
         XCTAssertTrue(block.html.contains("Macs to follow up (2)"), block.html)
         XCTAssertTrue(block.html.contains(
@@ -220,12 +220,12 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertTrue(block.html.contains("Days Since Check-in or Inventory Update"))
 
         let plain = try htmlReport("", computers: computers)
-        XCTAssertTrue(plain.staleComputers(computers).isEmpty)
+        XCTAssertTrue(plain.staleComputers(computers, now: Date()).isEmpty)
         let quiet = [computer(4, checkIn: 20, inventory: 20, contact: nil)]
-        XCTAssertEqual(plain.buildInterventionList(computersInventory: quiet).omission,
+        XCTAssertEqual(plain.buildInterventionList(computersInventory: quiet, now: Date()).omission,
                        "no Mac has gone more than 30 days without a check-in")
         let idle = [computer(5, checkIn: 40, inventory: 40, contact: nil)]
-        XCTAssertTrue(plain.buildInterventionList(computersInventory: idle).html.contains(
+        XCTAssertTrue(plain.buildInterventionList(computersInventory: idle, now: Date()).html.contains(
             "Macs with no check-in for more than 30 days (1)"))
     }
 
@@ -233,10 +233,10 @@ final class StaleBasisReportsTests: XCTestCase {
         let macs = [computer(1, checkIn: 2, inventory: nil, contact: 1),
                     computer(2, checkIn: 2, inventory: 200, contact: 1)]
         let report = try htmlReport(both, computers: macs)
-        let stale = report.staleComputers(macs)
+        let stale = report.staleComputers(macs, now: Date())
         XCTAssertEqual(stale.map { name($0.item) }, ["Mac-1", "Mac-2"])
         XCTAssertEqual(stale.map(\.age), [.never, .days(200)])
-        let html = report.buildInterventionList(computersInventory: macs).html
+        let html = report.buildInterventionList(computersInventory: macs, now: Date()).html
         XCTAssertTrue(html.contains("never"))
     }
 

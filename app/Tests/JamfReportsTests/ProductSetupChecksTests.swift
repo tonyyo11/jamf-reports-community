@@ -58,4 +58,27 @@ final class ProductSetupChecksTests: XCTestCase {
         XCTAssertEqual(ProductSetupChecks.joined("a", nil, "", "b"), "a b")
         XCTAssertNil(ProductSetupChecks.joined(nil, ""))
     }
+
+    /// An unsigned file named `jamf-cli` is never launched to put the default back; the note
+    /// tells the person how to do it instead.
+    func testAnUnverifiedJamfCLIIsNotLaunchedToRestoreTheDefault() async throws {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("JRC-RestoreDefault-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        JamfCLIIdentity.clearVerificationCacheForTesting()
+        defer { JamfCLIIdentity.clearVerificationCacheForTesting() }
+        let marker = dir.appendingPathComponent("ran")
+        let fake = dir.appendingPathComponent("jamf-cli")
+        try Data("#!/bin/sh\ntouch '\(marker.path)'\n".utf8).write(to: fake)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)], ofItemAtPath: fake.path)
+
+        let note = await ProductSetupChecks.restoreDefault(
+            previous: (readable: true, name: "prod"), setUp: "prot", binary: fake)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path),
+                       "an unverified jamf-cli must not be launched")
+        XCTAssertNotNil(note)
+    }
 }
