@@ -329,6 +329,22 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertEqual(unreadable.count, 2)
     }
 
+    func testALinkAtTheNewestProtectStampIsUnreadableNotNotDetected() throws {
+        let dir = try dataDir()
+        try write("[]", kind: "protect-alerts", at: hoursAgo(5), in: dir)
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data("[]".utf8).write(to: outside)
+        for kind in ["protect-computers", "protect-plans"] {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent("\(kind)_20261201T120000.json"),
+                withDestinationURL: outside)
+        }
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertEqual(Set(snapshot.unreadableKinds), ["protect-computers", "protect-plans"])
+    }
+
     func testTheDemoShowsEveryFinding() throws {
         let health = try XCTUnwrap(DemoData.protectSnapshot.agentHealth)
         XCTAssertEqual(health.macs.count, DemoData.protectSnapshot.computers.count)

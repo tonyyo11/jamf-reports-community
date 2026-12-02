@@ -110,6 +110,14 @@ struct ProtectDashboardService: Sendable {
             snapshot.agentHealth = result.health
             snapshot.unreadableKinds += result.unreadableKinds
         }
+        // The picker drops a link at the newest stamp, which would read as "not detected".
+        for kind in ["protect-overview", "protect-alerts", "protect-computers", "protect-plans"]
+        where !snapshot.unreadableKinds.contains(kind)
+            && FileManager.plantedNewestSnapshot(
+                in: dir.appendingPathComponent(kind, isDirectory: true),
+                fileExtension: "json") != nil {
+            snapshot.unreadableKinds.append(kind)
+        }
         for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind] {
             guard let url = FileManager.newestJSONFile(in: dir.appendingPathComponent(kind)),
                   let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
