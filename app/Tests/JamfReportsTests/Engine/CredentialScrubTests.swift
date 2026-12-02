@@ -176,7 +176,9 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertEqual(try text(marker), day(Self.day1))
     }
 
-    func testAPlistThatCannotBeReadLeavesEveryLogAndHoldsTheMarker() throws {
+    /// Every log is left, but the marker advances: one unreadable plist from any vendor would
+    /// otherwise make every collect walk and warn again.
+    func testAPlistThatCannotBeReadLeavesEveryLogAndTriesAgainTomorrow() throws {
         let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
         let bak = try write(Self.configText, backup())
         let target = try write("<plist/>", outside.appendingPathComponent("x.plist"))
@@ -187,8 +189,10 @@ final class CredentialScrubTests: XCTestCase {
 
         XCTAssertEqual(try text(log), Self.dirtyLog)
         XCTAssertNotEqual(try text(bak), Self.configText, "backups are still scrubbed")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
-        XCTAssertTrue(lines.last?.hasPrefix("[warn] credential scrub:") == true, "\(lines)")
+        XCTAssertEqual(try text(marker), day(Self.day1))
+        XCTAssertEqual(lines, ["[warn] credential scrub: removed credentials from 1 config.yaml "
+            + "backup copies and 0 run logs; not checked: run logs (a file in "
+            + "~/Library/LaunchAgents could not be read); checked again tomorrow"])
     }
 
     // MARK: - C4, C5
@@ -289,6 +293,21 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertEqual(try text(target), Self.dirtyLog)
     }
 
+    /// A workspace folder that is itself a link (a synced or moved root) is used where it leads.
+    func testAWorkspaceReachedThroughALinkIsScrubbed() throws {
+        let bak = try write(Self.configText, backup())
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        let linked = outside.appendingPathComponent("linked-ws")
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: workspace)
+
+        ReportEngine.scrubCredentials(
+            workspace: linked, dataDir: linked.appendingPathComponent("jamf-cli-data"),
+            now: Self.day1, agentsDir: agents, onLine: { _ in })
+
+        XCTAssertNotEqual(try text(bak), Self.configText)
+        XCTAssertNotEqual(try text(log), Self.dirtyLog)
+    }
+
     func testALinkedAutomationFolderIsRefusedAndSaidSo() throws {
         let automation = workspace.appendingPathComponent("automation")
         try FileManager.default.removeItem(at: automation)
@@ -320,16 +339,30 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertEqual(try text(other), Self.dirtyLog)
     }
 
-    /// A folder over the listing cap is not walked, and the next collect tries again.
-    func testAnOverfullLogsFolderHoldsTheMarker() throws {
-        for index in 0...LegacyResidueCleanup.maxEntries {
+    /// A folder over the listing cap is not walked; it is said, and tried again tomorrow.
+    func testAnOverfullLogsFolderIsNotWalked() throws {
+        let dirty = try write(Self.dirtyLog, logs.appendingPathComponent("a.log"))
+        for index in 0..<LegacyResidueCleanup.maxEntries {
             FileManager.default.createFile(
                 atPath: logs.appendingPathComponent("x.\(index).log").path, contents: nil)
         }
         let lines = scrub()
+        XCTAssertEqual(try text(dirty), Self.dirtyLog)
+        XCTAssertEqual(try text(marker), day(Self.day1))
+        XCTAssertEqual(lines, ["[warn] credential scrub: not checked: logs (over 500 entries); "
+            + "checked again tomorrow"])
+    }
+
+    /// A file that could not be read or written holds the marker, so the next collect retries.
+    func testAFailedWriteHoldsTheMarker() throws {
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        chmod(logs.path, 0o555)
+        defer { chmod(logs.path, 0o755) }
+        let lines = scrub()
+        XCTAssertEqual(try text(log), Self.dirtyLog)
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
-        XCTAssertEqual(lines, ["[warn] credential scrub: 1 files or folders could not be "
-            + "checked; tried again on the next collect"])
+        XCTAssertEqual(lines, ["[warn] credential scrub: 1 files could not be checked; tried "
+            + "again on the next collect"])
     }
 }
 
@@ -367,5 +400,38 @@ final class BodyHoldsLockTests: XCTestCase {
         let unlockedGenerate = try await CLIBridge.holdingGenerate { TickLock.bodyHoldsLock }
         XCTAssertEqual([collect, generate, unlockedCollect, unlockedGenerate],
                        [true, true, false, false])
+    }
+}
+
+/// End to end through a real entry point: the CLI's `collect` holds the tick lock through
+/// `CLIRun.exclusively`, so the trailing pass runs and the workspace is cleaned.
+final class CredentialScrubWiringTests: XCTestCase {
+
+    func testTheCLICollectRunsThePassUnderItsLock() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CredentialScrubWiring-\(UUID().uuidString)", isDirectory: true)
+        let profile = "scrubwire"
+        let workspace = root.appendingPathComponent(profile, isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let dirty = "notify:\n  url: \"https://hooks.slack.com/services/T0/B0/abcdef\"\n"
+        let bak = workspace.appendingPathComponent("config.yaml.bak-20250101-120000")
+        try dirty.write(to: bak, atomically: true, encoding: .utf8)
+        let lock = TickLock(url: root.appendingPathComponent(".tick.lock"))
+
+        try await CLIRun.exclusively(profile: profile, lock: lock) {
+            try await Collect.perform(
+                profile: profile, tiers: [.refresh], force: true, config: nil,
+                proCollect: { _, _, _, _, _, _, _ in .collected })
+        }
+
+        XCTAssertNotEqual(try String(contentsOf: bak, encoding: .utf8), dirty)
+        let marker = try WorkspacePaths.stateDir(for: profile)
+            .appendingPathComponent(ReportEngine.credentialScrubMarker)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
     }
 }

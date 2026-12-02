@@ -12,8 +12,12 @@ extension ReportEngine {
         /// Over `BoundedFile.documentLimit`, a link, a hard link, not a regular file, or an
         /// evicted cloud placeholder: checked again the next day.
         var skipped = 0
-        /// Unreadable, a write that failed, a folder swapped mid-pass, or remaining plists that
-        /// could not be read: these hold the marker back, so the next collect tries again.
+        /// A folder not walked (a link, unlistable, over the cap), or every log, when a remaining
+        /// plist could not be read: usually lasting, so the marker still advances and the pass
+        /// says so once a day.
+        var unchecked: [String] = []
+        /// Unreadable, a write that failed or a folder swapped mid-pass: these hold the marker
+        /// back, so the next collect tries again.
         var retry = 0
 
         mutating func count(_ outcome: SnapshotRewriteWalk.Outcome, log: Bool) {
@@ -37,9 +41,12 @@ extension ReportEngine {
     /// scrubbed. Not a source: no failure record, no `[partial]`; one line with the counts.
     static func scrubCredentials(
         workspace: URL, dataDir: URL, now: Date = Date(),
-        agentsDir: URL = LaunchAgentService.agentsDir,
+        agentsDir: URL = credentialScrubAgentsDir,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
+        // A workspace folder that is a link (a synced or moved root) is used where it leads;
+        // below it no link is followed.
+        let workspace = workspace.resolvingSymlinksInPath().standardizedFileURL
         guard let stateDir = WorkspacePaths.confinedFolderOrWarn(
             ["state"], under: dataDir, onLine: onLine) else { return }
         let marker = stateDir.appendingPathComponent(credentialScrubMarker)
@@ -50,7 +57,7 @@ extension ReportEngine {
 
         var tally = ScrubTally()
         scrub(in: workspace, root: workspace, log: false, tally: &tally,
-              including: { isConfigBackupName($0.lastPathComponent) },
+              including: { ConfigService.isBackupName($0.lastPathComponent) },
               transform: ConfigService.scrubbedForBackup)
         if let logs = WorkspacePaths.confinedFolderOrWarn(
             ["automation", "logs"], under: workspace, onLine: onLine) {
@@ -66,7 +73,8 @@ extension ReportEngine {
             } else {
                 // A plist we cannot read may still send launchd's output to one of these logs,
                 // and replacing that file would orphan the one launchd appends to.
-                tally.retry += 1
+                tally.unchecked.append("run logs (a file in ~/Library/LaunchAgents could not "
+                    + "be read)")
             }
         }
         report(tally, onLine)
@@ -82,14 +90,15 @@ extension ReportEngine {
         }
     }
 
-    /// `<config.yaml>.bak-<yyyyMMdd-HHmmss>` exactly, as `ConfigService.backUp` names them.
-    static func isConfigBackupName(_ name: String) -> Bool {
-        let prefix = "config.yaml.bak-"
-        guard name.hasPrefix(prefix) else { return false }
-        let stamp = Array(name.dropFirst(prefix.count))
-        return stamp.count == 15 && stamp.enumerated().allSatisfy {
-            $0.offset == 8 ? $0.element == "-" : $0.element.isASCII && $0.element.isNumber
+    /// `~/Library/LaunchAgents`; a test process reads none unless it passes a folder.
+    static var credentialScrubAgentsDir: URL {
+        #if DEBUG
+        if NSClassFromString("XCTestCase") != nil {
+            return FileManager.default.temporaryDirectory
+                .appendingPathComponent("jrc-no-launch-agents-\(getpid())")
         }
+        #endif
+        return LaunchAgentService.agentsDir
     }
 
     /// Each line through `LogRedactor.redact`, as the recorder writes it, so a pattern never
@@ -116,8 +125,10 @@ extension ReportEngine {
             dir: dir, limit: LegacyResidueCleanup.maxEntries, including: including) {
         case .missing:
             return
-        case .tooManyEntries, .folderFailed:
-            tally.retry += 1
+        case .tooManyEntries(let limit):
+            tally.unchecked.append("\(dir.lastPathComponent) (over \(limit) entries)")
+        case .folderFailed(let why):
+            tally.unchecked.append("\(dir.lastPathComponent) (\(why))")
         case .files(let folder):
             for file in folder.files {
                 tally.count(SnapshotRewriteWalk.rewrite(
@@ -140,12 +151,16 @@ extension ReportEngine {
             parts.append("\(tally.skipped) files not checked (over 1 MB, a link, not a regular "
                 + "file or not downloaded); checked again tomorrow")
         }
+        if !tally.unchecked.isEmpty {
+            parts.append("not checked: \(tally.unchecked.joined(separator: ", ")); checked "
+                + "again tomorrow")
+        }
         if tally.retry > 0 {
-            parts.append("\(tally.retry) files or folders could not be checked; tried again "
-                + "on the next collect")
+            parts.append("\(tally.retry) files could not be checked; tried again on the "
+                + "next collect")
         }
         guard !parts.isEmpty else { return }
-        let problem = tally.skipped + tally.retry > 0
+        let problem = tally.skipped + tally.retry > 0 || !tally.unchecked.isEmpty
         onLine(.init(timestamp: Date(), level: problem ? .warn : .info,
             text: "[\(problem ? "warn" : "info")] credential scrub: "
                 + parts.joined(separator: "; ")))

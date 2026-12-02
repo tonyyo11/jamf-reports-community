@@ -653,12 +653,17 @@ enum ConfigService {
 
     /// `<prefix><yyyyMMdd-HHmmss>` names in `directory`; nothing else that shares the prefix.
     private static func backupNames(in directory: URL, prefix: String) throws -> [String] {
-        try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { name in
-            guard name.hasPrefix(prefix) else { return false }
-            let stamp = Array(name.dropFirst(prefix.count))
-            return stamp.count == 15 && stamp.enumerated().allSatisfy {
-                $0.offset == 8 ? $0.element == "-" : "0123456789".contains($0.element)
-            }
+        try FileManager.default.contentsOfDirectory(atPath: directory.path).filter {
+            isBackupName($0, prefix: prefix)
+        }
+    }
+
+    /// `<prefix><yyyyMMdd-HHmmss>` exactly: a copy `backUp` wrote (prefix `<file>.bak-`).
+    static func isBackupName(_ name: String, prefix: String = "config.yaml.bak-") -> Bool {
+        guard name.hasPrefix(prefix) else { return false }
+        let stamp = Array(name.dropFirst(prefix.count))
+        return stamp.count == 15 && stamp.enumerated().allSatisfy {
+            $0.offset == 8 ? $0.element == "-" : "0123456789".contains($0.element)
         }
     }
 
