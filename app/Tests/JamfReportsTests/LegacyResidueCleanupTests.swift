@@ -610,6 +610,7 @@ final class LegacyPlistRetireTests: XCTestCase {
         XCTAssertTrue(exists(url))
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
+        XCTAssertTrue(first.contains("timed out"), first)
     }
 
     /// A run that refused or did not finish a profile keeps the plist and says why, once a day.

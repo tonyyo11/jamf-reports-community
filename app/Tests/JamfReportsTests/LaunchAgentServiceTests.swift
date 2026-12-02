@@ -692,13 +692,16 @@ final class ArchiveAndRemoveRuleTests: XCTestCase {
     }
 
     @discardableResult
-    private func plist(_ label: String? = nil, notify: Bool = false) throws -> URL {
+    private func plist(
+        _ label: String? = nil, notify: Bool = false, extra: [String: Any] = [:]
+    ) throws -> URL {
         let label = label ?? self.label
         var args = ["/Applications/JamfReports.app/Contents/MacOS/JamfReports", "--scheduled-run"]
         if notify { args += ["--notify", webhook] }
         let url = agents.appendingPathComponent("\(label).plist")
-        try PropertyListSerialization.data(
-            fromPropertyList: ["Label": label, "ProgramArguments": args], format: .xml, options: 0)
+        var dict: [String: Any] = ["Label": label, "ProgramArguments": args]
+        dict.merge(extra) { $1 }
+        try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
             .write(to: url)
         return url
     }
@@ -759,6 +762,62 @@ final class ArchiveAndRemoveRuleTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         }
         XCTAssertEqual(archived().count, 1, "a kept attempt reuses the copy already archived")
+    }
+
+    /// `launchctl print gui/<uid>/<label>` says nothing about another session type's domain.
+    func testAPlistLimitedToAnotherSessionTypeIsKept() throws {
+        for value: Any in ["Background", ["Aqua", "LoginWindow"]] {
+            let url = try plist(extra: ["LimitLoadToSessionType": value])
+            let result = remove(bootout: 0)
+            XCTAssertEqual(result.rejected, [label], "\(value)")
+            XCTAssertTrue(result.causes[label]?.contains("LimitLoadToSessionType") == true)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        }
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testAPlistLimitedToAquaIsRetired() throws {
+        for value: Any in ["Aqua", ["Aqua"]] {
+            let url = try plist(extra: ["LimitLoadToSessionType": value])
+            XCTAssertEqual(remove(bootout: 0).removed, [label], "\(value)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        }
+    }
+
+    /// The file at the name is replaced (same bytes, another inode) between the bootout and the
+    /// unlink: the file removed must be the one read.
+    func testAFileSwappedInAfterTheReadIsNotRemoved() throws {
+        let url = try plist()
+        let bytes = try Data(contentsOf: url)
+        let staged = agents.appendingPathComponent("staged.tmp")
+        let result = remove(bootout: 0, onBootout: {
+            try? bytes.write(to: staged)
+            _ = rename(staged.path, url.path)
+        })
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testAHardLinkedPlistIsRefused() throws {
+        let url = try plist()
+        let other = base.appendingPathComponent("other-link.plist")
+        XCTAssertEqual(link(url.path, other.path), 0)
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testEachKeptPlistNamesTheCauseItHit() throws {
+        try plist()
+        XCTAssertTrue(remove(bootout: nil).causes[label]?.contains("timed out") == true)
+        XCTAssertTrue(remove(bootout: 5, print: 0).causes[label]?.contains("did not confirm")
+            == true)
+        let other = try plist("\(LaunchAgentWriter.labelPrefix).beta.weekly")
+        try FileManager.default.removeItem(at: agents.appendingPathComponent("\(label).plist"))
+        try FileManager.default.moveItem(
+            at: other, to: agents.appendingPathComponent("\(label).plist"))
+        XCTAssertTrue(remove(bootout: 0).causes[label]?.contains("Label") == true)
     }
 
     func testAnEarlierArchiveCopyWithTheSameBytesIsReused() throws {

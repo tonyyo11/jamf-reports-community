@@ -105,9 +105,9 @@ enum LegacyResidueCleanup {
             deps.log("retired the pre-2.8 plist \(label): archived and removed, since the "
                 + "background item runs this schedule\(notify)")
         } else if result.rejected == [label] {
-            deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): launchd "
-                + "did not confirm its job is unloaded, or it could not be archived or removed; "
-                + "the next successful run tries again")
+            deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): "
+                + "\(result.causes[label] ?? "it was not removed"); the next successful run "
+                + "tries again")
         }
     }
 

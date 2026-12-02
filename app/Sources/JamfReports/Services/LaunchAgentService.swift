@@ -21,6 +21,7 @@ enum LaunchAgentService {
         var notifyLabels: [String] = []
         /// Labels `accept` turned down: left as they were, nothing archived or booted out.
         var declined: [String] = []
+        var causes: [String: String] = [:]
     }
 
     /// A bounded `launchctl` call for a label: its exit code, or nil when the bound fired or it
@@ -35,13 +36,16 @@ enum LaunchAgentService {
     /// consolidation card):
     /// 1. A reserved managed label is refused unless `includingManaged`; the ticker's own label
     ///    always is.
-    /// 2. The plist is read once without following a link; its `Label` must be `label` and
-    ///    `accept` must take those bytes.
+    /// 2. The folder is held open without following a link and the plist opened through it
+    ///    (`O_NOFOLLOW`, a regular file with one link); its `Label` must be `label`, `accept`
+    ///    must take its bytes, and a `LimitLoadToSessionType` other than `Aqua` keeps it, since
+    ///    `launchctl print gui/<uid>/<label>` says nothing about another domain.
     /// 3. A copy (`--notify` redacted) goes to `archiveDir` (0700, files 0600) before anything
     ///    else, or one already there with the same bytes is used.
     /// 4. It is removed only when `bootout` answered 0, or `loadedState` (`launchctl print`)
-    ///    answered `notLoadedExit`, and the file still holds the bytes archived. Anything else
-    ///    keeps it: bootout answers 5 both for "not loaded" and for a real error.
+    ///    answered `notLoadedExit`, and the file at the name is still the one opened (device and
+    ///    inode), holding the bytes read. Anything else keeps it, with the cause in `causes`:
+    ///    bootout answers 5 both for "not loaded" and for a real error.
     static func archiveAndRemove(
         labels: [String], includingManaged: Bool = false, in agents: URL = agentsDir,
         archiveDir: URL = archivedAgentsDir(),
@@ -50,7 +54,7 @@ enum LaunchAgentService {
         accept: (Data) -> Bool = { _ in true }
     ) -> ConsolidationRemovalResult {
         var removed: [String] = [], rejected: [String] = [], declined: [String] = []
-        var notify: [String] = []
+        var notify: [String] = [], causes: [String: String] = [:]
         var didArchive = false
         let fd = open(agents.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         defer { if fd >= 0 { close(fd) } }
@@ -60,54 +64,137 @@ enum LaunchAgentService {
                 url: agents, root: agents, fd: fd, identity: (info.st_dev, info.st_ino))
             : nil
         for label in labels {
-            guard label != AutomationHealth.tickerLabel,
-                  includingManaged || !ManagedAutomation.owns(label) else {
-                AppLogger.schedule.warning(
-                    "archiveAndRemove refused managed label \(label, privacy: .private)")
+            switch retireOne(
+                label, in: folder, includingManaged: includingManaged, archiveDir: archiveDir,
+                bootout: bootout, loadedState: loadedState, accept: accept) {
+            case .removed(let carriedNotify):
+                removed.append(label)
+                didArchive = true
+                if carriedNotify { notify.append(label) }
+            case .declined:
+                declined.append(label)
+            case .kept(let cause, let archived):
                 rejected.append(label)
-                continue
+                causes[label] = cause
+                didArchive = didArchive || archived
             }
-            let name = "\(label).plist"
-            guard LaunchAgentWriter.isValidLabel(label), let folder,
-                  let bytes = try? BoundedFile.read(
-                      folder.file(name), limit: BoundedFile.documentLimit,
-                      followSymlinks: false, inside: agents),
-                  plistLabel(bytes) == label
-            else { rejected.append(label); continue }
-            guard accept(bytes) else { declined.append(label); continue }
-            let copy = redactedPlistData(bytes) ?? bytes
-            guard archive(copy, label: label, into: archiveDir) else {
-                rejected.append(label)  // archive failed → do not delete.
-                continue
-            }
-            didArchive = true
-            if copy != bytes { notify.append(label) }
-            guard isGone(label, bootout: bootout, loadedState: loadedState),
-                  folder.isStill,
-                  BoundedFile.fingerprint(folder.file(name), inside: agents)?.sha256
-                      == SHA256.hash(data: bytes).hexString,
-                  unlinkat(folder.fd, name, 0) == 0
-            else { rejected.append(label); continue }
-            removed.append(label)
         }
         return ConsolidationRemovalResult(
             removed: removed.sorted(), rejected: rejected.sorted(),
             archiveDir: didArchive ? archiveDir : nil, notifyLabels: notify.sorted(),
-            declined: declined.sorted())
+            declined: declined.sorted(), causes: causes)
     }
 
-    /// Whether launchd confirms `label` is not loaded now (W9 PR 0 codes).
-    private static func isGone(
+    private enum RetireStep {
+        case removed(carriedNotify: Bool)
+        case declined
+        case kept(cause: String, archived: Bool)
+    }
+
+    private static func retireOne(
+        _ label: String, in folder: LegacyResidueCleanup.HeldFolder?, includingManaged: Bool,
+        archiveDir: URL, bootout: LaunchctlCall, loadedState: LaunchctlCall,
+        accept: (Data) -> Bool
+    ) -> RetireStep {
+        guard label != AutomationHealth.tickerLabel,
+              includingManaged || !ManagedAutomation.owns(label) else {
+            AppLogger.schedule.warning(
+                "archiveAndRemove refused managed label \(label, privacy: .private)")
+            return .kept(cause: "its label is reserved", archived: false)
+        }
+        let name = "\(label).plist"
+        guard LaunchAgentWriter.isValidLabel(label), let folder else {
+            return .kept(cause: "the LaunchAgents folder could not be opened without following "
+                + "a link", archived: false)
+        }
+        guard let plist = HeldPlist(name, in: folder) else {
+            return .kept(cause: "it is not a regular file with one link, or could not be read",
+                         archived: false)
+        }
+        defer { close(plist.fd) }
+        guard plistLabel(plist.bytes) == label else {
+            return .kept(cause: "its Label is not its file name", archived: false)
+        }
+        guard accept(plist.bytes) else { return .declined }
+        if let session = otherSessionType(plist.bytes) {
+            return .kept(cause: "its LimitLoadToSessionType is \(session), a launchd domain "
+                + "launchctl print gui/<uid> does not answer for", archived: false)
+        }
+        let copy = redactedPlistData(plist.bytes) ?? plist.bytes
+        guard archive(copy, label: label, into: archiveDir) else {
+            return .kept(cause: "it could not be archived", archived: false)
+        }
+        if let cause = notGoneCause(label, bootout: bootout, loadedState: loadedState) {
+            return .kept(cause: cause, archived: true)
+        }
+        guard folder.isStill, plist.isStill(name, in: folder),
+              unlinkat(folder.fd, name, 0) == 0 else {
+            return .kept(cause: "it changed or could not be removed after its job was unloaded",
+                         archived: true)
+        }
+        return .removed(carriedNotify: copy != plist.bytes)
+    }
+
+    /// A plist opened once through the held folder without following a link: the descriptor,
+    /// its device and inode, and its bytes.
+    private struct HeldPlist {
+        let fd: Int32
+        let dev: dev_t
+        let ino: ino_t
+        let bytes: Data
+
+        init?(_ name: String, in folder: LegacyResidueCleanup.HeldFolder) {
+            let fd = openat(folder.fd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+                  let bytes = Self.read(fd)
+            else { close(fd); return nil }
+            (self.fd, dev, ino, self.bytes) = (fd, info.st_dev, info.st_ino, bytes)
+        }
+
+        /// The file at `name` is still this one and still holds the bytes read.
+        func isStill(_ name: String, in folder: LegacyResidueCleanup.HeldFolder) -> Bool {
+            var info = stat()
+            return fstatat(folder.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0
+                && info.st_dev == dev && info.st_ino == ino && Self.read(fd) == bytes
+        }
+
+        /// The whole file from offset 0, nil past `BoundedFile.documentLimit`.
+        private static func read(_ fd: Int32) -> Data? {
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+            while true {
+                let n = pread(fd, &buffer, buffer.count, off_t(data.count))
+                guard n >= 0 else { return nil }
+                if n == 0 { return data }
+                data.append(contentsOf: buffer[0..<n])
+                guard data.count <= BoundedFile.documentLimit else { return nil }
+            }
+        }
+    }
+
+    /// The plist's `LimitLoadToSessionType` when it is present and is not `Aqua` alone.
+    private static func otherSessionType(_ data: Data) -> String? {
+        guard let dict = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                as? [String: Any],
+              let value = dict["LimitLoadToSessionType"] else { return nil }
+        let types = (value as? String).map { [$0] } ?? (value as? [String]) ?? ["(unreadable)"]
+        return types == ["Aqua"] ? nil
+            : ConfigSchema.displayText(types.joined(separator: ", "))
+    }
+
+    /// Nil when launchd confirms `label` is not loaded now (W9 PR 0 codes), else why not.
+    private static func notGoneCause(
         _ label: String, bootout: LaunchctlCall, loadedState: LaunchctlCall
-    ) -> Bool {
-        guard let exit = bootout(label) else { return false }  // timed out: unknown.
-        if exit == 0 { return true }
-        let state = loadedState(label)
-        AppLogger.schedule.info("""
-            bootout \(label, privacy: .private) exited \(exit, privacy: .public); print \
-            answered \(state.map(String.init) ?? "nothing", privacy: .public)
-            """)
-        return state == notLoadedExit
+    ) -> String? {
+        guard let exit = bootout(label) else { return "launchctl bootout timed out" }
+        if exit == 0 { return nil }
+        guard let state = loadedState(label) else {
+            return "launchctl print timed out after bootout answered \(exit)"
+        }
+        return state == notLoadedExit ? nil
+            : "launchd did not confirm its job is unloaded (bootout \(exit), print \(state))"
     }
 
     /// Where retired plists are kept: this Mac's Application Support. They are per-machine and
@@ -154,9 +241,18 @@ enum LaunchAgentService {
                 BoundedFile.fingerprint(dir.appendingPathComponent($0), inside: dir)?.sha256 == hash
             }) { return true }
             let stamp = archiveTimestampFormatter.string(from: Date())
-            let dest = dir.appendingPathComponent("\(label).\(stamp).plist")
-            try AtomicInstall.write(data, to: dest, mode: 0o600, exclusive: true)
-            return BoundedFile.fingerprint(dest, inside: dir)?.sha256 == hash
+            // Two copies of other bytes within one second take the next free name.
+            for n in 1...LegacyResidueCleanup.maxSuffix {
+                let dest = dir.appendingPathComponent(
+                    n == 1 ? "\(label).\(stamp).plist" : "\(label).\(stamp)-\(n).plist")
+                do {
+                    try AtomicInstall.write(data, to: dest, mode: 0o600, exclusive: true)
+                } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                    continue
+                }
+                return BoundedFile.fingerprint(dest, inside: dir)?.sha256 == hash
+            }
+            return false
         } catch {
             AppLogger.schedule.error(
                 "archive of \(label, privacy: .private) failed: \(error.englishDescription, privacy: .private)")
