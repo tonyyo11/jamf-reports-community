@@ -2404,8 +2404,8 @@ try await ReportEngine.inventoryCSV(
         let read = ProBackup.readConfig(profile: profile)
         let config = read.config
         let decodeFailure = read.failure
-        // A config.yaml that does not decode cannot say the folder is shared; the storage and
-        // this Mac's pin can.
+        // A config.yaml that does not decode says the folder is shared only through its raw
+        // `shared_workspace.enabled`; the storage and this Mac's pin say it too.
         let place = BackupMaintenance.sharedStorageDescription(
             backupsRoot, profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
             unreadableConfigIsShared: false, pinnedIsShared: true)
