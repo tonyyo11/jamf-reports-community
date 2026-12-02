@@ -99,7 +99,8 @@ extension ReportEngine {
         for kind in lostModeKinds {
             if let dir = WorkspacePaths.confinedFolderOrWarn(
                 [kind], under: dataDir, onLine: onLine) {
-                rewriteLostModeFolder(dir, label: kind, limit: limit, since: cutoff, tally: &tally)
+                rewriteLostModeFolder(
+                    dir, root: dataDir, label: kind, limit: limit, since: cutoff, tally: &tally)
             } else {
                 tally.folderFailed = true
             }
@@ -108,7 +109,8 @@ extension ReportEngine {
                 let dir = try WorkspacePaths.confinedFolder(
                     ["jamf-cli-data", kind], under: archiveRoot)
                 rewriteLostModeFolder(
-                    dir, label: "archive/\(kind)", limit: limit, since: cutoff, tally: &tally)
+                    dir, root: archiveRoot, label: "archive/\(kind)", limit: limit,
+                    since: cutoff, tally: &tally)
             } catch {
                 tally.folderFailed = true
                 onLine(.init(timestamp: Date(), level: .warn,
@@ -163,20 +165,25 @@ extension ReportEngine {
 
     /// This pass has always read an evicted cloud placeholder (downloading it) and rewritten it;
     /// it keeps doing so rather than holding its marker on one.
-    private static let lostModeDependencies: SnapshotRewriteWalk.Dependencies = {
+    static let lostModeDependencies: SnapshotRewriteWalk.Dependencies = {
         var deps = SnapshotRewriteWalk.Dependencies.live
-        deps.isPlaceholder = { _ in false }
+        deps.downloadsPlaceholders = true
         return deps
     }()
 
     private static func rewriteLostModeFolder(
-        _ dir: URL, label: String, limit: Int, since: Date?, tally: inout LostModeTally
+        _ dir: URL, root: URL, label: String, limit: Int, since: Date?,
+        tally: inout LostModeTally
     ) {
-        guard case .files(let files) = SnapshotRewriteWalk.list(dir: dir, limit: .max) else {
+        let listing: SnapshotRewriteWalk.Folder
+        switch SnapshotRewriteWalk.list(dir: dir, limit: .max) {
+        case .files(let listed): listing = listed
+        case .missing: return
+        case .folderFailed, .tooManyEntries:
             tally.folderFailed = true
             return
         }
-        for file in files {
+        for file in listing.files {
             if let since {
                 guard let stamp = CloudStorage.snapshotTimestamp(of: file), stamp >= since else {
                     continue
@@ -184,7 +191,7 @@ extension ReportEngine {
             }
             let name = "\(label)/\(file.lastPathComponent)"
             let outcome = SnapshotRewriteWalk.rewrite(
-                file: file, limit: limit,
+                file: file, in: listing, root: root, limit: limit,
                 // Most files carry none of the four keys (`lostModeEnabled` stays: test names).
                 prefilter: { data in lostModeTextKeyBytes.contains { data.range(of: $0) != nil } },
                 reduce: { droppingLostModeText($0, sortedKeys: true) },
@@ -195,6 +202,7 @@ extension ReportEngine {
             case .skippedPermanent: tally.unparsable.append(name)
             case .unreadable, .placeholder: tally.unreadable.append(name)
             case .writeFailed: tally.writeFailed.append(name)
+            case .folderFailed: tally.folderFailed = true
             }
         }
     }
