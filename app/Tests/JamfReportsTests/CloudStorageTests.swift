@@ -312,6 +312,44 @@ final class CloudStorageTests: XCTestCase {
         )
     }
 
+    private func stampedName(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return "computers_\(formatter.string(from: date)).json"
+    }
+
+    /// Stamps are local time with no zone: a peer in another zone writes one up to a day
+    /// ahead, and that still orders by its stamp; one past the zone spread reads as unstamped.
+    func testFutureStampPastTheZoneSpreadIsNotNewest() throws {
+        let now = Date()
+        let real = tempDir.appendingPathComponent(stampedName(now.addingTimeInterval(-3600)))
+        let otherZone = tempDir.appendingPathComponent(stampedName(now.addingTimeInterval(20 * 3600)))
+        let lying = tempDir.appendingPathComponent(stampedName(now.addingTimeInterval(30 * 3600)))
+        for url in [real, otherZone, lying] { try "{}".write(to: url, atomically: true, encoding: .utf8) }
+
+        XCTAssertEqual(FileManager.newestJSONFile(in: tempDir)?.lastPathComponent,
+                       otherZone.lastPathComponent, "20 h ahead is another zone")
+        try FileManager.default.removeItem(at: otherZone)
+        XCTAssertEqual(FileManager.newestJSONFile(in: tempDir)?.lastPathComponent,
+                       real.lastPathComponent, "30 h ahead is not newest")
+        XCTAssertTrue(FileManager.isOlderSnapshot(lying, than: real, now: now))
+    }
+
+    func testDatedSnapshotsDoNotTrustAFutureStampPastTheZoneSpread() throws {
+        let kind = tempDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+        let now = Date()
+        let real = kind.appendingPathComponent(stampedName(now.addingTimeInterval(-3600)))
+        let lying = kind.appendingPathComponent(stampedName(now.addingTimeInterval(30 * 3600)))
+        for url in [real, lying] { try "{}".write(to: url, atomically: true, encoding: .utf8) }
+        // The lying file's mtime is old: unstamped, it dates by mtime and sorts first.
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-86_400)], ofItemAtPath: lying.path)
+        let newest = TrendStore.datedSnapshots(of: "computers", in: tempDir).last
+        XCTAssertEqual(newest?.url.lastPathComponent, real.lastPathComponent)
+    }
+
     func testNewestJSONFileSkipsConflictCopyEvenWhenFreshest() throws {
         let real = tempDir.appendingPathComponent("computers_20260820T060000.json")
         let copy = tempDir.appendingPathComponent("computers_20260820T060000 2.json")

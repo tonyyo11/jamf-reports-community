@@ -138,9 +138,9 @@ extension FileManager {
     /// — which preserves the prior behaviour for non-snapshot directories and
     /// for the inventory CSV, whose export names carry no canonical stamp.
     /// (Bool isn't Comparable, so this can't be a tuple compare.)
-    static func isOlderSnapshot(_ lhs: URL, than rhs: URL) -> Bool {
-        let l = CloudStorage.snapshotTimestamp(of: lhs)
-        let r = CloudStorage.snapshotTimestamp(of: rhs)
+    static func isOlderSnapshot(_ lhs: URL, than rhs: URL, now: Date = Date()) -> Bool {
+        let l = CloudStorage.trustedSnapshotTimestamp(of: lhs, now: now)
+        let r = CloudStorage.trustedSnapshotTimestamp(of: rhs, now: now)
         switch (l, r) {
         case let (.some(a), .some(b)):
             return a == b ? snapshotMTime(lhs) < snapshotMTime(rhs) : a < b
@@ -156,8 +156,10 @@ extension FileManager {
     /// The date a snapshot file represents: its filename stamp when it has one,
     /// mtime only when it does not. Freshness captions read this so they cannot
     /// report a sync re-stamp as the collection time of the file being rendered.
-    static func snapshotDate(of url: URL) -> Date? {
-        CloudStorage.snapshotTimestamp(of: url)
+    static func snapshotDate(of url: URL) -> Date? { snapshotDate(of: url, now: Date()) }
+
+    static func snapshotDate(of url: URL, now: Date) -> Date? {
+        CloudStorage.trustedSnapshotTimestamp(of: url, now: now)
             ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate
     }

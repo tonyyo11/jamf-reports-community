@@ -74,6 +74,19 @@ enum CloudStorage {
         snapshotTimestamp(stem: url.deletingPathExtension().lastPathComponent)
     }
 
+    /// Widest spread between two Macs' local clocks (UTC-12 to UTC+14), plus the skew allowance.
+    private static let futureStampLimit: TimeInterval = 26 * 3600 + 300
+
+    /// `snapshotTimestamp(of:)`, nil when the stamp is further ahead of `now` than another
+    /// zone can explain (stamps are local time with no zone, so a peer's can read hours ahead).
+    /// A file whose name lies like that reads as unstamped, so it cannot stay "newest" until
+    /// that date.
+    static func trustedSnapshotTimestamp(of url: URL, now: Date = Date()) -> Date? {
+        guard let stamp = snapshotTimestamp(of: url),
+              stamp.timeIntervalSince(now) <= futureStampLimit else { return nil }
+        return stamp
+    }
+
     /// Backup folder names are UTC (`CLIBridge.backup` builds them from `ISO8601Time`), unlike
     /// snapshot names, so they get their own formatter; `BackupRecord.dateInName` reads them
     /// the same way.

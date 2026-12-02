@@ -721,7 +721,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return files
             .filter { $0.pathExtension.lowercased() == "json" }
             .filter(FileManager.isSelectableSnapshot)
-            .map { (url: $0, date: MSCPChartDataBuilder.dateFromSnapshotFilename($0)) }
+            .map { (url: $0, date: FileManager.snapshotDate(of: $0) ?? .distantPast) }
             .sorted { $0.date < $1.date }
     }
 
