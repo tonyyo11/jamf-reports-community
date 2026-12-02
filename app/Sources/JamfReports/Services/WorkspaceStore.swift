@@ -1136,23 +1136,23 @@ final class WorkspaceStore {
         deviceCounts = counts
     }
 
-    /// Returns a human-readable relative "last synced" label derived from the mtime
-    /// of the most recently modified file in the profile's data directory.
-    func lastSyncedRelative(for profile: String) -> String {
-        // The demo was last synced by its Daily Snapshot Collection run; reading the
-        // disk would say "Never synced" on every demo screen.
-        if demoMode { return L("Synced Apr 25, 06:01") }
-        guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return L("Never synced") }
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) else { return L("Never synced") }
-        let newest = files.compactMap { url -> Date? in
+    /// The mtime of the most recently modified file in the profile's data directory, nil when
+    /// there is none. Scans the folder: call it off the main actor.
+    nonisolated static func newestSyncDate(profile: String) -> Date? {
+        guard let dir = try? WorkspacePaths.dataDir(for: profile),
+              let files = try? FileManager.default.contentsOfDirectory(
+                at: dir, includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+              ) else { return nil }
+        return files.compactMap { url -> Date? in
             (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         }.max()
+    }
+
+    /// The sidebar's relative "last synced" label for `newest` (nil: nothing collected).
+    static func syncLabel(newest: Date?, now: Date = Date()) -> String {
         guard let date = newest else { return L("Never synced") }
-        let components = Calendar.current.dateComponents([.minute, .hour, .day], from: date, to: Date())
+        let components = Calendar.current.dateComponents([.minute, .hour, .day], from: date, to: now)
         if let days = components.day, days > 0 { return L("Synced \(days)d ago") }
         if let hours = components.hour, hours > 0 { return L("Synced \(hours)h ago") }
         if let minutes = components.minute, minutes > 0 { return L("Synced \(minutes)m ago") }

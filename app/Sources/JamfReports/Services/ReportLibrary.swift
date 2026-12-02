@@ -115,6 +115,17 @@ struct ReportLibrary {
             .url
     }
 
+    /// Every report's newest file by name, from one listing, for a screen that opens the
+    /// rows it shows without listing the library again on the main actor.
+    func urls(profile: String) -> [String: URL] {
+        guard let location = location(for: profile) else { return [:] }
+        let newestFirst = reportFileURLs(in: location)
+            .compactMap { metadata(for: $0, roots: location.roots) }
+            .sorted { $0.mtime > $1.mtime }
+        return Dictionary(newestFirst.map { ($0.url.lastPathComponent, $0.url) },
+                          uniquingKeysWith: { first, _ in first })
+    }
+
     private func reportFileURLs(in location: Location) -> [URL] {
         var urls = immediateReportFiles(in: location.reports, roots: location.roots)
         let archive = location.archive
