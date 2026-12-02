@@ -23,16 +23,24 @@ final class LegacyResidueCleanupTests: XCTestCase {
         try? FileManager.default.removeItem(at: base)
     }
 
+    /// Keys `claimDay` handed out; a test empties it to start a new day.
+    private let claimed = OSAllocatedUnfairLock(initialState: Set<String>())
+    /// Every URL `isShared` was asked about.
+    private let sharedAsked = OSAllocatedUnfairLock(initialState: [URL]())
+
     private func deps(
         shared: Bool = false, roots: [URL]? = nil,
         interleave: @escaping @Sendable (LegacyResidueCleanup.Race, URL) -> Void = { _, _ in }
     ) -> LegacyResidueCleanup.Dependencies {
         let lines = lines
+        let claimed = claimed
+        let sharedAsked = sharedAsked
         return LegacyResidueCleanup.Dependencies(
             roots: { [root] in roots ?? [root] }, archiveDir: archive,
-            isShared: { _ in shared },
+            isShared: { url in sharedAsked.withLock { $0.append(url) }; return shared },
             log: { line in lines.withLock { $0.append(line) } },
             logOncePerDay: { key, line in lines.withLock { $0.append("\(key): \(line)") } },
+            claimDay: { key in claimed.withLock { $0.insert(key).inserted } },
             interleave: interleave)
     }
 
@@ -82,6 +90,114 @@ final class LegacyResidueCleanupTests: XCTestCase {
         LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))
         XCTAssertEqual(try Data(contentsOf: url), bytes, "a second sweep changes no byte")
         XCTAssertEqual(logged.count, 1, "and logs nothing")
+    }
+
+    /// A shared root is swept at most once a local day: a peer can keep 500 plists of 1 MB there.
+    func testASharedRootIsSweptAtMostOnceADay() throws {
+        let url = try plist("a", notify: true)
+        LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))
+        try plist("a", notify: true)  // a peer puts the webhook back
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("secret-token"))
+
+        claimed.withLock { $0.removeAll() }  // the next day
+        LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))
+        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("secret-token"))
+    }
+
+    /// Storage is judged on the folder itself: it can sit on a share mounted inside the root.
+    func testSharedStorageIsJudgedOnTheFolder() throws {
+        try plist("a")
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertEqual(
+            sharedAsked.withLock { $0 }.map { $0.resolvingSymlinksInPath().path },
+            [oldFolder.resolvingSymlinksInPath().path])
+    }
+
+    /// The folder swapped for a link after it was opened: nothing behind the link is read,
+    /// rewritten, copied or removed.
+    func testAFolderSwappedForALinkAfterListingIsNotFollowed() throws {
+        try plist("a")
+        let outside = base.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let planted = try plist("a", notify: true, in: outside)
+        let plantedBytes = try Data(contentsOf: planted)
+        let folder = oldFolder
+        let aside = base.appendingPathComponent("aside", isDirectory: true)
+        let sweep = deps(interleave: { race, _ in
+            guard race == .beforeRead else { return }
+            try? FileManager.default.moveItem(at: folder, to: aside)
+            try? FileManager.default.createSymbolicLink(at: folder, withDestinationURL: outside)
+        })
+
+        LegacyResidueCleanup.sweepPerMac(deps: sweep)
+
+        XCTAssertEqual(try Data(contentsOf: planted), plantedBytes)
+        XCTAssertFalse(exists(archive.appendingPathComponent("a.plist")))
+    }
+
+    /// Swaps the old folder for `replacement` (a link when `link`) at the first read.
+    private func swapping(
+        to replacement: URL, link: Bool, aside: URL
+    ) -> LegacyResidueCleanup.Dependencies {
+        let folder = oldFolder
+        let done = OSAllocatedUnfairLock(initialState: false)
+        return deps(interleave: { race, _ in
+            guard race == .beforeRead, done.withLock({ let was = $0; $0 = true; return !was })
+            else { return }
+            try? FileManager.default.moveItem(at: folder, to: aside)
+            if link {
+                try? FileManager.default.createSymbolicLink(
+                    at: folder, withDestinationURL: replacement)
+            } else {
+                try? FileManager.default.moveItem(at: replacement, to: folder)
+            }
+        })
+    }
+
+    /// A link put in after the listing to a plist that needs no redaction: it is not copied.
+    func testAPlainPlistBehindASwappedLinkIsNotCopied() throws {
+        try plist("a")
+        let outside = base.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let planted = try plist("a", in: outside)
+        let bytes = try Data(contentsOf: planted)
+        let aside = base.appendingPathComponent("aside", isDirectory: true)
+
+        LegacyResidueCleanup.sweepPerMac(deps: swapping(to: outside, link: true, aside: aside))
+
+        XCTAssertEqual(try Data(contentsOf: planted), bytes)
+        XCTAssertFalse(exists(archive.appendingPathComponent("a.plist")))
+    }
+
+    /// Another real folder put at the name after the listing: the held folder's files are not
+    /// overwritten with its contents, nor removed on the strength of its copies.
+    func testAFolderSwappedForAnotherFolderLosesNothing() throws {
+        let originalA = try Data(contentsOf: try plist("a"))
+        let originalB = try Data(contentsOf: try plist("b"))
+        let other = base.appendingPathComponent("other", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try plist("a", notify: true, in: other)
+        try Data("different".utf8).write(to: other.appendingPathComponent("b.plist"))
+        let aside = base.appendingPathComponent("aside", isDirectory: true)
+
+        LegacyResidueCleanup.sweepPerMac(deps: swapping(to: other, link: false, aside: aside))
+
+        XCTAssertEqual(try Data(contentsOf: aside.appendingPathComponent("a.plist")), originalA)
+        XCTAssertEqual(try Data(contentsOf: aside.appendingPathComponent("b.plist")), originalB)
+    }
+
+    /// An empty folder put at the name after the listing is not removed.
+    func testAnEmptyFolderSwappedInIsNotRemoved() throws {
+        try plist("a")
+        let other = base.appendingPathComponent("other", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let aside = base.appendingPathComponent("aside", isDirectory: true)
+
+        LegacyResidueCleanup.sweepPerMac(deps: swapping(to: other, link: false, aside: aside))
+
+        XCTAssertTrue(exists(oldFolder))
     }
 
     /// An empty folder on a shared root is a peer's to remove.
@@ -264,6 +380,7 @@ final class LegacyResidueCleanupTests: XCTestCase {
 
         XCTAssertEqual(try Data(contentsOf: url), bytes)
         XCTAssertFalse(exists(archive))
+        XCTAssertEqual(sharedAsked.withLock { $0 }, [], "refused before it is even opened")
     }
 
     /// The current root and the default root are the same folder on most Macs: done once.

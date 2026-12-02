@@ -76,6 +76,28 @@ final class LegacyResidueLogTests: XCTestCase {
                        0o600)
     }
 
+    /// A day is handed out once per key; the stamps share the file `appendOncePerDay` keeps.
+    func testClaimDayHandsEachKeyOutOnceADay() throws {
+        let day = Date(timeIntervalSince1970: 1_790_000_000)
+        func claim(_ key: String, _ now: Date) -> Bool {
+            LegacyResidueLog.claimDay(key: key, now: now, appSupport: support)
+        }
+        XCTAssertTrue(claim("r10", day))
+        XCTAssertFalse(claim("r10", day))
+        XCTAssertTrue(claim("other", day))
+        XCTAssertTrue(claim("r10", day.addingTimeInterval(86_400)))
+        XCTAssertTrue(try LegacyResidueLog.appendOncePerDay(
+            key: "plist", "kept a.plist", now: day, in: logs, appSupport: support))
+        XCTAssertFalse(claim("r10", day.addingTimeInterval(86_400)), "the log kept the stamp")
+    }
+
+    /// A day that cannot be stamped is not handed out, so a failing store skips the pass.
+    func testClaimDayIsFalseWhenTheStampCannotBeWritten() throws {
+        let blocker = root.appendingPathComponent("blocker")
+        try Data().write(to: blocker)
+        XCTAssertFalse(LegacyResidueLog.claimDay(key: "r10", appSupport: blocker))
+    }
+
     /// A stamp file that cannot be read logs again rather than staying silent.
     func testUnreadableStampFileStillLogs() throws {
         try Data("not json".utf8).write(

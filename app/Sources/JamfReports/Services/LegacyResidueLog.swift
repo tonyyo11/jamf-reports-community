@@ -36,15 +36,38 @@ enum LegacyResidueLog {
         let url = appSupport.appendingPathComponent(daysFileName)
         // An unreadable stamp file reads as no stamps: logging twice beats staying silent.
         // shortcut: no lock, so a tick and the GUI racing can both log; lock if that shows up.
-        var days = (try? BoundedFile.read(url, limit: 256 * 1024, followSymlinks: false))
-            .flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        var days = readDays(url)
         let today = SummaryJSONParser.dateFormatter.string(from: now)
         guard days[key] != today else { return false }
         try append(line, in: logsDir)
         days[key] = today
+        try writeDays(days, to: url)
+        return true
+    }
+
+    /// True at most once per local day for `key`, with the day stamped first in the file
+    /// `appendOncePerDay` keeps. False when the day cannot be stamped, so a pass that skips on
+    /// false does not run on every wake while Application Support cannot be written.
+    static func claimDay(
+        key: String, now: Date = Date(), appSupport: URL = AppSupport.directory()
+    ) -> Bool {
+        let url = appSupport.appendingPathComponent(daysFileName)
+        var days = readDays(url)
+        let today = SummaryJSONParser.dateFormatter.string(from: now)
+        guard days[key] != today else { return false }
+        days[key] = today
+        do { try writeDays(days, to: url) } catch { return false }
+        return true
+    }
+
+    private static func readDays(_ url: URL) -> [String: String] {
+        (try? BoundedFile.read(url, limit: 256 * 1024, followSymlinks: false))
+            .flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+    }
+
+    private static func writeDays(_ days: [String: String], to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         try AtomicInstall.write(try encoder.encode(days), to: url, mode: 0o600)
-        return true
     }
 }
