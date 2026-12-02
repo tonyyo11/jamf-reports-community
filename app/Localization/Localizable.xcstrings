@@ -33249,6 +33249,46 @@
         }
       }
     },
+    "Another workspace that uses this data folder keeps account names, so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen. Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているため、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
+          }
+        }
+      }
+    },
     "Any name without line breaks or spaces at either end." : {
       "localizations" : {
         "de" : {

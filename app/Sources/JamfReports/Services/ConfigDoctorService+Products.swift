@@ -114,6 +114,8 @@ extension ConfigDoctorService {
         /// A Mac below 2.12, or one whose version cannot be read, that collected here since the
         /// newest complete pass started.
         var olderPeer: String?
+        /// Another workspace using the same data folder keeps names, so the pass refuses.
+        var sharedFolderKeeps = false
     }
 
     /// The `snapshots.account_names` row: which applies to account names in new snapshots, and
@@ -155,6 +157,13 @@ extension ConfigDoctorService {
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         case .absent, .notKept:
             break
+        }
+        if pass.sharedFolderKeeps {
+            return [DoctorRow(
+                id: "snapshots.account_names", severity: .suggest,
+                title: L("Earlier snapshots may still hold account names"),
+                detail: L("Another workspace that uses this data folder keeps account names, so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
+                hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
         let complete = pass.record?.complete == true
         // Files the pass can never use (a link, a hard link, oversize, not JSON) let it complete.
@@ -211,7 +220,10 @@ extension ConfigDoctorService {
             record: record, gateLocal: gateLocal,
             olderPeer: record.flatMap {
                 $0.complete ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
-            })
+            },
+            sharedFolderKeeps: (try? WorkspaceID(validating: profile)).map {
+                ReportEngine.accountNameSharedFolderKeeps(workspace: $0, workspacesRoot: root)
+            } ?? false)
     }
 
     /// The first Mac other than this one whose host record (`automation/hosts`, a folder peers

@@ -211,6 +211,18 @@ extension ReportEngine {
         reduceScope(workspace, workspacesRoot)?.storage(workspace, probes: probes)
     }
 
+    /// Whether the pass refuses because another workspace using this data folder keeps names,
+    /// for Config Doctor.
+    static func accountNameSharedFolderKeeps(
+        workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot()
+    ) -> Bool {
+        reduceScope(workspace, workspacesRoot).map {
+            anotherWorkspaceKeepsNames($0, root: workspacesRoot) {
+                try? WorkspacePaths.dataDir(workspace: $0)
+            }
+        } ?? false
+    }
+
     /// Another workspace under `root` whose data folder resolves to this one and whose
     /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
     /// read): the pass would remove names that workspace keeps. A root that cannot be listed

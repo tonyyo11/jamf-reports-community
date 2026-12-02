@@ -233,6 +233,22 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertFalse(pass.gateLocal)
     }
 
+    /// The pass refuses while another workspace using the same data folder keeps names; the
+    /// row says so instead of promising the next collect.
+    func testASharedDataFolderThatKeepsNamesIsNamed() {
+        for (shared, record) in [(false, nil), (false, record(complete: false)),
+                                 (true, nil)] as [(Bool, ReportEngine.AccountNameReduceRecord?)] {
+            let row = ConfigDoctorService.accountNameRows(
+                configured: false, effective: false,
+                pass: Pass(setting: .absent, record: record, gateLocal: true, olderPeer: nil,
+                           sharedFolderKeeps: true),
+                onSharedStorage: { shared })
+            XCTAssertEqual(row.map(\.severity), [.suggest], "\(shared)")
+            XCTAssertTrue(row.first?.detail.contains("Another workspace") ?? false, "\(shared)")
+            XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
+        }
+    }
+
     /// A17 and the other values that turn the pass off.
     func testAKeptOrUnreadableValueSaysThePassIsOff() {
         let waiting = rows(configured: true, setting: .keep, shared: true)
