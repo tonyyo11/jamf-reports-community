@@ -34,6 +34,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The Overview's "Managed Devices" card is now "Devices", the Trends and score card metric "Managed Computers" is now "Computers", and the period report's "Managed Macs" row is now "Macs". They count every computer and mobile device record in Jamf Pro, managed or not; a server with unmanaged records showed them all as managed. The figures and their history are unchanged. Counts that are Jamf's managed figures keep their names: Trends' "Managed mobile devices" and the workbook's Executive Summary.
 - Fleet Overview's Mac models, Operating systems and Mobile device types tiles are replaced by the per-platform sections. The Mac section shows how many model families there are, not the count for each family. The two last-seen tiles stay.
 - The status bar names the workspace without `profile=` ("refreshing data · Example").
 - The workbook has a new last core tab, "Server and Admin Health", in the Full Instance and Operational templates. The Config field for the existing expiry warning window is now labelled "Certificate and token expiry warning"; the key is unchanged.

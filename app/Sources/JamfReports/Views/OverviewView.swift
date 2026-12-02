@@ -1127,7 +1127,7 @@ struct OverviewView: View {
             : mobile.map { L("\(computerLabel) · \($0) mobile") } ?? computerLabel
 
         return StatTile(
-            label: L("Managed Devices"),
+            label: L("Devices"),
             value: "\(total)",
             sub: caption,
             sparkValues: spark,
@@ -1869,7 +1869,7 @@ struct OverviewView: View {
                 StatTile(label: L("Coverage"), value: percentFormat.text(agent.pct),
                          fillsHeight: true)
                 StatTile(label: L("Installed"), value: "\(agent.installed)",
-                         sub: fleet > 0 ? L("of \(fleet) managed Macs") : L("managed Macs"),
+                         sub: fleet > 0 ? L("of \(fleet) Macs") : L("Macs"),
                          fillsHeight: true)
                 if let trend = agent.trend {
                     StatTile(label: L("Trend"), value: LShown(trend.rawValue.capitalized),

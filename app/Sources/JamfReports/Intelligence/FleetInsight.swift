@@ -197,10 +197,10 @@ extension FleetInsightInput {
             // The Mac count only: a fleet with no Macs has no Mac fact, and its mobile count
             // stands in so the digest is never empty (the `mobile` facts below, when it has them).
             current.totalDevices > 0
-                ? Fact(label: "Managed Macs", value: .count(current.totalDevices),
+                ? Fact(label: "Macs", value: .count(current.totalDevices),
                        prior: nil, polarity: .neutral)
                 : current.mobile != nil ? nil : current.mobileDeviceCount.map {
-                    Fact(label: "Managed mobile devices (no Macs in this fleet)",
+                    Fact(label: "Mobile devices (no Macs in this fleet)",
                          value: .count($0), prior: previous?.mobileDeviceCount.map(Value.count),
                          polarity: .neutral)
                 },
