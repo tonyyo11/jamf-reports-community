@@ -165,7 +165,7 @@ extension CLIBridge {
         if purpose == .collect, isInsideRunningGenerateHold { return try await body() }
         let hold = try beginHold(purpose: purpose, beatEvery: interval)
         defer { endHold(hold) }
-        return try await TickLock.$bodyHoldsLock.withValue(hold.claimed != nil, operation: body)
+        return try await TickLock.$bodyHold.withValue(hold.claimed?.hold, operation: body)
     }
 
     /// Runs `body`, a report run (the collect it asks for, the narrative and every format),
@@ -176,7 +176,7 @@ extension CLIBridge {
         let hold = try beginHold(purpose: .generate, beatEvery: TickLock.heartbeatInterval)
         defer { endHold(hold) }
         return try await $generateHoldID.withValue(hold.id) {
-            try await TickLock.$bodyHoldsLock.withValue(hold.claimed != nil, operation: body)
+            try await TickLock.$bodyHold.withValue(hold.claimed?.hold, operation: body)
         }
     }
 }

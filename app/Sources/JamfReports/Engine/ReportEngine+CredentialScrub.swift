@@ -2,9 +2,16 @@ import Foundation
 
 extension ReportEngine {
 
-    /// In the `state` folder: the local day (`yyyy-MM-dd`) of the last pass that checked every
-    /// file it could. Only a gate: the pass has no date cutoff.
-    static let credentialScrubMarker = "credential-scrub.done"
+    /// In the `state` folder: the local day (`yyyy-MM-dd`) of this Mac's last pass that checked
+    /// every file it could. One per Mac, so a peer that collects first each day does not keep
+    /// this Mac's pass off. Only a gate: the pass has no date cutoff.
+    static var credentialScrubMarker: String {
+        "credential-scrub.\(SharedWorkspace.fileStem(for: SharedWorkspace.currentHost)).done"
+    }
+
+    /// A log written to more recently than this may be a run, on this Mac or a peer, still
+    /// writing it; the next day's pass checks it.
+    static let recentLogAge = TimeInterval(TickLock.heartbeatLimit.components.seconds)
 
     private struct ScrubTally {
         var backups = 0
@@ -25,7 +32,7 @@ extension ReportEngine {
             case .unchanged: break
             case .rewritten: if log { logs += 1 } else { backups += 1 }
             case .skippedPermanent, .placeholder: skipped += 1
-            case .unreadable, .writeFailed, .folderFailed: retry += 1
+            case .unreadable, .writeFailed, .folderFailed, .fileChanged: retry += 1
             }
         }
     }
@@ -42,6 +49,7 @@ extension ReportEngine {
     static func scrubCredentials(
         workspace: URL, dataDir: URL, now: Date = Date(),
         agentsDir: URL = credentialScrubAgentsDir,
+        stillHolds: @escaping @Sendable () -> Bool = { true },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         // A workspace folder that is a link (a synced or moved root) is used where it leads;
@@ -56,10 +64,11 @@ extension ReportEngine {
             == today { return }
 
         var tally = ScrubTally()
+        let deps = scrubDependencies(stillHolds: stillHolds)
         // A backup is a copy of config.yaml, so it gets config.yaml's own read limit.
         scrub(in: workspace, root: workspace, log: false, limit: ConfigLoader.maxConfigBytes,
               tally: &tally, including: { ConfigService.isBackupName($0.lastPathComponent) },
-              transform: ConfigService.scrubbedForBackup)
+              transform: ConfigService.scrubbedForBackup, deps: deps)
         if let logs = WorkspacePaths.confinedFolderOrWarn(
             ["automation", "logs"], under: workspace, onLine: onLine) {
             if let named = LegacyResidueCleanup.remainingOutputPaths(in: agentsDir) {
@@ -70,8 +79,9 @@ extension ReportEngine {
                           url.pathExtension.lowercased() == "log"
                               && !ScheduledRunRecorder.isRunInProgress(logURL: url)
                               && namedForms.isDisjoint(with: LegacyResidueCleanup.forms(of: url))
+                              && !isRecent(url, now: now)
                       },
-                      transform: redactedLog)
+                      transform: redactedLog, deps: deps)
             } else {
                 // A plist we cannot read may still send launchd's output to one of these logs,
                 // and replacing that file would orphan the one launchd appends to.
@@ -104,24 +114,37 @@ extension ReportEngine {
     }
 
     /// Each line through `LogRedactor.redact`, as the recorder writes it, so a pattern never
-    /// reaches across a line break. Bytes that are not UTF-8 come back unchanged.
+    /// reaches across a line break. A line that is not UTF-8 keeps its bytes.
     static func redactedLog(_ data: Data) -> Data {
-        guard let text = String(data: data, encoding: .utf8) else { return data }
-        return Data(text.components(separatedBy: "\n").map(LogRedactor.redact)
-            .joined(separator: "\n").utf8)
+        Data(data.split(separator: 0x0A, omittingEmptySubsequences: false).map { line in
+            String(data: line, encoding: .utf8).map { Data(LogRedactor.redact($0).utf8) }
+                ?? Data(line)
+        }.joined(separator: [0x0A]))
     }
 
-    /// Mode kept (nil keeps the replaced file's bits) and no manifest: these are not snapshots.
-    private static let scrubDependencies: SnapshotRewriteWalk.Dependencies = {
+    /// Modified within `recentLogAge` of `now`, or after it; unknown counts as recent.
+    private static func isRecent(_ url: URL, now: Date) -> Bool {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return true }
+        return Double(info.st_mtimespec.tv_sec) > now.timeIntervalSince1970 - recentLogAge
+    }
+
+    /// Mode kept and no manifest (these are not snapshots); no write once the run's hold on
+    /// the tick lock is gone.
+    private static func scrubDependencies(
+        stillHolds: @escaping @Sendable () -> Bool
+    ) -> SnapshotRewriteWalk.Dependencies {
         var deps = SnapshotRewriteWalk.Dependencies.live
         deps.stamp = { _, _ in }
-        deps.write = { try AtomicInstall.write($0, to: $1, modificationTime: $2) }
+        deps.mode = nil
+        deps.mayWrite = stillHolds
         return deps
-    }()
+    }
 
     private static func scrub(
         in dir: URL, root: URL, log: Bool, limit: Int, tally: inout ScrubTally,
-        including: (URL) -> Bool, transform: (Data) -> Data
+        including: (URL) -> Bool, transform: (Data) -> Data,
+        deps: SnapshotRewriteWalk.Dependencies
     ) {
         switch SnapshotRewriteWalk.list(
             dir: dir, limit: LegacyResidueCleanup.maxEntries, including: including) {
@@ -136,7 +159,7 @@ extension ReportEngine {
                 tally.count(SnapshotRewriteWalk.rewrite(
                     file: file, in: folder, root: root, limit: limit,
                     prefilter: { _ in true }, reduce: transform,
-                    keepModificationDate: true, dependencies: scrubDependencies), log: log)
+                    keepModificationDate: true, dependencies: deps), log: log)
             }
         }
     }

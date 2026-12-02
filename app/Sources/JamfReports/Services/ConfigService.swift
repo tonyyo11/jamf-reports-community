@@ -603,14 +603,22 @@ enum ConfigService {
         return swept == text ? data : Data(swept.utf8)
     }
 
-    /// Every incoming-webhook URL `LogRedactor` recognises, replaced with `<removed>`.
+    /// Every incoming-webhook URL `LogRedactor` recognises, replaced with `<removed>`, except the
+    /// `https://<host>/…` that 2.10 to 2.12 wrote in the removed-from-this-copy comment, which
+    /// names only the host: a scrubbed copy scrubs to the same bytes.
     private static func removingWebhookURLs(_ text: String) -> String {
         LogRedactor.webhookURLPatterns.reduce(text) { current, pattern in
             guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)
             else { return current }
-            let range = NSRange(current.startIndex..., in: current)
-            return regex.stringByReplacingMatches(
-                in: current, range: range, withTemplate: "<removed>")
+            let out = NSMutableString(string: current)
+            let matches = regex.matches(in: current, range: NSRange(location: 0, length: out.length))
+            for match in matches.reversed() {
+                let found = out.substring(with: match.range)
+                guard found.range(of: #"^https?://[^/]+/…\)?$"#, options: .regularExpression)
+                    == nil else { continue }
+                out.replaceCharacters(in: match.range, with: "<removed>")
+            }
+            return out as String
         }
     }
 
@@ -619,7 +627,12 @@ enum ConfigService {
     private static func removingURL(
         _ url: String, at section: String, _ key: String, from text: String
     ) -> String {
-        let host = URL(string: url)?.host.map { "https://\($0)/…" } ?? "its host"
+        // Only a web address is hunted through the rest of the file: `url: "none"` must not
+        // remove every "none". The host is written without a scheme, so no pattern matches it.
+        let webHost = URL(string: url).flatMap { parsed in
+            ["http", "https"].contains(parsed.scheme?.lowercased() ?? "") ? parsed.host : nil
+        }
+        let host = webHost ?? "its host"
         var inSection = false
         var lines: [String] = []
         for line in text.components(separatedBy: "\n") {
@@ -630,7 +643,8 @@ enum ConfigService {
             let body = line.drop { $0 == " " || $0 == "\t" }
             guard inSection, body.count < line.count, body.hasPrefix(key),
                   body.dropFirst(key.count).drop(while: { $0 == " " }).first == ":" else {
-                lines.append(line.replacingOccurrences(of: url, with: "<removed>"))
+                lines.append(webHost == nil ? line
+                    : line.replacingOccurrences(of: url, with: "<removed>"))
                 continue
             }
             let indent = String(line.prefix(line.count - body.count))

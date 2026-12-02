@@ -509,7 +509,9 @@ final class CollectRouterTests: XCTestCase {
         }
         try plantBackup(workspace)
         let lines = RouterLineCollector()
-        try await TickLock.$bodyHoldsLock.withValue(true) {
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        try await TickLock.$bodyHold.withValue(hold) {
             try await CollectRouter.run(
                 workspace: WorkspaceID(validating: "protectonly"),
                 config: try ConfigLoader.loadFromString("profiles:\n  protect: protectonly\n"),
@@ -827,8 +829,10 @@ final class CollectRouterTests: XCTestCase {
         let lines = RouterLineCollector()
 
         var thrown: Error?
+        let hold = holdsLock ? try temporaryTickLockHold() : nil
+        defer { hold?.release() }
         do {
-            try await TickLock.$bodyHoldsLock.withValue(holdsLock) {
+            try await TickLock.$bodyHold.withValue(hold) {
             try await CollectRouter.run(
                 workspace: WorkspaceID(validating: profile),
                 force: force,

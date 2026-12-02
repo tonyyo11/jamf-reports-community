@@ -422,7 +422,7 @@ enum SharedWorkspace {
 
     /// Filename-safe form of a host id. The hardware UUID is already safe; the
     /// hostname fallback is not (it can contain `/` in pathological cases).
-    private static func fileStem(for host: Host) -> String {
+    static func fileStem(for host: Host) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
         let cleaned = host.id.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
         return String(cleaned).lowercased()

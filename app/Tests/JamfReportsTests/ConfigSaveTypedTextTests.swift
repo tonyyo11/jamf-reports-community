@@ -219,7 +219,7 @@ final class ConfigSaveTypedTextTests: XCTestCase {
         XCTAssertFalse(copy.contains("secret-token"))
         XCTAssertFalse(copy.contains("services/T0"))
         XCTAssertTrue(copy.contains(
-            "# notify.url removed from this copy (was https://hooks.example.com/…)"))
+            "# notify.url removed from this copy (was hooks.example.com)"))
         XCTAssertTrue(copy.contains("  url: \"\"\n"))
         for kept in ["# Team config, edit with care", "computer_name: Typed Name # mine",
                      "provider: teams", "detail: full", "retention:\n  enabled: false"] {
@@ -264,7 +264,7 @@ final class ConfigSaveTypedTextTests: XCTestCase {
         XCTAssertEqual(
             scrubbed,
             "notify:\r\n  url: \"\"\r\n  # notify.url removed from this copy (was "
-                + "https://h.example.com/…)\r\n  enabled: true\r\n")
+                + "h.example.com)\r\n  enabled: true\r\n")
     }
 
     func testTheDedupeComparesTheScrubbedText() throws {

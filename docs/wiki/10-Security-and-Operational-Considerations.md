@@ -385,7 +385,8 @@ Logs include timestamps, profile name, command, exit status, and error details â
 credential/secret material. As of this version credentials are masked in the log file itself
 when each line is written, not only when Run History displays it. Logs written before 2.10
 were not masked; from 2.13 they are masked in place once a day after a collect, keeping each
-file's date, except a log a run is still writing or one an old schedule file still names.
+file's date, except a log written in the last six hours, one a run is still writing, or one
+an old schedule file still names.
 
 **The unified log hides values.** The app's entries in macOS's unified log (Console.app,
 `log show`) show dynamic values such as profile names, paths and hosts as `<private>`. The

@@ -78,11 +78,12 @@ final class CredentialScrubTests: XCTestCase {
     }
 
     @discardableResult
-    private func scrub(_ now: Date = day1) -> [String] {
+    private func scrub(_ now: Date = day1, stillHolds: @escaping @Sendable () -> Bool = { true })
+        -> [String] {
         let lines = Lines()
         ReportEngine.scrubCredentials(
             workspace: workspace, dataDir: dataDir, now: now, agentsDir: agents,
-            onLine: lines.add)
+            stillHolds: stillHolds, onLine: lines.add)
         return lines.all
     }
 
@@ -108,6 +109,8 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertEqual(try text(config), Self.configText, "config.yaml is never touched")
         XCTAssertEqual(stat(config).st_ino, configInode)
         XCTAssertEqual(stat(bak).st_mode & 0o777, 0o640, "the backup keeps its mode")
+        XCTAssertEqual(stat(bak).st_mtimespec.tv_sec, Self.old.tv_sec, "and its date")
+        XCTAssertEqual(stat(bak).st_mtimespec.tv_nsec, Self.old.tv_nsec)
         XCTAssertEqual(stat(log).st_mode & 0o777, 0o644, "the log keeps its mode")
         XCTAssertEqual(try text(marker), day(Self.day1))
         XCTAssertEqual(lines, ["[info] credential scrub: removed credentials from 1 config.yaml "
@@ -138,14 +141,6 @@ final class CredentialScrubTests: XCTestCase {
                        "a pattern must not reach across a line break")
         XCTAssertEqual(try text(log), Self.dirtyLog.components(separatedBy: "\n")
             .map(LogRedactor.redact).joined(separator: "\n"))
-    }
-
-    func testBytesThatAreNotUTF8AreLeftAlone() throws {
-        let log = logs.appendingPathComponent("a.20250101-120000.log")
-        try Data([0x70, 0x61, 0x73, 0x73, 0x77, 0x6f, 0x72, 0x64, 0x3d, 0x78, 0xff]).write(to: log)
-        let inode = stat(log).st_ino
-        scrub()
-        XCTAssertEqual(stat(log).st_ino, inode)
     }
 
     // MARK: - C2, C3
@@ -211,6 +206,48 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertNotEqual(try text(bak), Self.configText, "a future marker skips nothing")
     }
 
+    /// Each Mac keeps its own marker: a peer that collected first today does not keep this
+    /// Mac's pass off, and neither does the name earlier builds of this PR wrote.
+    func testTheMarkerIsThisMacsOwn() throws {
+        XCTAssertEqual(ReportEngine.credentialScrubMarker,
+                       "credential-scrub.\(SharedWorkspace.fileStem(for: SharedWorkspace.currentHost)).done")
+        let state = marker.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        for name in ["credential-scrub.0000-peer.done", "credential-scrub.done"] {
+            try write(day(Self.day1), state.appendingPathComponent(name))
+        }
+        let bak = try write(Self.configText, backup())
+        scrub()
+        XCTAssertNotEqual(try text(bak), Self.configText)
+        XCTAssertEqual(try text(marker), day(Self.day1))
+    }
+
+    /// A log written in the last six hours may be a peer's run still writing it.
+    func testARecentLogIsLeftForTomorrow() throws {
+        func at(_ hoursAgo: Double) -> timespec {
+            timespec(tv_sec: Int(Self.day1.timeIntervalSince1970 - hoursAgo * 3600), tv_nsec: 0)
+        }
+        let recent = try write(Self.dirtyLog, logs.appendingPathComponent("a.1.log"),
+                               modified: at(5))
+        let older = try write(Self.dirtyLog, logs.appendingPathComponent("a.2.log"),
+                              modified: at(7))
+        let lines = scrub()
+        XCTAssertEqual(try text(recent), Self.dirtyLog)
+        XCTAssertNotEqual(try text(older), Self.dirtyLog)
+        XCTAssertEqual(try text(marker), day(Self.day1))
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertTrue(lines[0].hasPrefix("[info]"), "\(lines)")
+    }
+
+    /// The hold can be given up mid-pass (the six-hour heartbeat): no write after that, and
+    /// the marker waits for a pass that finishes.
+    func testNoWriteOnceTheLockIsNoLongerHeld() throws {
+        let bak = try write(Self.configText, backup())
+        scrub(stillHolds: { false })
+        XCTAssertEqual(try text(bak), Self.configText)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
+
     func testC5ALateCopyIsScrubbedTheNextDay() throws {
         scrub(Self.day1)
         let late = try write(Self.configText, backup("20240101-000000"))
@@ -254,6 +291,63 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertEqual(try text(bak), bakText)
         XCTAssertEqual(try text(log), logText)
         XCTAssertEqual(lines, [], "nothing changed, nothing said")
+    }
+
+    func testC7ATeamsBackupIsStableOnARerun() throws {
+        let teams = "https://contoso.webhook.office.com/webhookb2/abc@def/IncomingWebhook/1/2"
+        let bak = try write("notify:\n  url: \"\(teams)\"\n", backup())
+        scrub(Self.day1)
+        let first = try text(bak)
+        XCTAssertFalse(first.contains("webhookb2"), first)
+        XCTAssertTrue(first.contains("(was contoso.webhook.office.com)"), first)
+        let inode = stat(bak).st_ino
+        scrub(Self.day2)
+        XCTAssertEqual(stat(bak).st_ino, inode)
+    }
+
+    /// A copy 2.10 to 2.12 already scrubbed names the host with a scheme and `/…`: unchanged.
+    func testAnAlreadyScrubbedCopyComesBackByteIdentical() {
+        for host in ["contoso.webhook.office.com", "prod-1.westus.logic.azure.com",
+                     "hooks.slack.com", "tsa.example.test"] {
+            let text = "notify:\n  url: \"\"\n  # notify.url removed from this copy (was "
+                + "https://\(host)/…)\n  enabled: true\n"
+            XCTAssertEqual(ConfigService.scrubbedForBackup(Data(text.utf8)), Data(text.utf8), host)
+        }
+    }
+
+    /// A value that is not a web address is not hunted through the rest of the file.
+    func testANonURLValueIsNotRemovedElsewhere() throws {
+        let text = "notify:\n  url: \"none\"\nbranding:\n  org_name: none\n# none yet\n"
+        let scrubbed = try XCTUnwrap(String(
+            data: ConfigService.scrubbedForBackup(Data(text.utf8)), encoding: .utf8))
+        XCTAssertTrue(scrubbed.contains("org_name: none\n# none yet\n"), scrubbed)
+        XCTAssertFalse(scrubbed.contains("<removed>"), scrubbed)
+    }
+
+    // MARK: - Bytes
+
+    /// Lines that are UTF-8 are redacted; a line that is not keeps its bytes.
+    func testALogWithALineThatIsNotUTF8IsStillRedacted() throws {
+        let log = logs.appendingPathComponent("a.20250101-120000.log")
+        var bytes = Data("bad \u{0}".utf8)
+        bytes.append(0xff)
+        bytes.append(contentsOf: Data("\npassword=hunter22\n".utf8))
+        try bytes.write(to: log)
+        var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), Self.old]
+        XCTAssertEqual(utimensat(AT_FDCWD, log.path, &times, 0), 0)
+        scrub()
+        var expected = Data("bad \u{0}".utf8)
+        expected.append(0xff)
+        expected.append(contentsOf: Data("\npassword=REDACTED_PASSWORD\n".utf8))
+        XCTAssertEqual(try Data(contentsOf: log), expected)
+    }
+
+    func testACRLFLogKeepsItsLineEndings() throws {
+        let log = try write("ok\r\npassword=hunter22\r\nBearer abcdefghijklmnopqrstuvwxyz0\r\n",
+                            logs.appendingPathComponent("a.20250101-120000.log"))
+        scrub()
+        XCTAssertEqual(try text(log),
+                       "ok\r\npassword=REDACTED_PASSWORD\r\nBearer REDACTED_BEARER\r\n")
     }
 
     // MARK: - C9 and links
@@ -351,8 +445,7 @@ final class CredentialScrubTests: XCTestCase {
     func testAnOverfullLogsFolderIsNotWalked() throws {
         let dirty = try write(Self.dirtyLog, logs.appendingPathComponent("a.log"))
         for index in 0..<LegacyResidueCleanup.maxEntries {
-            FileManager.default.createFile(
-                atPath: logs.appendingPathComponent("x.\(index).log").path, contents: nil)
+            try write("", logs.appendingPathComponent("x.\(index).log"))
         }
         let lines = scrub()
         XCTAssertEqual(try text(dirty), Self.dirtyLog)
@@ -394,6 +487,21 @@ final class BodyHoldsLockTests: XCTestCase {
         XCTAssertEqual(held, true)
         let unheld = await lock(writable: false).holdingForRun { TickLock.bodyHoldsLock }
         XCTAssertEqual(unheld, false)
+    }
+
+    /// A hold the heartbeat gave up no longer counts as holding the lock.
+    func testAGivenUpHoldNoLongerCounts() async throws {
+        let seen = await lock(writable: true).holdingForRun(
+            beatEvery: .milliseconds(10), limit: .milliseconds(30)
+        ) { () -> [Bool] in
+            let before = TickLock.bodyHoldsLock
+            let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+            while TickLock.bodyHoldsLock, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return [before, TickLock.bodyHoldsLock]
+        }
+        XCTAssertEqual(seen, [true, false])
     }
 
     func testTheBridgeHoldsBindItOnlyWithTheLock() async throws {

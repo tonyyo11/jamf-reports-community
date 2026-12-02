@@ -150,7 +150,7 @@ func runTick(
         perform: { run in
             hold.touch()
             // A due run holds this lock, so a workspace pass inside it may rewrite files.
-            return await TickLock.$bodyHoldsLock.withValue(true) {
+            return await TickLock.$bodyHold.withValue(hold) {
                 await hold.keepingAlive(
                     every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
                     onGiveUp: {

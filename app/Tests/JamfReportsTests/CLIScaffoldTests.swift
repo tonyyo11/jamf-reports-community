@@ -79,7 +79,7 @@ final class CLIScaffoldTests: XCTestCase {
         let copy = try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
         XCTAssertFalse(copy.contains("secret-token"))
         XCTAssertTrue(copy.contains("stale_device_days: 61"))
-        XCTAssertTrue(copy.contains("(was https://hooks.example.com/…)"))
+        XCTAssertTrue(copy.contains("(was hooks.example.com)"))
     }
 
     // MARK: - Providing --csv imports EAs once
