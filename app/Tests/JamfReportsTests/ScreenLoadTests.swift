@@ -169,6 +169,12 @@ final class ScreenLoadTests: XCTestCase {
             L("Synced \(5)m ago"))
     }
 
+    func testReportsClearAnotherProfilesListsButKeepTheSameOnes() {
+        XCTAssertTrue(ReportsView.mustClear(loadedSource: "false|a", current: "false|b"))
+        XCTAssertTrue(ReportsView.mustClear(loadedSource: nil, current: "false|a"))
+        XCTAssertFalse(ReportsView.mustClear(loadedSource: "false|a", current: "false|a"))
+    }
+
     func testReportsLibraryLoadsOffMain() async throws {
         try workspaceWithComputer(serial: "C02TEST")
         await assertScreenLoad("Reports", loaded: { $0.0.count == 0 && $0.1 == 0 }) {

@@ -9,6 +9,8 @@ struct ReportsView: View {
     @State private var reports: [Report] = []
     /// Bumped to re-read the library after a run wrote a file.
     @State private var reloads = 0
+    /// The `dataSource` the lists were read for; another source's reports are never shown.
+    @State private var loadedSource: String?
     /// Where `output.output_dir` sends reports; nil until the first `reload`.
     @State private var reportsFolder: URL?
     @State private var reportStats = ReportLibrary.Stats(count: 0, totalBytes: 0, archivedCount: 0)
@@ -107,7 +109,9 @@ struct ReportsView: View {
         PageScaffold(spacing: 16) {
             header
             Card(padding: 0) {
-                if reports.isEmpty {
+                if loadedSource != dataSource {
+                    ScreenLoadingCard(what: L("reports"))
+                } else if reports.isEmpty {
                     emptyState
                 } else if filteredReports.isEmpty {
                     noFilterMatches
@@ -382,7 +386,24 @@ struct ReportsView: View {
 
     /// Lists and measures the library off the main thread; the task is cancelled when the
     /// profile, demo mode or `reloads` changes.
+    private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
+
+    /// True when the lists on screen belong to another profile or demo mode; a reload of the
+    /// same source keeps them until the new read lands.
+    static func mustClear(loadedSource: String?, current: String) -> Bool {
+        loadedSource != current
+    }
+
     private func reload() async {
+        let source = dataSource
+        if Self.mustClear(loadedSource: loadedSource, current: source) {
+            loadedSource = nil
+            reports = []
+            reportStats = ReportLibrary.Stats(count: 0, totalBytes: 0, archivedCount: 0)
+            snapshotFamilies = []
+            reportsFolder = nil
+            selectedReports = []
+        }
         if workspace.demoMode {
             // The demo profile's name could match a real workspace on this Mac;
             // demo mode lists the demo's reports and never reads a folder.
@@ -390,6 +411,7 @@ struct ReportsView: View {
             reportStats = DemoData.generatedReportStats
             snapshotFamilies = DemoData.snapshotFamilies(for: DemoData.org.profile)
             reportsFolder = nil
+            loadedSource = source
         } else {
             let profile = workspace.profile
             guard let loaded = await ScreenLoad.paint(
@@ -402,6 +424,7 @@ struct ReportsView: View {
                 }
             ) else { return }
             (reportsFolder, reports, reportStats, snapshotFamilies) = loaded
+            loadedSource = source
         }
         selectedReports = selectedReports.intersection(Set(reports.map(\.id)))
         updateAvailableProfiles()
