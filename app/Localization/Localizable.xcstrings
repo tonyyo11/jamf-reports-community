@@ -2901,19 +2901,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ están por detrás de la versión actual de su sistema operativo."
+            "value" : "%@ están por detrás de la versión actual de su SO."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sont en retard sur la version actuelle de leur système d’exploitation."
+            "value" : "%@ sont en retard sur la version actuelle de leur OS."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sono indietro rispetto alla versione corrente del loro sistema operativo."
+            "value" : "%@ sono indietro rispetto alla versione corrente del loro OS."
           }
         },
         "ja" : {
@@ -2925,7 +2925,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ estão atrás da versão atual do seu sistema operacional."
+            "value" : "%@ estão atrás da versão atual do seu SO."
           }
         }
       }
@@ -5547,19 +5547,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ está por detrás de la versión actual de su sistema operativo."
+            "value" : "%@ está por detrás de la versión actual de su SO."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : version antérieure à la version actuelle de son système d’exploitation."
+            "value" : "%@ : version antérieure à la version actuelle de son OS."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è indietro rispetto alla versione corrente del suo sistema operativo."
+            "value" : "%@ è indietro rispetto alla versione corrente del suo OS."
           }
         },
         "ja" : {
@@ -5571,7 +5571,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ está atrás da versão atual do seu sistema operacional."
+            "value" : "%@ está atrás da versão atual do seu SO."
           }
         }
       }
@@ -138631,19 +138631,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estos dispositivos ejecutan un sistema operativo anterior a la versión más reciente de su versión principal. Envíe la actualización o compruebe que nada la aplaza."
+            "value" : "Estos dispositivos ejecutan un SO anterior a la versión más reciente de su versión principal. Envíe la actualización o compruebe que nada la aplaza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ces appareils exécutent une version de leur système d’exploitation plus ancienne que la dernière version de leur version majeure. Déployez la mise à jour, ou vérifiez que rien ne la diffère."
+            "value" : "Ces appareils exécutent un OS plus ancien que la dernière version de leur version majeure. Déployez la mise à jour, ou vérifiez que rien ne la diffère."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questi dispositivi usano una versione del sistema operativo precedente all’ultima release della loro versione principale. Invia l’aggiornamento o verifica che nulla lo posticipi."
+            "value" : "Questi dispositivi usano un OS precedente all’ultima release della loro versione principale. Invia l’aggiornamento o verifica che nulla lo posticipi."
           }
         },
         "ja" : {
@@ -138655,7 +138655,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estes dispositivos executam um sistema operacional mais antigo que a versão mais recente da sua versão principal. Envie a atualização ou verifique se algo a está adiando."
+            "value" : "Estes dispositivos executam um SO mais antigo que a versão mais recente da sua versão principal. Envie a atualização ou verifique se algo a está adiando."
           }
         }
       }

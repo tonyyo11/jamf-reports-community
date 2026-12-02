@@ -60,7 +60,8 @@ final class MobileSummaryTests: XCTestCase {
             MobileSummary.Device(managed: true, os: .init(feed: "ios", version: $0))
         } + [MobileSummary.Device(managed: true)]
         let mobile = MobileSummary.build(devices, latestByFeed: iOSLatest, staleDays: 30, now: now)
-        XCTAssertEqual(mobile?.osCurrent, .init(met: 2, of: 3), "17.5 and the device with no OS are not judged")
+        XCTAssertEqual(mobile?.osCurrent, .init(met: 2, of: 3),
+                       "17.5 and the device with no OS are not judged")
         XCTAssertNil(MobileSummary.build(devices, latestByFeed: [:], staleDays: 30, now: now)?
             .osCurrent, "no feed cached")
     }

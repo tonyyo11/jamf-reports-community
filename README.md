@@ -62,7 +62,7 @@ The repository is `jamf-reports-community`. The app is featured in the
 - **Your data stays on your Mac**, in a workspace folder you choose, unless you choose a shared
   team folder.
 - **Other connections** besides Jamf, each optional:
-  - the [SOFA](https://sofa.macadmins.io) feed for the current macOS and iOS releases (can be
+  - the [SOFA](https://sofa.macadmins.io) feed for the current macOS, iOS, tvOS, watchOS and visionOS releases (can be
     turned off in `config.yaml`);
   - GitHub: one check a day for a new release of the app (can be turned off by configuration
     profile), and the jamf-cli update check and download when you use them;
