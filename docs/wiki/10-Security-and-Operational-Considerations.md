@@ -183,8 +183,9 @@ folder records it in its manifest (`products.pro.state: skipped`); a run with no
 part to keep writes no backup folder at all. The run reads as Partial
 when nobody has chosen yet or a `true` waits for this Mac's confirmation; an explicit `false`
 is your decision and the run is not Partial. A value that is not `true` or `false`, a
-`config.yaml` that does not decode, or a workspace this Mac pinned as shared (even if the file
-now says it is not) all keep Jamf Pro off the shared folder. Local storage needs no key.
+`config.yaml` that does not decode on shared storage (also when `shared_workspace.enabled: true`
+is the only sign of the share), or a workspace this Mac pinned as shared (even if the file now
+says it is not) all keep Jamf Pro off the shared folder. Local storage needs no key.
 
 **Jamf Protect backups hold credentials, so on shared storage your policy decides.** When a
 Jamf Pro workspace has Protect connected (a Jamf School workspace with Protect backs up

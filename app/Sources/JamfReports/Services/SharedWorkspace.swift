@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Coordination for a workspace that more than one Mac writes to.
 ///
@@ -316,6 +317,76 @@ enum SharedWorkspace {
         return decision
     }
 
+    /// How often a run that holds the claim renews it (at most half the TTL). Each renewal is a
+    /// write a sync provider uploads, so it is not done more often than this.
+    static let claimRenewal: TimeInterval = 5 * 60
+
+    /// Renews this Mac's claim on a timer while a run that holds it lasts, so a run longer than
+    /// the TTL is never taken over mid-run. `stop()` waits for a renewal in progress, so none
+    /// lands after the caller's `release`.
+    struct ClaimRenewal: Sendable {
+        private final class Stopped: Sendable { let value = Mutex(false) }
+        private let stopped = Stopped()
+        private let task: Task<Void, Never>
+
+        /// `renew` returns false to end the renewals.
+        init(every interval: TimeInterval, renew: @escaping @Sendable () -> Bool) {
+            let stopped = self.stopped
+            task = Task.detached {
+                while (try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000)))
+                    != nil {
+                    let goOn = stopped.value.withLock { stopped in !stopped && renew() }
+                    if !goOn { return }
+                }
+            }
+        }
+
+        static func start(
+            profile: String, operation: String, ttl: TimeInterval,
+            every interval: TimeInterval = claimRenewal
+        ) -> ClaimRenewal {
+            ClaimRenewal(every: min(interval, max(60, ttl) / 2)) {
+                // Only this Mac's own claim: another Mac's, even an expired one, is not taken
+                // over mid-run, and a claim that is gone is not recreated.
+                guard readClaim(profile: profile)?.host.id == currentHost.id else {
+                    AppLogger.collect.warning(
+                        "workspace claim is no longer this Mac's; renewal stopped")
+                    return false
+                }
+                acquire(profile: profile, operation: operation, ttl: ttl)
+                return true
+            }
+        }
+
+        func stop() {
+            stopped.value.withLock { $0 = true }
+            task.cancel()
+        }
+    }
+
+    /// One run's hold on this Mac's claim: renewed until `end()`, which stops the renewal and
+    /// then releases, so no renewal lands after the release. Nothing when `holds` is false
+    /// (the run proceeded beside a peer's live claim, or the workspace is not coordinated).
+    struct ClaimHold: Sendable {
+        private let profile: String
+        private let renewal: ClaimRenewal?
+
+        init(
+            profile: String, operation: String, holds: Bool, ttl: TimeInterval,
+            every interval: TimeInterval = claimRenewal
+        ) {
+            self.profile = profile
+            renewal = holds ? .start(
+                profile: profile, operation: operation, ttl: ttl, every: interval) : nil
+        }
+
+        func end() {
+            guard let renewal else { return }
+            renewal.stop()
+            release(profile: profile)
+        }
+    }
+
     /// Drop this machine's claim. Never removes another host's — a run that
     /// was blocked and returned early must not clear the lease it respected.
     static func release(profile: String) {
@@ -333,8 +404,7 @@ enum SharedWorkspace {
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            let data = try coder.encoder.encode(claim)
-            try data.write(to: url, options: .atomic)
+            try AtomicInstall.write(coder.encoder.encode(claim), to: url, mode: 0o600)
         } catch {
             AppLogger.collect.warning(
                 "workspace claim not written: \(error.englishDescription, privacy: .private)"
@@ -376,7 +446,7 @@ enum SharedWorkspace {
                 at: dir, withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            try coder.encoder.encode(activity).write(to: url, options: .atomic)
+            try AtomicInstall.write(coder.encoder.encode(activity), to: url, mode: 0o600)
         } catch {
             AppLogger.collect.warning(
                 "host activity not recorded: \(error.englishDescription, privacy: .private)"

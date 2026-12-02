@@ -210,10 +210,13 @@ struct ReportEngine: Sendable {
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
     }
 
+    /// This engine's workspace folder; nil for an engine with none (tests).
+    private var workspaceFolder: URL? { workspace.map { WorkspacePaths.workspaceURL(for: $0) } }
+
     /// Best effort, like the PNG writes: a folder that cannot be made is logged, not fatal.
     private func createPNGFolder(_ folder: URL) {
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(folder, inside: workspaceFolder)
         } catch {
             AppLogger.report.warning("""
                 generate: could not create \(folder.path, privacy: .private) for chart PNGs: \
@@ -352,7 +355,7 @@ struct ReportEngine: Sendable {
         }
 
         do {
-            try fm.createDirectory(at: archiveDir, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(archiveDir, inside: workspaceFolder)
         } catch {
             let msg = "[warn] Could not create archive dir \(archiveDir.lastPathComponent): "
                 + error.englishDescription
@@ -505,7 +508,9 @@ struct ReportEngine: Sendable {
     ) -> SummaryEmitOutcome {
         let fm = FileManager.default
         do {
-            try fm.createDirectory(at: summariesDir, withIntermediateDirectories: true)
+            try fm.createDirectory(
+                at: summariesDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
         } catch {
             let msg = "[warn] Could not create summaries dir: \(error.englishDescription)"
             AppLogger.collect.warning("\(msg, privacy: .private)")
@@ -682,8 +687,7 @@ struct ReportEngine: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         do {
-            let data = try encoder.encode(summary)
-            try data.write(to: url, options: .atomic)
+            try AtomicInstall.write(encoder.encode(summary), to: url, mode: 0o600)
             let msg = "\(summaryWrittenMarker)\(url.lastPathComponent) — trend chart and StaleDataBanner "
                 + "will reflect this run"
             AppLogger.collect.info("\(msg, privacy: .private)")
@@ -3785,9 +3789,9 @@ struct ReportEngine: Sendable {
     /// Deliberately reads config itself rather than taking the already-loaded
     /// value: it runs before the main config load and before the jamf-cli
     /// check, so the decision never depends on the binary being installed. A
-    /// config that fails to parse coordinates nothing — the real load reports
-    /// the parse error properly, and refusing to collect because a coordination
-    /// block is unreadable would be the wrong failure.
+    /// config that fails to decode still coordinates when its raw
+    /// `shared_workspace.enabled` is true, else by the storage, with default
+    /// limits; the real load reports the decode error properly.
     static func coordinationGate(
         profile: String,
         force: Bool,
@@ -3802,7 +3806,12 @@ struct ReportEngine: Sendable {
         let config = try? ConfigLoader.load(
             from: workspace.appendingPathComponent("config.yaml")
         )
-        let shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
+        var shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
+        // A file with a typo elsewhere still says it is shared, as the pin reads it; a raw false
+        // falls back to the storage, so a broken file never coordinates less than it says.
+        if config == nil, SharedConfigPin.current(workspace: workspace)?.sharedEnabled == "true" {
+            shared.enabled = true
+        }
         guard SharedWorkspace.isEffectivelyShared(workspace: workspace, config: shared) else {
             return .proceed(idle, notes: [])
         }
@@ -4913,6 +4922,7 @@ struct ReportEngine: Sendable {
         let workspace = WorkspacePaths.workspaceURL(
             for: try WorkspaceID(validating: profile), under: workspacesRoot)
         let fm = FileManager.default
+        let isNew = !fm.fileExists(atPath: workspace.path)
         let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
         let paths = [
             workspace,
@@ -4932,6 +4942,10 @@ struct ReportEngine: Sendable {
                 )
             }
         }
+
+        // Kept out of Spotlight from the start, as onboarding's workspaces are; a folder that
+        // was already there keeps whatever its owner chose.
+        if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         let configURL = workspace.appendingPathComponent("config.yaml")
         if !fm.fileExists(atPath: configURL.path) {

@@ -110,14 +110,14 @@ enum SnapshotRetentionService {
 
         let result = sweepWithResult(
             dataDir: dataDir, summariesDir: summariesDir,
-            archiveRoot: archiveRoot, policy: pol, now: now, onLine: onLine
+            archiveRoot: archiveRoot, workspace: workspace, policy: pol, now: now, onLine: onLine
         )
 
         // Stamp the marker only when the sweep completed with zero per-file failures.
         // A partially-failed sweep leaves the marker unwritten so the next collect
         // retries — mirrors the Python twin.
         if result.failed == 0 {
-            try? today.write(to: marker, atomically: true, encoding: .utf8)
+            try? AtomicInstall.write(Data(today.utf8), to: marker, mode: 0o600)
         } else {
             onLine(.init(
                 timestamp: now, level: .warn,
@@ -202,10 +202,13 @@ enum SnapshotRetentionService {
     /// Like `sweep`, but returns both the number of files acted on AND the number of
     /// per-file failures (archive-move or delete errors). Used by `sweepIfDue` to
     /// decide whether to stamp the once-per-day marker.
+    /// `workspace` decides the archive folders' mode (`WorkspacePaths.createFolder`): owner-only
+    /// inside it, the default outside it; nil is outside.
     static func sweepWithResult(
         dataDir: URL,
         summariesDir: URL?,
         archiveRoot: URL,
+        workspace: URL? = nil,
         policy: Policy,
         now: Date = Date(),
         onLine: @Sendable (CLIBridge.LogLine) -> Void = CLIBridge.noOpOnLine
@@ -233,7 +236,7 @@ enum SnapshotRetentionService {
             else { continue }
             let dirResult = sweepDirectory(
                 subdir, archiveSubpath: "jamf-cli-data/\(name)",
-                archiveRoot: archiveRoot, policy: policy, now: now, fm: fm,
+                archiveRoot: archiveRoot, workspace: workspace, policy: policy, now: now, fm: fm,
                 isCandidate: isSnapshotFile, onLine: onLine
             )
             totalActed += dirResult.acted
@@ -245,7 +248,7 @@ enum SnapshotRetentionService {
             // Both include_summaries and enabled must be explicitly opted into (both default false).
             let summaryResult = sweepDirectory(
                 summariesDir, archiveSubpath: "summaries",
-                archiveRoot: archiveRoot, policy: policy, now: now, fm: fm,
+                archiveRoot: archiveRoot, workspace: workspace, policy: policy, now: now, fm: fm,
                 isCandidate: { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) },
                 onLine: onLine
             )
@@ -268,6 +271,7 @@ enum SnapshotRetentionService {
         _ dir: URL,
         archiveSubpath: String,
         archiveRoot: URL,
+        workspace: URL?,
         policy: Policy,
         now: Date,
         fm: FileManager,
@@ -333,7 +337,7 @@ enum SnapshotRetentionService {
         var acted = 0
         var failed = 0
         for entry in due {
-            if act(on: entry.url, archiveDir: archiveDir,
+            if act(on: entry.url, archiveDir: archiveDir, workspace: workspace,
                    policy: policy, fm: fm, onLine: onLine) {
                 acted += 1
             } else {
@@ -353,6 +357,7 @@ enum SnapshotRetentionService {
     private static func act(
         on url: URL,
         archiveDir: URL?,
+        workspace: URL?,
         policy: Policy,
         fm: FileManager,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
@@ -391,7 +396,7 @@ enum SnapshotRetentionService {
             let stem = url.deletingPathExtension().lastPathComponent
             let ext = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
             do {
-                try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
+                try WorkspacePaths.createFolder(destDir, inside: workspace)
                 // An archived entry is never replaced or followed: the move is exclusive and
                 // the newcomer takes the next numbered name. A peer can fill the archive, so
                 // the search is bounded; none free leaves the source where it is.

@@ -136,7 +136,9 @@ struct SiteScopeRecord: Codable, Equatable, Sendable {
     }
 
     func save(stateDir: URL) throws {
-        try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: stateDir, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
         try AtomicInstall.write(
             try ISO8601Coding.encoder.encode(self),
             to: stateDir.appendingPathComponent(Self.fileName), mode: 0o600)

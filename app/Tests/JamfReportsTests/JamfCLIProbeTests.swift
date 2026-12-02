@@ -24,6 +24,26 @@ final class JamfCLIProbeTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    /// The probe gates jamf-cli itself: a link named `jamf-cli` to an unsigned file is not
+    /// launched, whichever caller forgot the gate.
+    func testTheProbeRefusesAnUnverifiedJamfCLIItself() async throws {
+        JamfCLIIdentity.clearVerificationCacheForTesting()
+        defer { JamfCLIIdentity.clearVerificationCacheForTesting() }
+        let marker = dir.appendingPathComponent("ran")
+        let stub = try makeStub("touch '\(marker.path)'")
+        let bin = dir.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let link = bin.appendingPathComponent("jamf-cli")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: stub)
+
+        guard case .launchFailed = JamfCLIProbe.runOutcome(executable: link, arguments: [])
+        else { return XCTFail("an unverified jamf-cli was launched") }
+        guard case .launchFailed = await JamfCLIProbe.runOutcomeAsync(
+            executable: link, arguments: [])
+        else { return XCTFail("an unverified jamf-cli was launched") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
+
     // MARK: - Helpers
 
     private func makeStub(_ body: String) throws -> URL {

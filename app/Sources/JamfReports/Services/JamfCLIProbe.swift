@@ -30,7 +30,8 @@ enum JamfCLIProbe {
     static let defaultTimeout: TimeInterval = ConnectionCheck.timeout
 
     /// The child's exit code and output, or nil when it cannot be launched or had to be stopped
-    /// at `timeout`. The caller must already have passed the codesign gate. Blocks the calling
+    /// at `timeout`. jamf-cli is verified at the launch (`JamfCLIIdentity.verifiedLaunchURL`) and
+    /// the resolved file it verified is what runs. Blocks the calling
     /// thread on a semaphore: for synchronous callers only, off the main actor and off the
     /// cooperative pool. A caller that is `async` uses `runAsync`.
     static func run(
@@ -112,10 +113,11 @@ enum JamfCLIProbe {
         private let stdoutDrainer: ProcessPipeDrainer
         private let stderrDrainer: ProcessPipeDrainer
         private let box = TimedProcessBox()
+        private let executable: URL
         private let executableName: String
 
         init(executable: URL, arguments: [String]) {
-            process.executableURL = executable
+            self.executable = executable
             process.arguments = arguments
             // SF-10/B-13: minimal env for jamf-cli invocations.
             process.environment = CLIBridge.environmentForJamfCLI()
@@ -141,6 +143,14 @@ enum JamfCLIProbe {
                 box.disarmTimeout()
                 onExit()
             }
+            // The gate runs here, at the launch, so no caller can skip it.
+            guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(for: executable) else {
+                stdoutDrainer.cancel()
+                stderrDrainer.cancel()
+                AppLogger.cli.error("JamfCLIProbe: jamf-cli failed signature verification")
+                return .launchFailed
+            }
+            process.executableURL = launchURL
             do {
                 try process.run()
             } catch {
