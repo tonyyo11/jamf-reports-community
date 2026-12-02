@@ -62,14 +62,17 @@ extension FileManager {
     /// The date of the newest snapshot among `urls`, as every freshness check dates it: regular
     /// files only (`lstat`, so a planted link counts for nothing), the pickers' exclusions
     /// (manifest, conflict copy, `.partial`), the stamp in the name before the mtime, and a file
-    /// dated more than `SharedWorkspace.clockSkewTolerance` ahead of `now` left out, since a peer
+    /// dated further ahead of `now` than its kind allows (`CloudStorage.futureStampLimit` for a stamp, `SharedWorkspace.clockSkewTolerance` for an mtime) left out, since a peer
     /// can name or touch one for the year 2999 and make a folder look fresh for good.
     static func newestSnapshotDate(among urls: [URL], now: Date = Date()) -> Date? {
         let candidates = urls.filter { url in
-            guard isRegularFile(url), let date = snapshotDate(of: url) else { return false }
-            return date.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance
+            guard isRegularFile(url), let date = snapshotDate(of: url, now: now) else { return false }
+            // A stamp is local time in any zone; an mtime is absolute, so it gets no zone slack.
+            let limit = CloudStorage.snapshotTimestamp(of: url) == nil
+                ? SharedWorkspace.clockSkewTolerance : CloudStorage.futureStampLimit
+            return date.timeIntervalSince(now) <= limit
         }
-        return newestSnapshot(among: candidates).flatMap(snapshotDate(of:))
+        return newestSnapshot(among: candidates, now: now).flatMap { snapshotDate(of: $0, now: now) }
     }
 
     /// Shared body: enumerate, confine to `dir`, filter, order. The candidate comes back as
@@ -111,8 +114,8 @@ extension FileManager {
     /// the same ordering. Readers that assemble candidates themselves (several
     /// scan a kind subdirectory *and* a flat `<kind>_*.json` pattern) call this
     /// so they cannot drift from the directory helpers above.
-    static func newestSnapshot(among urls: [URL]) -> URL? {
-        urls.filter(isSelectableSnapshot).max { isOlderSnapshot($0, than: $1) }
+    static func newestSnapshot(among urls: [URL], now: Date = Date()) -> URL? {
+        urls.filter(isSelectableSnapshot).max { isOlderSnapshot($0, than: $1, now: now) }
     }
 
     /// Filename-level exclusions every snapshot picker applies before ordering.
@@ -138,32 +141,40 @@ extension FileManager {
     /// — which preserves the prior behaviour for non-snapshot directories and
     /// for the inventory CSV, whose export names carry no canonical stamp.
     /// (Bool isn't Comparable, so this can't be a tuple compare.)
-    static func isOlderSnapshot(_ lhs: URL, than rhs: URL) -> Bool {
-        let l = CloudStorage.snapshotTimestamp(of: lhs)
-        let r = CloudStorage.snapshotTimestamp(of: rhs)
+    static func isOlderSnapshot(_ lhs: URL, than rhs: URL, now: Date = Date()) -> Bool {
+        let l = CloudStorage.trustedSnapshotTimestamp(of: lhs, now: now)
+        let r = CloudStorage.trustedSnapshotTimestamp(of: rhs, now: now)
         switch (l, r) {
         case let (.some(a), .some(b)):
-            return a == b ? snapshotMTime(lhs) < snapshotMTime(rhs) : a < b
+            return a == b ? snapshotMTime(lhs, now) < snapshotMTime(rhs, now) : a < b
         case (.some, .none):
             return false
         case (.none, .some):
             return true
         case (.none, .none):
-            return snapshotMTime(lhs) < snapshotMTime(rhs)
+            return snapshotMTime(lhs, now) < snapshotMTime(rhs, now)
         }
     }
 
     /// The date a snapshot file represents: its filename stamp when it has one,
     /// mtime only when it does not. Freshness captions read this so they cannot
     /// report a sync re-stamp as the collection time of the file being rendered.
-    static func snapshotDate(of url: URL) -> Date? {
-        CloudStorage.snapshotTimestamp(of: url)
-            ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
+    static func snapshotDate(of url: URL) -> Date? { snapshotDate(of: url, now: Date()) }
+
+    static func snapshotDate(of url: URL, now: Date) -> Date? {
+        // A stamp the zone spread cannot explain is a lie, not "no stamp": no date, never mtime.
+        if CloudStorage.snapshotTimestamp(of: url) != nil {
+            return CloudStorage.trustedSnapshotTimestamp(of: url, now: now)
+        }
+        // An mtime is absolute, so only the clock-skew allowance: one far ahead is no date.
+        guard let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate,
+              mtime.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance else { return nil }
+        return mtime
     }
 
-    private static func snapshotMTime(_ url: URL) -> Date {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate ?? .distantPast
+    /// The mtime ordering unstamped files; one past the clock-skew allowance ranks oldest.
+    private static func snapshotMTime(_ url: URL, _ now: Date) -> Date {
+        snapshotDate(of: url, now: now) ?? .distantPast
     }
 }

@@ -71,6 +71,15 @@ versions in this repository map to git tags.
 - A link or other non-regular file in place of the newest Protect signature, Protect installer, certificate authority or enrollment-token snapshot now reads "could not be read" instead of "not collected".
 - A config.yaml whose `jamf_cli.collect_skip` holds an item that is not text (a bare number, a nested list or a mapping) no longer stops the app reading the whole file; the item is skipped, as the shared-workspace pin does, and Config Doctor names it. A `collect_skip` that is not a list at all (`collect_skip: sofa`) turns nothing off and Config Doctor says so. The Data Sources switch also reads the list the way the pin does, so such an item no longer makes it refuse with "changed on another Mac".
 - Turning an admin hygiene source on or off in Data Sources no longer fails with "changed on another Mac" when `jamf_cli.collect_opt_in` also holds a name that is not a source, and a list with one item that is not text keeps its valid sources instead of turning them all off.
+- A file named for a date far in the future, or a summary dated years ahead, can no longer pose as the newest snapshot or summary; a Mac in another time zone is still read as collected.
+- Device detail values have control and direction-override characters removed before they are shown.
+- The cross-platform overview keeps the platforms with the most devices when it has to leave some out.
+- The Overview's "Since last collect" no longer shows the benchmark-rule count from an older day's summary as if it were current.
+- A Mac detail value that is a name or department with an underscore (such as FIELD_OPS) is shown as typed instead of being rewritten as a status.
+- The cross-platform overview shows at most five platform cards (with an "N of M shown" line) and cleans platform names read from a summary.
+- Fleet Drift no longer counts a Mac whose OS version is the literal "Unknown" as a macOS change.
+- A snapshot whose file name is stamped more than a day ahead (from a Mac with a wrong clock) is no longer treated as the newest one.
+- Patch version history says "median 1 day" instead of "median 1 days".
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - With `jamf_cli.require_manifest` on, the Health Audit read the snapshot manifest as its newest audit and showed no findings. It now skips the manifest and sync-conflict copies, orders audits and group analyses by when they were collected rather than when a sync service last touched the file, and shows that date.
 - The Health Audit the app runs on its own at launch gives up after an hour when jamf-cli never answers, as a collect does, instead of waiting until the app quits.

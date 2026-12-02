@@ -225,14 +225,14 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// `charts.historical_csv_dir/summaries` (or the workspace fallback if config is
     /// unavailable), with each day's patch figure on the device-weighted definition
     /// (`resolvingPatch`). `nonisolated static` so it runs off the main actor.
-    nonisolated static func readSummaries(profile: String) -> [DailySummary] {
+    nonisolated static func readSummaries(profile: String, now: Date = Date()) -> [DailySummary] {
         // Validate at the boundary — string-interpolating an unvalidated profile
         // into a path component is a traversal vector.
         guard let summariesDir = (try? WorkspacePaths.summariesDir(for: profile))
             ?? fallbackSummariesDir(for: profile) else {
             return []
         }
-        return resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir), profile: profile)
+        return resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir, now: now), profile: profile)
     }
 
     nonisolated static func fallbackSummariesDir(for profile: String) -> URL? {
@@ -711,7 +711,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
 
     // MARK: - Dated snapshots
 
-    /// The `kind` snapshots in `dataDir`, oldest first by filename stamp, after the
+    /// The `kind` snapshots in `dataDir`, oldest first by trusted filename stamp, after the
     /// exclusions every snapshot picker applies.
     nonisolated static func datedSnapshots(
         of kind: String, in dataDir: URL
@@ -721,7 +721,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return files
             .filter { $0.pathExtension.lowercased() == "json" }
             .filter(FileManager.isSelectableSnapshot)
-            .map { (url: $0, date: MSCPChartDataBuilder.dateFromSnapshotFilename($0)) }
+            // Only a trusted stamp dates a snapshot: a stamp from further ahead than another
+            // zone explains, or no stamp (a planted mtime), is not a dated snapshot.
+            .compactMap { url in
+                CloudStorage.trustedSnapshotTimestamp(of: url).map { (url: url, date: $0) }
+            }
             .sorted { $0.date < $1.date }
     }
 

@@ -102,6 +102,19 @@ final class SnapshotFleetDriftTests: XCTestCase {
                        ["Mac-3-A3"])
     }
 
+    /// `OSVersionName.isMeasured` is the seam every OS counter uses: a version it calls
+    /// unmeasured is no change. (No captured `computers` row carries "Unknown"; this tests the
+    /// contract, not a seen trigger.)
+    func testAVersionTheSeamCallsUnmeasuredIsNotAnOSChange() throws {
+        let (old, new) = (at(-1), at(0))
+        let dash = try dashboard(files: [
+            (old, [mac(1, os: "Unknown", taken: old)]),
+            (new, [mac(1, os: "26.0", taken: new)]),
+        ])
+        try dash.writeFleetDrift()
+        XCTAssertEqual(try section("OS Changed", in: dash), ["No changes"])
+    }
+
     func testOSVersionSpellingsOfOneReleaseAreNotAChange() throws {
         let (old, new) = (at(-1), at(0))
         let dash = try dashboard(files: [
