@@ -73,6 +73,17 @@ final class CollectSkipSwitchTests: XCTestCase {
         XCTAssertEqual(try typed(), ["Zeta_Typo", "sofa"], "already off: no second copy")
     }
 
+    /// The pin keeps only real strings, so a `1` or `true` item must not make the writer read a
+    /// different list than the pin and refuse forever.
+    func testAnItemThatIsNotTextDoesNotMakeTheWriterRefuseOnAPinnedWorkspace() throws {
+        try write("[sofa, 1, true]")
+        XCTAssertFalse(try effective().drifted)
+        XCTAssertNoThrow(
+            try CollectSkipConfigWriter.setCollecting("update-status", false, profile: profile))
+        let text = try String(contentsOf: configURL, encoding: .utf8)
+        XCTAssertTrue(text.contains("update-status"), text)
+    }
+
     func testTheWriterRemovesTheKeyWhenTheListEmpties() throws {
         try write("[sofa]", shared: false)
         try CollectSkipConfigWriter.setCollecting("sofa", true, profile: profile)

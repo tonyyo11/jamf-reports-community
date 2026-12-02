@@ -133,7 +133,11 @@ enum CollectSkipConfigWriter {
         var written: String?
         let result = try ConfigService.saveBlock(key: "jamf_cli", profile: profile) { root in
             let block = root.value(for: "jamf_cli")?.mapping ?? .init(entries: [])
-            let typed = block.value(for: key.rawValue)?.sequence?.compactMap(\.stringValue) ?? []
+            // Real string scalars only, as the pin reads the list (a `1` or `true` is no name).
+            let typed = block.value(for: key.rawValue)?.sequence?.compactMap { item -> String? in
+                if case .scalar(.string(let name)) = item { return name }
+                return nil
+            } ?? []
             // Equal to the pin after normalizing, so building on it builds on the pinned list.
             if let pinnedText, pinText(typed, key) != pinnedText {
                 peerChanged = true
