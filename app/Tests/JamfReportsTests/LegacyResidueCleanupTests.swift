@@ -200,6 +200,41 @@ final class LegacyResidueCleanupTests: XCTestCase {
         XCTAssertTrue(exists(oldFolder))
     }
 
+    /// A rewrite's staging file a crash left behind more than a day ago is removed, so the
+    /// emptied folder can go; a fresh one may be a running sweep's and stays.
+    func testStaleStagingIsRemovedAndFreshStagingStays() throws {
+        try plist("a")
+        let stale = oldFolder.appendingPathComponent(".a.plist.tmp-\(UUID().uuidString)")
+        try Data("x".utf8).write(to: stale)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: stale.path)
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertFalse(exists(oldFolder), "the stale staging file went and so did the folder")
+
+        try FileManager.default.createDirectory(at: oldFolder, withIntermediateDirectories: true)
+        let fresh = oldFolder.appendingPathComponent(".b.plist.tmp-\(UUID().uuidString)")
+        try Data("x".utf8).write(to: fresh)
+        let other = oldFolder.appendingPathComponent(".notes.tmp-old")
+        try Data("x".utf8).write(to: other)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: other.path)
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(fresh))
+        XCTAssertTrue(exists(other), "only the staging name, with a UUID, is removed")
+    }
+
+    /// On a shared folder a staging file may be a peer's: it stays.
+    func testStagingOnASharedFolderStays() throws {
+        let stale = oldFolder.appendingPathComponent(".a.plist.tmp-\(UUID().uuidString)")
+        try Data("x".utf8).write(to: stale)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: stale.path)
+        LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))
+        XCTAssertTrue(exists(stale))
+    }
+
     /// An empty folder on a shared root is a peer's to remove.
     func testAnEmptyFolderOnASharedRootStays() throws {
         LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))

@@ -128,7 +128,13 @@ enum LegacyResidueCleanup {
             .hexString.prefix(16)
         if shared, !deps.claimDay(key) { return }
         guard let names = names(in: fd) else { tally.left += 1; return }
-        for name in names where name.hasSuffix(".plist") {
+        for name in names {
+            // A rewrite a crash left half done would keep the folder from ever emptying.
+            if !shared, isStaleStaging(name, in: folder) {
+                unlinkat(folder.fd, name, 0)
+                continue
+            }
+            guard name.hasSuffix(".plist") else { continue }
             deps.interleave(.beforeRead, folder.file(name))
             guard let (bytes, mtime) = redactInPlace(name, in: folder, tally: &tally), !shared
             else { continue }
@@ -136,6 +142,18 @@ enum LegacyResidueCleanup {
         }
         // rmdir removes only an empty folder.
         if !shared, folder.isStill, rmdir(url.path) == 0 { tally.foldersRemoved += 1 }
+    }
+
+    /// `name` is a regular file staged as `AtomicInstall.stagedURL` names it (`.<name>.tmp-<uuid>`)
+    /// and older than `AtomicInstall.staleStagingAge`.
+    private static func isStaleStaging(_ name: String, in folder: HeldFolder) -> Bool {
+        guard name.hasPrefix("."), let marker = name.range(of: ".tmp-", options: .backwards),
+              UUID(uuidString: String(name[marker.upperBound...])) != nil else { return false }
+        var info = stat()
+        guard fstatat(folder.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0,
+              info.st_mode & S_IFMT == S_IFREG else { return false }
+        let age = Date().timeIntervalSince1970 - TimeInterval(info.st_mtimespec.tv_sec)
+        return age > AtomicInstall.staleStagingAge
     }
 
     /// The names in the folder `fd` holds, at most `maxEntries` read: a peer can fill a shared
