@@ -795,6 +795,21 @@ final class ArchiveAndRemoveRuleTests: XCTestCase {
         XCTAssertEqual(calls.withLock { $0 }, [], "nothing is booted out")
     }
 
+    func testALaunchAgentsFolderThatIsALinkIsNotEntered() throws {
+        let real = base.appendingPathComponent("RealAgents", isDirectory: true)
+        try FileManager.default.moveItem(at: agents, to: real)
+        try FileManager.default.createSymbolicLink(at: agents, withDestinationURL: real)
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": ["/bin/true"]],
+            format: .xml, options: 0).write(to: real.appendingPathComponent("\(label).plist"))
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: real.appendingPathComponent("\(label).plist").path))
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
     func testAnArchiveFolderThatIsALinkKeepsThePlist() throws {
         let url = try plist()
         let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true)

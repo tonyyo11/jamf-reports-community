@@ -179,6 +179,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         let outcome = await runSchedule(backupSchedule(ws), verbose: false)
         XCTAssertEqual(outcome.exitCode, 0)
         XCTAssertTrue(outcome.endsRetries)
+        XCTAssertFalse(outcome.ranToEnd, "a skip never retires a legacy plist")
         let folder = root.appendingPathComponent(ws)
         XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .contains("backups"))
@@ -193,6 +194,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         let outcome = await runSchedule(backupSchedule(ws), verbose: false)
         XCTAssertEqual(outcome.exitCode, 0)
         XCTAssertTrue(outcome.endsRetries)
+        XCTAssertFalse(outcome.ranToEnd, "a skip never retires a legacy plist")
         try assertPlainExitZeroRecord(in: root.appendingPathComponent(ws))
     }
 
