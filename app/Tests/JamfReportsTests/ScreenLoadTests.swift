@@ -156,6 +156,19 @@ final class ScreenLoadTests: XCTestCase {
         }
     }
 
+    func testSidebarSyncLabelReadsTheNewestFileOffMain() async throws {
+        try workspaceWithComputer(serial: "C02TEST")
+        await assertScreenLoad("Sidebar sync", loaded: { $0 != nil }) {
+            WorkspaceStore.newestSyncDate(profile: "match")
+        }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(WorkspaceStore.syncLabel(newest: nil, now: now), L("Never synced"))
+        XCTAssertEqual(WorkspaceStore.syncLabel(newest: now, now: now), L("Synced just now"))
+        XCTAssertEqual(
+            WorkspaceStore.syncLabel(newest: now.addingTimeInterval(-300), now: now),
+            L("Synced \(5)m ago"))
+    }
+
     func testMobileDevicesLoadOffMain() async throws {
         let dir = try dataDir(["mobile-devices-list": ["mobile-devices-list.json"]])
         await assertScreenLoad("Mobile Devices", loaded: { $0.totalDevices > 0 }) {

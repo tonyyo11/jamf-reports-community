@@ -54,6 +54,7 @@ versions in this repository map to git tags.
 ### Fixed
 
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.
+- The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - With `jamf_cli.require_manifest` on, the Health Audit read the snapshot manifest as its newest audit and showed no findings. It now skips the manifest and sync-conflict copies, orders audits and group analyses by when they were collected rather than when a sync service last touched the file, and shows that date.
 - The Health Audit the app runs on its own at launch gives up after an hour when jamf-cli never answers, as a collect does, instead of waiting until the app quits.
