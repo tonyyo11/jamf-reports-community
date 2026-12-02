@@ -113,8 +113,9 @@ enum SnapshotRewriteWalk {
         guard fstat(dfd, &held) == 0, held.st_dev == folder.device, held.st_ino == folder.inode
         else { return .folderFailed }
         let name = file.lastPathComponent
+        // What the swap must take out; a file only there after this reads as changed then.
         var before = stat()
-        let found = fstatat(dfd, name, &before, AT_SYMLINK_NOFOLLOW) == 0
+        _ = fstatat(dfd, name, &before, AT_SYMLINK_NOFOLLOW)
         let data: Data
         do {
             data = deps.downloadsPlaceholders
@@ -123,7 +124,6 @@ enum SnapshotRewriteWalk {
         } catch {
             return readFailure(error)
         }
-        guard found else { return .fileChanged }
         guard prefilter(data) else { return .unchanged }
         guard let reduced = reduce(data) else { return .skippedPermanent("not JSON") }
         if reduced == data { return .unchanged }
