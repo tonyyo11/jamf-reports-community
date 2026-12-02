@@ -117,6 +117,12 @@ enum CollectSkipConfigWriter {
         }
     }
 
+    /// The pin's own normalizer for each key, so the comparison reads the list as the pin does.
+    private static func pinText(_ list: [String], _ key: ListKey) -> String {
+        key == .collectOptIn
+            ? SharedConfigPin.collectOptInText(list) : SharedConfigPin.collectSkipText(list)
+    }
+
     /// Adds or removes `name` in the file's list. A non-nil `pinnedText` must still equal the
     /// file's list, else a peer wrote in between and nothing is written. Returns the pinned
     /// form of the list it wrote, nil when nothing changed.
@@ -129,7 +135,7 @@ enum CollectSkipConfigWriter {
             let block = root.value(for: "jamf_cli")?.mapping ?? .init(entries: [])
             let typed = block.value(for: key.rawValue)?.sequence?.compactMap(\.stringValue) ?? []
             // Equal to the pin after normalizing, so building on it builds on the pinned list.
-            if let pinnedText, SharedConfigPin.collectSkipText(typed) != pinnedText {
+            if let pinnedText, pinText(typed, key) != pinnedText {
                 peerChanged = true
                 return
             }
@@ -137,7 +143,7 @@ enum CollectSkipConfigWriter {
             if add { list.append(name) }
             list.sort()
             guard list != typed.sorted() else { return }
-            written = SharedConfigPin.collectSkipText(list)
+            written = pinText(list, key)
             apply(key, list: list, to: &root)
         }
         if peerChanged { throw WriteError.changedOnAnotherMac }
