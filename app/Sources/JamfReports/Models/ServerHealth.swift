@@ -233,10 +233,9 @@ struct ServerHealth: Sendable, Equatable {
         let failed = store.failures(report: kind) != nil
         let cause = failed ? store.cause(for: kind) : nil
         let kindDir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        if FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") != nil {
-            return (.unreadable, nil)
-        }
-        let newest = FileManager.newestJSONFile(in: kindDir)
+        // A planted file reads as no snapshot, after a recorded refusal and "not configured".
+        let planted = newestIsPlanted(dataDir: dataDir, kind: kind)
+        let newest = planted ? nil : FileManager.newestJSONFile(in: kindDir)
         let asOf = newest.flatMap { CloudStorage.snapshotTimestamp(of: $0) }
         if cause?.kind == .notConfiguredOnServer { return (.notConfigured, asOf) }
         if let url = newest {
@@ -249,7 +248,7 @@ struct ServerHealth: Sendable, Equatable {
             else { return (.unreadable, asOf) }
             return (state, asOf)
         }
-        guard failed else { return (.notCollected, nil) }
+        guard failed else { return (planted ? .unreadable : .notCollected, nil) }
         if store.isAdvisory(kind: kind) { return (.notPermitted(privilegeNames(cause?.names ?? [])), nil) }
         return (.failed(cause?.label ?? L("unknown cause")), nil)
     }
@@ -267,12 +266,20 @@ extension ServerHealth {
         return now.timeIntervalSince(asOf) > Double(hours) * 3_600 ? asOf : nil
     }
 
-    static let maxStoredPrivileges = 50
-
-    /// Privilege names come from a cause file another Mac can write: filtered, and bounded at
-    /// `maxStoredPrivileges` so a screen can say how many it left out.
+    /// Privilege names come from a cause file another Mac can write (read through `BoundedFile`,
+    /// so the list is bounded by the file): filtered, all kept so a screen can say how many it
+    /// left out.
     static func privilegeNames(_ names: [String]) -> [String] {
-        names.prefix(maxStoredPrivileges).map(ConfigSchema.displayText)
+        names.map(ConfigSchema.displayText)
+    }
+
+    /// A kind folder that is a link or leaves `dataDir`, or a link or non-regular file at the
+    /// newest stamp: the picker would drop it and the kind would read as never collected.
+    static func newestIsPlanted(dataDir: URL, kind: String) -> Bool {
+        guard let dir = try? WorkspacePaths.confinedFolder([kind], under: dataDir) else {
+            return true
+        }
+        return FileManager.plantedNewestSnapshot(in: dir, fileExtension: "json") != nil
     }
 
     /// The names a line shows (at most `maxShownTypes`) with "N of M shown" when some are left out.

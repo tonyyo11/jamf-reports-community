@@ -345,6 +345,24 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertEqual(Set(snapshot.unreadableKinds), ["protect-computers", "protect-plans"])
     }
 
+    func testALinkedKindFolderIsUnreadableForTheLoaderAndTheDashboard() throws {
+        let dir = try dataDir()
+        let real = dir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        for kind in [ReportEngine.protectSignatureVersionsKind, "protect-computers"] {
+            try FileManager.default.createSymbolicLink(
+                at: dir.appendingPathComponent(kind), withDestinationURL: real)
+        }
+        var unreadable: [String] = []
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadPublished(dataDir: dir, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectSignatureVersionsKind)))
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertTrue(snapshot.unreadableKinds.contains("protect-computers"))
+        XCTAssertNil(snapshot.sourceDates[ReportEngine.protectSignatureVersionsKind],
+                     "no caption dates a file that was not read")
+    }
+
     func testTheDemoShowsEveryFinding() throws {
         let health = try XCTUnwrap(DemoData.protectSnapshot.agentHealth)
         XCTAssertEqual(health.macs.count, DemoData.protectSnapshot.computers.count)

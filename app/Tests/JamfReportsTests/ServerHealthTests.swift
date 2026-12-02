@@ -219,6 +219,35 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertTrue(none?.detail.contains("cannot read") == true)
     }
 
+    func testALinkedKindFolderIsUnreadableNotNotCollected() throws {
+        let real = dir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.removeItem(at: dir.appendingPathComponent(kind))
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent(kind), withDestinationURL: real)
+        guard case .unreadable? = fact() else {
+            return XCTFail("a linked kind folder: \(String(describing: fact()))")
+        }
+    }
+
+    func testAPlantedLinkDoesNotHideARecordedRefusal() throws {
+        let outside = dir.appendingPathComponent("outside.json")
+        try Data(#"{"notAfter":1900000000}"#.utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("\(kind)/\(kind)_20260921T120000.json"),
+            withDestinationURL: outside)
+        fail(.missingPermission, names: ["Read X"], exit: 5)
+        XCTAssertEqual(fact(), .notPermitted(["Read X"]))
+        fail(.notConfiguredOnServer, exit: 4)
+        XCTAssertEqual(fact(), .notConfigured)
+    }
+
+    func testAPrivilegeListPastTheStoredBoundSaysItsTrueTotal() {
+        let names = (1...60).map { "Read \($0)" }
+        XCTAssertTrue(ServerHealth.privilegeText(names).hasSuffix("(5 of 60 shown)"),
+                      ServerHealth.privilegeText(names))
+    }
+
     func testAJamfSchoolWorkspaceGetsNoDoctorRowAndNoTab() throws {
         // State a Jamf Pro workspace turns into a row: only the product guard keeps School clear.
         let root = dir.appendingPathComponent("root", isDirectory: true)

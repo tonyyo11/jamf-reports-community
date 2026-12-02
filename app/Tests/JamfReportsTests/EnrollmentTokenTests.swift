@@ -57,6 +57,18 @@ final class EnrollmentTokenTests: XCTestCase {
         XCTAssertEqual(EnrollmentTokenSnapshot.load(dataDir: dir, warningDays: 90), .unreadable)
     }
 
+    func testALinkedKindFolderIsUnreadable() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("enroll-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let real = dir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("device-enrollment-instances"),
+            withDestinationURL: real)
+        XCTAssertEqual(EnrollmentTokenSnapshot.load(dataDir: dir, warningDays: 90), .unreadable)
+    }
+
     func testLoaderTellsNoSnapshotFromUnreadableFromRows() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("enroll-\(UUID().uuidString)", isDirectory: true)
