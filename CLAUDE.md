@@ -1231,7 +1231,8 @@ attention gets one sentence per finding above zero (`protectAgentSentences`, anc
 `ReportEngine.protectAgentFigures` (in `protectSummaryFigures`) fills
 `ProtectSummaryFigures.agent` from the snapshot's `agentHealth` only when `protect-computers`
 landed this run: disconnected always, signatures and agent only when their own kind also landed
-and is readable. A `Measured` share with `of == 0` is nil, never `{0, 0}`. `withEnvironment` sets
+and is readable; a landed empty computers list measures all three as absent (nil), so the earlier
+day's shares do not stand beside a count of 0. A `Measured` share with `of == 0` is nil, never `{0, 0}`. `withEnvironment` sets
 each finding this run measured (nil included) and keeps the earlier value of one it did not;
 `filling`, `freshSummaryIsBetter` and `numbersAreInRange` (`met <= of`) cover them. Alert keys
 `protect_signatures_behind_count`, `protect_agent_behind_count`, `protect_disconnected_count` read
@@ -1242,7 +1243,8 @@ figures (`DemoData.protectFigures`). **Plan configuration (E2).**
 `ProtectConfiguration.counts(plans:)` (`Models/ProtectConfiguration.swift`) counts the plans with no
 USB control set and no prevent list as neutral `{met, of}` (blank or absent is unset; jamf-cli
 leaves `usbControlSet` out when unset and always sends `preventListSets` from 1.37, so when no
-row carries `preventListSets` that count is nil, "not reported", never N of N; `ProtectPlanRow`
+row carries `preventListSets` that count is nil, "not reported", never N of N; the same holds for
+`usbControlSet` when no plan carries the key (nil, shown "Could not be read"); `ProtectPlanRow`
 decodes both). The Protect screen's Plans card ends with them and the Protect Plans tab appends
 them as rows after a blank row; no summary, alert or Trends figure.
 

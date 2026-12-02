@@ -60,6 +60,19 @@ final class ProtectConfigurationTests: XCTestCase {
         XCTAssertEqual(counts.noUSBControl, .init(met: 0, of: 1))
     }
 
+    /// jamf-cli omits a key it does not have, so with the key gone from every plan nothing says
+    /// "no USB control" rather than "not reported". The captured 1.38 row carries the key; this
+    /// is that row with it removed (no capture of a jamf-cli that drops it exists).
+    func testNoPlanCarryingUSBControlSetIsUnknownNotEveryPlanUnset() throws {
+        let captured = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf:
+            TestFixtures.dir("protect-wave-e/protect-plans-1.38.json"))) as? [[String: Any]])
+        let stripped = captured.map { $0.filter { $0.key != "usbControlSet" } }
+        let rows = try JSONDecoder().decode(
+            [ProtectPlanRow].self, from: JSONSerialization.data(withJSONObject: stripped))
+        let counts = try XCTUnwrap(ProtectConfiguration.counts(plans: rows))
+        XCTAssertNil(counts.noUSBControl)
+    }
+
     func testAJamfCLIBefore137DoesNotReportPreventLists() throws {
         let rows = try decode(#"[{"name":"A"},{"name":"B","usbControlSet":"Block"}]"#)
         let counts = try XCTUnwrap(ProtectConfiguration.counts(plans: rows))

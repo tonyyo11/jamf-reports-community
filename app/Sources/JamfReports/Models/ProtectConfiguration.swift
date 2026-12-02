@@ -3,7 +3,7 @@ import Foundation
 /// How many Protect plans have no USB control set and no prevent list. Neutral counts: whether a
 /// plan needs either is the organization's call.
 struct ProtectConfiguration: Sendable, Equatable {
-    /// Nil when no plan's value could be read.
+    /// Nil when no plan's value could be read, or no plan carries the key.
     let noUSBControl: MobileSummary.Share?
     /// Nil when jamf-cli did not report prevent lists (before 1.37 no plan row carries the key).
     let noPreventList: MobileSummary.Share?
@@ -11,9 +11,12 @@ struct ProtectConfiguration: Sendable, Equatable {
     /// Nil with no plans. A plan whose value is not text is left out of that count.
     static func counts(plans: [ProtectPlanRow]) -> ProtectConfiguration? {
         guard !plans.isEmpty else { return nil }
+        // jamf-cli leaves a key out when a plan has none, so absence means "none" only where
+        // some plan in the same list carries the key.
+        let reportsUSBControl = plans.contains { $0.usbControlSet != .absent }
         let reportsPreventList = plans.contains { $0.preventListSets != .absent }
         return ProtectConfiguration(
-            noUSBControl: share(plans.map(\.usbControlSet)),
+            noUSBControl: reportsUSBControl ? share(plans.map(\.usbControlSet)) : nil,
             noPreventList: reportsPreventList ? share(plans.map(\.preventListSets)) : nil)
     }
 

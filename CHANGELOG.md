@@ -61,6 +61,10 @@ versions in this repository map to git tags.
 - An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
 - Exporting the log from Settings tells you when the file cannot be written.
 - `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.
+- An enrollment-token list that cannot be read no longer clears the ADE token expiries the daily summary already recorded; the earlier ones stay until a readable list replaces them.
+- A day with no Jamf Protect computers no longer keeps the earlier day's disconnected, signature and agent counts beside a computer count of 0; they read as not reported.
+- The Plans card and the Protect Plans tab say "Could not be read" for the USB control count when no plan reports the field at all, instead of counting every plan as having none.
+- A link or other non-regular file in place of the newest Protect signature, Protect installer, certificate authority or enrollment-token snapshot now reads "could not be read" instead of "not collected".
 - A config.yaml whose `jamf_cli.collect_skip` holds an item that is not text (a nested list or a mapping) no longer stops the app reading the whole file; the item is skipped and Config Doctor names it
 - Turning an admin hygiene source on or off in Data Sources no longer fails with "changed on another Mac" when `jamf_cli.collect_opt_in` also holds a name that is not a source, and a list with one item that is not text keeps its valid sources instead of turning them all off
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
