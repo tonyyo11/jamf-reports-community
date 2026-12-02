@@ -431,12 +431,20 @@ final class EnvironmentFinalizeTests: XCTestCase {
     func testPlatformSlotRule() {
         typealias R = ReportEngine
         XCTAssertTrue(R.platformSlotApplies(
-            separateProfile: true, profileAuthIsPlatform: false, source: .profilesBlock))
+            separateProfile: true, profileAuthIsPlatform: false, platformSlotSet: true,
+            source: .profilesBlock))
         XCTAssertTrue(R.platformSlotApplies(
-            separateProfile: false, profileAuthIsPlatform: true, source: .legacyKeys))
+            separateProfile: false, profileAuthIsPlatform: true, platformSlotSet: false,
+            source: .legacyKeys))
         XCTAssertFalse(R.platformSlotApplies(
-            separateProfile: false, profileAuthIsPlatform: true, source: .profilesBlock))
+            separateProfile: false, profileAuthIsPlatform: true, platformSlotSet: false,
+            source: .profilesBlock))
         XCTAssertFalse(R.platformSlotApplies(
-            separateProfile: false, profileAuthIsPlatform: false, source: .legacyKeys))
+            separateProfile: false, profileAuthIsPlatform: false, platformSlotSet: false,
+            source: .legacyKeys))
+        // A Platform API workspace: `jamf_pro` and `platform` both name its own profile.
+        XCTAssertTrue(R.platformSlotApplies(
+            separateProfile: false, profileAuthIsPlatform: true, platformSlotSet: true,
+            source: .profilesBlock))
     }
 }
