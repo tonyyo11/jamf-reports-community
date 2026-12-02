@@ -158,6 +158,37 @@ final class JamfCLIOutputToleranceTests: XCTestCase {
         XCTAssertNil(ReportEngine.jsonPayload(from: Data("Fetching...\n\(envelope)".utf8)))
     }
 
+    /// Exit 7 that printed only the envelope: a failed attempt worded as a partial failure
+    /// with no data, not as output that is not JSON.
+    func testExitSevenWithOnlyTheEnvelopeIsAFailedPartialWithNoData() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("exit7-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let state = dir.appendingPathComponent("state", isDirectory: true)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let store = StateFileStore(directory: state)
+        let lines = Box()
+        let envelope = Data("""
+        {"error":"partial_failure","exitCode":7,"exitCodeName":"partial_failure","message":"x"}
+        """.utf8)
+        let result = try ReportEngine.saveCollectedPayload(
+            kind: "policy-status", data: envelope,
+            outcome: ReportEngine.CollectOutcome(kind: "policy-status", exitCode: 7),
+            isPartialFailure: true, dataDir: dir, recordManifest: false,
+            stateStore: store, collectStart: Date(), onLine: { lines.add($0.text) })
+        XCTAssertFalse(result.saved)
+        XCTAssertEqual(store.lastFailureExitCode(for: "policy-status"), 7)
+        XCTAssertTrue(lines.texts.contains { $0.contains("no data returned") }, "\(lines.texts)")
+        XCTAssertFalse(lines.texts.contains { $0.contains("not JSON") || $0.contains("partial data returned") })
+    }
+
+    private final class Box: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [String] = []
+        func add(_ t: String) { lock.lock(); items.append(t); lock.unlock() }
+        var texts: [String] { lock.lock(); defer { lock.unlock() }; return items }
+    }
+
     /// `patch-status --scan-failures` on a failing exit: the 1.29 document, then the envelope.
     func testScanFailuresDocumentFollowedByTheEnvelope() {
         let raw = Data("""
