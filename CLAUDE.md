@@ -646,7 +646,7 @@ not inside `collect`, so a stand-down or the guard stops Jamf Pro, Jamf School a
 alike; "should I collect" still sits ahead of "can I collect", so a peer mid-collect is a reason to
 stand down whether or not this Mac has the binary. It returns `.standDown(reason)` or
 `.proceed(state, notes:)`; the router takes `.stop(disposition)` or `.proceed(holdsClaim:)` from
-`environmentGate` and releases the claim when the run returns or throws. `holdsClaim` is false for
+`environmentGate` and releases the claim when the run returns or throws, renewing it until then every `SharedWorkspace.claimRenewal` (5 minutes, at most half the TTL; `SharedWorkspace.ClaimRenewal`, whose `stop()` comes before the release, so no renewal lands after it), as the merge renews its own. `holdsClaim` is false for
 a forced run proceeding alongside a live peer, which is what stops that run releasing someone
 else's lease. The router also stamps this Mac's activity (`SharedWorkspace.recordActivity`) after
 a run on shared storage. `CollectRouter.run(gate:)` is the test seam.

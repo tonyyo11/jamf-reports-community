@@ -45,7 +45,7 @@ enum WorkspaceMergeExecutor {
     /// Mac's own resume takes its claim back at once.
     static let claimTTL: TimeInterval = 2 * 3600
     /// Well inside `claimTTL`, so a renewal is never late.
-    static let claimRenewal: TimeInterval = 5 * 60
+    static let claimRenewal: TimeInterval = SharedWorkspace.claimRenewal
 
     enum RunError: Error, LocalizedError, Equatable {
         case peerClaim(workspace: String, host: String)

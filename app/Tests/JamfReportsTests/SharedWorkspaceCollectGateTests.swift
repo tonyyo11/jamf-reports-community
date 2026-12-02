@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -374,4 +375,48 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
         try writePeerActivity(id: "PEER-1", name: "their-mac", collectedAt: Date())
         XCTAssertNil(standDownReason())
     }
+
+    // MARK: - Claim renewal
+
+    /// A run that holds the claim renews it on a timer and stops at `stop()`, so a collect
+    /// longer than the TTL is not taken over mid-run.
+    func testAClaimRenewalRenewsUntilStoppedAndNeverAfter() async throws {
+        let count = RenewCount()
+        let renewal = SharedWorkspace.ClaimRenewal(every: 0.01) { count.add() }
+        try await waitFor { count.value >= 2 }
+        renewal.stop()
+        let stopped = count.value
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertEqual(count.value, stopped, "no renewal after stop")
+    }
+
+    /// The real renewal rewrites this Mac's claim, and the release after `stop()` leaves none.
+    func testARenewedClaimIsGoneAfterTheRelease() async throws {
+        try writeConfig("shared_workspace:\n  enabled: true\n")
+        XCTAssertEqual(proceedState()?.holdsClaim, true)
+        let first = try XCTUnwrap(SharedWorkspace.readClaim(profile: profile)).startedAt
+        let renewal = SharedWorkspace.ClaimRenewal.start(
+            profile: profile, operation: "collect", ttl: 900, every: 0.01)
+        try await waitFor {
+            (SharedWorkspace.readClaim(profile: self.profile)?.startedAt ?? first) > first
+        }
+        renewal.stop()
+        SharedWorkspace.release(profile: profile)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertNil(SharedWorkspace.readClaim(profile: profile))
+    }
+
+    private func waitFor(_ condition: @escaping () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail("condition not met in 5 s") }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+}
+
+private final class RenewCount: Sendable {
+    private let count = Mutex(0)
+    var value: Int { count.withLock { $0 } }
+    func add() { count.withLock { $0 += 1 } }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Coordination for a workspace that more than one Mac writes to.
 ///
@@ -314,6 +315,47 @@ enum SharedWorkspace {
         )
         write(claim, profile: profile)
         return decision
+    }
+
+    /// How often a run that holds the claim renews it (at most half the TTL). Each renewal is a
+    /// write a sync provider uploads, so it is not done more often than this.
+    static let claimRenewal: TimeInterval = 5 * 60
+
+    /// Renews this Mac's claim on a timer while a run that holds it lasts, so a run longer than
+    /// the TTL is never taken over mid-run. `stop()` waits for a renewal in progress, so none
+    /// lands after the caller's `release`.
+    struct ClaimRenewal: Sendable {
+        private final class Stopped: Sendable { let value = Mutex(false) }
+        private let stopped = Stopped()
+        private let task: Task<Void, Never>
+
+        init(every interval: TimeInterval, renew: @escaping @Sendable () -> Void) {
+            let stopped = self.stopped
+            task = Task.detached {
+                while (try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000)))
+                    != nil {
+                    let done = stopped.value.withLock { stopped in
+                        if !stopped { renew() }
+                        return stopped
+                    }
+                    if done { return }
+                }
+            }
+        }
+
+        static func start(
+            profile: String, operation: String, ttl: TimeInterval,
+            every interval: TimeInterval = claimRenewal
+        ) -> ClaimRenewal {
+            ClaimRenewal(every: min(interval, max(60, ttl) / 2)) {
+                acquire(profile: profile, operation: operation, ttl: ttl)
+            }
+        }
+
+        func stop() {
+            stopped.value.withLock { $0 = true }
+            task.cancel()
+        }
     }
 
     /// Drop this machine's claim. Never removes another host's — a run that
