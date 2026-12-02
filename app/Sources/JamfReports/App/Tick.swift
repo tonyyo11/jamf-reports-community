@@ -24,9 +24,23 @@ struct TickEnvironment: Sendable {
                 continuing: run.continuing)
         }
     }
+    /// This Mac's own cleanup after the due runs (`perMacCleanup(now:)`), under the tick's lock.
+    var perMacCleanup: @Sendable (Date) -> Void = { TickEnvironment.perMacCleanup(now: $0) }
     var heartbeatEvery: Duration = TickLock.heartbeatInterval
     var heartbeatLimit: Duration = TickLock.heartbeatLimit
     var exit: @Sendable (Int32) -> Void = { Darwin.exit($0) }
+
+    /// The workspace migration, at most once a local day, then the per-Mac legacy-residue sweep.
+    /// A test process does neither unless it injects them: the default root is the real
+    /// `~/Jamf-Reports` there too.
+    static func perMacCleanup(now: Date) {
+        #if DEBUG
+        if NSClassFromString("XCTestCase") != nil { return }
+        #endif
+        WorkspaceMigration.runIfNeededAtMostDaily(
+            day: SummaryJSONParser.dateFormatter.string(from: now))
+        LegacyResidueCleanup.sweepPerMac()
+    }
 
     /// The stored policy. A test process shares `UserDefaults.standard` across suites, so a
     /// policy one left behind would run managed schedules another never asked for; there a tick
@@ -152,6 +166,16 @@ func runTick(
                     profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
             }
         })
+    // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
+    // lock gave it up: then nothing more is done on this wake.
+    if hold.isHeld {
+        await hold.keepingAlive(
+            every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
+            onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
+        ) {
+            environment.perMacCleanup(now)
+        }
+    }
     return result
 }
 
