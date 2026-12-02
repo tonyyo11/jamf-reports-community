@@ -1158,17 +1158,17 @@ enum LaunchAgentService {
         return url.standardizedFileURL
     }
 
-    /// `launchctl <verb> gui/<uid>/<label>`, bounded at 30 s and drained like every other
+    /// `launchctl <verb> <domain>/<uid>/<label>`, bounded at 30 s and drained like every other
     /// child; nil when the bound fired, it could not launch, or in a test process (which never
     /// runs launchctl unless it injects a call).
-    static func launchctl(_ verb: String, _ label: String) -> Int32? {
+    static func launchctl(_ verb: String, _ label: String, domain: String = "gui") -> Int32? {
         #if DEBUG
         if NSClassFromString("XCTestCase") != nil { return nil }
         #endif
         guard LaunchAgentWriter.isValidLabel(label) else { return nil }
         let result = JamfCLIInstaller.runProcessSync(
             executable: URL(fileURLWithPath: "/bin/launchctl"),
-            arguments: [verb, "gui/\(getuid())/\(label)"],
+            arguments: [verb, "\(domain)/\(getuid())/\(label)"],
             environment: CLIBridge.environmentForJamfCLI(), timeout: 30)
         return result.timedOut || result.exitCode < 0 ? nil : result.exitCode
     }

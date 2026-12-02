@@ -683,7 +683,7 @@ final class LegacyLaunchdLogTests: XCTestCase {
     }
 
     private func deps(
-        print: Int32? = 113,
+        print: Int32? = 113, userPrint: Int32? = 113,
         trash: (@Sendable (URL) throws -> Void)? = nil
     ) -> LegacyResidueCleanup.Dependencies {
         let lines = lines, calls = calls, trashDir = trashDir, claimed = claimed
@@ -700,7 +700,12 @@ final class LegacyLaunchdLogTests: XCTestCase {
             trash: trash ?? { url in
                 try FileManager.default.moveItem(
                     at: url, to: trashDir.appendingPathComponent(UUID().uuidString))
-            })
+            },
+            userLoadedState: { label in
+                calls.withLock { $0.append("user \(label)") }
+                return userPrint
+            },
+            home: base)
     }
 
     @discardableResult
@@ -733,7 +738,7 @@ final class LegacyLaunchdLogTests: XCTestCase {
         LegacyResidueCleanup.sweepPerMac(deps: deps())
         XCTAssertFalse(exists(url))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: trashDir.path).count, 1)
-        XCTAssertEqual(launchctl, ["print \(label)"], "never booted out")
+        XCTAssertEqual(launchctl, ["print \(label)", "user \(label)"], "never booted out")
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.contains("1"), first)
         XCTAssertFalse(first.contains(logs.path))
@@ -845,7 +850,8 @@ final class LegacyLaunchdLogTests: XCTestCase {
             },
             logsDir: logs,
             trash: { try FileManager.default.moveItem(
-                at: $0, to: trashDir.appendingPathComponent(UUID().uuidString)) })
+                at: $0, to: trashDir.appendingPathComponent(UUID().uuidString)) },
+            userLoadedState: { _ in 113 })
         LegacyResidueCleanup.sweepPerMac(deps: swapping)
         XCTAssertTrue(exists(url))
         XCTAssertEqual(logged, [])
@@ -1014,6 +1020,113 @@ final class LegacyLaunchdLogTests: XCTestCase {
         LegacyResidueCleanup.sweepPerMac(deps: deps())
         LegacyResidueCleanup.sweepPerMac(deps: deps())
         XCTAssertEqual(logged.filter { $0.hasPrefix("r6-held: ") }.count, 1, "\(logged)")
+    }
+
+    /// A job loaded in `user/<uid>` (a Background or ssh session) answers 113 in `gui/`.
+    func testAJobTheUserDomainStillHasKeepsItsFolder() throws {
+        let url = try folder()
+        for answer: Int32? in [0, 5, 112, nil] {
+            claimed.withLock { $0.removeAll() }
+            LegacyResidueCleanup.sweepPerMac(deps: deps(userPrint: answer))
+            XCTAssertTrue(exists(url), "user print \(String(describing: answer))")
+        }
+    }
+
+    /// `~` in an output path is this user's home, as the plist's author meant it.
+    func testATildeOutputPathKeepsTheFolder() throws {
+        let url = try folder()
+        try plist("other", ["Label": "other", "StandardOutPath": "~/Logs/\(label)/stdout.log"])
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(url))
+    }
+
+    /// And in a `WorkingDirectory` a relative path is read against.
+    func testATildeWorkingDirectoryKeepsTheFolder() throws {
+        let url = try folder()
+        try plist("other", [
+            "Label": "other", "WorkingDirectory": "~/Logs", "StandardOutPath": "\(label)/out.log",
+        ])
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(url))
+    }
+
+    /// A `WorkingDirectory` that does not exist is still a folder: `..` steps out of it.
+    func testAWorkingDirectoryNotYetMadeIsStillAFolder() throws {
+        let url = try folder()
+        try plist("other", [
+            "Label": "other", "WorkingDirectory": logs.appendingPathComponent("new").path,
+            "StandardOutPath": "../\(label)/out.log",
+        ])
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(url))
+    }
+
+    /// Only launchd's two files (and Finder's `.DS_Store`) are expected; anything else may be
+    /// an operator's, so the folder stays and the reason is logged once a day.
+    func testAFolderHoldingAnythingElseStays() throws {
+        let url = try folder()
+        let extras: [(String, (URL) throws -> Void)] = [
+            ("notes.txt", { try Data("mine".utf8).write(to: $0) }),
+            ("sub", { try FileManager.default.createDirectory(
+                at: $0, withIntermediateDirectories: false) }),
+            ("stdout.log.1", { try Data().write(to: $0) }),
+        ]
+        for (name, make) in extras {
+            claimed.withLock { $0.removeAll() }
+            lines.withLock { $0.removeAll() }
+            let extra = url.appendingPathComponent(name)
+            try make(extra)
+            LegacyResidueCleanup.sweepPerMac(deps: deps())
+            XCTAssertTrue(exists(url), name)
+            XCTAssertTrue(first.hasPrefix("r6-contents-\(label): "), "\(name): \(first)")
+            try FileManager.default.removeItem(at: extra)
+        }
+        let log = url.appendingPathComponent("stdout.log")
+        try FileManager.default.removeItem(at: log)
+        try FileManager.default.createSymbolicLink(
+            at: log, withDestinationURL: base.appendingPathComponent("elsewhere"))
+        claimed.withLock { $0.removeAll() }
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(url), "a link named stdout.log")
+    }
+
+    /// A folder swapped for a link after it was listed is not followed when its contents are read.
+    func testAFolderSwappedForALinkIsNotReadThrough() throws {
+        let url = try folder()
+        let outside = try folder("outside")
+        var swapping = deps()
+        swapping.claimDay = { _ in
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.createSymbolicLink(at: url, withDestinationURL: outside)
+            return true
+        }
+        LegacyResidueCleanup.sweepPerMac(deps: swapping)
+        XCTAssertTrue(exists(outside.appendingPathComponent("stdout.log")))
+        XCTAssertEqual(launchctl, [])
+        XCTAssertTrue(first.hasPrefix("r6-contents-\(label): "), first)
+    }
+
+    func testFindersFileOrAnEmptyFolderDoesNotHoldIt() throws {
+        let url = try folder()
+        try Data().write(to: url.appendingPathComponent(".DS_Store"))
+        let empty = logs.appendingPathComponent("\(LaunchAgentWriter.labelPrefix).empty.x")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: false)
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertFalse(exists(url))
+        XCTAssertFalse(exists(empty))
+    }
+
+    /// At most 20 launchctl calls a sweep; the folders past them wait for the next day.
+    func testLaunchctlCallsAreCappedPerSweep() throws {
+        let urls = try (0..<12).map {
+            try folder("\(LaunchAgentWriter.labelPrefix).f\($0).daily")
+        }
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertEqual(launchctl.count, LegacyResidueCleanup.maxLaunchctlCalls)
+        XCTAssertEqual(urls.filter(exists).count, 2)
+        claimed.withLock { $0.removeAll() }
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertEqual(urls.filter(exists).count, 0)
     }
 
     func testNoLogsFolderIsNothingToDo() throws {

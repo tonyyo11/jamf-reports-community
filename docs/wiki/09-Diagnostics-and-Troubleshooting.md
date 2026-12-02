@@ -82,7 +82,8 @@ when it passes 1 MB). A cleanup that keeps failing writes its line at most once 
   limit). Checked once a day, such a folder moves to the Trash, unread, once that schedule's
   file is gone from
   `~/Library/LaunchAgents`, launchd confirms the schedule is no longer loaded, and no schedule
-  file left there writes into the folder. While a schedule file there cannot be read, or launchd
+  file left there writes into the folder. A folder holding anything besides those two files
+  stays. While a schedule file there cannot be read, or launchd
   does not answer, every folder stays. `diagnostics/`, `crash_*.log` and `legacy-cleanup.log`
   are never touched. To get one back, take it out of the Trash.
 - **Folder permissions.** Each workspace folder and the app's own `_archive`,

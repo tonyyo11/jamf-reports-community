@@ -32,6 +32,12 @@ enum LegacyResidueCleanup {
         var logsDir: URL
         /// Move to this user's Trash.
         var trash: @Sendable (URL) throws -> Void
+        /// `launchctl print user/<uid>/<label>`: a job loaded from a Background or ssh session.
+        var userLoadedState: LaunchAgentService.LaunchctlCall = {
+            LaunchAgentService.launchctl("print", $0, domain: "user")
+        }
+        /// What `~` in a plist's path stands for.
+        var home: URL = FileManager.default.homeDirectoryForCurrentUser
 
         static var live: Dependencies {
             Dependencies(
@@ -91,7 +97,7 @@ enum LegacyResidueCleanup {
         guard let names = names(in: fd) else { return 0 }
         // Read once, and only when a folder reaches that gate.
         var outputPaths: [[String]]?, readPaths = false
-        var moved = 0, claimed = false
+        var moved = 0, claimed = false, calls = 0
         folders: for label in names {
             guard let info = candidate(label, in: fd, deps: deps) else { continue }
             // Once a local day past the file checks: a folder kept today would cost a launchctl
@@ -100,7 +106,13 @@ enum LegacyResidueCleanup {
                 guard deps.claimDay("r6-launchd-logs") else { break }
                 claimed = true
             }
-            switch verdict(label, deps: deps, paths: &outputPaths, read: &readPaths) {
+            guard holdsOnlyLaunchdLogs(label, in: fd) else {
+                deps.logOncePerDay("r6-contents-\(label)", "kept the pre-2.8 launchd log folder "
+                    + "\(label): it holds something other than launchd's stdout.log and stderr.log")
+                continue
+            }
+            switch verdict(
+                label, deps: deps, calls: &calls, paths: &outputPaths, read: &readPaths) {
             case .keep: continue
             case .stop: break folders
             case .trash: if trash(label, judged: info, deps: deps) { moved += 1 }
@@ -113,21 +125,31 @@ enum LegacyResidueCleanup {
         return moved
     }
 
+    /// Most launchctl calls one sweep makes; the folders past them wait for the next day.
+    static let maxLaunchctlCalls = 20
+
     private enum Verdict { case keep, stop, trash }
 
-    /// Launchd's state, then the output paths of the plists left (read into `paths` once). No
-    /// launchctl answer, or a plist that could not be read, stops the step for this sweep.
+    /// Launchd's state in `gui/` and `user/`, then the output paths of the plists left (read
+    /// into `paths` once). No launchctl answer, `maxLaunchctlCalls` reached, or a plist that
+    /// could not be read stops the step for this sweep.
     private static func verdict(
-        _ label: String, deps: Dependencies, paths: inout [[String]]?, read: inout Bool
+        _ label: String, deps: Dependencies, calls: inout Int, paths: inout [[String]]?,
+        read: inout Bool
     ) -> Verdict {
-        guard let state = deps.loadedState(label) else {
-            // 30 s a folder under the tick lock: the next sweep asks again.
-            deps.logOncePerDay("r6-launchctl", "kept pre-2.8 launchd log folders: "
-                + "launchctl print did not answer")
-            return .stop
+        // A job a Background or ssh session loaded is in `user/`, and `gui/` answers 113 for it.
+        for ask in [deps.loadedState, deps.userLoadedState] {
+            guard calls < maxLaunchctlCalls else { return .stop }
+            calls += 1
+            guard let state = ask(label) else {
+                // 30 s a folder under the tick lock: tomorrow's sweep asks again.
+                deps.logOncePerDay("r6-launchctl", "kept pre-2.8 launchd log folders: "
+                    + "launchctl print did not answer")
+                return .stop
+            }
+            guard state == LaunchAgentService.notLoadedExit else { return .keep }
         }
-        guard state == LaunchAgentService.notLoadedExit else { return .keep }
-        if !read { (paths, read) = (remainingOutputPaths(in: deps.agentsDir), true) }
+        if !read { (paths, read) = (remainingOutputPaths(deps: deps), true) }
         guard let paths else {
             deps.logOncePerDay("r6-held", "kept pre-2.8 launchd log folders: a plist in "
                 + "LaunchAgents could not be read, so where it writes is unknown")
@@ -170,11 +192,43 @@ enum LegacyResidueCleanup {
         return info
     }
 
+    /// Names that launchd's redirect and Finder put in a `<label>` folder; nothing in 2.0-2.7
+    /// rotated these files (`LaunchAgentLogRotator` covered `automation/logs` only).
+    private static let launchdLogNames: Set<String> = ["stdout.log", "stderr.log", ".DS_Store"]
+
+    /// The `<label>` folder, opened without following a link, holds only regular files named in
+    /// `launchdLogNames`; anything else may be an operator's own.
+    private static func holdsOnlyLaunchdLogs(_ label: String, in fd: Int32) -> Bool {
+        let folder = openat(fd, label, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard folder >= 0 else { return false }
+        defer { close(folder) }
+        // One more entry than there are allowed names always holds one that is not allowed.
+        guard let entries = names(in: folder, limit: launchdLogNames.count + 1) else {
+            return false
+        }
+        return entries.allSatisfy { name in
+            var info = stat()
+            return launchdLogNames.contains(name)
+                && fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0
+                && info.st_mode & S_IFMT == S_IFREG
+        }
+    }
+
+    /// `path` with a leading `~` or `~/` read as `home`; `~user` as that user's home.
+    private static func expandingTilde(_ path: String, home: URL) -> String {
+        if path == "~" { return home.path }
+        if path.hasPrefix("~/") {
+            return home.appendingPathComponent(String(path.dropFirst(2))).path
+        }
+        return (path as NSString).expandingTildeInPath
+    }
+
     /// The `StandardOutPath` and `StandardErrorPath` of every `*.plist` in `agents`, each in
     /// the forms a path can take (as written, links resolved; `~` expanded, relative to
     /// `WorkingDirectory`). Read raw, so a Python-era plist counts. Nil when one could not be
     /// read (a link, a second hard link, too large) or the listing was cut short.
-    private static func remainingOutputPaths(in agents: URL) -> [[String]]? {
+    private static func remainingOutputPaths(deps: Dependencies) -> [[String]]? {
+        let agents = deps.agentsDir
         let fd = open(agents.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { return errno == ENOENT ? [] : nil }
         defer { close(fd) }
@@ -188,11 +242,14 @@ enum LegacyResidueCleanup {
             else { return nil }
             guard let dict = try? PropertyListSerialization.propertyList(from: data, format: nil)
                     as? [String: Any] else { continue }
-            let base = URL(fileURLWithPath: dict["WorkingDirectory"] as? String ?? "/")
+            let base = URL(
+                fileURLWithPath: expandingTilde(
+                    dict["WorkingDirectory"] as? String ?? "/", home: deps.home),
+                isDirectory: true)
             for key in ["StandardOutPath", "StandardErrorPath"] {
                 guard let raw = dict[key] as? String else { continue }
                 let url = URL(
-                    fileURLWithPath: (raw as NSString).expandingTildeInPath, relativeTo: base)
+                    fileURLWithPath: expandingTilde(raw, home: deps.home), relativeTo: base)
                 paths.append(forms(of: url))
             }
         }
