@@ -186,8 +186,13 @@ enum DeviceScanPasses {
         case (_, nil): return true
         case let (x?, y?):
             guard x != y else { return nil }
-            if let i = Int(x), let j = Int(y), i != j { return i < j }
-            return x < y
+            // Numbers by value, then text: one total order, whatever mix of ids.
+            switch (Int(x), Int(y)) {
+            case let (i?, j?): return i != j ? i < j : x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return x < y
+            }
         }
     }
 

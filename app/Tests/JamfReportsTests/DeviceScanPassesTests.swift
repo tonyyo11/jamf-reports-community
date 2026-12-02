@@ -83,6 +83,23 @@ final class DeviceScanPassesTests: XCTestCase {
         XCTAssertEqual(try target("8", site: "10").siteId, "10")
     }
 
+    /// Numeric and text site ids make one total order: numbers by value, then text.
+    func testSiteOrderIsTheSameForEveryInputOrder() throws {
+        let sites = ["10", "1a", "2", "abc"]  // expected order below
+        func permutations(_ items: [String]) -> [[String]] {
+            guard let first = items.first else { return [[]] }
+            return permutations(Array(items.dropFirst())).flatMap { rest in
+                (0...rest.count).map { var r = rest; r.insert(first, at: $0); return r }
+            }
+        }
+        for input in permutations(sites) {
+            let targets = try input.enumerated().map { try target("\($0.offset)", site: $0.element) }
+            let bySite = DeviceScanPasses.passOrder(targets, health: [], ddm: [])
+                .map { $0.siteId ?? "" }
+            XCTAssertEqual(bySite, ["2", "10", "1a", "abc"], "input \(input)")
+        }
+    }
+
     // MARK: - Merge
 
     func testMergeCarriesRecentRowsAndDropsOldOrGoneMacs() {
