@@ -123,7 +123,8 @@ extension ConfigDoctorService {
     /// when this Mac keeps them on storage other Macs reach. `configured` is what config.yaml
     /// says, `effective` what this Mac does after the pin (`SharedConfigPin`).
     static func accountNameRows(
-        configured: Bool, effective: Bool, pass: AccountNamePass, onSharedStorage: () -> Bool
+        profile: String, configured: Bool, effective: Bool, pass: AccountNamePass,
+        onSharedStorage: () -> Bool
     ) -> [DoctorRow] {
         let key = SharedConfigPin.Key.keepAccountNames.rawValue
         if effective {
@@ -175,14 +176,17 @@ extension ConfigDoctorService {
             if complete {
                 detail = unusableDetail
             } else if let record = pass.record {
-                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked); the next collect continues it. The removal cannot be undone and does not reach a sync provider's history or a backup.")
+                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked); the next collect continues it, or choose Remove account names to finish it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             } else {
-                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it. The removal cannot be undone and does not reach a sync provider's history or a backup.")
+                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it, or choose Remove account names to run it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             }
         } else if !complete {
-            detail = L("This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here.")
+            let unfinished = pass.record.map {
+                L(" The last removal did not finish (\($0.reduced) reduced, \($0.left) left, \($0.retries) not checked).")
+            } ?? ""
+            detail = L("This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history.") + unfinished
         } else if let peer = pass.olderPeer {
-            detail = L("'\(peer)' collected here after the last pass on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here.")
+            detail = L("'\(peer)' collected here after the last removal on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Choose Remove account names again once it runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history.")
         } else if unusable > 0 {
             detail = unusableDetail
         } else {
@@ -191,7 +195,9 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "snapshots.account_names", severity: .warn,
             title: L("Earlier snapshots may still hold account names"), detail: detail,
-            hint: L("Set \(key) to true only if your own tools read those fields."))]
+            hint: L("Set \(key) to true only if your own tools read those fields."),
+            // Another pass cannot change files it cannot use.
+            action: detail == unusableDetail ? nil : .reduceAccountNames(profile: profile))]
     }
 
     /// `AccountNamePass` read from disk: the keep value as typed, the newest result record, the
@@ -215,10 +221,13 @@ extension ConfigDoctorService {
         let hosts = workspace.flatMap {
             try? WorkspacePaths.confinedFolder(["automation", "hosts"], under: $0)
         }
+        // On storage peers write, a complete record counts only beside this Mac's own copy.
+        let trusted = gateLocal ? record : ReportEngine.trustedAccountNameRecord(
+            record, own: ReportEngine.ownAccountNameRecord(workspace: profile))
         return AccountNamePass(
             setting: text.map(ConfigLoader.keepAccountNamesSetting(text:)) ?? .notBoolean,
-            record: record, gateLocal: gateLocal,
-            olderPeer: record.flatMap {
+            record: trusted, gateLocal: gateLocal,
+            olderPeer: trusted.flatMap {
                 $0.complete ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
             },
             sharedFolderKeeps: (try? WorkspaceID(validating: profile)).map {

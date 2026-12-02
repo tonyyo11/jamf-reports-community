@@ -430,6 +430,8 @@ struct AuditView: View {
                 loadDoctorReport()
                 await workspace.refreshDataFreshness()
             }
+        case .reduceAccountNames:
+            break
         }
     }
 
