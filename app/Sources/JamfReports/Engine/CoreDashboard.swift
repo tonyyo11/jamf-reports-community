@@ -1493,7 +1493,7 @@ struct CoreDashboard: Sendable {
                 names: ["computers", "computers-list", "computers_list"]),
               let computers = raw as? [[String: Any]] else { return }
         let gapDays = config.contactGapDays
-        let now = Date()
+        let now = self.now
         struct Entry {
             let name: String
             let serial: String
@@ -2040,7 +2040,7 @@ struct CoreDashboard: Sendable {
 
     private func daysSinceDate(_ raw: String) -> Int? {
         guard let date = DateParser().parse(raw) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: Date()).day
+        return Calendar.current.dateComponents([.day], from: date, to: now).day
     }
 
     // MARK: - Compliance Devices

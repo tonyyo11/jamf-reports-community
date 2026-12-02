@@ -378,7 +378,7 @@ struct HtmlReport: Sendable {
     /// Whole days from the date in `raw` to today (0 for a future date); nil when it does not read.
     func daysAgo(from raw: String) -> Int? {
         guard let date = DateParser().parse(raw) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: Date()).day.map { max($0, 0) }
+        return Calendar.current.dateComponents([.day], from: date, to: now).day.map { max($0, 0) }
     }
 
     // MARK: - Charts

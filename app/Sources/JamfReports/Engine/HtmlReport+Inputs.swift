@@ -168,9 +168,9 @@ extension HtmlReport {
         let secData = secSummary?["data"] as? [String: Any] ?? [:]
         inputs.totalDevices = asInt(secData["total_devices"])
             ?? overviewDeviceCount(inputs.overview)
-        inputs.staleMacCount = staleComputers(inputs.computers).count
+        inputs.staleMacCount = staleComputers(inputs.computers, now: now).count
         inputs.binaryMissingCount = binaryMissingComputers(inputs.computers).count
-        inputs.contactGapCounts = contactGapCounts(inputs.computers)
+        inputs.contactGapCounts = contactGapCounts(inputs.computers, now: now)
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         inputs.management = ManagementReport.health(

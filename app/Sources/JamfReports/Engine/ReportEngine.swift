@@ -146,7 +146,7 @@ struct ReportEngine: Sendable {
         // The EA results are read first so `sheets.only` is judged against every tab this
         // workbook can have.
         let eaSheets = EASheets.load(
-            config: config, workbook: workbook, dataDir: dataDir, onLine: onLine)
+            config: config, workbook: workbook, dataDir: dataDir, now: now, onLine: onLine)
         let sheets = Self.sheetSettings(
             config, tabs: template.includedSheets.map(\.rawValue)
                 + (eaSheets?.sheetPlan.map(\.name) ?? [])
@@ -530,7 +530,7 @@ struct ReportEngine: Sendable {
             // the existing file. The rebuild keeps every value the existing summary had that
             // this run cannot measure, so nothing goes from known to nil.
             if let built = buildSummaryFromCLI(
-                date: today, provenance: provenance, liveKinds: liveKinds
+                date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.changes = changes; return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
@@ -550,7 +550,8 @@ struct ReportEngine: Sendable {
             return .keptExisting
         }
 
-        guard var summary = buildSummaryFromCLI(date: today, provenance: provenance, liveKinds: liveKinds) else {
+        guard var summary = buildSummaryFromCLI(
+            date: today, provenance: provenance, liveKinds: liveKinds, now: day) else {
             // buildSummaryFromCLI returns nil when no cached jamf-cli snapshots
             // are available to summarize (fresh workspace, failed/skipped collect).
             // Surface this so operators understand why
@@ -789,7 +790,8 @@ struct ReportEngine: Sendable {
     private func buildSummaryFromCLI(
         date: String,
         provenance: Provenance? = nil,
-        liveKinds: Set<String>? = nil
+        liveKinds: Set<String>? = nil,
+        now: Date
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
         var snapshotCache: [String: Data] = [:]
@@ -919,7 +921,7 @@ struct ReportEngine: Sendable {
                 : try? Self.loadLatestSnapshotData(
                     kind: "update-device-failures", dataDir: dataDir,
                     maxCacheAgeHours: maxCacheAgeHours)
-            mobile = mobileFigures(mobileData, updateFailures: scan)
+            mobile = mobileFigures(mobileData, updateFailures: scan, now: now)
         }
 
         // A fleet with no Macs still gets a point when it manages mobile devices. A Mac
@@ -930,7 +932,7 @@ struct ReportEngine: Sendable {
                 date: date, mobileDeviceCount: count, mobile: mobile,
                 maps: SummaryDeviceMaps.jamfPro(
                     computersData: nil, mobileData: cachedData(kind: "mobile-devices-list"),
-                    rule: config.staleRule, now: Date()),
+                    rule: config.staleRule, now: now),
                 collectionSources: liveKinds != nil && !sourceStatus.isEmpty ? sourceStatus : nil,
                 collectedByHost: Self.collectingHostLabel(dataDir: dataDir))
         }
@@ -1126,7 +1128,7 @@ struct ReportEngine: Sendable {
         let maps = SummaryDeviceMaps.jamfPro(
             computersData: cachedData(kind: "computers"),
             mobileData: cachedData(kind: "mobile-devices-list"),
-            rule: staleRule, now: Date())
+            rule: staleRule, now: now)
 
         return DailySummary(
             date: date,
@@ -1171,11 +1173,11 @@ struct ReportEngine: Sendable {
 
     /// The summary's `mobile` object from a `mobile-devices-list` snapshot, judged now against
     /// the cached iOS feed, with update errors from a `--scan-failures` snapshot when one exists.
-    private func mobileFigures(_ data: Data, updateFailures: Data?) -> MobileSummary? {
+    private func mobileFigures(_ data: Data, updateFailures: Data?, now: Date) -> MobileSummary? {
         return MobileSummary.fromMobileDevicesList(
             data, latestByMajor: SOFAFeedService.iOSLatestByMajor(
                 SOFAFeedService.load(dataDir: dataDir).rows),
-            staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: Date(),
+            staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: now,
             updateErrors: updateFailures.flatMap(Self.mobileUpdateErrorCount))
     }
 

@@ -489,7 +489,7 @@ extension HtmlReport {
             df.dateFormat = "yyyy-MM-dd"
             return df
         }()
-        let today = Calendar.current.startOfDay(for: Date())
+        let today = Calendar.current.startOfDay(for: now)
 
         let tableRows: [String] = exceptions.map { ex -> String in
             let isExpired: Bool
