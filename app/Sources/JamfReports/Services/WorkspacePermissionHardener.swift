@@ -79,11 +79,13 @@ enum WorkspacePermissionHardener {
     /// failure audit (post Wave 1+2): a sweep that touches zero files when the
     /// workspace is non-empty is itself a signal worth surfacing.
     @discardableResult
-    static func tighten(directory root: URL) -> SweepResult {
-        AppLogger.signpost("Permission sweep") { sweep(root) }
+    static func tighten(
+        directory root: URL, beforeChmod: (URL) -> Void = { _ in }
+    ) -> SweepResult {
+        AppLogger.signpost("Permission sweep") { sweep(root, beforeChmod: beforeChmod) }
     }
 
-    private static func sweep(_ root: URL) -> SweepResult {
+    private static func sweep(_ root: URL, beforeChmod: (URL) -> Void) -> SweepResult {
         let fm = FileManager.default
         guard let walker = fm.enumerator(
             at: root,
@@ -119,12 +121,15 @@ enum WorkspacePermissionHardener {
                 continue
             }
 
+            beforeChmod(url)
             do {
                 // Most entries are already right after the first sweep; chmod was most of the cost.
                 var info = stat()
                 if lstat(url.path, &info) != 0 || info.st_mode & 0o7777 != mode {
-                    try fm.setAttributes(
-                        [.posixPermissions: NSNumber(value: mode)], ofItemAtPath: url.path)
+                    // Never through a link: an entry swapped for one after the walk saw it.
+                    guard fchmodat(AT_FDCWD, url.path, mode, AT_SYMLINK_NOFOLLOW) == 0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
                     changed += 1
                 }
                 touched += 1
