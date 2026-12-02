@@ -149,6 +149,13 @@ final class ScreenLoadTests: XCTestCase {
         XCTAssertFalse(cancelledProbe.ran, "\(screen): a cancelled load still read the snapshot")
     }
 
+    func testOutreachLoadsOffMain() async throws {
+        try workspaceWithComputer(serial: "C02TEST")
+        await assertScreenLoad("Outreach", loaded: { $0.totalDevices + $0.binaryMissingCount == 1 }) {
+            StaleDeviceService.snapshot(profile: "match", demoMode: false, staleDays: 30)
+        }
+    }
+
     func testMobileDevicesLoadOffMain() async throws {
         let dir = try dataDir(["mobile-devices-list": ["mobile-devices-list.json"]])
         await assertScreenLoad("Mobile Devices", loaded: { $0.totalDevices > 0 }) {

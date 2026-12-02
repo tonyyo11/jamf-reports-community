@@ -9,7 +9,9 @@ struct OutreachView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var snapshot: StaleDeviceService.Snapshot = .empty
-    @State private var hasLoaded = false
+    /// The `dataSource` `snapshot` was read for; the content waits for it to match.
+    @State private var loadedSource: String?
+    @State private var reloads = 0
     @State private var selectedTier: StaleDeviceService.Tier = .offline
     @State private var copyConfirmation: String?
     @State private var isCollecting = false
@@ -27,7 +29,9 @@ struct OutreachView: View {
             if !workspace.demoMode {
                 CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
             }
-            if snapshot.totalDevices == 0 && snapshot.binaryMissingCount == 0 {
+            if loadedSource != dataSource {
+                ScreenLoadingCard(what: L("outreach"))
+            } else if snapshot.totalDevices == 0 && snapshot.binaryMissingCount == 0 {
                 emptyState
             } else {
                 tierKPIGrid
@@ -37,10 +41,9 @@ struct OutreachView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
-        .onAppear(perform: loadIfNeeded)
-        .onChange(of: workspace.profile) { _, _ in reload() }
+        .task(id: "\(dataSource)|\(reloads)") { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
-            reload()
+            reloads += 1
         }
     }
 
@@ -75,26 +78,33 @@ struct OutreachView: View {
 
     // MARK: - Data loading
 
-    private func loadIfNeeded() {
-        guard !hasLoaded else { return }
-        hasLoaded = true
-        reload()
-    }
+    /// Changes when the profile does, and when demo mode flips under the same profile name.
+    private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
 
-    private func reload() {
-        // The demo buckets the whole 524-Mac demo fleet by the demo config's own
-        // threshold, so the tier counts and their captions always agree.
-        snapshot = workspace.demoMode
-            ? StaleDeviceService.snapshot(
+    /// Decodes the computers snapshot off the main thread; the task is cancelled when
+    /// `dataSource` or `reloads` changes.
+    private func load() async {
+        let source = dataSource
+        if loadedSource != source { loadedSource = nil; snapshot = .empty }
+        let staleDays = configuredStaleDays
+        if workspace.demoMode {
+            // The demo buckets the whole 524-Mac demo fleet by the demo config's own
+            // threshold, so the tier counts and their captions always agree.
+            snapshot = StaleDeviceService.snapshot(
                 from: DemoData.outreachRecords,
-                staleDays: configuredStaleDays,
+                staleDays: staleDays,
                 dataCollectedDate: DemoData.referenceDate
             )
-            : StaleDeviceService.snapshot(
-                profile: workspace.profile,
-                demoMode: false,
-                staleDays: configuredStaleDays
-            )
+            loadedSource = source
+            return
+        }
+        let profile = workspace.profile
+        guard let loaded = await ScreenLoad.paint(
+            stillCurrent: { source == dataSource },
+            read: { StaleDeviceService.snapshot(profile: profile, demoMode: false, staleDays: staleDays) }
+        ) else { return }
+        snapshot = loaded
+        loadedSource = source
     }
 
     // MARK: - Sections
@@ -303,7 +313,7 @@ struct OutreachView: View {
         Task {
             await workspace.runTierRefresh([.inventory])
             isCollecting = false
-            reload()
+            reloads += 1
         }
     }
 
