@@ -626,6 +626,33 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(entry.redacted, true)
     }
 
+    /// The log is per Mac: every profile jamf-cli lists is seeded, with its server.
+    func testLegacyCleanupLogHidesAnotherProfileAndItsOnPremHost() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let staging = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let log = workspace.root.appendingPathComponent("legacy-cleanup.log")
+        try ("2026-12-02T00:00:00Z retired com.example.reports.Beta-Campus.cli-collect\n"
+            + "2026-12-02T00:00:01Z bootout failed for jss.beta.example.org:8443\n")
+            .write(to: log, atomically: true, encoding: .utf8)
+        var sources = workspace.sources
+        sources.legacyCleanupLog = log
+        sources.cliProfile = "Acme-School"
+        sources.macProfiles = ["Beta-Campus": .init(
+            scopeIDs: [], serverHosts: ["jss.beta.example.org:8443", "jss.beta.example.org"])]
+
+        _ = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: staging,
+            redactor: DiagnosticRedactor(), options: .init(), now: Date())
+
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("legacy-cleanup.log"), encoding: .utf8)
+        for leaked in ["Beta-Campus", "jss.beta.example.org"] {
+            XCTAssertFalse(staged.contains(leaked), "\(leaked) leaked: \(staged)")
+        }
+    }
+
     func testStageFilesLeavesOutAMissingLegacyCleanupLog() throws {
         let workspace = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: workspace.root) }

@@ -537,6 +537,13 @@ enum DiagnosticBundleService {
         var refused: [ManifestEntry] = []
         /// This Mac's `legacy-cleanup.log`; nil stages none.
         var legacyCleanupLog: URL?
+        /// Every profile jamf-cli lists, with what to hide for it in that per-Mac log.
+        var macProfiles: [String: ProfileSeeds] = [:]
+    }
+
+    struct ProfileSeeds {
+        var scopeIDs: [String] = []
+        var serverHosts: [String] = []
     }
 
     struct ManifestEntry {
@@ -611,12 +618,25 @@ enum DiagnosticBundleService {
             serverHosts: options.redact ? serverHosts(profile: profile) : [],
             refused: refused,
             legacyCleanupLog: LegacyResidueLog.logsDirectory()
-                .appendingPathComponent(LegacyResidueLog.fileName)
+                .appendingPathComponent(LegacyResidueLog.fileName),
+            macProfiles: options.redact ? macProfileSeeds() : [:]
         )
     }
 
     private static func makePrivateFolder(_ url: URL) throws {
         try WorkspacePaths.makeOwnerOnlyFolder(url)
+    }
+
+    /// Every profile jamf-cli lists, with its scope IDs and server: `legacy-cleanup.log` is per
+    /// Mac and can name any of them.
+    static func macProfileSeeds() -> [String: ProfileSeeds] {
+        let names = ProfileService.listJamfCLIProfiles(scheduleCounts: [:])?.map(\.name) ?? []
+        var seeds: [String: ProfileSeeds] = [:]
+        for name in names {
+            seeds[name] = ProfileSeeds(
+                scopeIDs: scopeIDs(profile: name), serverHosts: serverHosts(profile: name))
+        }
+        return seeds
     }
 
     private static let scopeIDKeys: Set<String> = ["tenant-id", "environment-id"]
@@ -862,7 +882,8 @@ enum DiagnosticBundleService {
     }
 
     /// The per-Mac `legacy-cleanup.log`, when there is one, through the same chain as a shared
-    /// log (`LogRedactor.redactedForSharing`), seeded with this bundle's profile, IDs and hosts.
+    /// log (`LogRedactor.redactedForSharing`), seeded with every profile jamf-cli lists and this
+    /// bundle's own, each with its IDs and hosts, and so every local workspace name.
     private static func collectLegacyCleanupLog(
         sources: Sources, into staging: URL, redact: Bool
     ) -> [ManifestEntry] {
@@ -874,9 +895,15 @@ enum DiagnosticBundleService {
         }
         var content = String(decoding: data, as: UTF8.self)
         if redact {
+            var seeds = sources.macProfiles
+            if !sources.cliProfile.isEmpty {
+                seeds[sources.cliProfile] = ProfileSeeds(
+                    scopeIDs: sources.scopeIDs, serverHosts: sources.serverHosts)
+            }
             content = LogRedactor.redactedForSharing(
-                content, profile: sources.cliProfile.isEmpty ? nil : sources.cliProfile,
-                scopeIDs: { _ in sources.scopeIDs }, serverHosts: { _ in sources.serverHosts })
+                content, profiles: seeds.keys.sorted(),
+                scopeIDs: { seeds[$0]?.scopeIDs ?? [] },
+                serverHosts: { seeds[$0]?.serverHosts ?? [] })
         }
         guard (try? writeText(content, to: staging.appendingPathComponent(arcname))) != nil else {
             return [.skipped(path: arcname, reason: "could not stage log")]
