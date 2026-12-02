@@ -6,6 +6,7 @@ struct SourcesView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var families: [SnapshotFamily] = []
+    @State private var familyReloads = 0
     @State private var resolutionError: String?
     @State private var showElevateScopeConfirm = false
     @State private var pendingScopeProfile: String?
@@ -115,6 +116,7 @@ struct SourcesView: View {
                 }
             )
         }
+        .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(familyReloads)") { await loadFamilies() }
         .onAppear {
             reload()
             reloadCapabilities()
@@ -885,7 +887,7 @@ struct SourcesView: View {
         reloadEnvironment()
         reloadSourcesPlan()
         reloadUnassigned()
-        reloadFamilies()
+        familyReloads += 1
 
         do {
             _ = try WorkspacePaths.dataDir(for: workspace.profile)
@@ -898,16 +900,16 @@ struct SourcesView: View {
         }
     }
 
-    /// Reads the snapshot families off the main thread; a profile or demo switch drops the result.
-    private func reloadFamilies() {
+    /// Reads the snapshot families off the main thread; the task is cancelled when the
+    /// profile, demo mode or `familyReloads` changes, so reads never land out of order.
+    private func loadFamilies() async {
+        guard !workspace.demoMode else { return }
         let profile = workspace.profile
-        Task {
-            guard let loaded = await ScreenLoad.paint(
-                stillCurrent: { profile == workspace.profile && !workspace.demoMode },
-                read: { SnapshotArchiveService().families(profile: profile) }
-            ) else { return }
-            families = loaded
-        }
+        guard let loaded = await ScreenLoad.paint(
+            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            read: { SnapshotArchiveService().families(profile: profile) }
+        ) else { return }
+        families = loaded
     }
 
     private func reloadEnvironment() {

@@ -85,7 +85,10 @@ struct OutreachView: View {
     /// `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
-        if loadedSource != source { loadedSource = nil; snapshot = .empty }
+        if ScreenLoad.mustClear(loadedSource: loadedSource, current: source) {
+            loadedSource = nil
+            snapshot = .empty
+        }
         let staleDays = configuredStaleDays
         if workspace.demoMode {
             // The demo buckets the whole 524-Mac demo fleet by the demo config's own

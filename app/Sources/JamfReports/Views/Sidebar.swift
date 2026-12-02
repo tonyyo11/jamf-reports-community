@@ -270,15 +270,16 @@ struct Sidebar: View {
     private func loadBadgeCounts() async {
         let profile = workspace.profile
         guard !workspace.demoMode else { return }
-        let newest = await Task.detached(priority: .utility) {
-            WorkspaceStore.newestSyncDate(profile: profile)
-        }.value
-        if !Task.isCancelled { syncedDates[profile] = .some(newest) }
         await workspace.refreshDeviceCounts()
         let counts = await Self.readBadgeCounts(profile: profile)
         guard !Task.isCancelled, profile == workspace.profile else { return }
         liveTrendCount = counts.trends
         liveReportCount = counts.reports
+        // After the badges, so the folder scan never delays them.
+        let newest = await Task.detached(priority: .utility) {
+            WorkspaceStore.newestSyncDate(profile: profile)
+        }.value
+        if !Task.isCancelled { syncedDates[profile] = .some(newest) }
     }
 
     private nonisolated static func readBadgeCounts(

@@ -169,20 +169,43 @@ final class ScreenLoadTests: XCTestCase {
             L("Synced \(5)m ago"))
     }
 
-    func testReportsClearAnotherProfilesListsButKeepTheSameOnes() {
-        XCTAssertTrue(ReportsView.mustClear(loadedSource: "false|a", current: "false|b"))
-        XCTAssertTrue(ReportsView.mustClear(loadedSource: nil, current: "false|a"))
-        XCTAssertFalse(ReportsView.mustClear(loadedSource: "false|a", current: "false|a"))
-    }
-
-    func testReportsLibraryLoadsOffMain() async throws {
-        try workspaceWithComputer(serial: "C02TEST")
-        await assertScreenLoad("Reports", loaded: { $0.0.count == 0 && $0.1 == 0 }) {
-            (ReportLibrary().list(profile: "match"), ReportLibrary().stats(profile: "match").count)
+    func testReportsAndFamiliesLoadOffMainAndOpenWithoutListing() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScreenLoad-\(UUID().uuidString)", isDirectory: true)
+        let reports = root.appendingPathComponent("match/Generated Reports", isDirectory: true)
+        let summaries = root.appendingPathComponent("match/snapshots/summaries", isDirectory: true)
+        for dir in [reports, summaries] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
-        await assertScreenLoad("Data Sources families", loaded: { _ in true }) {
+        let name = "report_match_2026-06-01_080000.html"
+        try Data("<html></html>".utf8).write(to: reports.appendingPathComponent(name))
+        try Data(#"{"date":"2026-06-01","totalDevices":5}"#.utf8)
+            .write(to: summaries.appendingPathComponent("summary_2026-06-01.json"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        await assertScreenLoad("Reports", loaded: {
+            $0.0.map(\.name) == [name] && $0.1.count == 1
+                && $0.2[name]?.lastPathComponent == name
+        }) {
+            let library = ReportLibrary()
+            return (library.list(profile: "match"), library.stats(profile: "match"),
+                    library.urls(profile: "match"))
+        }
+        await assertScreenLoad("Data Sources families", loaded: {
+            $0.first { $0.name == "summaries" }?.snapshotCount == 1
+        }) {
             SnapshotArchiveService().families(profile: "match")
         }
+    }
+
+    func testListsReadForAnotherSourceAreClearedButTheSameSourceKeepsThem() {
+        XCTAssertTrue(ScreenLoad.mustClear(loadedSource: "false|a", current: "false|b"))
+        XCTAssertTrue(ScreenLoad.mustClear(loadedSource: "false|a", current: "true|a"))
+        XCTAssertTrue(ScreenLoad.mustClear(loadedSource: nil, current: "false|a"))
+        XCTAssertFalse(ScreenLoad.mustClear(loadedSource: "false|a", current: "false|a"))
     }
 
     func testMobileDevicesLoadOffMain() async throws {

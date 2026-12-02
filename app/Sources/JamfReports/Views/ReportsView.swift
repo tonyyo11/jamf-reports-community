@@ -9,6 +9,8 @@ struct ReportsView: View {
     @State private var reports: [Report] = []
     /// Bumped to re-read the library after a run wrote a file.
     @State private var reloads = 0
+    /// Each listed report's file, read with the list so Open, Reveal and Quick Look never list.
+    @State private var reportURLs: [String: URL] = [:]
     /// The `dataSource` the lists were read for; another source's reports are never shown.
     @State private var loadedSource: String?
     /// Where `output.output_dir` sends reports; nil until the first `reload`.
@@ -109,7 +111,7 @@ struct ReportsView: View {
         PageScaffold(spacing: 16) {
             header
             Card(padding: 0) {
-                if loadedSource != dataSource {
+                if isLoading {
                     ScreenLoadingCard(what: L("reports"))
                 } else if reports.isEmpty {
                     emptyState
@@ -154,10 +156,7 @@ struct ReportsView: View {
                             Button("Reveal in Finder") {}.disabled(true)
                             Button("Open") {}.disabled(true)
                         } else if let reportID = selection.first,
-                           let url = ReportLibrary().url(
-                            profile: workspace.profile,
-                            reportName: reportID
-                           ) {
+                           let url = reportURLs[reportID] {
                             Button("Reveal in Finder") {
                                 SystemActions.reveal(url, profile: workspace.profile)
                             }
@@ -217,15 +216,17 @@ struct ReportsView: View {
             PageHeader(
                 kicker: L("Generated Reports"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
-                title: reports.count == 1 ? L("1 report") : L("\(reports.count) reports"),
-                subtitle: reportsFolderDisplayPath,
+                title: isLoading ? L("Reports")
+                    : reports.count == 1 ? L("1 report") : L("\(reports.count) reports"),
+                // Until the read lands the folder is unknown: output_dir may move it.
+                subtitle: isLoading ? L("Loading…") : reportsFolderDisplayPath,
                 wrapsTrailing: true
             ) {
                 WrappingRow {
                     PNPButton(title: L("Reveal in Finder"), icon: "folder") {
                         revealReportsFolder()
                     }
-                    .disabled(workspace.demoMode)
+                    .disabled(workspace.demoMode || isLoading)
                     .help(workspace.demoMode
                           ? L("Demo reports are not on disk. Revealing their folder needs a live profile.")
                           : L("Open the Generated Reports folder in Finder"))
@@ -268,7 +269,7 @@ struct ReportsView: View {
                         ) {
                             generatePDFReport()
                         }
-                        .disabled(workspace.demoMode || isGeneratingPDF || isExportingCSV)
+                        .disabled(workspace.demoMode || isLoading || isGeneratingPDF || isExportingCSV)
                         .help(
                             workspace.demoMode
                             ? DemoData.liveOnlyHelp
@@ -281,7 +282,7 @@ struct ReportsView: View {
                         ) {
                             runExportInventoryCSV()
                         }
-                        .disabled(workspace.demoMode || isGeneratingPDF || isExportingCSV)
+                        .disabled(workspace.demoMode || isLoading || isGeneratingPDF || isExportingCSV)
                         .help(
                             workspace.demoMode
                             ? DemoData.liveOnlyHelp
@@ -365,40 +366,37 @@ struct ReportsView: View {
         EqualHeightTileGrid(minTileWidth: 200) {
             StatTile(
                 label: L("Total reports"),
-                value: "\(reportStats.count)",
+                value: isLoading ? "—" : "\(reportStats.count)",
                 sub: L("Generated outputs"), fillsHeight: true)
             StatTile(
                 label: L("Disk used"),
-                value: FileDisplay.size(reportStats.totalBytes),
+                value: isLoading ? "—" : FileDisplay.size(reportStats.totalBytes),
                 sub: L("xlsx · html · pdf · csv"), fillsHeight: true)
             StatTile(
                 label: L("Snapshots archived"),
-                value: "\(snapshotCount)",
+                value: isLoading ? "—" : "\(snapshotCount)",
                 sub: snapshotFamilies.count == 1
                     ? L("1 family") : L("\(snapshotFamilies.count) families"),
                 fillsHeight: true)
             StatTile(
                 label: L("Auto-archived"),
-                value: "\(reportStats.archivedCount)",
+                value: isLoading ? "—" : "\(reportStats.archivedCount)",
                 sub: L("Moved to /archive"), fillsHeight: true)
         }
     }
 
     /// Lists and measures the library off the main thread; the task is cancelled when the
     /// profile, demo mode or `reloads` changes.
-    private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
+    private var isLoading: Bool { loadedSource != dataSource }
 
-    /// True when the lists on screen belong to another profile or demo mode; a reload of the
-    /// same source keeps them until the new read lands.
-    static func mustClear(loadedSource: String?, current: String) -> Bool {
-        loadedSource != current
-    }
+    private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
 
     private func reload() async {
         let source = dataSource
-        if Self.mustClear(loadedSource: loadedSource, current: source) {
+        if ScreenLoad.mustClear(loadedSource: loadedSource, current: source) {
             loadedSource = nil
             reports = []
+            reportURLs = [:]
             reportStats = ReportLibrary.Stats(count: 0, totalBytes: 0, archivedCount: 0)
             snapshotFamilies = []
             reportsFolder = nil
@@ -420,10 +418,11 @@ struct ReportsView: View {
                     let library = ReportLibrary()
                     return (WorkspacePaths.reportsDir(for: profile, onLine: nil),
                             library.list(profile: profile), library.stats(profile: profile),
-                            SnapshotArchiveService().families(profile: profile))
+                            SnapshotArchiveService().families(profile: profile),
+                            library.urls(profile: profile))
                 }
             ) else { return }
-            (reportsFolder, reports, reportStats, snapshotFamilies) = loaded
+            (reportsFolder, reports, reportStats, snapshotFamilies, reportURLs) = loaded
             loadedSource = source
         }
         selectedReports = selectedReports.intersection(Set(reports.map(\.id)))
@@ -591,7 +590,7 @@ struct ReportsView: View {
         // Quick Look opens the file on disk, which a demo report does not have.
         guard !workspace.demoMode,
               let selectedReport = selectedReports.first,
-              let url = ReportLibrary().url(profile: workspace.profile, reportName: selectedReport) else {
+              let url = reportURLs[selectedReport] else {
             return
         }
         quickLookURL = url
