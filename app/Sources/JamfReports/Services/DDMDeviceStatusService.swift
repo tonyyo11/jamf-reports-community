@@ -165,7 +165,7 @@ struct DDMDeviceStatusService: Sendable {
         // count twice in every aggregate above. One row per device; the first one wins.
         var seen = Set<String>()
         let records = rows.filter { seen.insert($0.deviceId).inserted }
-        let date = CloudStorage.snapshotTimestamp(of: url)
+        let date = CloudStorage.trustedSnapshotTimestamp(of: url)
         return Snapshot(records: records, isDetected: true, readFailed: false, snapshotDate: date,
                         sourceDates: date.map { [kind: $0] } ?? [:])
     }

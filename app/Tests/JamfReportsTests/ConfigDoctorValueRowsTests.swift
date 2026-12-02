@@ -237,6 +237,32 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(try rows("jamf_cli:\n  collect_skip: [sofa]\n"), [])
     }
 
+    func testAListKeyThatIsNotAListOrHoldsANonTextItemIsNamed() throws {
+        let yaml = """
+        sheets:
+          only: Overview
+          skip: [Charts, {a: 1}]
+        custom_eas:
+          - name: OS
+            column: OS
+            type: version
+            current_versions: "15.7"
+        platform:
+          compliance_benchmarks: [CIS, 5]
+        """
+        let found = try rows(yaml)
+        func hit(_ id: String) -> String? { found.first { $0.id == id }?.detail }
+        XCTAssertEqual(hit("config.value.sheets.only.notList"),
+                       "sheets.only is not a list, so the app ignores it.")
+        XCTAssertEqual(hit("config.value.sheets.skip.dropped"),
+                       "\"{a: 1}\" in sheets.skip is not text, so the app skips it.")
+        XCTAssertEqual(hit("config.value.custom_eas[0].current_versions.notList"),
+                       "custom_eas[0].current_versions is not a list, so the app ignores it.")
+        XCTAssertEqual(hit("config.value.platform.compliance_benchmarks.dropped"),
+                       "\"5\" in platform.compliance_benchmarks is not text, so the app skips it.")
+        XCTAssertNil(hit("config.value.sheets.order.notList"))
+    }
+
     func testCollectSkipNamesCoreAndUnknownEntries() throws {
         let found = try rows("jamf_cli:\n  collect_skip: [update_status, computers, Foo]\n")
         XCTAssertEqual(

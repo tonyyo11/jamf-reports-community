@@ -189,10 +189,7 @@ struct GroupInventoryService: Sendable {
     }
 
     private static func savedDate(of url: URL) -> Date {
-        CloudStorage.snapshotTimestamp(of: url)
-            ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
-            ?? .distantPast
+        FileManager.snapshotDate(of: url) ?? .distantPast
     }
 
     // MARK: - Private loaders

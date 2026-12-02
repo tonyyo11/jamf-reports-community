@@ -33,6 +33,7 @@ extension ConfigDoctorService {
         rows += thresholdValueRows(config)
         rows += wholeNumberRows(raw)
         rows += customEAValueRows(config)
+        rows += textListRows(raw)
         rows += alertValueRows(config.alerts, raw: raw)
         rows += productValueRows(config, profile: profile)
         rows += displayValueRows(raw)
@@ -383,6 +384,38 @@ extension ConfigDoctorService {
                 "thresholds.contact_gap_days",
                 L("\(shown(typed.typed)) is not a whole number from 1 to 365. The app uses \(ContactGap.defaultDays)."),
                 L("Set a whole number of days from 1 to 365, or remove the key.")))
+        }
+        return rows
+    }
+
+    /// The text-list keys the decoder reads leniently: a value that is no list reads as unset and a
+    /// non-text item is skipped, so each is named from the file as typed.
+    private static func textListRows(_ raw: [String: Any]) -> [DoctorRow] {
+        var found: [(key: String, value: Any?)] = ["only", "skip", "order"].map {
+            ("sheets.\($0)", ConfigLoader.rawValue(at: ["sheets", $0], in: raw))
+        }
+        found.append(("platform.compliance_benchmarks",
+                      ConfigLoader.rawValue(at: ["platform", "compliance_benchmarks"], in: raw)))
+        let eas = ConfigLoader.rawValue(at: ["custom_eas"], in: raw) as? [Any] ?? []
+        for (index, ea) in eas.enumerated() {
+            found.append(("custom_eas[\(index)].current_versions",
+                          (ea as? [String: Any])?["current_versions"]))
+        }
+        var rows: [DoctorRow] = []
+        for (key, value) in found {
+            guard let value, !(value is NSNull) else { continue }
+            guard let items = value as? [Any] else {
+                rows.append(valueRow(
+                    key, L("\(key) is not a list, so the app ignores it."),
+                    L("Write it as a list of text values."), tag: ".notList"))
+                continue
+            }
+            let strays = items.filter { !($0 is String) }.map { ConfigSchema.displayText(yamlish($0)) }
+            if !strays.isEmpty {
+                rows.append(valueRow(
+                    key, L("\(listed(strays)) in \(key) is not text, so the app skips it."),
+                    L("Quote it to keep it as text."), tag: ".dropped"))
+            }
         }
         return rows
     }

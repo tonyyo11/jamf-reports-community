@@ -63,6 +63,8 @@ versions in this repository map to git tags.
 - The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
 - A far-future date in a snapshot's file name no longer dates the server-health credential figures, the Protect agent health check or its first-seen date; such a file reads as having no date.
 - One non-text item in `sheets.only`, `sheets.skip`, `sheets.order`, a custom EA's `current_versions` or `platform.compliance_benchmarks` is skipped and the rest of the list is used, instead of config.yaml failing to load.
+- A far-future date in a snapshot's file name no longer dates the server-health credential figures, the Protect agent health check or its first-seen date; such a file reads as having no date. The MDM command health, DDM, Groups & Searches and Jamf School snapshot dates follow the same rule.
+- One non-text item in `sheets.only`, `sheets.skip`, `sheets.order`, a custom EA's `current_versions` or `platform.compliance_benchmarks` is skipped and the rest of the list is used, instead of config.yaml failing to load. Config Doctor names the skipped item, and a value that is not a list at all.
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.
 - The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
 - Reports and Data Sources no longer freeze the window while they list and open every report workbook and snapshot family.

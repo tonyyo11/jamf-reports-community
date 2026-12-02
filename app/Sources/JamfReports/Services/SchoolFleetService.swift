@@ -292,10 +292,7 @@ enum SchoolFleetService {
     }
 
     private static func snapshotDate(of file: URL) -> Date {
-        CloudStorage.snapshotTimestamp(of: file)
-            ?? (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
-            ?? Date.distantPast
+        FileManager.snapshotDate(of: file) ?? Date.distantPast
     }
 
     /// The first key holding a string or number, as text; "" when none does.

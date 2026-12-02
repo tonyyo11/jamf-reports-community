@@ -78,7 +78,7 @@ struct MDMCommandHealthService: Sendable {
             )
             return .unreadable
         }
-        let date = CloudStorage.snapshotTimestamp(of: url)
+        let date = CloudStorage.trustedSnapshotTimestamp(of: url)
         return Snapshot(records: rows, isDetected: true, readFailed: false, snapshotDate: date,
                         sourceDates: date.map { [kind: $0] } ?? [:])
     }

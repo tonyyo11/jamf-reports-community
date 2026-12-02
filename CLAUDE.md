@@ -199,7 +199,7 @@ count, the stale count, the inventory, the site-scope check), `mobile-devices-li
 mobile-only fleet (see **Fleet-aware collecting**),
 Jamf School's `school-devices`, and in a Protect-only environment `protect-computers`; beside an
 MDM every Protect source is optional. Underscores and hyphens are interchangeable; a core name or
-anything that is no source is ignored (Config Doctor's value row names it).
+anything that is no source is ignored (Config Doctor's value row names it). The same lenient list read (`StringOrIgnored`, `lenientStrings`) covers `sheets.only`, `sheets.skip`, `sheets.order`, a custom EA's `current_versions` and `platform.compliance_benchmarks`: a non-text item is skipped and the rest kept, a value that is no list reads as unset, and Config Doctor names either (`textListRows`: `.notList`, `.dropped`).
 `ReportEngine.listedSkipKinds` normalizes the list (trimmed, lowercased, narrowed to the
 optional kinds) and `collectSkipKinds` adds the dependents (`patch-status` off also turns off
 `patch-release-dates` and `patch-device-failures`). Code never reads the key directly: the one
