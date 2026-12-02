@@ -2011,7 +2011,8 @@ file (legacy import or live run) populates that field.
   symlink-resolved binary by its size, inode, mtime and ctime, all from one `stat()`, and
   `OnboardingFlow.runWithPTY` re-verifies the resolved path immediately before `process.run()`
   on both auth paths. `CLIBridge.run`, `runAndCapture` and `JamfCLIProbe` do the same at the
-  launch (`JamfCLIIdentity.verifiedLaunchURL`) and launch the resolved file they verified, so a
+  launch (`JamfCLIIdentity.verifiedLaunchURL`; the two runners through `CLIBridge.verifiedLaunch`,
+  `codesignGate` with the URL, whose refusal logs the `[fatal]` line once) and launch the resolved file they verified, so a
   link repointed after a caller's gate runs nothing. The fingerprint is an `lstat` of that
   resolved path (a regular file only), taken before and after the signature check; only a
   match is cached. Every jamf-cli child but the onboarding PTY gets

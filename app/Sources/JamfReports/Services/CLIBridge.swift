@@ -199,13 +199,6 @@ final class CLIBridge {
         timeout: TimeInterval? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
-        // M-01: re-verify jamf-cli signature before each spawn so a
-        // post-onboarding binary swap on a user-writable path
-        // (/opt/homebrew/bin) cannot receive credentials.
-        if let gateError = Self.codesignGate(executable: executable, onLine: onLine) {
-            throw gateError
-        }
-
         // Gate the continuation resume on BOTH stdout EOF and stderr EOF in addition
         // to process termination. Resuming in terminationHandler alone races the final
         // readabilityHandler deliveries — they run on different GCD queues, so under
@@ -225,10 +218,14 @@ final class CLIBridge {
         let code = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, Error>) in
                 let completion = ProcessCompletion(continuation)
-                // Verified again at the launch: the resolved file the gate approved is what
-                // runs, so a link repointed since the gate launches nothing.
-                guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(for: executable) else {
-                    completion.failWithLaunchError(.codesignRejected)
+                // M-01: jamf-cli's signature is checked here, at the launch, and the resolved
+                // file it approved is what runs, so a swap on a user-writable path
+                // (/opt/homebrew/bin) or a link repointed earlier cannot receive credentials.
+                let launchURL: URL
+                switch Self.verifiedLaunch(executable: executable, onLine: onLine) {
+                case .success(let url): launchURL = url
+                case .failure(let error):
+                    completion.failWithLaunchError(error)
                     return
                 }
                 let process = Process()
@@ -325,11 +322,6 @@ final class CLIBridge {
     ) async throws -> (Int32, Data) {
         let box = DataBox()
 
-        // M-01: same gate as `run` — verify before spawn.
-        if let gateError = Self.codesignGate(executable: executable, onLine: onLine) {
-            throw gateError
-        }
-
         // Resumes the async continuation only once BOTH pipes have reached EOF
         // (an empty `availableData` delivery) and the process has terminated.
         // Resuming on `terminationHandler` alone races the final
@@ -344,10 +336,14 @@ final class CLIBridge {
         let code = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, Error>) in
                 let completion = ProcessCompletion(continuation)
-                // Verified again at the launch: the resolved file the gate approved is what
-                // runs, so a link repointed since the gate launches nothing.
-                guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(for: executable) else {
-                    completion.failWithLaunchError(.codesignRejected)
+                // M-01: jamf-cli's signature is checked here, at the launch, and the resolved
+                // file it approved is what runs, so a swap on a user-writable path
+                // (/opt/homebrew/bin) or a link repointed earlier cannot receive credentials.
+                let launchURL: URL
+                switch Self.verifiedLaunch(executable: executable, onLine: onLine) {
+                case .success(let url): launchURL = url
+                case .failure(let error):
+                    completion.failWithLaunchError(error)
                     return
                 }
                 let process = Process()
@@ -2688,12 +2684,24 @@ try await ReportEngine.inventoryCSV(
         executable: URL,
         onLine: (LogLine) -> Void
     ) -> CLIBridgeError? {
+        if case .failure(let error) = verifiedLaunch(executable: executable, onLine: onLine) {
+            return error
+        }
+        return nil
+    }
+
+    /// `codesignGate` with the file to launch: jamf-cli's resolved path as verified, any other
+    /// binary as given. A refusal logs the `[fatal]` line once.
+    nonisolated static func verifiedLaunch(
+        executable: URL,
+        onLine: (LogLine) -> Void
+    ) -> Result<URL, CLIBridgeError> {
         guard executable.lastPathComponent == "jamf-cli" else {
-            return nil
+            return .success(executable)
         }
         switch JamfCLIIdentity.ensureVerifiedJamfCLI(executable: executable) {
-        case .success:
-            return nil
+        case .success(let verified):
+            return .success(verified)
         case .failure(let error):
             AppLogger.cli.error(
                 "CLIBridge: codesign gate rejected \(executable.path, privacy: .private): \(String(describing: error), privacy: .private)"
@@ -2703,7 +2711,7 @@ try await ReportEngine.inventoryCSV(
                 level: .fail,
                 text: "[fatal] jamf-cli signature verification failed — refusing to launch \(executable.path)"
             ))
-            return .codesignRejected
+            return .failure(.codesignRejected)
         }
     }
 

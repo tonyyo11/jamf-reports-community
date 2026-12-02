@@ -68,6 +68,32 @@ final class CLIBridgeCodesignGateTests: XCTestCase {
                        "User-visible diagnostic must mention signature verification: got \(lines.map { $0.text })")
     }
 
+    /// The check runs once, at the launch, in both runners, and a refusal says so once.
+    func testARefusalAtTheLaunchIsReportedOnceByBothRunners() async throws {
+        let fake = tempDir.appendingPathComponent("jamf-cli")
+        try Data("not-a-real-binary".utf8).write(to: fake)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)], ofItemAtPath: fake.path)
+        for capture in [false, true] {
+            let collector = LogLineCollector()
+            do {
+                if capture {
+                    _ = try await CLIBridge().runAndCapture(
+                        executable: fake, arguments: [], onLine: { collector.append($0) })
+                } else {
+                    _ = try await CLIBridge().run(
+                        executable: fake, arguments: [], onLine: { collector.append($0) })
+                }
+                XCTFail("an unverified jamf-cli must be refused")
+            } catch let error as CLIBridgeError {
+                XCTAssertEqual(error, .codesignRejected)
+            }
+            XCTAssertEqual(collector.snapshot().filter {
+                $0.level == .fail && $0.text.contains("signature verification failed")
+            }.count, 1, "capture: \(capture)")
+        }
+    }
+
     // MARK: - Gate skipped for non-jamf-cli executables
 
     func testRunSkipsGateForNonJamfCLIExecutable() async throws {
