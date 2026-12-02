@@ -665,7 +665,7 @@ private func scheduledRunSingleBody(
             print(line)
             recorder?.record(line)
             recorder?.finish(exitCode: 0)
-            progress.ranToEnd = true
+            // Nothing rendered: not a run that did its work.
             return 0
         case .proceed(let state, let notes):
             holdsGenerateClaim = state.holdsClaim

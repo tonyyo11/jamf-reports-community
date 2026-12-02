@@ -254,8 +254,10 @@ extension ReportEngine {
             get { state.withLock { $0.refused } }
             set { state.withLock { $0.refused = newValue } }
         }
+        /// A run that stopped for any reason (a stop the tick does not continue included) is cut
+        /// short, whatever it set before the stop.
         var runEnd: ScheduleRunOutcome.RunEnd {
-            ranToEnd ? .finished : refused ? .refused : .unfinished
+            stop != nil ? .unfinished : ranToEnd ? .finished : refused ? .refused : .unfinished
         }
 
         func addPlanned(_ names: [String]) {

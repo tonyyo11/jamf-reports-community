@@ -489,6 +489,15 @@ final class TickLoopRetireTests: XCTestCase {
         XCTAssertEqual(asked, ["\(label) kept: \(reason)"])
     }
 
+    /// A stop the tick does not continue (a manual refresh, any Protect-only stop) still means
+    /// the run was cut short, whatever it set before the stop.
+    func testARunCutShortByAManualRefreshIsUnfinished() {
+        let progress = ReportEngine.RunProgress()
+        progress.ranToEnd = true
+        progress.recordStop(.manualRefresh(sameWorkspaceFull: true), left: ["computers"])
+        XCTAssertEqual(progress.runEnd, .unfinished)
+    }
+
     func testARunThatAttemptedNoProfileDoesNotRetire() {
         let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .refused), ("beta", .refused)])
         XCTAssertFalse(verdict.ranToEnd)
