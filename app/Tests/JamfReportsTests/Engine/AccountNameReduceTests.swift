@@ -306,6 +306,22 @@ final class AccountNameReduceTests: XCTestCase {
         func next() -> Int { lock.lock(); defer { count += 1; lock.unlock() }; return count }
     }
 
+    /// An evicted cloud placeholder is not read (that would download it): counted, and the
+    /// pass stays incomplete so the next one tries it again.
+    func testAnEvictedPlaceholderIsNotReadAndKeepsThePassIncomplete() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.isPlaceholder = { _ in true }
+        let record = ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }), walkDependencies: deps,
+            onLine: { _ in })
+        XCTAssertEqual(record?.skipped.placeholder, 1)
+        XCTAssertEqual(record?.complete, false)
+        XCTAssertEqual(try text(file), Self.names)
+    }
+
     func testA25NothingIsWrittenWithoutTheLock() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         XCTAssertNil(try reduce(holds: false))

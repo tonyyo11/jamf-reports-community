@@ -322,9 +322,10 @@ extension ReportEngine {
     private static func loadCheckedList(
         stateDir: URL, dataDir: URL, targets: [ReduceTarget]
     ) -> CheckedList {
+        // The manifest's cap: the list grows with the same folders (about 140,000 entries).
         guard let data = BoundedFile.stateData(
             stateDir.appendingPathComponent(accountNamesCheckedFile),
-            limit: BoundedFile.documentLimit, inside: dataDir),
+            limit: SnapshotManifest.maxManifestBytes, inside: dataDir),
               let list = try? stateCoder.decoder.decode(CheckedList.self, from: data),
               list.version == 1 else { return CheckedList() }
         let folders = Dictionary(
