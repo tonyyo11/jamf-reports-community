@@ -108,7 +108,7 @@ final class ProtectAgentHealthBoundaryTests: XCTestCase {
     func testAReportRowNamesItsBaseline() throws {
         let computers = try rows(#"[{"signaturesVersion":100}]"#)
         let row = evaluate(computers, published: [(101, 30)]).reportRows[0]
-        XCTAssertEqual(row.value, "1 of 1")
+        XCTAssertEqual(row.value, "1 of 1 computer")
         XCTAssertTrue(row.detail.hasPrefix("Compared with version 101, published "), row.detail)
     }
 }
