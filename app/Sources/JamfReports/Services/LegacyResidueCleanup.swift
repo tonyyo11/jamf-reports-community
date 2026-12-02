@@ -92,36 +92,12 @@ enum LegacyResidueCleanup {
         // Read once, and only when a folder reaches that gate.
         var outputPaths: [[String]]?, readPaths = false
         var moved = 0
-        for label in names {
+        folders: for label in names {
             guard let info = candidate(label, in: fd, deps: deps) else { continue }
-            guard let state = deps.loadedState(label) else {
-                // 30 s a folder under the tick lock: the next sweep asks again.
-                deps.logOncePerDay("r6-launchctl", "kept pre-2.8 launchd log folders: "
-                    + "launchctl print did not answer")
-                break
-            }
-            guard state == LaunchAgentService.notLoadedExit else { continue }
-            if !readPaths {
-                (outputPaths, readPaths) = (remainingOutputPaths(in: deps.agentsDir), true)
-            }
-            guard let paths = outputPaths else {
-                deps.logOncePerDay("r6-held", "kept pre-2.8 launchd log folders: a plist in "
-                    + "LaunchAgents could not be read, so where it writes is unknown")
-                break
-            }
-            let folder = deps.logsDir.appendingPathComponent(label, isDirectory: true)
-            guard !paths.contains(where: { isInside($0, folder) }) else { continue }
-            var now = stat()
-            guard lstat(folder.path, &now) == 0, now.st_dev == info.st_dev,
-                  now.st_ino == info.st_ino else { continue }
-            do {
-                try deps.trash(folder)
-                moved += 1
-            } catch {
-                // Gone: the tick and the app swept together and the other one moved it.
-                guard lstat(folder.path, &now) == 0 else { continue }
-                deps.logOncePerDay("r6-kept-\(label)", "kept the pre-2.8 launchd log folder "
-                    + "\(label): it could not be moved to the Trash; the next sweep tries again")
+            switch verdict(label, deps: deps, paths: &outputPaths, read: &readPaths) {
+            case .keep: continue
+            case .stop: break folders
+            case .trash: if trash(label, judged: info, deps: deps) { moved += 1 }
             }
         }
         if moved > 0 {
@@ -129,6 +105,49 @@ enum LegacyResidueCleanup {
                 + "schedules to the Trash")
         }
         return moved
+    }
+
+    private enum Verdict { case keep, stop, trash }
+
+    /// Launchd's state, then the output paths of the plists left (read into `paths` once). No
+    /// launchctl answer, or a plist that could not be read, stops the step for this sweep.
+    private static func verdict(
+        _ label: String, deps: Dependencies, paths: inout [[String]]?, read: inout Bool
+    ) -> Verdict {
+        guard let state = deps.loadedState(label) else {
+            // 30 s a folder under the tick lock: the next sweep asks again.
+            deps.logOncePerDay("r6-launchctl", "kept pre-2.8 launchd log folders: "
+                + "launchctl print did not answer")
+            return .stop
+        }
+        guard state == LaunchAgentService.notLoadedExit else { return .keep }
+        if !read { (paths, read) = (remainingOutputPaths(in: deps.agentsDir), true) }
+        guard let paths else {
+            deps.logOncePerDay("r6-held", "kept pre-2.8 launchd log folders: a plist in "
+                + "LaunchAgents could not be read, so where it writes is unknown")
+            return .stop
+        }
+        let folder = deps.logsDir.appendingPathComponent(label, isDirectory: true)
+        return paths.contains { isInside($0, folder) } ? .keep : .trash
+    }
+
+    /// Moves the folder to the Trash while it is still the one judged; true when it moved.
+    private static func trash(_ label: String, judged: stat, deps: Dependencies) -> Bool {
+        let folder = deps.logsDir.appendingPathComponent(label, isDirectory: true)
+        var now = stat()
+        guard lstat(folder.path, &now) == 0, now.st_dev == judged.st_dev,
+              now.st_ino == judged.st_ino else { return false }
+        do {
+            try deps.trash(folder)
+            return true
+        } catch {
+            // Gone: the tick and the app swept together and the other one moved it.
+            if lstat(folder.path, &now) == 0 {
+                deps.logOncePerDay("r6-kept-\(label)", "kept the pre-2.8 launchd log folder "
+                    + "\(label): it could not be moved to the Trash; the next sweep tries again")
+            }
+            return false
+        }
     }
 
     /// The folder's `stat` when `label` is a real folder (not a link) named by a valid label

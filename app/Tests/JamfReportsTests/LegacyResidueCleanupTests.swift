@@ -950,6 +950,45 @@ final class LegacyLaunchdLogTests: XCTestCase {
         XCTAssertEqual(launchctl, [])
     }
 
+    /// A plist check that fails for any reason but "no such file" keeps the folder.
+    func testAPlistCheckThatFailsKeepsTheFolder() throws {
+        let url = try folder()
+        chmod(agents.path, 0o000)
+        addTeardownBlock { [agents] in chmod(agents.path, 0o700) }
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(url))
+        XCTAssertEqual(launchctl, [])
+    }
+
+    /// LaunchAgents a link: its plists are not read, so every folder stays.
+    func testALinkedAgentsFolderHoldsEveryFolder() throws {
+        let url = try folder()
+        let real = base.appendingPathComponent("RealAgents", isDirectory: true)
+        try FileManager.default.moveItem(at: agents, to: real)
+        try FileManager.default.createSymbolicLink(at: agents, withDestinationURL: real)
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(url))
+        XCTAssertTrue(first.hasPrefix("r6-held: "), first)
+    }
+
+    /// No LaunchAgents folder: no plist is left to write anywhere.
+    func testNoAgentsFolderHoldsNothing() throws {
+        let url = try folder()
+        try FileManager.default.removeItem(at: agents)
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertFalse(exists(url))
+    }
+
+    /// Only `*.plist` files are read: a link of another name holds nothing.
+    func testAnEntryThatIsNoPlistIsNotRead() throws {
+        let url = try folder()
+        try FileManager.default.createSymbolicLink(
+            at: agents.appendingPathComponent("notes.txt"),
+            withDestinationURL: base.appendingPathComponent("nowhere"))
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertFalse(exists(url))
+    }
+
     func testNoLogsFolderIsNothingToDo() throws {
         try FileManager.default.removeItem(at: logs)
         LegacyResidueCleanup.sweepPerMac(deps: deps())
