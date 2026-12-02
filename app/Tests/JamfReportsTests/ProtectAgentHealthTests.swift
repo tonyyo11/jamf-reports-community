@@ -290,6 +290,24 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertNotEqual(snapshot, other, "== sees agent health")
     }
 
+    func testALandedEmptyComputersListMeasuresEveryAgentFindingAsAbsent() throws {
+        let figures = try XCTUnwrap(ReportEngine.protectAgentFigures(
+            ProtectDashboardService.Snapshot.empty, landed: ["protect-computers"]))
+        XCTAssertEqual(figures.disconnected, .init(nil), "never yesterday's share beside 0 Macs")
+        XCTAssertEqual(figures.signaturesBehind, .init(nil))
+        XCTAssertEqual(figures.agentBehind, .init(nil))
+        let older = DailySummary(
+            date: "2026-12-01", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", protectDisconnected: .init(met: 3, of: 9))
+        var protect = ProtectSummaryFigures()
+        protect.agent = figures
+        XCTAssertNil(older.withEnvironment(products: nil, protect: protect)
+            .protectDisconnected)
+        XCTAssertNil(ReportEngine.protectAgentFigures(
+            ProtectDashboardService.Snapshot.empty, landed: []), "not landed: earlier value stands")
+    }
+
     func testTheDemoShowsEveryFinding() throws {
         let health = try XCTUnwrap(DemoData.protectSnapshot.agentHealth)
         XCTAssertEqual(health.macs.count, DemoData.protectSnapshot.computers.count)
