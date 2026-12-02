@@ -710,7 +710,8 @@ final class ArchiveAndRemoveRuleTests: XCTestCase {
     private func remove(
         _ labels: [String]? = nil, bootout: Int32?, print: Int32? = 113,
         onBootout: @escaping @Sendable () -> Void = {},
-        accept: (Data) -> Bool = { _ in true }
+        accept: (Data) -> Bool = { _ in true },
+        now: () -> Date = Date.init
     ) -> LaunchAgentService.ConsolidationRemovalResult {
         let calls = calls
         return LaunchAgentService.archiveAndRemove(
@@ -724,7 +725,7 @@ final class ArchiveAndRemoveRuleTests: XCTestCase {
                 calls.withLock { $0.append("print \(label)") }
                 return print
             },
-            accept: accept)
+            accept: accept, now: now)
     }
 
     private func archived() -> [String] {
@@ -818,6 +819,23 @@ final class ArchiveAndRemoveRuleTests: XCTestCase {
         try FileManager.default.moveItem(
             at: other, to: agents.appendingPathComponent("\(label).plist"))
         XCTAssertTrue(remove(bootout: 0).causes[label]?.contains("Label") == true)
+    }
+
+    /// An archive copy of other bytes already at this second's name: the next name is taken.
+    func testACopyOfOtherBytesAtTheSameStampTakesASuffixedName() throws {
+        try plist()
+        let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd_HHmmss"
+        let stamp = formatter.string(from: fixed)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try Data("other".utf8).write(
+            to: archive.appendingPathComponent("\(label).\(stamp).plist"))
+        let result = remove(bootout: 0, now: { fixed })
+        XCTAssertEqual(result.removed, [label])
+        XCTAssertEqual(Set(archived()), ["\(label).\(stamp).plist", "\(label).\(stamp)-2.plist"])
     }
 
     func testAnEarlierArchiveCopyWithTheSameBytesIsReused() throws {

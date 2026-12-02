@@ -58,4 +58,34 @@ final class ScheduleConsolidationTests: XCTestCase {
         }
         XCTAssertFalse(removed.withLock { $0 })
     }
+
+    @MainActor
+    func testRetireIsRefusedWhileACollectRunsOrATickHoldsTheLock() async throws {
+        let lock = useTemporaryTickLock()
+        let removed = OSAllocatedUnfairLock(initialState: false)
+        let remove: @Sendable ([String]) -> LaunchAgentService.ConsolidationRemovalResult = {
+            removed.withLock { $0 = true }
+            return LaunchAgentService.ConsolidationRemovalResult(
+                removed: $0, rejected: [], archiveDir: nil)
+        }
+        do {
+            try await CLIBridge.holdingTickLock {
+                _ = try await ScheduleConsolidation.retire(["x"], remove: remove)
+            }
+            XCTFail("the retire ran inside a collect's hold")
+        } catch let error as CLIBridgeError {
+            XCTAssertEqual(error, .collectInProgress)
+        }
+        guard case .acquired(let tick) = lock.claim(pid: 4242) else {
+            return XCTFail("the test could not take the lock")
+        }
+        defer { tick.release() }
+        do {
+            _ = try await ScheduleConsolidation.retire(["x"], remove: remove)
+            XCTFail("the retire ran while a tick held the lock")
+        } catch let error as CLIBridgeError {
+            XCTAssertEqual(error, .tickLockHeld)
+        }
+        XCTAssertFalse(removed.withLock { $0 })
+    }
 }

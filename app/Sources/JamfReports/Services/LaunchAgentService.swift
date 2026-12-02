@@ -51,7 +51,8 @@ enum LaunchAgentService {
         archiveDir: URL = archivedAgentsDir(),
         bootout: LaunchctlCall = { launchctl("bootout", $0) },
         loadedState: LaunchctlCall = { launchctl("print", $0) },
-        accept: (Data) -> Bool = { _ in true }
+        accept: (Data) -> Bool = { _ in true },
+        now: () -> Date = Date.init
     ) -> ConsolidationRemovalResult {
         var removed: [String] = [], rejected: [String] = [], declined: [String] = []
         var notify: [String] = [], causes: [String: String] = [:]
@@ -66,7 +67,7 @@ enum LaunchAgentService {
         for label in labels {
             switch retireOne(
                 label, in: folder, includingManaged: includingManaged, archiveDir: archiveDir,
-                bootout: bootout, loadedState: loadedState, accept: accept) {
+                bootout: bootout, loadedState: loadedState, accept: accept, now: now) {
             case .removed(let carriedNotify):
                 removed.append(label)
                 didArchive = true
@@ -94,7 +95,7 @@ enum LaunchAgentService {
     private static func retireOne(
         _ label: String, in folder: LegacyResidueCleanup.HeldFolder?, includingManaged: Bool,
         archiveDir: URL, bootout: LaunchctlCall, loadedState: LaunchctlCall,
-        accept: (Data) -> Bool
+        accept: (Data) -> Bool, now: () -> Date
     ) -> RetireStep {
         guard label != AutomationHealth.tickerLabel,
               includingManaged || !ManagedAutomation.owns(label) else {
@@ -121,7 +122,7 @@ enum LaunchAgentService {
                 + "launchctl print gui/<uid> does not answer for", archived: false)
         }
         let copy = redactedPlistData(plist.bytes) ?? plist.bytes
-        guard archive(copy, label: label, into: archiveDir) else {
+        guard archive(copy, label: label, into: archiveDir, now: now()) else {
             return .kept(cause: "it could not be archived", archived: false)
         }
         if let cause = notGoneCause(label, bootout: bootout, loadedState: loadedState) {
@@ -230,7 +231,7 @@ enum LaunchAgentService {
     /// `data` in `dir` (made 0700, a link there refused), written exclusively at 0600 and read
     /// back, or a copy of `label` already there with the same bytes, so an attempt that keeps
     /// the plist (and retries at the next run) adds no second copy.
-    private static func archive(_ data: Data, label: String, into dir: URL) -> Bool {
+    private static func archive(_ data: Data, label: String, into dir: URL, now: Date) -> Bool {
         let hash = SHA256.hash(data: data).hexString
         do {
             try WorkspacePaths.makeOwnerOnlyFolder(dir)
@@ -240,7 +241,7 @@ enum LaunchAgentService {
             if earlier.contains(where: {
                 BoundedFile.fingerprint(dir.appendingPathComponent($0), inside: dir)?.sha256 == hash
             }) { return true }
-            let stamp = archiveTimestampFormatter.string(from: Date())
+            let stamp = archiveTimestampFormatter.string(from: now)
             // Two copies of other bytes within one second take the next free name.
             for n in 1...LegacyResidueCleanup.maxSuffix {
                 let dest = dir.appendingPathComponent(
