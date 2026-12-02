@@ -81,8 +81,8 @@ enum LegacyResidueCleanup {
     /// unread, only when `<label>.plist` is gone (one `lstat`, before any launchctl call),
     /// `launchctl print` answers not loaded, and no plist left in `agentsDir` sends its output
     /// inside it. A plist that cannot be read, or a listing cut short, may name any folder, so
-    /// every folder then stays; one read and not a property list names none. Returns the number
-    /// moved.
+    /// every folder then stays; one read and not a property list names none. Past the file
+    /// checks it runs at most once a local day (`claimDay`). Returns the number moved.
     @discardableResult
     static func trashLaunchdLogs(deps: Dependencies) -> Int {
         let fd = open(deps.logsDir.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -91,9 +91,15 @@ enum LegacyResidueCleanup {
         guard let names = names(in: fd) else { return 0 }
         // Read once, and only when a folder reaches that gate.
         var outputPaths: [[String]]?, readPaths = false
-        var moved = 0
+        var moved = 0, claimed = false
         folders: for label in names {
             guard let info = candidate(label, in: fd, deps: deps) else { continue }
+            // Once a local day past the file checks: a folder kept today would cost a launchctl
+            // call and a plist read every wake. A day that cannot be stamped skips the step.
+            if !claimed {
+                guard deps.claimDay("r6-launchd-logs") else { break }
+                claimed = true
+            }
             switch verdict(label, deps: deps, paths: &outputPaths, read: &readPaths) {
             case .keep: continue
             case .stop: break folders

@@ -79,7 +79,8 @@ when it passes 1 MB). A cleanup that keeps failing writes its line at most once 
   address removed. The old folder is removed only when it is empty.
 - **Old launchd log folders.** Before 2.8, each schedule had launchd write its output to
   `~/Library/Logs/JamfReports/<schedule label>/` (`stdout.log` and `stderr.log`, with no size
-  limit). Such a folder moves to the Trash, unread, once that schedule's file is gone from
+  limit). Checked once a day, such a folder moves to the Trash, unread, once that schedule's
+  file is gone from
   `~/Library/LaunchAgents`, launchd confirms the schedule is no longer loaded, and no schedule
   file left there writes into the folder. While a schedule file there cannot be read, or launchd
   does not answer, every folder stays. `diagnostics/`, `crash_*.log` and `legacy-cleanup.log`

@@ -667,6 +667,8 @@ final class LegacyLaunchdLogTests: XCTestCase {
     private let label = "\(LaunchAgentWriter.labelPrefix).alpha.daily-report"
     private let lines = OSAllocatedUnfairLock(initialState: [String]())
     private let calls = OSAllocatedUnfairLock(initialState: [String]())
+    /// Keys `claimDay` handed out; a test empties it to start a new day.
+    private let claimed = OSAllocatedUnfairLock(initialState: Set<String>())
 
     override func setUpWithError() throws {
         base = FileManager.default.temporaryDirectory
@@ -684,13 +686,13 @@ final class LegacyLaunchdLogTests: XCTestCase {
         print: Int32? = 113,
         trash: (@Sendable (URL) throws -> Void)? = nil
     ) -> LegacyResidueCleanup.Dependencies {
-        let lines = lines, calls = calls, trashDir = trashDir
+        let lines = lines, calls = calls, trashDir = trashDir, claimed = claimed
         return LegacyResidueCleanup.Dependencies(
             roots: { [] }, archiveDir: base.appendingPathComponent("archive"),
             isShared: { _ in false },
             log: { line in lines.withLock { $0.append(line) } },
             logOncePerDay: { key, line in lines.withLock { $0.append("\(key): \(line)") } },
-            claimDay: { _ in true },
+            claimDay: { key in claimed.withLock { $0.insert(key).inserted } },
             agentsDir: agents, ownExecutable: nil,
             bootout: { label in calls.withLock { $0.append("bootout \(label)") }; return 0 },
             loadedState: { label in calls.withLock { $0.append("print \(label)") }; return print },
@@ -762,6 +764,7 @@ final class LegacyLaunchdLogTests: XCTestCase {
     func testALabelLaunchdStillHasOrCannotAnswerForKeepsItsFolder() throws {
         let url = try folder()
         for answer: Int32? in [0, 5, nil] {
+            claimed.withLock { $0.removeAll() }
             LegacyResidueCleanup.sweepPerMac(deps: deps(print: answer))
             XCTAssertTrue(exists(url), "print \(String(describing: answer))")
         }
@@ -782,6 +785,7 @@ final class LegacyLaunchdLogTests: XCTestCase {
     func testAnotherPlistWritingInsideKeepsTheFolder() throws {
         let url = try folder()
         for key in ["StandardOutPath", "StandardErrorPath"] {
+            claimed.withLock { $0.removeAll() }
             let other = try plist("legacy-python", [
                 "Label": "\(LaunchAgentWriter.labelPrefix).python",
                 "ProgramArguments": ["/usr/bin/python3", "jamf-reports-community.py"],
@@ -802,6 +806,7 @@ final class LegacyLaunchdLogTests: XCTestCase {
             privateForm + "/stderr.log", privateForm + "/not/yet/written.log",
             url.path.uppercased() + "/x.log", url.path,
         ] {
+            claimed.withLock { $0.removeAll() }
             try plist("other", ["Label": "other", "StandardErrorPath": path])
             LegacyResidueCleanup.sweepPerMac(deps: deps())
             XCTAssertTrue(exists(url), path)
@@ -987,6 +992,28 @@ final class LegacyLaunchdLogTests: XCTestCase {
             withDestinationURL: base.appendingPathComponent("nowhere"))
         LegacyResidueCleanup.sweepPerMac(deps: deps())
         XCTAssertFalse(exists(url))
+    }
+
+    /// Once a local day: a folder kept today costs no launchctl call on the next wake.
+    func testASecondSweepTheSameDayAsksLaunchdNothing() throws {
+        let url = try folder()
+        LegacyResidueCleanup.sweepPerMac(deps: deps(print: 0))
+        LegacyResidueCleanup.sweepPerMac(deps: deps(print: 0))
+        XCTAssertEqual(launchctl, ["print \(label)"])
+        claimed.withLock { $0.removeAll() }  // the next day
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertFalse(exists(url))
+    }
+
+    /// Nor a read of the plists: the held line is not written again.
+    func testASecondSweepTheSameDayReadsNoPlist() throws {
+        try folder()
+        try FileManager.default.createSymbolicLink(
+            at: agents.appendingPathComponent("linked.plist"),
+            withDestinationURL: base.appendingPathComponent("nowhere"))
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertEqual(logged.filter { $0.hasPrefix("r6-held: ") }.count, 1, "\(logged)")
     }
 
     func testNoLogsFolderIsNothingToDo() throws {
