@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -61,8 +62,15 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         defer { hold.release() }
         let store = WorkspaceStore(demoMode: false)
         store.requestAccountNameReduce(profile: "storereduce")
-        let toast = await store.runConfirmedAccountNameReduce(
-            profile: "storereduce", deps: deps(hold: hold))
+        var deps = deps(hold: hold)
+        let onMain = OSAllocatedUnfairLock<[Bool]>(initialState: [])
+        deps.acquireClaim = { profile in
+            onMain.withLock { $0.append(Thread.isMainThread) }
+            return SharedWorkspace.acquire(
+                profile: profile, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
+        }
+        let toast = await store.runConfirmedAccountNameReduce(profile: "storereduce", deps: deps)
+        XCTAssertEqual(onMain.withLock { $0 }, [false], "the pass runs off the main actor")
         XCTAssertEqual(toast?.style, .success)
         XCTAssertFalse(try text(file).contains("Placeholder Name"))
         XCTAssertNil(store.pendingAccountNameReduce)

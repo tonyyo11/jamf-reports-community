@@ -4,12 +4,13 @@ import XCTest
 
 /// The Config Doctor action that removes account names on a shared workspace
 /// (`reduceAccountNamesForOperator`, case matrix A9-A13).
+@MainActor
 final class AccountNameReduceOperatorTests: XCTestCase {
 
-    private var root: URL!
-    private var workspace: URL!
-    private var dataDir: URL!
-    private var support: URL!
+    nonisolated(unsafe) private var root: URL!
+    nonisolated(unsafe) private var workspace: URL!
+    nonisolated(unsafe) private var dataDir: URL!
+    nonisolated(unsafe) private var support: URL!
     private let profile = "reduceop"
 
     private static let names = #"""
@@ -36,7 +37,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private func config(_ extra: String) throws {
+    nonisolated private func config(_ extra: String) throws {
         try ("jamf_cli:\n  profile: \"\(profile)\"\n" + extra).write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
     }
@@ -126,7 +127,6 @@ final class AccountNameReduceOperatorTests: XCTestCase {
 
     // MARK: - A9
 
-    @MainActor
     func testA9AFreeClaimReducesUnderTheReduceHoldAndReleasesTheClaim() async throws {
         _ = useTemporaryTickLock()
         let file = try snapshot("2026-01-01T000000")
@@ -306,7 +306,6 @@ final class AccountNameReduceOperatorTests: XCTestCase {
 
     // MARK: - Lock refusals
 
-    @MainActor
     func testRefusedWhileACollectOrAReportHoldsTheLock() async throws {
         _ = useTemporaryTickLock()
         let file = try snapshot("2026-01-01T000000")
@@ -332,7 +331,6 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         XCTAssertEqual(try text(file), Self.names)
     }
 
-    @MainActor
     func testRefusedWhileATickHoldsTheLock() async throws {
         let lock = useTemporaryTickLock()
         let file = try snapshot("2026-01-01T000000")
@@ -351,7 +349,6 @@ final class AccountNameReduceOperatorTests: XCTestCase {
 
     /// While the reduce runs (held in its claim step), a collect is refused with
     /// `reduceInProgress`, which reads as a refusal.
-    @MainActor
     func testACollectIsRefusedWhileTheReduceRuns() async throws {
         _ = useTemporaryTickLock()
         try snapshot("2026-01-01T000000")
