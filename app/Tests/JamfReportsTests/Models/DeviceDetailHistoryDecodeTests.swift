@@ -20,6 +20,17 @@ struct DeviceDetailHistoryDecodeTests {
         #expect(item.value == "Mac-1x")
     }
 
+    @Test("Lines join with a space and a long value says it was cut")
+    func linesJoinAndTruncationIsNamed() throws {
+        let long = String(repeating: "x", count: 1100)
+        let json = #"[{"section": "General", "resource": "Name", "value": "a\nb"},"#
+            + #"{"section": "General", "resource": "Long", "value": "\#(long)"}]"#
+        let detail = try DeviceDetail.decode(from: Data(json.utf8), lookupID: "42")
+        let items = try #require(detail.sections.first?.items)
+        #expect(items.first { $0.label == "Name" }?.value == "a b")
+        #expect(items.first { $0.label == "Long" }?.value.hasSuffix(" (truncated)") == true)
+    }
+
     @Test("MDM command history rows surface the combined state + completion date")
     func mdmCommandHistoryRowDecodes() throws {
         let json = """

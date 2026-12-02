@@ -231,7 +231,7 @@ enum ScheduledRunSignals {
               notify.isUsable else { return }
         let changes = notify.resolvedDetail == .full
             ? digestChanges(
-                summaries: TrendStore.readSummaries(profile: profile),
+                summaries: TrendStore.readSummaries(profile: profile, now: now),
                 today: SummaryJSONParser.dateFormatter.string(from: now))
             : nil
         let facts = successFacts(

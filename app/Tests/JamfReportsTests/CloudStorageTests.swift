@@ -375,7 +375,9 @@ final class CloudStorageTests: XCTestCase {
     /// A link named for the year 2999 is not "the newest": the fresh real file wins, so the
     /// kind is not marked planted ahead of every fresh collect.
     func testAFutureNamedLinkIsNotThePlantedNewest() throws {
-        let target = tempDir.appendingPathComponent("elsewhere.json")
+        let sub = tempDir.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let target = sub.appendingPathComponent("elsewhere.json")
         try "{}".write(to: target, atomically: true, encoding: .utf8)
         try FileManager.default.createSymbolicLink(
             at: tempDir.appendingPathComponent("computers_29991231T000000.json"),
@@ -387,6 +389,21 @@ final class CloudStorageTests: XCTestCase {
         XCTAssertNil(FileManager.plantedNewestSnapshot(in: tempDir, fileExtension: "json"))
         XCTAssertEqual(FileManager.newestJSONFile(in: tempDir)?.lastPathComponent,
                        real.lastPathComponent)
+    }
+
+    /// An mtime is absolute: far ahead is no date, 2 minutes ahead is still dated.
+    func testAnMtimeFarAheadIsNoDate() throws {
+        let far = tempDir.appendingPathComponent("hand_placed.json")
+        let near = tempDir.appendingPathComponent("other.json")
+        for url in [far, near] { try "{}".write(to: url, atomically: true, encoding: .utf8) }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 32_472_144_000)], ofItemAtPath: far.path)
+        let soon = Date().addingTimeInterval(120)
+        try FileManager.default.setAttributes([.modificationDate: soon], ofItemAtPath: near.path)
+        XCTAssertNil(FileManager.snapshotDate(of: far))
+        XCTAssertEqual(MSCPChartDataBuilder.dateFromSnapshotFilename(far), .distantPast)
+        XCTAssertNotNil(FileManager.snapshotDate(of: near))
+        XCTAssertTrue(FileManager.isOlderSnapshot(far, than: near))
     }
 
     func testNewestJSONFileSkipsConflictCopyEvenWhenFreshest() throws {

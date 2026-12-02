@@ -252,7 +252,7 @@ extension DeploymentHealth {
             guard let dict = item as? [String: Any] else { return .unreadable }
             if let row = row(source, dict) { rows.append(row) } else { leftOut += 1 }
         }
-        let stamp = CloudStorage.snapshotTimestamp(of: url)
+        let stamp = FileManager.snapshotDate(of: url, now: now)
         return .rows(rows, asOf: staleDate(failed: failed, stamp: stamp, now: now,
                                            maxAgeHours: maxAgeHours),
                      leftOut: leftOut)

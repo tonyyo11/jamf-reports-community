@@ -820,12 +820,17 @@ struct SummaryJSONParser {
         }
 
         // A peer can write a future-dated summary; it must not stay "newest" for years.
-        let tomorrow = dateFormatter.string(from: now.addingTimeInterval(86_400))
+        let tomorrow = dateFormatter.string(from: now.addingTimeInterval(CloudStorage.futureStampLimit))
         let summaries = files
             .filter { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
             .compactMap { url -> DailySummary? in
                 do {
-                    return try parse(url)
+                    let summary = try parse(url)
+                    // The content date must be the day the file name says, or it is not
+                    // this file's day (a name and a body that disagree is a planted pair).
+                    guard CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:))
+                            == summary.date else { return nil }
+                    return summary
                 } catch {
                     AppLogger.collect.warning(
                         "SummaryJSONParser: skipping corrupt summary \(url.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"

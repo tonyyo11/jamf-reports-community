@@ -146,13 +146,13 @@ extension FileManager {
         let r = CloudStorage.trustedSnapshotTimestamp(of: rhs, now: now)
         switch (l, r) {
         case let (.some(a), .some(b)):
-            return a == b ? snapshotMTime(lhs) < snapshotMTime(rhs) : a < b
+            return a == b ? snapshotMTime(lhs, now) < snapshotMTime(rhs, now) : a < b
         case (.some, .none):
             return false
         case (.none, .some):
             return true
         case (.none, .none):
-            return snapshotMTime(lhs) < snapshotMTime(rhs)
+            return snapshotMTime(lhs, now) < snapshotMTime(rhs, now)
         }
     }
 
@@ -166,12 +166,15 @@ extension FileManager {
         if CloudStorage.snapshotTimestamp(of: url) != nil {
             return CloudStorage.trustedSnapshotTimestamp(of: url, now: now)
         }
-        return (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
+        // An mtime is absolute, so only the clock-skew allowance: one far ahead is no date.
+        guard let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate,
+              mtime.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance else { return nil }
+        return mtime
     }
 
-    private static func snapshotMTime(_ url: URL) -> Date {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate ?? .distantPast
+    /// The mtime ordering unstamped files; one past the clock-skew allowance ranks oldest.
+    private static func snapshotMTime(_ url: URL, _ now: Date) -> Date {
+        snapshotDate(of: url, now: now) ?? .distantPast
     }
 }

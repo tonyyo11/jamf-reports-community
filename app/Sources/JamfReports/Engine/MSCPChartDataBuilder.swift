@@ -305,18 +305,10 @@ struct MSCPChartDataBuilder: Sendable {
     /// Handles the canonical `saveSnapshot` form `<kind>_yyyyMMddTHHmmss.json`
     /// and the python-era dashed form `<kind>_yyyy-MM-ddTHHmmss<microseconds>.json`
     /// (trailing microsecond digits ignored). Falls back to the file modification
-    /// time when neither pattern matches.
+    /// time when neither pattern matches; `.distantPast` when the date is untrusted.
     static func dateFromSnapshotFilename(_ url: URL, fm: FileManager = .default) -> Date {
-        // One parser, shared with FileSystemHelpers' newest* helpers, so the
-        // ordering used by the charts can never drift from the ordering used by
-        // the dashboards reading the same directory.
-        if CloudStorage.snapshotTimestamp(of: url) != nil {
-            return CloudStorage.trustedSnapshotTimestamp(of: url) ?? .distantPast
-        }
-        // No canonical stamp. Callers filter sync-conflict copies out before
-        // they reach here, so this is a legacy or hand-placed file; mtime is the
-        // only signal left.
-        let attrs = try? fm.attributesOfItem(atPath: url.path)
-        return (attrs?[.modificationDate] as? Date) ?? .distantPast
+        // One rule, shared with every picker (`FileManager.snapshotDate`): the trusted stamp,
+        // else an mtime no further ahead than the clock-skew allowance, else no date.
+        FileManager.snapshotDate(of: url) ?? .distantPast
     }
 }

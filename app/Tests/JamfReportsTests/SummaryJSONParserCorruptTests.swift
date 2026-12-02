@@ -38,6 +38,30 @@ final class SummaryJSONParserCorruptTests: XCTestCase {
         XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), [today])
     }
 
+    func test_parseDirectory_dropsABodyThatDisagreesWithItsFileName() throws {
+        let dir = try makeDir()
+        let today = SummaryJSONParser.dateFormatter.string(from: Date())
+        try writeSummaryJSON(date: today, totalDevices: 5, to: dir)
+        let other = dir.appendingPathComponent("summary_2026-01-01.json")
+        try #"{"date":"2026-01-02","totalDevices":1,"source":"jamf-cli"}"#
+            .write(to: other, atomically: true, encoding: .utf8)
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), [today])
+    }
+
+    func test_parseDirectory_dropsASummaryTwoDaysAhead() throws {
+        let dir = try makeDir()
+        let ahead = SummaryJSONParser.dateFormatter.string(from: Date().addingTimeInterval(50 * 3600))
+        try writeSummaryJSON(date: ahead, totalDevices: 5, to: dir)
+        XCTAssertTrue(SummaryJSONParser.parseDirectory(dir).isEmpty)
+    }
+
+    func test_parseDirectory_allowsADayAheadWithinTheZoneSpread() throws {
+        let dir = try makeDir()
+        let ahead = SummaryJSONParser.dateFormatter.string(from: Date().addingTimeInterval(20 * 3600))
+        try writeSummaryJSON(date: ahead, totalDevices: 5, to: dir)
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), [ahead])
+    }
+
     func test_parseDirectory_returnsValidSummaries() throws {
         let dir = try makeDir()
         try writeSummaryJSON(date: "2026-04-01", totalDevices: 100, to: dir)
