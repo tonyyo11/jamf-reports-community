@@ -158,35 +158,15 @@ extension ReportEngine {
         }
     }
 
-    private static func isPermanentReadFailure(_ error: Error) -> Bool {
-        guard let failure = error as? BoundedFile.Failure else { return false }
-        switch failure {
-        case .tooLarge, .notRegular: return true
-        case .unreadable(let code): return code == ELOOP || code == EMLINK
-        }
-    }
-
     /// Each key as JSON writes it, quoted, so `lostModeEnabled` does not match.
     private static let lostModeTextKeyBytes = lostModeTextKeys.map { Data("\"\($0)\"".utf8) }
 
     private static func rewriteLostModeFolder(
         _ dir: URL, label: String, limit: Int, since: Date?, tally: inout LostModeTally
     ) {
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDirectory) else {
-            return
-        }
-        guard isDirectory.boolValue,
-              let listed = try? FileManager.default.contentsOfDirectory(
-                at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+        guard case .files(let files) = SnapshotRewriteWalk.list(dir: dir, limit: .max) else {
             tally.folderFailed = true
             return
-        }
-        let manifest = SnapshotManifest.entries(in: dir)
-        // manifest.json holds hashes only; the rest are snapshots and their sync-conflict copies.
-        let files = listed.filter {
-            $0.pathExtension.lowercased() == "json"
-                && $0.lastPathComponent != SnapshotManifest.fileName
         }
         for file in files {
             if let since {
@@ -195,42 +175,19 @@ extension ReportEngine {
                 }
             }
             let name = "\(label)/\(file.lastPathComponent)"
-            let data: Data
-            do {
-                data = try BoundedFile.read(file, limit: limit, followSymlinks: false, inside: dir)
-            } catch {
-                if isPermanentReadFailure(error) {
-                    tally.unparsable.append(name)
-                } else {
-                    tally.unreadable.append(name)
-                }
-                continue
-            }
-            // Most files carry none of the four keys (`lostModeEnabled` stays, so test the names).
-            guard lostModeTextKeyBytes.contains(where: { data.range(of: $0) != nil }) else {
-                continue
-            }
-            guard let stripped = droppingLostModeText(data, sortedKeys: true) else {
-                tally.unparsable.append(name)
-                continue
-            }
-            if stripped == data { continue }
-            // Stamp the stripped hash BEFORE the write, and only when the original bytes verify:
-            // a tampered file stays a mismatch, and a crash between the two leaves an entry the
-            // next pass reproduces exactly (the bytes are key-sorted), so it is never left stale.
-            let restamp = manifest[file.lastPathComponent]?.lowercased()
-                == SnapshotManifest.sha256Hex(data)
-            if restamp, (try? SnapshotManifest.record(snapshotFile: file, data: stripped)) == nil {
-                tally.writeFailed.append(name)
-                continue
-            }
-            do {
-                // A crash never tears a snapshot, and a link planted at the name is replaced.
-                try AtomicInstall.write(stripped, to: file, mode: 0o600)
-                tally.rewritten += 1
-            } catch {
-                tally.writeFailed.append(name)
-                if restamp { try? SnapshotManifest.record(snapshotFile: file, data: data) }
+            let outcome = SnapshotRewriteWalk.rewrite(
+                file: file, limit: limit,
+                // Most files carry none of the four keys (`lostModeEnabled` stays: test names).
+                prefilter: { data in lostModeTextKeyBytes.contains { data.range(of: $0) != nil } },
+                reduce: { droppingLostModeText($0, sortedKeys: true) },
+                keepModificationDate: false)
+            switch outcome {
+            case .unchanged: break
+            case .rewritten: tally.rewritten += 1
+            case .skippedPermanent: tally.unparsable.append(name)
+            // An evicted placeholder is not downloaded; it waits, like an unreadable file.
+            case .unreadable, .placeholder: tally.unreadable.append(name)
+            case .writeFailed: tally.writeFailed.append(name)
             }
         }
     }
