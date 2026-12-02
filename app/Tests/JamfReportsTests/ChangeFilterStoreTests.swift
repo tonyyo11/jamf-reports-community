@@ -16,8 +16,34 @@ final class ChangeFilterStoreTests: XCTestCase {
             GoldenFleetClock.timestamp(dayOffset: day, hour: 6, minute: 0, relativeTo: anchor))
     }
 
-    /// A workspace with two `computers` snapshots a day apart, and a store showing it.
-    private func store() throws -> WorkspaceStore {
+    /// Holds every comparison until opened, so a test acts while one is in flight, and
+    /// counts the comparisons that ran.
+    private final class Gate: @unchecked Sendable {
+        private let condition = NSCondition()
+        private var isOpen = false
+        private var started = 0
+        var comparisons: Int {
+            condition.lock()
+            defer { condition.unlock() }
+            return started
+        }
+        func wait() {
+            condition.lock()
+            started += 1
+            while !isOpen { condition.wait() }
+            condition.unlock()
+        }
+        func open() {
+            condition.lock()
+            isOpen = true
+            condition.broadcast()
+            condition.unlock()
+        }
+    }
+
+    /// A workspace with two `computers` snapshots a day apart, and a store showing it. With a
+    /// gate, each comparison waits for it before it reads.
+    private func store(holding gate: Gate? = nil) throws -> WorkspaceStore {
         let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-ChangeFilter-\(UUID().uuidString)", isDirectory: true)
         let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
@@ -41,6 +67,14 @@ final class ChangeFilterStoreTests: XCTestCase {
             demoMode: false, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         store.profile = profile
+        if let gate {
+            addTeardownBlock { gate.open() }
+            store.resolveChangeFilters = { filter, dataDir, rule, policy in
+                gate.wait()
+                return ChangeFilterResolver.resolveAll(
+                    filter, dataDir: dataDir, rule: rule, policy: policy)
+            }
+        }
         return store
     }
 
@@ -54,10 +88,14 @@ final class ChangeFilterStoreTests: XCTestCase {
         return Task { await store.resolveChangeFilter(filter, rule: rule, policy: policy) }
     }
 
-    /// Yields until a comparison is in flight, so the next step happens while it runs.
-    private func untilInFlight(_ store: WorkspaceStore) async {
-        for _ in 0..<1_000 where store.changeFilterInFlight.isEmpty { await Task.yield() }
-        XCTAssertFalse(store.changeFilterInFlight.isEmpty, "a comparison started")
+    /// Waits until a comparison is in flight. Only for a store holding a gate: an open
+    /// comparison of two small files can finish before the caller looks.
+    private func untilInFlight(_ store: WorkspaceStore) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while store.changeFilterInFlight.isEmpty {
+            guard ContinuousClock.now < deadline else { return XCTFail("no comparison started") }
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     func testASecondVisitIsServedFromTheCache() async throws {
@@ -75,31 +113,34 @@ final class ChangeFilterStoreTests: XCTestCase {
     }
 
     func testTwoCallersShareOneComparison() async throws {
-        let store = try store()
+        let gate = Gate()
+        let store = try store(holding: gate)
         let joined = resolve(store)
-        await untilInFlight(store)
+        try await untilInFlight(store)
         let left = resolve(store, .left)
-        // Never two comparisons for one pair; zero once the first has already finished.
         await Task.yield()
-        XCTAssertLessThanOrEqual(store.changeFilterInFlight.count, 1)
+        gate.open()
         let a = await joined.value
         let b = await left.value
         XCTAssertEqual(a.outcome, .macs([MacKey(jamfID: "3"), MacKey(jamfID: "4")]))
         XCTAssertEqual(b.outcome, .left([ComputerDates(jamfID: "2")]))
         XCTAssertTrue(store.changeFilterInFlight.isEmpty)
         XCTAssertEqual(store.changeFilterCache.count, 1)
+        XCTAssertEqual(gate.comparisons, 1, "never two comparisons for one pair")
     }
 
-    /// The first caller's cancel stops the shared comparison; the other runs it again. On a
-    /// slow machine the comparison can finish before the cancel lands, so the first caller may
-    /// get its list; the other never gets `.cancelled` either way.
+    /// The first caller's cancel stops the shared comparison; the other runs it again and never
+    /// gets `.cancelled`. The comparison is held until after the cancel; whether the resolver
+    /// then notices it decides what the first caller gets, so either answer is accepted.
     func testACancelledCallerDoesNotCancelTheOther() async throws {
-        let store = try store()
+        let gate = Gate()
+        let store = try store(holding: gate)
         let first = resolve(store)
-        await untilInFlight(store)
+        try await untilInFlight(store)
         let second = resolve(store, .osChanged)
         await Task.yield()
         first.cancel()
+        gate.open()
         let firstResult = await first.value
         XCTAssertTrue(
             [ChangeFilterResult.Outcome.cancelled,
@@ -111,10 +152,12 @@ final class ChangeFilterStoreTests: XCTestCase {
     }
 
     func testAProfileSwitchMidComparisonCachesNothing() async throws {
-        let store = try store()
+        let gate = Gate()
+        let store = try store(holding: gate)
         let pending = resolve(store)
-        await untilInFlight(store)
+        try await untilInFlight(store)
         store.profile = "otherprofile"
+        gate.open()
         let result = await pending.value
         XCTAssertNotEqual(result.outcome, .cancelled)
         XCTAssertTrue(store.changeFilterCache.isEmpty, "written for a profile no longer shown")
