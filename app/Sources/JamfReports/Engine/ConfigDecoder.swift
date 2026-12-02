@@ -1603,6 +1603,33 @@ enum ConfigLoader {
         return node
     }
 
+    /// `jamf_cli.keep_account_names` as typed, for the account-name pass, which may run only on
+    /// `absent` or `notKept` (false).
+    enum KeepAccountNamesSetting: Equatable, Sendable {
+        case absent, notKept, keep, notBoolean
+    }
+
+    /// Read beside the decoder, from the parsed node: `true` and `false` (any case, quoted or
+    /// not) are booleans, anything else is `notBoolean`. So is any value when the parse left a
+    /// note, or when the text (comments aside) names the key but the parse has none: a line the
+    /// reader skipped, or a later `jamf_cli:` block that replaced the first. A typed keep must
+    /// never read as absent.
+    static func keepAccountNamesSetting(text: String) -> KeepAccountNamesSetting {
+        guard let document = try? YAMLCodec.decode(text), document.parseNotes.isEmpty,
+              case .mapping(let root) = document.root else { return .notBoolean }
+        let key = "keep_account_names"
+        guard case .mapping(let jamfCLI)? = root.value(for: "jamf_cli"),
+              let value = jamfCLI.value(for: key) else {
+            return YAMLCodec.removingComments(from: text).contains(key) ? .notBoolean : .absent
+        }
+        switch value {
+        case .scalar(.bool(let flag)): return flag ? .keep : .notKept
+        case .scalar(.string(let typed)) where typed.lowercased() == "true": return .keep
+        case .scalar(.string(let typed)) where typed.lowercased() == "false": return .notKept
+        default: return .notBoolean
+        }
+    }
+
     /// A raw value as the decoder reads it into a text field: a string, or an unquoted number
     /// as its digits (the `decodeConfig` retry). Nil for anything else.
     static func textValue(_ value: Any?) -> String? {
