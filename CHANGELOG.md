@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- A security report with no total device count now shows P0 and P1 as not reported, and the workbook shows a dash for Total Computers, instead of 0.
 - jamf-reports verify no longer crashes on a manifest that lists an artifact named "" or "/"; it reports the name as refused.
 - The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.

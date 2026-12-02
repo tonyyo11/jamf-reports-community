@@ -283,7 +283,7 @@ struct CoreDashboard: Sendable {
                     .map { percentLabel($0, total: total) } ?? "—"
             }
             var fields: [(String, String)] = [
-                ("Total Computers", "\(total)"),
+                ("Total Computers", s.totalDevices.map { "\($0)" } ?? "\u{2014}"),
                 ("FileVault Encrypted", onLabel(.fileVault, s.fileVaultEncrypted)),
                 ("Gatekeeper Enabled", onLabel(.gatekeeper, s.gatekeeperEnabled)),
                 ("SIP Enabled", onLabel(.sip, s.sipEnabled)),
@@ -3102,7 +3102,7 @@ struct CoreDashboard: Sendable {
         for item in items {
             guard case .summary(let s) = item else { continue }
             let total = s.data.totalDevices ?? 0
-            m.totalDevices = total
+            m.totalDevices = s.data.totalDevices
             let fleet = securityFleet(items: items)
             applySecurityControlPcts(to: &m, data: s.data, total: total, fleet: fleet)
             if let fleet {
@@ -3881,7 +3881,7 @@ struct CoreDashboard: Sendable {
     }
 
     private func percentLabel(_ value: Int?, total: Int) -> String {
-        guard let value, total > 0 else { return "0" }
+        guard let value, total > 0 else { return "\u{2014}" }
         let pct = Double(value) / Double(total) * 100
         return "\(value) (\(config.percentFormat.text(pct)))"
     }
