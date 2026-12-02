@@ -236,7 +236,7 @@ struct ServerHealth: Sendable, Equatable {
         // A planted file reads as no snapshot, after a recorded refusal and "not configured".
         let planted = newestIsPlanted(dataDir: dataDir, kind: kind)
         let newest = planted ? nil : FileManager.newestJSONFile(in: kindDir)
-        let asOf = newest.flatMap { CloudStorage.snapshotTimestamp(of: $0) }
+        let asOf = newest.flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0, now: now) }
         if cause?.kind == .notConfiguredOnServer { return (.notConfigured, asOf) }
         if let url = newest {
             guard let data = BoundedFile.readSnapshotLogged(url),

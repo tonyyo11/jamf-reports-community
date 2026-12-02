@@ -65,7 +65,7 @@ final class LandedSources: Sendable {
 
     /// Records what the change counts need from a snapshot this run saved.
     func noteSaved(kind: String, file: URL) {
-        guard let date = CloudStorage.snapshotTimestamp(of: file) else { return }
+        guard let date = CloudStorage.trustedSnapshotTimestamp(of: file) else { return }
         switch kind {
         case "computers":
             guard let stamp = PatchReleaseDateService.snapshotStamp(of: file) else { return }
