@@ -1244,7 +1244,7 @@ figures (`DemoData.protectFigures`). **Plan configuration (E2).**
 USB control set and no prevent list as neutral `{met, of}` (blank or absent is unset; jamf-cli
 leaves `usbControlSet` out when unset and always sends `preventListSets` from 1.37, so when no
 row carries `preventListSets` that count is nil, "not reported", never N of N; the same holds for
-`usbControlSet` when no plan carries the key (nil, shown "Could not be read"); `ProtectPlanRow`
+`usbControlSet` when no plan carries the key (nil, shown "Not reported by this jamf-cli", apart from "Could not be read" for a field that is there but not text, `reportsUSBControl`); `ProtectPlanRow`
 decodes both). The Protect screen's Plans card ends with them and the Protect Plans tab appends
 them as rows after a blank row; no summary, alert or Trends figure.
 

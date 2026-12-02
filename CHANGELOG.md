@@ -61,6 +61,11 @@ versions in this repository map to git tags.
 - An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
 - Exporting the log from Settings tells you when the file cannot be written.
 - `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.
+- The Protect Plans card and tab say "Not reported by this jamf-cli" for the USB control count when no plan carries the field, and keep "Could not be read" for a field that is there but unreadable.
+- A link or other non-regular file in place of the newest Protect overview, alerts, computers or plans snapshot now reads "could not be read" instead of "not detected".
+- When more than five privileges are missing, the server health card, tab and Config Doctor row say how many are shown ("5 of 8 shown").
+- The Protect agents card, the workbook and the HTML report give the unit in the counts ("3 of 11 computers"). In the workbook this changes the text of those cells.
+- The wiki and `config.example.yaml` now say which keys a shared workspace pins (all 23), that a collect or report started in the app also uses the safe values, that opt-in sources are not listed in `collect_skip`, and that a logo outside the workspace needs no opt-in.
 - An enrollment-token list that cannot be read no longer clears the ADE token expiries the daily summary already recorded; the earlier ones stay until a readable list replaces them.
 - A day with no Jamf Protect computers no longer keeps the earlier day's disconnected, signature and agent counts beside a computer count of 0; they read as not reported.
 - The Plans card and the Protect Plans tab say "Could not be read" for the USB control count when no plan reports the field at all, instead of counting every plan as having none.
