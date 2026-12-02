@@ -147,8 +147,15 @@ enum LaunchAgentService {
     /// caller copies it verbatim, preserving behavior for non-secret plists.
     /// Internal (not private) so the redaction is directly unit-testable.
     static func redactedPlistData(at url: URL) -> Data? {
-        guard let data = try? BoundedFile.read(url, limit: BoundedFile.documentLimit),
-              let parsed = try? PropertyListSerialization.propertyList(
+        (try? BoundedFile.read(url, limit: BoundedFile.documentLimit)).flatMap(redactedPlistData)
+    }
+
+    static let redactedArgPlaceholder = "<redacted-on-archive>"
+
+    /// `redactedPlistData(at:)` for bytes the caller read itself. A value that is already the
+    /// placeholder is no change, so a copy redacted once reads as clean (nil) from then on.
+    static func redactedPlistData(_ data: Data) -> Data? {
+        guard let parsed = try? PropertyListSerialization.propertyList(
                   from: data, options: [], format: nil),
               var plist = parsed as? [String: Any],
               var args = plist["ProgramArguments"] as? [String] else {
@@ -158,8 +165,10 @@ enum LaunchAgentService {
         var i = 0
         while i + 1 < args.count {
             if secretArgFlags.contains(args[i]) {
-                args[i + 1] = "<redacted-on-archive>"
-                redacted = true
+                if args[i + 1] != redactedArgPlaceholder {
+                    args[i + 1] = redactedArgPlaceholder
+                    redacted = true
+                }
                 i += 2
             } else {
                 i += 1
