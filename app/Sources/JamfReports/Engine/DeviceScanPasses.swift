@@ -142,7 +142,7 @@ enum DeviceScanPasses {
         guard let url = FileManager.newestJSONFile(in: dir) else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url),
               let rows = try? JSONDecoder().decode([Row].self, from: data) else { return nil }
-        let stamp = CloudStorage.snapshotTimestamp(of: url).map(ISO8601Time.string)
+        let stamp = CloudStorage.trustedSnapshotTimestamp(of: url).map(ISO8601Time.string)
         return rows.map { row in
             var row = row
             if row.scannedAt == nil { row.scannedAt = stamp }

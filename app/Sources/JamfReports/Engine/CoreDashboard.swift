@@ -2262,7 +2262,7 @@ struct CoreDashboard: Sendable {
     /// The stamp of the scan snapshot the sheet reads, for rows an older build wrote.
     private func scanFileStamp(_ kind: String) -> Date? {
         FileManager.newestSnapshot(among: snapshotCandidates(names: [kind]))
-            .flatMap(CloudStorage.snapshotTimestamp(of:))
+            .flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
     }
 
     /// A row's scan time (`scannedAt`, else its file's stamp); blank when unknown.

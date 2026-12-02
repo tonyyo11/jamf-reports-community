@@ -131,6 +131,22 @@ final class DeviceScanPassesTests: XCTestCase {
         XCTAssertEqual(rows.first { $0.deviceId == "2" }?.scannedAt, "2026-11-01T08:00:00Z")
     }
 
+    /// A file stamped far in the future is no scan date: the row stays unscanned, so it
+    /// sorts first and ages out like any other.
+    func testAFutureStampedFileGivesItsRowsNoScanDate() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scan-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let kindDir = dir.appendingPathComponent("mdm-command-health", isDirectory: true)
+        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
+        try #"[{"deviceId":"1","name":"A","failedCount":0,"pendingCount":0,"failedCommands":[]}]"#
+            .write(to: kindDir.appendingPathComponent("mdm-command-health_29990101T000000.json"),
+                   atomically: true, encoding: .utf8)
+        let rows = try XCTUnwrap(DeviceScanPasses.earlierRows(
+            kind: "mdm-command-health", dataDir: dir, as: MDMCommandHealthRecord.self))
+        XCTAssertNil(rows.first?.scannedAt)
+    }
+
     func testAnUnreadableEarlierSnapshotIsNotNoSnapshot() throws {
         let dir = tempDir()
         XCTAssertEqual(DeviceScanPasses.earlierRows(
