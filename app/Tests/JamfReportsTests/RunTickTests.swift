@@ -75,6 +75,54 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(state.lastTick, now)
     }
 
+    /// The per-Mac cleanup runs once, after the due runs, with the wake's time.
+    func testThePerMacCleanupRunsAfterTheRuns() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        env.perMacCleanup = { [now] in order.add($0 == now ? "cleanup" : "cleanup at \($0)") }
+
+        let exit = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(exit, 0)
+        XCTAssertEqual(order.values, ["run", "cleanup"])
+    }
+
+    /// A Run now (the GUI, `schedules run`) does not wait on the cleanup; the next wake runs it.
+    func testARunNowSkipsThePerMacCleanup() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        env.perMacCleanup = { _ in order.add("cleanup") }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(order.values, ["run"])
+    }
+
+    /// A run that held the lock past its limit gave it up: nothing more runs on that wake.
+    func testThePerMacCleanupDoesNotRunOnceTheLockIsGivenUp() async throws {
+        let order = Counter()
+        var env = try environment(
+            heartbeatLimit: .milliseconds(60),
+            perform: { _ in
+                for _ in 0..<500 where !order.values.contains("exit") {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                return ScheduleRunOutcome(exitCode: 1, incomplete: false)
+            },
+            exit: { _ in order.add("exit") })
+        env.perMacCleanup = { _ in order.add("cleanup") }
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertFalse(order.values.contains("cleanup"), "\(order.values)")
+    }
+
     /// A policy a suite left in the shared defaults must not run managed schedules in a tick.
     func testATestProcessTickIgnoresAStoredManagedPolicy() {
         let key = AutomationPolicy.storageKey

@@ -79,11 +79,13 @@ enum WorkspacePermissionHardener {
     /// failure audit (post Wave 1+2): a sweep that touches zero files when the
     /// workspace is non-empty is itself a signal worth surfacing.
     @discardableResult
-    static func tighten(directory root: URL) -> SweepResult {
-        AppLogger.signpost("Permission sweep") { sweep(root) }
+    static func tighten(
+        directory root: URL, beforeChmod: (URL) -> Void = { _ in }
+    ) -> SweepResult {
+        AppLogger.signpost("Permission sweep") { sweep(root, beforeChmod: beforeChmod) }
     }
 
-    private static func sweep(_ root: URL) -> SweepResult {
+    private static func sweep(_ root: URL, beforeChmod: (URL) -> Void) -> SweepResult {
         let fm = FileManager.default
         guard let walker = fm.enumerator(
             at: root,
@@ -99,8 +101,23 @@ enum WorkspacePermissionHardener {
             return SweepResult(touched: 0, failed: 0, enumerated: false)
         }
 
+        // Every chmod is relative to the root, held open here, and refuses a link at any step
+        // below it: a folder swapped for a link mid-walk sends nothing outside. The root's own
+        // links (`/var`, a linked workspace) are followed.
+        let rootFD = open(root.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard rootFD >= 0 else {
+            AppLogger.collect.error(
+                "WorkspacePermissionHardener: cannot open \(root.lastPathComponent, privacy: .private) — sweep skipped"
+            )
+            return SweepResult(touched: 0, failed: 0, enumerated: false)
+        }
+        defer { close(rootFD) }
+        let rootPaths = [root.standardizedFileURL.path,
+                         root.resolvingSymlinksInPath().standardizedFileURL.path]
+
         var touched = 0
         var failed = 0
+        var changed = 0
         for case let url as URL in walker {
             let vals = try? url.resourceValues(forKeys: [
                 .isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey
@@ -118,12 +135,22 @@ enum WorkspacePermissionHardener {
                 continue
             }
 
+            beforeChmod(url)
             do {
+                let path = url.standardizedFileURL.path
+                guard let base = rootPaths.first(where: { path.hasPrefix($0 + "/") }) else {
+                    throw POSIXError(.ELOOP)  // not below the root as walked
+                }
+                let relative = String(path.dropFirst(base.count + 1))
+                let noLinks = Int32(AT_SYMLINK_NOFOLLOW_ANY)
                 // Most entries are already right after the first sweep; chmod was most of the cost.
                 var info = stat()
-                if lstat(url.path, &info) != 0 || info.st_mode & 0o7777 != mode {
-                    try fm.setAttributes(
-                        [.posixPermissions: NSNumber(value: mode)], ofItemAtPath: url.path)
+                if fstatat(rootFD, relative, &info, noLinks) != 0
+                    || info.st_mode & 0o7777 != mode {
+                    guard fchmodat(rootFD, relative, mode, noLinks) == 0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                    changed += 1
                 }
                 touched += 1
             } catch {
@@ -134,12 +161,14 @@ enum WorkspacePermissionHardener {
                 )
             }
         }
-        return SweepResult(touched: touched, failed: failed, enumerated: true)
+        return SweepResult(touched: touched, failed: failed, enumerated: true, changed: changed)
     }
 
     struct SweepResult: Sendable, Equatable {
         let touched: Int
         let failed: Int
         let enumerated: Bool
+        /// Entries whose mode was changed (`touched` counts those already right too).
+        var changed = 0
     }
 }

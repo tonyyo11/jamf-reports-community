@@ -28,6 +28,58 @@ final class PermissionSweepTests: XCTestCase {
         XCTAssertEqual(after.st_ctimespec.tv_nsec, before.st_ctimespec.tv_nsec)
     }
 
+    /// An entry swapped for a link after the walk saw it: its chmod does not reach the target.
+    func testAnEntrySwappedForALinkLeavesItsTargetAlone() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sweep-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let entry = root.appendingPathComponent("a.json")
+        try Data("{}".utf8).write(to: entry)
+        chmod(entry.path, 0o644)
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sweep-target-\(UUID().uuidString).json")
+        try Data("{}".utf8).write(to: outside)
+        chmod(outside.path, 0o644)
+        defer { try? FileManager.default.removeItem(at: outside) }
+
+        WorkspacePermissionHardener.tighten(directory: root, beforeChmod: { url in
+            guard url.lastPathComponent == "a.json" else { return }
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.createSymbolicLink(at: url, withDestinationURL: outside)
+        })
+
+        XCTAssertEqual(try status(of: outside).st_mode & 0o777, 0o644)
+    }
+
+    /// A parent folder swapped for a link after the walk entered it: nothing behind the link is
+    /// chmodded, and the refusal is counted.
+    func testAParentSwappedForALinkLeavesTheTargetAlone() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sweep-\(UUID().uuidString)", isDirectory: true)
+        let sub = root.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("{}".utf8).write(to: sub.appendingPathComponent("a.json"))
+        chmod(sub.appendingPathComponent("a.json").path, 0o644)
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sweep-outside-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let target = outside.appendingPathComponent("a.json")
+        try Data("{}".utf8).write(to: target)
+        chmod(target.path, 0o644)
+
+        let result = WorkspacePermissionHardener.tighten(directory: root, beforeChmod: { url in
+            guard url.lastPathComponent == "a.json" else { return }
+            try? FileManager.default.moveItem(at: sub, to: root.appendingPathComponent("aside"))
+            try? FileManager.default.createSymbolicLink(at: sub, withDestinationURL: outside)
+        })
+
+        XCTAssertEqual(try status(of: target).st_mode & 0o777, 0o644)
+        XCTAssertEqual(result.failed, 1)
+    }
+
     private func status(of url: URL) throws -> stat {
         var info = stat()
         guard lstat(url.path, &info) == 0 else {

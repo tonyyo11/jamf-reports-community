@@ -62,6 +62,29 @@ log stream --predicate 'subsystem == "com.github.tonyyo11.jamf-reports-community
 
 Or open Console.app and filter on the subsystem.
 
+### Legacy cleanup log
+
+From 2.13 the app cleans up files earlier versions left on this Mac, outside every workspace.
+The background item does it after its scheduled runs, and the app does it when it opens. Each
+cleanup that changes something adds one line with counts, never file contents, to
+`~/Library/Logs/JamfReports/legacy-cleanup.log` (readable by your user account only, emptied
+when it passes 1 MB). A cleanup that keeps failing writes its line at most once a day.
+
+- **Archived schedule files.** Versions 2.2 to 2.9 archived retired schedule files into
+  `_archived-launchagents` in the workspaces folder. Each is copied to
+  `~/Library/Application Support/JamfReports/archived-launchagents/` with any webhook address
+  removed, and is removed from the old folder only once the copy holds the same bytes. A file of
+  the same name with other contents is kept, and the new copy gets a numbered name (`-2`, `-3`).
+  On a synced or shared workspaces folder the files stay where they are, with the webhook
+  address removed. The old folder is removed only when it is empty.
+- **Folder permissions.** Each workspace folder and the app's own `_archive`,
+  `_archived-launchagents`, `_fleet-reports` and `_merged` folders in the workspaces folder are
+  made readable by your user account only, with their contents. Other folders, such as your own
+  `_notes`, are not touched. The line counts the files and folders changed and any it could not
+  change.
+
+The diagnostic bundle includes this log, redacted like a shared log.
+
 ## Surfaced errors
 
 Operation failures (collect, refresh, generate, backup) and `jamf-cli` exit codes are
