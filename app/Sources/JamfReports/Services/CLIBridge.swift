@@ -3040,9 +3040,12 @@ private final class ProcessCompletion: Sendable {
         }
         markTerminated(status)
         DispatchQueue.global().asyncAfter(deadline: .now() + CLIBridge.eofGraceAfterExit) {
-            guard self.forceResume(status) else { return }
+            // Claimed first, so EOF cannot resume meanwhile; resumed last, so the flushed
+            // lines reach `onLine` before the call returns.
+            guard self.claim() else { return }
             box.clearReadHandlers()
             flush()
+            self.continuation.resume(returning: status)
         }
     }
 
