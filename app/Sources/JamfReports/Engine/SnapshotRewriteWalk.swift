@@ -30,7 +30,7 @@ enum SnapshotRewriteWalk {
         static let live = Dependencies(
             isPlaceholder: { file in
                 var info = stat()
-                return lstat(file.path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
+                return lstat(file.path, &info) == 0 && isDataless(flags: info.st_flags)
             },
             read: { file, limit, root in
                 try BoundedFile.read(file, limit: limit, followSymlinks: false, inside: root)
@@ -38,6 +38,9 @@ enum SnapshotRewriteWalk {
             stamp: { try SnapshotManifest.record(snapshotFile: $0, data: $1) },
             write: { try AtomicInstall.write($0, to: $1, mode: 0o600) })
     }
+
+    /// `st_flags` of an evicted cloud placeholder: its bytes are not on this Mac.
+    static func isDataless(flags: UInt32) -> Bool { flags & UInt32(SF_DATALESS) != 0 }
 
     /// The `.json` entries of `dir` other than `manifest.json` (sync-conflict copies included,
     /// hidden staging files not), unsorted. Links and other non-regular entries are listed so

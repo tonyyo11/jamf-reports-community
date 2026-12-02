@@ -156,6 +156,13 @@ final class SnapshotRewriteWalkTests: XCTestCase {
                        "a local file is not dataless")
     }
 
+    func testOnlyTheDatalessFlagMarksAPlaceholder() {
+        XCTAssertTrue(SnapshotRewriteWalk.isDataless(flags: UInt32(SF_DATALESS)))
+        XCTAssertTrue(SnapshotRewriteWalk.isDataless(flags: UInt32(SF_DATALESS | UF_HIDDEN)))
+        XCTAssertFalse(SnapshotRewriteWalk.isDataless(flags: 0))
+        XCTAssertFalse(SnapshotRewriteWalk.isDataless(flags: UInt32(UF_HIDDEN | SF_ARCHIVED)))
+    }
+
     // MARK: - rewrite: writes
 
     func testRewriteWritesTheReducedBytesAtMode0600() throws {

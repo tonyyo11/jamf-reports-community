@@ -161,6 +161,14 @@ extension ReportEngine {
     /// Each key as JSON writes it, quoted, so `lostModeEnabled` does not match.
     private static let lostModeTextKeyBytes = lostModeTextKeys.map { Data("\"\($0)\"".utf8) }
 
+    /// This pass has always read an evicted cloud placeholder (downloading it) and rewritten it;
+    /// it keeps doing so rather than holding its marker on one.
+    private static let lostModeDependencies: SnapshotRewriteWalk.Dependencies = {
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.isPlaceholder = { _ in false }
+        return deps
+    }()
+
     private static func rewriteLostModeFolder(
         _ dir: URL, label: String, limit: Int, since: Date?, tally: inout LostModeTally
     ) {
@@ -180,12 +188,11 @@ extension ReportEngine {
                 // Most files carry none of the four keys (`lostModeEnabled` stays: test names).
                 prefilter: { data in lostModeTextKeyBytes.contains { data.range(of: $0) != nil } },
                 reduce: { droppingLostModeText($0, sortedKeys: true) },
-                keepModificationDate: false)
+                keepModificationDate: false, dependencies: lostModeDependencies)
             switch outcome {
             case .unchanged: break
             case .rewritten: tally.rewritten += 1
             case .skippedPermanent: tally.unparsable.append(name)
-            // An evicted placeholder is not downloaded; it waits, like an unreadable file.
             case .unreadable, .placeholder: tally.unreadable.append(name)
             case .writeFailed: tally.writeFailed.append(name)
             }
