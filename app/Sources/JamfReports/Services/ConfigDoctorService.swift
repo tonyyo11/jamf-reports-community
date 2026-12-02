@@ -112,6 +112,7 @@ enum ConfigDoctorService {
             rows += accountNameRows(
                 configured: keepConfigured,
                 effective: SharedConfigPin.keepAccountNames(keepConfigured, profile: profile),
+                pass: accountNamePass(profile: profile, workspaceRoot: workspaceRoot),
                 onSharedStorage: {
                     (try? WorkspacePaths.dataDir(for: profile)).map {
                         CloudStorage.isSharedStorage($0)

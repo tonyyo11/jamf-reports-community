@@ -59,26 +59,137 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         }
     }
 
-    func testAccountNameRowsSayWhichAppliesAndWarnOnSharedStorage() {
-        let removed = ConfigDoctorService.accountNameRows(
-            configured: false, effective: false, onSharedStorage: { true })
-        XCTAssertEqual(removed.map(\.id), ["snapshots.account_names"])
-        XCTAssertEqual(removed.first?.severity, .suggest)
-        XCTAssertTrue(removed.first?.title.contains("removed") ?? false)
-        XCTAssertTrue(removed.first?.detail.contains("before this build") ?? false)
+    private typealias Pass = ConfigDoctorService.AccountNamePass
 
-        let waiting = ConfigDoctorService.accountNameRows(
-            configured: true, effective: false, onSharedStorage: { true })
-        XCTAssertEqual(waiting.map(\.id), ["snapshots.account_names"])
+    private func record(complete: Bool) -> ReportEngine.AccountNameReduceRecord {
+        var record = ReportEngine.AccountNameReduceRecord(startedAt: Date())
+        record.complete = complete
+        record.reduced = 4
+        record.left = complete ? 0 : 2
+        return record
+    }
+
+    private func rows(
+        configured: Bool = false, effective: Bool = false,
+        setting: ConfigLoader.KeepAccountNamesSetting = .absent,
+        record: ReportEngine.AccountNameReduceRecord? = nil, gateLocal: Bool = true,
+        peer: String? = nil, shared: Bool = false
+    ) -> [DoctorRow] {
+        ConfigDoctorService.accountNameRows(
+            configured: configured, effective: effective,
+            pass: Pass(setting: setting, record: record, gateLocal: gateLocal, olderPeer: peer),
+            onSharedStorage: { shared })
+    }
+
+    /// Local storage: silent once a pass completed, a warn while it has not (A1).
+    func testTheAccountNameRowOnLocalStorageFollowsThePass() {
+        XCTAssertEqual(rows(record: record(complete: true)), [])
+        let never = rows()
+        XCTAssertEqual(never.map(\.severity), [.warn])
+        XCTAssertTrue(never.first?.detail.contains("has not run yet") ?? false)
+        let partway = rows(record: record(complete: false))
+        XCTAssertEqual(partway.map(\.severity), [.warn])
+        XCTAssertTrue(partway.first?.detail.contains("4 reduced, 2 left") ?? false)
+        XCTAssertTrue(partway.first?.detail.contains("the next collect continues it") ?? false)
+        XCTAssertTrue(partway.first?.detail.contains("cannot be undone") ?? false)
+    }
+
+    /// Shared storage, or storage the strict gate refuses (a pin, `enabled: true`): the row says
+    /// the action will be offered, never that the next collect continues it.
+    func testTheAccountNameRowOnSharedStorageWaitsForAnAction() {
+        for (shared, gateLocal) in [(true, true), (false, false)] {
+            let row = rows(gateLocal: gateLocal, shared: shared)
+            XCTAssertEqual(row.map(\.severity), [.warn])
+            XCTAssertTrue(row.first?.detail.contains("will be offered") ?? false)
+            XCTAssertFalse(row.first?.detail.contains("next collect") ?? true)
+        }
+    }
+
+    /// A14-A16: after a complete pass the row returns only for a peer below 2.12 (or one that
+    /// does not say) that collected since; it names that Mac.
+    func testAnOlderPeerBringsTheRowBack() throws {
+        XCTAssertEqual(rows(record: record(complete: true), shared: true), [])
+        let back = rows(record: record(complete: true), peer: "Mac-Old", shared: true)
+        XCTAssertEqual(back.map(\.severity), [.warn])
+        XCTAssertTrue(back.first?.detail.contains("Mac-Old") ?? false)
+
+        let hosts = fileManager.temporaryDirectory
+            .appendingPathComponent("hosts-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: hosts, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: hosts) }
+        let since = Date(timeIntervalSince1970: 1_790_000_000)
+        func host(_ id: String, _ name: String, version: String?, collected: TimeInterval) throws {
+            var object: [String: Any] = [
+                "host": ["id": id, "name": name],
+                "lastCollectAt": ISO8601DateFormatter().string(
+                    from: since.addingTimeInterval(collected))]
+            if let version { object["appVersion"] = version }
+            try JSONSerialization.data(withJSONObject: object)
+                .write(to: hosts.appendingPathComponent("\(id).json"))
+        }
+        let peer = { ConfigDoctorService.accountNamesOlderPeer(
+            hostsDir: hosts, since: since, me: "me") }
+        try host("me", "This Mac", version: "2.11.0", collected: 60)
+        try host("new", "Mac-New", version: "2.12.0", collected: 60)
+        try host("before", "Mac-Before", version: "2.11.0", collected: -3_600)
+        XCTAssertNil(peer(), "A16: this Mac, a 2.12 peer, a collect before the pass")
+        try host("old", "Mac-Old", version: "2.11.2", collected: -60)
+        XCTAssertEqual(peer(), "Mac-Old", "A14: a 2.11 peer during the pass")
+        try fileManager.removeItem(at: hosts.appendingPathComponent("old.json"))
+        try host("noversion", "Mac-Unknown", version: nil, collected: 60)
+        XCTAssertEqual(peer(), "Mac-Unknown", "A15: no appVersion")
+    }
+
+    /// Read from disk: the value as typed, the record the pass wrote, and the strict gate.
+    func testThePassStateIsReadFromTheWorkspace() throws {
+        let workspaces = fileManager.temporaryDirectory
+            .appendingPathComponent("names-doctor-\(UUID().uuidString)", isDirectory: true)
+        let workspace = workspaces.appendingPathComponent("namesdoc", isDirectory: true)
+        let state = workspace.appendingPathComponent("jamf-cli-data/state", isDirectory: true)
+        try fileManager.createDirectory(at: state, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? fileManager.removeItem(at: workspaces)
+        }
+        let config = workspace.appendingPathComponent("config.yaml")
+        try "jamf_cli:\n  keep_account_names: yes\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        var pass = ConfigDoctorService.accountNamePass(profile: "namesdoc")
+        XCTAssertEqual(pass.setting, .notBoolean)
+        XCTAssertTrue(pass.gateLocal)
+        XCTAssertNil(pass.record)
+
+        try "shared_workspace:\n  enabled: true\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        let record = #"{"version":1,"startedAt":"2026-01-01T00:00:00Z","complete":true,"#
+            + #""checked":3,"reduced":1,"skipped":{"permanent":0,"unreadable":0,"#
+            + #""writeFailed":0,"placeholder":0,"folderFailed":0},"left":0}"#
+        try Data(record.utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesResultFile))
+        pass = ConfigDoctorService.accountNamePass(profile: "namesdoc")
+        XCTAssertEqual(pass.setting, .absent)
+        XCTAssertFalse(pass.gateLocal, "enabled: true refuses the automatic pass")
+        XCTAssertEqual(pass.record?.reduced, 1)
+    }
+
+    /// A17 and the other values that turn the pass off.
+    func testAKeptOrUnreadableValueSaysThePassIsOff() {
+        let waiting = rows(configured: true, setting: .keep, shared: true)
+        XCTAssertEqual(waiting.map(\.severity), [.suggest])
         XCTAssertTrue(waiting.first?.detail.contains("not confirmed") ?? false)
+        XCTAssertTrue(waiting.first?.detail.contains("still removed") ?? false)
+        XCTAssertTrue(waiting.first?.detail.contains("is off while it is true") ?? false)
 
-        let kept = ConfigDoctorService.accountNameRows(
-            configured: true, effective: true, onSharedStorage: { false })
+        let typed = rows(setting: .notBoolean)
+        XCTAssertEqual(typed.map(\.severity), [.suggest])
+        XCTAssertTrue(typed.first?.detail.contains("is off until") ?? false)
+
+        let kept = rows(configured: true, effective: true, setting: .keep)
         XCTAssertEqual(kept.map(\.id), ["snapshots.account_names"])
         XCTAssertTrue(kept.first?.title.contains("kept") ?? false)
-
-        let keptShared = ConfigDoctorService.accountNameRows(
-            configured: true, effective: true, onSharedStorage: { true })
+        XCTAssertFalse(kept.first?.detail.contains("retention") ?? true)
+        let keptShared = rows(configured: true, effective: true, setting: .keep, shared: true)
         XCTAssertEqual(keptShared.map(\.id),
                        ["snapshots.account_names", "snapshots.account_names_shared"])
         XCTAssertEqual(keptShared.last?.severity, .warn)

@@ -22436,6 +22436,46 @@
         }
       }
     },
+    "'%@' collected here after the last pass on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' hat nach dem letzten Durchlauf hier mit einer Version vor 2.12, oder einer, die keine angibt, erfasst. Die dabei gespeicherten Snapshots können Kontonamen und Kaufdetails enthalten. Das Entfernen lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht; eine Aktion dafür wird hier angeboten werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' recopiló aquí después del último proceso con una versión anterior a la 2.12, o una que no lo indica, así que las instantáneas que guardó pueden contener nombres de cuenta y detalles de compra. Eliminarlos no se puede deshacer y no alcanza el historial del proveedor; aquí se ofrecerá una acción para hacerlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' a collecté ici après le dernier traitement avec une version antérieure à 2.12, ou qui ne l'indique pas : ses instantanés peuvent contenir des noms de compte et des détails d'achat. Leur retrait est irréversible et n'atteint pas l'historique du fournisseur ; une action pour le faire sera proposée ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ha eseguito una raccolta qui dopo l'ultimo passaggio con una versione precedente alla 2.12, o che non la indica, quindi gli snapshot salvati possono contenere nomi account e dettagli di acquisto. La rimozione non può essere annullata e non raggiunge la cronologia del provider; qui verrà offerta un'azione per farlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' が最後の処理の後に、2.12 より前のバージョン、またはバージョンを示さないバージョンでここに収集したため、保存されたスナップショットにアカウント名と購入情報が含まれている可能性があります。削除は元に戻せず、プロバイダの履歴には及びません。そのための操作はここで提供される予定です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' coletou aqui depois do último processo com uma versão anterior à 2.12, ou uma que não informa, então os snapshots que salvou podem conter nomes de conta e detalhes de compra. A remoção não pode ser desfeita e não alcança o histórico do provedor; uma ação para isso será oferecida aqui."
+          }
+        }
+      }
+    },
     "'%@' coverage fell %lld points (%lld%% → %lld%%)." : {
       "localizations" : {
         "de" : {
@@ -60876,6 +60916,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cada agendamento é arquivado em Application Support/JamfReports/archived-launchagents e pode ser restaurado copiando o plist de volta para ~/Library/LaunchAgents."
+          }
+        }
+      }
+    },
+    "Earlier snapshots may still hold account names" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Snapshots können noch Kontonamen enthalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las instantáneas anteriores pueden contener aún nombres de cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D'anciens instantanés peuvent encore contenir des noms de compte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli snapshot precedenti possono contenere ancora nomi account"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のスナップショットにアカウント名が残っている可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshots anteriores ainda podem conter nomes de conta"
           }
         }
       }
@@ -131063,42 +131143,128 @@
         }
       }
     },
-    "Snapshots saved before this build still hold the names; they leave only through retention or by deleting the files." : {
+    "Snapshots saved before 2.12 are not changed while it is true." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vor diesem Build gespeicherte Snapshots enthalten die Namen noch; sie verschwinden nur durch die Aufbewahrung oder durch Löschen der Dateien."
+            "value" : "Vor 2.12 gespeicherte Snapshots werden nicht geändert, solange der Wert true ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las instantáneas guardadas antes de esta versión aún contienen los nombres; solo desaparecen mediante la retención o eliminando los archivos."
+            "value" : "Las instantáneas guardadas antes de la versión 2.12 no se modifican mientras sea true."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les instantanés enregistrés avant cette version contiennent encore les noms ; ils ne disparaissent que par la conservation ou en supprimant les fichiers."
+            "value" : "Les instantanés enregistrés avant la version 2.12 ne sont pas modifiés tant que la valeur est true."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli snapshot salvati prima di questa build contengono ancora i nomi; scompaiono solo tramite la conservazione o eliminando i file."
+            "value" : "Gli snapshot salvati prima della 2.12 non vengono modificati finché è true."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このビルドより前に保存されたスナップショットには名前が残っています。保持設定、またはファイルの削除でのみ消えます。"
+            "value" : "2.12 より前に保存されたスナップショットは、true の間は変更されません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os snapshots salvos antes desta versão ainda contêm os nomes; eles só saem pela retenção ou excluindo os arquivos."
+            "value" : "Os snapshots salvos antes da versão 2.12 não são alterados enquanto for true."
+          }
+        }
+      }
+    },
+    "Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (%lld reduced, %lld left, %lld not checked); the next collect continues it. The removal cannot be undone and does not reach a sync provider's history or a backup." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor 2.12 gespeicherte Snapshots enthielten Kontonamen und Kaufdetails. Der Durchlauf, der sie auf diesem Mac entfernt, ist nicht abgeschlossen (%lld reduziert, %lld offen, %lld nicht geprüft); die nächste Erfassung setzt ihn fort. Das Entfernen lässt sich nicht rückgängig machen und erreicht weder den Verlauf eines Synchronisierungsanbieters noch ein Backup."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (%1$lld reduced, %2$lld left, %3$lld not checked); the next collect continues it. The removal cannot be undone and does not reach a sync provider's history or a backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las instantáneas guardadas antes de la versión 2.12 conservaban nombres de cuenta y detalles de compra. El proceso que los elimina en este Mac no ha terminado (%lld reducidas, %lld pendientes, %lld sin comprobar); la próxima recopilación lo continúa. La eliminación no se puede deshacer y no alcanza el historial de un proveedor de sincronización ni una copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les instantanés enregistrés avant la version 2.12 conservaient les noms de compte et les détails d'achat. Le traitement qui les retire sur ce Mac n'est pas terminé (%lld réduits, %lld restants, %lld non vérifiés) ; la prochaine collecte le poursuit. Ce retrait est irréversible et n'atteint ni l'historique d'un fournisseur de synchronisation ni une sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli snapshot salvati prima della 2.12 contenevano nomi account e dettagli di acquisto. Il passaggio che li rimuove su questo Mac non è terminato (%lld ridotti, %lld rimanenti, %lld non verificati); la prossima raccolta lo prosegue. La rimozione non può essere annullata e non raggiunge la cronologia di un provider di sincronizzazione né un backup."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.12 より前に保存されたスナップショットには、アカウント名と購入情報が残っていました。この Mac でそれらを削除する処理は完了していません（削減 %lld 件、残り %lld 件、未確認 %lld 件）。次回の収集で続行されます。削除は元に戻せず、同期プロバイダの履歴やバックアップには及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os snapshots salvos antes da versão 2.12 guardavam nomes de conta e detalhes de compra. O processo que os remove neste Mac não terminou (%lld reduzidos, %lld restantes, %lld não verificados); a próxima coleta o continua. A remoção não pode ser desfeita e não alcança o histórico de um provedor de sincronização nem um backup."
+          }
+        }
+      }
+    },
+    "Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it. The removal cannot be undone and does not reach a sync provider's history or a backup." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor 2.12 gespeicherte Snapshots enthielten Kontonamen und Kaufdetails. Der Durchlauf, der sie auf diesem Mac entfernt, ist noch nicht gelaufen; die nächste Erfassung führt ihn aus. Das Entfernen lässt sich nicht rückgängig machen und erreicht weder den Verlauf eines Synchronisierungsanbieters noch ein Backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las instantáneas guardadas antes de la versión 2.12 conservaban nombres de cuenta y detalles de compra. El proceso que los elimina en este Mac aún no se ha ejecutado; la próxima recopilación lo ejecuta. La eliminación no se puede deshacer y no alcanza el historial de un proveedor de sincronización ni una copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les instantanés enregistrés avant la version 2.12 conservaient les noms de compte et les détails d'achat. Le traitement qui les retire sur ce Mac n'a pas encore été exécuté ; la prochaine collecte l'exécute. Ce retrait est irréversible et n'atteint ni l'historique d'un fournisseur de synchronisation ni une sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli snapshot salvati prima della 2.12 contenevano nomi account e dettagli di acquisto. Il passaggio che li rimuove su questo Mac non è ancora stato eseguito; la prossima raccolta lo esegue. La rimozione non può essere annullata e non raggiunge la cronologia di un provider di sincronizzazione né un backup."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.12 より前に保存されたスナップショットには、アカウント名と購入情報が残っていました。この Mac でそれらを削除する処理はまだ実行されていません。次回の収集で実行されます。削除は元に戻せず、同期プロバイダの履歴やバックアップには及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os snapshots salvos antes da versão 2.12 guardavam nomes de conta e detalhes de compra. O processo que os remove neste Mac ainda não foi executado; a próxima coleta o executa. A remoção não pode ser desfeita e não alcança o histórico de um provedor de sincronização nem um backup."
           }
         }
       }
@@ -138782,6 +138948,86 @@
         }
       }
     },
+    "The pass that removes them from snapshots saved before 2.12 is off until %@ is true or false." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, ist aus, bis %@ true oder false ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 está desactivado hasta que %@ sea true o false."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le traitement qui les retire des instantanés enregistrés avant la version 2.12 est désactivé tant que %@ ne vaut pas true ou false."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il passaggio che li rimuove dagli snapshot salvati prima della 2.12 è disattivato finché %@ non è true o false."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.12 より前に保存されたスナップショットからそれらを削除する処理は、%@ が true または false になるまでオフです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O processo que os remove dos snapshots salvos antes da versão 2.12 fica desativado até que %@ seja true ou false."
+          }
+        }
+      }
+    },
+    "The pass that removes them from snapshots saved before 2.12 is off while it is true." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, ist aus, solange der Wert true ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 está desactivado mientras sea true."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le traitement qui les retire des instantanés enregistrés avant la version 2.12 est désactivé tant que la valeur est true."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il passaggio che li rimuove dagli snapshot salvati prima della 2.12 è disattivato finché è true."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.12 より前に保存されたスナップショットからそれらを削除する処理は、true の間はオフです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O processo que os remove dos snapshots salvos antes da versão 2.12 fica desativado enquanto for true."
+          }
+        }
+      }
+    },
     "The per-device scan ran; no Mac in this inventory has Declarative Device Management enabled." : {
       "localizations" : {
         "de" : {
@@ -141402,6 +141648,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este espaço de trabalho já tem o Jamf Protect."
+          }
+        }
+      }
+    },
+    "This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Macs oder ein Synchronisierungsanbieter können diesen Arbeitsbereich erreichen. Vor 2.12 hier gespeicherte Snapshots können daher Kontonamen und Kaufdetails enthalten, und dieser Mac ändert sie nicht von sich aus. Das Entfernen lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht; eine Aktion dafür wird hier angeboten werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo es accesible para otros Mac o un proveedor de sincronización, así que las instantáneas guardadas aquí antes de la versión 2.12 pueden contener nombres de cuenta y detalles de compra, y este Mac no las modifica por su cuenta. Eliminarlos no se puede deshacer y no alcanza el historial del proveedor; aquí se ofrecerá una acción para hacerlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail est accessible à d'autres Mac ou à un fournisseur de synchronisation : les instantanés enregistrés ici avant la version 2.12 peuvent contenir des noms de compte et des détails d'achat, et ce Mac ne les modifie pas de lui-même. Leur retrait est irréversible et n'atteint pas l'historique du fournisseur ; une action pour le faire sera proposée ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro è raggiungibile da altri Mac o da un provider di sincronizzazione, quindi gli snapshot salvati qui prima della 2.12 possono contenere nomi account e dettagli di acquisto, e questo Mac non li modifica da solo. La rimozione non può essere annullata e non raggiunge la cronologia del provider; qui verrà offerta un'azione per farlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースには他の Mac や同期プロバイダがアクセスできるため、2.12 より前にここで保存されたスナップショットにはアカウント名と購入情報が含まれている可能性があり、この Mac が独自に変更することはありません。削除は元に戻せず、プロバイダの履歴には及びません。そのための操作はここで提供される予定です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho pode ser acessado por outros Macs ou por um provedor de sincronização, então os snapshots salvos aqui antes da versão 2.12 podem conter nomes de conta e detalhes de compra, e este Mac não os altera por conta própria. A remoção não pode ser desfeita e não alcança o histórico do provedor; uma ação para isso será oferecida aqui."
           }
         }
       }
