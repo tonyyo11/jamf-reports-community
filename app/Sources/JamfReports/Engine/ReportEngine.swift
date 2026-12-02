@@ -4922,6 +4922,7 @@ struct ReportEngine: Sendable {
         let workspace = WorkspacePaths.workspaceURL(
             for: try WorkspaceID(validating: profile), under: workspacesRoot)
         let fm = FileManager.default
+        let isNew = !fm.fileExists(atPath: workspace.path)
         let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
         let paths = [
             workspace,
@@ -4942,8 +4943,9 @@ struct ReportEngine: Sendable {
             }
         }
 
-        // Kept out of Spotlight from the start, as onboarding's workspaces are.
-        WorkspaceMigration.dropNeverIndexMarker(at: workspace)
+        // Kept out of Spotlight from the start, as onboarding's workspaces are; a folder that
+        // was already there keeps whatever its owner chose.
+        if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         let configURL = workspace.appendingPathComponent("config.yaml")
         if !fm.fileExists(atPath: configURL.path) {

@@ -155,9 +155,10 @@ enum WorkspaceMigration {
     /// Every place that creates a workspace folder calls it too.
     @discardableResult
     static func dropNeverIndexMarker(at workspace: URL) -> Bool {
-        let fm = FileManager.default
         let marker = workspace.appendingPathComponent(".metadata_never_index")
-        if fm.fileExists(atPath: marker.path) { return true }
+        // Only a regular file counts: a link at the name is replaced, never followed.
+        var info = stat()
+        if lstat(marker.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG { return true }
         do {
             try AtomicInstall.write(Data(), to: marker, mode: 0o600)
             AppLogger.collect.info(
