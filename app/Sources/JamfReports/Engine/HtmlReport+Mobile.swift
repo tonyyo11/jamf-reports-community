@@ -54,7 +54,8 @@ extension HtmlReport {
         var body = f.renderCardGrid(cards: cards)
         let versions = mobile.osDistribution.map { (label: $0.osVersion, count: $0.count) }
         if !versions.isEmpty {
-            body += "\n<p class=\"block-note\">OS versions, iOS and iPadOS together.</p>\n"
+            body += "\n<p class=\"block-note\">OS versions of every mobile device type together: "
+                + "an Apple TV and an iPhone on 26.5 share one bar.</p>\n"
                 + f.renderBars(versions, expanded: expandAll, colored: .version)
         }
         if !detailed {
