@@ -29154,6 +29154,46 @@
         }
       }
     },
+    "Account names are being removed from saved snapshots — try again when it finishes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen werden aus gespeicherten Snapshots entfernt — versuchen Sie es erneut, wenn der Vorgang abgeschlossen ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se están eliminando nombres de cuenta de las instantáneas guardadas — inténtelo de nuevo cuando termine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des noms de compte sont en cours de retrait des instantanés enregistrés — réessayez à la fin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È in corso la rimozione dei nomi account dagli snapshot salvati — riprovare al termine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みスナップショットからアカウント名を削除中です — 完了後にもう一度お試しください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomes de conta estão sendo removidos dos snapshots salvos — tente novamente quando terminar"
+          }
+        }
+      }
+    },
     "Account-Driven Device Enrollment" : {
       "localizations" : {
         "de" : {

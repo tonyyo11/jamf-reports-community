@@ -61,13 +61,15 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
     case mergeInProgress
     /// The Automation card is retiring legacy plists.
     case retireInProgress
+    /// Config Doctor's action is removing account names from saved snapshots.
+    case reduceInProgress
 
     /// True for the ways a collect or report is turned away before it starts. A refusal is
     /// not a failure: it is shown as information and leaves no Run History record.
     var isCollectRefusal: Bool {
         self == .tickLockHeld || self == .collectInProgress || self == .toolUpdateInProgress
             || self == .generateInProgress || self == .mergeInProgress
-            || self == .retireInProgress
+            || self == .retireInProgress || self == .reduceInProgress
     }
 
     /// `isCollectRefusal` for an error of unknown type.
@@ -123,6 +125,8 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
             return L("A workspace merge is running — try again when it finishes")
         case .retireInProgress:
             return L("Old schedule files are being retired — try again when it finishes")
+        case .reduceInProgress:
+            return L("Account names are being removed from saved snapshots — try again when it finishes")
         }
     }
 }

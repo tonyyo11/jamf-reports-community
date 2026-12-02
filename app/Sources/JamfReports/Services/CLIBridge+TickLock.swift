@@ -23,6 +23,9 @@ extension CLIBridge {
         case merge
         /// The Automation card retiring legacy plists: it boots jobs out, so nothing runs under it.
         case retire
+        /// The Config Doctor action removing account names from saved snapshots: it rewrites
+        /// files other runs read, so nothing runs under it.
+        case reduce
 
         /// English: it is read only by log lines.
         var label: String {
@@ -32,6 +35,7 @@ extension CLIBridge {
             case .toolUpdate: "jamf-cli update"
             case .merge: "Workspace merge"
             case .retire: "Legacy plist retire"
+            case .reduce: "Account-name removal"
             }
         }
     }
@@ -87,6 +91,7 @@ extension CLIBridge {
         case .toolUpdate: .toolUpdateInProgress
         case .merge: .mergeInProgress
         case .retire: .retireInProgress
+        case .reduce: .reduceInProgress
         case nil: nil
         }
     }
