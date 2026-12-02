@@ -66,6 +66,18 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
                        "\(lines.value)")
     }
 
+    /// Every new workspace is kept out of Spotlight from the start, not from the next upgrade.
+    func testEveryNewWorkspaceGetsTheNeverIndexMarker() throws {
+        try ReportEngine.initializeWorkspace(profile: "spot", workspacesRoot: root) { _ in }
+        try OnboardingFlow.createWorkspaceFolders(for: "spot-two")
+        for name in ["spot", "spot-two"] {
+            let marker = root.appendingPathComponent("\(name)/.metadata_never_index")
+            let mode = try FileManager.default.attributesOfItem(atPath: marker.path)[
+                .posixPermissions] as? Int
+            XCTAssertEqual(mode, 0o600, name)
+        }
+    }
+
     /// The School setup's `school_cli` write finds the slot already naming the workspace.
     func testASchoolWorkspaceStartsWithItsSlotAndTheSchoolWriteKeepsIt() throws {
         try ReportEngine.initializeWorkspace(

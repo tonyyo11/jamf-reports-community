@@ -4933,6 +4933,9 @@ struct ReportEngine: Sendable {
             }
         }
 
+        // Kept out of Spotlight from the start, as onboarding's workspaces are.
+        WorkspaceMigration.dropNeverIndexMarker(at: workspace)
+
         let configURL = workspace.appendingPathComponent("config.yaml")
         if !fm.fileExists(atPath: configURL.path) {
             let written = try ScaffoldService.writeMinimalConfig(

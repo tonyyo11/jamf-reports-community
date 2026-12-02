@@ -152,7 +152,9 @@ enum WorkspaceMigration {
     /// Returns true when the marker is present after the call (already-existed
     /// counts as success). Returns false only when a write was attempted and
     /// failed — that's the case where SF-5 must keep the sentinel unstamped.
-    private static func dropNeverIndexMarker(at workspace: URL) -> Bool {
+    /// Every place that creates a workspace folder calls it too.
+    @discardableResult
+    static func dropNeverIndexMarker(at workspace: URL) -> Bool {
         let fm = FileManager.default
         let marker = workspace.appendingPathComponent(".metadata_never_index")
         if fm.fileExists(atPath: marker.path) { return true }

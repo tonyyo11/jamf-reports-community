@@ -520,20 +520,7 @@ final class OnboardingFlow {
         // get indexed and become queryable system-wide via `mdfind`, leak via
         // universal search, and end up in iCloud / Time Machine metadata.
         // `.metadata_never_index` is the documented opt-out for `mdimport`.
-        // SF-9: mirror the defensive write pattern in
-        // `WorkspaceMigration.dropNeverIndexMarker`. A silent `try?` here meant
-        // a write failure left `workspaceCreated = true` while Spotlight could
-        // still index the workspace contents.
-        let neverIndex = workspace.appendingPathComponent(".metadata_never_index")
-        if !fm.fileExists(atPath: neverIndex.path) {
-            do {
-                try AtomicInstall.write(Data(), to: neverIndex, mode: 0o600)
-            } catch {
-                AppLogger.auth.warning(
-                    "OnboardingFlow: failed to write .metadata_never_index: \(error.englishDescription, privacy: .private)"
-                )
-            }
-        }
+        WorkspaceMigration.dropNeverIndexMarker(at: workspace)
 
         // Backfill: tighten any 0644 artifacts a previous version of the app
         // (or a prior CLI run with default umask) left behind. Cheap because
