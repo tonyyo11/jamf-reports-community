@@ -455,6 +455,16 @@ extension ConfigDoctorService {
 
     // MARK: - Row builders
 
+    /// A value as YAML flow text (`{a: b}`, `[a, b]`), not Swift's dictionary description.
+    private static func yamlish(_ value: Any) -> String {
+        if let map = value as? [String: Any] {
+            return "{" + map.sorted { $0.key < $1.key }
+                .map { "\($0.key): \(yamlish($0.value))" }.joined(separator: ", ") + "}"
+        }
+        if let list = value as? [Any] { return "[" + list.map(yamlish).joined(separator: ", ") + "]" }
+        return String(describing: value)
+    }
+
     /// `collect_skip` names that turn nothing off: a core source (always collected) or no source.
     private static func collectSkipValueRows(
         _ config: ReportConfig, raw: [String: Any], profile: String
@@ -469,7 +479,7 @@ extension ConfigDoctorService {
         }
         // The decoder drops an item that is not text, so name it from the file as typed.
         let strays = ((ConfigLoader.rawValue(at: ["jamf_cli", "collect_skip"], in: raw) as? [Any])
-            ?? []).filter { !($0 is String) }.map { ConfigSchema.displayText(String(describing: $0)) }
+            ?? []).filter { !($0 is String) }.map { ConfigSchema.displayText(yamlish($0)) }
         let unknown = typed.filter {
             !ReportEngine.allSourceKinds.contains(ReportEngine.normalizedKind($0))
         } + strays
@@ -477,6 +487,13 @@ extension ConfigDoctorService {
             ReportEngine.serverHealthOptInKinds.contains(ReportEngine.normalizedKind($0))
         }
         var rows: [DoctorRow] = []
+        if let value = ConfigLoader.rawValue(at: ["jamf_cli", "collect_skip"], in: raw),
+           !(value is [Any]), !(value is NSNull) {
+            rows.append(valueRow(
+                "jamf_cli.collect_skip",
+                L("jamf_cli.collect_skip is not a list, so nothing is turned off."),
+                L("Turn sources off with the switches on Data Sources."), tag: ".notList"))
+        }
         if !optIn.isEmpty {
             rows.append(valueRow(
                 "jamf_cli.collect_skip",

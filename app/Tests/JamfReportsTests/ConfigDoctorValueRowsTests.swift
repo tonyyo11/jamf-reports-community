@@ -218,7 +218,23 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.loadFromString(yaml).jamfCli?.collectSkip, ["update-status"])
         XCTAssertEqual(
             try rows(yaml).first { $0.id == "config.value.jamf_cli.collect_skip" }?.detail,
-            "\"[\"a\": \"b\"]\" is not a source this app collects, so it turns nothing off.")
+            "\"{a: b}\" is not a source this app collects, so it turns nothing off.")
+    }
+
+    func testABareNumberInCollectSkipIsDroppedAndNamed() throws {
+        let yaml = "jamf_cli:\n  collect_skip: [sofa, 5]\n"
+        XCTAssertEqual(try ConfigLoader.loadFromString(yaml).jamfCli?.collectSkip, ["sofa"])
+        XCTAssertEqual(
+            try rows(yaml).first { $0.id == "config.value.jamf_cli.collect_skip" }?.detail,
+            "\"5\" is not a source this app collects, so it turns nothing off.")
+    }
+
+    func testACollectSkipThatIsNotAListIsNamed() throws {
+        let found = try rows("jamf_cli:\n  collect_skip: sofa\n")
+        XCTAssertEqual(
+            found.first { $0.id == "config.value.jamf_cli.collect_skip.notList" }?.detail,
+            "jamf_cli.collect_skip is not a list, so nothing is turned off.")
+        XCTAssertEqual(try rows("jamf_cli:\n  collect_skip: [sofa]\n"), [])
     }
 
     func testCollectSkipNamesCoreAndUnknownEntries() throws {

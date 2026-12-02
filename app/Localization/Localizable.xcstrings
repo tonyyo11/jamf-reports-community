@@ -158753,6 +158753,52 @@
         }
       }
     },
+    "jamf_cli.collect_skip is not a list, so nothing is turned off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.collect_skip ist keine Liste, daher wird nichts ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "jamf_cli.collect_skip is not a list, so nothing is turned off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.collect_skip no es una lista, así que no se desactiva nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.collect_skip n’est pas une liste ; rien n’est désactivé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.collect_skip non è un elenco, quindi nulla viene disattivato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.collect_skip はリストではないため、何もオフになりません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.collect_skip não é uma lista, então nada é desativado."
+          }
+        }
+      }
+    },
     "jamf_cli.data_dir is not used on this Mac (Config Doctor says why)" : {
       "localizations" : {
         "de" : {
