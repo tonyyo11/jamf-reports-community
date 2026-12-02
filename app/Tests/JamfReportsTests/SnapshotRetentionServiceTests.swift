@@ -119,6 +119,30 @@ final class SnapshotRetentionServiceTests: XCTestCase {
         XCTAssertEqual(names.count, 2, "the moved file sits beside the earlier one")
     }
 
+    /// Archive folders inside the workspace are owner-only; an archive folder outside it, which
+    /// other people may read, keeps the default mode, as report outputs do.
+    func testArchiveFoldersAreOwnerOnlyOnlyInsideTheWorkspace() throws {
+        func mode(_ url: URL) throws -> Int? {
+            try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+        }
+        _ = try writeSnapshot(kind: "computers", ageDays: 400)
+        _ = SnapshotRetentionService.sweepWithResult(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: archiveRoot, workspace: root,
+            policy: policy(mode: .archive, keepDays: 365))
+        XCTAssertEqual(try mode(archiveRoot.appendingPathComponent("jamf-cli-data/computers")),
+                       0o700)
+
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-shared-archive-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        _ = try writeSnapshot(kind: "policies", ageDays: 400)
+        _ = SnapshotRetentionService.sweepWithResult(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: outside, workspace: root,
+            policy: policy(mode: .archive, keepDays: 365))
+        XCTAssertEqual(try mode(outside.appendingPathComponent("jamf-cli-data/policies")),
+                       0o755, "an outside archive keeps the default mode")
+    }
+
     /// With `name` and `-2` through `-100` taken, the source stays and one warning names it.
     func testArchiveLeavesTheSourceWhenNoNumberedNameIsFree() throws {
         let old = try writeSnapshot(kind: "computers", ageDays: 400)
