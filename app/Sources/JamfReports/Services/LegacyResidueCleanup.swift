@@ -28,6 +28,10 @@ enum LegacyResidueCleanup {
         /// Called before each write into the archive folder and before a source is removed, so a
         /// test can stage what a racing sweep (the tick beside the GUI) does there.
         var interleave: @Sendable (Race, URL) -> Void = { _, _ in }
+        /// `~/Library/Logs/JamfReports`, where pre-2.8 plists sent launchd's output.
+        var logsDir: URL
+        /// Move to this user's Trash.
+        var trash: @Sendable (URL) throws -> Void
 
         static var live: Dependencies {
             Dependencies(
@@ -52,7 +56,9 @@ enum LegacyResidueCleanup {
                 agentsDir: LaunchAgentService.agentsDir,
                 ownExecutable: Bundle.main.executableURL,
                 bootout: { LaunchAgentService.launchctl("bootout", $0) },
-                loadedState: { LaunchAgentService.launchctl("print", $0) })
+                loadedState: { LaunchAgentService.launchctl("print", $0) },
+                logsDir: LegacyResidueLog.logsDirectory(),
+                trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
         }
 
         private static func noteLogFailure(_ error: Error) {
@@ -64,7 +70,122 @@ enum LegacyResidueCleanup {
     enum Race: Sendable { case beforeRead, beforeWrite, beforeRemove }
 
     static func sweepPerMac(deps: Dependencies = .live) {
+        trashLaunchdLogs(deps: deps)
         moveArchivedPlists(deps: deps)
+    }
+
+    // MARK: - R6
+
+    /// R6: `<logsDir>/<label>/`, where launchd appended a pre-2.8 plist's stdout and stderr,
+    /// uncapped. Each real `<label>` folder (a valid label, not the ticker's) moves to the Trash,
+    /// unread, only when `<label>.plist` is gone (one `lstat`, before any launchctl call),
+    /// `launchctl print` answers not loaded, and no plist left in `agentsDir` sends its output
+    /// inside it. A plist that cannot be read, or a listing cut short, may name any folder, so
+    /// every folder then stays; one read and not a property list names none. Returns the number
+    /// moved.
+    @discardableResult
+    static func trashLaunchdLogs(deps: Dependencies) -> Int {
+        let fd = open(deps.logsDir.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return 0 }
+        defer { close(fd) }
+        guard let names = names(in: fd) else { return 0 }
+        // Read once, and only when a folder reaches that gate.
+        var outputPaths: [[String]]?, readPaths = false
+        var moved = 0
+        for label in names {
+            guard let info = candidate(label, in: fd, deps: deps) else { continue }
+            guard let state = deps.loadedState(label) else {
+                // 30 s a folder under the tick lock: the next sweep asks again.
+                deps.logOncePerDay("r6-launchctl", "kept pre-2.8 launchd log folders: "
+                    + "launchctl print did not answer")
+                break
+            }
+            guard state == LaunchAgentService.notLoadedExit else { continue }
+            if !readPaths {
+                (outputPaths, readPaths) = (remainingOutputPaths(in: deps.agentsDir), true)
+            }
+            guard let paths = outputPaths else {
+                deps.logOncePerDay("r6-held", "kept pre-2.8 launchd log folders: a plist in "
+                    + "LaunchAgents could not be read, so where it writes is unknown")
+                break
+            }
+            let folder = deps.logsDir.appendingPathComponent(label, isDirectory: true)
+            guard !paths.contains(where: { isInside($0, folder) }) else { continue }
+            var now = stat()
+            guard lstat(folder.path, &now) == 0, now.st_dev == info.st_dev,
+                  now.st_ino == info.st_ino else { continue }
+            do {
+                try deps.trash(folder)
+                moved += 1
+            } catch {
+                // Gone: the tick and the app swept together and the other one moved it.
+                guard lstat(folder.path, &now) == 0 else { continue }
+                deps.logOncePerDay("r6-kept-\(label)", "kept the pre-2.8 launchd log folder "
+                    + "\(label): it could not be moved to the Trash; the next sweep tries again")
+            }
+        }
+        if moved > 0 {
+            deps.log("moved \(moved) launchd log folder\(moved == 1 ? "" : "s") of pre-2.8 "
+                + "schedules to the Trash")
+        }
+        return moved
+    }
+
+    /// The folder's `stat` when `label` is a real folder (not a link) named by a valid label
+    /// other than the ticker's, and nothing is at `<label>.plist`: anything there, or a check
+    /// that fails, keeps the folder with no launchctl call.
+    private static func candidate(_ label: String, in fd: Int32, deps: Dependencies) -> stat? {
+        guard LaunchAgentWriter.isValidLabel(label), label != AutomationHealth.tickerLabel
+        else { return nil }
+        var info = stat(), plist = stat()
+        guard fstatat(fd, label, &info, AT_SYMLINK_NOFOLLOW) == 0,
+              info.st_mode & S_IFMT == S_IFDIR,
+              lstat(deps.agentsDir.appendingPathComponent("\(label).plist").path, &plist) != 0,
+              errno == ENOENT else { return nil }
+        return info
+    }
+
+    /// The `StandardOutPath` and `StandardErrorPath` of every `*.plist` in `agents`, each in
+    /// the forms a path can take (as written, links resolved; `~` expanded, relative to
+    /// `WorkingDirectory`). Read raw, so a Python-era plist counts. Nil when one could not be
+    /// read (a link, a second hard link, too large) or the listing was cut short.
+    private static func remainingOutputPaths(in agents: URL) -> [[String]]? {
+        let fd = open(agents.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return errno == ENOENT ? [] : nil }
+        defer { close(fd) }
+        guard let names = names(in: fd, limit: maxEntries + 1), names.count <= maxEntries
+        else { return nil }
+        var paths: [[String]] = []
+        for name in names where name.lowercased().hasSuffix(".plist") {
+            guard let data = try? BoundedFile.read(
+                agents.appendingPathComponent(name), limit: BoundedFile.documentLimit,
+                followSymlinks: false, inside: agents)
+            else { return nil }
+            guard let dict = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                    as? [String: Any] else { continue }
+            let base = URL(fileURLWithPath: dict["WorkingDirectory"] as? String ?? "/")
+            for key in ["StandardOutPath", "StandardErrorPath"] {
+                guard let raw = dict[key] as? String else { continue }
+                let url = URL(
+                    fileURLWithPath: (raw as NSString).expandingTildeInPath, relativeTo: base)
+                paths.append(forms(of: url))
+            }
+        }
+        return paths
+    }
+
+    /// `url` as written and with links resolved, each with and without `/private`, lowercased:
+    /// APFS folds case and `/var` is `/private/var`.
+    private static func forms(of url: URL) -> [String] {
+        Set([url.standardizedFileURL.path, url.resolvingSymlinksInPath().path].flatMap {
+            [$0, $0.hasPrefix("/private/") ? String($0.dropFirst(8)) : "/private" + $0]
+        }).map { $0.lowercased() }
+    }
+
+    /// One of a path's `forms` is `folder` or inside it.
+    private static func isInside(_ path: [String], _ folder: URL) -> Bool {
+        let folders = forms(of: folder)
+        return path.contains { p in folders.contains { p == $0 || p.hasPrefix($0 + "/") } }
     }
 
     // MARK: - R5
@@ -224,7 +345,7 @@ enum LegacyResidueCleanup {
 
     /// The names in the folder `fd` holds, at most `maxEntries` read: a peer can fill a shared
     /// folder, so the listing itself is bounded.
-    private static func names(in fd: Int32) -> [String]? {
+    private static func names(in fd: Int32, limit: Int = maxEntries) -> [String]? {
         let copy = dup(fd)
         guard copy >= 0 else { return nil }
         guard let dir = fdopendir(copy) else { close(copy); return nil }
@@ -235,7 +356,7 @@ enum LegacyResidueCleanup {
                 String(decoding: $0.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
             }
             guard name != ".", name != ".." else { continue }
-            guard names.count < maxEntries else { break }
+            guard names.count < limit else { break }
             names.append(name)
         }
         return names
