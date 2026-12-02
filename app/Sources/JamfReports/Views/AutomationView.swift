@@ -168,7 +168,7 @@ struct AutomationView: View {
     private func applyPolicyChange() async {
         guard !workspace.demoMode else { return }
         do { try await Task.sleep(nanoseconds: 800_000_000) } catch { return }
-        refreshConsolidationCandidates()
+        await refreshConsolidationCandidates()
     }
 
     /// Load the discovered profiles off the main actor (subprocess + directory
@@ -186,45 +186,57 @@ struct AutomationView: View {
     }
 
     /// Recompute imported plists still loaded by launchd. About legacy
-    /// plists, not the managed policy — reads the installed agents once
-    /// (synchronous directory I/O) per call.
-    private func refreshConsolidationCandidates() {
+    /// plists, not the managed policy — reads the installed agents and the store once per call,
+    /// off the main actor (L50).
+    private func refreshConsolidationCandidates() async {
         guard !workspace.demoMode else {
             consolidationCandidates = []
             selectedForRemoval = []
             hasHandBuiltSchedule = false
             return
         }
-        let installed = LaunchAgentService.installedLegacy().schedules
-        let storeLabels = Set(ScheduleStore().load().map(\.label))
-        hasHandBuiltSchedule = !storeLabels.isEmpty
-        consolidationCandidates = ScheduleConsolidation.stillLoaded(
-            installed: installed, storeLabels: storeLabels)
+        let (candidates, hasHandBuilt) = await Task.detached(priority: .utility) {
+            let installed = LaunchAgentService.installedLegacy().schedules
+            let storeLabels = Set(ScheduleStore().load().map(\.label))
+            return (ScheduleConsolidation.stillLoaded(
+                installed: installed, storeLabels: storeLabels), !storeLabels.isEmpty)
+        }.value
+        hasHandBuiltSchedule = hasHandBuilt
+        consolidationCandidates = candidates
         let live = Set(consolidationCandidates.map(\.label))
         selectedForRemoval = selectedForRemoval.intersection(live)
     }
 
-    /// Archive + remove the user-confirmed hand-built agents, then refresh.
+    /// Archive + remove the user-confirmed hand-built agents, then refresh. Under the tick lock,
+    /// so no job is booted out while a collect, a report or a scheduled run holds it; refused
+    /// with the usual notice then.
     private func removeSelectedAgents() async {
         let labels = Array(selectedForRemoval)
         guard !labels.isEmpty else { return }
-        let result = await Task.detached { LaunchAgentService.archiveAndRemove(labels: labels) }.value
-        await MainActor.run {
-            refreshConsolidationCandidates()
-            let n = result.removed.count
-            let skipped = result.rejected.count
-            let message: String
-            switch (n == 1, skipped > 0) {
-            case (true, false): message = L("Retired \(n) hand-built schedule — archived under Application Support/JamfReports/archived-launchagents")
-            case (true, true): message = L("Retired \(n) hand-built schedule (\(skipped) skipped) — archived under Application Support/JamfReports/archived-launchagents")
-            case (false, false): message = L("Retired \(n) hand-built schedules — archived under Application Support/JamfReports/archived-launchagents")
-            case (false, true): message = L("Retired \(n) hand-built schedules (\(skipped) skipped) — archived under Application Support/JamfReports/archived-launchagents")
+        let result: LaunchAgentService.ConsolidationRemovalResult
+        do {
+            result = try await CLIBridge.holdingTickLock {
+                await Task.detached { LaunchAgentService.archiveAndRemove(labels: labels) }.value
             }
-            workspace.toast = Toast(
-                message: message,
-                style: result.rejected.isEmpty ? .success : .danger
-            )
+        } catch {
+            workspace.toast = WorkspaceStore.collectFailureToast(
+                error, operation: L("Retire & archive"))
+            return
         }
+        await refreshConsolidationCandidates()
+        let n = result.removed.count
+        let skipped = result.rejected.count
+        let message: String
+        switch (n == 1, skipped > 0) {
+        case (true, false): message = L("Retired \(n) hand-built schedule — archived under Application Support/JamfReports/archived-launchagents")
+        case (true, true): message = L("Retired \(n) hand-built schedule (\(skipped) skipped) — archived under Application Support/JamfReports/archived-launchagents")
+        case (false, false): message = L("Retired \(n) hand-built schedules — archived under Application Support/JamfReports/archived-launchagents")
+        case (false, true): message = L("Retired \(n) hand-built schedules (\(skipped) skipped) — archived under Application Support/JamfReports/archived-launchagents")
+        }
+        workspace.toast = Toast(
+            message: message,
+            style: result.rejected.isEmpty ? .success : .danger
+        )
     }
 
     // MARK: - Master

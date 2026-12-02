@@ -257,12 +257,24 @@ extension WorkspaceStore {
     /// The one-time legacy-plist import, plus the unasked-for removal of the
     /// managed plists the policy now owns. Shared by the GUI's
     /// `applyAutomationPolicy` and the CLI's `bootstrapTickerHeadless` so a
-    /// host that only ever runs `jamf-reports` still migrates.
-    nonisolated static func importLegacySchedulesIfNeeded() {
-        guard let result = ScheduleImport.runIfNeeded(),
+    /// host that only ever runs `jamf-reports` still migrates. What it removed and kept is one
+    /// line in `legacy-cleanup.log` (L51); a managed plist it kept is retired by the tick later.
+    nonisolated static func importLegacySchedulesIfNeeded(
+        installed: () -> (schedules: [Schedule], unparseable: [String])
+            = { LaunchAgentService.installedLegacy() },
+        remove: ([String]) -> LaunchAgentService.ConsolidationRemovalResult = {
+            LaunchAgentService.archiveAndRemove(labels: $0, includingManaged: true)
+        },
+        log: (String) -> Void = { LegacyResidueCleanup.Dependencies.live.log($0) }
+    ) {
+        guard let result = ScheduleImport.runIfNeeded(installed: installed),
               !result.managedLabels.isEmpty else { return }
-        _ = LaunchAgentService.archiveAndRemove(
-            labels: result.managedLabels, includingManaged: true)
+        let removal = remove(result.managedLabels)
+        let notify = removal.notifyLabels.isEmpty ? ""
+            : "; --notify webhook not carried over for "
+                + removal.notifyLabels.joined(separator: ", ")
+        log("import of pre-2.8 schedules: \(result.imported.count) imported; managed plists "
+            + "removed \(removal.removed.count), kept \(removal.rejected.count)\(notify)")
     }
 
     /// Ticker bootstrap for the included CLI, which has no `WorkspaceStore`
@@ -308,9 +320,15 @@ extension WorkspaceStore {
     /// instead of waiting for the next app launch.
     func applyAutomationPolicy() async {
         guard !demoMode else { return }
-        Self.importLegacySchedulesIfNeeded()
+        // Off the main actor (L50), and awaited: a store read before the import fills it would
+        // unregister the background item on the first launch after an upgrade.
+        let importLegacy = importLegacySchedules
+        let hasHandBuilt = await Task.detached(priority: .utility) {
+            importLegacy()
+            return !ScheduleStore().load().isEmpty
+        }.value
         let wantsTicker = Self.wantsTicker(
-            policy: AutomationPolicy.current(), hasHandBuilt: !ScheduleStore().load().isEmpty)
+            policy: AutomationPolicy.current(), hasHandBuilt: hasHandBuilt)
         let registrar = tickerRegistrar
         // register/unregister and the status read are blocking XPC calls into
         // the Login Items service — never on the main actor.
