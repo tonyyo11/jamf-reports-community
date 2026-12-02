@@ -120,7 +120,12 @@ finished, and a workspace it refuses or skips is not counted), it retires
 - the file's `Label` is the schedule's label, and the schedule is turned on;
 - the file runs this app: its first program argument, links resolved, is the app the
   background item runs from, links resolved. A file from the Python tool, or one that runs an
-  app copy somewhere else, is left alone.
+  app copy somewhere else, is left alone;
+- the file has no `LimitLoadToSessionType`, or only `Aqua` (launchd is asked about your login
+  session only, so a file for another session type is kept and logged).
+
+A run cut short by a refresh in the app, or a report that deferred to another Mac sharing the
+workspace, does not count as finished.
 
 Retiring copies the file, with any webhook address removed, to `archived-launchagents` in the
 app's folder under `~/Library/Application Support/JamfReports` (per Mac, never in a shared
@@ -135,7 +140,8 @@ back later (Migration Assistant, a profile) is retired again at the schedule's n
 run.
 
 The Automation screen's **consolidation card**, "Schedules now run by JamfReports," lists a
-legacy file the background item has not retired yet. Select it and confirm to retire it now,
+legacy file the background item has not retired yet, when it is at `<label>.plist` (the one
+name the retire reads; Config Doctor names a file under another name). Select it and confirm to retire it now,
 under the same rules; while a collect, a report or a scheduled run is running it is refused
 with a notice, so try again when that finishes. Config Doctor names any legacy file still there with the command to stop it. To
 restore a retired file, copy it back from `archived-launchagents` to `~/Library/LaunchAgents`.
