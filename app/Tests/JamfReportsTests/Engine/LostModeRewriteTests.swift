@@ -329,6 +329,11 @@ final class LostModeRewriteTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: older), Data(Self.old.utf8))
     }
 
+    /// This pass has always read (downloaded) an evicted placeholder and rewritten it.
+    func testThePassStillDownloadsPlaceholders() {
+        XCTAssertTrue(ReportEngine.lostModeDependencies.downloadsPlaceholders)
+    }
+
     func testFutureMarkerDoesNotSkipNewFiles() throws {
         try FileManager.default.createDirectory(
             at: markerURL.deletingLastPathComponent(), withIntermediateDirectories: true)

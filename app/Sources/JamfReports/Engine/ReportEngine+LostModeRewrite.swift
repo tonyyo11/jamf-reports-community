@@ -99,7 +99,8 @@ extension ReportEngine {
         for kind in lostModeKinds {
             if let dir = WorkspacePaths.confinedFolderOrWarn(
                 [kind], under: dataDir, onLine: onLine) {
-                rewriteLostModeFolder(dir, label: kind, limit: limit, since: cutoff, tally: &tally)
+                rewriteLostModeFolder(
+                    dir, root: dataDir, label: kind, limit: limit, since: cutoff, tally: &tally)
             } else {
                 tally.folderFailed = true
             }
@@ -108,7 +109,8 @@ extension ReportEngine {
                 let dir = try WorkspacePaths.confinedFolder(
                     ["jamf-cli-data", kind], under: archiveRoot)
                 rewriteLostModeFolder(
-                    dir, label: "archive/\(kind)", limit: limit, since: cutoff, tally: &tally)
+                    dir, root: archiveRoot, label: "archive/\(kind)", limit: limit,
+                    since: cutoff, tally: &tally)
             } catch {
                 tally.folderFailed = true
                 onLine(.init(timestamp: Date(), level: .warn,
@@ -158,79 +160,49 @@ extension ReportEngine {
         }
     }
 
-    private static func isPermanentReadFailure(_ error: Error) -> Bool {
-        guard let failure = error as? BoundedFile.Failure else { return false }
-        switch failure {
-        case .tooLarge, .notRegular: return true
-        case .unreadable(let code): return code == ELOOP || code == EMLINK
-        }
-    }
-
     /// Each key as JSON writes it, quoted, so `lostModeEnabled` does not match.
     private static let lostModeTextKeyBytes = lostModeTextKeys.map { Data("\"\($0)\"".utf8) }
 
+    /// This pass has always read an evicted cloud placeholder (downloading it) and rewritten it;
+    /// it keeps doing so rather than holding its marker on one.
+    static let lostModeDependencies: SnapshotRewriteWalk.Dependencies = {
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.downloadsPlaceholders = true
+        return deps
+    }()
+
     private static func rewriteLostModeFolder(
-        _ dir: URL, label: String, limit: Int, since: Date?, tally: inout LostModeTally
+        _ dir: URL, root: URL, label: String, limit: Int, since: Date?,
+        tally: inout LostModeTally
     ) {
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: dir.path, isDirectory: &isDirectory) else {
-            return
-        }
-        guard isDirectory.boolValue,
-              let listed = try? FileManager.default.contentsOfDirectory(
-                at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+        let listing: SnapshotRewriteWalk.Folder
+        switch SnapshotRewriteWalk.list(dir: dir, limit: .max) {
+        case .files(let listed): listing = listed
+        case .missing: return
+        case .folderFailed, .tooManyEntries:
             tally.folderFailed = true
             return
         }
-        let manifest = SnapshotManifest.entries(in: dir)
-        // manifest.json holds hashes only; the rest are snapshots and their sync-conflict copies.
-        let files = listed.filter {
-            $0.pathExtension.lowercased() == "json"
-                && $0.lastPathComponent != SnapshotManifest.fileName
-        }
-        for file in files {
+        for file in listing.files {
             if let since {
                 guard let stamp = CloudStorage.snapshotTimestamp(of: file), stamp >= since else {
                     continue
                 }
             }
             let name = "\(label)/\(file.lastPathComponent)"
-            let data: Data
-            do {
-                data = try BoundedFile.read(file, limit: limit, followSymlinks: false, inside: dir)
-            } catch {
-                if isPermanentReadFailure(error) {
-                    tally.unparsable.append(name)
-                } else {
-                    tally.unreadable.append(name)
-                }
-                continue
-            }
-            // Most files carry none of the four keys (`lostModeEnabled` stays, so test the names).
-            guard lostModeTextKeyBytes.contains(where: { data.range(of: $0) != nil }) else {
-                continue
-            }
-            guard let stripped = droppingLostModeText(data, sortedKeys: true) else {
-                tally.unparsable.append(name)
-                continue
-            }
-            if stripped == data { continue }
-            // Stamp the stripped hash BEFORE the write, and only when the original bytes verify:
-            // a tampered file stays a mismatch, and a crash between the two leaves an entry the
-            // next pass reproduces exactly (the bytes are key-sorted), so it is never left stale.
-            let restamp = manifest[file.lastPathComponent]?.lowercased()
-                == SnapshotManifest.sha256Hex(data)
-            if restamp, (try? SnapshotManifest.record(snapshotFile: file, data: stripped)) == nil {
-                tally.writeFailed.append(name)
-                continue
-            }
-            do {
-                // A crash never tears a snapshot, and a link planted at the name is replaced.
-                try AtomicInstall.write(stripped, to: file, mode: 0o600)
-                tally.rewritten += 1
-            } catch {
-                tally.writeFailed.append(name)
-                if restamp { try? SnapshotManifest.record(snapshotFile: file, data: data) }
+            let outcome = SnapshotRewriteWalk.rewrite(
+                file: file, in: listing, root: root, limit: limit,
+                // Most files carry none of the four keys (`lostModeEnabled` stays: test names).
+                prefilter: { data in lostModeTextKeyBytes.contains { data.range(of: $0) != nil } },
+                reduce: { droppingLostModeText($0, sortedKeys: true) },
+                keepModificationDate: false, dependencies: lostModeDependencies)
+            switch outcome {
+            case .unchanged: break
+            case .rewritten: tally.rewritten += 1
+            case .skippedPermanent: tally.unparsable.append(name)
+            case .unreadable, .placeholder: tally.unreadable.append(name)
+            case .writeFailed: tally.writeFailed.append(name)
+            case .folderFailed: tally.folderFailed = true
             }
         }
     }

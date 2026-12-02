@@ -513,6 +513,19 @@ enum WorkspacePaths {
         }
     }
 
+    /// `folder` as a real owner-only (0700) folder, for per-user output such as
+    /// `~/Library/Logs/JamfReports`: missing folders are made 0700 and an existing wider one is
+    /// tightened. A link at `folder` is refused (ELOOP), never followed or chmodded.
+    static func makeOwnerOnlyFolder(_ folder: URL) throws {
+        try createFolder(folder, inside: folder)
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(fd) }
+        guard fchmod(fd, 0o700) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
     /// Whether `url` (which need not exist) lies inside `workspace`, links resolved.
     static func isInWorkspace(_ url: URL, _ workspace: URL?) -> Bool {
         workspace.map {

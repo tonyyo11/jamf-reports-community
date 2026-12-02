@@ -62,6 +62,15 @@ final class AtomicInstallWritersTests: XCTestCase {
         try assertReplaced(dest, mode: 0o600)
     }
 
+    /// The date is set on the staged file before it is installed, so it cannot fail after.
+    func testWriteSetsTheGivenModificationTime() throws {
+        let dest = root.appendingPathComponent("out.json")
+        try AtomicInstall.write(Data("new".utf8), to: dest, mode: 0o600,
+                                modificationTime: timespec(tv_sec: 1_700_000_000, tv_nsec: 0))
+        let date = try FileManager.default.attributesOfItem(atPath: dest.path)[.modificationDate]
+        XCTAssertEqual((date as? Date)?.timeIntervalSince1970, 1_700_000_000)
+    }
+
     func testWriteKeepsTheModeOfTheFileItReplaces() throws {
         let dest = root.appendingPathComponent("out.json")
         try Data("old".utf8).write(to: dest)

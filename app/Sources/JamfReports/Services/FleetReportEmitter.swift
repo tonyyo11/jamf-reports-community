@@ -24,11 +24,14 @@ enum FleetReportEmitter {
 
     static let logFileName = "fleet-reports.log"
 
-    /// Appends one timestamped line to `<dir>/fleet-reports.log` without following a link at
-    /// that name (`O_NOFOLLOW`), emptying the file first when it is over `maxBytes`.
-    static func appendLog(_ message: String, in dir: URL, maxBytes: Int = 1_048_576) throws {
+    /// Appends one timestamped line to `<dir>/<fileName>` without following a link at that
+    /// name (`O_NOFOLLOW`), emptying the file first when it is over `maxBytes`.
+    static func appendLog(
+        _ message: String, in dir: URL, fileName: String = logFileName,
+        maxBytes: Int = 1_048_576
+    ) throws {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let path = dir.appendingPathComponent(logFileName).path
+        let path = dir.appendingPathComponent(fileName).path
         // O_NONBLOCK so opening a FIFO planted at the name returns instead of waiting for a
         // reader; the type check then refuses anything but a regular file.
         let fd = open(path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK,
