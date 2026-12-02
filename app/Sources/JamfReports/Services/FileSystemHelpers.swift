@@ -159,8 +159,11 @@ extension FileManager {
     static func snapshotDate(of url: URL) -> Date? { snapshotDate(of: url, now: Date()) }
 
     static func snapshotDate(of url: URL, now: Date) -> Date? {
-        CloudStorage.trustedSnapshotTimestamp(of: url, now: now)
-            ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+        // A stamp the zone spread cannot explain is a lie, not "no stamp": no date, never mtime.
+        if CloudStorage.snapshotTimestamp(of: url) != nil {
+            return CloudStorage.trustedSnapshotTimestamp(of: url, now: now)
+        }
+        return (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate
     }
 

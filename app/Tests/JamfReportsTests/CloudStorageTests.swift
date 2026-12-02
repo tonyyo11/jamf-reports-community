@@ -343,11 +343,14 @@ final class CloudStorageTests: XCTestCase {
         let real = kind.appendingPathComponent(stampedName(now.addingTimeInterval(-3600)))
         let lying = kind.appendingPathComponent(stampedName(now.addingTimeInterval(30 * 3600)))
         for url in [real, lying] { try "{}".write(to: url, atomically: true, encoding: .utf8) }
-        // The lying file's mtime is old: unstamped, it dates by mtime and sorts first.
+        // A synced peer file arrives with a fresh mtime; it must still not be newest.
         try FileManager.default.setAttributes(
-            [.modificationDate: now.addingTimeInterval(-86_400)], ofItemAtPath: lying.path)
+            [.modificationDate: Date()], ofItemAtPath: lying.path)
         let newest = TrendStore.datedSnapshots(of: "computers", in: tempDir).last
         XCTAssertEqual(newest?.url.lastPathComponent, real.lastPathComponent)
+        XCTAssertNil(FileManager.snapshotDate(of: lying), "a lying stamp is no date, not its mtime")
+        XCTAssertEqual(FileManager.newestSnapshotDate(among: [real, lying]),
+                       FileManager.snapshotDate(of: real))
     }
 
     func testNewestJSONFileSkipsConflictCopyEvenWhenFreshest() throws {

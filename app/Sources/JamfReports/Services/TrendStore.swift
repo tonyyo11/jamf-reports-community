@@ -721,6 +721,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return files
             .filter { $0.pathExtension.lowercased() == "json" }
             .filter(FileManager.isSelectableSnapshot)
+            // A stamp from further ahead than another zone explains is a lie: not a dated snapshot.
+            .filter { CloudStorage.snapshotTimestamp(of: $0) == nil
+                || CloudStorage.trustedSnapshotTimestamp(of: $0) != nil }
             .map { (url: $0, date: FileManager.snapshotDate(of: $0) ?? .distantPast) }
             .sorted { $0.date < $1.date }
     }
