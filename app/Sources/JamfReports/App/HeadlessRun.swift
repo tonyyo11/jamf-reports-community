@@ -579,10 +579,12 @@ private func scheduledRunSingleBody(
             await WorkspacePermissionHardener.tightenOffMain(profile: profile)
         }
         // A run that stopped at its budget is not the end of today's collect: the success card
-        // and metric alerts wait for the run that finishes the day, so a split day posts one.
+        // waits for the run that finishes the day, so a split day posts one. Metric alerts do not
+        // wait (the ledger sends each rule once a day).
         // A continuation that stops again also skips its report; the day's first part keeps its.
-        let stoppedAtBudget = SplitCollect.continuableStop(
-            progress.stop, mode: mode, protectOnly: progress.protectOnly) != nil
+        let postsCard = SplitCollect.postsDaySignals(
+            stop: progress.stop, mode: mode, protectOnly: progress.protectOnly)
+        let stoppedAtBudget = !postsCard
         let continuesLater = continuing != nil && stoppedAtBudget
         // snapshot-only stops after collect; summary.json is already written.
         // Only Jamf Pro collect (via ReportEngine.collect) writes summary.json;
@@ -612,11 +614,13 @@ private func scheduledRunSingleBody(
             // standing down is the coordination working, and the `[partial]`
             // line already downgrades the run in Run History. The failure-card
             // path is unchanged: a run that threw never gets here.
-            if honesty.producedFreshSnapshot, !stoppedAtBudget {
-                await ScheduledRunSignals.notifyScheduledRun(
-                    config: routingConfig, profile: profile, mode: mode,
-                    artifact: nil, recorder: recorder, now: runStart
-                )
+            if honesty.producedFreshSnapshot {
+                if postsCard {
+                    await ScheduledRunSignals.notifyScheduledRun(
+                        config: routingConfig, profile: profile, mode: mode,
+                        artifact: nil, recorder: recorder, now: runStart
+                    )
+                }
                 await ScheduledRunSignals.notifyMetricAlerts(
                     config: routingConfig, profile: profile, workspace: workspace,
                     recorder: recorder, now: runStart
@@ -674,9 +678,7 @@ private func scheduledRunSingleBody(
         let outputURL = try engine.resolveOutputURL(
             stem: ExportNaming.reportKind(
                 for: .xlsx, schoolMode: isSchool, prefix: config.filePrefix), onLine: onLine)
-        // onLine only carries CLIBridge.LogLine progress during generate; per-sheet
-        // [fail] lines are raw `print` calls in SheetRegistry and bypass both onLine
-        // and the recorder — they reach the console/launchd log only, not Run History.
+        // Per-sheet [fail] lines go through onLine, so the recorder keeps them.
         let template = FullInstanceTemplate()
         let generated: GeneratedReport
         if isSchool {
@@ -708,7 +710,7 @@ private func scheduledRunSingleBody(
         recorder?.record(message)
         // Tighten permissions on generated report and any newly written files.
         await WorkspacePermissionHardener.tightenOffMain(profile: profile)
-        if !stoppedAtBudget {
+        if postsCard {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: outputURL.lastPathComponent,
@@ -721,7 +723,7 @@ private func scheduledRunSingleBody(
         // stood down for a peer is the same situation arrived at differently:
         // the report is real (it rendered from cache), but no summary was
         // written this run, so there is nothing new to alert on.
-        if mode != .jamfCLIOnly, !honesty.stoodDown, !stoppedAtBudget {
+        if mode != .jamfCLIOnly, !honesty.stoodDown {
             await ScheduledRunSignals.notifyMetricAlerts(
                 config: config, profile: profile, workspace: workspace, recorder: recorder,
                 now: runStart

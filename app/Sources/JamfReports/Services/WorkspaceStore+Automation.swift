@@ -149,7 +149,7 @@ enum AutomationHealth {
             if let expected = input.expectedFire,
                now.timeIntervalSince(expected) >= graceSeconds,
                case let answeredFrom = input.answeredFrom ?? expected,
-               !ranAtOrAfter(input.lastRunFinishedAt, answeredFrom),
+               !ranAtOrAfter(input.lastRunFinishedAt, answeredFrom, now: now),
                !predatesWorkspace(answeredFrom, input.activeSince) {
                 return AutomationHealthIssue(
                     label: input.label,
@@ -181,8 +181,12 @@ enum AutomationHealth {
 
     /// True when a run artifact finished at or after the expected fire — i.e.
     /// the scheduled run for this cycle is accounted for.
-    private static func ranAtOrAfter(_ finished: Date?, _ expected: Date) -> Bool {
-        guard let finished else { return false }
+    private static func ranAtOrAfter(_ finished: Date?, _ expected: Date, now: Date) -> Bool {
+        // A status file is peer-writable: a finish far in the future would silence the check
+        // forever, so it counts as no finish (the rule `TickScheduler.startStamp` uses).
+        guard let finished,
+              finished.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance
+        else { return false }
         return finished >= expected
     }
 

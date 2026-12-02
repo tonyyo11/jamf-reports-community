@@ -3,7 +3,7 @@ import XCTest
 
 /// One table feeds each row to the tick's due check and to the dead-man switch's overdue check,
 /// so the two cannot read the same run differently (L13, matrix in the 2.13 review). Row numbers
-/// are the review's. Not covered here: 13/14 (split day: `SplitCollectTests`), 21 (ticker) and
+/// are the review's; 100+ are the review round's additions. Not covered here: 13/14 (split day: `SplitCollectTests`), 21 (ticker) and
 /// 22 (refusal), which never reach the fire-answered rule.
 final class TickHealthAgreementTests: XCTestCase {
 
@@ -41,6 +41,7 @@ final class TickHealthAgreementTests: XCTestCase {
         var multi = false
         let now: Date
         var started: Date?
+        var dayFirst: Date?
         var finished: Date?
         var activeSince: Date?
         var wasOff = false
@@ -85,6 +86,24 @@ final class TickHealthAgreementTests: XCTestCase {
                 finished: at("07:10"), due: nil, overdue: true),
             Row(id: 19, now: at("19:00"), started: at("07:00", day: 2), finished: at("07:10"),
                 due: .fire, overdue: true),
+            // A finish from before the paying start belongs to an earlier run: the paying run died.
+            Row(id: 100, now: at("19:00"), started: at("07:00"), finished: at("00:10"),
+                due: nil, overdue: true),
+            Row(id: 101, now: at("19:00"), started: at("07:00"), finished: at("02:00"),
+                due: nil, overdue: true),
+            // Row 10 after a 09:00 retry restamped lastStarted: the day's first start answers.
+            Row(id: 102, multi: true, now: at("19:00"), started: at("09:00"),
+                dayFirst: at("07:00"), finished: at("07:20"), due: nil, overdue: false),
+            // A workspace created before the paying start is not silenced by its age.
+            Row(id: 103, now: at("19:00"), started: at("07:00"), activeSince: at("01:00"),
+                due: nil, overdue: true),
+            // A finish stamped far in the future (a peer-written file) counts as no finish.
+            Row(id: 104, now: at("19:00"), finished: at("19:00", day: 3), due: .fire, overdue: true),
+            // Missing jamf-cli profile: the tick stamps the start, the run writes no status.
+            Row(id: 105, now: at("19:00"), started: at("07:00"), due: nil, overdue: true),
+            // Stand-down: the run finishes with exit 0 and a [partial] line.
+            Row(id: 106, now: at("19:00"), started: at("07:00"), finished: at("07:02"),
+                due: nil, overdue: false),
             Row(id: 20, now: at("19:00"), activeSince: at("18:30"), due: .fire, overdue: false),
         ]
     }
@@ -114,6 +133,7 @@ final class TickHealthAgreementTests: XCTestCase {
                 multiTarget: row.multi ? MultiTarget(scope: .all) : nil)
             var state = TickState()
             if let started = row.started { state.lastStarted[useLabel] = started }
+            if let first = row.dayFirst { state.dayFirstStarted[useLabel] = first }
 
             let reasons = TickScheduler.due(
                 schedules: [schedule], state: state, runNowLabels: [], now: row.now,
@@ -136,6 +156,27 @@ final class TickHealthAgreementTests: XCTestCase {
         let answered = TickScheduler.fireAnsweredFrom(
             fire: at("18:00"), mode: .snapshotOnly, entries: entries,
             lastStarted: at("06:00"), now: at("19:00"))
-        XCTAssertEqual(answered, at("00:00"))
+        XCTAssertEqual(answered, at("06:00"))
+    }
+
+    func testFirstStartOfTheDaySurvivesRetriesAndResetsNextDay() {
+        var state = TickState()
+        state.noteStarted("a", at: at("07:00"), reason: .fire)
+        state.noteStarted("a", at: at("09:00"), reason: .retry)
+        state.noteStarted("a", at: at("10:00"), reason: .continuation)
+        state.noteStarted("a", at: at("11:00"), reason: .runNow)
+        XCTAssertEqual(state.dayFirstStarted["a"], at("07:00"))
+        XCTAssertEqual(state.lastStarted["a"], at("10:00"))
+        state.noteStarted("a", at: at("07:30", day: 1), reason: .catchUp)
+        XCTAssertEqual(state.dayFirstStarted["a"], at("07:30", day: 1))
+    }
+
+    func testAnOlderStateFileWithoutTheKeyStillDecodes() throws {
+        let json = #"{"lastStarted": {"a": "2026-06-10T07:00:00Z"}}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let state = try decoder.decode(TickState.self, from: Data(json.utf8))
+        XCTAssertNotNil(state.lastStarted["a"])
+        XCTAssertTrue(state.dayFirstStarted.isEmpty)
     }
 }

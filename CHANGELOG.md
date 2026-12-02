@@ -57,7 +57,7 @@ versions in this repository map to git tags.
 - The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
 - Reports and Data Sources no longer freeze the window while they list and open every report workbook and snapshot family.
 - A daily schedule that ran at the morning catch-up no longer shows as Overdue after its evening fire time, in the app or in the overdue digest.
-- A collect that is split across the day posts one success card and one set of metric alerts, from the run that finishes the day, instead of one from each part.
+- A collect that is split across the day posts one success card, from the run that finishes the day, instead of one from each part; a split day whose later part never runs posts no success card that day. Metric alerts still go out once a day per rule.
 - An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
 - Exporting the log from Settings tells you when the file cannot be written.
 - `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.

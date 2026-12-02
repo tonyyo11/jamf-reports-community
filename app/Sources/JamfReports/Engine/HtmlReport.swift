@@ -647,7 +647,8 @@ struct HtmlReport: Sendable {
                 withJSONObject: history, options: [.prettyPrinted])
             try data.write(to: path, options: .atomic)
         } catch {
-            warn("[warn] html.history_file \"\(name)\" is not written: \(error.englishDescription)")
+            warn("[warn] html.history_file \"\(name)\" is not written: "
+                + ConfigSchema.displayText(error.englishDescription))
         }
     }
 

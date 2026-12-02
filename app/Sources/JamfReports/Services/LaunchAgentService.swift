@@ -350,7 +350,8 @@ enum LaunchAgentService {
                     // Read in addition to the status file, so it can only clear an overdue.
                     TickScheduler.fireAnsweredFrom(
                         fire: $0, mode: schedule.mode, entries: entries,
-                        lastStarted: tickState.lastStarted[label], now: now)
+                        lastStarted: tickState.lastStarted[label],
+                        dayFirstStarted: tickState.dayFirstStarted[label], now: now)
                 })
         }
     }

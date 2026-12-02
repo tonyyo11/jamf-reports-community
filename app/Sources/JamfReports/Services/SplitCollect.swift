@@ -13,4 +13,13 @@ enum SplitCollect {
         let split = SplitStop(stop)
         return split == .manualRefresh ? nil : split
     }
+
+    /// Whether the run posts the success card. A run that stopped at its budget leaves the card
+    /// to the run that finishes the day, so a split day whose later part never runs posts none.
+    /// Metric alerts do not wait: the ledger already sends each rule once a day.
+    static func postsDaySignals(
+        stop: ReportEngine.RunStop?, mode: Schedule.RunMode, protectOnly: Bool
+    ) -> Bool {
+        continuableStop(stop, mode: mode, protectOnly: protectOnly) == nil
+    }
 }
