@@ -80,8 +80,11 @@ struct PlatformOverview: Equatable, Sendable {
         let window = days.filter { $0.parsedDate >= start }
             .compactMap { day in day.osMajorCounts.map { (day.parsedDate, byPlatform($0)) } }
 
+        func devices(_ name: String) -> Int { current[name]?.values.reduce(0, +) ?? 0 }
+        // macOS first, then the most devices, so the card cap drops the smallest platforms.
         let names = current.keys.sorted {
-            ($0 == macPlatform) != ($1 == macPlatform) ? $0 == macPlatform : $0 < $1
+            if ($0 == macPlatform) != ($1 == macPlatform) { return $0 == macPlatform }
+            return (devices($1), $0) < (devices($0), $1)
         }
         let platforms = names.prefix(ManagementHealth.maxShownValues).compactMap { name -> Platform? in
             guard let today = current[name] else { return nil }
@@ -122,7 +125,9 @@ struct PlatformOverview: Equatable, Sendable {
         var result: [String: [Int: Int]] = [:]
         for (key, count) in map where SummaryJSONParser.isDeviceCount(count) {
             guard let (platform, major) = parts(key) else { continue }
-            result[ConfigSchema.displayText(platform), default: [:]][major, default: 0] += count
+            let name = ConfigSchema.displayText(platform)
+            guard !name.isEmpty else { continue }
+            result[name, default: [:]][major, default: 0] += count
         }
         return result
     }

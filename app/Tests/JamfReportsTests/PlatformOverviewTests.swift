@@ -142,6 +142,13 @@ final class PlatformOverviewTests: XCTestCase {
         XCTAssertLessThanOrEqual(long.platforms.first?.name.count ?? 0, 60)
     }
 
+    func testSmallJunkPlatformsDoNotHideTheRealOnes() throws {
+        let overview = PlatformOverview.build([day("2026-11-20", [
+            "macOS 26": 3, "iOS 26": 5, "iPadOS 26": 4, "Alpha 1": 1, "Bravo 1": 1,
+            "Charlie 1": 1, "Delta 1": 1, "\u{202E}\u{7} 1": 1])])
+        XCTAssertEqual(overview.platforms.map(\.name), ["macOS", "iOS", "iPadOS", "Alpha", "Bravo"])
+    }
+
     /// A count past `maxSummaryNumber` is skipped like a bad one, so the sums cannot overflow
     /// for a summary built in memory that never passed the decoder's range check.
     func testCountsPastTheSummaryLimitAreIgnored() throws {
