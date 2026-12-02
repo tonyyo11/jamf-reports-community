@@ -93,7 +93,7 @@ enum LegacyResidueCleanup {
     /// The old folder, opened once without following a link. Rewrites and removals go through
     /// `fd`, reads are confined below `root`, and a path step checks `isStill` first, so a folder
     /// swapped for a link or another folder after it was opened is never acted on.
-    private struct HeldFolder {
+    struct HeldFolder {
         let url: URL
         let root: URL
         let fd: Int32
