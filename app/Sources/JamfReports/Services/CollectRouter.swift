@@ -364,11 +364,12 @@ enum CollectRouter {
                 ?? JamfCLIConfig.defaultScanBudgetMinutes))
             let runStop = ReportEngine.runStop
             ReportEngine.reduceAccountNames(
-                workspace: workspace, mode: .automatic, workspacePaths: workspacePaths, now: now,
+                workspace: workspace, mode: .automatic, now: now,
                 shouldStop: {
                     ReportEngine.passShouldStop(
                         passStart: passStart, now: Date(), budget: budget, runStop: runStop)
                 },
+                savedThisRun: [landed.computerFile?.url].compactMap { $0 },
                 onLine: onLine)
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }

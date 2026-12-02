@@ -624,6 +624,42 @@ final class CollectRouterTests: XCTestCase {
         XCTAssertTrue(try namesWereRemoved())
     }
 
+    /// The `computers` snapshot this run's collect saved is put on the checked list unread.
+    func test_router_accountNamePass_skipsTheSnapshotThisCollectSaved() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CollectRouterTests-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("freshsave", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try plantNames(workspace)
+        let fresh = workspace.appendingPathComponent(
+            "jamf-cli-data/computers/computers_20260101T000000.json")
+        let named = Data(Self.namedComputers.utf8)
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        try await TickLock.$bodyHold.withValue(hold) {
+            try await CollectRouter.run(
+                workspace: WorkspaceID(validating: "freshsave"),
+                config: try ConfigLoader.loadFromString("jamf_cli:\n  profile: \"x\"\n"),
+                proCollect: { _, _, _, _, _, _, _ in
+                    try named.write(to: fresh)
+                    ReportEngine.landedSources?.noteSaved(kind: "computers", file: fresh)
+                    return .collected
+                },
+                protectCollect: { _, _, _, _ in [] },
+                resolved: { _ in nil },
+                gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+                onLine: { _ in })
+        }
+        XCTAssertTrue(try String(contentsOf: fresh, encoding: .utf8).contains("Placeholder Name"),
+                      "the collect's own file is trusted, not read again")
+        XCTAssertTrue(try namesWereRemoved(), "the older snapshot is reduced")
+    }
+
     func test_router_accountNamePass_notAfterAGateStopOrWithoutTheLock() async throws {
         _ = try await runProtectEnabledProfile(
             holdsLock: true, prepare: { try self.plantNames($0) },

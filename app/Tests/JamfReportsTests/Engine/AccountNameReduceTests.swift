@@ -322,6 +322,53 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(try text(file), Self.names)
     }
 
+    /// A snapshot this run's collect saved is already reduced: it goes on the checked list and
+    /// is not read again.
+    func testAFileTheCollectJustSavedIsNotReadAgain() throws {
+        let fresh = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let record = ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }), savedThisRun: [fresh],
+            onLine: { _ in })
+        XCTAssertEqual(record?.reduced, 0)
+        XCTAssertEqual(record?.checked, 1)
+        XCTAssertEqual(try text(fresh), Self.names, "not read")
+        let list = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: dataDir
+            .appendingPathComponent("state/\(ReportEngine.accountNamesCheckedFile)")))
+            as? [String: Any])
+        XCTAssertEqual((list["files"] as? [String: Any])?.keys.first,
+                       "computers/\(fresh.lastPathComponent)")
+        XCTAssertEqual(list["version"] as? Int, ReportEngine.accountNameReducerVersion)
+    }
+
+    /// Another workspace whose data folder resolves to this one and that keeps names: nothing
+    /// is changed, in either mode.
+    func testADataFolderAnotherWorkspaceKeepsNamesInIsLeftAlone() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let keeper = workspace.deletingLastPathComponent().appendingPathComponent("keeper")
+        try FileManager.default.createDirectory(at: keeper, withIntermediateDirectories: true)
+        let shared = dataDir.resolvingSymlinksInPath().standardizedFileURL
+        let elsewhere = root.appendingPathComponent("elsewhere")
+        for (keep, folder, refused) in [("true", shared, true), ("yes", shared, true),
+                                         ("false", shared, false), ("true", elsewhere, false)] {
+            try "jamf_cli:\n  keep_account_names: \(keep)\n".write(
+                to: keeper.appendingPathComponent("config.yaml"), atomically: true,
+                encoding: .utf8)
+            for mode in [ReportEngine.AccountNameReduceMode.automatic, .operator] {
+                let record = ReportEngine.reduceAccountNames(
+                    workspace: try WorkspaceID(validating: profile), mode: mode, now: now,
+                    shouldStop: { true }, stillHolds: { true },
+                    gateProbes: .init(home: root, hasPin: { _ in false }),
+                    dataDirOfWorkspace: { $0.lastPathComponent == "keeper" ? folder
+                        : try? WorkspacePaths.dataDir(workspace: $0) },
+                    onLine: { _ in })
+                XCTAssertEqual(record == nil, refused, "\(keep) \(folder.lastPathComponent)")
+            }
+        }
+        XCTAssertEqual(try text(file), Self.names)
+    }
+
     func testA25NothingIsWrittenWithoutTheLock() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         XCTAssertNil(try reduce(holds: false))
@@ -368,7 +415,8 @@ final class AccountNameReduceTests: XCTestCase {
         let size = try Data(contentsOf: cache).count
         let list = #"{"version":1,"files":{"devices/\#(cache.lastPathComponent)":"#
             + #"{"size":\#(size),"mtime":"2023-11-14T22:13:20Z"}}}"#
-        try Data(list.utf8).write(
+        try Data(list.replacingOccurrences(of: #""version":1"#, with:
+            #""version":\#(ReportEngine.accountNameReducerVersion)"#).utf8).write(
             to: state.appendingPathComponent(ReportEngine.accountNamesCheckedFile))
         XCTAssertEqual(try reduce()?.reduced, 1)
         XCTAssertFalse(try text(cache).contains("P N"))
@@ -399,7 +447,7 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertFalse(try text(recovered).contains("Placeholder Name"))
     }
 
-    /// A list of another version names nothing as checked; one of this version is honoured.
+    /// A list written for another reducer table names nothing as checked.
     func testACheckedListOfAnotherVersionChecksEveryFileAgain() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         let fixed = Date(timeIntervalSince1970: 1_700_000_000)
@@ -409,9 +457,10 @@ final class AccountNameReduceTests: XCTestCase {
         let entry = #"{"computers/\#(file.lastPathComponent)":{"size":\#(Self.names.utf8.count),"#
             + #""mtime":"2023-11-14T22:13:20Z"}}"#
         let list = state.appendingPathComponent(ReportEngine.accountNamesCheckedFile)
-        try Data(#"{"version":1,"files":\#(entry)}"#.utf8).write(to: list)
-        XCTAssertEqual(try reduce()?.reduced, 0, "a version 1 list is honoured")
-        try Data(#"{"version":2,"files":\#(entry)}"#.utf8).write(to: list)
+        let current = ReportEngine.accountNameReducerVersion
+        try Data(#"{"version":\#(current),"files":\#(entry)}"#.utf8).write(to: list)
+        XCTAssertEqual(try reduce()?.reduced, 0, "a list of this version is honoured")
+        try Data(#"{"version":\#(current - 1),"files":\#(entry)}"#.utf8).write(to: list)
         XCTAssertEqual(try reduce()?.reduced, 1)
     }
 }

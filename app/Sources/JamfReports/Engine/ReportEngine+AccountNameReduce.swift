@@ -10,6 +10,10 @@ extension ReportEngine {
     static let accountNamesCheckedFile = "account-names.checked"
     static let accountNamesResultFile = "account-names.result.json"
 
+    /// The checked list's version: raise it when a reducer in the table changes, so every file
+    /// is checked again under the new table.
+    static let accountNameReducerVersion = 1
+
     /// The result record: counts of the newest pass, written with `complete: false` when it
     /// starts and again when it ends.
     struct AccountNameReduceRecord: Codable, Equatable, Sendable {
@@ -39,7 +43,7 @@ extension ReportEngine {
     }
 
     private struct CheckedList: Codable {
-        var version = 1
+        var version = accountNameReducerVersion
         var files: [String: CheckedEntry] = [:]
     }
 
@@ -92,21 +96,25 @@ extension ReportEngine {
     @discardableResult
     static func reduceAccountNames(
         workspace: WorkspaceID, mode: AccountNameReduceMode,
-        workspacePaths: WorkspacePaths.Type = WorkspacePaths.self, now: Date = Date(),
+        workspacesRoot: URL = ProfileService.workspacesRoot(), now: Date = Date(),
         shouldStop: () -> Bool,
         stillHolds: @escaping @Sendable () -> Bool = { TickLock.bodyHoldsLock },
         gateProbes: AccountNameReduceGate.Probes = .live,
         walkDependencies: SnapshotRewriteWalk.Dependencies = .live,
+        savedThisRun: [URL] = [],
+        dataDirOfWorkspace: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) },
         progress: (AccountNameReduceRecord) -> Void = { _ in },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> AccountNameReduceRecord? {
-        guard stillHolds(), let scope = reduceScope(workspace, workspacePaths) else { return nil }
+        guard stillHolds(), let scope = reduceScope(workspace, workspacesRoot) else { return nil }
         guard let configText = scope.configText,
               (try? ConfigLoader.loadFromString(configText)) != nil else { return nil }
         switch ConfigLoader.keepAccountNamesSetting(text: configText) {
         case .absent, .notKept: break
         case .keep, .notBoolean: return nil
         }
+        guard !anotherWorkspaceKeepsNames(
+            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) else { return nil }
         if mode == .automatic {
             guard scope.storage(workspace, probes: gateProbes) == .local else { return nil }
         }
@@ -117,7 +125,8 @@ extension ReportEngine {
         writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
         var checked = loadCheckedList(stateDir: stateDir, dataDir: dataDir, targets: targets)
         let plan = planReduce(
-            targets: targets, checked: checked, now: now, record: &record)
+            targets: targets, savedThisRun: savedThisRun, checked: &checked, now: now,
+            record: &record)
         var deps = walkDependencies
         deps.mayWrite = stillHolds
         var done = 0
@@ -173,12 +182,10 @@ extension ReportEngine {
 
     /// Nil when the workspace has no data folder yet (nothing to reduce) or its `state` folder
     /// is refused.
-    private static func reduceScope(
-        _ workspace: WorkspaceID, _ workspacePaths: WorkspacePaths.Type
-    ) -> ReduceScope? {
-        let workspaceURL = workspacePaths.workspaceURL(for: workspace)
+    private static func reduceScope(_ workspace: WorkspaceID, _ root: URL) -> ReduceScope? {
+        let workspaceURL = WorkspacePaths.workspaceURL(for: workspace, under: root)
             .resolvingSymlinksInPath().standardizedFileURL
-        guard let dataDir = try? workspacePaths.dataDir(for: workspace.name),
+        guard let dataDir = try? WorkspacePaths.dataDir(workspace: workspaceURL),
               (try? dataDir.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
               let stateDir = try? WorkspacePaths.confinedFolder(["state"], under: dataDir)
         else { return nil }
@@ -198,10 +205,39 @@ extension ReportEngine {
     /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`), for
     /// Config Doctor; nil when the workspace has no data folder yet.
     static func accountNameReduceStorage(
-        workspace: WorkspaceID, workspacePaths: WorkspacePaths.Type = WorkspacePaths.self,
+        workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot(),
         probes: AccountNameReduceGate.Probes = .live
     ) -> AccountNameReduceGate.Storage? {
-        reduceScope(workspace, workspacePaths)?.storage(workspace, probes: probes)
+        reduceScope(workspace, workspacesRoot)?.storage(workspace, probes: probes)
+    }
+
+    /// Another workspace under `root` whose data folder resolves to this one and whose
+    /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
+    /// read): the pass would remove names that workspace keeps. A root that cannot be listed
+    /// counts too.
+    private static func anotherWorkspaceKeepsNames(
+        _ scope: ReduceScope, root: URL, dataDirOf: (URL) -> URL?
+    ) -> Bool {
+        func resolved(_ url: URL) -> String {
+            url.resolvingSymlinksInPath().standardizedFileURL.path
+        }
+        let mine = resolved(scope.dataDir)
+        guard let entries = FileManager.snapshotFolderEntries(
+            in: root.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
+        else { return true }
+        for entry in entries {
+            let folder = URL(fileURLWithPath: resolved(entry), isDirectory: true)
+            let config = folder.appendingPathComponent("config.yaml")
+            guard folder.path != scope.workspaceURL.path,
+                  FileManager.default.fileExists(atPath: config.path),
+                  dataDirOf(folder).map(resolved) == mine else { continue }
+            guard let text = try? ConfigLoader.readText(at: config) else { return true }
+            switch ConfigLoader.keepAccountNamesSetting(text: text) {
+            case .absent, .notKept: continue
+            case .keep, .notBoolean: return true
+            }
+        }
+        return false
     }
 
     /// The retention archive root when it resolves inside the workspace (as the lost-mode pass
@@ -254,9 +290,11 @@ extension ReportEngine {
     /// The listed files not on the checked list with their size and date, newest first (the
     /// filename stamp, else the modification date).
     private static func planReduce(
-        targets: [ReduceTarget], checked: CheckedList, now: Date,
+        targets: [ReduceTarget], savedThisRun: [URL], checked: inout CheckedList, now: Date,
         record: inout AccountNameReduceRecord
     ) -> [PlannedFile] {
+        // Saved this run through the collect's own reducers: already reduced, not read again.
+        let fresh = Set(savedThisRun.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
         var plan: [PlannedFile] = []
         for target in targets {
             // An interrupted swap leaves the original at a hidden staging name.
@@ -277,6 +315,12 @@ extension ReportEngine {
                 let key = "\(target.label)/\(file.lastPathComponent)"
                 let entry = checkedEntry(file)
                 if let entry, checked.files[key] == entry {
+                    record.checked += 1
+                    continue
+                }
+                if !target.isCache, let entry, fresh.contains(
+                    file.resolvingSymlinksInPath().standardizedFileURL.path) {
+                    checked.files[key] = entry
                     record.checked += 1
                     continue
                 }
@@ -327,7 +371,7 @@ extension ReportEngine {
             stateDir.appendingPathComponent(accountNamesCheckedFile),
             limit: SnapshotManifest.maxManifestBytes, inside: dataDir),
               let list = try? stateCoder.decoder.decode(CheckedList.self, from: data),
-              list.version == 1 else { return CheckedList() }
+              list.version == accountNameReducerVersion else { return CheckedList() }
         let folders = Dictionary(
             targets.filter { !$0.isCache }.map { ($0.label, $0.folder) },
             uniquingKeysWith: { first, _ in first })
