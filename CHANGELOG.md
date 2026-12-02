@@ -118,6 +118,7 @@ versions in this repository map to git tags.
 - Send test notification now sends its card in English, as every other webhook card is. In a translated app it went out in the app's language.
 - The HTML report is back to about 2.12's speed on large fleets, and the workbook is a little faster. Reading each Mac's dates no longer also reads its FileVault and encryption fields, which only Fleet Drift uses, and the patch history no longer re-reads every snapshot's date while sorting. On 6,000 synthetic Macs the HTML report had needed about a quarter more work than in 2.12.
 - A config.yaml that does not decode no longer lets a Jamf Pro backup go to a shared folder whose only sign of being shared is `shared_workspace.enabled: true` in that file. The backup now skips Jamf Pro with the "config.yaml could not be read" line, as it already did on storage the app recognises as shared.
+- A config.yaml with hundreds of values typed as numbers where the app wants text now fails to load with an error naming the key, instead of being read again once for each value, which could hold up every scheduled run on a large file.
 
 ## [2.12.0] - 2026-11-23
 

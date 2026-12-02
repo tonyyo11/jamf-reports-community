@@ -51,6 +51,33 @@ final class ConfigDecoderTests: XCTestCase {
         }
     }
 
+    /// Each unquoted number where text is wanted costs one more decode of the whole file, so a
+    /// file with more of them than the cap fails with the decode error naming the key.
+    func testTooManyMistypedScalarsFailNamingTheKey() {
+        let yaml = mistypedNames(300)
+        do {
+            _ = try ConfigLoader.loadFromString(yaml)
+            XCTFail("300 mistyped scalars must not decode")
+        } catch let error as ConfigLoader.LoadError {
+            let detail = error.keyPathDetail ?? ""
+            XCTAssertTrue(detail.hasPrefix("custom_eas[\(ConfigLoader.maxTextRetries)].name"), detail)
+        } catch {
+            XCTFail("expected LoadError, got \(error)")
+        }
+    }
+
+    func testAsManyMistypedScalarsAsTheCapStillDecode() throws {
+        let config = try ConfigLoader.loadFromString(mistypedNames(ConfigLoader.maxTextRetries))
+        XCTAssertEqual(config.customEas?.count, ConfigLoader.maxTextRetries)
+        XCTAssertEqual(config.customEas?.last?.name, "\(ConfigLoader.maxTextRetries - 1)")
+    }
+
+    /// `count` custom EAs, each named by an unquoted number where the decoder wants text.
+    private func mistypedNames(_ count: Int) -> String {
+        "custom_eas:\n" + (0..<count).map { "  - name: \($0)\n    column: c\n    type: text\n" }
+            .joined()
+    }
+
     // MARK: - withDefaults()
 
     func testWithDefaultsFillsMissingFields() {
