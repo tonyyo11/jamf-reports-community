@@ -324,6 +324,7 @@ enum TickLoop {
         perform: (TickScheduler.DueRun) async -> ScheduleRunOutcome,
         recordFailure: (Schedule, String) -> Void,
         holdsLock: () -> Bool = { true },
+        retireLegacyPlist: (Schedule) async -> Void = { _ in },
         notifyOverdue: () async -> Void
     ) async -> Int32 {
         var state = initial
@@ -401,6 +402,14 @@ enum TickLoop {
                             "tick: \(label, privacy: .private) retry verdict not recorded")
                     }
                 }
+            }
+            // R5: the tick ran this schedule to the end, so a pre-2.8 plist launchd still fires
+            // for the label is a second copy. Not after a stop (the day goes on), a refusal or a
+            // run that outlasted the lock.
+            let stopped = ran.stop != nil || ran.profiles.contains { $0.stop != nil }
+                || state.splitDay[label]?.isOpen(on: startedAt) == true
+            if outcome.succeeded, ran.ranToEnd, !stopped, holdsLock() {
+                await retireLegacyPlist(run.schedule)
             }
             print(tickResultLine(
                 label: label, reason: run.reason, outcome: outcome,

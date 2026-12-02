@@ -228,6 +228,7 @@ extension ReportEngine {
             var left: [String] = []
             var stop: RunStop?
             var protectOnly = false
+            var ranToEnd = false
         }
         private let state = Mutex(State())
 
@@ -240,6 +241,12 @@ extension ReportEngine {
         var protectOnly: Bool {
             get { state.withLock { $0.protectOnly } }
             set { state.withLock { $0.protectOnly = newValue } }
+        }
+        /// Set by the scheduled run where it did its work to the end; a refusal or skip never
+        /// sets it.
+        var ranToEnd: Bool {
+            get { state.withLock { $0.ranToEnd } }
+            set { state.withLock { $0.ranToEnd = newValue } }
         }
 
         func addPlanned(_ names: [String]) {

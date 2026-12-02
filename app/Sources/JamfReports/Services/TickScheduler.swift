@@ -300,12 +300,15 @@ struct ScheduleRunOutcome: Sendable {
     let left: [String]
     /// `retryCouldHelp` for failures alone: a stop the tick continues is not a failure.
     let failureRetryCouldHelp: Bool
+    /// The run did its work to the end: false for a refusal, a skip and a stand-in that ran
+    /// nothing, which also exit 0. Only this run's own, never merged from stored outcomes.
+    let ranToEnd: Bool
 
     init(
         exitCode: Int32, incomplete: Bool, retryCouldHelp: Bool? = nil,
         profiles: [ProfileOutcome] = [], considered: Set<String>? = nil,
         stop: SplitStop? = nil, planned: [String] = [], left: [String] = [],
-        failureRetryCouldHelp: Bool? = nil
+        failureRetryCouldHelp: Bool? = nil, ranToEnd: Bool = false
     ) {
         self.exitCode = exitCode
         self.incomplete = incomplete
@@ -316,17 +319,21 @@ struct ScheduleRunOutcome: Sendable {
         self.planned = planned
         self.left = left
         self.failureRetryCouldHelp = failureRetryCouldHelp ?? self.retryCouldHelp
+        self.ranToEnd = ranToEnd
     }
 
     /// The schedule's outcome over every profile's latest (`all`), of which this run's
     /// `ran` are the newest: a retry that ran two of three profiles still judges all three.
-    init(over all: [ProfileOutcome], ran: [ProfileOutcome], considered: Set<String>? = nil) {
+    init(
+        over all: [ProfileOutcome], ran: [ProfileOutcome], considered: Set<String>? = nil,
+        ranToEnd: Bool = false
+    ) {
         self.init(
             exitCode: all.contains { $0.exitCode != 0 } ? 1 : 0,
             incomplete: all.contains(where: \.incomplete),
             retryCouldHelp: all.contains(where: \.retryCouldHelp), profiles: ran,
             considered: considered,
-            failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp))
+            failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp), ranToEnd: ranToEnd)
     }
 
     /// Exit 0 with nothing left on the table.

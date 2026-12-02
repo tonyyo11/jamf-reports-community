@@ -446,6 +446,7 @@ final class HTMLWithWorkbookHeadlessTests: XCTestCase {
             try fixture.writeConfig("columns:\n  computer_name: Name\n")
             let outcome = await runSchedule(Self.schedule(for: fixture.profile), verbose: false)
             XCTAssertEqual(outcome.exitCode, 0)
+            XCTAssertTrue(outcome.ranToEnd, "a run that wrote its report did its work")
             XCTAssertEqual(fixture.files(ending: ".xlsx").count, 1)
             XCTAssertEqual(fixture.files(ending: ".html"), [])
             XCTAssertNil(try Self.statusPayload(in: fixture.workspace)["html_report_path"])
