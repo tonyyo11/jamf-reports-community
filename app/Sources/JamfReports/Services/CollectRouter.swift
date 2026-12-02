@@ -284,14 +284,11 @@ enum CollectRouter {
             return
         case .proceed(let holdsClaim, let coordinating):
             // Renewed while the run lasts: one source can run longer than the claim's TTL.
-            let renewal = holdsClaim ? SharedWorkspace.ClaimRenewal.start(
-                profile: profile, operation: "collect",
+            let hold = SharedWorkspace.ClaimHold(
+                profile: profile, operation: "collect", holds: holdsClaim,
                 ttl: config?.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL,
-                every: claimRenewal) : nil
-            defer {
-                renewal?.stop()
-                if holdsClaim { SharedWorkspace.release(profile: profile) }
-            }
+                every: claimRenewal)
+            defer { hold.end() }
             // Snapshot retention (v2.2.0): config-driven, OFF by default, once per calendar day
             // by its own marker. Here, past the gate, so every product's run sweeps once;
             // best-effort, never fails the collect.

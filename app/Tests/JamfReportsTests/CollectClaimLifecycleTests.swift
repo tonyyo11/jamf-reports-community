@@ -134,6 +134,31 @@ final class CollectClaimLifecycleTests: XCTestCase {
         XCTAssertFalse(notHeld, "a run that does not hold the claim never writes one")
     }
 
+    /// The scheduled generate takes the claim (here over a peer's expired one) and leaves none
+    /// behind, also when the report fails, as it does with no snapshots.
+    func testTheScheduledGenerateTakesTheClaimAndReleasesIt() async throws {
+        let stale = SharedWorkspace.Claim(
+            host: SharedWorkspace.Host(id: "PEER-OLD", name: "old-mac"), operation: "collect",
+            startedAt: Date().addingTimeInterval(-7200),
+            expiresAt: Date().addingTimeInterval(-3600), pid: 1, appVersion: "x")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try FileManager.default.createDirectory(
+            at: claimFile().deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(stale).write(to: claimFile())
+        let schedule = Schedule(
+            name: "gen", profile: profile, schedule: "Mon 07:00", cadence: "custom",
+            mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.\(profile).gen",
+            multiTarget: nil, tiers: nil, excludedProfiles: nil)
+
+        _ = await runSchedule(schedule, verbose: false)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: claimFile().path),
+                       "the generate took the expired claim and released it")
+    }
+
     /// The whole point of the `defer`: a collect that dies partway through must
     /// still release its claim, or one crashed run wedges the shared folder for
     /// every other Mac until the lease expires.

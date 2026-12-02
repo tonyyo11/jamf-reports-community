@@ -358,6 +358,29 @@ enum SharedWorkspace {
         }
     }
 
+    /// One run's hold on this Mac's claim: renewed until `end()`, which stops the renewal and
+    /// then releases, so no renewal lands after the release. Nothing when `holds` is false
+    /// (the run proceeded beside a peer's live claim, or the workspace is not coordinated).
+    struct ClaimHold: Sendable {
+        private let profile: String
+        private let renewal: ClaimRenewal?
+
+        init(
+            profile: String, operation: String, holds: Bool, ttl: TimeInterval,
+            every interval: TimeInterval = claimRenewal
+        ) {
+            self.profile = profile
+            renewal = holds ? .start(
+                profile: profile, operation: operation, ttl: ttl, every: interval) : nil
+        }
+
+        func end() {
+            guard let renewal else { return }
+            renewal.stop()
+            release(profile: profile)
+        }
+    }
+
     /// Drop this machine's claim. Never removes another host's — a run that
     /// was blocked and returned early must not clear the lease it respected.
     static func release(profile: String) {

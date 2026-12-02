@@ -420,6 +420,34 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
         XCTAssertNil(SharedWorkspace.readClaim(profile: profile))
     }
 
+    /// A run's hold renews the claim until `end()`, which leaves no claim, also when the run
+    /// throws; a hold for a run that holds no claim writes nothing.
+    func testAClaimHoldRenewsUntilItEndsOnReturnAndOnThrow() async throws {
+        try writeConfig("shared_workspace:\n  enabled: true\n")
+        struct Failed: Error {}
+        for throwing in [false, true] {
+            XCTAssertEqual(proceedState()?.holdsClaim, true)
+            let first = try XCTUnwrap(SharedWorkspace.readClaim(profile: profile)).startedAt
+            func run() async throws {
+                let hold = SharedWorkspace.ClaimHold(
+                    profile: profile, operation: "generate", holds: true, ttl: 900, every: 0.01)
+                defer { hold.end() }
+                try await waitFor {
+                    (SharedWorkspace.readClaim(profile: self.profile)?.startedAt ?? first) > first
+                }
+                if throwing { throw Failed() }
+            }
+            do { try await run() } catch is Failed { XCTAssertTrue(throwing) }
+            try await Task.sleep(nanoseconds: 100_000_000)
+            XCTAssertNil(SharedWorkspace.readClaim(profile: profile), "throwing: \(throwing)")
+        }
+        let none = SharedWorkspace.ClaimHold(
+            profile: profile, operation: "generate", holds: false, ttl: 900, every: 0.01)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        none.end()
+        XCTAssertNil(SharedWorkspace.readClaim(profile: profile), "a run with no claim writes none")
+    }
+
     private func waitFor(_ condition: @escaping () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(5)
         while !condition() {

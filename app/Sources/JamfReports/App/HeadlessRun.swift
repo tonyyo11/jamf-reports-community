@@ -669,7 +669,11 @@ private func scheduledRunSingleBody(
                 recorder?.record(note)
             }
         }
-        defer { if holdsGenerateClaim { SharedWorkspace.release(profile: profile) } }
+        // Renewed while the report renders, as a collect renews its claim.
+        let claimHold = SharedWorkspace.ClaimHold(
+            profile: profile, operation: "generate", holds: holdsGenerateClaim,
+            ttl: config.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL)
+        defer { claimHold.end() }
 
         let engine = ReportEngine(config: config, dataDir: dataDir, workspace: workspaceID)
         // A School workspace has no Jamf Pro snapshots: the Pro engine would write a
