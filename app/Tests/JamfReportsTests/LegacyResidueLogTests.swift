@@ -39,6 +39,14 @@ final class LegacyResidueLogTests: XCTestCase {
             atPath: logs.appendingPathComponent(FleetReportEmitter.logFileName).path))
     }
 
+    /// A Mac from before 2.8 already has the folder, made by launchd at the default mode.
+    func testAnExistingWiderFolderIsMadeOwnerOnly() throws {
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        chmod(logs.path, 0o755)
+        try LegacyResidueLog.append("retired 1 schedule", in: logs)
+        XCTAssertEqual(try mode(logs), 0o700)
+    }
+
     func testOncePerDayLogsEachKeyOnceADay() throws {
         let day = Date(timeIntervalSince1970: 1_790_000_000)
         let nextDay = day.addingTimeInterval(86_400)
