@@ -129,6 +129,19 @@ final class PlatformOverviewTests: XCTestCase {
         XCTAssertEqual(overview.platforms.first?.devices, 3)
     }
 
+    /// The map is peer-writable: platform names are display-safe and at most
+    /// `ManagementHealth.maxShownValues` cards are built.
+    func testPlatformNamesAndCardCountAreBounded() throws {
+        var map = ["macOS 26": 3, "\u{202E}evil\nOS 1": 1]
+        for index in 0..<9 { map["Plat\(index) 1"] = 1 }
+        let overview = PlatformOverview.build([day("2026-11-20", map)])
+        XCTAssertEqual(overview.platforms.count, ManagementHealth.maxShownValues)
+        XCTAssertEqual(overview.platformsOmitted, 11 - ManagementHealth.maxShownValues)
+        XCTAssertFalse(overview.platforms.contains { $0.name.contains("\u{202E}") })
+        let long = PlatformOverview.build([day("2026-11-20", [String(repeating: "x", count: 500) + " 1": 1])])
+        XCTAssertLessThanOrEqual(long.platforms.first?.name.count ?? 0, 60)
+    }
+
     /// A count past `maxSummaryNumber` is skipped like a bad one, so the sums cannot overflow
     /// for a summary built in memory that never passed the decoder's range check.
     func testCountsPastTheSummaryLimitAreIgnored() throws {

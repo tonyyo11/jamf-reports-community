@@ -46,6 +46,9 @@ struct PlatformOverview: Equatable, Sendable {
     }
 
     let platforms: [Platform]
+    /// Platforms past `ManagementHealth.maxShownValues` that the map names and no card shows;
+    /// the map is peer-writable.
+    var platformsOmitted = 0
     /// Every non-Mac device together (`MobileSummary`): iOS and iPadOS share these figures.
     let mobileOSCurrent: MobileSummary.Share?
     let mobileJailbroken: Int?
@@ -80,7 +83,7 @@ struct PlatformOverview: Equatable, Sendable {
         let names = current.keys.sorted {
             ($0 == macPlatform) != ($1 == macPlatform) ? $0 == macPlatform : $0 < $1
         }
-        let platforms = names.compactMap { name -> Platform? in
+        let platforms = names.prefix(ManagementHealth.maxShownValues).compactMap { name -> Platform? in
             guard let today = current[name] else { return nil }
             let total = today.values.reduce(0, +)
             let isMac = name == macPlatform
@@ -108,6 +111,7 @@ struct PlatformOverview: Equatable, Sendable {
         let hasMobile = names.contains { $0 != macPlatform }
         return PlatformOverview(
             platforms: platforms,
+            platformsOmitted: max(0, names.count - ManagementHealth.maxShownValues),
             mobileOSCurrent: hasMobile ? newest.mobile?.osCurrent : nil,
             mobileJailbroken: hasMobile ? newest.mobile?.jailbroken : nil)
     }
@@ -118,7 +122,7 @@ struct PlatformOverview: Equatable, Sendable {
         var result: [String: [Int: Int]] = [:]
         for (key, count) in map where SummaryJSONParser.isDeviceCount(count) {
             guard let (platform, major) = parts(key) else { continue }
-            result[platform, default: [:]][major, default: 0] += count
+            result[ConfigSchema.displayText(platform), default: [:]][major, default: 0] += count
         }
         return result
     }

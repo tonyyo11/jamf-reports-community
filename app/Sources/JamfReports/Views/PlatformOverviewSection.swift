@@ -8,12 +8,18 @@ import SwiftUI
 struct PlatformOverviewSection: View {
     let overview: PlatformOverview
     let isSchool: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         if !overview.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(overview.platforms, id: \.name) { platform in
                     PlatformOverviewCard(platform: platform, opens: tab(for: platform))
+                }
+                if overview.platformsOmitted > 0 {
+                    Text("\(overview.platforms.count) of \(overview.platforms.count + overview.platformsOmitted) shown")
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
                 if overview.mobileOSCurrent != nil || overview.mobileJailbroken != nil {
                     MobileFiguresCard(osCurrent: overview.mobileOSCurrent,
