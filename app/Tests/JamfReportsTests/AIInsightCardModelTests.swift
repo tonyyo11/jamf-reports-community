@@ -152,7 +152,10 @@ final class AIInsightCardModelTests: XCTestCase {
         let run = Task { await model.generate() }
 
         generator.continuation.yield(FleetInsight(headline: "Monday partial", bullets: []))
-        for _ in 0..<1_000 where model.insight == nil { await Task.yield() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while model.insight == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         XCTAssertEqual(model.insight?.headline, "Monday partial")
 
         model.setInput(input("Tuesday"))

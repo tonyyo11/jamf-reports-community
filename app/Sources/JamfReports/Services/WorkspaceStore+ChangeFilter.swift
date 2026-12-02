@@ -24,6 +24,7 @@ extension WorkspaceStore {
             staleDays: rule.days, staleBasis: rule.basis.map(\.rawValue),
             fileVaultFingerprint: policy.fileVaultFingerprint)
         let profile = profile
+        let resolveAll = resolveChangeFilters
         while !Task.isCancelled {
             if let hit = changeFilterCache[key]?[filter.kind] { return hit }
             // A cancelled comparison is never joined: it would only be waited out and redone.
@@ -35,8 +36,7 @@ extension WorkspaceStore {
                 guard ProfileService.workspaceURL(for: profile) != nil else { return nil }
                 guard let dataDir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui)
                 else { return ChangeFilterResolver.uniform(filter, .refused) }
-                let results = ChangeFilterResolver.resolveAll(
-                    filter, dataDir: dataDir, rule: rule, policy: policy)
+                let results = resolveAll(filter, dataDir, rule, policy)
                 // On shared storage a peer's snapshot can sync in after the summary named it,
                 // so "gone" is not final there.
                 guard results.values.contains(where: { $0.outcome == .fileGone }),

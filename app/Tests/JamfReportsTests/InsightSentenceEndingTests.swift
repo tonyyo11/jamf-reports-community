@@ -98,7 +98,10 @@ final class InsightSentenceEndingTests: XCTestCase {
             bullet("Firewall is off on 12 Macs."), bullet("Stale devices fell from 20 to"),
         ])
         generator.continuation.yield(cut)
-        for _ in 0..<1_000 where model.insight == nil { await Task.yield() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while model.insight == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         XCTAssertEqual(model.insight?.bullets.count, 2, "a partial renders as it arrives")
 
         generator.continuation.finish()

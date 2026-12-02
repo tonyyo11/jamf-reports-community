@@ -95,6 +95,12 @@ final class WorkspaceStore {
     @ObservationIgnored var changeFilterCache: [ChangeFilterCacheKey: [ChangeKind: ChangeFilterResult]] = [:]
     @ObservationIgnored var changeFilterInFlight:
         [ChangeFilterCacheKey: Task<[ChangeKind: ChangeFilterResult]?, Never>] = [:]
+    /// The comparison itself. Injectable so a test can hold one in flight.
+    @ObservationIgnored var resolveChangeFilters: @Sendable (
+        ChangeFilter, URL, StaleRule, SecurityControlPolicy
+    ) -> [ChangeKind: ChangeFilterResult] = {
+        ChangeFilterResolver.resolveAll($0, dataDir: $1, rule: $2, policy: $3)
+    }
     /// How long a manual refresh waits for a scheduled run in another process to stop at its
     /// next source, and how often it looks. 0 refuses at once, as before 2.12 (tests).
     var manualRefreshWait: TimeInterval = WorkspaceStore.defaultManualRefreshWait
