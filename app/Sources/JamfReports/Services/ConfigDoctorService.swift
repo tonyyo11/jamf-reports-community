@@ -133,22 +133,29 @@ enum ConfigDoctorService {
         let workspace = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))?
             .deletingLastPathComponent()
         rows += automationFolderRows(workspace: workspace)
-        rows += csvInboxRows(workspace: workspace)
+        rows += csvInboxRows(
+            workspace: workspace,
+            shared: includeProbes && (workspace.map { CloudStorage.isSharedStorage($0) } ?? false))
+        if includeProbes {
+            rows += legacyResidueRows(
+                profile: profile, config: config, parseError: parseError, workspace: workspace)
+        }
         rows += evaluateCloudStorage(cloudStorageInputs(profile: profile, config: config))
         rows += evaluateWorkspaceContinuity(
             workspaceContinuityInputs(profile: profile, config: config))
         return DoctorReport(rows: rows)
     }
 
-    /// `csv-inbox/` is not read since 2.11. A suggestion only, never a warning or failure.
-    static func csvInboxRows(workspace: URL?) -> [DoctorRow] {
+    /// `csv-inbox/` is not read since 2.11. A suggestion, or a warning on shared storage where
+    /// the exports are readable by every Mac; never a failure.
+    static func csvInboxRows(workspace: URL?, shared: Bool) -> [DoctorRow] {
         guard let workspace,
               let names = try? FileManager.default.contentsOfDirectory(
                 atPath: workspace.appendingPathComponent("csv-inbox").path),
               names.contains(where: { !$0.hasPrefix(".") }) else { return [] }
         return [DoctorRow(
-            id: "workspace.csv_inbox", severity: .suggest, title: "csv-inbox",
-            detail: L("csv-inbox is no longer read since 2.11; you can delete it."),
+            id: "workspace.csv_inbox", severity: shared ? .warn : .suggest, title: "csv-inbox",
+            detail: L("csv-inbox holds inventory exports that nothing has read since 2.11. They can list serial numbers, user names and email addresses."),
             hint: L("Move any export you still need elsewhere, then delete the folder."))]
     }
 
@@ -1512,10 +1519,13 @@ extension ConfigDoctorService {
     /// Gather continuity inputs. Scans the default root and, when the active root
     /// differs, the active one — enough to answer "is my history somewhere else"
     /// without walking arbitrary disk.
-    static func workspaceContinuityInputs(profile: String, config: ReportConfig?)
-        -> WorkspaceContinuityInputs {
+    static func workspaceContinuityInputs(
+        profile: String, config: ReportConfig?,
+        legacyCLIPreferences: URL = legacyCLIPreferencesURL
+    ) -> WorkspaceContinuityInputs {
         let activeRoot = ProfileService.workspacesRoot()
         let candidateRoots = [activeRoot, WorkspaceRootStore.defaultRoot]
+            + (legacyCLIRoot(preferences: legacyCLIPreferences).map { [$0] } ?? [])
         var seen: Set<String> = []
         var counts: [(URL, Int)] = []
         for root in candidateRoots where seen.insert(root.standardizedFileURL.path).inserted {

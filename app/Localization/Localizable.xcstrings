@@ -6870,6 +6870,46 @@
         }
       }
     },
+    "%@ is still in ~/Library/LaunchAgents: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liegt noch in ~/Library/LaunchAgents: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sigue en ~/Library/LaunchAgents: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est toujours dans ~/Library/LaunchAgents : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è ancora in ~/Library/LaunchAgents: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は ~/Library/LaunchAgents に残っています: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ainda está em ~/Library/LaunchAgents: %@."
+          }
+        }
+      }
+    },
     "%@ is true, so new snapshots hold the account names jamf-cli returns. %@" : {
       "localizations" : {
         "de" : {
@@ -26188,6 +26228,46 @@
         }
       }
     },
+    "A Jamf Pro backup can hold LDAP, SMTP and API-client secrets. If your organization's storage policy does not allow that here, move them off the shared folder yourself; the app never moves or deletes them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Jamf-Pro-Backup kann LDAP-, SMTP- und API-Client-Geheimnisse enthalten. Erlaubt die Speicherrichtlinie Ihrer Organisation das hier nicht, verschieben Sie sie selbst aus dem geteilten Ordner; die App verschiebt oder löscht sie nie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una copia de seguridad de Jamf Pro puede contener secretos de LDAP, SMTP y clientes de API. Si la política de almacenamiento de su organización no lo permite aquí, muévalas usted mismo fuera de la carpeta compartida; la app nunca las mueve ni las elimina."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une sauvegarde Jamf Pro peut contenir des secrets LDAP, SMTP et de clients API. Si la politique de stockage de votre organisation ne l’autorise pas ici, déplacez-les vous-même hors du dossier partagé ; l’app ne les déplace ni ne les supprime jamais."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un backup di Jamf Pro può contenere segreti LDAP, SMTP e di client API. Se la policy di archiviazione della sua organizzazione non lo consente qui, li sposti lei stesso fuori dalla cartella condivisa; l’app non li sposta né li elimina mai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Proのバックアップには、LDAP、SMTP、APIクライアントのシークレットが含まれることがあります。組織のストレージポリシーでここへの保存が認められていない場合は、ご自身で共有フォルダの外へ移動してください。アプリがそれらを移動または削除することはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um backup do Jamf Pro pode conter segredos de LDAP, SMTP e clientes de API. Se a política de armazenamento da sua organização não permite isso aqui, mova-os você mesmo para fora da pasta compartilhada; o app nunca os move nem os exclui."
+          }
+        }
+      }
+    },
     "A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets." : {
       "localizations" : {
         "de" : {
@@ -37426,6 +37506,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os backups deixam o Jamf Protect de fora neste armazenamento"
+          }
+        }
+      }
+    },
+    "Backups with Jamf Pro configuration: %@, newest %@. This workspace is %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups mit Jamf-Pro-Konfiguration: %@, das neueste vom %@. Dieser Arbeitsbereich liegt %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de seguridad con configuración de Jamf Pro: %@, la más reciente del %@. Este espacio de trabajo está %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegardes avec configuration Jamf Pro : %@, la plus récente du %@. Cet espace de travail est %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup con configurazione di Jamf Pro: %@, il più recente del %@. Questo spazio di lavoro si trova %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Pro構成を含むバックアップ: %@ 件、最新は %@。このワークスペースは %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups com configuração do Jamf Pro: %@, o mais recente de %@. Este espaço de trabalho está %@."
           }
         }
       }
@@ -67322,6 +67442,46 @@
         }
       }
     },
+    "Files named computers_*.csv in this folder: %@, dated %@. Each is a full computer export and nothing reads them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien namens computers_*.csv in diesem Ordner: %@, datiert %@. Jede ist ein vollständiger Computerexport; nichts liest sie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos llamados computers_*.csv en esta carpeta: %@, con fecha %@. Cada uno es una exportación completa de equipos y nada los lee."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichiers nommés computers_*.csv dans ce dossier : %@, datés %@. Chacun est un export complet des ordinateurs et rien ne les lit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File denominati computers_*.csv in questa cartella: %@, datati %@. Ognuno è un’esportazione completa dei computer e nulla li legge."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダ内の computers_*.csv ファイル: %@ 件、日付は %@。それぞれがコンピュータの完全なエクスポートで、どこからも読み取られていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos chamados computers_*.csv nesta pasta: %@, datados de %@. Cada um é uma exportação completa de computadores e nada os lê."
+          }
+        }
+      }
+    },
     "Files such as %@ (+%lld more). %@" : {
       "localizations" : {
         "de" : {
@@ -76734,6 +76894,46 @@
         }
       }
     },
+    "Inventory exports from earlier versions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventarexporte aus früheren Versionen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportaciones de inventario de versiones anteriores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exports d’inventaire de versions antérieures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esportazioni di inventario di versioni precedenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のバージョンのインベントリエクスポート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportações de inventário de versões anteriores"
+          }
+        }
+      }
+    },
     "Inventory not updating" : {
       "localizations" : {
         "de" : {
@@ -77010,6 +77210,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível registrá-lo na conexão."
+          }
+        }
+      }
+    },
+    "Items in diagnostics/ in this workspace: %@. Earlier versions wrote bundles here with less redaction than today's." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einträge in diagnostics/ in diesem Arbeitsbereich: %@. Frühere Versionen schrieben hier Pakete mit weniger Schwärzung als heute."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementos en diagnostics/ de este espacio de trabajo: %@. Las versiones anteriores escribían aquí paquetes con menos redacción que hoy."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments dans diagnostics/ de cet espace de travail : %@. Les versions antérieures y écrivaient des lots avec moins d’expurgation qu’aujourd’hui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementi in diagnostics/ in questo spazio di lavoro: %@. Le versioni precedenti scrivevano qui pacchetti con meno oscuramento di oggi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースの diagnostics/ 内の項目: %@ 件。以前のバージョンは、現在より伏せ字処理の少ないバンドルをここに書き込んでいました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Itens em diagnostics/ neste espaço de trabalho: %@. Versões anteriores gravavam aqui pacotes com menos ocultação de dados do que hoje."
           }
         }
       }
@@ -77930,6 +78170,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os backups do Jamf Pro aguardam confirmação neste Mac"
+          }
+        }
+      }
+    },
+    "Jamf Pro backups on shared storage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf-Pro-Backups auf geteiltem Speicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de seguridad de Jamf Pro en almacenamiento compartido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegardes Jamf Pro sur un stockage partagé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup di Jamf Pro su archiviazione condivisa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有ストレージ上のJamf Proバックアップ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups do Jamf Pro em armazenamento compartilhado"
           }
         }
       }
@@ -87736,6 +88016,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais linhas que o app não leu como escritas"
+          }
+        }
+      }
+    },
+    "More old plists are in ~/Library/LaunchAgents than are listed here: %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere alte Plists in ~/Library/LaunchAgents, die hier nicht aufgeführt sind: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más plists antiguos en ~/Library/LaunchAgents que no se muestran aquí: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres anciens plists dans ~/Library/LaunchAgents non listés ici : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri plist vecchi in ~/Library/LaunchAgents non elencati qui: %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここに表示されていない古いplistが ~/Library/LaunchAgents にさらに %lld 件あります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros plists antigos em ~/Library/LaunchAgents não listados aqui: %lld."
           }
         }
       }
@@ -99625,6 +99945,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CSV de contato offline"
+          }
+        }
+      }
+    },
+    "Old LaunchAgent plist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altes LaunchAgent-Plist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plist de LaunchAgent antiguo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancien plist LaunchAgent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vecchio plist di LaunchAgent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いLaunchAgentのplist"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plist de LaunchAgent antigo"
+          }
+        }
+      }
+    },
+    "Old diagnostic bundles" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Diagnosepakete"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquetes de diagnóstico antiguos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anciens lots de diagnostic"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vecchi pacchetti di diagnostica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古い診断バンドル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacotes de diagnóstico antigos"
           }
         }
       }
@@ -111942,6 +112342,46 @@
         }
       }
     },
+    "Rebuild the schedule in the app first if you still need it. Then run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen Sie den Zeitplan zuerst in der App neu, falls Sie ihn noch brauchen. Führen Sie dann aus: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si aún necesita la programación, recréela primero en la app. Después ejecute: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recréez d’abord la planification dans l’app si vous en avez encore besoin. Exécutez ensuite : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se serve ancora, ricrei prima la pianificazione nell’app. Poi esegua: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ必要な場合は、先にアプリでスケジュールを作り直してください。その後、次を実行します: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ainda precisar do agendamento, recrie-o primeiro no app. Depois execute: %@"
+          }
+        }
+      }
+    },
     "Recent" : {
       "comment" : "Device tier. Adjective: checked in within the last 30 days.",
       "localizations" : {
@@ -117830,6 +118270,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revise o snapshot ea-results para ver uma falha de coleta mais ampla."
+          }
+        }
+      }
+    },
+    "Review them, then delete or move them. Current bundles are written under ~/Library/Logs/JamfReports instead." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie sie und löschen oder verschieben Sie sie dann. Aktuelle Pakete werden stattdessen unter ~/Library/Logs/JamfReports geschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revíselos y luego elimínelos o muévalos. Los paquetes actuales se escriben en ~/Library/Logs/JamfReports."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Examinez-les, puis supprimez-les ou déplacez-les. Les lots actuels sont écrits dans ~/Library/Logs/JamfReports."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Li controlli, poi li elimini o li sposti. I pacchetti attuali vengono scritti in ~/Library/Logs/JamfReports."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容を確認してから、削除または移動してください。現在のバンドルは ~/Library/Logs/JamfReports に書き込まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revise-os e depois exclua ou mova. Os pacotes atuais são gravados em ~/Library/Logs/JamfReports."
           }
         }
       }
@@ -139320,6 +139800,46 @@
         }
       }
     },
+    "They can list serial numbers, user names and email addresses. Delete or move them yourself; the app never does." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie können Seriennummern, Benutzernamen und E-Mail-Adressen enthalten. Löschen oder verschieben Sie sie selbst; die App tut das nie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pueden incluir números de serie, nombres de usuario y direcciones de correo. Elimínelos o muévalos usted mismo; la app nunca lo hace."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils peuvent contenir des numéros de série, des noms d’utilisateur et des adresses e-mail. Supprimez-les ou déplacez-les vous-même ; l’app ne le fait jamais."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possono contenere numeri di serie, nomi utente e indirizzi email. Li elimini o li sposti lei stesso; l’app non lo fa mai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリアル番号、ユーザ名、メールアドレスが含まれることがあります。ご自身で削除または移動してください。アプリが行うことはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podem listar números de série, nomes de usuário e endereços de e-mail. Exclua ou mova-os você mesmo; o app nunca faz isso."
+          }
+        }
+      }
+    },
     "This ID is already in the connection, as profile %@." : {
       "localizations" : {
         "de" : {
@@ -141462,6 +141982,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para removê-los, desative Mostrar cartões de pontuação em Seções."
+          }
+        }
+      }
+    },
+    "To stop it for good, run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um es dauerhaft zu stoppen, führen Sie aus: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para detenerlo definitivamente, ejecute: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour l’arrêter définitivement, exécutez : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per fermarlo definitivamente, esegua: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全に停止するには、次を実行します: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para interrompê-lo de vez, execute: %@"
           }
         }
       }
@@ -155172,42 +155732,42 @@
         }
       }
     },
-    "csv-inbox is no longer read since 2.11; you can delete it." : {
+    "csv-inbox holds inventory exports that nothing has read since 2.11. They can list serial numbers, user names and email addresses." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "csv-inbox wird seit 2.11 nicht mehr gelesen; Sie können es löschen."
+            "value" : "csv-inbox enthält Inventarexporte, die seit 2.11 nichts mehr liest. Sie können Seriennummern, Benutzernamen und E-Mail-Adressen enthalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "csv-inbox ya no se lee desde la versión 2.11; puede eliminarlo."
+            "value" : "csv-inbox contiene exportaciones de inventario que nada lee desde la versión 2.11. Pueden incluir números de serie, nombres de usuario y direcciones de correo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "csv-inbox n’est plus lu depuis la version 2.11 ; vous pouvez le supprimer."
+            "value" : "csv-inbox contient des exports d’inventaire que rien ne lit depuis la version 2.11. Ils peuvent contenir des numéros de série, des noms d’utilisateur et des adresses e-mail."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "csv-inbox non viene più letta dalla versione 2.11; è possibile eliminarla."
+            "value" : "csv-inbox contiene esportazioni di inventario che nulla legge dalla versione 2.11. Possono contenere numeri di serie, nomi utente e indirizzi email."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "csv-inboxは2.11以降は読み取られません。削除してかまいません。"
+            "value" : "csv-inboxには、2.11以降どこからも読み取られていないインベントリエクスポートが入っています。シリアル番号、ユーザ名、メールアドレスが含まれることがあります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "csv-inbox não é mais lido desde a 2.11; você pode excluí-lo."
+            "value" : "csv-inbox contém exportações de inventário que nada lê desde a 2.11. Podem listar números de série, nomes de usuário e endereços de e-mail."
           }
         }
       }
@@ -156943,6 +157503,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "está vazio"
+          }
+        }
+      }
+    },
+    "it could not be read, so the app cannot import it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sie konnte nicht gelesen werden, daher kann die App sie nicht importieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo leer, por lo que la app no puede importarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il n’a pas pu être lu, l’app ne peut donc pas l’importer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è stato possibile leggerlo, quindi l’app non può importarlo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取れないため、アプリで取り込めません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não foi possível lê-lo, então o app não pode importá-lo"
+          }
+        }
+      }
+    },
+    "it is a reserved automation label that the app now runs itself" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es ist ein reservierter Automatisierungsname, den die App jetzt selbst ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es una etiqueta de automatización reservada que la app ahora ejecuta por sí misma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "c’est une étiquette d’automatisation réservée que l’app exécute désormais elle-même"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "è un’etichetta di automazione riservata che l’app ora esegue da sé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予約済みの自動化ラベルで、現在はアプリ自身が実行しています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "é um rótulo de automação reservado que o app agora executa por conta própria"
+          }
+        }
+      }
+    },
+    "it was not imported because %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sie wurde nicht importiert, weil %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se importó porque %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il n’a pas été importé car %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è stato importato perché %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の理由で取り込まれませんでした: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não foi importado porque %@"
+          }
+        }
+      }
+    },
+    "its schedule was imported, and launchd still loads this file, so the schedule can run twice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sein Zeitplan wurde importiert, und launchd lädt diese Datei noch, sodass der Zeitplan doppelt laufen kann"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su programación se importó y launchd sigue cargando este archivo, por lo que la programación puede ejecutarse dos veces"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sa planification a été importée et launchd charge toujours ce fichier, donc la planification peut s’exécuter deux fois"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la sua pianificazione è stata importata e launchd carica ancora questo file, quindi la pianificazione può essere eseguita due volte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュールは取り込み済みですが、launchdがこのファイルをまだ読み込んでいるため、スケジュールが二重に実行されることがあります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o agendamento dele foi importado e o launchd ainda carrega este arquivo, então o agendamento pode ser executado duas vezes"
           }
         }
       }
