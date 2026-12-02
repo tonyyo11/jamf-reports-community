@@ -109,8 +109,9 @@ enum SnapshotRewriteWalk {
         guard dfd >= 0 else { return .folderFailed }
         defer { close(dfd) }
         var held = stat()
-        guard fstat(dfd, &held) == 0, held.st_dev == folder.device, held.st_ino == folder.inode,
-              isUnchanged(folder) else { return .folderFailed }
+        // Opened without following a link at the name and checked to be the folder listed.
+        guard fstat(dfd, &held) == 0, held.st_dev == folder.device, held.st_ino == folder.inode
+        else { return .folderFailed }
         let name = file.lastPathComponent
         var before = stat()
         let found = fstatat(dfd, name, &before, AT_SYMLINK_NOFOLLOW) == 0
@@ -122,7 +123,7 @@ enum SnapshotRewriteWalk {
         } catch {
             return readFailure(error)
         }
-        guard found, isSameFile(dfd, name, as: before) else { return .fileChanged }
+        guard found else { return .fileChanged }
         guard prefilter(data) else { return .unchanged }
         guard let reduced = reduce(data) else { return .skippedPermanent("not JSON") }
         if reduced == data { return .unchanged }
@@ -147,9 +148,8 @@ enum SnapshotRewriteWalk {
         return outcome
     }
 
-    /// Stages `data` beside `name` in the held folder and swaps it in, only while `name` is still
-    /// `replacing` and `mayWrite` agrees; the entry swapped out is checked once more and swapped
-    /// back if it changed in between.
+    /// Stages `data` beside `name` in the held folder and swaps it in when `mayWrite` agrees; the
+    /// entry swapped out must be `replacing`, else it is swapped back (`.fileChanged`).
     private static func install(
         _ data: Data, in dfd: Int32, folder: URL, name: String, mode: mode_t?,
         modified: timespec?, replacing expected: stat, mayWrite: () -> Bool
@@ -173,9 +173,10 @@ enum SnapshotRewriteWalk {
         }
         try handle.close()
         guard mayWrite() else { return .writeFailed }
-        guard isSameFile(dfd, name, as: expected) else { return .fileChanged }
         if renameatx_np(dfd, staged, dfd, name, UInt32(RENAME_SWAP)) == 0 {
             installed = true
+            // Checked on the entry swapped out, so nothing can change in between: the file
+            // read, neither replaced nor written to since (a peer appending), or it goes back.
             if isSameFile(dfd, staged, as: expected) {
                 unlinkat(dfd, staged, 0)
                 return .rewritten
@@ -193,6 +194,7 @@ enum SnapshotRewriteWalk {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         // shortcut: no swap on this volume (some network shares): checked, then renamed over.
+        guard isSameFile(dfd, name, as: expected) else { return .fileChanged }
         guard renameat(dfd, staged, dfd, name) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }

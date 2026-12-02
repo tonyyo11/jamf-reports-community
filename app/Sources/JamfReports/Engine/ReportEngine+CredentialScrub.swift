@@ -49,7 +49,7 @@ extension ReportEngine {
     static func scrubCredentials(
         workspace: URL, dataDir: URL, now: Date = Date(),
         agentsDir: URL = credentialScrubAgentsDir,
-        stillHolds: @escaping @Sendable () -> Bool = { true },
+        stillHolds: @escaping @Sendable () -> Bool = { TickLock.bodyHoldsLock },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         // A workspace folder that is a link (a synced or moved root) is used where it leads;

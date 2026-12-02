@@ -356,7 +356,7 @@ enum CollectRouter {
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
             ReportEngine.scrubCredentials(
                 workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
-                now: now, stillHolds: { TickLock.bodyHoldsLock }, onLine: onLine)
+                now: now, onLine: onLine)
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,

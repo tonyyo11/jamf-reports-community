@@ -217,6 +217,41 @@ final class SnapshotRewriteWalkTests: XCTestCase {
                        SnapshotManifest.sha256Hex(Self.original))
     }
 
+    /// A real folder moved in under the listed name before the rewrite starts is not the
+    /// folder listed: its device and inode tell it apart.
+    func testARealFolderMovedInBeforeTheRewriteIsAFolderFailure() throws {
+        let file = try write()
+        let listing = try XCTUnwrap(listed())
+        let impostor = root.appendingPathComponent("impostor", isDirectory: true)
+        try FileManager.default.createDirectory(at: impostor, withIntermediateDirectories: true)
+        let decoy = try write(Self.original, file.lastPathComponent, in: impostor)
+        try FileManager.default.moveItem(at: folder, to: root.appendingPathComponent("moved"))
+        try FileManager.default.moveItem(at: impostor, to: folder)
+        let outcome = SnapshotRewriteWalk.rewrite(
+            file: file, in: listing, root: root, limit: 1_000,
+            prefilter: { _ in true }, reduce: { _ in Self.reduced },
+            keepModificationDate: false)
+        XCTAssertEqual(outcome, .folderFailed)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(
+            decoy.lastPathComponent)), Self.original, "the folder moved in is not written")
+    }
+
+    /// A file changed after the read is swapped back if the swap already happened: nothing of
+    /// the peer's is lost.
+    func testAFileChangedRightBeforeTheSwapIsPutBack() throws {
+        let file = try write()
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.mayWrite = {
+            let handle = try? FileHandle(forWritingTo: file)
+            _ = try? handle?.seekToEnd()
+            try? handle?.write(contentsOf: Data("more".utf8))
+            try? handle?.close()
+            return true
+        }
+        XCTAssertEqual(rewrite(file, dependencies: deps), .fileChanged)
+        XCTAssertEqual(try Data(contentsOf: file), Self.original + Data("more".utf8))
+    }
+
     func testTheReadIsConfinedBelowTheCallersRoot() throws {
         let file = try write()
         let roots = Calls()
@@ -442,10 +477,9 @@ final class SnapshotRewriteWalkTests: XCTestCase {
     func testFailedWriteRestoresTheOriginalHash() throws {
         let file = try write()
         try SnapshotManifest.record(snapshotFile: file, data: Self.original)
-        // Read access only: the staged copy cannot be created.
-        chmod(folder.path, 0o500)
-        XCTAssertEqual(rewrite(file), .writeFailed)
-        chmod(folder.path, 0o700)
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.mayWrite = { false }
+        XCTAssertEqual(rewrite(file, dependencies: deps), .writeFailed)
         XCTAssertEqual(try Data(contentsOf: file), Self.original)
         XCTAssertEqual(SnapshotManifest.verify(snapshot: file, data: Self.original), .verified)
     }

@@ -248,6 +248,15 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
 
+    /// By default the pass writes only while this task's run holds the tick lock.
+    func testByDefaultNothingIsWrittenWithoutAHold() throws {
+        let bak = try write(Self.configText, backup())
+        ReportEngine.scrubCredentials(
+            workspace: workspace, dataDir: dataDir, now: Self.day1, agentsDir: agents,
+            onLine: { _ in })
+        XCTAssertEqual(try text(bak), Self.configText)
+    }
+
     func testC5ALateCopyIsScrubbedTheNextDay() throws {
         scrub(Self.day1)
         let late = try write(Self.configText, backup("20240101-000000"))
@@ -404,7 +413,7 @@ final class CredentialScrubTests: XCTestCase {
 
         ReportEngine.scrubCredentials(
             workspace: linked, dataDir: linked.appendingPathComponent("jamf-cli-data"),
-            now: Self.day1, agentsDir: agents, onLine: { _ in })
+            now: Self.day1, agentsDir: agents, stillHolds: { true }, onLine: { _ in })
 
         XCTAssertNotEqual(try text(bak), Self.configText)
         XCTAssertNotEqual(try text(log), Self.dirtyLog)
