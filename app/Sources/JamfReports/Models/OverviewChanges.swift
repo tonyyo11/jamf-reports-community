@@ -36,17 +36,20 @@ struct OverviewChanges: Equatable, Sendable {
     /// has stopped landing, or is on hold.
     static let patchMaxAgeDays = 8
 
-    /// Each part from the newest summary that has it: Mac counts and benchmark rules come
-    /// every two days, patch scans weekly, so one summary rarely holds all three. Nil when no
+    /// Each part from the newest summary that has it: Mac counts come every two days, patch
+    /// scans weekly, so one summary rarely holds all three. The benchmark rules count only
+    /// from the card's own day. Nil when no
     /// summary carries a part.
     static func build(summaries: [DailySummary], format: PercentFormat) -> OverviewChanges? {
         let sorted = summaries.sorted { $0.date < $1.date }
         let computers = sorted.last { $0.changes?.computers != nil }
-        let benchmarks = sorted.last { $0.changes?.benchmarks != nil }
+        let newestBenchmarks = sorted.last { $0.changes?.benchmarks != nil }
         let patch = sorted.last { $0.changes?.patch != nil }.flatMap { day in
             recent(day.parsedDate, newest: sorted.last?.parsedDate) ? day : nil
         }
-        guard let anchor = computers ?? benchmarks ?? patch else { return nil }
+        guard let anchor = computers ?? newestBenchmarks ?? patch else { return nil }
+        // Rules from another day than the card's are a different comparison, not "now".
+        let benchmarks = newestBenchmarks.flatMap { $0.date == anchor.date ? $0 : nil }
         let withAgents = sorted.filter { $0.securityAgentCoverage != nil }
         let agents = withAgents.count >= 2
             ? agentRows(newer: withAgents[withAgents.count - 1].securityAgentCoverage,
