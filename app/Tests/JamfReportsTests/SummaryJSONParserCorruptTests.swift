@@ -30,6 +30,14 @@ final class SummaryJSONParserCorruptTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_parseDirectory_dropsASummaryDatedPastTomorrow() throws {
+        let dir = try makeDir()
+        let today = SummaryJSONParser.dateFormatter.string(from: Date())
+        try writeSummaryJSON(date: today, totalDevices: 5, to: dir)
+        try writeSummaryJSON(date: "2999-01-01", totalDevices: 9, to: dir)
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), [today])
+    }
+
     func test_parseDirectory_returnsValidSummaries() throws {
         let dir = try makeDir()
         try writeSummaryJSON(date: "2026-04-01", totalDevices: 100, to: dir)

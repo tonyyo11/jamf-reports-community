@@ -74,8 +74,8 @@ enum CloudStorage {
         snapshotTimestamp(stem: url.deletingPathExtension().lastPathComponent)
     }
 
-    /// Widest spread between two Macs' local clocks (UTC-12 to UTC+14), plus the skew allowance.
-    private static let futureStampLimit: TimeInterval = 26 * 3600 + 300
+    /// The one limit on a stamp ahead of now. Widest spread between two Macs' local clocks (UTC-12 to UTC+14), plus the skew allowance.
+    static let futureStampLimit: TimeInterval = 26 * 3600 + 300
 
     /// `snapshotTimestamp(of:)`, nil when the stamp is further ahead of `now` than another
     /// zone can explain (stamps are local time with no zone, so a peer's can read hours ahead).

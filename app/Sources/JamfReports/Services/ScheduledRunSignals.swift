@@ -464,7 +464,7 @@ enum ScheduledRunSignals {
         guard !rules.isEmpty,
               let notify = SharedConfigPin.effectiveNotify(configured, profile: profile)
         else { return }
-        let summaries = TrendStore.readSummaries(profile: profile)
+        let summaries = TrendStore.readSummaries(profile: profile, now: now)
         guard let current = summaries.last else { return }
         // Only evaluate a summary this run actually wrote today. A day that
         // produced no fresh summary (e.g. no source landed) leaves an older

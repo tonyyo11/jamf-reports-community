@@ -812,11 +812,15 @@ struct SummaryJSONParser {
         return summary
     }
 
-    static func parseDirectory(_ dir: URL) -> [DailySummary] {
+    static func parseDirectory(_ dir: URL) -> [DailySummary] { parseDirectory(dir, now: Date()) }
+
+    static func parseDirectory(_ dir: URL, now: Date) -> [DailySummary] {
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
             return []
         }
 
+        // A peer can write a future-dated summary; it must not stay "newest" for years.
+        let tomorrow = dateFormatter.string(from: now.addingTimeInterval(86_400))
         let summaries = files
             .filter { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
             .compactMap { url -> DailySummary? in
@@ -829,6 +833,7 @@ struct SummaryJSONParser {
                     return nil
                 }
             }
+            .filter { $0.date <= tomorrow }
             .sorted { $0.date < $1.date }
 
         return summaries

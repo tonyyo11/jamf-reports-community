@@ -62,14 +62,17 @@ extension FileManager {
     /// The date of the newest snapshot among `urls`, as every freshness check dates it: regular
     /// files only (`lstat`, so a planted link counts for nothing), the pickers' exclusions
     /// (manifest, conflict copy, `.partial`), the stamp in the name before the mtime, and a file
-    /// dated more than `SharedWorkspace.clockSkewTolerance` ahead of `now` left out, since a peer
+    /// dated further ahead of `now` than its kind allows (`CloudStorage.futureStampLimit` for a stamp, `SharedWorkspace.clockSkewTolerance` for an mtime) left out, since a peer
     /// can name or touch one for the year 2999 and make a folder look fresh for good.
     static func newestSnapshotDate(among urls: [URL], now: Date = Date()) -> Date? {
         let candidates = urls.filter { url in
-            guard isRegularFile(url), let date = snapshotDate(of: url) else { return false }
-            return date.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance
+            guard isRegularFile(url), let date = snapshotDate(of: url, now: now) else { return false }
+            // A stamp is local time in any zone; an mtime is absolute, so it gets no zone slack.
+            let limit = CloudStorage.snapshotTimestamp(of: url) == nil
+                ? SharedWorkspace.clockSkewTolerance : CloudStorage.futureStampLimit
+            return date.timeIntervalSince(now) <= limit
         }
-        return newestSnapshot(among: candidates).flatMap(snapshotDate(of:))
+        return newestSnapshot(among: candidates, now: now).flatMap { snapshotDate(of: $0, now: now) }
     }
 
     /// Shared body: enumerate, confine to `dir`, filter, order. The candidate comes back as
@@ -111,8 +114,8 @@ extension FileManager {
     /// the same ordering. Readers that assemble candidates themselves (several
     /// scan a kind subdirectory *and* a flat `<kind>_*.json` pattern) call this
     /// so they cannot drift from the directory helpers above.
-    static func newestSnapshot(among urls: [URL]) -> URL? {
-        urls.filter(isSelectableSnapshot).max { isOlderSnapshot($0, than: $1) }
+    static func newestSnapshot(among urls: [URL], now: Date = Date()) -> URL? {
+        urls.filter(isSelectableSnapshot).max { isOlderSnapshot($0, than: $1, now: now) }
     }
 
     /// Filename-level exclusions every snapshot picker applies before ordering.

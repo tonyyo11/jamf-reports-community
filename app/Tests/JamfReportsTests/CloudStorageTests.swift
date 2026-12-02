@@ -353,6 +353,25 @@ final class CloudStorageTests: XCTestCase {
                        FileManager.snapshotDate(of: real))
     }
 
+    /// `datedSnapshots` and the chart builders date a file by its trusted stamp only: an
+    /// unstamped file with a planted mtime (year 2999) is not a dated snapshot, so never newest.
+    func testAPlantedMtimeOnAnUnstampedFileIsNeverNewest() throws {
+        let kind = tempDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+        let real = kind.appendingPathComponent(stampedName(Date().addingTimeInterval(-3600)))
+        let planted = kind.appendingPathComponent("computers_hand_placed.json")
+        for url in [real, planted] { try "{}".write(to: url, atomically: true, encoding: .utf8) }
+        let far = Date(timeIntervalSince1970: 32_472_144_000)
+        try FileManager.default.setAttributes([.modificationDate: far], ofItemAtPath: planted.path)
+        XCTAssertEqual(TrendStore.datedSnapshots(of: "computers", in: tempDir).map(\.url.lastPathComponent),
+                       [real.lastPathComponent])
+        XCTAssertEqual(MSCPChartDataBuilder.sortedBySnapshotDate([planted, real]), [real])
+        let lying = kind.appendingPathComponent(stampedName(Date().addingTimeInterval(30 * 3600)))
+        try "{}".write(to: lying, atomically: true, encoding: .utf8)
+        XCTAssertEqual(MSCPChartDataBuilder.sortedBySnapshotDate([lying, real]), [real])
+        XCTAssertEqual(MSCPChartDataBuilder.dateFromSnapshotFilename(lying), .distantPast)
+    }
+
     func testNewestJSONFileSkipsConflictCopyEvenWhenFreshest() throws {
         let real = tempDir.appendingPathComponent("computers_20260820T060000.json")
         let copy = tempDir.appendingPathComponent("computers_20260820T060000 2.json")

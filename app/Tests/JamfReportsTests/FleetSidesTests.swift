@@ -119,8 +119,14 @@ final class FleetSidesTests: XCTestCase {
 
     func testAFutureStampedEmptyListSkipsNoSide() throws {
         try writeOverview(computers: 0, mobile: 3)
-        try writeList(.mac, rows: 0, age: -SharedWorkspace.clockSkewTolerance * 2)
+        try writeList(.mac, rows: 0, age: -30 * 3600)
         XCTAssertEqual(load().skipped, [], "a planted future file must not skip Macs for good")
+    }
+
+    func testAPeerInAnotherZoneCountsAsCollected() throws {
+        try writeOverview(computers: 0, mobile: 3)
+        try writeList(.mac, rows: 0, age: -10 * 3600)
+        XCTAssertEqual(load().skipped, [.mac], "a stamp 10 h ahead is another zone's local time")
     }
 
     func testTheWeeklyRecheckCollectsAnOldEmptyList() throws {

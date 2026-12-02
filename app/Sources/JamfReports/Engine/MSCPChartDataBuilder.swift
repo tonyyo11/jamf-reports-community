@@ -288,13 +288,16 @@ struct MSCPChartDataBuilder: Sendable {
         return d
     }
 
-    /// `urls` ordered by `dateFromSnapshotFilename`, parsing each name once, not per comparison.
+    /// `urls` ordered by their trusted filename stamp, parsing each name once; a file with no
+    /// trusted stamp (a lying one, or none) is left out.
     static func sortedBySnapshotDate(
         _ urls: [URL], descending: Bool = false, fm: FileManager = .default
     ) -> [URL] {
-        urls.map { ($0, dateFromSnapshotFilename($0, fm: fm)) }
-            .sorted { descending ? $0.1 > $1.1 : $0.1 < $1.1 }
-            .map(\.0)
+        urls.compactMap { url in
+            CloudStorage.trustedSnapshotTimestamp(of: url).map { (url, $0) }
+        }
+        .sorted { descending ? $0.1 > $1.1 : $0.1 < $1.1 }
+        .map(\.0)
     }
 
     /// Extract a date from an ea-results snapshot filename.
@@ -307,7 +310,9 @@ struct MSCPChartDataBuilder: Sendable {
         // One parser, shared with FileSystemHelpers' newest* helpers, so the
         // ordering used by the charts can never drift from the ordering used by
         // the dashboards reading the same directory.
-        if let stamped = CloudStorage.snapshotTimestamp(of: url) { return stamped }
+        if CloudStorage.snapshotTimestamp(of: url) != nil {
+            return CloudStorage.trustedSnapshotTimestamp(of: url) ?? .distantPast
+        }
         // No canonical stamp. Callers filter sync-conflict copies out before
         // they reach here, so this is a legacy or hand-placed file; mtime is the
         // only signal left.
