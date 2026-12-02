@@ -7,6 +7,8 @@ struct ReportsView: View {
     @State private var filter: String = "All"
     @State private var selectedReports = Set<Report.ID>()
     @State private var reports: [Report] = []
+    /// Bumped to re-read the library after a run wrote a file.
+    @State private var reloads = 0
     /// Where `output.output_dir` sends reports; nil until the first `reload`.
     @State private var reportsFolder: URL?
     @State private var reportStats = ReportLibrary.Stats(count: 0, totalBytes: 0, archivedCount: 0)
@@ -175,7 +177,7 @@ struct ReportsView: View {
             GenerateSheet(
                 profile: workspace.profile, bridge: bridge, freshness: generateFreshness,
                 schoolWorkspace: workspace.isSchoolWorkspace,
-                noJamfPro: !workspace.environmentProducts.has(.jamfPro), onGenerated: reload)
+                noJamfPro: !workspace.environmentProducts.has(.jamfPro), onGenerated: { reloads += 1 })
         }
         .sheet(isPresented: $showQuickLook) {
             NavigationStack {
@@ -203,8 +205,7 @@ struct ReportsView: View {
             handleSpaceKeyPress()
             return .handled
         }
-        .onAppear(perform: reload)
-        .onChange(of: workspace.profile) { _, _ in reload() }
+        .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(reloads)") { await reload() }
     }
 
     private var header: some View {
@@ -379,7 +380,9 @@ struct ReportsView: View {
         }
     }
 
-    private func reload() {
+    /// Lists and measures the library off the main thread; the task is cancelled when the
+    /// profile, demo mode or `reloads` changes.
+    private func reload() async {
         if workspace.demoMode {
             // The demo profile's name could match a real workspace on this Mac;
             // demo mode lists the demo's reports and never reads a folder.
@@ -388,11 +391,17 @@ struct ReportsView: View {
             snapshotFamilies = DemoData.snapshotFamilies(for: DemoData.org.profile)
             reportsFolder = nil
         } else {
-            reportsFolder = WorkspacePaths.reportsDir(for: workspace.profile, onLine: nil)
-            let library = ReportLibrary()
-            reports = library.list(profile: workspace.profile)
-            reportStats = library.stats(profile: workspace.profile)
-            snapshotFamilies = SnapshotArchiveService().families(profile: workspace.profile)
+            let profile = workspace.profile
+            guard let loaded = await ScreenLoad.paint(
+                stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+                read: {
+                    let library = ReportLibrary()
+                    return (WorkspacePaths.reportsDir(for: profile, onLine: nil),
+                            library.list(profile: profile), library.stats(profile: profile),
+                            SnapshotArchiveService().families(profile: profile))
+                }
+            ) else { return }
+            (reportsFolder, reports, reportStats, snapshotFamilies) = loaded
         }
         selectedReports = selectedReports.intersection(Set(reports.map(\.id)))
         updateAvailableProfiles()
@@ -486,7 +495,7 @@ struct ReportsView: View {
                 if code == 0 {
                     workspace.toast = Toast(message: L("PDF report generated"), style: .success)
                     SystemActions.open(dest, profile: profile)
-                    reload()
+                    reloads += 1
                 } else {
                     let msg = CLIBridge.explainExit(code, operation: L("PDF report generation"))
                     workspace.toast = Toast(message: msg, style: .danger)
@@ -545,7 +554,7 @@ struct ReportsView: View {
                 if code == 0 {
                     workspace.toast = Toast(message: L("Inventory CSV exported"), style: .success)
                     SystemActions.reveal(dest, profile: profile)
-                    reload()
+                    reloads += 1
                 } else {
                     let msg = CLIBridge.explainExit(code, operation: L("Inventory CSV export"))
                     workspace.toast = Toast(message: msg, style: .danger)

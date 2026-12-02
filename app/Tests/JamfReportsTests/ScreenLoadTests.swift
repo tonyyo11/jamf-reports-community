@@ -169,6 +169,16 @@ final class ScreenLoadTests: XCTestCase {
             L("Synced \(5)m ago"))
     }
 
+    func testReportsLibraryLoadsOffMain() async throws {
+        try workspaceWithComputer(serial: "C02TEST")
+        await assertScreenLoad("Reports", loaded: { $0.0.count == 0 && $0.1 == 0 }) {
+            (ReportLibrary().list(profile: "match"), ReportLibrary().stats(profile: "match").count)
+        }
+        await assertScreenLoad("Data Sources families", loaded: { _ in true }) {
+            SnapshotArchiveService().families(profile: "match")
+        }
+    }
+
     func testMobileDevicesLoadOffMain() async throws {
         let dir = try dataDir(["mobile-devices-list": ["mobile-devices-list.json"]])
         await assertScreenLoad("Mobile Devices", loaded: { $0.totalDevices > 0 }) {

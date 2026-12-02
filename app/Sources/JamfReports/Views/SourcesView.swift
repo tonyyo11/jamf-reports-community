@@ -857,6 +857,7 @@ struct SourcesView: View {
         environmentCard = nil
         unassigned = []
         sourcesPlan = nil
+        families = []
         cachedAt = [:]
         schoolPlatformCheck = nil
         doctorOutcome = nil
@@ -884,7 +885,7 @@ struct SourcesView: View {
         reloadEnvironment()
         reloadSourcesPlan()
         reloadUnassigned()
-        families = SnapshotArchiveService().families(profile: workspace.profile)
+        reloadFamilies()
 
         do {
             _ = try WorkspacePaths.dataDir(for: workspace.profile)
@@ -894,6 +895,18 @@ struct SourcesView: View {
         } catch {
             let rootPath = WorkspaceRootStore.displayPath(profile: workspace.profile)
             resolutionError = L("Couldn't resolve this profile's workspace folders: \(error.localizedDescription). Check the profile name and that \(rootPath) exists and is writable.")
+        }
+    }
+
+    /// Reads the snapshot families off the main thread; a profile or demo switch drops the result.
+    private func reloadFamilies() {
+        let profile = workspace.profile
+        Task {
+            guard let loaded = await ScreenLoad.paint(
+                stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+                read: { SnapshotArchiveService().families(profile: profile) }
+            ) else { return }
+            families = loaded
         }
     }
 
