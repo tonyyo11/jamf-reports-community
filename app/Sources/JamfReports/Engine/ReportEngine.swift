@@ -2584,7 +2584,8 @@ struct ReportEngine: Sendable {
         // the run's first minutes; the end of the run rebuilds it with what landed later.
         var wroteEarlySummary = false
         func writeEarlySummary() async {
-            guard !wroteEarlySummary, let config = loadedConfig else { return }
+            // An empty outcome list is not an attempt: it must not spend the one write.
+            guard !wroteEarlySummary, !outcomes.isEmpty, let config = loadedConfig else { return }
             wroteEarlySummary = true
             await Self.writeEarlySummary(
                 config: config, workspace: workspace, bin: bin, dataDir: dataDir,
