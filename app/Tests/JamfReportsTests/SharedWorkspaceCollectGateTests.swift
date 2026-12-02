@@ -404,12 +404,34 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
     /// longer than the TTL is not taken over mid-run.
     func testAClaimRenewalRenewsUntilStoppedAndNeverAfter() async throws {
         let count = RenewCount()
-        let renewal = SharedWorkspace.ClaimRenewal(every: 0.01) { count.add() }
+        let renewal = SharedWorkspace.ClaimRenewal(every: 0.01) { count.add(); return true }
         try await waitFor { count.value >= 2 }
         renewal.stop()
         let stopped = count.value
         try await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(count.value, stopped, "no renewal after stop")
+    }
+
+    /// A renewal never takes over another Mac's claim mid-run, even one that has expired: the
+    /// folder is no longer this run's to hold.
+    func testARenewalLeavesAnotherMacsClaimAlone() async throws {
+        let peer = SharedWorkspace.Claim(
+            host: SharedWorkspace.Host(id: "PEER-OLD", name: "old-mac"), operation: "collect",
+            startedAt: Date().addingTimeInterval(-7200),
+            expiresAt: Date().addingTimeInterval(-3600), pid: 1, appVersion: "x")
+        let url = ProfileService.workspaceURL(for: profile)!
+            .appendingPathComponent("automation/.workspace-claim.json")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(peer).write(to: url)
+
+        let renewal = SharedWorkspace.ClaimRenewal.start(
+            profile: profile, operation: "collect", ttl: 900, every: 0.01)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        renewal.stop()
+        XCTAssertEqual(SharedWorkspace.readClaim(profile: profile)?.host.id, "PEER-OLD")
     }
 
     /// The real renewal rewrites this Mac's claim, and the release after `stop()` leaves none.

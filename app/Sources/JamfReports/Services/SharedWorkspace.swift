@@ -329,16 +329,14 @@ enum SharedWorkspace {
         private let stopped = Stopped()
         private let task: Task<Void, Never>
 
-        init(every interval: TimeInterval, renew: @escaping @Sendable () -> Void) {
+        /// `renew` returns false to end the renewals.
+        init(every interval: TimeInterval, renew: @escaping @Sendable () -> Bool) {
             let stopped = self.stopped
             task = Task.detached {
                 while (try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000)))
                     != nil {
-                    let done = stopped.value.withLock { stopped in
-                        if !stopped { renew() }
-                        return stopped
-                    }
-                    if done { return }
+                    let goOn = stopped.value.withLock { stopped in !stopped && renew() }
+                    if !goOn { return }
                 }
             }
         }
@@ -348,7 +346,15 @@ enum SharedWorkspace {
             every interval: TimeInterval = claimRenewal
         ) -> ClaimRenewal {
             ClaimRenewal(every: min(interval, max(60, ttl) / 2)) {
+                // Only this Mac's own claim: another Mac's, even an expired one, is not taken
+                // over mid-run, and a claim that is gone is not recreated.
+                guard readClaim(profile: profile)?.host.id == currentHost.id else {
+                    AppLogger.collect.warning(
+                        "workspace claim is no longer this Mac's; renewal stopped")
+                    return false
+                }
                 acquire(profile: profile, operation: operation, ttl: ttl)
+                return true
             }
         }
 
