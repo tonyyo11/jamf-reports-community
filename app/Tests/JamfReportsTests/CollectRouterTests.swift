@@ -445,6 +445,107 @@ final class CollectRouterTests: XCTestCase {
         XCTAssertEqual(capturedSkip.value, true, "skipExpensive must be passed through unchanged")
     }
 
+    // MARK: - The trailing workspace pass (W9 R8, R9)
+
+    private static let dirtyBackup =
+        "notify:\n  url: \"https://hooks.slack.com/services/T0/B0/abcdef\"\n"
+    private static let backupName = "config.yaml.bak-20250101-120000"
+
+    private func plantBackup(_ workspace: URL) throws {
+        try Self.dirtyBackup.write(
+            to: workspace.appendingPathComponent(Self.backupName),
+            atomically: true, encoding: .utf8)
+    }
+
+    /// The workspace the helper made, read back after the run.
+    private func workspaceAfterRun() throws -> URL {
+        let root = try XCTUnwrap(ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"])
+        let name = try XCTUnwrap(try FileManager.default.contentsOfDirectory(atPath: root)
+            .first { !$0.hasPrefix(".") })
+        return URL(fileURLWithPath: root).appendingPathComponent(name, isDirectory: true)
+    }
+
+    private func backupWasScrubbed() throws -> Bool {
+        try String(contentsOf: workspaceAfterRun().appendingPathComponent(Self.backupName),
+                   encoding: .utf8) != Self.dirtyBackup
+    }
+
+    private func scrubLines(_ lines: [String]) -> [String] {
+        lines.filter { $0.contains("credential scrub") }
+    }
+
+    func test_router_trailingPass_runsOnceForAProRun() async throws {
+        let (_, lines, thrown) = try await runProtectEnabledProfile(
+            holdsLock: true, prepare: plantBackup)
+        XCTAssertNil(thrown)
+        XCTAssertTrue(try backupWasScrubbed())
+        XCTAssertEqual(scrubLines(lines).count, 1, "\(lines)")
+    }
+
+    /// Jamf School: the pass runs before the device scan step.
+    func test_router_trailingPass_runsBeforeTheSchoolScan() async throws {
+        let (spy, lines, thrown) = try await runProtectEnabledProfile(
+            school: true, holdsLock: true, prepare: plantBackup)
+        XCTAssertNil(thrown)
+        XCTAssertEqual(spy.schoolCallCount, 1)
+        XCTAssertTrue(try backupWasScrubbed())
+        let scrub = try XCTUnwrap(lines.firstIndex { $0.contains("credential scrub") })
+        let scan = try XCTUnwrap(lines.firstIndex {
+            $0.contains(ReportEngine.schoolDeviceDetailKind) }, "\(lines)")
+        XCTAssertLessThan(scrub, scan)
+        XCTAssertEqual(scrubLines(lines).count, 1)
+    }
+
+    /// A Protect-only run used to return inside the gate's block; it reaches the pass now.
+    func test_router_trailingPass_runsForAProtectOnlyRun() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CollectRouterTests-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("protectonly", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try plantBackup(workspace)
+        let lines = RouterLineCollector()
+        try await TickLock.$bodyHoldsLock.withValue(true) {
+            try await CollectRouter.run(
+                workspace: WorkspaceID(validating: "protectonly"),
+                config: try ConfigLoader.loadFromString("profiles:\n  protect: protectonly\n"),
+                protectCollect: { _, _, _, _ in ["protect-alerts"] },
+                resolved: { _ in nil },
+                gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+                onLine: { lines.append($0.text) })
+        }
+        XCTAssertTrue(try backupWasScrubbed())
+        XCTAssertEqual(scrubLines(lines.texts).count, 1, "\(lines.texts)")
+    }
+
+    func test_router_trailingPass_notAfterAGateStop() async throws {
+        _ = try await runProtectEnabledProfile(
+            holdsLock: true, prepare: plantBackup,
+            gate: { _, _, _, _, _, _ in .stop(.stoodDown) })
+        XCTAssertFalse(try backupWasScrubbed())
+    }
+
+    func test_router_trailingPass_notAfterAThrownBlock() async throws {
+        for error: Error in [ReportEngineError.jamfCLINotFound,
+                             ReportEngineError.collectDead(profile: "x", failedCount: 1)] {
+            let (_, _, thrown) = try await runProtectEnabledProfile(
+                proThrowing: error, holdsLock: true, prepare: plantBackup)
+            XCTAssertNotNil(thrown)
+            XCTAssertFalse(try backupWasScrubbed(), "\(error)")
+        }
+    }
+
+    /// `.writeFailed`: the body ran without the tick lock, so nothing is rewritten.
+    func test_router_trailingPass_notWithoutTheTickLock() async throws {
+        let (_, _, thrown) = try await runProtectEnabledProfile(prepare: plantBackup)
+        XCTAssertNil(thrown)
+        XCTAssertFalse(try backupWasScrubbed())
+    }
+
     // MARK: - Protect follows only a Pro collect that ran
 
     /// A Pro collect that stood down for a peer fetched nothing, and the peer holds
@@ -694,6 +795,8 @@ final class CollectRouterTests: XCTestCase {
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved? = { _ in nil },
         school: Bool = false,
         force: Bool = false,
+        holdsLock: Bool = false,
+        prepare: (URL) throws -> Void = { _ in },
         gate: @escaping CollectRouter.Gate = { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) }
     ) async throws -> (spy: RouterSpy, lines: [String], thrown: Error?) {
         let root = FileManager.default.temporaryDirectory
@@ -709,6 +812,7 @@ final class CollectRouterTests: XCTestCase {
             at: root.appendingPathComponent(profile, isDirectory: true),
             withIntermediateDirectories: true
         )
+        try prepare(root.appendingPathComponent(profile, isDirectory: true))
 
         let schoolBlock = school ? "school_cli:\n  enabled: true\n" : ""
         let config = try ConfigLoader.loadFromString(schoolBlock + """
@@ -724,6 +828,7 @@ final class CollectRouterTests: XCTestCase {
 
         var thrown: Error?
         do {
+            try await TickLock.$bodyHoldsLock.withValue(holdsLock) {
             try await CollectRouter.run(
                 workspace: WorkspaceID(validating: profile),
                 force: force,
@@ -736,6 +841,7 @@ final class CollectRouterTests: XCTestCase {
                 gate: gate,
                 onLine: { line in lines.append(line.text) }
             )
+            }
         } catch {
             thrown = error
         }

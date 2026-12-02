@@ -1,0 +1,371 @@
+import XCTest
+@testable import JamfReports
+
+/// R8 and R9: old `config.yaml.bak-*` copies and run logs lose their credentials in place, once
+/// a local day, keeping each file's mode and date (case matrix rows C1-C7, C9).
+final class CredentialScrubTests: XCTestCase {
+
+    private var workspace: URL!
+    private var agents: URL!
+    private var outside: URL!
+    private var dataDir: URL { workspace.appendingPathComponent("jamf-cli-data") }
+    private var logs: URL { workspace.appendingPathComponent("automation/logs") }
+    private var marker: URL {
+        dataDir.appendingPathComponent("state/\(ReportEngine.credentialScrubMarker)")
+    }
+
+    private static let webhook = "https://hooks.slack.com/services/T0000/B0000/abcdefABCDEF1234"
+    private static let configText = "jamf_cli:\n  profile: ws\nnotify:\n  enabled: true\n"
+        + "  url: \"\(webhook)\"\n"
+    /// One line per `LogRedactor` pattern, plus a line ending in a separator before a marker.
+    private static let dirtyLog = [
+        "[info] Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123",
+        "client_secret: \"abcdefgh12345678\"",
+        "client_id=0123456789abcdef0123456789abcdef",
+        "token eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4",
+        "{\"access_token\": \"tok123\", \"refresh_token\": \"ref456\"}",
+        "Authorization: Basic dXNlcjpwYXNzd29yZDEy",
+        "webhook_url=https://example.invalid/hook",
+        "posting to \(webhook)",
+        "https://x.logic.azure.com/workflows/1?sig=abcdef123456",
+        "password=hunter22",
+        "api_key: abcdefgh12345",
+        "password:",
+        "[partial] summary not written: test",
+    ].joined(separator: "\n") + "\n"
+
+    override func setUpWithError() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CredentialScrub-\(UUID().uuidString)", isDirectory: true)
+        workspace = root.appendingPathComponent("ws", isDirectory: true)
+        agents = root.appendingPathComponent("LaunchAgents", isDirectory: true)
+        outside = root.appendingPathComponent("outside", isDirectory: true)
+        for dir in [logs, dataDir, agents!, outside!] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+    }
+
+    // MARK: - Helpers
+
+    private static let day1 = Date(timeIntervalSince1970: 1_780_000_000)
+    private static let day2 = day1.addingTimeInterval(86_400)
+    private static let old = timespec(tv_sec: 1_700_000_000, tv_nsec: 123_456_789)
+
+    @discardableResult
+    private func write(_ text: String, _ url: URL, mode: mode_t = 0o644,
+                       modified: timespec = old) throws -> URL {
+        try Data(text.utf8).write(to: url)
+        chmod(url.path, mode)
+        var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), modified]
+        XCTAssertEqual(utimensat(AT_FDCWD, url.path, &times, AT_SYMLINK_NOFOLLOW), 0)
+        return url
+    }
+
+    private func stat(_ url: URL) -> Darwin.stat {
+        var info = Darwin.stat()
+        XCTAssertEqual(lstat(url.path, &info), 0, url.lastPathComponent)
+        return info
+    }
+
+    private func text(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [String] = []
+        func add(_ line: CLIBridge.LogLine) { lock.withLock { items.append(line.text) } }
+        var all: [String] { lock.withLock { items } }
+    }
+
+    @discardableResult
+    private func scrub(_ now: Date = day1) -> [String] {
+        let lines = Lines()
+        ReportEngine.scrubCredentials(
+            workspace: workspace, dataDir: dataDir, now: now, agentsDir: agents,
+            onLine: lines.add)
+        return lines.all
+    }
+
+    private func backup(_ stamp: String = "20250101-120000") -> URL {
+        workspace.appendingPathComponent("config.yaml.bak-\(stamp)")
+    }
+
+    private func day(_ date: Date) -> String { SummaryJSONParser.dateFormatter.string(from: date) }
+
+    // MARK: - C1 and R9
+
+    func testC1EveryFileIsCheckedAndTheMarkerWritten() throws {
+        let bak = try write(Self.configText, backup(), mode: 0o640)
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        let config = try write(Self.configText, workspace.appendingPathComponent("config.yaml"))
+        let configInode = stat(config).st_ino
+
+        let lines = scrub()
+
+        XCTAssertFalse(try text(bak).contains("hooks.slack.com/services/T0000"))
+        XCTAssertTrue(try text(bak).contains("url: \"\""))
+        XCTAssertFalse(try text(log).contains("hunter22"))
+        XCTAssertEqual(try text(config), Self.configText, "config.yaml is never touched")
+        XCTAssertEqual(stat(config).st_ino, configInode)
+        XCTAssertEqual(stat(bak).st_mode & 0o777, 0o640, "the backup keeps its mode")
+        XCTAssertEqual(stat(log).st_mode & 0o777, 0o644, "the log keeps its mode")
+        XCTAssertEqual(try text(marker), day(Self.day1))
+        XCTAssertEqual(lines, ["[info] credential scrub: removed credentials from 1 config.yaml "
+            + "backup copies and 1 run logs"])
+    }
+
+    func testOnlyTheBackUpNamesAreScrubbed() throws {
+        let lookalikes = ["config.yaml.bak-2025010-120000", "config.yaml.bak-20250101-12000x",
+                          "other.yaml.bak-20250101-120000", "config.yaml.bak-20250101-120000.txt"]
+        for name in lookalikes {
+            try write(Self.configText, workspace.appendingPathComponent(name))
+        }
+        scrub()
+        for name in lookalikes {
+            XCTAssertEqual(try text(workspace.appendingPathComponent(name)), Self.configText, name)
+        }
+    }
+
+    // MARK: - Lines
+
+    func testALogIsRedactedLineByLine() throws {
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        scrub()
+        let lines = try text(log).components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, 14)
+        XCTAssertEqual(lines[11], "password:")
+        XCTAssertEqual(lines[12], "[partial] summary not written: test",
+                       "a pattern must not reach across a line break")
+        XCTAssertEqual(try text(log), Self.dirtyLog.components(separatedBy: "\n")
+            .map(LogRedactor.redact).joined(separator: "\n"))
+    }
+
+    func testBytesThatAreNotUTF8AreLeftAlone() throws {
+        let log = logs.appendingPathComponent("a.20250101-120000.log")
+        try Data([0x70, 0x61, 0x73, 0x73, 0x77, 0x6f, 0x72, 0x64, 0x3d, 0x78, 0xff]).write(to: log)
+        let inode = stat(log).st_ino
+        scrub()
+        XCTAssertEqual(stat(log).st_ino, inode)
+    }
+
+    // MARK: - C2, C3
+
+    func testC2AHeldLogIsSkippedAndTheMarkerAdvances() throws {
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        let fd = open(log.path, O_RDONLY)
+        defer { close(fd) }
+        XCTAssertEqual(flock(fd, LOCK_EX), 0)
+
+        scrub()
+
+        XCTAssertEqual(try text(log), Self.dirtyLog)
+        XCTAssertEqual(try text(marker), day(Self.day1))
+    }
+
+    func testC3ALogARemainingPlistNamesIsSkippedAndTheMarkerAdvances() throws {
+        let named = try write(Self.dirtyLog, logs.appendingPathComponent("label.out.log"))
+        let other = try write(Self.dirtyLog, logs.appendingPathComponent("label.err.log"))
+        let plist: [String: Any] = ["Label": "label", "StandardOutPath": named.path]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: agents.appendingPathComponent("label.plist"))
+
+        scrub()
+
+        XCTAssertEqual(try text(named), Self.dirtyLog)
+        XCTAssertNotEqual(try text(other), Self.dirtyLog)
+        XCTAssertEqual(try text(marker), day(Self.day1))
+    }
+
+    func testAPlistThatCannotBeReadLeavesEveryLogAndHoldsTheMarker() throws {
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        let bak = try write(Self.configText, backup())
+        let target = try write("<plist/>", outside.appendingPathComponent("x.plist"))
+        try FileManager.default.createSymbolicLink(
+            at: agents.appendingPathComponent("label.plist"), withDestinationURL: target)
+
+        let lines = scrub()
+
+        XCTAssertEqual(try text(log), Self.dirtyLog)
+        XCTAssertNotEqual(try text(bak), Self.configText, "backups are still scrubbed")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        XCTAssertTrue(lines.last?.hasPrefix("[warn] credential scrub:") == true, "\(lines)")
+    }
+
+    // MARK: - C4, C5
+
+    func testC4OnlyAMarkerNamingTodaySkipsThePass() throws {
+        try FileManager.default.createDirectory(
+            at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bak = try write(Self.configText, backup())
+
+        try write(day(Self.day1), marker)
+        scrub()
+        XCTAssertEqual(try text(bak), Self.configText, "today's marker skips the pass")
+
+        try write(day(Self.day2), marker)
+        scrub()
+        XCTAssertNotEqual(try text(bak), Self.configText, "a future marker skips nothing")
+    }
+
+    func testC5ALateCopyIsScrubbedTheNextDay() throws {
+        scrub(Self.day1)
+        let late = try write(Self.configText, backup("20240101-000000"))
+        scrub(Self.day1)
+        XCTAssertEqual(try text(late), Self.configText, "the marker gates the rest of the day")
+        scrub(Self.day2)
+        XCTAssertNotEqual(try text(late), Self.configText)
+        XCTAssertEqual(try text(marker), day(Self.day2))
+    }
+
+    // MARK: - C6, C7
+
+    func testC6AnOldLogKeepsItsDateAndIsPrunedBeforeANewerOne() throws {
+        let oldLog = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        let newer = try write(
+            "clean\n", logs.appendingPathComponent("a.20250102-120000.log"),
+            modified: timespec(tv_sec: Self.old.tv_sec + 60, tv_nsec: 0))
+
+        scrub()
+
+        XCTAssertNotEqual(try text(oldLog), Self.dirtyLog)
+        let kept = stat(oldLog).st_mtimespec
+        XCTAssertEqual(kept.tv_sec, Self.old.tv_sec)
+        XCTAssertEqual(kept.tv_nsec, Self.old.tv_nsec)
+        ScheduledRunRecorder.pruneRunLogs(in: logs, keep: 1, label: "a")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldLog.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: newer.path))
+    }
+
+    func testC7ARerunChangesNoByte() throws {
+        let bak = try write(Self.configText, backup())
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        scrub(Self.day1)
+        let (bakInode, logInode) = (stat(bak).st_ino, stat(log).st_ino)
+        let (bakText, logText) = (try text(bak), try text(log))
+
+        let lines = scrub(Self.day2)
+
+        XCTAssertEqual(stat(bak).st_ino, bakInode)
+        XCTAssertEqual(stat(log).st_ino, logInode)
+        XCTAssertEqual(try text(bak), bakText)
+        XCTAssertEqual(try text(log), logText)
+        XCTAssertEqual(lines, [], "nothing changed, nothing said")
+    }
+
+    // MARK: - C9 and links
+
+    func testC9ALogOverTheLimitIsSkippedAndCounted() throws {
+        let big = Self.dirtyLog + String(repeating: "x", count: BoundedFile.documentLimit)
+        let log = try write(big, logs.appendingPathComponent("a.20250101-120000.log"))
+
+        let lines = scrub()
+
+        XCTAssertEqual(try text(log), big)
+        XCTAssertEqual(lines, ["[warn] credential scrub: 1 files not checked (over 1 MB, a link, "
+            + "not a regular file or not downloaded); checked again tomorrow"])
+        XCTAssertEqual(try text(marker), day(Self.day1))
+    }
+
+    func testALinkIsNeverFollowed() throws {
+        let target = try write(Self.dirtyLog, outside.appendingPathComponent("target.log"))
+        let link = logs.appendingPathComponent("a.20250101-120000.log")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let bakTarget = try write(Self.configText, outside.appendingPathComponent("bak"))
+        try FileManager.default.createSymbolicLink(at: backup(), withDestinationURL: bakTarget)
+
+        scrub()
+
+        XCTAssertEqual(try text(target), Self.dirtyLog)
+        XCTAssertEqual(try text(bakTarget), Self.configText)
+        XCTAssertEqual(stat(link).st_mode & S_IFMT, S_IFLNK)
+        XCTAssertEqual(stat(backup()).st_mode & S_IFMT, S_IFLNK)
+    }
+
+    func testALinkedLogsFolderIsNotUsed() throws {
+        try FileManager.default.removeItem(at: logs)
+        let target = try write(Self.dirtyLog, outside.appendingPathComponent("a.log"))
+        try FileManager.default.createSymbolicLink(at: logs, withDestinationURL: outside)
+        scrub()
+        XCTAssertEqual(try text(target), Self.dirtyLog)
+    }
+
+    func testALinkedAutomationFolderIsRefusedAndSaidSo() throws {
+        let automation = workspace.appendingPathComponent("automation")
+        try FileManager.default.removeItem(at: automation)
+        try FileManager.default.createDirectory(
+            at: outside.appendingPathComponent("logs"), withIntermediateDirectories: true)
+        let target = try write(Self.dirtyLog, outside.appendingPathComponent("logs/a.log"))
+        try FileManager.default.createSymbolicLink(at: automation, withDestinationURL: outside)
+
+        let lines = scrub()
+
+        XCTAssertEqual(try text(target), Self.dirtyLog)
+        XCTAssertTrue(lines.contains { $0.hasPrefix("[warn] automation/logs is not used") },
+                      "\(lines)")
+    }
+
+    func testALinkedStateFolderGetsNoMarker() throws {
+        let state = dataDir.appendingPathComponent("state")
+        try FileManager.default.createSymbolicLink(at: state, withDestinationURL: outside)
+        let bak = try write(Self.configText, backup())
+        scrub()
+        XCTAssertEqual(try text(bak), Self.configText, "no pass without its own state folder")
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: outside.appendingPathComponent(ReportEngine.credentialScrubMarker).path))
+    }
+
+    func testOnlyLogFilesInTheLogsFolderAreRewritten() throws {
+        let other = try write(Self.dirtyLog, logs.appendingPathComponent("notes.txt"))
+        scrub()
+        XCTAssertEqual(try text(other), Self.dirtyLog)
+    }
+
+    /// A folder over the listing cap is not walked, and the next collect tries again.
+    func testAnOverfullLogsFolderHoldsTheMarker() throws {
+        for index in 0...LegacyResidueCleanup.maxEntries {
+            FileManager.default.createFile(
+                atPath: logs.appendingPathComponent("x.\(index).log").path, contents: nil)
+        }
+        let lines = scrub()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        XCTAssertEqual(lines, ["[warn] credential scrub: 1 files or folders could not be "
+            + "checked; tried again on the next collect"])
+    }
+}
+
+/// The workspace passes run only while this process holds the tick lock: each place that
+/// claims it binds `TickLock.bodyHoldsLock` true, and false when the claim was `.writeFailed`.
+@MainActor
+final class BodyHoldsLockTests: XCTestCase {
+
+    private func lock(writable: Bool) -> TickLock {
+        let dir = FileManager.default.temporaryDirectory
+        let lock = TickLock(url: writable
+            ? dir.appendingPathComponent("tick-\(UUID().uuidString).lock")
+            : dir.appendingPathComponent("missing-\(UUID().uuidString)/tick.lock"))
+        addTeardownBlock { try? FileManager.default.removeItem(at: lock.url) }
+        return lock
+    }
+
+    func testHoldingForRunBindsItOnlyWithTheLock() async throws {
+        XCTAssertFalse(TickLock.bodyHoldsLock)
+        let held = await lock(writable: true).holdingForRun { TickLock.bodyHoldsLock }
+        XCTAssertEqual(held, true)
+        let unheld = await lock(writable: false).holdingForRun { TickLock.bodyHoldsLock }
+        XCTAssertEqual(unheld, false)
+    }
+
+    func testTheBridgeHoldsBindItOnlyWithTheLock() async throws {
+        _ = useTemporaryTickLock()
+        let collect = try await CLIBridge.holdingTickLock { TickLock.bodyHoldsLock }
+        let generate = try await CLIBridge.holdingGenerate {
+            try await CLIBridge.holdingTickLock { TickLock.bodyHoldsLock }
+        }
+        let unwritable = lock(writable: false)
+        CLIBridge.tickLock = { unwritable }
+        let unlockedCollect = try await CLIBridge.holdingTickLock { TickLock.bodyHoldsLock }
+        let unlockedGenerate = try await CLIBridge.holdingGenerate { TickLock.bodyHoldsLock }
+        XCTAssertEqual([collect, generate, unlockedCollect, unlockedGenerate],
+                       [true, true, false, false])
+    }
+}

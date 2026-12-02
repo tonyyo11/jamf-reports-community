@@ -1,0 +1,153 @@
+import Foundation
+
+extension ReportEngine {
+
+    /// In the `state` folder: the local day (`yyyy-MM-dd`) of the last pass that checked every
+    /// file it could. Only a gate: the pass has no date cutoff.
+    static let credentialScrubMarker = "credential-scrub.done"
+
+    private struct ScrubTally {
+        var backups = 0
+        var logs = 0
+        /// Over `BoundedFile.documentLimit`, a link, a hard link, not a regular file, or an
+        /// evicted cloud placeholder: checked again the next day.
+        var skipped = 0
+        /// Unreadable, a write that failed, a folder swapped mid-pass, or remaining plists that
+        /// could not be read: these hold the marker back, so the next collect tries again.
+        var retry = 0
+
+        mutating func count(_ outcome: SnapshotRewriteWalk.Outcome, log: Bool) {
+            switch outcome {
+            case .unchanged: break
+            case .rewritten: if log { logs += 1 } else { backups += 1 }
+            case .skippedPermanent, .placeholder: skipped += 1
+            case .unreadable, .writeFailed, .folderFailed: retry += 1
+            }
+        }
+    }
+
+    /// R8 and R9 (2.13, W9): old `config.yaml.bak-*` copies (before 2.10 they kept the webhook
+    /// URL) go through `ConfigService.scrubbedForBackup`, and run logs in `automation/logs`
+    /// (before 2.10 nothing redacted them) through `LogRedactor.redact`, line by line as the
+    /// recorder writes. A file is rewritten only when that changes its bytes, keeping its mode
+    /// and modification date (`pruneRunLogs` keeps logs by that date). `config.yaml` is never
+    /// touched, no link is followed, and a log a recorder holds open or a remaining plist in
+    /// `agentsDir` names as its output is left alone. Once a local day: the marker gates the
+    /// pass, which then checks every file, so a copy a peer's sync delivers late is still
+    /// scrubbed. Not a source: no failure record, no `[partial]`; one line with the counts.
+    static func scrubCredentials(
+        workspace: URL, dataDir: URL, now: Date = Date(),
+        agentsDir: URL = LaunchAgentService.agentsDir,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        guard let stateDir = WorkspacePaths.confinedFolderOrWarn(
+            ["state"], under: dataDir, onLine: onLine) else { return }
+        let marker = stateDir.appendingPathComponent(credentialScrubMarker)
+        let today = SummaryJSONParser.dateFormatter.string(from: now)
+        // Only an exact match skips: a future or peer-written day costs at most that one day.
+        if BoundedFile.stateText(marker)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            == today { return }
+
+        var tally = ScrubTally()
+        scrub(in: workspace, root: workspace, log: false, tally: &tally,
+              including: { isConfigBackupName($0.lastPathComponent) },
+              transform: ConfigService.scrubbedForBackup)
+        if let logs = WorkspacePaths.confinedFolderOrWarn(
+            ["automation", "logs"], under: workspace, onLine: onLine) {
+            if let named = LegacyResidueCleanup.remainingOutputPaths(in: agentsDir) {
+                let namedForms = Set(named.joined())
+                scrub(in: logs, root: workspace, log: true, tally: &tally,
+                      including: { url in
+                          url.pathExtension.lowercased() == "log"
+                              && !ScheduledRunRecorder.isRunInProgress(logURL: url)
+                              && namedForms.isDisjoint(with: LegacyResidueCleanup.forms(of: url))
+                      },
+                      transform: redactedLog)
+            } else {
+                // A plist we cannot read may still send launchd's output to one of these logs,
+                // and replacing that file would orphan the one launchd appends to.
+                tally.retry += 1
+            }
+        }
+        report(tally, onLine)
+        guard tally.retry == 0 else { return }
+        do {
+            try FileManager.default.createDirectory(
+                at: stateDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            try AtomicInstall.write(Data(today.utf8), to: marker, mode: 0o600)
+        } catch {
+            onLine(.init(timestamp: Date(), level: .warn,
+                text: "[warn] credential scrub marker not written: \(error.englishDescription)"))
+        }
+    }
+
+    /// `<config.yaml>.bak-<yyyyMMdd-HHmmss>` exactly, as `ConfigService.backUp` names them.
+    static func isConfigBackupName(_ name: String) -> Bool {
+        let prefix = "config.yaml.bak-"
+        guard name.hasPrefix(prefix) else { return false }
+        let stamp = Array(name.dropFirst(prefix.count))
+        return stamp.count == 15 && stamp.enumerated().allSatisfy {
+            $0.offset == 8 ? $0.element == "-" : $0.element.isASCII && $0.element.isNumber
+        }
+    }
+
+    /// Each line through `LogRedactor.redact`, as the recorder writes it, so a pattern never
+    /// reaches across a line break. Bytes that are not UTF-8 come back unchanged.
+    static func redactedLog(_ data: Data) -> Data {
+        guard let text = String(data: data, encoding: .utf8) else { return data }
+        return Data(text.components(separatedBy: "\n").map(LogRedactor.redact)
+            .joined(separator: "\n").utf8)
+    }
+
+    /// Mode kept (nil keeps the replaced file's bits) and no manifest: these are not snapshots.
+    private static let scrubDependencies: SnapshotRewriteWalk.Dependencies = {
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.stamp = { _, _ in }
+        deps.write = { try AtomicInstall.write($0, to: $1, modificationTime: $2) }
+        return deps
+    }()
+
+    private static func scrub(
+        in dir: URL, root: URL, log: Bool, tally: inout ScrubTally,
+        including: (URL) -> Bool, transform: (Data) -> Data
+    ) {
+        switch SnapshotRewriteWalk.list(
+            dir: dir, limit: LegacyResidueCleanup.maxEntries, including: including) {
+        case .missing:
+            return
+        case .tooManyEntries, .folderFailed:
+            tally.retry += 1
+        case .files(let folder):
+            for file in folder.files {
+                tally.count(SnapshotRewriteWalk.rewrite(
+                    file: file, in: folder, root: root, limit: BoundedFile.documentLimit,
+                    prefilter: { _ in true }, reduce: transform,
+                    keepModificationDate: true, dependencies: scrubDependencies), log: log)
+            }
+        }
+    }
+
+    private static func report(
+        _ tally: ScrubTally, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        var parts: [String] = []
+        if tally.backups + tally.logs > 0 {
+            parts.append("removed credentials from \(tally.backups) config.yaml backup "
+                + "copies and \(tally.logs) run logs")
+        }
+        if tally.skipped > 0 {
+            parts.append("\(tally.skipped) files not checked (over 1 MB, a link, not a regular "
+                + "file or not downloaded); checked again tomorrow")
+        }
+        if tally.retry > 0 {
+            parts.append("\(tally.retry) files or folders could not be checked; tried again "
+                + "on the next collect")
+        }
+        guard !parts.isEmpty else { return }
+        let problem = tally.skipped + tally.retry > 0
+        onLine(.init(timestamp: Date(), level: problem ? .warn : .info,
+            text: "[\(problem ? "warn" : "info")] credential scrub: "
+                + parts.joined(separator: "; ")))
+    }
+}

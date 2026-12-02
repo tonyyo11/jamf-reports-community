@@ -149,17 +149,20 @@ func runTick(
         clearRunNowMarker: { TickRunner.clearRunNowMarker(label: $0, dir: environment.markerDir) },
         perform: { run in
             hold.touch()
-            return await hold.keepingAlive(
-                every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
-                onGiveUp: {
-                    // The stalled run is this schedule's, so its record goes to the workspaces
-                    // the schedule is for.
-                    exitAfterLockGiveUp(
-                        workspaces: { workspaces(of: run.schedule, among: { profiles }) },
-                        exit: environment.exit)
+            // A due run holds this lock, so a workspace pass inside it may rewrite files.
+            return await TickLock.$bodyHoldsLock.withValue(true) {
+                await hold.keepingAlive(
+                    every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
+                    onGiveUp: {
+                        // The stalled run is this schedule's, so its record goes to the workspaces
+                        // the schedule is for.
+                        exitAfterLockGiveUp(
+                            workspaces: { workspaces(of: run.schedule, among: { profiles }) },
+                            exit: environment.exit)
+                    }
+                ) {
+                    await environment.perform(run)
                 }
-            ) {
-                await environment.perform(run)
             }
         },
         recordFailure: failures.record,

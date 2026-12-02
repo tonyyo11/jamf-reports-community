@@ -75,6 +75,17 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(state.lastTick, now)
     }
 
+    /// A due run holds the tick's lock, so the workspace passes inside it may rewrite files.
+    func testADueRunSeesTheLockHeld() async throws {
+        let seen = Counter()
+        let env = try environment(perform: { _ in
+            seen.add("\(TickLock.bodyHoldsLock)")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(seen.values, ["true"])
+    }
+
     /// The per-Mac cleanup runs once, after the due runs, with the wake's time.
     func testThePerMacCleanupRunsAfterTheRuns() async throws {
         let order = Counter()

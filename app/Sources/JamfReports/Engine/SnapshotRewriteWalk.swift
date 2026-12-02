@@ -54,14 +54,22 @@ enum SnapshotRewriteWalk {
             write: { try AtomicInstall.write($0, to: $1, mode: 0o600, modificationTime: $2) })
     }
 
+    static func isSnapshotFile(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "json"
+            && url.lastPathComponent != SnapshotManifest.fileName
+    }
+
     /// `st_flags` of an evicted cloud placeholder: its bytes are not on this Mac.
     static func isDataless(flags: UInt32) -> Bool { flags & UInt32(SF_DATALESS) != 0 }
 
     /// The `.json` entries of `dir` other than `manifest.json` (sync-conflict copies included,
-    /// hidden staging files not), unsorted. Links and other non-regular entries are listed so
-    /// `rewrite` can count them. A missing folder is `missing`; a link, a non-folder or one that
-    /// cannot be listed is `folderFailed`; more than `limit` such entries is `tooManyEntries`.
-    static func list(dir: URL, limit: Int) -> Listing {
+    /// hidden staging files not), or those `including` names, unsorted. Links and other
+    /// non-regular entries are listed so `rewrite` can count them. A missing folder is `missing`;
+    /// a link, a non-folder or one that cannot be listed is `folderFailed`; more than `limit`
+    /// such entries is `tooManyEntries`.
+    static func list(
+        dir: URL, limit: Int, including: (URL) -> Bool = isSnapshotFile
+    ) -> Listing {
         var info = stat()
         guard lstat(dir.path, &info) == 0 else {
             return errno == ENOENT ? .missing : .folderFailed(String(cString: strerror(errno)))
@@ -71,10 +79,7 @@ enum SnapshotRewriteWalk {
             in: dir, includingPropertiesForKeys: nil) else {
             return .folderFailed("could not be listed")
         }
-        let files = listed.filter {
-            $0.pathExtension.lowercased() == "json"
-                && $0.lastPathComponent != SnapshotManifest.fileName
-        }
+        let files = listed.filter(including)
         guard files.count <= limit else { return .tooManyEntries(limit) }
         return .files(Folder(url: dir, files: files, device: info.st_dev, inode: info.st_ino))
     }
