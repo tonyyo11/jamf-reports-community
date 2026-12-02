@@ -786,9 +786,10 @@ a continuation is never turned into a retry. A continuation stamps `lastStarted`
 profiles; a profile the run no longer answers for (`considered`) leaves the split day, and a
 continuation whose profiles are all gone runs nothing (never `profilesToRun`'s run-everything
 fallback). `failed` is the label's verdict over every stored outcome. One run's phases (Jamf Pro,
-Protect, Security Cloud, the scan) add their leftovers to `left`. A continuation that stops again
-skips the report and success card (`continuesLater`); the day's first run and the run that
-finishes the day send them. A fire or catch-up clears the label's split day; nothing continues
+Protect, Security Cloud, the scan) add their leftovers to `left`. A run that stops at its budget
+(`stoppedAtBudget`) posts no success card and no metric alerts, so a split day posts one, at the run
+that finishes it; a continuation that stops again also skips its report (`continuesLater`), while the
+day's first part keeps its own. A fire or catch-up clears the label's split day; nothing continues
 past midnight. A run with the scan tier collects `school-devices` regardless of its cadence while the School
 scan is due (`planSchoolCollect`), so a continuation hands the scan its input.
 `ManualRefreshRequest` names its workspace and `full`; an older one-line file reads as a full

@@ -574,11 +574,12 @@ private func scheduledRunSingleBody(
             // leaves collected files at 0600. Mirrors the GUI's tightenOnSuccess.
             await WorkspacePermissionHardener.tightenOffMain(profile: profile)
         }
-        // A continuation that stopped at its budget again is not the end of today's collect: its
-        // report and success card wait for the run that finishes the day (the day's first run
-        // still sends its own, as before the split collect).
-        let continuesLater = continuing != nil && SplitCollect.continuableStop(
+        // A run that stopped at its budget is not the end of today's collect: the success card
+        // and metric alerts wait for the run that finishes the day, so a split day posts one.
+        // A continuation that stops again also skips its report; the day's first part keeps its.
+        let stoppedAtBudget = SplitCollect.continuableStop(
             progress.stop, mode: mode, protectOnly: progress.protectOnly) != nil
+        let continuesLater = continuing != nil && stoppedAtBudget
         // snapshot-only stops after collect; summary.json is already written.
         // Only Jamf Pro collect (via ReportEngine.collect) writes summary.json;
         // School collect does not — avoid a false "Trends updated" claim for School.
@@ -607,7 +608,7 @@ private func scheduledRunSingleBody(
             // standing down is the coordination working, and the `[partial]`
             // line already downgrades the run in Run History. The failure-card
             // path is unchanged: a run that threw never gets here.
-            if honesty.producedFreshSnapshot, !continuesLater {
+            if honesty.producedFreshSnapshot, !stoppedAtBudget {
                 await ScheduledRunSignals.notifyScheduledRun(
                     config: routingConfig, profile: profile, mode: mode,
                     artifact: nil, recorder: recorder, now: runStart
@@ -703,18 +704,20 @@ private func scheduledRunSingleBody(
         recorder?.record(message)
         // Tighten permissions on generated report and any newly written files.
         await WorkspacePermissionHardener.tightenOffMain(profile: profile)
-        await ScheduledRunSignals.notifyScheduledRun(
-            config: config, profile: profile, mode: mode,
-            artifact: outputURL.lastPathComponent,
-            sheetFailures: failures.count,
-            recorder: recorder, now: runStart
-        )
+        if !stoppedAtBudget {
+            await ScheduledRunSignals.notifyScheduledRun(
+                config: config, profile: profile, mode: mode,
+                artifact: outputURL.lastPathComponent,
+                sheetFailures: failures.count,
+                recorder: recorder, now: runStart
+            )
+        }
         // jamf-cli-only generates from cache without a fresh collect, so its
         // summary isn't "just produced" — skip alerting for it. A collect that
         // stood down for a peer is the same situation arrived at differently:
         // the report is real (it rendered from cache), but no summary was
         // written this run, so there is nothing new to alert on.
-        if mode != .jamfCLIOnly, !honesty.stoodDown {
+        if mode != .jamfCLIOnly, !honesty.stoodDown, !stoppedAtBudget {
             await ScheduledRunSignals.notifyMetricAlerts(
                 config: config, profile: profile, workspace: workspace, recorder: recorder,
                 now: runStart
