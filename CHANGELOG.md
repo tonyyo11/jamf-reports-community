@@ -51,6 +51,7 @@ versions in this repository map to git tags.
 - Refresh in the app still stops a scheduled run between sources. A Collect now of the same workspace collects everything, so that run is not continued; a refresh of another workspace, or of only some tiers, leaves the stopped run to be continued.
 - Workbook: the Protect Computers tab gains three columns at the end, Signatures Behind, Agent Behind and Disconnected Over 24 h (Yes, No, or blank when not judged); no existing column moves. The Protect Overview tab gains a Protect agents block below its rows, and is written with that block alone when there is no overview snapshot.
 - Workbook: the Protect Plans tab gains two rows below the plans, after a blank row: Plans with no USB control set and Plans with no prevent list, each as "N of M". No existing column moves.
+- The HTML report's mobile OS version bars are split by platform ("iPadOS 26.5", "tvOS 26.5"), so an Apple TV and an iPhone on the same version no longer share a bar.
 - The workbook's OS Currency tab and the HTML report's OS currency section have visionOS rows. On a fleet with Apple TV or Vision Pro, the daily summary's mobile OS current share counts those devices from the first collect after updating, so its Trends line and a `mobile_os_current_pct` alert can move that day without any device changing.
 
 ### Fixed

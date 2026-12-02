@@ -52,10 +52,9 @@ extension HtmlReport {
             reporting: devices.compactMap(MobileFleetService.jailbreakStatus(of:)).count))
 
         var body = f.renderCardGrid(cards: cards)
-        let versions = mobile.osDistribution.map { (label: $0.osVersion, count: $0.count) }
+        let versions = platformVersions(mobile)
         if !versions.isEmpty {
-            body += "\n<p class=\"block-note\">OS versions of every mobile device type together: "
-                + "an Apple TV and an iPhone on 26.5 share one bar.</p>\n"
+            body += "\n<p class=\"block-note\">OS versions by platform.</p>\n"
                 + f.renderBars(versions, expanded: expandAll, colored: .version)
         }
         if !detailed {
@@ -64,6 +63,30 @@ extension HtmlReport {
                 + "jailbreak status and OS versions are not known.") + "</p>"
         }
         return .shown(f.block(id: "mobile-fleet", title: "Mobile devices (\(total))", body: body))
+    }
+
+    /// Device counts per platform and OS version ("tvOS 26.5"), so an Apple TV and an iPhone on
+    /// the same version are two bars. The platform is the summary's (`SummaryDeviceMaps`); a
+    /// device it cannot place keeps the bare version.
+    private func platformVersions(
+        _ mobile: MobileFleetService.Snapshot
+    ) -> [(label: String, count: Int)] {
+        let listRows = mobile.lightDevicesByID
+        let labels = mobile.richDevices.compactMap { device -> String? in
+            guard let raw = device.general?.osVersion, OSVersionName.isMeasured(raw) else {
+                return nil
+            }
+            let form = MobileFleetService.formFactor(
+                of: device, listRow: device.mobileDeviceId.flatMap { listRows[$0] })
+            let platform = SummaryDeviceMaps.mobilePlatform(
+                deviceType: device.deviceType, form: form)
+            let version = OSVersionName.normalized(raw)
+            return platform.isEmpty ? version : "\(platform) \(version)"
+        }
+        return Dictionary(grouping: labels) { $0 }
+            .map { (osVersion: $0.key, count: $0.value.count) }
+            .sorted(by: MobileFleetService.osDistributionOrder)
+            .map { (label: $0.osVersion, count: $0.count) }
     }
 
     /// A posture count; "Unknown" when no device carries the field, never 0.
