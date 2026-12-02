@@ -267,9 +267,20 @@ extension ServerHealth {
         return now.timeIntervalSince(asOf) > Double(hours) * 3_600 ? asOf : nil
     }
 
-    /// Privilege names come from a cause file another Mac can write: filtered and capped.
+    static let maxStoredPrivileges = 50
+
+    /// Privilege names come from a cause file another Mac can write: filtered, and bounded at
+    /// `maxStoredPrivileges` so a screen can say how many it left out.
     static func privilegeNames(_ names: [String]) -> [String] {
-        names.prefix(Notifications.maxShownTypes).map(ConfigSchema.displayText)
+        names.prefix(maxStoredPrivileges).map(ConfigSchema.displayText)
+    }
+
+    /// The names a line shows (at most `maxShownTypes`) with "N of M shown" when some are left out.
+    static func privilegeText(_ names: [String]) -> String {
+        let all = privilegeNames(names)
+        let shown = all.prefix(Notifications.maxShownTypes)
+        let list = shown.joined(separator: ", ")
+        return all.count > shown.count ? list + " " + L("(\(shown.count) of \(all.count) shown)") : list
     }
 }
 
@@ -282,7 +293,7 @@ extension ServerHealth {
         case .notPermitted(let names):
             return names.isEmpty
                 ? L("Not permitted for this login")
-                : L("Not permitted: ") + privilegeNames(names).joined(separator: ", ")
+                : L("Not permitted: ") + privilegeText(names)
         case .failed(let cause): return L("Could not be collected: ") + cause
         case .unreadable: return L("Could not be read")
         case .value(let fact, let stale):

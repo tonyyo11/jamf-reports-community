@@ -138,9 +138,13 @@ final class ServerHealthTests: XCTestCase {
         let names = (1...8).map { "Read\u{202E} \($0)" }
         fail(.missingPermission, names: names, exit: 5)
         guard case .notPermitted(let shown)? = fact() else { return XCTFail("expected refusal") }
-        XCTAssertEqual(shown.count, ServerHealth.Notifications.maxShownTypes)
+        XCTAssertEqual(shown.count, names.count, "the state keeps them all; the text caps")
         XCTAssertFalse(shown.joined().contains("\u{202E}"))
-        XCTAssertFalse(ServerHealth.text(for: .notPermitted(names)).contains("Read 6"))
+        let text = ServerHealth.text(for: .notPermitted(shown))
+        XCTAssertFalse(text.contains("Read 6"))
+        XCTAssertTrue(text.hasSuffix("(5 of 8 shown)"), text)
+        XCTAssertFalse(ServerHealth.text(for: .notPermitted(Array(shown.prefix(5))))
+            .contains("shown"))
     }
 
     func testATypeNamedLikeTheUnknownLabelIsNotMergedWithAMissingType() {
@@ -216,6 +220,18 @@ final class ServerHealthTests: XCTestCase {
     }
 
     func testAJamfSchoolWorkspaceGetsNoDoctorRowAndNoTab() throws {
+        // State a Jamf Pro workspace turns into a row: only the product guard keeps School clear.
+        let root = dir.appendingPathComponent("root", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("schoolws"), withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let stateStore = StateFileStore(directory: try WorkspacePaths.stateDir(for: "schoolws"))
+        stateStore.record(.failed(exitCode: 5), report: kind, at: now, cause: FailureCause(
+            kind: .missingPermission, names: ["Read X"], hint: nil, exitCode: 5))
+        let proConfig = try ConfigLoader.loadFromString("jamf_cli:\n  profile: schoolws\n")
+        XCTAssertFalse(ConfigDoctorService.serverHealthRows(profile: "schoolws", config: proConfig)
+            .isEmpty, "the seeded refusal makes a Jamf Pro workspace a row")
         let config = try ConfigLoader.loadFromString("school_cli:\n  enabled: true\n")
         XCTAssertEqual(ProfileProductType.detect(from: config, profile: "schoolws").type,
                        .jamfSchool)
