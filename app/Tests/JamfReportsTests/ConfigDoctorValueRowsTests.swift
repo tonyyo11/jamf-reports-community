@@ -218,7 +218,7 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.loadFromString(yaml).jamfCli?.collectSkip, ["update-status"])
         XCTAssertEqual(
             try rows(yaml).first { $0.id == "config.value.jamf_cli.collect_skip" }?.detail,
-            "\"{\"a\": \"b\"}\" is not a source this app collects, so it turns nothing off.")
+            "\"[\"a\": \"b\"]\" is not a source this app collects, so it turns nothing off.")
     }
 
     func testCollectSkipNamesCoreAndUnknownEntries() throws {
