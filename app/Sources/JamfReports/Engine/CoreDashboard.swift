@@ -1381,6 +1381,9 @@ struct CoreDashboard: Sendable {
             ws.write(asInt(item["affected"]) ?? 0, row: row, col: 4, format: fmt)
             row += 1
         }
+        if includesPlatformAudit, platform == nil {
+            ws.write(AuditRows.platformNotReadNote, row: row + 1, col: 0, format: .cell)
+        }
     }
 
     // MARK: - Group Hygiene

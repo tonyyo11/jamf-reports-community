@@ -538,6 +538,20 @@ final class HtmlSectionTests: XCTestCase {
         XCTAssertEqual(block.omission, "no audit findings in the snapshot")
     }
 
+    /// The Platform checks belong in the findings but were not read: the section says so, and
+    /// an empty list is not "no findings" on its own.
+    func testAuditEvidenceNamesPlatformChecksNotRead() {
+        let findings: [[String: Any]] = [["name": "No FileVault", "severity": "WARNING"]]
+        let html = makeReport().buildAuditEvidence(auditFindings: findings, platformNotRead: true).html
+        XCTAssertTrue(html.contains("The Platform API checks are not in these findings"), html)
+        XCTAssertFalse(makeReport().buildAuditEvidence(auditFindings: findings).html
+            .contains("Platform API checks"))
+        let empty = makeReport().buildAuditEvidence(auditFindings: [], platformNotRead: true)
+        XCTAssertEqual(
+            empty.omission,
+            "no audit findings in the snapshot; the Platform API checks were not read")
+    }
+
     func testAuditEvidenceXSS() {
         let report = makeReport()
         let findings: [[String: Any]] = [

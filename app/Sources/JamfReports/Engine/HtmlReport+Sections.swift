@@ -398,9 +398,15 @@ extension HtmlReport {
     /// Audit findings grouped by severity. A finding is `{name, category, severity, affected,
     /// recommendation}` from `pro audit`; the older `check`, `policy` and `detail` spellings
     /// still read.
-    func buildAuditEvidence(auditFindings: [[String: Any]]) -> HtmlBlock {
+    func buildAuditEvidence(
+        auditFindings: [[String: Any]], platformNotRead: Bool = false
+    ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
-        guard !auditFindings.isEmpty else { return .omitted("no audit findings in the snapshot") }
+        guard !auditFindings.isEmpty else {
+            return .omitted(platformNotRead
+                ? "no audit findings in the snapshot; the Platform API checks were not read"
+                : "no audit findings in the snapshot")
+        }
 
         // Group by severity, preserving severity display order
         let severityOrder = ["critical", "high", "error", "medium", "moderate",
@@ -455,6 +461,9 @@ extension HtmlReport {
             """)
         }
 
+        if platformNotRead {
+            parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.platformNotReadNote))</p>", at: 0)
+        }
         return .shown(f.block(
             id: "audit-evidence",
             title: "Audit findings (\(auditFindings.count))",

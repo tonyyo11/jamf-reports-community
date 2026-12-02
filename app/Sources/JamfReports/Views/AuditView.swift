@@ -133,6 +133,8 @@ struct AuditView: View {
     @State private var selectedCommandFinding: AuditFinding?
     @State private var newFindingKeys: Set<String> = []
     @State private var resolvedFindings: [AuditFinding] = []
+    /// The Platform checks belong in the findings but their snapshot is missing or unreadable.
+    @State private var platformChecksNotRead = false
     /// A previous audit snapshot was read, so the two drift values above mean something.
     @State private var hasPreviousAudit = false
 
@@ -508,6 +510,14 @@ struct AuditView: View {
     private var auditSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             integrityCard
+            if platformChecksNotRead {
+                InlineBanner(icon: "info.circle", tone: .info) {
+                    Text(L("The Platform API checks are not in these findings: their snapshot is missing or could not be read."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Colors.fg2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if findings.isEmpty {
                 EmptyStateView(
                     systemImage: "shield.checkered",
@@ -1111,6 +1121,7 @@ struct AuditView: View {
             lastHygieneDate = DemoData.groupAnalysisRunDate
             newFindingKeys = []
             resolvedFindings = []
+            platformChecksNotRead = false
             integritySummary = nil
             duplicateSerials = DemoData.duplicateSerialsSnapshot
             commandHealth = .empty
@@ -1130,6 +1141,7 @@ struct AuditView: View {
         lastHygieneDate = nil
         newFindingKeys = []
         resolvedFindings = []
+        platformChecksNotRead = false
         duplicateSerials = .empty
         commandHealth = .empty
         scanProgress = nil
@@ -1173,7 +1185,10 @@ struct AuditView: View {
         func decodedFindings(_ snapshot: CLIBridge.CachedJSONSnapshot?) -> [AuditFinding]? {
             snapshot.flatMap { try? decoder.decode([AuditFinding].self, from: $0.data) }
         }
-        let platformNow = decodedFindings(platformSnapshots.first) ?? []
+        // nil: the Platform checks belong here but were not read, which is not "no findings".
+        let platformNow: [AuditFinding]? = includesPlatform
+            ? decodedFindings(platformSnapshots.first) : []
+        platformChecksNotRead = platformNow == nil
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
@@ -1181,7 +1196,7 @@ struct AuditView: View {
             let split = withoutSupersededRows(decodedAll, commandHealthDetected: scanned)
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
-            findings = AuditRows.merged(decoded, platform: platformNow)
+            findings = AuditRows.merged(decoded, platform: platformNow ?? [])
             lastAuditDate = current.modified
 
             var previous: [AuditFinding]?
