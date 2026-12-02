@@ -113,7 +113,9 @@ background item retires it after its schedule's next successful run.
 A hand-built one stays loaded at first: it now runs from the background item, but its old
 legacy file is still loaded too, so it can fire twice. From 2.13 the background item retires
 it on its own. After it runs that schedule to the end (not a run that was refused, skipped or
-stopped at its time budget), it retires `~/Library/LaunchAgents/<label>.plist` when:
+stopped at its time budget; for a schedule over several workspaces, every workspace it ran
+finished, and a workspace it refuses or skips is not counted), it retires
+`~/Library/LaunchAgents/<label>.plist` when:
 
 - the file's `Label` is the schedule's label, and the schedule is turned on;
 - the file runs this app: its first program argument, links resolved, is the app the
@@ -127,7 +129,8 @@ to unload the job, and removes the file only when launchd says it unloaded the j
 have it loaded. A file is never removed through a link, or when it changed since it was copied.
 When launchd does not answer, or gives any other answer, the file stays: the next successful
 run tries again. Each retire, and each file kept, is a line in
-`~/Library/Logs/JamfReports/legacy-cleanup.log` (a kept file at most once a day). A file put
+`~/Library/Logs/JamfReports/legacy-cleanup.log`; a kept file is logged at most once a day with
+the reason (launchd did not confirm, or the run was refused or did not finish). A file put
 back later (Migration Assistant, a profile) is retired again at the schedule's next successful
 run.
 
