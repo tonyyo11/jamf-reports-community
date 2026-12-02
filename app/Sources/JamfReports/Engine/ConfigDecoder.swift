@@ -1618,9 +1618,16 @@ enum ConfigLoader {
         guard let document = try? YAMLCodec.decode(text), document.parseNotes.isEmpty,
               case .mapping(let root) = document.root else { return .notBoolean }
         let key = "keep_account_names"
+        // The decoder reads only this exact spelling; another case or a hyphen is a keep it
+        // would lose, so it refuses.
+        func folded(_ text: String) -> String {
+            text.lowercased().replacingOccurrences(of: "-", with: "_")
+        }
         guard case .mapping(let jamfCLI)? = root.value(for: "jamf_cli"),
-              let value = jamfCLI.value(for: key) else {
-            return YAMLCodec.removingComments(from: text).contains(key) ? .notBoolean : .absent
+              let value = jamfCLI.value(for: key),
+              !jamfCLI.entries.contains(where: { $0.key != key && folded($0.key) == key }) else {
+            return folded(YAMLCodec.removingComments(from: text)).contains(key)
+                ? .notBoolean : .absent
         }
         switch value {
         case .scalar(.bool(let flag)): return flag ? .keep : .notKept

@@ -52,6 +52,19 @@ final class KeepAccountNamesSettingTests: XCTestCase {
             text: "keep_account_names: true\njamf_cli:\n  profile: \"x\"\n"), .notBoolean)
     }
 
+    /// The decoder ignores another case or a hyphen, so the operator's keep would be lost:
+    /// refused instead of read as absent.
+    func testAnotherSpellingOfTheKeyIsNotABoolean() {
+        for key in ["Keep_Account_Names", "keep-account-names", "KEEP-ACCOUNT-NAMES",
+                    "keep_Account-names"] {
+            XCTAssertEqual(ConfigLoader.keepAccountNamesSetting(
+                text: "jamf_cli:\n  \(key): true\n"), .notBoolean, key)
+        }
+        XCTAssertEqual(ConfigLoader.keepAccountNamesSetting(
+            text: "jamf_cli:\n  keep_account_names: false\n  Keep-Account-Names: true\n"),
+            .notBoolean, "beside the exact key")
+    }
+
     func testAnyParseNoteIsNotABoolean() {
         XCTAssertEqual(ConfigLoader.keepAccountNamesSetting(
             text: "jamf_cli:\n  keep_account_names: false\nnotes: |\n  text\n"), .notBoolean)
