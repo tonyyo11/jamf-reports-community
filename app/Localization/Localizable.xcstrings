@@ -5250,6 +5250,52 @@
         }
       }
     },
+    "%@ in %@ is not text, so the app skips it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ in %2$@ ist kein Text, daher überspringt die App den Eintrag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ in %@ is not text, so the app skips it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@ no es texto, así que la app lo omite."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dans %2$@ n’est pas du texte ; l’app l’ignore."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ in %2$@ non è testo, quindi l’app lo salta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ の %1$@ はテキストではないため、アプリはスキップします。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ em %2$@ não é texto, então o app o ignora."
+          }
+        }
+      }
+    },
     "%@ in config.yaml is not a list, so it was left as typed and nothing was written to it. Write each entry as a \"- name:\" list item so the app can read and edit it." : {
       "localizations" : {
         "de" : {
@@ -5932,6 +5978,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não é uma cor hexadecimal como #2D5EA2. A pasta de trabalho e o relatório HTML usam #2D5EA2 no lugar."
+          }
+        }
+      }
+    },
+    "%@ is not a list, so the app ignores it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist keine Liste, daher ignoriert die App den Eintrag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ is not a list, so the app ignores it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no es una lista, así que la app lo ignora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas une liste ; l’app l’ignore."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è un elenco, quindi l’app lo ignora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はリストではないため、アプリは無視します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é uma lista, então o app o ignora."
           }
         }
       }
@@ -110270,6 +110362,52 @@
         }
       }
     },
+    "Quote it to keep it as text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie es in Anführungszeichen, damit es Text bleibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Quote it to keep it as text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Póngalo entre comillas para que siga siendo texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez-le entre guillemets pour le garder comme texte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettilo tra virgolette per mantenerlo come testo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキストとして扱うには引用符で囲んでください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloque-o entre aspas para mantê-lo como texto."
+          }
+        }
+      }
+    },
     "REPORTS" : {
       "localizations" : {
         "de" : {
@@ -151792,6 +151930,52 @@
         }
       }
     },
+    "Write it as a list of text values." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreiben Sie es als Liste von Textwerten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Write it as a list of text values."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escríbalo como una lista de valores de texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez-le sous forme de liste de valeurs texte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrivilo come elenco di valori di testo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキスト値のリストとして記述してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreva como uma lista de valores de texto."
+          }
+        }
+      }
+    },
     "Write it as indented key: value lines in config.yaml, or remove it." : {
       "localizations" : {
         "de" : {
@@ -167224,190 +167408,6 @@
     },
     "✗" : {
       "shouldTranslate" : false
-    },
-    "%@ is not a list, so the app ignores it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@ is not a list, so the app ignores it."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ist keine Liste, daher ignoriert die App den Eintrag."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no es una lista, así que la app lo ignora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n’est pas une liste ; l’app l’ignore."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non è un elenco, quindi l’app lo ignora."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ はリストではないため、アプリは無視します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não é uma lista, então o app o ignora."
-          }
-        }
-      }
-    },
-    "Write it as a list of text values." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Write it as a list of text values."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schreiben Sie es als Liste von Textwerten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escríbalo como una lista de valores de texto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Écrivez-le sous forme de liste de valeurs texte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scrivilo come elenco di valori di testo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキスト値のリストとして記述してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escreva como uma lista de valores de texto."
-          }
-        }
-      }
-    },
-    "%@ in %@ is not text, so the app skips it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@ in %@ is not text, so the app skips it."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ in %2$@ ist kein Text, daher überspringt die App den Eintrag."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ en %2$@ no es texto, así que la app lo omite."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ dans %2$@ n’est pas du texte ; l’app l’ignore."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ in %2$@ non è testo, quindi l’app lo salta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ の %1$@ はテキストではないため、アプリはスキップします。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ em %2$@ não é texto, então o app o ignora."
-          }
-        }
-      }
-    },
-    "Quote it to keep it as text." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Quote it to keep it as text."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setzen Sie es in Anführungszeichen, damit es Text bleibt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Póngalo entre comillas para que siga siendo texto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettez-le entre guillemets pour le garder comme texte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettilo tra virgolette per mantenerlo come testo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキストとして扱うには引用符で囲んでください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coloque-o entre aspas para mantê-lo como texto."
-          }
-        }
-      }
     }
   },
   "version" : "1.0"
