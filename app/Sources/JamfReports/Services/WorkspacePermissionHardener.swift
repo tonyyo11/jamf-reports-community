@@ -101,6 +101,7 @@ enum WorkspacePermissionHardener {
 
         var touched = 0
         var failed = 0
+        var changed = 0
         for case let url as URL in walker {
             let vals = try? url.resourceValues(forKeys: [
                 .isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey
@@ -124,6 +125,7 @@ enum WorkspacePermissionHardener {
                 if lstat(url.path, &info) != 0 || info.st_mode & 0o7777 != mode {
                     try fm.setAttributes(
                         [.posixPermissions: NSNumber(value: mode)], ofItemAtPath: url.path)
+                    changed += 1
                 }
                 touched += 1
             } catch {
@@ -134,12 +136,14 @@ enum WorkspacePermissionHardener {
                 )
             }
         }
-        return SweepResult(touched: touched, failed: failed, enumerated: true)
+        return SweepResult(touched: touched, failed: failed, enumerated: true, changed: changed)
     }
 
     struct SweepResult: Sendable, Equatable {
         let touched: Int
         let failed: Int
         let enumerated: Bool
+        /// Entries whose mode was changed (`touched` counts those already right too).
+        var changed = 0
     }
 }
