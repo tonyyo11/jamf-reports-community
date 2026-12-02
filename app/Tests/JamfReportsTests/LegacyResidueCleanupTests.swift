@@ -101,13 +101,14 @@ final class LegacyResidueCleanupTests: XCTestCase {
         XCTAssertEqual(
             try FileManager.default.contentsOfDirectory(atPath: archive.path).count,
             LegacyResidueCleanup.maxEntries)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: oldFolder.path), [
-            String(format: "p%04d.plist", LegacyResidueCleanup.maxEntries),
-        ])
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: oldFolder.path).count, 1)
     }
 
     func testALocalRootMovesEachPlistAndRemovesTheEmptyFolder() throws {
-        try plist("a", notify: true)
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes(
+            [.modificationDate: old], ofItemAtPath: try plist("a", notify: true).path)
         try plist("b")
 
         LegacyResidueCleanup.sweepPerMac(deps: deps())
@@ -117,6 +118,8 @@ final class LegacyResidueCleanupTests: XCTestCase {
         XCTAssertFalse(try String(contentsOf: moved, encoding: .utf8).contains("secret-token"))
         XCTAssertEqual(try mode(moved), 0o600)
         XCTAssertEqual(try mode(archive.appendingPathComponent("b.plist")), 0o600)
+        let movedDate = try FileManager.default.attributesOfItem(atPath: moved.path)[.modificationDate]
+        XCTAssertEqual(movedDate as? Date, old, "the copy keeps the archived date")
         XCTAssertEqual(try mode(archive), 0o700)
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(logged[0].contains("moved 2"), logged[0])
@@ -147,6 +150,26 @@ final class LegacyResidueCleanupTests: XCTestCase {
         XCTAssertFalse(exists(url))
         XCTAssertEqual(try Data(contentsOf: archive.appendingPathComponent("a.plist")), other)
         XCTAssertEqual(try Data(contentsOf: archive.appendingPathComponent("a-2.plist")), source)
+    }
+
+    /// The archive folder replaced by a link: nothing is written through it or removed.
+    func testALinkedArchiveFolderInApplicationSupportIsRefused() throws {
+        let url = try plist("a")
+        let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: archive, withDestinationURL: elsewhere)
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+
+        XCTAssertTrue(exists(url))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path), [])
+    }
+
+    /// A test process never sweeps the real `~/Jamf-Reports`.
+    func testTheLiveRootsAreEmptyInATestProcess() {
+        XCTAssertEqual(LegacyResidueCleanup.Dependencies.live.roots(), [])
     }
 
     // MARK: - Races with a sweep in another process

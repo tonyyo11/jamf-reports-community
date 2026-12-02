@@ -97,37 +97,41 @@ enum LegacyResidueCleanup {
         // A link at the folder's name is never followed.
         guard info.st_mode & S_IFMT == S_IFDIR else { tally.left += 1; return }
         let move = !deps.isShared(root)
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
-            .filter { $0.hasSuffix(".plist") }.sorted().prefix(maxEntries)
-        for name in names {
-            let source = folder.appendingPathComponent(name)
-            guard let bytes = redactInPlace(source, in: folder, tally: &tally), move else {
-                continue
-            }
-            moveOne(source, bytes: bytes, in: folder, deps: deps, tally: &tally)
+        // Bounded while listing: a peer can fill a shared folder.
+        guard let entries = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants])
+        else { tally.left += 1; return }
+        var read = 0
+        for case let source as URL in entries {
+            read += 1
+            if read > maxEntries { break }
+            guard source.pathExtension == "plist",
+                  let (bytes, mtime) = redactInPlace(source, in: folder, tally: &tally), move
+            else { continue }
+            moveOne(source, bytes: bytes, mtime: mtime, in: folder, deps: deps, tally: &tally)
         }
         // rmdir removes only an empty folder.
         if move, rmdir(folder.path) == 0 { tally.foldersRemoved += 1 }
     }
 
-    /// The bytes at `source` after redaction, or nil (counted as left) when it is not a regular
-    /// file with one link, cannot be read or cannot be rewritten.
+    /// The bytes at `source` after redaction and its modification date, or nil (counted as left)
+    /// when it is not a regular file with one link, cannot be read or cannot be rewritten.
     private static func redactInPlace(
         _ source: URL, in folder: URL, tally: inout ArchiveTally
-    ) -> Data? {
+    ) -> (Data, timespec)? {
         var info = stat()
         guard lstat(source.path, &info) == 0 else { return nil }  // gone: a racing sweep took it
         guard let data = try? BoundedFile.read(
             source, limit: BoundedFile.documentLimit, followSymlinks: false, inside: folder)
         else { tally.left += 1; return nil }
         guard let redacted = LaunchAgentService.redactedPlistData(data), redacted != data else {
-            return data
+            return (data, info.st_mtimespec)
         }
         do {
             try AtomicInstall.write(
                 redacted, to: source, mode: 0o600, modificationTime: info.st_mtimespec)
             tally.redacted += 1
-            return redacted
+            return (redacted, info.st_mtimespec)
         } catch {
             tally.left += 1
             return nil
@@ -135,13 +139,15 @@ enum LegacyResidueCleanup {
     }
 
     private static func moveOne(
-        _ source: URL, bytes: Data, in folder: URL, deps: Dependencies, tally: inout ArchiveTally
+        _ source: URL, bytes: Data, mtime: timespec, in folder: URL, deps: Dependencies,
+        tally: inout ArchiveTally
     ) {
         let archive = deps.archiveDir
         let hash = SHA256.hash(data: bytes).hexString
         do { try WorkspacePaths.makeOwnerOnlyFolder(archive) } catch { tally.left += 1; return }
         guard let (dest, wrote) = place(
-            bytes, hash: hash, name: source.lastPathComponent, in: archive, deps: deps)
+            bytes, hash: hash, name: source.lastPathComponent, mtime: mtime, in: archive,
+            deps: deps)
         else { tally.left += 1; return }
         deps.interleave(.beforeRemove, dest)
         // Removed only when its bytes are at `dest` and it did not change since it was read.
@@ -160,7 +166,8 @@ enum LegacyResidueCleanup {
     /// The name in `archive` that holds `bytes`: a file already holding them, else the first
     /// free name, written exclusively, so nothing there is ever replaced.
     private static func place(
-        _ bytes: Data, hash: String, name: String, in archive: URL, deps: Dependencies
+        _ bytes: Data, hash: String, name: String, mtime: timespec, in archive: URL,
+        deps: Dependencies
     ) -> (URL, wrote: Bool)? {
         let stem = (name as NSString).deletingPathExtension
         for n in 1...maxSuffix {
@@ -169,7 +176,8 @@ enum LegacyResidueCleanup {
             if lstat(dest.path, &info) != 0 {
                 deps.interleave(.beforeWrite, dest)
                 do {
-                    try AtomicInstall.write(bytes, to: dest, mode: 0o600, exclusive: true)
+                    try AtomicInstall.write(
+                        bytes, to: dest, mode: 0o600, exclusive: true, modificationTime: mtime)
                     return (dest, true)
                 } catch let error as CocoaError where error.code == .fileWriteFileExists {
                     // Written in between by a racing sweep: compared below.
