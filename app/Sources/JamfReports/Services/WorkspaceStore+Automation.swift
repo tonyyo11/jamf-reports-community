@@ -323,9 +323,12 @@ extension WorkspaceStore {
         // Off the main actor (L50), and awaited: a store read before the import fills it would
         // unregister the background item on the first launch after an upgrade.
         let importLegacy = importLegacySchedules
+        let importing = legacyImportTask ?? Task.detached(priority: .utility) { importLegacy() }
+        legacyImportTask = importing
+        await importing.value
+        if legacyImportTask == importing { legacyImportTask = nil }
         let hasHandBuilt = await Task.detached(priority: .utility) {
-            importLegacy()
-            return !ScheduleStore().load().isEmpty
+            !ScheduleStore().load().isEmpty
         }.value
         let wantsTicker = Self.wantsTicker(
             policy: AutomationPolicy.current(), hasHandBuilt: hasHandBuilt)

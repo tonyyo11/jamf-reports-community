@@ -66,6 +66,27 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         XCTAssertFalse(ranOnMain.withLock { $0 }, "the import runs off the main actor")
     }
 
+    /// Two overlapping calls share one import: the second awaits the one in flight.
+    func testOverlappingCallsRunOneImport() async throws {
+        try prepare()
+        _ = useTemporaryTickLock()
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+        store.resolveAuthMethod = { _ in nil }
+        let imports = OSAllocatedUnfairLock(initialState: 0)
+        store.importLegacySchedules = {
+            imports.withLock { $0 += 1 }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+
+        async let first: Void = store.applyAutomationPolicy()
+        async let second: Void = store.applyAutomationPolicy()
+        _ = await (first, second)
+        XCTAssertEqual(imports.withLock { $0 }, 1)
+        XCTAssertNil(store.legacyImportTask, "a later call starts its own import")
+    }
+
     /// L51: the import's removal of managed plists is one line with its counts.
     func testTheImportLogsWhatItRemovedAndKept() throws {
         try prepare()
