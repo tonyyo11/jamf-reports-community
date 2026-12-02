@@ -112,6 +112,7 @@ extension ReportEngine {
         "overview": .both, "sites": .both, "buildings": .both, "departments": .both,
         "categories": .both, "groups": .both, "update-status": .both,
         "update-device-failures": .both, "device-enrollment-instances": .both, "audit": .both,
+        "audit-platform": .both,
         dashboardKind: .both, sofaKind: .both,
         "mobile-devices-list": .mobile, "classic-mobile-device-groups": .mobile,
         "advanced-mobile-device-searches": .mobile, "classic-ios-profiles": .mobile,

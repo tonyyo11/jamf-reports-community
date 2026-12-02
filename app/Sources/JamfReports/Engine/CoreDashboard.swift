@@ -25,6 +25,8 @@ struct CoreDashboard: Sendable {
     /// The admin-hygiene sources this Mac collects (`SharedConfigPin.collectOptIn`); the Server
     /// and Admin Health tab shows only these.
     let optInKinds: Set<String>
+    /// The Audit Summary adds the `audit-platform` rows (`AuditRows.includesPlatform`).
+    let includesPlatformAudit: Bool
     /// The generate run's one time, so the tabs of a workbook agree on days left.
     let now: Date
     /// Shared by the copies of this struct that `sheetPlan`'s closures hold.
@@ -46,11 +48,13 @@ struct CoreDashboard: Sendable {
         aiNarrative: String? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil,
         optInKinds: Set<String> = [],
+        includesPlatformAudit: Bool = false,
         now: Date = Date()
     ) {
         self.now = now
         self.onLine = onLine
         self.optInKinds = optInKinds
+        self.includesPlatformAudit = includesPlatformAudit
         self.config = config
         self.dataDir = dataDir
         self.workbook = workbook
@@ -1346,7 +1350,10 @@ struct CoreDashboard: Sendable {
 
     func writeAuditSummary() throws {
         let raw = try loadLatestJSON(names: ["audit"])
-        let items = (raw as? [[String: Any]]) ?? []
+        let platform = includesPlatformAudit
+            ? (try? loadLatestJSON(names: [ReportEngine.platformAuditKind])) as? [[String: Any]]
+            : nil
+        let items = AuditRows.merged((raw as? [[String: Any]]) ?? [], platform: platform ?? [])
 
         let ws = workbook.addSheet("Audit Summary")
         let ts = ISO8601Time.string(Date())

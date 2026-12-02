@@ -930,7 +930,8 @@ final class CollectHonestyTests: XCTestCase {
             "an unresolved auth method must not skip anything"
         )
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
-        for kind in ReportEngine.platformOnlyKinds {
+        // audit-platform follows the route instead: the workspace's own profile runs it in `audit`.
+        for kind in ReportEngine.platformOnlyKinds.subtracting([ReportEngine.platformAuditKind]) {
             XCTAssertEqual(
                 store.failures(report: kind)?.count, 1,
                 "\(kind) must still be attempted when the auth method is unknown"

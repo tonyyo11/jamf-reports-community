@@ -145,7 +145,9 @@ final class CollectFailureCauseTests: XCTestCase {
     // MARK: - Exit 0 without data: what jamf-cli's stderr says
 
     /// A stub that answers from the given `case` arms and prints `[]` for everything else.
-    private func collectInventory(_ arms: String) async throws -> [String] {
+    private func collectInventory(
+        _ arms: String, tiers: Set<CollectionTier> = [.inventory]
+    ) async throws -> [String] {
         let stub = root.appendingPathComponent("stub-cli")
         let script = """
         #!/bin/sh
@@ -160,7 +162,7 @@ final class CollectFailureCauseTests: XCTestCase {
         let collector = CauseLogCollector()
         _ = try? await ReportEngine.collect(
             workspace: WorkspaceID(validating: profile),
-            profile: profile, workspacePaths: WorkspacePaths.self, tiers: [.inventory],
+            profile: profile, workspacePaths: WorkspacePaths.self, tiers: tiers,
             force: true, locateJamfCLI: { stub }, onLine: collector.append)
         return collector.texts
     }
@@ -185,6 +187,23 @@ final class CollectFailureCauseTests: XCTestCase {
         XCTAssertTrue(
             log.contains { $0.contains("blueprint-status: jamf-cli found no blueprints") },
             "\(log)")
+    }
+
+    /// `pro audit` with no findings prints nothing on stdout and says so on stderr (jamf-cli 1.38.0).
+    func testAnAuditWithNoFindingsLandsAnEmptySnapshot() async throws {
+        let log = try await collectInventory("""
+          *"pro audit"*) echo "All checks passed — no findings." >&2; exit 0 ;;
+        """, tiers: [.refresh])
+        XCTAssertEqual(try snapshotRows("audit")?.count, 0)
+        XCTAssertTrue(
+            log.contains { $0.contains("audit: jamf-cli found nothing to report") }, "\(log)")
+    }
+
+    func testBlankAuditOutputWithoutTheLineIsNotAnEmptyAnswer() async throws {
+        _ = try await collectInventory("""
+          *"pro audit"*) exit 0 ;;
+        """, tiers: [.refresh])
+        XCTAssertNil(try snapshotRows("audit"))
     }
 
     /// Without jamf-cli's line, blank output may be output that went missing: still a failure.

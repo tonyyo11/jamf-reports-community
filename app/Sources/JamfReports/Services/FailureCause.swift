@@ -99,6 +99,9 @@ struct FailureCause: Codable, Equatable, Sendable {
     static let forbiddenStderrMarker = "permission denied (HTTP 403)"
     /// `pro report blueprint-status` prints this and exits 0 when the environment has none.
     static let noBlueprintsStderrMarker = "No blueprints found."
+    /// `pro audit` prints this ("All checks passed — no findings.") and exits 0 with nothing on
+    /// stdout when no check found anything.
+    static let noAuditFindingsStderrMarker = "All checks passed"
     /// `pro report update-status` prints this and exits 0 when Jamf Pro returned no update
     /// statuses and no plans: a real empty answer unless a fetch warning came first.
     static let noUpdateDataStderrMarker = "No managed software update data found."
@@ -291,6 +294,7 @@ final class StderrSignalWatcher: Sendable {
     private struct Flags {
         var forbidden = false
         var noBlueprints = false
+        var noAuditFindings = false
         var noDeclarationData = false
         var softwareUpdatePlansOff = false
         var noUpdateData = false
@@ -302,6 +306,7 @@ final class StderrSignalWatcher: Sendable {
     var sawKeychainLocked: Bool { flags.withLock { $0.keychainLocked } }
     var sawForbidden: Bool { flags.withLock { $0.forbidden } }
     var sawNoBlueprints: Bool { flags.withLock { $0.noBlueprints } }
+    var sawNoAuditFindings: Bool { flags.withLock { $0.noAuditFindings } }
     var sawNoDeclarationData: Bool { flags.withLock { $0.noDeclarationData } }
     var sawSoftwareUpdatePlansOff: Bool { flags.withLock { $0.softwareUpdatePlansOff } }
     /// jamf-cli's "no update data" line with no fetch warning before or after it.
@@ -330,6 +335,9 @@ final class StderrSignalWatcher: Sendable {
                 }
                 if text.contains(FailureCause.noUpdateDataStderrMarker) {
                     flags.noUpdateData = true
+                }
+                if text.contains(FailureCause.noAuditFindingsStderrMarker) {
+                    flags.noAuditFindings = true
                 }
                 if text.contains(FailureCause.updateFetchWarningStderrMarker) {
                     flags.updateFetchWarning = true

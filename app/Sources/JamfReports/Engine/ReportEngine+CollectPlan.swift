@@ -31,6 +31,9 @@ extension ReportEngine {
         case notConfigured
         /// An admin-hygiene source: collected only when `jamf_cli.collect_opt_in` lists it.
         case notOptedIn
+        /// `audit-platform`: the workspace's own profile runs the Platform kinds, so its `audit`
+        /// already holds the Platform checks.
+        case platformChecksInAudit
 
         /// What follows `[skip] <kind>: `; nil when one aggregate line already says it.
         var skipDetail: String? {
@@ -66,6 +69,8 @@ extension ReportEngine {
             case .notConfigured:
                 return "not set up on this Jamf Pro server; checked again weekly"
             case .notOptedIn: return "off until turned on (jamf_cli.collect_opt_in)"
+            case .platformChecksInAudit:
+                return "the Jamf Pro audit already runs the Platform checks on this profile"
             }
         }
 
@@ -89,6 +94,7 @@ extension ReportEngine {
             case .notPermitted: return "not permitted"
             case .notConfigured: return "not set up"
             case .notOptedIn: return "not turned on (jamf_cli.collect_opt_in)"
+            case .platformChecksInAudit: return "in the Jamf Pro audit"
             }
         }
 
@@ -127,6 +133,9 @@ extension ReportEngine {
         var workspaceAuthIsPlatform = false
         /// The opt-in sources this Mac collects (`SharedConfigPin.collectOptIn`).
         var optInKinds: Set<String> = []
+        /// The Platform kinds run as another profile than the workspace's
+        /// (`PlatformRoute.runsSeparately`); only then is `audit-platform` collected.
+        var platformRunsSeparately = false
     }
 
     /// Decides every matrix command. The order is the loop's always was: Settings, then what
@@ -302,6 +311,9 @@ extension ReportEngine {
         }
         if let auth = inputs.nonPlatformAuth, platformOnlyKinds.contains(kind) {
             return .platformOnly(authMethod: auth)
+        }
+        if kind == platformAuditKind, !inputs.platformRunsSeparately {
+            return .platformChecksInAudit
         }
         if inputs.tenantLevel, environmentLevelKinds.contains(kind) { return .environmentLevel }
         if let side = skippedSide(of: kind, skipped: inputs.skippedSides) {

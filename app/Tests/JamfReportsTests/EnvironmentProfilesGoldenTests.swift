@@ -80,30 +80,30 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
             transcript: """
                 pro ws-golden
                 """,
-            sha256: "b4b88944b9de039fe55295e4eb6a4a5d3b7793d218bbaa27815198627704e348"),
+            sha256: "958d2954769d405c01fa20d9eada0fad76d1daee9891da9fbf9a3edb8b78531b"),
         "pro-platform": (
             transcript: """
                 pro ws-golden
                 """,
-            sha256: "b4b88944b9de039fe55295e4eb6a4a5d3b7793d218bbaa27815198627704e348"),
+            sha256: "958d2954769d405c01fa20d9eada0fad76d1daee9891da9fbf9a3edb8b78531b"),
         "pro-protect": (
             transcript: """
                 pro ws-golden
                 log [info] running protect collect for ws-golden
                 protect ws-golden-protect
                 """,
-            sha256: "ab7f36f78ec7ee0c31881fa0787720004121c98e85e6786d4a395c0aafea0fc5"),
+            sha256: "7984214db8c455f458d32e0e559ee6f81d6ae7accd5fec917e700f5c76b06a33"),
         "pro-protect-blank": (
             transcript: """
                 pro ws-golden
                 log [warn] Jamf Protect not collected: protect.profile is blank
                 """,
-            sha256: "c1c08cdb3517f3af0f62d7d09040d11dab102cc406c68ad4dbce86c36d09c838"),
+            sha256: "79ac9c76d4aa1870c7cef0deaa641ed670a03c79d9a2dd412245cc8cac107397"),
         "pro-protect-disabled": (
             transcript: """
                 pro ws-golden
                 """,
-            sha256: "b4b88944b9de039fe55295e4eb6a4a5d3b7793d218bbaa27815198627704e348"),
+            sha256: "958d2954769d405c01fa20d9eada0fad76d1daee9891da9fbf9a3edb8b78531b"),
         "school-primary": (
             transcript: """
                 log [info] routing ws-golden → Jamf School collect
@@ -124,7 +124,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 log [info] running protect collect for ws-golden
                 protect ws-golden-protect
                 """,
-            sha256: "ab7f36f78ec7ee0c31881fa0787720004121c98e85e6786d4a395c0aafea0fc5"),
+            sha256: "7984214db8c455f458d32e0e559ee6f81d6ae7accd5fec917e700f5c76b06a33"),
         "school-protect": (
             transcript: """
                 log [info] routing ws-golden → Jamf School collect
@@ -138,17 +138,17 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
             transcript: """
                 pro ws-golden
                 """,
-            sha256: "b4b88944b9de039fe55295e4eb6a4a5d3b7793d218bbaa27815198627704e348"),
+            sha256: "958d2954769d405c01fa20d9eada0fad76d1daee9891da9fbf9a3edb8b78531b"),
         "jamf-cli-profile-differs": (
             transcript: """
                 pro ws-golden
                 """,
-            sha256: "b4b88944b9de039fe55295e4eb6a4a5d3b7793d218bbaa27815198627704e348"),
+            sha256: "958d2954769d405c01fa20d9eada0fad76d1daee9891da9fbf9a3edb8b78531b"),
         "no-config": (
             transcript: """
                 pro ws-golden
                 """,
-            sha256: "b4b88944b9de039fe55295e4eb6a4a5d3b7793d218bbaa27815198627704e348"),
+            sha256: "958d2954769d405c01fa20d9eada0fad76d1daee9891da9fbf9a3edb8b78531b"),
     ]
 
     func testEveryOldShapeRunsTheSameCommandLines() async throws {

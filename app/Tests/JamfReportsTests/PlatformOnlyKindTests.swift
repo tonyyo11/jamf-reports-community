@@ -63,16 +63,19 @@ final class PlatformOnlyKindTests: XCTestCase {
         XCTAssertTrue(kinds.contains("security"), "ordinary Pro kinds must still be expected")
     }
 
+    /// `audit-platform` is expected only when the Platform kinds run as another profile
+    /// (`AuditRowsTests`); a Platform profile's own audit already holds those checks.
     func testFreshnessKeepsPlatformKindsOnAPlatformProfile() {
         let kinds = Set(WorkspaceStore.expectedKinds(skipExpensive: false, authMethod: "platform"))
-        for kind in ReportEngine.platformOnlyKinds {
+        for kind in ReportEngine.platformOnlyKinds.subtracting([ReportEngine.platformAuditKind]) {
             XCTAssertTrue(kinds.contains(kind))
         }
+        XCTAssertFalse(kinds.contains(ReportEngine.platformAuditKind))
     }
 
     func testFreshnessKeepsPlatformKindsWhenAuthIsUnknown() {
         let kinds = Set(WorkspaceStore.expectedKinds(skipExpensive: false, authMethod: nil))
-        for kind in ReportEngine.platformOnlyKinds {
+        for kind in ReportEngine.platformOnlyKinds.subtracting([ReportEngine.platformAuditKind]) {
             XCTAssertTrue(kinds.contains(kind))
         }
     }
