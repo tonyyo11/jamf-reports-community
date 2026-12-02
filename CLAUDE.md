@@ -829,7 +829,7 @@ patch-title list), and `collectSkipKinds` adds `patch-device-failures` when `pat
 `patch-release-dates` walks the `patch-status` snapshot and records nothing without one, so
 `evaluateFreshness` leaves it out until `patch-status` has landed, and `collectSkipKinds` adds it
 whenever `patch-status` is listed.
-`runAndCapture` also stops waiting for pipe EOF
+`runAndCapture` and `run` also stop waiting for pipe EOF (one routine, `ProcessCompletion.processExited`)
 `CLIBridge.eofGraceAfterExit` (3 s) after a normal exit, so a process the child left running
 cannot hold the call; it returns what was read.
 

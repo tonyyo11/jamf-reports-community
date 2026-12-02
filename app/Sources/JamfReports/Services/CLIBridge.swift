@@ -268,11 +268,12 @@ final class CLIBridge {
 
                 box.setReadHandles([stdout.fileHandleForReading, stderr.fileHandleForReading])
                 process.terminationHandler = { proc in
-                    let status = proc.terminationStatus
-                    completion.markTerminated(status)
-                    guard box.didTimeOut else { return }
-                    DispatchQueue.global().asyncAfter(deadline: .now() + CLIBridge.eofGraceAfterExit) {
-                        if completion.forceResume(status) { box.clearReadHandlers() }
+                    completion.processExited(proc.terminationStatus, box: box) {
+                        for line in stdoutLines.finish() {
+                            onLine(.init(
+                                timestamp: Date(), level: LogLevel.from(line: line), text: line))
+                        }
+                        for line in stderrLines.finish() { onLine(Self.stderrLine(line)) }
                     }
                 }
 
@@ -385,28 +386,9 @@ final class CLIBridge {
                     [stdout.fileHandleForReading, stderr.fileHandleForReading]
                 )
                 process.terminationHandler = { proc in
-                    processBox.disarmTimeout()
-                    if processBox.didTimeOut {
-                        // A timed-out call returns what it has; a grandchild holding a pipe
-                        // open must not keep it waiting for EOF.
-                        processBox.clearReadHandlers()
-                        // The stderr handler will not see EOF now; keep an unterminated last
-                        // line. stdout is captured whole, with no line reader to flush.
+                    // stdout is captured whole, with no line reader to flush.
+                    completion.processExited(proc.terminationStatus, box: processBox) {
                         for line in stderrLines.finish() { onLine(Self.stderrLine(line)) }
-                        completion.forceResume(proc.terminationStatus)
-                    } else {
-                        completion.markTerminated(proc.terminationStatus)
-                        // A grandchild that inherited a pipe keeps it open after the child is
-                        // gone. EOF normally lands within milliseconds of the exit; give up
-                        // waiting for it after the kill grace and return what was read.
-                        let status = proc.terminationStatus
-                        DispatchQueue.global().asyncAfter(
-                            deadline: .now() + CLIBridge.eofGraceAfterExit
-                        ) {
-                            guard completion.forceResume(status) else { return }
-                            processBox.clearReadHandlers()
-                            for line in stderrLines.finish() { onLine(Self.stderrLine(line)) }
-                        }
                     }
                 }
 
@@ -3040,8 +3022,31 @@ private final class ProcessCompletion: Sendable {
         if claim() { continuation.resume(throwing: error) }
     }
 
-    /// Timeout path only: the child has exited but a grandchild may still hold the pipes, so do
-    /// not wait for their EOF. Shares the single-resume flag with `finish`.
+    /// The child exited. A timed-out call returns at once; otherwise EOF normally lands within
+    /// milliseconds, and the call stops waiting for it `CLIBridge.eofGraceAfterExit` after the
+    /// exit, since a grandchild that inherited a pipe can hold it open. `flush` emits the line
+    /// readers' unterminated last lines once the handlers are cleared. `run` and
+    /// `runAndCapture` both end here.
+    func processExited(
+        _ status: Int32, box: TimedProcessBox, flush: @escaping @Sendable () -> Void
+    ) {
+        box.disarmTimeout()
+        if box.didTimeOut {
+            box.clearReadHandlers()
+            flush()
+            forceResume(status)
+            return
+        }
+        markTerminated(status)
+        DispatchQueue.global().asyncAfter(deadline: .now() + CLIBridge.eofGraceAfterExit) {
+            guard self.forceResume(status) else { return }
+            box.clearReadHandlers()
+            flush()
+        }
+    }
+
+    /// The child has exited but a grandchild may still hold the pipes, so do not wait for their
+    /// EOF. Shares the single-resume flag with `finish`.
     @discardableResult
     func forceResume(_ code: Int32) -> Bool {
         guard claim() else { return false }
