@@ -252,6 +252,39 @@ final class SnapshotRewriteWalkTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), Self.original + Data("more".utf8))
     }
 
+    /// A folder moved in under the name just before the descriptor is opened and moved out
+    /// right after: the descriptor is not the folder listed, so nothing goes through it.
+    func testAFolderSwappedInOnlyWhileTheDescriptorOpensIsAFolderFailure() throws {
+        let file = try write()
+        let listing = try XCTUnwrap(listed())
+        let impostor = root.appendingPathComponent("impostor", isDirectory: true)
+        try FileManager.default.createDirectory(at: impostor, withIntermediateDirectories: true)
+        try write(Self.original, file.lastPathComponent, in: impostor)
+        let (folder, aside) = (self.folder!, root.appendingPathComponent("aside"))
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.isPlaceholder = { _ in
+            try? FileManager.default.moveItem(at: folder, to: aside)
+            try? FileManager.default.moveItem(at: impostor, to: folder)
+            return false
+        }
+        deps.read = { file, limit, readRoot in
+            try? FileManager.default.moveItem(at: folder, to: impostor)
+            try? FileManager.default.moveItem(at: aside, to: folder)
+            return try SnapshotRewriteWalk.Dependencies.live.read(file, limit, readRoot)
+        }
+        let outcome = SnapshotRewriteWalk.rewrite(
+            file: file, in: listing, root: root, limit: 1_000,
+            prefilter: { _ in true }, reduce: { _ in Self.reduced },
+            keepModificationDate: false, dependencies: deps)
+        if FileManager.default.fileExists(atPath: aside.path) {  // refused before the read
+            try FileManager.default.moveItem(at: folder, to: impostor)
+            try FileManager.default.moveItem(at: aside, to: folder)
+        }
+        XCTAssertEqual(outcome, .folderFailed)
+        XCTAssertEqual(try Data(contentsOf: impostor.appendingPathComponent(
+            file.lastPathComponent)), Self.original, "the folder swapped in is not written")
+    }
+
     func testTheReadIsConfinedBelowTheCallersRoot() throws {
         let file = try write()
         let roots = Calls()

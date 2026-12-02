@@ -67,16 +67,17 @@ extension ReportEngine {
         let deps = scrubDependencies(stillHolds: stillHolds)
         // A backup is a copy of config.yaml, so it gets config.yaml's own read limit.
         scrub(in: workspace, root: workspace, log: false, limit: ConfigLoader.maxConfigBytes,
-              tally: &tally, including: { ConfigService.isBackupName($0.lastPathComponent) },
+              tally: &tally, now: now,
+              including: { ConfigService.isBackupName(unrecoveredName($0.lastPathComponent)) },
               transform: ConfigService.scrubbedForBackup, deps: deps)
         if let logs = WorkspacePaths.confinedFolderOrWarn(
             ["automation", "logs"], under: workspace, onLine: onLine) {
             if let named = LegacyResidueCleanup.remainingOutputPaths(in: agentsDir) {
                 let namedForms = Set(named.joined())
                 scrub(in: logs, root: workspace, log: true, limit: BoundedFile.documentLimit,
-                      tally: &tally,
+                      tally: &tally, now: now,
                       including: { url in
-                          url.pathExtension.lowercased() == "log"
+                          unrecoveredName(url.lastPathComponent).lowercased().hasSuffix(".log")
                               && !ScheduledRunRecorder.isRunInProgress(logURL: url)
                               && namedForms.isDisjoint(with: LegacyResidueCleanup.forms(of: url))
                               && !isRecent(url, now: now)
@@ -116,10 +117,21 @@ extension ReportEngine {
     /// Each line through `LogRedactor.redact`, as the recorder writes it, so a pattern never
     /// reaches across a line break. A line that is not UTF-8 keeps its bytes.
     static func redactedLog(_ data: Data) -> Data {
-        Data(data.split(separator: 0x0A, omittingEmptySubsequences: false).map { line in
-            String(data: line, encoding: .utf8).map { Data(LogRedactor.redact($0).utf8) }
-                ?? Data(line)
-        }.joined(separator: [0x0A]))
+        Data(data.split(separator: 0x0A, omittingEmptySubsequences: false).map { line -> Data in
+            // A line with a byte that is not UTF-8 is redacted as decoded (U+FFFD for the byte),
+            // but keeps its bytes when redaction finds nothing.
+            let decoded = String(decoding: line, as: UTF8.self)
+            let redacted = LogRedactor.redact(decoded)
+            return redacted == decoded ? Data(line) : Data(redacted.utf8)
+        }.joined(separator: [UInt8(0x0A)]))
+    }
+
+    /// `name` without the `.recovered-<stamp>` suffix `AtomicInstall.recover` gives a file a
+    /// failed swap-back left aside, so that copy is scrubbed like the file it was.
+    static func unrecoveredName(_ name: String) -> String {
+        guard let range = name.range(of: #"\.recovered-[0-9]+$"#, options: .regularExpression)
+        else { return name }
+        return String(name[..<range.lowerBound])
     }
 
     /// Modified within `recentLogAge` of `now`, or after it; unknown counts as recent.
@@ -142,10 +154,13 @@ extension ReportEngine {
     }
 
     private static func scrub(
-        in dir: URL, root: URL, log: Bool, limit: Int, tally: inout ScrubTally,
+        in dir: URL, root: URL, log: Bool, limit: Int, tally: inout ScrubTally, now: Date,
         including: (URL) -> Bool, transform: (Data) -> Data,
         deps: SnapshotRewriteWalk.Dependencies
     ) {
+        // An interrupted pass leaves the unscrubbed original at a staging name; the sweep
+        // removes it once it is a day old (its own date, so usually at once), never a link.
+        AtomicInstall.removeStaleStaging(in: dir, now: now, scope: .workspace)
         switch SnapshotRewriteWalk.list(
             dir: dir, limit: LegacyResidueCleanup.maxEntries, including: including) {
         case .missing:

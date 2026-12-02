@@ -143,6 +143,42 @@ final class CredentialScrubTests: XCTestCase {
             .map(LogRedactor.redact).joined(separator: "\n"))
     }
 
+    /// A pass that died between its swap and its unlink leaves the unscrubbed original at a
+    /// hidden staging name; a failed swap-back leaves it at `<name>.recovered-<stamp>`. The next
+    /// pass removes the first and scrubs the second.
+    func testLeftoversOfAnInterruptedPassDoNotKeepTheSecret() throws {
+        let stagedBak = try write(Self.configText,
+                                  workspace.appendingPathComponent(".\(backup().lastPathComponent)"
+                                      + ".tmp-\(UUID().uuidString)"))
+        let stagedLog = try write(Self.dirtyLog, logs.appendingPathComponent(
+            ".a.20250101-120000.log.tmp-\(UUID().uuidString)"))
+        let recoveredBak = try write(Self.configText, workspace.appendingPathComponent(
+            "\(backup().lastPathComponent).recovered-1700000000"))
+        let recoveredLog = try write(Self.dirtyLog, logs.appendingPathComponent(
+            "a.20250101-120000.log.recovered-1700000000"))
+
+        scrub()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagedBak.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagedLog.path))
+        XCTAssertFalse(try text(recoveredBak).contains("hooks.slack.com/services/T0000"))
+        XCTAssertFalse(try text(recoveredLog).contains("hunter22"))
+    }
+
+    /// A line with one byte that is not UTF-8 still loses its secret; the bad byte becomes U+FFFD
+    /// only on a line that changed.
+    func testALineWithABadByteStillLosesItsSecret() throws {
+        let log = logs.appendingPathComponent("a.20250101-120000.log")
+        var bytes = Data("password=hunter22 ".utf8)
+        bytes.append(0xff)
+        bytes.append(0x0A)
+        try bytes.write(to: log)
+        var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), Self.old]
+        XCTAssertEqual(utimensat(AT_FDCWD, log.path, &times, 0), 0)
+        scrub()
+        XCTAssertEqual(try text(log), "password=REDACTED_PASSWORD \u{FFFD}\n")
+    }
+
     // MARK: - C2, C3
 
     func testC2AHeldLogIsSkippedAndTheMarkerAdvances() throws {
@@ -209,8 +245,8 @@ final class CredentialScrubTests: XCTestCase {
     /// Each Mac keeps its own marker: a peer that collected first today does not keep this
     /// Mac's pass off, and neither does the name earlier builds of this PR wrote.
     func testTheMarkerIsThisMacsOwn() throws {
-        XCTAssertEqual(ReportEngine.credentialScrubMarker,
-                       "credential-scrub.\(SharedWorkspace.fileStem(for: SharedWorkspace.currentHost)).done")
+        let stem = SharedWorkspace.fileStem(for: SharedWorkspace.currentHost)
+        XCTAssertEqual(ReportEngine.credentialScrubMarker, "credential-scrub.\(stem).done")
         let state = marker.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
         for name in ["credential-scrub.0000-peer.done", "credential-scrub.done"] {
