@@ -2584,7 +2584,8 @@ struct ReportEngine: Sendable {
         // the run's first minutes; the end of the run rebuilds it with what landed later.
         var wroteEarlySummary = false
         func writeEarlySummary() async {
-            guard !wroteEarlySummary, let config = loadedConfig else { return }
+            guard Self.mayWriteEarly(wrote: wroteEarlySummary, outcomes: outcomes),
+                  let config = loadedConfig else { return }
             wroteEarlySummary = true
             await Self.writeEarlySummary(
                 config: config, workspace: workspace, bin: bin, dataDir: dataDir,
@@ -2939,6 +2940,12 @@ struct ReportEngine: Sendable {
                         ? "[ok] sofa: feeds refreshed"
                         : "[warn] sofa: no feed data — kept the previous cache"))
         return succeeded
+    }
+
+    /// The early summary is written once, and an empty outcome list is not an attempt: it must
+    /// not spend that one write.
+    static func mayWriteEarly(wrote: Bool, outcomes: [CollectOutcome]) -> Bool {
+        !wrote && !outcomes.isEmpty
     }
 
     /// Today's summary from the sources that have landed so far, before the run's slow part.

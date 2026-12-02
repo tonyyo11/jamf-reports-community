@@ -129,8 +129,13 @@ struct SheetRegistry: @unchecked Sendable {
         for sheetID in sheets.applyTo(planned).map(\.write) {
             let name = sheetID.rawValue
             guard let action = actions[name] else {
-                print("[warn] SheetRegistry: no writer registered for SheetID '\(name)' " +
-                      "(template: \(template.identifier)). Add a sheet writer to CoreDashboard.")
+                let text = "[warn] SheetRegistry: no writer registered for SheetID '\(name)' " +
+                    "(template: \(template.identifier)). Add a sheet writer to CoreDashboard."
+                if let onLine {
+                    onLine(.init(timestamp: Date(), level: .warn, text: text))
+                } else {
+                    print(text)
+                }
                 unimplemented.append(sheetID)
                 continue
             }
@@ -149,7 +154,12 @@ struct SheetRegistry: @unchecked Sendable {
             } catch {
                 let failure = SheetRegistry.failure(sheet: name, error: error)
                 failures.append(failure)
-                print("  [fail] \(name): unexpected error — \(failure.error)")
+                let text = "  [fail] \(name): unexpected error — \(failure.error)"
+                if let onLine {
+                    onLine(.init(timestamp: Date(), level: .fail, text: text))
+                } else {
+                    print(text)
+                }
             }
         }
         return (written, failures, unimplemented)

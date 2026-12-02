@@ -113,21 +113,25 @@ private func appendFleetLog(_ message: String) {
 @Sendable
 func notifyOverdueSchedulesHeadless(
     profiles: [String], excluding excluded: Set<String> = [],
-    policy: AutomationPolicy = TickEnvironment.storedPolicy()
+    policy: AutomationPolicy = TickEnvironment.storedPolicy(),
+    tickState: TickState = TickState.load()
 ) async {
     // Excluded profiles' own per-profile agents drop out of the fleet digest;
     // isMulti (fleet-wide) entries are never filtered — they cover every profile.
     let schedules = WorkspaceStore.loadSchedules(
         policy: policy,
         baseProfile: ManagedAutomation.managedBaseProfile(names: profiles, policy: policy))
-    let inputs = LaunchAgentService.healthInputs(schedules: schedules, statusProfile: nil)
+    // One instant for the expected fires and the grace test, so they cannot straddle a fire.
+    let now = Date()
+    let inputs = LaunchAgentService.healthInputs(
+        schedules: schedules, statusProfile: nil, now: now, tickState: tickState)
         .filter { $0.isMulti || !excluded.contains($0.profile) }
-    let overdue = AutomationHealth.evaluate(inputs: inputs)
+    let overdue = AutomationHealth.evaluate(inputs: inputs, now: now)
         .filter { $0.kind == .overdue }
     guard !overdue.isEmpty else { return }
 
     let marker = DayMarker(name: "overdue-notify")
-    let today = SummaryJSONParser.dateFormatter.string(from: Date())
+    let today = SummaryJSONParser.dateFormatter.string(from: now)
     let runProfiles = profiles.filter { !excluded.contains($0) }
     let targets = notifyTargets(in: runProfiles) {
         marker.isStamped(today, in: $0)
@@ -574,11 +578,14 @@ private func scheduledRunSingleBody(
             // leaves collected files at 0600. Mirrors the GUI's tightenOnSuccess.
             await WorkspacePermissionHardener.tightenOffMain(profile: profile)
         }
-        // A continuation that stopped at its budget again is not the end of today's collect: its
-        // report and success card wait for the run that finishes the day (the day's first run
-        // still sends its own, as before the split collect).
-        let continuesLater = continuing != nil && SplitCollect.continuableStop(
-            progress.stop, mode: mode, protectOnly: progress.protectOnly) != nil
+        // A run that stopped at its budget is not the end of today's collect: the success card
+        // waits for the run that finishes the day, so a split day posts one. Metric alerts do not
+        // wait (the ledger sends each rule once a day).
+        // A continuation that stops again also skips its report; the day's first part keeps its.
+        let postsCard = SplitCollect.postsDaySignals(
+            stop: progress.stop, mode: mode, protectOnly: progress.protectOnly)
+        let stoppedAtBudget = !postsCard
+        let continuesLater = continuing != nil && stoppedAtBudget
         // snapshot-only stops after collect; summary.json is already written.
         // Only Jamf Pro collect (via ReportEngine.collect) writes summary.json;
         // School collect does not — avoid a false "Trends updated" claim for School.
@@ -607,11 +614,13 @@ private func scheduledRunSingleBody(
             // standing down is the coordination working, and the `[partial]`
             // line already downgrades the run in Run History. The failure-card
             // path is unchanged: a run that threw never gets here.
-            if honesty.producedFreshSnapshot, !continuesLater {
-                await ScheduledRunSignals.notifyScheduledRun(
-                    config: routingConfig, profile: profile, mode: mode,
-                    artifact: nil, recorder: recorder, now: runStart
-                )
+            if honesty.producedFreshSnapshot {
+                if postsCard {
+                    await ScheduledRunSignals.notifyScheduledRun(
+                        config: routingConfig, profile: profile, mode: mode,
+                        artifact: nil, recorder: recorder, now: runStart
+                    )
+                }
                 await ScheduledRunSignals.notifyMetricAlerts(
                     config: routingConfig, profile: profile, workspace: workspace,
                     recorder: recorder, now: runStart
@@ -669,9 +678,7 @@ private func scheduledRunSingleBody(
         let outputURL = try engine.resolveOutputURL(
             stem: ExportNaming.reportKind(
                 for: .xlsx, schoolMode: isSchool, prefix: config.filePrefix), onLine: onLine)
-        // onLine only carries CLIBridge.LogLine progress during generate; per-sheet
-        // [fail] lines are raw `print` calls in SheetRegistry and bypass both onLine
-        // and the recorder — they reach the console/launchd log only, not Run History.
+        // Per-sheet [fail] lines go through onLine, so the recorder keeps them.
         let template = FullInstanceTemplate()
         let generated: GeneratedReport
         if isSchool {
@@ -703,12 +710,14 @@ private func scheduledRunSingleBody(
         recorder?.record(message)
         // Tighten permissions on generated report and any newly written files.
         await WorkspacePermissionHardener.tightenOffMain(profile: profile)
-        await ScheduledRunSignals.notifyScheduledRun(
-            config: config, profile: profile, mode: mode,
-            artifact: outputURL.lastPathComponent,
-            sheetFailures: failures.count,
-            recorder: recorder, now: runStart
-        )
+        if postsCard {
+            await ScheduledRunSignals.notifyScheduledRun(
+                config: config, profile: profile, mode: mode,
+                artifact: outputURL.lastPathComponent,
+                sheetFailures: failures.count,
+                recorder: recorder, now: runStart
+            )
+        }
         // jamf-cli-only generates from cache without a fresh collect, so its
         // summary isn't "just produced" — skip alerting for it. A collect that
         // stood down for a peer is the same situation arrived at differently:
