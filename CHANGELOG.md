@@ -71,6 +71,9 @@ versions in this repository map to git tags.
 - A link or other non-regular file in place of the newest Protect signature, Protect installer, certificate authority or enrollment-token snapshot now reads "could not be read" instead of "not collected".
 - A config.yaml whose `jamf_cli.collect_skip` holds an item that is not text (a bare number, a nested list or a mapping) no longer stops the app reading the whole file; the item is skipped, as the shared-workspace pin does, and Config Doctor names it. A `collect_skip` that is not a list at all (`collect_skip: sofa`) turns nothing off and Config Doctor says so. The Data Sources switch also reads the list the way the pin does, so such an item no longer makes it refuse with "changed on another Mac".
 - Turning an admin hygiene source on or off in Data Sources no longer fails with "changed on another Mac" when `jamf_cli.collect_opt_in` also holds a name that is not a source, and a list with one item that is not text keeps its valid sources instead of turning them all off.
+- A file named for a date far in the future, or a summary dated years ahead, can no longer pose as the newest snapshot or summary; a Mac in another time zone is still read as collected.
+- Device detail values have control and direction-override characters removed before they are shown.
+- The cross-platform overview keeps the platforms with the most devices when it has to leave some out.
 - The Overview's "Since last collect" no longer shows the benchmark-rule count from an older day's summary as if it were current.
 - A Mac detail value that is a name or department with an underscore (such as FIELD_OPS) is shown as typed instead of being rewritten as a status.
 - The cross-platform overview shows at most five platform cards (with an "N of M shown" line) and cleans platform names read from a summary.
