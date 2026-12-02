@@ -124,8 +124,9 @@ finished, and a workspace it refuses or skips is not counted), it retires
 - the file has no `LimitLoadToSessionType`, or only `Aqua` (launchd is asked about your login
   session only, so a file for another session type is kept and logged).
 
-A run cut short by a refresh in the app, or a report that deferred to another Mac sharing the
-workspace, does not count as finished.
+A run cut short by a refresh in the app does not count as finished. A workspace the run stood
+down for, because another Mac sharing it was collecting or reporting, counts as skipped, like
+one it refused.
 
 Retiring copies the file, with any webhook address removed, to `archived-launchagents` in the
 app's folder under `~/Library/Application Support/JamfReports` (per Mac, never in a shared
