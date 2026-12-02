@@ -101,6 +101,20 @@ enum WorkspacePermissionHardener {
             return SweepResult(touched: 0, failed: 0, enumerated: false)
         }
 
+        // Every chmod is relative to the root, held open here, and refuses a link at any step
+        // below it: a folder swapped for a link mid-walk sends nothing outside. The root's own
+        // links (`/var`, a linked workspace) are followed.
+        let rootFD = open(root.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard rootFD >= 0 else {
+            AppLogger.collect.error(
+                "WorkspacePermissionHardener: cannot open \(root.lastPathComponent, privacy: .private) — sweep skipped"
+            )
+            return SweepResult(touched: 0, failed: 0, enumerated: false)
+        }
+        defer { close(rootFD) }
+        let rootPaths = [root.standardizedFileURL.path,
+                         root.resolvingSymlinksInPath().standardizedFileURL.path]
+
         var touched = 0
         var failed = 0
         var changed = 0
@@ -123,11 +137,17 @@ enum WorkspacePermissionHardener {
 
             beforeChmod(url)
             do {
+                let path = url.standardizedFileURL.path
+                guard let base = rootPaths.first(where: { path.hasPrefix($0 + "/") }) else {
+                    throw POSIXError(.ELOOP)  // not below the root as walked
+                }
+                let relative = String(path.dropFirst(base.count + 1))
+                let noLinks = Int32(AT_SYMLINK_NOFOLLOW_ANY)
                 // Most entries are already right after the first sweep; chmod was most of the cost.
                 var info = stat()
-                if lstat(url.path, &info) != 0 || info.st_mode & 0o7777 != mode {
-                    // Never through a link: an entry swapped for one after the walk saw it.
-                    guard fchmodat(AT_FDCWD, url.path, mode, AT_SYMLINK_NOFOLLOW) == 0 else {
+                if fstatat(rootFD, relative, &info, noLinks) != 0
+                    || info.st_mode & 0o7777 != mode {
+                    guard fchmodat(rootFD, relative, mode, noLinks) == 0 else {
                         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
                     }
                     changed += 1
