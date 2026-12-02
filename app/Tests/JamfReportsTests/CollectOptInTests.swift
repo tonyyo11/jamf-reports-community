@@ -263,6 +263,12 @@ final class CollectOptInTests: XCTestCase {
         XCTAssertEqual(try effective(on: macA), ["admin-accounts", "api-integrations"])
     }
 
+    func testANonStringItemKeepsTheValidEntriesLikeThePin() throws {
+        try write("[admin-accounts, 7]", shared: false)
+        XCTAssertEqual(try typed(), ["admin-accounts"])
+        XCTAssertEqual(try effective(on: macA), ["admin-accounts"])
+    }
+
     // MARK: - Config Doctor
 
     func testDoctorNamesAnUnknownEntryAndANonList() throws {
