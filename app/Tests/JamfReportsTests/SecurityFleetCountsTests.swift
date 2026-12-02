@@ -367,6 +367,15 @@ final class SecurityFleetCountsTests: XCTestCase {
 
     /// Every Mac hardware-encrypted with FileVault off and dropped: FileVault has no share
     /// this run, neither 0% nor 100%, so the score leaves it out.
+    /// No `total_devices` is no fleet size: P0 and P1 are absent, not 0.
+    func testBuildFromItemsIsNilWhenTheSummaryHasNoTotal() throws {
+        let json = try JSONSerialization.data(withJSONObject: [
+            ["section": "summary", "data": ["filevault_encrypted": 3, "gatekeeper_enabled": 3]],
+        ])
+        let items = try JSONDecoder().decode([SecurityReportItem].self, from: json)
+        XCTAssertNil(SecurityFleetCounts.build(items: items, hardware: [:], policy: .default))
+    }
+
     func testHardwareRuleAtIgnoreOverTheWholeFleetDropsTheFileVaultMetric() throws {
         let summary: [String: Any] = ["section": "summary", "data": [
             "total_devices": 2, "filevault_encrypted": 0, "sip_enabled": 2,

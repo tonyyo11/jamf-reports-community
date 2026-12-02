@@ -123,9 +123,13 @@ enum DeviceScanPasses {
         return roundProgress(dataDir: dataDir, stateDir: try? WorkspacePaths.stateDir(for: profile))
     }
 
-    /// The row's own scan time, else its file's snapshot stamp.
-    static func scanDate(_ scannedAt: String?, fileStamp: Date?) -> Date? {
-        scannedAt.flatMap(ISO8601Time.parse) ?? fileStamp
+    /// The row's own scan time, else its file's snapshot stamp. A time past the same future
+    /// allowance a file stamp gets is planted or wrong, so it counts as no time.
+    static func scanDate(_ scannedAt: String?, fileStamp: Date?, now: Date = Date()) -> Date? {
+        let own = scannedAt.flatMap(ISO8601Time.parse).flatMap {
+            $0.timeIntervalSince(now) <= CloudStorage.futureStampLimit ? $0 : nil
+        }
+        return own ?? fileStamp
     }
 
     /// A DDM-enabled Mac with a management id: the Macs `ddm-device-status` holds a row for.
@@ -142,7 +146,7 @@ enum DeviceScanPasses {
         guard let url = FileManager.newestJSONFile(in: dir) else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url),
               let rows = try? JSONDecoder().decode([Row].self, from: data) else { return nil }
-        let stamp = CloudStorage.snapshotTimestamp(of: url).map(ISO8601Time.string)
+        let stamp = CloudStorage.trustedSnapshotTimestamp(of: url).map(ISO8601Time.string)
         return rows.map { row in
             var row = row
             if row.scannedAt == nil { row.scannedAt = stamp }
@@ -186,8 +190,13 @@ enum DeviceScanPasses {
         case (_, nil): return true
         case let (x?, y?):
             guard x != y else { return nil }
-            if let i = Int(x), let j = Int(y), i != j { return i < j }
-            return x < y
+            // Numbers by value, then text: one total order, whatever mix of ids.
+            switch (Int(x), Int(y)) {
+            case let (i?, j?): return i != j ? i < j : x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return x < y
+            }
         }
     }
 

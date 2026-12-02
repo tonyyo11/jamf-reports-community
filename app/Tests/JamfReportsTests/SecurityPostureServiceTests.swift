@@ -10,6 +10,23 @@ final class SecurityPostureServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.totalDevices, 0)
     }
 
+    /// A summary with no `total_devices` is no total of 0: the snapshot says it is not reported.
+    func testSnapshotWithoutTotalDevicesIsMarkedNotReported() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("posture-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("security_20260101T000000.json")
+        try Data(#"[{"section":"summary","data":{"filevault_encrypted":3}}]"#.utf8).write(to: url)
+        let snapshot = try SecurityPostureService.load(from: url, policy: .default, hardware: [:])
+        XCTAssertFalse(snapshot.hasTotal)
+        XCTAssertNil(snapshot.fleetCounts.p0)
+        let items = SecurityPostureView.actionItems(snapshot)
+        XCTAssertNil(items.p0, "no total: P0 is not 0")
+        XCTAssertNil(items.p1, "no total: P1 is not 0")
+        XCTAssertTrue(SecurityPostureService.Snapshot.empty.hasTotal)
+    }
+
     // MARK: - CacheSource derivation
 
     func testCacheSourceWithNilSnapshotDate() {

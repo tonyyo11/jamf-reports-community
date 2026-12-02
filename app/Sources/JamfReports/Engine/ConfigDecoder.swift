@@ -1221,8 +1221,9 @@ struct RetentionConfig: Decodable, Sendable {
 
     var isEnabled: Bool { enabled ?? false }
     var resolvedMode: Mode { Mode(rawValue: (mode ?? "archive").lowercased()) ?? .archive }
-    /// Snapshots older than this many days are archived/deleted. <= 0 disables
-    /// the age rule (keep all by age). Default 365.
+    /// Snapshots older than this many days are archived/deleted. <= 0 turns the age rule off, so
+    /// age protects nothing and only `keepCount` does: with a count floor the sweep acts on every
+    /// older file; with no floor either, retention is inactive and removes nothing. Default 365.
     var keepDays: Int { snapshotKeepDays ?? 365 }
     /// Always keep at least this many newest files per kind regardless of age.
     /// 0 = no count floor. Default 0.

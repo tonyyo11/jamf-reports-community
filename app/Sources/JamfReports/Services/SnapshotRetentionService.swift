@@ -343,6 +343,9 @@ enum SnapshotRetentionService {
         return SweepResult(acted: acted, failed: failed)
     }
 
+    /// Most numbered names tried (`-2` through `-100`) before an archive move gives up.
+    static let maxArchiveNameTries = 100
+
     /// Archive (move) or delete one file. Returns true on success.
     ///
     /// Failures are emitted through `onLine` (as well as `AppLogger`) so the run log
@@ -358,7 +361,7 @@ enum SnapshotRetentionService {
         case .delete:
             do { try fm.removeItem(at: url); return true }
             catch {
-                let name = url.lastPathComponent
+                let name = ConfigSchema.displayText(url.lastPathComponent)
                 let desc = error.englishDescription
                 AppLogger.collect.warning(
                     "SnapshotRetentionService: delete failed for \(name, privacy: .private): \(desc, privacy: .private)"
@@ -371,22 +374,47 @@ enum SnapshotRetentionService {
             }
         case .archive:
             guard let destDir = archiveDir else { return false }
-            let dest = destDir.appendingPathComponent(url.lastPathComponent)
+            let name = ConfigSchema.displayText(url.lastPathComponent)
+            func warn(_ detail: String) {
+                AppLogger.collect.warning(
+                    "SnapshotRetentionService: \(detail, privacy: .private) for \(name, privacy: .private)")
+                onLine(.init(timestamp: Date(), level: .warn,
+                             text: "[warn] retention: \(detail) for \(name)"))
+            }
+            // Moving a file into the folder it is in would replace it with itself.
+            let folders = [url.deletingLastPathComponent(), destDir]
+                .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
+            guard folders[0].caseInsensitiveCompare(folders[1]) != .orderedSame else {
+                warn("the archive folder is the folder it is in, not archived")
+                return false
+            }
+            let stem = url.deletingPathExtension().lastPathComponent
+            let ext = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
             do {
                 try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
-                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-                try fm.moveItem(at: url, to: dest)
-                return true
+                // An archived entry is never replaced or followed: the move is exclusive and
+                // the newcomer takes the next numbered name. A peer can fill the archive, so
+                // the search is bounded; none free leaves the source where it is.
+                for n in 1...maxArchiveNameTries {
+                    let dest = destDir.appendingPathComponent(
+                        n == 1 ? url.lastPathComponent : "\(stem)-\(n)\(ext)")
+                    do {
+                        try AtomicInstall.installExclusive(url, at: dest)
+                        return true
+                    } catch let error as POSIXError where error.code == .EEXIST {
+                        continue
+                    } catch let error as POSIXError where error.code == .EXDEV {
+                        // shortcut: across volumes the check and the copy are two calls.
+                        var held = stat()
+                        guard lstat(dest.path, &held) != 0 else { continue }
+                        try fm.moveItem(at: url, to: dest)
+                        return true
+                    }
+                }
+                warn("no free archive name, left in place")
+                return false
             } catch {
-                let name = url.lastPathComponent
-                let desc = error.englishDescription
-                AppLogger.collect.warning(
-                    "SnapshotRetentionService: archive failed for \(name, privacy: .private): \(desc, privacy: .private)"
-                )
-                onLine(.init(
-                    timestamp: Date(), level: .warn,
-                    text: "[warn] retention: archive failed for \(name): \(desc)"
-                ))
+                warn("archive failed (\(error.englishDescription))")
                 return false
             }
         }

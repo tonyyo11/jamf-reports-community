@@ -83,6 +83,23 @@ final class DeviceScanPassesTests: XCTestCase {
         XCTAssertEqual(try target("8", site: "10").siteId, "10")
     }
 
+    /// Numeric and text site ids make one total order: numbers by value, then text.
+    func testSiteOrderIsTheSameForEveryInputOrder() throws {
+        let sites = ["10", "1a", "2", "abc"]  // expected order below
+        func permutations(_ items: [String]) -> [[String]] {
+            guard let first = items.first else { return [[]] }
+            return permutations(Array(items.dropFirst())).flatMap { rest in
+                (0...rest.count).map { var r = rest; r.insert(first, at: $0); return r }
+            }
+        }
+        for input in permutations(sites) {
+            let targets = try input.enumerated().map { try target("\($0.offset)", site: $0.element) }
+            let bySite = DeviceScanPasses.passOrder(targets, health: [], ddm: [])
+                .map { $0.siteId ?? "" }
+            XCTAssertEqual(bySite, ["2", "10", "1a", "abc"], "input \(input)")
+        }
+    }
+
     // MARK: - Merge
 
     func testMergeCarriesRecentRowsAndDropsOldOrGoneMacs() {
@@ -112,6 +129,33 @@ final class DeviceScanPassesTests: XCTestCase {
         let stamp = try XCTUnwrap(CloudStorage.snapshotTimestamp(of: file))
         XCTAssertEqual(rows.first { $0.deviceId == "1" }?.scannedAt, ISO8601Time.string(stamp))
         XCTAssertEqual(rows.first { $0.deviceId == "2" }?.scannedAt, "2026-11-01T08:00:00Z")
+    }
+
+    /// A file stamped far in the future is no scan date: the row stays unscanned, so it
+    /// sorts first and ages out like any other.
+    func testAFutureStampedFileGivesItsRowsNoScanDate() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scan-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let kindDir = dir.appendingPathComponent("mdm-command-health", isDirectory: true)
+        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
+        try #"[{"deviceId":"1","name":"A","failedCount":0,"pendingCount":0,"failedCommands":[]}]"#
+            .write(to: kindDir.appendingPathComponent("mdm-command-health_29990101T000000.json"),
+                   atomically: true, encoding: .utf8)
+        let rows = try XCTUnwrap(DeviceScanPasses.earlierRows(
+            kind: "mdm-command-health", dataDir: dir, as: MDMCommandHealthRecord.self))
+        XCTAssertNil(rows.first?.scannedAt)
+    }
+
+    /// A row's own `scannedAt` far ahead is no scan date, so it falls back to the file's
+    /// stamp, or to never scanned.
+    func testAFutureScannedAtIsNotAScanDate() {
+        let planted = "2099-01-01T00:00:00Z"
+        let stamp = Date(timeIntervalSinceNow: -86_400)
+        XCTAssertNil(DeviceScanPasses.scanDate(planted, fileStamp: nil))
+        XCTAssertEqual(DeviceScanPasses.scanDate(planted, fileStamp: stamp), stamp)
+        XCTAssertTrue(DeviceScanPasses.latestDates([health("1", planted)]).isEmpty)
+        XCTAssertNotNil(DeviceScanPasses.scanDate(iso(daysAgo: 1), fileStamp: nil))
     }
 
     func testAnUnreadableEarlierSnapshotIsNotNoSnapshot() throws {

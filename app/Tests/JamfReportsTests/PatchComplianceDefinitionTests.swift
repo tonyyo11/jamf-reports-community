@@ -313,6 +313,35 @@ final class PatchComplianceDefinitionTests: XCTestCase {
             "\u{2014}")
     }
 
+    /// A title no device reports on has no share: it is in no band, not 0% and Critical.
+    func testPatchSummaryDashboardCountsATitleWithNoDevicesInNoBand() throws {
+        let dash = try summaryDashboard(patchRows: threeTitleSnapshotRows + [
+            GoldenFleetWorkspace.patchRow(id: "7", title: "Empty", onLatest: 0, total: 0),
+        ])
+        let ws = try XCTUnwrap(dash.workbook.sheet(named: "Patch Summary Dashboard"))
+        let cells = ws.dedupedCells
+        func count(_ label: String) throws -> String {
+            let l = try XCTUnwrap(cells.first {
+                if case .string(let s) = $0.value { return $0.col == 0 && s == label }
+                return false
+            })
+            return "\(try XCTUnwrap(cells.first { $0.row == l.row && $0.col == 1 }).value)"
+        }
+        let before = try summaryDashboard(patchRows: threeTitleSnapshotRows)
+        let beforeCells = try XCTUnwrap(before.workbook.sheet(named: "Patch Summary Dashboard"))
+            .dedupedCells
+        func beforeCount(_ label: String) throws -> String {
+            let l = try XCTUnwrap(beforeCells.first {
+                if case .string(let s) = $0.value { return $0.col == 0 && s == label }
+                return false
+            })
+            return "\(try XCTUnwrap(beforeCells.first { $0.row == l.row && $0.col == 1 }).value)"
+        }
+        XCTAssertEqual(try count("High Risk (<50%)"), "int(1)")
+        XCTAssertEqual(try count("High Risk (<50%)"), try beforeCount("High Risk (<50%)"))
+        XCTAssertEqual(try count("Total Patch Titles"), "int(4)")
+    }
+
     /// The sheet rescales each title through Double; a total near Int.max trapped the Int
     /// conversion before such a row was skipped.
     func testPatchSummaryDashboardSkipsAPlantedSnapshotWithHugeTotals() throws {

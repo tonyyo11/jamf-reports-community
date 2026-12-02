@@ -3590,6 +3590,16 @@ struct ReportEngine: Sendable {
         collectStart: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) throws -> KindCollectResult {
+        // Exit 7 that printed only the error envelope returned no data at all.
+        if isPartialFailure, jsonPayload(from: data) == nil,
+           JamfCLIErrorEnvelope.parse(data) != nil {
+            onLine(.init(timestamp: Date(), level: .warn,
+                text: "[warn] \(kind): exit 7 (partial failure) — no data returned, "
+                    + "snapshot not saved"))
+            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                cause: FailureCause.classify(exitCode: outcome.exitCode, stdout: data))
+            return KindCollectResult(outcome: outcome, saved: false)
+        }
         if isPartialFailure {
             // exit 7 (v1.19.0+): some sub-operations failed, but stdout
             // contains valid JSON for the successful subset. Save it and
@@ -5355,14 +5365,19 @@ struct ReportEngine: Sendable {
     }
 
     static func jsonPayload(from data: Data) -> Data? {
+        let payload: Data
         if (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil {
-            return data
+            payload = data
+        } else {
+            // After the payload only jamf-cli's error envelope is forgiven: with `--output json`
+            // a failing exit (exit 7's partial data, `config validate`) prints it there
+            // (`formatErrorTo`).
+            guard let values = jsonValues(in: data), let first = values.first,
+                  values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
+            payload = first
         }
-        // After the payload only jamf-cli's error envelope is forgiven: with `--output json` a
-        // failing exit (exit 7's partial data, `config validate`) prints it there (`formatErrorTo`).
-        guard let values = jsonValues(in: data), let first = values.first,
-              values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
-        return first
+        // An envelope alone (exit 7 with no data) is no payload to save as a snapshot.
+        return isErrorEnvelope(payload) ? nil : payload
     }
 
     /// The top-level arrays and objects in `data`, in order, after any text before the first one;

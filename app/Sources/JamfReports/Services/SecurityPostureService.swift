@@ -26,6 +26,8 @@ struct SecurityPostureService: Sendable {
         /// Per-kind newest-file dates for the freshness chip row. Single-kind
         /// screen — one `security` entry when a snapshot exists.
         var sourceDates: [String: Date] = [:]
+        /// False when the summary carried no `total_devices`; `totalDevices` is then not a count.
+        var hasTotal = true
         /// Non-nil only when a snapshot file existed but could not be read/decoded —
         /// a true failure, distinct from `.empty` (no data collected yet).
         var loadError: String? = nil
@@ -185,6 +187,7 @@ struct SecurityPostureService: Sendable {
             sourceFile: url,
             snapshotDate: mtime,
             sourceDates: sourceDates,
+            hasTotal: summary?.totalDevices != nil,
             fleetCounts: fleet,
             policy: policy
         )

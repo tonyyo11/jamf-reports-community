@@ -255,14 +255,13 @@ struct HtmlReport: Sendable {
     /// count: jamf-cli's device-compliance rows (name, serial, managed, stale, days since
     /// contact) do not, and a missing count read as zero failures claimed 100%.
     func buildComplianceTile(deviceCompliance: [[String: Any]]) -> String {
-        guard deviceCompliance.contains(where: {
-            $0["failure_count"] != nil || $0["failures_count"] != nil
-        }) else { return "" }
-        let total = deviceCompliance.count
-        let passing = deviceCompliance.filter { item -> Bool in
-            let failCount = asInt(item["failure_count"]) ?? asInt(item["failures_count"]) ?? 0
-            return failCount == 0
-        }.count
+        // A row with no count was not judged: it is neither passing nor failing.
+        let counts = deviceCompliance.compactMap {
+            asInt($0["failure_count"]) ?? asInt($0["failures_count"])
+        }
+        guard !counts.isEmpty else { return "" }
+        let total = counts.count
+        let passing = counts.filter { $0 == 0 }.count
         let failing = total - passing
         let pct = total > 0 ? Double(passing) / Double(total) * 100 : 0
         let colorCls = pct >= 95 ? "compliance-hero-green"

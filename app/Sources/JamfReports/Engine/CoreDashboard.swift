@@ -283,7 +283,7 @@ struct CoreDashboard: Sendable {
                     .map { percentLabel($0, total: total) } ?? "—"
             }
             var fields: [(String, String)] = [
-                ("Total Computers", "\(total)"),
+                ("Total Computers", s.totalDevices.map { "\($0)" } ?? "\u{2014}"),
                 ("FileVault Encrypted", onLabel(.fileVault, s.fileVaultEncrypted)),
                 ("Gatekeeper Enabled", onLabel(.gatekeeper, s.gatekeeperEnabled)),
                 ("SIP Enabled", onLabel(.sip, s.sipEnabled)),
@@ -911,20 +911,22 @@ struct CoreDashboard: Sendable {
 
         // Summary block
         if let summary = first["summary"] as? [String: Any] {
-            let fields: [(String, Any)] = [
-                ("Total Policies", asInt(summary["total_policies"]) ?? 0),
-                ("Enabled", asInt(summary["enabled"]) ?? 0),
-                ("Disabled", asInt(summary["disabled"]) ?? 0),
-                ("Config Findings", asInt(summary["config_findings"]) ?? 0),
-                ("Warnings", asInt(summary["warnings"]) ?? 0),
-                ("Info", asInt(summary["info"]) ?? 0),
+            let fields: [(String, Int?)] = [
+                ("Total Policies", asInt(summary["total_policies"])),
+                ("Enabled", asInt(summary["enabled"])),
+                ("Disabled", asInt(summary["disabled"])),
+                ("Config Findings", asInt(summary["config_findings"])),
+                ("Warnings", asInt(summary["warnings"])),
+                ("Info", asInt(summary["info"])),
             ]
             ws.write("Metric", row: row, col: 0, format: .header)
             ws.write("Count", row: row, col: 1, format: .header)
             row += 1
             for (label, value) in fields {
                 ws.write(label, row: row, col: 0, format: .cell)
-                ws.write(value as? Int ?? 0, row: row, col: 1, format: .cell)
+                // Absent in the snapshot is not 0.
+                if let value { ws.write(value, row: row, col: 1, format: .cell) }
+                else { ws.write("\u{2014}", row: row, col: 1, format: .cell) }
                 row += 1
             }
             row += 1
@@ -2260,7 +2262,7 @@ struct CoreDashboard: Sendable {
     /// The stamp of the scan snapshot the sheet reads, for rows an older build wrote.
     private func scanFileStamp(_ kind: String) -> Date? {
         FileManager.newestSnapshot(among: snapshotCandidates(names: [kind]))
-            .flatMap(CloudStorage.snapshotTimestamp(of:))
+            .flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
     }
 
     /// A row's scan time (`scannedAt`, else its file's stamp); blank when unknown.
@@ -2607,7 +2609,8 @@ struct CoreDashboard: Sendable {
             let latest: String
             let adjTotal: Int
             let adjSecondary: Int
-            let adjPct: Double
+            /// Nil for a title with no devices: it has no share, so no band.
+            let adjPct: Double?
         }
 
         let patchRows: [PatchRow] = patchItems.compactMap { item in
@@ -2620,7 +2623,7 @@ struct CoreDashboard: Sendable {
                 primary > 0 ? Int((Double(primary) * activeRatio).rounded()) : 0,
                 adjTotal
             )
-            let adjPct = adjTotal > 0 ? Double(adjPrimary) / Double(adjTotal) : 0.0
+            let adjPct = adjTotal > 0 ? Double(adjPrimary) / Double(adjTotal) : nil
             return PatchRow(
                 title: item.title,
                 latest: item.latest,
@@ -2632,11 +2635,12 @@ struct CoreDashboard: Sendable {
 
         let totalTitles = patchRows.count
         let fleetPct = PatchStatusService.fleetCompliancePct(patchItems)
-        let excellent = patchRows.filter { $0.adjPct >= 0.95 }.count
-        let good = patchRows.filter { $0.adjPct >= 0.80 && $0.adjPct < 0.95 }.count
-        let warning = patchRows.filter { $0.adjPct >= 0.50 && $0.adjPct < 0.80 }.count
-        let critical = patchRows.filter { $0.adjPct < 0.50 }.count
-        let top10 = patchRows.sorted { $0.adjPct < $1.adjPct }.prefix(10)
+        let measured = patchRows.compactMap { row in row.adjPct.map { (row, $0) } }
+        let excellent = measured.filter { $0.1 >= 0.95 }.count
+        let good = measured.filter { $0.1 >= 0.80 && $0.1 < 0.95 }.count
+        let warning = measured.filter { $0.1 >= 0.50 && $0.1 < 0.80 }.count
+        let critical = measured.filter { $0.1 < 0.50 }.count
+        let top10 = measured.sorted { $0.1 < $1.1 }.prefix(10)
 
         let ws = workbook.addSheet("Patch Summary Dashboard")
         let ts = ISO8601Time.string(Date())
@@ -2712,11 +2716,11 @@ struct CoreDashboard: Sendable {
         let top10Hdrs = ["Title", "Latest Version", "Adjusted Completion %", "Out of Date (Adj)"]
         for (col, h) in top10Hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
-        for pr in top10 {
-            let adjPctStr = config.percentFormat.text(pr.adjPct * 100)
+        for (pr, pct) in top10 {
+            let adjPctStr = config.percentFormat.text(pct * 100)
             ws.write(pr.title, row: row, col: 0, format: .cell)
             ws.write(pr.latest, row: row, col: 1, format: .cell)
-            ws.write(adjPctStr, row: row, col: 2, format: Self.colorForPct(pr.adjPct * 100))
+            ws.write(adjPctStr, row: row, col: 2, format: Self.colorForPct(pct * 100))
             ws.write(pr.adjSecondary, row: row, col: 3, format: .cell)
             row += 1
         }
@@ -3100,7 +3104,7 @@ struct CoreDashboard: Sendable {
         for item in items {
             guard case .summary(let s) = item else { continue }
             let total = s.data.totalDevices ?? 0
-            m.totalDevices = total
+            m.totalDevices = s.data.totalDevices
             let fleet = securityFleet(items: items)
             applySecurityControlPcts(to: &m, data: s.data, total: total, fleet: fleet)
             if let fleet {
@@ -3879,7 +3883,7 @@ struct CoreDashboard: Sendable {
     }
 
     private func percentLabel(_ value: Int?, total: Int) -> String {
-        guard let value, total > 0 else { return "0" }
+        guard let value, total > 0 else { return "\u{2014}" }
         let pct = Double(value) / Double(total) * 100
         return "\(value) (\(config.percentFormat.text(pct)))"
     }
