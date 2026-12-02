@@ -105,6 +105,27 @@ final class WorkspaceFileModeTests: XCTestCase {
         XCTAssertEqual(try mode(root.appendingPathComponent("fresh")), 0o700)
     }
 
+    /// A folder named through another case of the workspace path is still inside it.
+    func testACaseVariantOfTheWorkspacePathCountsAsInside() throws {
+        let workspace = root.appendingPathComponent("Modes", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let folder = root.appendingPathComponent("modes/state", isDirectory: true)
+        try WorkspacePaths.createFolder(folder, inside: workspace)
+        XCTAssertEqual(try mode(folder), 0o700)
+    }
+
+    /// Every folder `createFolder` makes inside the workspace is owner-only, the intermediate
+    /// ones included.
+    func testCreateFolderMakesEveryNewComponentOwnerOnly() throws {
+        let workspace = root.appendingPathComponent("deep", isDirectory: true)
+        let folder = workspace.appendingPathComponent("a/b/c", isDirectory: true)
+        try WorkspacePaths.createFolder(folder, inside: workspace)
+        for url in [workspace, workspace.appendingPathComponent("a"),
+                    workspace.appendingPathComponent("a/b"), folder] {
+            XCTAssertEqual(try mode(url), 0o700, url.lastPathComponent)
+        }
+    }
+
     func testTheDeviceCacheSidecarIsOwnerOnly() throws {
         let cache = root.appendingPathComponent("device-1.json")
         CLIBridge.writeDeviceDetailFreshnessSidecar(for: cache)

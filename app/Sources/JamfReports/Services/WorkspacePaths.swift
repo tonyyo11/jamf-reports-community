@@ -490,9 +490,27 @@ enum WorkspacePaths {
     /// `WorkspacePermissionHardener` leaves a workspace; outside it (a shared `output_dir` or
     /// `retention.archive_dir`) at the default mode, as report outputs are.
     static func createFolder(_ folder: URL, inside workspace: URL?) throws {
-        try FileManager.default.createDirectory(
-            at: folder, withIntermediateDirectories: true,
-            attributes: isInWorkspace(folder, workspace) ? [.posixPermissions: 0o700] : nil)
+        guard isInWorkspace(folder, workspace) else {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return
+        }
+        // mkdir with 0700 (umask only takes bits away), then the exact mode: a new folder is
+        // never wider than owner-only, not even between its creation and a chmod.
+        var missing: [URL] = []
+        var current = folder.standardizedFileURL
+        while !FileManager.default.fileExists(atPath: current.path), current.path != "/" {
+            missing.insert(current, at: 0)
+            current = current.deletingLastPathComponent()
+        }
+        for url in missing {
+            if mkdir(url.path, 0o700) == 0 {
+                chmod(url.path, 0o700)
+            } else if errno != EEXIST {
+                let cause = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                throw CocoaError(.fileWriteUnknown, userInfo: [
+                    NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: cause])
+            }
+        }
     }
 
     /// Whether `url` (which need not exist) lies inside `workspace`, links resolved.
