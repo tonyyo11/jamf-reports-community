@@ -58,6 +58,39 @@ final class WorkspaceFileModeTests: XCTestCase {
         XCTAssertEqual(try mode(url), 0o600)
     }
 
+    func testTheSiteScopeStateFolderIsOwnerOnly() throws {
+        let state = root.appendingPathComponent("jamf-cli-data/state", isDirectory: true)
+        try SiteScopeRecord(scope: .unknown, collectedAt: Date(), profile: "p")
+            .save(stateDir: state)
+        XCTAssertEqual(try mode(state), 0o700)
+    }
+
+    /// The report archive inside the workspace is owner-only; one outside it keeps the default.
+    func testTheReportArchiveIsOwnerOnlyOnlyInsideTheWorkspace() throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let workspace = root.appendingPathComponent("modes", isDirectory: true)
+        let reports = workspace.appendingPathComponent("Generated Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: reports, withIntermediateDirectories: true)
+        let engine = ReportEngine(
+            config: try ConfigLoader.loadFromString("output: {}\n"),
+            dataDir: workspace.appendingPathComponent("jamf-cli-data"),
+            workspace: WorkspaceID("modes"))
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-report-archive-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        for (archive, expected) in [(reports.appendingPathComponent("archive"), 0o700),
+                                    (outside, 0o755)] {
+            for day in ["2026-11-01_000000", "2026-11-02_000000"] {
+                try Data("x".utf8).write(
+                    to: reports.appendingPathComponent("jamf_report_modes_\(day).xlsx"))
+            }
+            engine.archiveOldRuns(
+                outputDir: reports, archiveDir: archive, stem: "jamf_report_modes", keep: 1)
+            XCTAssertEqual(try mode(archive), expected, archive.lastPathComponent)
+        }
+    }
+
     func testTheDeviceCacheSidecarIsOwnerOnly() throws {
         let cache = root.appendingPathComponent("device-1.json")
         CLIBridge.writeDeviceDetailFreshnessSidecar(for: cache)

@@ -88,7 +88,9 @@ struct WorkspaceMergeJournal: Equatable, Sendable {
     static func markStarted(
         planSHA256: String, target: String, mergedFolder: String, done: Int, appSupport: URL
     ) throws {
-        try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: appSupport, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]  // a rerun of a step rewrites the same bytes
         try AtomicInstall.write(

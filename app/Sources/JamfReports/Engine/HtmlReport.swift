@@ -644,7 +644,10 @@ struct HtmlReport: Sendable {
         do {
             let data = try JSONSerialization.data(
                 withJSONObject: history, options: [.prettyPrinted])
-            try data.write(to: path, options: .atomic)
+            // Owner-only inside the workspace; a file outside it keeps its mode.
+            try AtomicInstall.write(
+                data, to: path,
+                mode: WorkspacePaths.isInWorkspace(path, workspaceURL) ? 0o600 : nil)
         } catch {
             warn("[warn] html.history_file \"\(name)\" is not written: "
                 + ConfigSchema.displayText(error.englishDescription))

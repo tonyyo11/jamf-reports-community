@@ -210,10 +210,13 @@ struct ReportEngine: Sendable {
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
     }
 
+    /// This engine's workspace folder; nil for an engine with none (tests).
+    private var workspaceFolder: URL? { workspace.map { WorkspacePaths.workspaceURL(for: $0) } }
+
     /// Best effort, like the PNG writes: a folder that cannot be made is logged, not fatal.
     private func createPNGFolder(_ folder: URL) {
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(folder, inside: workspaceFolder)
         } catch {
             AppLogger.report.warning("""
                 generate: could not create \(folder.path, privacy: .private) for chart PNGs: \
@@ -352,7 +355,7 @@ struct ReportEngine: Sendable {
         }
 
         do {
-            try fm.createDirectory(at: archiveDir, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(archiveDir, inside: workspaceFolder)
         } catch {
             let msg = "[warn] Could not create archive dir \(archiveDir.lastPathComponent): "
                 + error.englishDescription

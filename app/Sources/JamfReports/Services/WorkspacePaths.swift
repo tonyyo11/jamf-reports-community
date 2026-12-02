@@ -490,13 +490,17 @@ enum WorkspacePaths {
     /// `WorkspacePermissionHardener` leaves a workspace; outside it (a shared `output_dir` or
     /// `retention.archive_dir`) at the default mode, as report outputs are.
     static func createFolder(_ folder: URL, inside workspace: URL?) throws {
-        let owned = workspace.map {
-            isInside(URL(fileURLWithPath: resolvedForPolicy(folder)),
-                     root: URL(fileURLWithPath: resolvedForPolicy($0)))
-        } ?? false
         try FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true,
-            attributes: owned ? [.posixPermissions: 0o700] : nil)
+            attributes: isInWorkspace(folder, workspace) ? [.posixPermissions: 0o700] : nil)
+    }
+
+    /// Whether `url` (which need not exist) lies inside `workspace`, links resolved.
+    static func isInWorkspace(_ url: URL, _ workspace: URL?) -> Bool {
+        workspace.map {
+            isInside(URL(fileURLWithPath: resolvedForPolicy(url)),
+                     root: URL(fileURLWithPath: resolvedForPolicy($0)))
+        } ?? false
     }
 
     private static func isInside(_ url: URL, root: URL) -> Bool {
