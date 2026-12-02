@@ -37,9 +37,8 @@ struct OverviewChanges: Equatable, Sendable {
     static let patchMaxAgeDays = 8
 
     /// Each part from the newest summary that has it: Mac counts come every two days, patch
-    /// scans weekly, so one summary rarely holds all three. The benchmark rules count only
-    /// from the card's own day. Nil when no
-    /// summary carries a part.
+    /// scans weekly, so one summary rarely holds all three. A benchmark part from another
+    /// day than the card's anchor day is not shown. Nil when no summary carries a part.
     static func build(summaries: [DailySummary], format: PercentFormat) -> OverviewChanges? {
         let sorted = summaries.sorted { $0.date < $1.date }
         let computers = sorted.last { $0.changes?.computers != nil }
