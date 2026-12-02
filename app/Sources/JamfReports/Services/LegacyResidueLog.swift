@@ -21,12 +21,8 @@ enum LegacyResidueLog {
     }
 
     static func append(_ line: String, in logsDir: URL = logsDirectory()) throws {
-        // Owner-only: `createFolder` makes a missing one 0700, and one launchd made before 2.8
-        // at the default mode is tightened (crash logs and run output sit beside this log).
-        try WorkspacePaths.createFolder(logsDir, inside: logsDir)
-        guard chmod(logsDir.path, 0o700) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EPERM)
-        }
+        // A folder launchd made before 2.8 at the default mode is tightened too.
+        try WorkspacePaths.makeOwnerOnlyFolder(logsDir)
         try FleetReportEmitter.appendLog(line, in: logsDir, fileName: fileName)
     }
 

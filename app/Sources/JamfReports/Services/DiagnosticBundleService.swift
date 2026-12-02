@@ -616,10 +616,7 @@ enum DiagnosticBundleService {
     }
 
     private static func makePrivateFolder(_ url: URL) throws {
-        let mode: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
-        try FileManager.default.createDirectory(
-            at: url, withIntermediateDirectories: true, attributes: mode)
-        try FileManager.default.setAttributes(mode, ofItemAtPath: url.path)
+        try WorkspacePaths.makeOwnerOnlyFolder(url)
     }
 
     private static let scopeIDKeys: Set<String> = ["tenant-id", "environment-id"]
@@ -777,16 +774,8 @@ enum DiagnosticBundleService {
         options: DiagnosticBundleOptions, now: Date
     ) throws -> URL {
         let fm = FileManager.default
-        // 0o700: diagnostic output is per-user sensitive; no group/world read.
-        try fm.createDirectory(
-            at: outputDir, withIntermediateDirectories: true,
-            attributes: [.posixPermissions: NSNumber(value: Int16(0o700))]
-        )
-        // createDirectory attributes are a no-op when the directory already
-        // exists (e.g. created 0o755 by an earlier app version) — tighten it.
-        try? fm.setAttributes(
-            [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: outputDir.path
-        )
+        // Diagnostic output is per-user sensitive; one made 0o755 by an earlier build is tightened.
+        try makePrivateFolder(outputDir)
         let stamp = timestamp(now)
         // Random suffix so a second app instance's defer-cleanup can't wipe this
         // run's staging mid-write if two bundles start in the same clock second.

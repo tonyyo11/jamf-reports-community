@@ -47,6 +47,19 @@ final class LegacyResidueLogTests: XCTestCase {
         XCTAssertEqual(try mode(logs), 0o700)
     }
 
+    func testALinkedLogsFolderIsRefusedAndItsTargetKeepsItsMode() throws {
+        let target = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        chmod(target.path, 0o755)
+        try FileManager.default.createDirectory(
+            at: logs.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: logs, withDestinationURL: target)
+        XCTAssertThrowsError(try LegacyResidueLog.append("retired 1 schedule", in: logs))
+        XCTAssertEqual(try mode(target), 0o755)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: target.appendingPathComponent(LegacyResidueLog.fileName).path))
+    }
+
     func testOncePerDayLogsEachKeyOnceADay() throws {
         let day = Date(timeIntervalSince1970: 1_790_000_000)
         let nextDay = day.addingTimeInterval(86_400)
