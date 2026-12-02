@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- A scan time far in the future, or a scan file stamped in the future, no longer makes a Mac look freshly scanned; it is rescanned and shows no Scanned date.
 - Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.
 - The Policy Health sheet shows a dash for a summary figure jamf-cli did not report, instead of 0.
 - The HTML report's computer compliance tile no longer counts a computer with no failure count as passing; it is left out of the share.

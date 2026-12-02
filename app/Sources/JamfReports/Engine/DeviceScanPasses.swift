@@ -123,9 +123,13 @@ enum DeviceScanPasses {
         return roundProgress(dataDir: dataDir, stateDir: try? WorkspacePaths.stateDir(for: profile))
     }
 
-    /// The row's own scan time, else its file's snapshot stamp.
-    static func scanDate(_ scannedAt: String?, fileStamp: Date?) -> Date? {
-        scannedAt.flatMap(ISO8601Time.parse) ?? fileStamp
+    /// The row's own scan time, else its file's snapshot stamp. A time past the same future
+    /// allowance a file stamp gets is planted or wrong, so it counts as no time.
+    static func scanDate(_ scannedAt: String?, fileStamp: Date?, now: Date = Date()) -> Date? {
+        let own = scannedAt.flatMap(ISO8601Time.parse).flatMap {
+            $0.timeIntervalSince(now) <= CloudStorage.futureStampLimit ? $0 : nil
+        }
+        return own ?? fileStamp
     }
 
     /// A DDM-enabled Mac with a management id: the Macs `ddm-device-status` holds a row for.

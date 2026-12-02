@@ -147,6 +147,17 @@ final class DeviceScanPassesTests: XCTestCase {
         XCTAssertNil(rows.first?.scannedAt)
     }
 
+    /// A row's own `scannedAt` far ahead is no scan date, so it falls back to the file's
+    /// stamp, or to never scanned.
+    func testAFutureScannedAtIsNotAScanDate() {
+        let planted = "2099-01-01T00:00:00Z"
+        let stamp = Date(timeIntervalSinceNow: -86_400)
+        XCTAssertNil(DeviceScanPasses.scanDate(planted, fileStamp: nil))
+        XCTAssertEqual(DeviceScanPasses.scanDate(planted, fileStamp: stamp), stamp)
+        XCTAssertTrue(DeviceScanPasses.latestDates([health("1", planted)]).isEmpty)
+        XCTAssertNotNil(DeviceScanPasses.scanDate(iso(daysAgo: 1), fileStamp: nil))
+    }
+
     func testAnUnreadableEarlierSnapshotIsNotNoSnapshot() throws {
         let dir = tempDir()
         XCTAssertEqual(DeviceScanPasses.earlierRows(
