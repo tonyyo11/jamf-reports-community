@@ -146,7 +146,10 @@ final class ConfigDoctorAssemblerTests: XCTestCase {
     }
 
     func testAWorkspaceUnderTheOldCLIDomainsRootIsACandidate() throws {
-        let cliRoot = root.appendingPathComponent("cli-root", isDirectory: true)
+        // Under home, since a root in the temp folder is refused as sensitive.
+        let cliRoot = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-test-cli-root-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: cliRoot) }
         try writeSummaries(count: 4, under: cliRoot, profile: profile)
         let prefs = try cliPreferences(root: cliRoot)
 

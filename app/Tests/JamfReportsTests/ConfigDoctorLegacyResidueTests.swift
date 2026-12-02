@@ -170,6 +170,90 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertFalse(hint.contains("prod.daily.plist"), hint)
     }
 
+    private let sampleArgs = [
+        "/Applications/JamfReports.app/Contents/MacOS/JamfReports", "--scheduled-run",
+        "--profile", "prod", "--mode", "jamf-cli-only",
+    ]
+
+    func testALinkedPlistGetsARowButNoCommand() throws {
+        let agents = try folder("LaunchAgents")
+        let prefix = LaunchAgentWriter.labelPrefix
+        try plist("\(prefix).prod.daily", args: sampleArgs, in: agents)
+        let target = agents.appendingPathComponent("\(prefix).prod.daily.plist")
+        let link = agents.appendingPathComponent("\(prefix).link.plist")
+        try fm.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+
+        XCTAssertEqual(rows.count, 2)
+        let linked = try XCTUnwrap(rows.first { $0.detail.contains("\(prefix).link.plist") })
+        XCTAssertTrue(linked.detail.contains("not a plain file"), linked.detail)
+        XCTAssertFalse(linked.hint?.contains("mv ") ?? false, linked.hint ?? "")
+        XCTAssertTrue(rows.first { $0.detail.contains("prod.daily.plist") && $0.id != linked.id }?
+            .hint?.contains("launchctl bootout") == true)
+    }
+
+    func testTwoFilesWithOneLabelEachGetTheirOwnCommand() throws {
+        let agents = try folder("LaunchAgents")
+        let prefix = LaunchAgentWriter.labelPrefix
+        try plist("\(prefix).prod.daily", args: sampleArgs, in: agents)
+        let copy = agents.appendingPathComponent("\(prefix).copy.plist")
+        try fm.copyItem(at: agents.appendingPathComponent("\(prefix).prod.daily.plist"), to: copy)
+
+        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertTrue(rows.contains { $0.hint?.contains("\(prefix).copy.plist") == true })
+        XCTAssertTrue(rows.contains { $0.hint?.contains("\(prefix).prod.daily.plist") == true })
+    }
+
+    func testAFileNameWithHiddenCharactersKeepsItsRowAndLosesTheCommand() throws {
+        let agents = try folder("LaunchAgents")
+        let name = "\(LaunchAgentWriter.labelPrefix).evil\u{1B}[31m.plist"
+        try write("not a plist", to: agents.appendingPathComponent(name))
+
+        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertFalse(rows[0].hint?.contains("launchctl") ?? false, rows[0].hint ?? "")
+        XCTAssertFalse(rows[0].detail.unicodeScalars.contains { $0.value == 0x1B })
+    }
+
+    func testAListingOverTheCapSaysNPlus() throws {
+        let agents = try folder("LaunchAgents")
+        let cap = ConfigDoctorService.legacyListingCap
+        for i in 0...cap {
+            try write("x", to: agents.appendingPathComponent(
+                "\(LaunchAgentWriter.labelPrefix).n\(String(format: "%04d", i)).plist"))
+        }
+
+        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+
+        let more = try XCTUnwrap(rows.last)
+        XCTAssertEqual(more.id, "automation.legacy_plist.more")
+        XCTAssertTrue(more.detail.contains("\(cap - ConfigDoctorService.legacyPlistRowCap)+"),
+                      more.detail)
+    }
+
+    func testABackupWithNoReadableManifestIsNamed() throws {
+        let backups = try folder("backups")
+        try backup("a", in: backups, manifest: #"{"label":"scheduled-1"}"#)
+        try backup("nomanifest", in: backups, manifest: nil)
+        let rows = ConfigDoctorService.proBackupResidueRows(
+            backupsDir: backups,
+            choice: ProBackup.SyncedStorageChoice(place: "on iCloud Drive", setting: .notChosen))
+        XCTAssertTrue(rows.first?.detail.contains("could not be read: 1") == true,
+                      rows.first?.detail ?? "")
+    }
+
+    func testTheOldCLIRootIsDroppedWhenItIsASensitiveFolder() throws {
+        let prefs = dir.appendingPathComponent("jamf-reports.plist")
+        try PropertyListSerialization.data(
+            fromPropertyList: ["workspacesRootPath": "/etc"], format: .xml, options: 0)
+            .write(to: prefs)
+        XCTAssertNil(ConfigDoctorService.legacyCLIRoot(preferences: prefs))
+    }
+
     // MARK: Wiring
 
     func testTheProbesOffRunBuildsNoResidueRows() throws {

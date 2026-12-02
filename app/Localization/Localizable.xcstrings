@@ -37510,6 +37510,46 @@
         }
       }
     },
+    "Backups that could not be read: %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht lesbare Backups: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de seguridad que no se pudieron leer: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegardes illisibles : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup che non è stato possibile leggere: %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取れなかったバックアップ: %lld 件。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups que não puderam ser lidos: %lld."
+          }
+        }
+      }
+    },
     "Backups with Jamf Pro configuration: %@, newest %@. This workspace is %@." : {
       "localizations" : {
         "de" : {
@@ -40768,6 +40808,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confira se o endereço foi copiado por inteiro da configuração do webhook do Teams Workflows ou do Slack. Ignore isto se um relay seu estiver na frente do webhook."
+          }
+        }
+      }
+    },
+    "Check this file in ~/Library/LaunchAgents and remove it yourself; its name is not safe to copy into a command." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie diese Datei in ~/Library/LaunchAgents und entfernen Sie sie selbst; ihr Name lässt sich nicht gefahrlos in einen Befehl kopieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revise este archivo en ~/Library/LaunchAgents y elimínelo usted mismo; su nombre no es seguro para copiarlo en un comando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Examinez ce fichier dans ~/Library/LaunchAgents et supprimez-le vous-même ; son nom ne peut pas être copié sans risque dans une commande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlli questo file in ~/Library/LaunchAgents e lo rimuova lei stesso; il suo nome non è sicuro da copiare in un comando."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "~/Library/LaunchAgents 内のこのファイルを確認し、ご自身で削除してください。ファイル名はコマンドにコピーするには安全ではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique este arquivo em ~/Library/LaunchAgents e remova-o você mesmo; o nome dele não é seguro para copiar em um comando."
           }
         }
       }
@@ -88020,42 +88100,42 @@
         }
       }
     },
-    "More old plists are in ~/Library/LaunchAgents than are listed here: %lld." : {
+    "More old plists are in ~/Library/LaunchAgents than are listed here: %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weitere alte Plists in ~/Library/LaunchAgents, die hier nicht aufgeführt sind: %lld."
+            "value" : "Weitere alte Plists in ~/Library/LaunchAgents, die hier nicht aufgeführt sind: %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más plists antiguos en ~/Library/LaunchAgents que no se muestran aquí: %lld."
+            "value" : "Más plists antiguos en ~/Library/LaunchAgents que no se muestran aquí: %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autres anciens plists dans ~/Library/LaunchAgents non listés ici : %lld."
+            "value" : "Autres anciens plists dans ~/Library/LaunchAgents non listés ici : %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri plist vecchi in ~/Library/LaunchAgents non elencati qui: %lld."
+            "value" : "Altri plist vecchi in ~/Library/LaunchAgents non elencati qui: %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここに表示されていない古いplistが ~/Library/LaunchAgents にさらに %lld 件あります。"
+            "value" : "ここに表示されていない古いplistが ~/Library/LaunchAgents にさらに %@ 件あります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outros plists antigos em ~/Library/LaunchAgents não listados aqui: %lld."
+            "value" : "Outros plists antigos em ~/Library/LaunchAgents não listados aqui: %@."
           }
         }
       }
@@ -157583,6 +157663,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "é um rótulo de automação reservado que o app agora executa por conta própria"
+          }
+        }
+      }
+    },
+    "it is not a plain file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es ist keine einfache Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no es un archivo normal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce n’est pas un fichier ordinaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è un file normale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常のファイルではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é um arquivo comum"
           }
         }
       }

@@ -39,13 +39,17 @@ extension ConfigDoctorService {
                 in: backupsDir, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return [] }
         var count = 0
+        var unreadable = 0
         var newest: Date?
         for url in entries.prefix(legacyListingCap) where isRealFolder(url) {
             guard let data = try? BoundedFile.read(
                     url.appendingPathComponent("manifest.json"),
                     limit: BoundedFile.documentLimit, followSymlinks: false),
                   let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else { continue }
+            else {
+                unreadable += 1
+                continue
+            }
             // No Jamf Pro result means a backup from before 2.11, which holds Jamf Pro files.
             if BackupProductResult.pro(inManifest: manifest)?.leavesNoJamfProBackup == true {
                 continue
@@ -55,12 +59,13 @@ extension ConfigDoctorService {
                 .contentModificationDate
             if let date, date > (newest ?? .distantPast) { newest = date }
         }
-        guard count > 0 else { return [] }
+        guard count > 0 || unreadable > 0 else { return [] }
         let place = ConfigSchema.displayText(choice.place)
         return [DoctorRow(
             id: "backup.pro_on_shared_storage", severity: .warn,
             title: L("Jamf Pro backups on shared storage"),
-            detail: L("Backups with Jamf Pro configuration: \(listed(count, entries.count)), newest \(newest.map(dayText) ?? "unknown"). This workspace is \(place)."),
+            detail: L("Backups with Jamf Pro configuration: \(listed(count, entries.count)), newest \(newest.map(dayText) ?? "unknown"). This workspace is \(place).")
+                + (unreadable > 0 ? " " + L("Backups that could not be read: \(unreadable).") : ""),
             hint: L("A Jamf Pro backup can hold LDAP, SMTP and API-client secrets. If your organization's storage policy does not allow that here, move them off the shared folder yourself; the app never moves or deletes them."))]
     }
 
@@ -108,55 +113,66 @@ extension ConfigDoctorService {
     /// tick's own label. The retire in a later release handles the ones it can prove safe;
     /// this lists the rest, with a command sequence that still holds after the next login.
     static func legacyPlistRows(agentsDir: URL) -> [DoctorRow] {
-        let found = LaunchAgentService.installedLegacy(in: agentsDir)
-        let plan = ScheduleImport.plan(installed: found.schedules, unparseable: found.unparseable)
-        let refused = Dictionary(
-            plan.refused.map { ($0.label, $0.reason) }, uniquingKeysWith: { first, _ in first })
-        let managed = Set(plan.managedLabels)
-        // The command names the file the listing found; its Label is display only.
+        // One listing, one parse per file from its own URL. A link or non-regular file is listed
+        // but never parsed and gets no command.
         let prefix = "\(LaunchAgentWriter.labelPrefix)."
-        var fileOfLabel: [String: String] = [:]
-        for url in (try? FileManager.default.contentsOfDirectory(
-            at: agentsDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
-        where url.pathExtension == "plist" && url.lastPathComponent.hasPrefix(prefix) {
-            if let label = LaunchAgentService.parse(url)?.launchAgentLabel {
-                fileOfLabel[label] = fileOfLabel[label] ?? url.lastPathComponent
+        let listed = (FileManager.snapshotFolderEntries(
+            in: agentsDir, includingPropertiesForKeys: nil) ?? [])
+            .filter { $0.pathExtension == "plist" && $0.lastPathComponent.hasPrefix(prefix) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        let truncated = listed.count > legacyListingCap
+        let tick = "\(AutomationHealth.tickerLabel).plist"
+        var entries: [(file: String, reason: String, refused: Bool, plain: Bool)] = []
+        for url in listed.prefix(legacyListingCap) where url.lastPathComponent != tick {
+            let file = url.lastPathComponent
+            guard isRealFile(url) else {
+                entries.append((file, L("it is not a plain file"), false, false))
+                continue
             }
-        }
-        var entries: [(file: String, reason: String, refused: Bool)] = []
-        for schedule in found.schedules {
-            guard let label = schedule.launchAgentLabel,
-                  label != AutomationHealth.tickerLabel else { continue }
-            let reason: String
-            if let why = refused[label] {
-                reason = L("it was not imported because \(why)")
-            } else if managed.contains(label) {
-                reason = L("it is a reserved automation label that the app now runs itself")
+            guard let schedule = LaunchAgentService.parse(url), let label = schedule.launchAgentLabel
+            else {
+                entries.append((file, L("it could not be read, so the app cannot import it"), false, true))
+                continue
+            }
+            if label == AutomationHealth.tickerLabel { continue }
+            let plan = ScheduleImport.plan(installed: [schedule], unparseable: [])
+            if let why = plan.refused.first?.reason {
+                entries.append((file, L("it was not imported because \(why)"), true, true))
+            } else if !plan.managedLabels.isEmpty {
+                entries.append((
+                    file, L("it is a reserved automation label that the app now runs itself"),
+                    false, true))
             } else {
-                reason = L("its schedule was imported, and launchd still loads this file, so the schedule can run twice")
+                entries.append((
+                    file, L("its schedule was imported, and launchd still loads this file, so the schedule can run twice"),
+                    false, true))
             }
-            entries.append((fileOfLabel[label] ?? "\(label).plist", reason, refused[label] != nil))
         }
-        for name in found.unparseable where name != "\(AutomationHealth.tickerLabel).plist" {
-            entries.append((name, L("it could not be read, so the app cannot import it"), false))
-        }
-        entries.sort { $0.file < $1.file }
         var rows = entries.prefix(legacyPlistRowCap).enumerated().map { index, entry in
-            let path = ProfileName.shellWord(agentsDir.appendingPathComponent(entry.file).path)
-            let command = "launchctl bootout gui/$UID \(path); mv \(path) ~/.Trash/"
+            // A name with control characters could hide text in a copied line: no command then.
+            let copyable = entry.plain && !ConfigSchema.hasHiddenCharacters(entry.file)
+            let hint: String
+            if copyable {
+                let path = ProfileName.shellWord(agentsDir.appendingPathComponent(entry.file).path)
+                let command = "launchctl bootout gui/$UID \(path); mv \(path) ~/.Trash/"
+                hint = entry.refused
+                    ? L("Rebuild the schedule in the app first if you still need it. Then run: \(command)")
+                    : L("To stop it for good, run: \(command)")
+            } else {
+                hint = L("Check this file in ~/Library/LaunchAgents and remove it yourself; its name is not safe to copy into a command.")
+            }
             return DoctorRow(
                 id: "automation.legacy_plist.\(index + 1)", severity: .warn,
                 title: L("Old LaunchAgent plist"),
                 detail: L("\(ConfigSchema.displayText(entry.file)) is still in ~/Library/LaunchAgents: \(entry.reason)."),
-                hint: entry.refused
-                    ? L("Rebuild the schedule in the app first if you still need it. Then run: \(command)")
-                    : L("To stop it for good, run: \(command)"))
+                hint: hint)
         }
-        if entries.count > legacyPlistRowCap {
+        if entries.count > legacyPlistRowCap || truncated {
+            let rest = "\(entries.count - legacyPlistRowCap)" + (truncated ? "+" : "")
             rows.append(DoctorRow(
                 id: "automation.legacy_plist.more", severity: .warn,
                 title: L("Old LaunchAgent plist"),
-                detail: L("More old plists are in ~/Library/LaunchAgents than are listed here: \(entries.count - legacyPlistRowCap)."),
+                detail: L("More old plists are in ~/Library/LaunchAgents than are listed here: \(rest)."),
                 hint: nil))
         }
         return rows
@@ -175,7 +191,9 @@ extension ConfigDoctorService {
                 as? [String: Any],
               let raw = plist[WorkspaceRootStore.defaultsKey] as? String else { return nil }
         let path = (raw as NSString).expandingTildeInPath
-        return path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true) : nil
+        guard path.hasPrefix("/") else { return nil }
+        let root = URL(fileURLWithPath: path, isDirectory: true)
+        return WorkspacePaths.isSensitiveAbsolutePath(root, workspaceRoot: true) ? nil : root
     }
 
     /// Count text for a listing cut at `legacyListingCap`: "500+" says it can only under-count.

@@ -1490,7 +1490,7 @@ extension ConfigDoctorService {
                 id: "continuity.history-elsewhere",
                 severity: .suggest,
                 title: L("More history for this profile exists in another folder"),
-                detail: (inputs.activeSummaryCount == 1 ? L("This workspace has \(inputs.activeSummaryCount) daily summary; \(best.root.path) has \(best.summaryCount). Trends and every period-over-period figure read only the folder in use, so the older history is not lost — it is simply not being read.") : L("This workspace has \(inputs.activeSummaryCount) daily summaries; \(best.root.path) has \(best.summaryCount). Trends and every period-over-period figure read only the folder in use, so the older history is not lost — it is simply not being read.")),
+                detail: (inputs.activeSummaryCount == 1 ? L("This workspace has \(inputs.activeSummaryCount) daily summary; \(ConfigSchema.displayText(best.root.path)) has \(best.summaryCount). Trends and every period-over-period figure read only the folder in use, so the older history is not lost — it is simply not being read.") : L("This workspace has \(inputs.activeSummaryCount) daily summaries; \(ConfigSchema.displayText(best.root.path)) has \(best.summaryCount). Trends and every period-over-period figure read only the folder in use, so the older history is not lost — it is simply not being read.")),
                 hint: L("To use it, point Settings › Workspace at that folder, or copy its snapshots/summaries into this workspace.")
             ))
         }
