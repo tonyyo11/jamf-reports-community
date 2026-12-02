@@ -95,11 +95,11 @@ enum ManagementDetail {
     }
 
     /// `displayValue` for a field of any kind (a jamf-cli Detail row, which can hold a name):
-    /// only a value with an underscore or a known status word is rewritten, so a user, site or
-    /// department written in capitals ("JSMITH", "FINANCE") stays as given.
+    /// only a known status token is rewritten, so a user, site, department or building written
+    /// in capitals ("JSMITH", "FINANCE", "FIELD_OPS") stays as given.
     static func statusValue(_ raw: String) -> String {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.contains("_") || statusWords.contains(text) else { return text }
+        guard statusWords.contains(text) else { return text }
         return displayValue(text)
     }
 
@@ -107,6 +107,11 @@ enum ManagementDetail {
         "ENABLED", "DISABLED", "PENDING", "ACTIVE", "INACTIVE", "UNKNOWN", "NONE", "COMPLETE",
         "COMPLETED", "FAILED", "ERROR", "ENCRYPTED", "UNENCRYPTED", "ESCROWED", "SUPPORTED",
         "UNSUPPORTED", "ALLOWED", "DENIED", "TRUE", "FALSE",
+        "NOT_COLLECTED", "NOT_ESCROWED", "NOT_ENCRYPTED", "NOT_ALLOWED", "NOT_DEPLOYED",
+        "OUT_OF_DATE", "FULL_SECURITY", "REDUCED_SECURITY", "PERMISSIVE_SECURITY",
+        "MEDIUM_SECURITY", "NO_SECURITY", "RESTART_NEEDED", "ALLOW_ONLY_SIGNED",
+        "APP_STORE_AND_IDENTIFIED_DEVELOPERS", "ALLOW_BOOTING_FROM_EXTERNAL_MEDIA",
+        "MDA_UNSUPPORTED_DUE_TO_HARDWARE", "SERVICE_RECOMMENDED",
     ]
 
     static func rows(
