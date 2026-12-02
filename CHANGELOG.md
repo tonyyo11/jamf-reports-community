@@ -56,6 +56,11 @@ versions in this repository map to git tags.
 - Offline Outreach no longer freezes the window while it reads a large Mac inventory.
 - The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
 - Reports and Data Sources no longer freeze the window while they list and open every report workbook and snapshot family.
+- A daily schedule that ran at the morning catch-up no longer shows as Overdue after its evening fire time, in the app or in the overdue digest.
+- A collect that is split across the day posts one success card and one set of metric alerts, from the run that finishes the day, instead of one from each part.
+- An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
+- Exporting the log from Settings tells you when the file cannot be written.
+- `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - With `jamf_cli.require_manifest` on, the Health Audit read the snapshot manifest as its newest audit and showed no findings. It now skips the manifest and sync-conflict copies, orders audits and group analyses by when they were collected rather than when a sync service last touched the file, and shows that date.
 - The Health Audit the app runs on its own at launch gives up after an hour when jamf-cli never answers, as a collect does, instead of waiting until the app quits.

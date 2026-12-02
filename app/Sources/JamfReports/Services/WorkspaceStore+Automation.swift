@@ -148,8 +148,9 @@ enum AutomationHealth {
 
             if let expected = input.expectedFire,
                now.timeIntervalSince(expected) >= graceSeconds,
-               !ranAtOrAfter(input.lastRunFinishedAt, expected),
-               !predatesWorkspace(expected, input.activeSince) {
+               case let answeredFrom = input.answeredFrom ?? expected,
+               !ranAtOrAfter(input.lastRunFinishedAt, answeredFrom),
+               !predatesWorkspace(answeredFrom, input.activeSince) {
                 return AutomationHealthIssue(
                     label: input.label,
                     displayName: input.displayName,
@@ -369,15 +370,17 @@ extension WorkspaceStore {
             let wantsTicker = Self.wantsTicker(
                 policy: AutomationPolicy.current(),
                 hasHandBuilt: !ScheduleStore().load().isEmpty)
+            let tickState = TickState.load()
             let inputs = LaunchAgentService.filterHealthInputs(
                 LaunchAgentService.healthInputs(
-                    schedules: schedules, statusProfile: profile, now: now),
+                    schedules: schedules, statusProfile: profile, now: now,
+                    tickState: tickState),
                 forProfile: profile)
             return (status: status,
                     issues: AutomationHealth.evaluate(
                         inputs: inputs, tickerStatus: status, wantsTicker: wantsTicker, now: now),
                     lastRuns: RunHistoryService.newestFinishedRuns(profile: profile),
-                    tickState: TickState.load())
+                    tickState: tickState)
         }.value
         // A later request or a profile switch overtook this read: what it found is for
         // something else, and the newer request publishes its own.

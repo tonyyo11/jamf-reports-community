@@ -432,8 +432,12 @@ enum TickScheduler {
                 return runNow
             }
             let daily = schedule.mode.runsAtLoad && isDaily(entries)
+            let answeredFrom = fireAnsweredFrom(
+                fire: fire, mode: schedule.mode, entries: entries,
+                lastStarted: state.lastStarted[label], now: now)
             if let reason = scheduledReason(
-                fire: fire, started: startStamp(state.lastStarted[label], now: now),
+                answeredFrom: answeredFrom,
+                started: startStamp(state.lastStarted[label], now: now),
                 daily: daily, wasOff: wasOff, now: now),
                schedule.mode.runsAtLoad || anchor.timeIntervalSince(fire) <= nonCatchUpWindow {
                 return DueRun(schedule: schedule, reason: reason)
@@ -472,17 +476,33 @@ enum TickScheduler {
         return split
     }
 
-    /// `.fire` when the latest fire is unpaid, `.catchUp` when only the off gap makes a daily
+    /// The moment from which a start or a finished run answers for `fire`: the fire itself, or,
+    /// for a daily collect whose fire's local day a start already paid, the start of that day
+    /// (a morning catch-up pays the evening fire). The one rule behind both the tick's due check
+    /// and the health reader, so the two cannot read the same run differently.
+    static func fireAnsweredFrom(
+        fire: Date, mode: Schedule.RunMode, entries: [[String: Int]],
+        lastStarted: Date?, now: Date
+    ) -> Date {
+        let started = startStamp(lastStarted, now: now)
+        guard mode.runsAtLoad, isDaily(entries), started != .distantPast else { return fire }
+        let calendar = Calendar.current
+        let fireDay = calendar.startOfDay(for: fire)
+        return fireDay <= calendar.startOfDay(for: started) ? fireDay : fire
+    }
+
+    /// `.fire` when the latest fire is unanswered, `.catchUp` when only the off gap makes a daily
     /// schedule due, nil when neither.
     private static func scheduledReason(
-        fire: Date, started: Date, daily: Bool, wasOff: Bool, now: Date
+        answeredFrom: Date, started: Date, daily: Bool, wasOff: Bool, now: Date
     ) -> Reason? {
-        guard daily else { return fire > started ? .fire : nil }
-        let calendar = Calendar.current
-        let paid = started == .distantPast ? .distantPast : calendar.startOfDay(for: started)
-        guard paid < calendar.startOfDay(for: now) else { return nil }
-        if calendar.startOfDay(for: fire) > paid { return .fire }
-        return wasOff ? .catchUp : nil
+        guard started < answeredFrom else {
+            guard daily, started != .distantPast else { return nil }
+            let calendar = Calendar.current
+            let todayUnpaid = calendar.startOfDay(for: started) < calendar.startOfDay(for: now)
+            return todayUnpaid && wasOff ? .catchUp : nil
+        }
+        return .fire
     }
 
     /// One fire a day: no weekday or day-of-month in any entry.

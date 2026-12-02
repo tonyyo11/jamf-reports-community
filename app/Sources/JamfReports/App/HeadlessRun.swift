@@ -113,21 +113,25 @@ private func appendFleetLog(_ message: String) {
 @Sendable
 func notifyOverdueSchedulesHeadless(
     profiles: [String], excluding excluded: Set<String> = [],
-    policy: AutomationPolicy = TickEnvironment.storedPolicy()
+    policy: AutomationPolicy = TickEnvironment.storedPolicy(),
+    tickState: TickState = TickState.load()
 ) async {
     // Excluded profiles' own per-profile agents drop out of the fleet digest;
     // isMulti (fleet-wide) entries are never filtered — they cover every profile.
     let schedules = WorkspaceStore.loadSchedules(
         policy: policy,
         baseProfile: ManagedAutomation.managedBaseProfile(names: profiles, policy: policy))
-    let inputs = LaunchAgentService.healthInputs(schedules: schedules, statusProfile: nil)
+    // One instant for the expected fires and the grace test, so they cannot straddle a fire.
+    let now = Date()
+    let inputs = LaunchAgentService.healthInputs(
+        schedules: schedules, statusProfile: nil, now: now, tickState: tickState)
         .filter { $0.isMulti || !excluded.contains($0.profile) }
-    let overdue = AutomationHealth.evaluate(inputs: inputs)
+    let overdue = AutomationHealth.evaluate(inputs: inputs, now: now)
         .filter { $0.kind == .overdue }
     guard !overdue.isEmpty else { return }
 
     let marker = DayMarker(name: "overdue-notify")
-    let today = SummaryJSONParser.dateFormatter.string(from: Date())
+    let today = SummaryJSONParser.dateFormatter.string(from: now)
     let runProfiles = profiles.filter { !excluded.contains($0) }
     let targets = notifyTargets(in: runProfiles) {
         marker.isStamped(today, in: $0)

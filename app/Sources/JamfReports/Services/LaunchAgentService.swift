@@ -278,6 +278,10 @@ enum LaunchAgentService {
         /// Why the product guard refuses this schedule's runs (`CollectRouter.scheduleRunRefusal`),
         /// or nil. Such a schedule never runs and writes no status file.
         let refusal: String?
+        /// From when a finished run answers for `expectedFire`: the fire itself, or the start of
+        /// its day when a start already paid that day (`TickScheduler.fireAnsweredFrom`). nil
+        /// means `expectedFire`.
+        let answeredFrom: Date?
 
         init(
             label: String,
@@ -290,7 +294,8 @@ enum LaunchAgentService {
             lastRunSuccess: Bool?,
             lastRunExitCode: Int32? = nil,
             activeSince: Date? = nil,
-            refusal: String? = nil
+            refusal: String? = nil,
+            answeredFrom: Date? = nil
         ) {
             self.label = label
             self.displayName = displayName
@@ -303,6 +308,7 @@ enum LaunchAgentService {
             self.lastRunExitCode = lastRunExitCode
             self.activeSince = activeSince
             self.refusal = refusal
+            self.answeredFrom = answeredFrom
         }
     }
 
@@ -314,6 +320,7 @@ enum LaunchAgentService {
     /// not overdue. Off the main actor: it can spawn `jamf-cli config list`.
     static func healthInputs(
         schedules: [Schedule], statusProfile: String?, now: Date = Date(),
+        tickState: TickState = TickState(),
         refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal
     ) -> [ScheduleHealthInput] {
         schedules.compactMap { schedule in
@@ -338,7 +345,13 @@ enum LaunchAgentService {
                 lastRunFinishedAt: ran?.finishedAt, lastRunSuccess: ran?.success,
                 lastRunExitCode: ran?.exitCode,
                 activeSince: owner.flatMap(workspaceCreationDate(profile:)),
-                refusal: refusal(schedule))
+                refusal: refusal(schedule),
+                answeredFrom: expected.map {
+                    // Read in addition to the status file, so it can only clear an overdue.
+                    TickScheduler.fireAnsweredFrom(
+                        fire: $0, mode: schedule.mode, entries: entries,
+                        lastStarted: tickState.lastStarted[label], now: now)
+                })
         }
     }
 
