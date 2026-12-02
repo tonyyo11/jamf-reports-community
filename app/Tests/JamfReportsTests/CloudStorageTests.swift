@@ -372,6 +372,23 @@ final class CloudStorageTests: XCTestCase {
         XCTAssertEqual(MSCPChartDataBuilder.dateFromSnapshotFilename(lying), .distantPast)
     }
 
+    /// A link named for the year 2999 is not "the newest": the fresh real file wins, so the
+    /// kind is not marked planted ahead of every fresh collect.
+    func testAFutureNamedLinkIsNotThePlantedNewest() throws {
+        let target = tempDir.appendingPathComponent("elsewhere.json")
+        try "{}".write(to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: tempDir.appendingPathComponent("computers_29991231T000000.json"),
+            withDestinationURL: target)
+        XCTAssertNotNil(FileManager.plantedNewestSnapshot(in: tempDir, fileExtension: "json"),
+                        "alone, the link is the newest entry")
+        let real = tempDir.appendingPathComponent(stampedName(Date().addingTimeInterval(-3600)))
+        try "{}".write(to: real, atomically: true, encoding: .utf8)
+        XCTAssertNil(FileManager.plantedNewestSnapshot(in: tempDir, fileExtension: "json"))
+        XCTAssertEqual(FileManager.newestJSONFile(in: tempDir)?.lastPathComponent,
+                       real.lastPathComponent)
+    }
+
     func testNewestJSONFileSkipsConflictCopyEvenWhenFreshest() throws {
         let real = tempDir.appendingPathComponent("computers_20260820T060000.json")
         let copy = tempDir.appendingPathComponent("computers_20260820T060000 2.json")
