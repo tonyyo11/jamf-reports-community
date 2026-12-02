@@ -116,6 +116,20 @@ final class AccountNameReduceGateTests: XCTestCase {
         XCTAssertTrue(isShared(storage(probes: probes())), "a folder that cannot be checked")
     }
 
+    /// A sync tool's marker, or a File Provider domain, on the home folder itself: the shared
+    /// storage test stops below home, the gate does not.
+    func testAMarkerOrDomainOnHomeIsShared() throws {
+        XCTAssertEqual(storage(probes: probes()), .local)
+        FileManager.default.createFile(
+            atPath: root.appendingPathComponent(".stfolder").path, contents: Data())
+        XCTAssertTrue(isShared(storage(probes: probes())), "marker at home")
+        try FileManager.default.removeItem(at: root.appendingPathComponent(".stfolder"))
+        let home = root.path
+        XCTAssertTrue(isShared(storage(probes: probes(
+            domain: { $0.resolvingSymlinksInPath().path == home ? "com.example" : nil }))),
+            "domain on home")
+    }
+
     /// A8: a peer's `enabled: false` does not make a provider folder local.
     func testA8APeersEnabledFalseIsIgnored() throws {
         let synced = root.appendingPathComponent("Library/CloudStorage/Box-Box/data")

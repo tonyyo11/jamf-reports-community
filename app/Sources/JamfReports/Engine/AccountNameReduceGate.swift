@@ -34,8 +34,15 @@ enum AccountNameReduceGate {
         guard let configText else { return .shared("config.yaml could not be read") }
         if sharedEnabledIsSet(configText) { return .shared("shared_workspace.enabled is set") }
         if probes.hasPin(workspace.name) { return .shared("this Mac pins its shared config") }
+        let home = probes.home.resolvingSymlinksInPath().standardizedFileURL.path
+        var underHome = false
         for folder in [workspaceURL] + folders {
             if let why = sharedReason(folder, probes: probes) { return .shared(why) }
+            underHome = underHome
+                || folder.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(home + "/")
+        }
+        if underHome, CloudStorage.homeIsSynced(probes.home, probe: probes.syncProbe) {
+            return .shared("the home folder is synced")
         }
         return .local
     }

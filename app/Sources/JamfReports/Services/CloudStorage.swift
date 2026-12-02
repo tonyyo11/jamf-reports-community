@@ -279,6 +279,14 @@ enum CloudStorage {
         return folders
     }
 
+    /// A sync marker in `home` itself, or a File Provider domain or ubiquity on it, which
+    /// `sharedStorage` leaves out so a stray `~/.stignore` does not make every workspace shared.
+    /// For the account-name pass's strict gate only, where a stray marker costs a refusal.
+    static func homeIsSynced(_ home: URL, probe: SyncProbe = .live) -> Bool {
+        entryNames(in: home.path).contains(where: isSyncMarker)
+            || probe.fileProviderDomain(home) != nil || probe.isUbiquitous(home)
+    }
+
     /// The marker found in `url` or an ancestor below home, nil when there is none.
     private static func syncMarker(in url: URL, home: URL) -> String? {
         foldersBelowHome(from: url, home: home).lazy
