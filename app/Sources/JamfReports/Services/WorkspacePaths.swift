@@ -486,6 +486,54 @@ enum WorkspacePaths {
         return value
     }
 
+    /// Creates `folder` and any missing parents: owner-only (0700) inside `workspace`, as
+    /// `WorkspacePermissionHardener` leaves a workspace; outside it (a shared `output_dir` or
+    /// `retention.archive_dir`) at the default mode, as report outputs are.
+    static func createFolder(_ folder: URL, inside workspace: URL?) throws {
+        guard isInWorkspace(folder, workspace) else {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return
+        }
+        // mkdir with 0700 (umask only takes bits away), then the exact mode: a new folder is
+        // never wider than owner-only, not even between its creation and a chmod.
+        var missing: [URL] = []
+        var current = folder.standardizedFileURL
+        while !FileManager.default.fileExists(atPath: current.path), current.path != "/" {
+            missing.insert(current, at: 0)
+            current = current.deletingLastPathComponent()
+        }
+        for url in missing {
+            if mkdir(url.path, 0o700) == 0 {
+                chmod(url.path, 0o700)
+            } else if errno != EEXIST {
+                let cause = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                throw CocoaError(.fileWriteUnknown, userInfo: [
+                    NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: cause])
+            }
+        }
+    }
+
+    /// `folder` as a real owner-only (0700) folder, for per-user output such as
+    /// `~/Library/Logs/JamfReports`: missing folders are made 0700 and an existing wider one is
+    /// tightened. A link at `folder` is refused (ELOOP), never followed or chmodded.
+    static func makeOwnerOnlyFolder(_ folder: URL) throws {
+        try createFolder(folder, inside: folder)
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(fd) }
+        guard fchmod(fd, 0o700) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+    }
+
+    /// Whether `url` (which need not exist) lies inside `workspace`, links resolved.
+    static func isInWorkspace(_ url: URL, _ workspace: URL?) -> Bool {
+        workspace.map {
+            isInside(URL(fileURLWithPath: resolvedForPolicy(url)),
+                     root: URL(fileURLWithPath: resolvedForPolicy($0)))
+        } ?? false
+    }
+
     private static func isInside(_ url: URL, root: URL) -> Bool {
         let path = url.standardizedFileURL.path
         let rootPath = root.standardizedFileURL.path

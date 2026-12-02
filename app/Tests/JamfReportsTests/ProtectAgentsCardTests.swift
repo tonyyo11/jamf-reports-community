@@ -9,7 +9,9 @@ final class ProtectAgentsCardTests: XCTestCase {
 
     func testACountReadsNOfMAndAnUnevaluatedFindingIsADash() {
         XCTAssertEqual(ProtectAgentsCard.value(.init(
-            share: .init(met: 3, of: 11), baseline: nil, notEvaluated: nil)), "3 of 11")
+            share: .init(met: 3, of: 11), baseline: nil, notEvaluated: nil)), "3 of 11 computers")
+        XCTAssertEqual(ProtectAgentsCard.value(.init(
+            share: .init(met: 1, of: 1), baseline: nil, notEvaluated: nil)), "1 of 1 computer")
         XCTAssertEqual(ProtectAgentsCard.value(.unavailable(.noCollectionTime)), "—")
     }
 

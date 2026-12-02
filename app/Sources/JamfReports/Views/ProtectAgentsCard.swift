@@ -77,7 +77,8 @@ struct ProtectAgentsCard: View {
     /// "N of M", or a dash while the finding is not evaluated.
     static func value(_ finding: ProtectAgentHealth.Finding) -> String {
         guard let share = finding.share else { return "—" }
-        return L("\(share.met) of \(share.of)")
+        return share.of == 1 ? L("\(share.met) of 1 computer")
+            : L("\(share.met) of \(share.of) computers")
     }
 
     /// The baseline, or why the finding is not evaluated.

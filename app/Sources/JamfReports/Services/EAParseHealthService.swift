@@ -284,7 +284,7 @@ struct EAParseHealthService {
         var sawSalvage = false
 
         for url in snapshotsNewestFirst {
-            let date = MSCPChartDataBuilder.dateFromSnapshotFilename(url, fm: fm)
+            guard let date = FileManager.snapshotDate(of: url) else { continue }
             let day = cal.dateComponents([.year, .month, .day], from: date)
             if days.contains(where: { $0.day == day }) { continue }  // older file, same day
             guard let data = BoundedFile.readLogged(url, inside: root) else { continue }

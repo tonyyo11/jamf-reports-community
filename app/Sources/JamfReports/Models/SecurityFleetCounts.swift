@@ -186,9 +186,10 @@ struct SecurityFleetCounts: Sendable, Equatable {
             case .osVersion, .unknown: continue
             }
         }
-        guard let summary else { return nil }
+        // No fleet size is not a fleet of 0: P0 and P1 would read 0.
+        guard let summary, let total = summary.totalDevices else { return nil }
         return build(
-            totalDevices: summary.totalDevices ?? 0, onCounts: onCounts(summary),
+            totalDevices: total, onCounts: onCounts(summary),
             devices: devices, hardware: hardware, policy: policy)
     }
 }

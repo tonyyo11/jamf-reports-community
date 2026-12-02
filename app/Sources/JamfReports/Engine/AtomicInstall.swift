@@ -66,9 +66,11 @@ enum AtomicInstall {
     /// never replaces anything at `final` and throws `CocoaError(.fileWriteFileExists)` instead.
     /// `scope` is what the first write into a folder sweeps; nil sweeps nothing (a folder a
     /// person chose, where another tool's `.tmp-` files may sit).
+    /// `modificationTime` is set on the staged file before it is installed (rename keeps it).
     static func write(
         _ data: Data, to final: URL, mode: mode_t? = nil, exclusive: Bool = false,
-        now: Date = Date(), sweeping scope: StagingScope? = .workspace
+        now: Date = Date(), sweeping scope: StagingScope? = .workspace,
+        modificationTime: timespec? = nil
     ) throws {
         let folder = final.deletingLastPathComponent()
         if let scope, sweptFolders.withLock({ $0.insert(folder.path).inserted }) {
@@ -85,6 +87,10 @@ enum AtomicInstall {
             let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             if let exact, fchmod(fd, exact) != 0 { throw posixError() }
             try handle.write(contentsOf: data)
+            if let modificationTime {
+                var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), modificationTime]
+                guard futimens(fd, &times) == 0 else { throw posixError() }
+            }
             try handle.close()
             if exclusive {
                 do { try installExclusive(staged, at: final) } catch let error as POSIXError

@@ -31,6 +31,7 @@ versions in this repository map to git tags.
 - The Jamf Protect screen's Plans card ends with two counts: plans with no USB control set and plans with no prevent list. They are counts only, with no colour, because whether a plan needs either is the organization's call. The prevent list count needs jamf-cli 1.37 or later and says so on older versions.
 - A [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) guide: a read-only API role and client, the packages and install policy, the app's settings profile, pre-approving the background item, first launch, checking the install, updating and removal, with Jamf Pro screenshots.
 - `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
+- Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
 
 ### Changed
 
@@ -50,9 +51,49 @@ versions in this repository map to git tags.
 - Refresh in the app still stops a scheduled run between sources. A Collect now of the same workspace collects everything, so that run is not continued; a refresh of another workspace, or of only some tiers, leaves the stopped run to be continued.
 - Workbook: the Protect Computers tab gains three columns at the end, Signatures Behind, Agent Behind and Disconnected Over 24 h (Yes, No, or blank when not judged); no existing column moves. The Protect Overview tab gains a Protect agents block below its rows, and is written with that block alone when there is no overview snapshot.
 - Workbook: the Protect Plans tab gains two rows below the plans, after a blank row: Plans with no USB control set and Plans with no prevent list, each as "N of M". No existing column moves.
+- A diagnostic bundle now includes `legacy-cleanup.log` from `~/Library/Logs/JamfReports` when this Mac has one, redacted like a shared log.
 
 ### Fixed
 
+- A scan time far in the future, or a scan file stamped in the future, no longer makes a Mac look freshly scanned; it is rescanned and shows no Scanned date.
+- Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.
+- The Policy Health sheet shows a dash for a summary figure jamf-cli did not report, instead of 0.
+- The HTML report's computer compliance tile no longer counts a computer with no failure count as passing; it is left out of the share.
+- Snapshot retention in archive mode no longer overwrites a file of the same name already in the archive; the newly archived file gets a numbered name. An archive folder that is the snapshot's own folder is left alone with a warning.
+- A security report with no total device count now shows P0 and P1 as not reported, and the workbook's security sheet shows a dash instead of 0 for Total Computers and for any figure it has no total to work out.
+- jamf-reports verify no longer crashes on a manifest that lists an artifact named "" or "/"; it reports the name as refused.
+- The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
+- A far-future date in a snapshot's file name no longer dates the server-health credential figures, the Protect agent health check or its first-seen date; such a file reads as having no date.
+- One non-text item in `sheets.only`, `sheets.skip`, `sheets.order`, a custom EA's `current_versions` or `platform.compliance_benchmarks` is skipped and the rest of the list is used, instead of config.yaml failing to load.
+- A far-future date in a snapshot's file name no longer dates the server-health credential figures, the Protect agent health check or its first-seen date; such a file reads as having no date. The MDM command health, DDM, Groups & Searches and Jamf School snapshot dates follow the same rule.
+- One non-text item in `sheets.only`, `sheets.skip`, `sheets.order`, a custom EA's `current_versions` or `platform.compliance_benchmarks` is skipped and the rest of the list is used, instead of config.yaml failing to load. Config Doctor names the skipped item, and a value that is not a list at all.
+- Offline Outreach no longer freezes the window while it reads a large Mac inventory.
+- The sidebar's "Synced … ago" label no longer scans the data folder on every hover, and it counts up on its own.
+- Reports and Data Sources no longer freeze the window while they list and open every report workbook and snapshot family.
+- A daily schedule that ran at the morning catch-up no longer shows as Overdue after its evening fire time, in the app or in the overdue digest.
+- A collect that is split across the day posts one success card, from the run that finishes the day, instead of one from each part; a split day whose later part never runs posts no success card that day. Metric alerts still go out once a day per rule.
+- An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
+- Exporting the log from Settings tells you when the file cannot be written.
+- `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.
+- The Protect Plans card and tab say "Not reported by this jamf-cli" for the USB control count when no plan carries the field, and keep "Could not be read" for a field that is there but unreadable.
+- A link or other non-regular file in place of the newest Protect overview, alerts, computers or plans snapshot now reads "could not be read" instead of "not detected".
+- When more than five privileges are missing, the server health card, tab and Config Doctor row say how many are shown ("5 of 8 shown").
+- The Protect agents card, the workbook and the HTML report give the unit in the counts ("3 of 11 computers"). In the workbook this changes the text of those cells.
+- The wiki and `config.example.yaml` now say which keys a shared workspace pins (all 23), that a collect or report started in the app also uses the safe values, that opt-in sources are not listed in `collect_skip`, and that a logo outside the workspace needs no opt-in.
+- An enrollment-token list that cannot be read no longer clears the ADE token expiries the daily summary already recorded; the earlier ones stay until a readable list replaces them.
+- A day with no Jamf Protect computers no longer keeps the earlier day's disconnected, signature and agent counts beside a computer count of 0; they read as not reported.
+- A link or other non-regular file in place of the newest Protect signature, Protect installer, certificate authority or enrollment-token snapshot now reads "could not be read" instead of "not collected".
+- A config.yaml whose `jamf_cli.collect_skip` holds an item that is not text (a bare number, a nested list or a mapping) no longer stops the app reading the whole file; the item is skipped, as the shared-workspace pin does, and Config Doctor names it. A `collect_skip` that is not a list at all (`collect_skip: sofa`) turns nothing off and Config Doctor says so. The Data Sources switch also reads the list the way the pin does, so such an item no longer makes it refuse with "changed on another Mac".
+- Turning an admin hygiene source on or off in Data Sources no longer fails with "changed on another Mac" when `jamf_cli.collect_opt_in` also holds a name that is not a source, and a list with one item that is not text keeps its valid sources instead of turning them all off.
+- A file named for a date far in the future, or a summary dated years ahead, can no longer pose as the newest snapshot or summary; a Mac in another time zone is still read as collected.
+- Device detail values have control and direction-override characters removed before they are shown.
+- The cross-platform overview keeps the platforms with the most devices when it has to leave some out.
+- The Overview's "Since last collect" no longer shows the benchmark-rule count from an older day's summary as if it were current.
+- A Mac detail value that is a name or department with an underscore (such as FIELD_OPS) is shown as typed instead of being rewritten as a status.
+- The cross-platform overview shows at most five platform cards (with an "N of M shown" line) and cleans platform names read from a summary.
+- Fleet Drift no longer counts a Mac whose OS version is the literal "Unknown" as a macOS change.
+- A snapshot whose file name is stamped more than a day ahead (from a Mac with a wrong clock) is no longer treated as the newest one.
+- Patch version history says "median 1 day" instead of "median 1 days".
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - With `jamf_cli.require_manifest` on, the Health Audit read the snapshot manifest as its newest audit and showed no findings. It now skips the manifest and sync-conflict copies, orders audits and group analyses by when they were collected rather than when a sync service last touched the file, and shows that date.
 - The Health Audit the app runs on its own at launch gives up after an hour when jamf-cli never answers, as a collect does, instead of waiting until the app quits.
@@ -78,6 +119,11 @@ versions in this repository map to git tags.
 - Jamf Security Cloud's "stopped early" line listed its source as left even after it was collected.
 - Send test notification now sends its card in English, as every other webhook card is. In a translated app it went out in the app's language.
 - The HTML report is back to about 2.12's speed on large fleets, and the workbook is a little faster. Reading each Mac's dates no longer also reads its FileVault and encryption fields, which only Fleet Drift uses, and the patch history no longer re-reads every snapshot's date while sorting. On 6,000 synthetic Macs the HTML report had needed about a quarter more work than in 2.12.
+- A config.yaml that does not decode no longer lets a Jamf Pro backup go to a shared folder whose only sign of being shared is `shared_workspace.enabled: true` in that file. The backup now skips Jamf Pro with the "config.yaml could not be read" line, as it already did on storage the app recognises as shared.
+- A config.yaml with hundreds of values typed as numbers where the app wants text (fewer in a large file) now fails to load with an error naming the key, instead of being read again once for each value, which could hold up every scheduled run on a large file.
+- A workspace folder created by the existing-profiles setup or the Overview's Initialize is now kept out of Spotlight from the start, as onboarding's already were; before, it waited for the next app upgrade. Setup writes the marker only into a folder it creates, so one you removed from an existing folder is not put back; the upgrade migration still marks workspaces made before the marker existed.
+- Run state files, the daily summary, the shared-workspace claim, the retention marker and the device lookup cache's freshness file are now written readable by your user account only (0600), as the permission sweep after a run leaves them. Before, they were written at the default 0644 until that sweep, and kept it when a run stopped before the sweep. New folders inside the workspace are created owner-only (0700); the sweep tightens existing ones, and a finished workspace merge tightens the `_merged` folder. A report or retention archive folder outside the workspace keeps the default mode.
+- On a workspace marked shared only by `shared_workspace.enabled: true`, a config.yaml that does not decode no longer lets two Macs collect at the same time: the collect still takes the shared-workspace claim and checks for a peer's recent collect.
 
 ## [2.12.0] - 2026-11-23
 

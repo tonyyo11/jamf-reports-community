@@ -14,8 +14,9 @@ extension ReportEngine {
             guard let url = try? latestSnapshotURL(
                 kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
             else { return nil }
-            return SummaryJSONParser.dateFormatter.string(
-                from: MSCPChartDataBuilder.dateFromSnapshotFilename(url))
+            // No trusted date (a stamp planted far ahead) is no figure, never 0001-01-01.
+            return FileManager.snapshotDate(of: url, now: now)
+                .map(SummaryJSONParser.dateFormatter.string(from:))
         }
         let health = ServerHealth.load(
             dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
@@ -29,11 +30,12 @@ extension ReportEngine {
         }
         var adeMeasured = false
         if let day = asOf("device-enrollment-instances") {
-            let tokens = EnrollmentTokenSnapshot.load(
+            let snapshot = EnrollmentTokenSnapshot.load(
                 dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
-                calendar: calendar).tokens
-            adeMeasured = true
-            for token in cappedTokens(tokens) {
+                calendar: calendar)
+            // An unreadable list is not measured: the earlier `ade:` expiries stand.
+            adeMeasured = !snapshot.readFailed
+            for token in cappedTokens(snapshot.tokens) {
                 // The id comes from a snapshot a peer can write and becomes part of a key.
                 guard let id = token.id, let expires = token.expiryDay, isSafeKeyPart(id)
                 else { continue }

@@ -104,15 +104,9 @@ enum CrashReporter {
         let fm = FileManager.default
         let logDir = fm.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Logs/JamfReports", isDirectory: true)
-        // Best-effort directory creation — if it fails we can't log, but we also can't crash.
-        // 0o700: device serials, hostnames, and usernames appear in crash logs; restrict to owner.
-        try? fm.createDirectory(
-            at: logDir,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        // Tighten permissions on any pre-existing directory created with a looser umask.
-        try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: logDir.path)
+        // Best-effort: if it fails we can't log, but we also can't crash. Owner-only, since
+        // device serials, hostnames, and usernames appear in crash logs.
+        try? WorkspacePaths.makeOwnerOnlyFolder(logDir)
 
         let timestamp = ISO8601Time.string(Date())
             .replacingOccurrences(of: ":", with: "-")

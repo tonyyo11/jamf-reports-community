@@ -60,7 +60,12 @@ struct SchoolDashboard: Sendable {
             } catch {
                 let failure = SheetRegistry.failure(sheet: name, error: error)
                 failures.append(failure)
-                print("  [fail] \(name): unexpected error — \(failure.error)")
+                let text = "  [fail] \(name): unexpected error — \(failure.error)"
+                if let onLine {
+                    onLine(.init(timestamp: Date(), level: .fail, text: text))
+                } else {
+                    print(text)
+                }
             }
         }
         return (written, failures)
@@ -96,7 +101,8 @@ struct SchoolDashboard: Sendable {
             ("Trends", writeSchoolTrends),
         ]
         return school
-            + CoreDashboard(config: config, dataDir: dataDir, workbook: workbook).protectSheetPlan
+            + CoreDashboard(
+                config: config, dataDir: dataDir, workbook: workbook, now: now).protectSheetPlan
             + [("Device Health", writeSchoolDeviceHealth)]
     }
 

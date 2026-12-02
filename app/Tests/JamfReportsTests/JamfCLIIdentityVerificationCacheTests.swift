@@ -99,6 +99,58 @@ final class JamfCLIIdentityVerificationCacheTests: XCTestCase {
         XCTAssertEqual(counter.value, 2, "An mtime bump (e.g. legitimate upgrade) must re-trigger verification")
     }
 
+    // MARK: - The launch uses what was verified
+
+    /// The launch URL is the file the gate verified, and a link repointed since launches
+    /// nothing: the gate here approves only `a`.
+    func testTheLaunchURLIsTheVerifiedTargetAndARepointedLinkLaunchesNothing() throws {
+        let a = tempDir.appendingPathComponent("a-cli")
+        let b = tempDir.appendingPathComponent("b-cli")
+        try Data("a".utf8).write(to: a)
+        try Data("b".utf8).write(to: b)
+        let bin = tempDir.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let link = bin.appendingPathComponent("jamf-cli")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: a)
+        let approved = a.resolvingSymlinksInPath().path
+        let verify: @Sendable (URL, String) -> Bool = { url, _ in url.path == approved }
+
+        XCTAssertEqual(JamfCLIIdentity.verifiedLaunchURL(
+            for: link, expectedTeamID: "TEAM", verify: verify)?.path, approved)
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: b)
+        XCTAssertNil(JamfCLIIdentity.verifiedLaunchURL(
+            for: link, expectedTeamID: "TEAM", verify: verify))
+        XCTAssertEqual(JamfCLIIdentity.verifiedLaunchURL(
+            for: b, expectedTeamID: "TEAM", verify: verify), b, "another binary runs as given")
+    }
+
+    /// The file fingerprinted is turned into a link to the signed binary while the check runs,
+    /// then put back: the check saw another file, so nothing is cached and nothing launches.
+    func testAFileSwappedForALinkDuringTheCheckIsNeitherCachedNorLaunched() throws {
+        let good = tempDir.appendingPathComponent("signed-cli")
+        try Data("signed".utf8).write(to: good)
+        let bin = tempDir.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let bad = bin.appendingPathComponent("jamf-cli")
+        try Data("bad".utf8).write(to: bad)
+        let aside = bin.appendingPathComponent("aside")
+        let approved = good.resolvingSymlinksInPath().path
+        // A checker that follows links, as codesign does, approving only the signed file.
+        let swapping: @Sendable (URL, String) -> Bool = { url, _ in
+            rename(bad.path, aside.path)
+            symlink(good.path, bad.path)
+            return url.resolvingSymlinksInPath().path == approved
+        }
+
+        XCTAssertNil(JamfCLIIdentity.verifiedLaunchURL(
+            for: bad, expectedTeamID: "TEAM", verify: swapping), "nothing launches")
+        unlink(bad.path)
+        rename(aside.path, bad.path)
+        XCTAssertNil(JamfCLIIdentity.verifiedLaunchURL(
+            for: bad, expectedTeamID: "TEAM", verify: { _, _ in false }), "nothing was cached")
+    }
+
     // MARK: - A symlinked path is fingerprinted by what it points at
 
     /// Homebrew's `/opt/homebrew/bin/jamf-cli` is a symlink into the Cellar. `attributesOfItem`

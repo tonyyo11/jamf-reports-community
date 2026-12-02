@@ -166,6 +166,67 @@ struct JamfCLIConfig: Decodable, Sendable {
     var resolvedMaxCacheAgeHours: Int { maxCacheAgeHours ?? 168 }
 }
 
+/// One list item that reads as nil, not as a failed decode, when it is not a string.
+struct StringOrIgnored: Decodable {
+    let value: String?
+    init(from decoder: Decoder) throws {
+        value = try? decoder.singleValueContainer().decode(String.self)
+    }
+}
+
+/// A list item read as the text retry in `decodeConfig` reads it: a string, or an unquoted number
+/// as its digits (`26`, `26.10` stays as written). A quoted `"true"` arrives as a boolean and keeps
+/// its text. Mappings, lists and nulls read as nil.
+struct TextOrIgnored: Decodable {
+    let value: String?
+    init(from decoder: Decoder) throws {
+        let single = try decoder.singleValueContainer()
+        value = (try? single.decode(String.self)) ?? (try? single.decode(Int.self)).map(String.init)
+            ?? (try? single.decode(Bool.self)).map { $0 ? "true" : "false" }
+    }
+
+    /// The same test on a raw document value, for Config Doctor.
+    static func readsAsText(_ raw: Any) -> Bool { raw is String || raw is Int || raw is Bool }
+}
+
+extension KeyedDecodingContainer {
+    /// A text list that keeps its text and number items; any other item is dropped, a non-list
+    /// reads as nil.
+    func lenientStrings(forKey key: Key) -> [String]? {
+        (try? decodeIfPresent([TextOrIgnored].self, forKey: key))?.compactMap(\.value)
+    }
+}
+
+extension CustomEAConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        column = try c.decode(String.self, forKey: .column)
+        type = try c.decode(EAType.self, forKey: .type)
+        trueValue = try c.decodeIfPresent(String.self, forKey: .trueValue)
+        warningThreshold = try c.decodeIfPresent(Int.self, forKey: .warningThreshold)
+        criticalThreshold = try c.decodeIfPresent(Int.self, forKey: .criticalThreshold)
+        currentVersions = c.lenientStrings(forKey: .currentVersions)
+        warningDays = try c.decodeIfPresent(Int.self, forKey: .warningDays)
+    }
+}
+
+extension SheetsConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        only = c.lenientStrings(forKey: .only)
+        skip = c.lenientStrings(forKey: .skip)
+        order = c.lenientStrings(forKey: .order)
+    }
+}
+
+extension PlatformConfig {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        complianceBenchmarks = c.lenientStrings(forKey: .complianceBenchmarks)
+    }
+}
+
 extension JamfCLIConfig {
     /// A mistyped `keep_account_names` reads as false rather than failing the whole decode; the
     /// other keys decode as the synthesized initializer did.
@@ -176,9 +237,12 @@ extension JamfCLIConfig {
         useCachedData = try c.decodeIfPresent(Bool.self, forKey: .useCachedData)
         requireManifest = try c.decodeIfPresent(Bool.self, forKey: .requireManifest)
         maxCacheAgeHours = try c.decodeIfPresent(Int.self, forKey: .maxCacheAgeHours)
-        collectSkip = try c.decodeIfPresent([String].self, forKey: .collectSkip)
+        collectSkip = try? c.decodeIfPresent([StringOrIgnored].self, forKey: .collectSkip)?
+            .compactMap(\.value)
         keepAccountNames = try? c.decodeIfPresent(Bool.self, forKey: .keepAccountNames)
-        collectOptIn = (try? c.decodeIfPresent([String].self, forKey: .collectOptIn)) ?? nil
+        // A non-string item is dropped and the rest kept, as the pin reads the list; a non-list is nil.
+        collectOptIn = (try? c.decodeIfPresent([StringOrIgnored].self, forKey: .collectOptIn))?
+            .compactMap(\.value)
         runBudgetMinutes = try? c.decodeIfPresent(Int.self, forKey: .runBudgetMinutes)
         scanBudgetMinutes = try? c.decodeIfPresent(Int.self, forKey: .scanBudgetMinutes)
     }
@@ -1210,8 +1274,9 @@ struct RetentionConfig: Decodable, Sendable {
 
     var isEnabled: Bool { enabled ?? false }
     var resolvedMode: Mode { Mode(rawValue: (mode ?? "archive").lowercased()) ?? .archive }
-    /// Snapshots older than this many days are archived/deleted. <= 0 disables
-    /// the age rule (keep all by age). Default 365.
+    /// Snapshots older than this many days are archived/deleted. <= 0 turns the age rule off, so
+    /// age protects nothing and only `keepCount` does: with a count floor the sweep acts on every
+    /// older file; with no floor either, retention is inactive and removes nothing. Default 365.
     var keepDays: Int { snapshotKeepDays ?? 365 }
     /// Always keep at least this many newest files per kind regardless of age.
     /// 0 = no count floor. Default 0.
@@ -1546,17 +1611,33 @@ enum ConfigLoader {
 
     // MARK: - YAML → JSON conversion
 
+    /// Values `decodeConfig` reads again as text before it gives up. A hand-made file with dozens
+    /// of custom EAs needs a few dozen; a peer-written file of thousands would cost thousands of
+    /// passes over up to `maxConfigBytes`.
+    static let maxTextRetries = 256
+    /// The decoding the retries may do in all, as passes times the document's size.
+    static let maxRetryBytes = 16 * 1_048_576
+    /// Retries a file gets however large it is (up to `maxConfigBytes`).
+    static let minTextRetries = 8
+
     /// A quoted `"true"`, `"false"` or `"null"` reads as a boolean or null, so a hand-quoted
     /// `enabled: "true"` works. Where the decoder wants text instead (`true_value: "true"`, which
     /// the Config screen writes), that value is read again as the text it was and the decode
     /// retried, once per such value. An unquoted number where text is wanted (`true_value: 1`,
     /// `current_versions: [26]`, `profile: 2026`) is retried as its digits the same way. A file
-    /// that decodes on the first pass is unaffected.
+    /// that decodes on the first pass is unaffected. Past `maxTextRetries` such values, or past
+    /// about `maxRetryBytes` of decoding in all (never fewer than `minTextRetries`), the decode
+    /// fails with the error naming the next one: each retry decodes the whole file again.
     private static func decodeConfig(_ document: YAMLCodec.YAMLDocument) throws -> ReportConfig {
         var asText: Set<[String]> = []
+        var allowed = maxTextRetries
         while true {
             let object = nodeToJSONObject(document.root, keepingText: asText)
             let data = try JSONSerialization.data(withJSONObject: object, options: [])
+            if asText.isEmpty {
+                allowed = min(
+                    maxTextRetries, max(minTextRetries, maxRetryBytes / max(data.count, 1)))
+            }
             do {
                 return try JSONDecoder().decode(ReportConfig.self, from: data).withDefaults()
             } catch let error as DecodingError {
@@ -1565,7 +1646,8 @@ enum ConfigLoader {
                 let path = context.codingPath.map { key in
                     key.intValue.map { "[\($0)]" } ?? key.stringValue
                 }
-                guard isTextRetryable(node(at: path, in: document.root)),
+                guard asText.count < allowed,
+                      isTextRetryable(node(at: path, in: document.root)),
                       asText.insert(path).inserted
                 else { throw error }
             }

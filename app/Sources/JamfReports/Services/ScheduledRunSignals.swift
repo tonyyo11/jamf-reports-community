@@ -231,7 +231,7 @@ enum ScheduledRunSignals {
               notify.isUsable else { return }
         let changes = notify.resolvedDetail == .full
             ? digestChanges(
-                summaries: TrendStore.readSummaries(profile: profile),
+                summaries: TrendStore.readSummaries(profile: profile, now: now),
                 today: SummaryJSONParser.dateFormatter.string(from: now))
             : nil
         let facts = successFacts(
@@ -464,7 +464,7 @@ enum ScheduledRunSignals {
         guard !rules.isEmpty,
               let notify = SharedConfigPin.effectiveNotify(configured, profile: profile)
         else { return }
-        let summaries = TrendStore.readSummaries(profile: profile)
+        let summaries = TrendStore.readSummaries(profile: profile, now: now)
         guard let current = summaries.last else { return }
         // Only evaluate a summary this run actually wrote today. A day that
         // produced no fresh summary (e.g. no source landed) leaves an older

@@ -146,7 +146,7 @@ struct ReportEngine: Sendable {
         // The EA results are read first so `sheets.only` is judged against every tab this
         // workbook can have.
         let eaSheets = EASheets.load(
-            config: config, workbook: workbook, dataDir: dataDir, onLine: onLine)
+            config: config, workbook: workbook, dataDir: dataDir, now: now, onLine: onLine)
         let sheets = Self.sheetSettings(
             config, tabs: template.includedSheets.map(\.rawValue)
                 + (eaSheets?.sheetPlan.map(\.name) ?? [])
@@ -210,10 +210,13 @@ struct ReportEngine: Sendable {
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
     }
 
+    /// This engine's workspace folder; nil for an engine with none (tests).
+    private var workspaceFolder: URL? { workspace.map { WorkspacePaths.workspaceURL(for: $0) } }
+
     /// Best effort, like the PNG writes: a folder that cannot be made is logged, not fatal.
     private func createPNGFolder(_ folder: URL) {
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(folder, inside: workspaceFolder)
         } catch {
             AppLogger.report.warning("""
                 generate: could not create \(folder.path, privacy: .private) for chart PNGs: \
@@ -352,7 +355,7 @@ struct ReportEngine: Sendable {
         }
 
         do {
-            try fm.createDirectory(at: archiveDir, withIntermediateDirectories: true)
+            try WorkspacePaths.createFolder(archiveDir, inside: workspaceFolder)
         } catch {
             let msg = "[warn] Could not create archive dir \(archiveDir.lastPathComponent): "
                 + error.englishDescription
@@ -505,7 +508,9 @@ struct ReportEngine: Sendable {
     ) -> SummaryEmitOutcome {
         let fm = FileManager.default
         do {
-            try fm.createDirectory(at: summariesDir, withIntermediateDirectories: true)
+            try fm.createDirectory(
+                at: summariesDir, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
         } catch {
             let msg = "[warn] Could not create summaries dir: \(error.englishDescription)"
             AppLogger.collect.warning("\(msg, privacy: .private)")
@@ -530,7 +535,7 @@ struct ReportEngine: Sendable {
             // the existing file. The rebuild keeps every value the existing summary had that
             // this run cannot measure, so nothing goes from known to nil.
             if let built = buildSummaryFromCLI(
-                date: today, provenance: provenance, liveKinds: liveKinds
+                date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.changes = changes; return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
@@ -550,7 +555,8 @@ struct ReportEngine: Sendable {
             return .keptExisting
         }
 
-        guard var summary = buildSummaryFromCLI(date: today, provenance: provenance, liveKinds: liveKinds) else {
+        guard var summary = buildSummaryFromCLI(
+            date: today, provenance: provenance, liveKinds: liveKinds, now: day) else {
             // buildSummaryFromCLI returns nil when no cached jamf-cli snapshots
             // are available to summarize (fresh workspace, failed/skipped collect).
             // Surface this so operators understand why
@@ -681,8 +687,7 @@ struct ReportEngine: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         do {
-            let data = try encoder.encode(summary)
-            try data.write(to: url, options: .atomic)
+            try AtomicInstall.write(encoder.encode(summary), to: url, mode: 0o600)
             let msg = "\(summaryWrittenMarker)\(url.lastPathComponent) — trend chart and StaleDataBanner "
                 + "will reflect this run"
             AppLogger.collect.info("\(msg, privacy: .private)")
@@ -789,7 +794,8 @@ struct ReportEngine: Sendable {
     private func buildSummaryFromCLI(
         date: String,
         provenance: Provenance? = nil,
-        liveKinds: Set<String>? = nil
+        liveKinds: Set<String>? = nil,
+        now: Date
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
         var snapshotCache: [String: Data] = [:]
@@ -809,7 +815,7 @@ struct ReportEngine: Sendable {
         let maxCacheAgeHours = config.jamfCli?.resolvedMaxCacheAgeHours ?? 168
         // A source turned off stops updating: its last snapshot must not feed today's figures.
         // A skipped fleet side's old snapshots are absent too (`FleetState`).
-        let fleetSides = FleetState.load(dataDir: dataDir)
+        let fleetSides = FleetState.load(dataDir: dataDir, now: now)
         let turnedOff = (turnedOffKinds ?? workspace.map {
             SharedConfigPin.collectSkip(
                 configured: config.jamfCli?.collectSkip, profile: $0.name, fleet: fleetSides)
@@ -822,7 +828,7 @@ struct ReportEngine: Sendable {
             if let hit = snapshotCache[kind] { return hit }
             do {
                 let d = try Self.loadLatestSnapshotData(
-                    kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours
+                    kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now
                 )
                 snapshotCache[kind] = d
                 recordSource(kind: kind, present: true)
@@ -918,8 +924,8 @@ struct ReportEngine: Sendable {
             let scan = turnedOff.contains("update-device-failures") ? nil
                 : try? Self.loadLatestSnapshotData(
                     kind: "update-device-failures", dataDir: dataDir,
-                    maxCacheAgeHours: maxCacheAgeHours)
-            mobile = mobileFigures(mobileData, updateFailures: scan)
+                    maxCacheAgeHours: maxCacheAgeHours, now: now)
+            mobile = mobileFigures(mobileData, updateFailures: scan, now: now)
         }
 
         // A fleet with no Macs still gets a point when it manages mobile devices. A Mac
@@ -930,7 +936,7 @@ struct ReportEngine: Sendable {
                 date: date, mobileDeviceCount: count, mobile: mobile,
                 maps: SummaryDeviceMaps.jamfPro(
                     computersData: nil, mobileData: cachedData(kind: "mobile-devices-list"),
-                    rule: config.staleRule, now: Date()),
+                    rule: config.staleRule, now: now),
                 collectionSources: liveKinds != nil && !sourceStatus.isEmpty ? sourceStatus : nil,
                 collectedByHost: Self.collectingHostLabel(dataDir: dataDir))
         }
@@ -960,7 +966,7 @@ struct ReportEngine: Sendable {
                 }
             }
             staleCount = rows.filter {
-                $0.isStale(staleRule, computers: computerDates)
+                $0.isStale(staleRule, computers: computerDates, now: now)
             }.count
             complianceRows = rows
         }
@@ -1098,13 +1104,13 @@ struct ReportEngine: Sendable {
         let score = SecurityScoreCalculator.score(
             factors: scoreFactors,
             measures: SecurityScoreInputs.measures(
-                for: scoreFactors, fleet: fleet, sources: scoreSources, config: config))
+                for: scoreFactors, fleet: fleet, sources: scoreSources, config: config, now: now))
         // Score is only meaningful when at least one factor contributed. Its value is
         // already rounded to a tenth by `SecurityScoreCalculator`.
         let securityScore: Double? = score.parts.isEmpty ? nil : score.value
         let facts = SecurityScoreInputs.measures(
             for: Self.summaryFactFactors(scoreFactors), fleet: fleet, sources: scoreSources,
-            config: config)
+            config: config, now: now)
         func factPct(_ kind: SecurityScoreFactor.Kind) -> Double? {
             facts[kind.rawValue]?.share.map(round1)
         }
@@ -1126,7 +1132,7 @@ struct ReportEngine: Sendable {
         let maps = SummaryDeviceMaps.jamfPro(
             computersData: cachedData(kind: "computers"),
             mobileData: cachedData(kind: "mobile-devices-list"),
-            rule: staleRule, now: Date())
+            rule: staleRule, now: now)
 
         return DailySummary(
             date: date,
@@ -1171,11 +1177,11 @@ struct ReportEngine: Sendable {
 
     /// The summary's `mobile` object from a `mobile-devices-list` snapshot, judged now against
     /// the cached iOS feed, with update errors from a `--scan-failures` snapshot when one exists.
-    private func mobileFigures(_ data: Data, updateFailures: Data?) -> MobileSummary? {
+    private func mobileFigures(_ data: Data, updateFailures: Data?, now: Date) -> MobileSummary? {
         return MobileSummary.fromMobileDevicesList(
             data, latestByMajor: SOFAFeedService.iOSLatestByMajor(
                 SOFAFeedService.load(dataDir: dataDir).rows),
-            staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: Date(),
+            staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: now,
             updateErrors: updateFailures.flatMap(Self.mobileUpdateErrorCount))
     }
 
@@ -2584,7 +2590,8 @@ struct ReportEngine: Sendable {
         // the run's first minutes; the end of the run rebuilds it with what landed later.
         var wroteEarlySummary = false
         func writeEarlySummary() async {
-            guard !wroteEarlySummary, let config = loadedConfig else { return }
+            guard Self.mayWriteEarly(wrote: wroteEarlySummary, outcomes: outcomes),
+                  let config = loadedConfig else { return }
             wroteEarlySummary = true
             await Self.writeEarlySummary(
                 config: config, workspace: workspace, bin: bin, dataDir: dataDir,
@@ -2939,6 +2946,12 @@ struct ReportEngine: Sendable {
                         ? "[ok] sofa: feeds refreshed"
                         : "[warn] sofa: no feed data — kept the previous cache"))
         return succeeded
+    }
+
+    /// The early summary is written once, and an empty outcome list is not an attempt: it must
+    /// not spend that one write.
+    static func mayWriteEarly(wrote: Bool, outcomes: [CollectOutcome]) -> Bool {
+        !wrote && !outcomes.isEmpty
     }
 
     /// Today's summary from the sources that have landed so far, before the run's slow part.
@@ -3583,6 +3596,16 @@ struct ReportEngine: Sendable {
         collectStart: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) throws -> KindCollectResult {
+        // Exit 7 that printed only the error envelope returned no data at all.
+        if isPartialFailure, jsonPayload(from: data) == nil,
+           JamfCLIErrorEnvelope.parse(data) != nil {
+            onLine(.init(timestamp: Date(), level: .warn,
+                text: "[warn] \(kind): exit 7 (partial failure) — no data returned, "
+                    + "snapshot not saved"))
+            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                cause: FailureCause.classify(exitCode: outcome.exitCode, stdout: data))
+            return KindCollectResult(outcome: outcome, saved: false)
+        }
         if isPartialFailure {
             // exit 7 (v1.19.0+): some sub-operations failed, but stdout
             // contains valid JSON for the successful subset. Save it and
@@ -3766,9 +3789,9 @@ struct ReportEngine: Sendable {
     /// Deliberately reads config itself rather than taking the already-loaded
     /// value: it runs before the main config load and before the jamf-cli
     /// check, so the decision never depends on the binary being installed. A
-    /// config that fails to parse coordinates nothing — the real load reports
-    /// the parse error properly, and refusing to collect because a coordination
-    /// block is unreadable would be the wrong failure.
+    /// config that fails to decode still coordinates when its raw
+    /// `shared_workspace.enabled` is true, else by the storage, with default
+    /// limits; the real load reports the decode error properly.
     static func coordinationGate(
         profile: String,
         force: Bool,
@@ -3783,7 +3806,12 @@ struct ReportEngine: Sendable {
         let config = try? ConfigLoader.load(
             from: workspace.appendingPathComponent("config.yaml")
         )
-        let shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
+        var shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
+        // A file with a typo elsewhere still says it is shared, as the pin reads it; a raw false
+        // falls back to the storage, so a broken file never coordinates less than it says.
+        if config == nil, SharedConfigPin.current(workspace: workspace)?.sharedEnabled == "true" {
+            shared.enabled = true
+        }
         guard SharedWorkspace.isEffectivelyShared(workspace: workspace, config: shared) else {
             return .proceed(idle, notes: [])
         }
@@ -4894,6 +4922,7 @@ struct ReportEngine: Sendable {
         let workspace = WorkspacePaths.workspaceURL(
             for: try WorkspaceID(validating: profile), under: workspacesRoot)
         let fm = FileManager.default
+        let isNew = !fm.fileExists(atPath: workspace.path)
         let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
         let paths = [
             workspace,
@@ -4913,6 +4942,10 @@ struct ReportEngine: Sendable {
                 )
             }
         }
+
+        // Kept out of Spotlight from the start, as onboarding's workspaces are; a folder that
+        // was already there keeps whatever its owner chose.
+        if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         let configURL = workspace.appendingPathComponent("config.yaml")
         if !fm.fileExists(atPath: configURL.path) {
@@ -5348,14 +5381,19 @@ struct ReportEngine: Sendable {
     }
 
     static func jsonPayload(from data: Data) -> Data? {
+        let payload: Data
         if (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil {
-            return data
+            payload = data
+        } else {
+            // After the payload only jamf-cli's error envelope is forgiven: with `--output json`
+            // a failing exit (exit 7's partial data, `config validate`) prints it there
+            // (`formatErrorTo`).
+            guard let values = jsonValues(in: data), let first = values.first,
+                  values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
+            payload = first
         }
-        // After the payload only jamf-cli's error envelope is forgiven: with `--output json` a
-        // failing exit (exit 7's partial data, `config validate`) prints it there (`formatErrorTo`).
-        guard let values = jsonValues(in: data), let first = values.first,
-              values.dropFirst().allSatisfy(isErrorEnvelope) else { return nil }
-        return first
+        // An envelope alone (exit 7 with no data) is no payload to save as a snapshot.
+        return isErrorEnvelope(payload) ? nil : payload
     }
 
     /// The top-level arrays and objects in `data`, in order, after any text before the first one;
@@ -5505,10 +5543,11 @@ struct ReportEngine: Sendable {
     static func loadLatestSnapshotData(
         kind: String,
         dataDir: URL,
-        maxCacheAgeHours: Int = 0
+        maxCacheAgeHours: Int = 0,
+        now: Date = Date()
     ) throws -> Data {
         let url = try latestSnapshotURL(
-            kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours)
+            kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
         return try BoundedFile.read(
             url, limit: BoundedFile.limit(for: url), followSymlinks: false, inside: dataDir)
     }

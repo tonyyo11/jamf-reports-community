@@ -217,7 +217,7 @@ final class ContactGapReportsTests: XCTestCase {
     func testTheGapDaysSettingMovesTheCounts() throws {
         func counts(_ days: Int) throws -> [ContactGap: Int] {
             try htmlReport("thresholds:\n  contact_gap_days: \(days)\n", computers: computers)
-                .contactGapCounts(computers)
+                .contactGapCounts(computers, now: Date())
         }
         // M2's check-in lags its contact by 24 days, M3's inventory by 39.
         XCTAssertEqual(try counts(14), [.binarySilent: 1, .inventoryStale: 1])

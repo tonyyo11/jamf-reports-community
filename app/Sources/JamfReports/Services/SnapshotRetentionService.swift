@@ -110,14 +110,14 @@ enum SnapshotRetentionService {
 
         let result = sweepWithResult(
             dataDir: dataDir, summariesDir: summariesDir,
-            archiveRoot: archiveRoot, policy: pol, now: now, onLine: onLine
+            archiveRoot: archiveRoot, workspace: workspace, policy: pol, now: now, onLine: onLine
         )
 
         // Stamp the marker only when the sweep completed with zero per-file failures.
         // A partially-failed sweep leaves the marker unwritten so the next collect
         // retries — mirrors the Python twin.
         if result.failed == 0 {
-            try? today.write(to: marker, atomically: true, encoding: .utf8)
+            try? AtomicInstall.write(Data(today.utf8), to: marker, mode: 0o600)
         } else {
             onLine(.init(
                 timestamp: now, level: .warn,
@@ -202,10 +202,13 @@ enum SnapshotRetentionService {
     /// Like `sweep`, but returns both the number of files acted on AND the number of
     /// per-file failures (archive-move or delete errors). Used by `sweepIfDue` to
     /// decide whether to stamp the once-per-day marker.
+    /// `workspace` decides the archive folders' mode (`WorkspacePaths.createFolder`): owner-only
+    /// inside it, the default outside it; nil is outside.
     static func sweepWithResult(
         dataDir: URL,
         summariesDir: URL?,
         archiveRoot: URL,
+        workspace: URL? = nil,
         policy: Policy,
         now: Date = Date(),
         onLine: @Sendable (CLIBridge.LogLine) -> Void = CLIBridge.noOpOnLine
@@ -233,7 +236,7 @@ enum SnapshotRetentionService {
             else { continue }
             let dirResult = sweepDirectory(
                 subdir, archiveSubpath: "jamf-cli-data/\(name)",
-                archiveRoot: archiveRoot, policy: policy, now: now, fm: fm,
+                archiveRoot: archiveRoot, workspace: workspace, policy: policy, now: now, fm: fm,
                 isCandidate: isSnapshotFile, onLine: onLine
             )
             totalActed += dirResult.acted
@@ -245,7 +248,7 @@ enum SnapshotRetentionService {
             // Both include_summaries and enabled must be explicitly opted into (both default false).
             let summaryResult = sweepDirectory(
                 summariesDir, archiveSubpath: "summaries",
-                archiveRoot: archiveRoot, policy: policy, now: now, fm: fm,
+                archiveRoot: archiveRoot, workspace: workspace, policy: policy, now: now, fm: fm,
                 isCandidate: { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) },
                 onLine: onLine
             )
@@ -268,6 +271,7 @@ enum SnapshotRetentionService {
         _ dir: URL,
         archiveSubpath: String,
         archiveRoot: URL,
+        workspace: URL?,
         policy: Policy,
         now: Date,
         fm: FileManager,
@@ -333,7 +337,7 @@ enum SnapshotRetentionService {
         var acted = 0
         var failed = 0
         for entry in due {
-            if act(on: entry.url, archiveDir: archiveDir,
+            if act(on: entry.url, archiveDir: archiveDir, workspace: workspace,
                    policy: policy, fm: fm, onLine: onLine) {
                 acted += 1
             } else {
@@ -343,6 +347,9 @@ enum SnapshotRetentionService {
         return SweepResult(acted: acted, failed: failed)
     }
 
+    /// Most numbered names tried (`-2` through `-100`) before an archive move gives up.
+    static let maxArchiveNameTries = 100
+
     /// Archive (move) or delete one file. Returns true on success.
     ///
     /// Failures are emitted through `onLine` (as well as `AppLogger`) so the run log
@@ -350,6 +357,7 @@ enum SnapshotRetentionService {
     private static func act(
         on url: URL,
         archiveDir: URL?,
+        workspace: URL?,
         policy: Policy,
         fm: FileManager,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
@@ -358,7 +366,7 @@ enum SnapshotRetentionService {
         case .delete:
             do { try fm.removeItem(at: url); return true }
             catch {
-                let name = url.lastPathComponent
+                let name = ConfigSchema.displayText(url.lastPathComponent)
                 let desc = error.englishDescription
                 AppLogger.collect.warning(
                     "SnapshotRetentionService: delete failed for \(name, privacy: .private): \(desc, privacy: .private)"
@@ -371,22 +379,47 @@ enum SnapshotRetentionService {
             }
         case .archive:
             guard let destDir = archiveDir else { return false }
-            let dest = destDir.appendingPathComponent(url.lastPathComponent)
-            do {
-                try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
-                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
-                try fm.moveItem(at: url, to: dest)
-                return true
-            } catch {
-                let name = url.lastPathComponent
-                let desc = error.englishDescription
+            let name = ConfigSchema.displayText(url.lastPathComponent)
+            func warn(_ detail: String) {
                 AppLogger.collect.warning(
-                    "SnapshotRetentionService: archive failed for \(name, privacy: .private): \(desc, privacy: .private)"
-                )
-                onLine(.init(
-                    timestamp: Date(), level: .warn,
-                    text: "[warn] retention: archive failed for \(name): \(desc)"
-                ))
+                    "SnapshotRetentionService: \(detail, privacy: .private) for \(name, privacy: .private)")
+                onLine(.init(timestamp: Date(), level: .warn,
+                             text: "[warn] retention: \(detail) for \(name)"))
+            }
+            // Moving a file into the folder it is in would replace it with itself.
+            let folders = [url.deletingLastPathComponent(), destDir]
+                .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
+            guard folders[0].caseInsensitiveCompare(folders[1]) != .orderedSame else {
+                warn("the archive folder is the folder it is in, not archived")
+                return false
+            }
+            let stem = url.deletingPathExtension().lastPathComponent
+            let ext = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
+            do {
+                try WorkspacePaths.createFolder(destDir, inside: workspace)
+                // An archived entry is never replaced or followed: the move is exclusive and
+                // the newcomer takes the next numbered name. A peer can fill the archive, so
+                // the search is bounded; none free leaves the source where it is.
+                for n in 1...maxArchiveNameTries {
+                    let dest = destDir.appendingPathComponent(
+                        n == 1 ? url.lastPathComponent : "\(stem)-\(n)\(ext)")
+                    do {
+                        try AtomicInstall.installExclusive(url, at: dest)
+                        return true
+                    } catch let error as POSIXError where error.code == .EEXIST {
+                        continue
+                    } catch let error as POSIXError where error.code == .EXDEV {
+                        // shortcut: across volumes the check and the copy are two calls.
+                        var held = stat()
+                        guard lstat(dest.path, &held) != 0 else { continue }
+                        try fm.moveItem(at: url, to: dest)
+                        return true
+                    }
+                }
+                warn("no free archive name, left in place")
+                return false
+            } catch {
+                warn("archive failed (\(error.englishDescription))")
                 return false
             }
         }

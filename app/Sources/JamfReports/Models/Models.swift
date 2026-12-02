@@ -974,8 +974,13 @@ private extension DeviceDetail {
             .joined(separator: " ")
     }
 
+    /// Control and format characters removed (the device-detail cache is peer-writable and
+    /// names are endpoint-set), lines joined with a space, cut with a "(truncated)" note.
     static func cleaned(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let flat = value.components(separatedBy: .newlines).joined(separator: " ")
+        let shown = ConfigSchema.fullDisplayText(flat)
+        let text = shown.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return shown.truncated ? text + " (truncated)" : text
     }
 
     static var metadataKeys: Set<String> {

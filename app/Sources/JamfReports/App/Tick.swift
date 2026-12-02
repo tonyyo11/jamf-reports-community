@@ -145,7 +145,7 @@ func runTick(
             ) {
                 await notifyOverdueSchedulesHeadless(
                     profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
-                    policy: policy)
+                    policy: policy, tickState: TickState.load(url: environment.stateURL))
                 // A Run now (the GUI, `schedules run`) is not the background item's own wake.
                 guard !arguments.contains("--now") else { return }
                 await ScheduledRunSignals.notifyHeartbeats(

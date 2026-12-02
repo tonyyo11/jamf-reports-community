@@ -68,5 +68,6 @@ final class ScheduleLastRunStatusTests: XCTestCase {
 
         XCTAssertTrue(Schedules.List.line(for: record, status: .fail).contains("\tFAIL"))
         XCTAssertTrue(Schedules.List.line(for: record, status: nil).hasSuffix("\t-"))
+        XCTAssertTrue(Schedules.List.line(for: record, status: .inProgress).contains("\tIN-PROGRESS"))
     }
 }

@@ -213,6 +213,59 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
                                 + "  min_collect_interval_hours: 12\n"), [])
     }
 
+    func testACollectSkipItemThatIsNotTextIsDroppedAndNamed() throws {
+        let yaml = "jamf_cli:\n  collect_skip: [update-status, {a: b}]\n"
+        XCTAssertEqual(try ConfigLoader.loadFromString(yaml).jamfCli?.collectSkip, ["update-status"])
+        XCTAssertEqual(
+            try rows(yaml).first { $0.id == "config.value.jamf_cli.collect_skip" }?.detail,
+            "\"{a: b}\" is not a source this app collects, so it turns nothing off.")
+    }
+
+    func testABareNumberInCollectSkipIsDroppedAndNamed() throws {
+        let yaml = "jamf_cli:\n  collect_skip: [sofa, 5]\n"
+        XCTAssertEqual(try ConfigLoader.loadFromString(yaml).jamfCli?.collectSkip, ["sofa"])
+        XCTAssertEqual(
+            try rows(yaml).first { $0.id == "config.value.jamf_cli.collect_skip" }?.detail,
+            "\"5\" is not a source this app collects, so it turns nothing off.")
+    }
+
+    func testACollectSkipThatIsNotAListIsNamed() throws {
+        let found = try rows("jamf_cli:\n  collect_skip: sofa\n")
+        XCTAssertEqual(
+            found.first { $0.id == "config.value.jamf_cli.collect_skip.notList" }?.detail,
+            "jamf_cli.collect_skip is not a list, so nothing is turned off.")
+        XCTAssertEqual(try rows("jamf_cli:\n  collect_skip: [sofa]\n"), [])
+    }
+
+    func testAListKeyThatIsNotAListOrHoldsANonTextItemIsNamed() throws {
+        let yaml = """
+        sheets:
+          only: Overview
+          skip: [Charts, {a: 1}]
+        custom_eas:
+          - name: OS
+            column: OS
+            type: version
+            current_versions: "15.7"
+        platform:
+          compliance_benchmarks: [CIS, 5, [1]]
+        """
+        let found = try rows(yaml)
+        func hit(_ id: String) -> String? { found.first { $0.id == id }?.detail }
+        XCTAssertEqual(hit("config.value.sheets.only.notList"),
+                       "sheets.only is not a list, so the app ignores it.")
+        XCTAssertEqual(hit("config.value.sheets.skip.dropped"),
+                       "\"{a: 1}\" in sheets.skip is not text, so the app skips it.")
+        XCTAssertEqual(hit("config.value.custom_eas[0].current_versions.notList"),
+                       "custom_eas[0].current_versions is not a list, so the app ignores it.")
+        XCTAssertEqual(hit("config.value.platform.compliance_benchmarks.dropped"),
+                       "\"[1]\" in platform.compliance_benchmarks is not text, so the app skips it.")
+        XCTAssertNil(hit("config.value.sheets.order.notList"))
+        let many = try rows("sheets:\n  only: [{a: 1}, [2]]\n")
+        XCTAssertEqual(many.first { $0.id == "config.value.sheets.only.dropped" }?.detail,
+                       "\"{a: 1}\", \"[2]\" in sheets.only are not text, so the app skips them.")
+    }
+
     func testCollectSkipNamesCoreAndUnknownEntries() throws {
         let found = try rows("jamf_cli:\n  collect_skip: [update_status, computers, Foo]\n")
         XCTAssertEqual(

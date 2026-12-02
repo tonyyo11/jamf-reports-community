@@ -286,6 +286,9 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.statusValue("NOT_COLLECTED"), "Not collected")
         XCTAssertEqual(ManagementDetail.statusValue("JSMITH"), "JSMITH", "a name in capitals")
         XCTAssertEqual(ManagementDetail.statusValue("FINANCE"), "FINANCE")
+        XCTAssertEqual(ManagementDetail.statusValue("NOT_APPLICABLE"), "Not applicable")
+        XCTAssertEqual(ManagementDetail.statusValue("ENCRYPTING_PAUSED"), "Encrypting paused")
+        XCTAssertEqual(ManagementDetail.statusValue("FIELD_OPS"), "FIELD_OPS", "a name with _")
     }
 
     /// Values as jamf-cli and Jamf send them: `pro audit` WARNING/INFO, `policy-status` warning,

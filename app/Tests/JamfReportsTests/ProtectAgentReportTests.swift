@@ -109,7 +109,7 @@ final class ProtectAgentReportTests: XCTestCase {
         let texts = try cells(dash, "Protect Overview").values.flatMap(\.values)
         XCTAssertTrue(texts.contains("Protect agents"))
         XCTAssertTrue(texts.contains("Signatures behind"))
-        XCTAssertTrue(texts.contains("1 of 1"))
+        XCTAssertTrue(texts.contains("1 of 1 computer"))
         XCTAssertTrue(texts.contains(ProtectAgentHealth.heldBackNote))
     }
 

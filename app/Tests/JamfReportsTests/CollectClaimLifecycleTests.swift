@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -82,6 +83,82 @@ final class CollectClaimLifecycleTests: XCTestCase {
             .appendingPathComponent("automation/.workspace-claim.json")
     }
 
+    /// A collect that holds the claim renews it while it runs, and releases it when the run
+    /// returns or throws; a run that does not hold it never writes one.
+    private func collectWhileWatchingTheClaim(
+        holdsClaim: Bool = true, throwing: Bool
+    ) async throws -> Bool {
+        let config = try ConfigLoader.loadFromString("shared_workspace:\n  enabled: true\n")
+        let renewed = Flag()
+        let profile = self.profile
+        let gate: CollectRouter.Gate
+        if holdsClaim {
+            gate = CollectRouter.realGate
+        } else {
+            gate = { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) }
+        }
+        do {
+            try await CollectRouter.run(
+                workspace: WorkspaceID(validating: profile), force: true, config: config,
+                proCollect: { _, _, _, _, _, _, _ in
+                    let first = SharedWorkspace.readClaim(profile: profile)?.startedAt
+                    let deadline = Date().addingTimeInterval(holdsClaim ? 5 : 0.2)
+                    while Date() < deadline {
+                        if let now = SharedWorkspace.readClaim(profile: profile)?.startedAt,
+                           let first, now > first {
+                            renewed.set()
+                            break
+                        }
+                        try await Task.sleep(nanoseconds: 10_000_000)
+                    }
+                    if throwing { throw StubFailure() }
+                    return .collected
+                },
+                resolved: { _ in nil }, gate: gate, claimRenewal: 0.01, onLine: { _ in })
+            XCTAssertFalse(throwing, "a throwing collect must rethrow")
+        } catch is StubFailure {
+            XCTAssertTrue(throwing)
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: claimFile().path),
+                       "no claim is left after the run (throwing: \(throwing))")
+        return renewed.value
+    }
+
+    func testTheClaimIsRenewedDuringTheCollectAndReleasedAfterIt() async throws {
+        let returned = try await collectWhileWatchingTheClaim(throwing: false)
+        XCTAssertTrue(returned, "renewed while the collect ran")
+        let thrown = try await collectWhileWatchingTheClaim(throwing: true)
+        XCTAssertTrue(thrown, "renewed while the collect ran")
+        let notHeld = try await collectWhileWatchingTheClaim(holdsClaim: false, throwing: false)
+        XCTAssertFalse(notHeld, "a run that does not hold the claim never writes one")
+    }
+
+    /// The scheduled generate takes the claim (here over a peer's expired one) and leaves none
+    /// behind, also when the report fails, as it does with no snapshots.
+    func testTheScheduledGenerateTakesTheClaimAndReleasesIt() async throws {
+        let stale = SharedWorkspace.Claim(
+            host: SharedWorkspace.Host(id: "PEER-OLD", name: "old-mac"), operation: "collect",
+            startedAt: Date().addingTimeInterval(-7200),
+            expiresAt: Date().addingTimeInterval(-3600), pid: 1, appVersion: "x")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try FileManager.default.createDirectory(
+            at: claimFile().deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(stale).write(to: claimFile())
+        let schedule = Schedule(
+            name: "gen", profile: profile, schedule: "Mon 07:00", cadence: "custom",
+            mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.\(profile).gen",
+            multiTarget: nil, tiers: nil, excludedProfiles: nil)
+
+        _ = await runSchedule(schedule, verbose: false)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: claimFile().path),
+                       "the generate took the expired claim and released it")
+    }
+
     /// The whole point of the `defer`: a collect that dies partway through must
     /// still release its claim, or one crashed run wedges the shared folder for
     /// every other Mac until the lease expires.
@@ -159,4 +236,12 @@ private final class LockedFlag: @unchecked Sendable {
     private var flag = false
     var value: Bool { lock.withLock { flag } }
     func set(_ v: Bool) { lock.withLock { flag = v } }
+}
+
+private struct StubFailure: Error {}
+
+private final class Flag: Sendable {
+    private let state = Mutex(false)
+    var value: Bool { state.withLock { $0 } }
+    func set() { state.withLock { $0 = true } }
 }

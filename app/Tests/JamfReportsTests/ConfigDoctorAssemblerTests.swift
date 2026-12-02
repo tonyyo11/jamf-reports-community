@@ -134,4 +134,45 @@ final class ConfigDoctorAssemblerTests: XCTestCase {
 
         XCTAssertEqual(inputs.activeSummaryCount, 3)
     }
+
+    // MARK: - R13: the pre-2.11 CLI's own preferences domain
+
+    private func cliPreferences(root cliRoot: URL?) throws -> URL {
+        let url = root.appendingPathComponent("jamf-reports.plist")
+        let body: [String: Any] = cliRoot.map { ["workspacesRootPath": $0.path] } ?? [:]
+        try PropertyListSerialization.data(fromPropertyList: body, format: .xml, options: 0)
+            .write(to: url)
+        return url
+    }
+
+    func testAWorkspaceUnderTheOldCLIDomainsRootIsACandidate() throws {
+        // Under home, since a root in the temp folder is refused as sensitive.
+        let cliRoot = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-test-cli-root-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: cliRoot) }
+        try writeSummaries(count: 4, under: cliRoot, profile: profile)
+        let prefs = try cliPreferences(root: cliRoot)
+
+        let inputs = ConfigDoctorService.workspaceContinuityInputs(
+            profile: profile, config: nil, legacyCLIPreferences: prefs)
+
+        XCTAssertEqual(inputs.elsewhere.map(\.summaryCount), [4])
+        XCTAssertEqual(inputs.elsewhere.first?.root.standardizedFileURL, cliRoot.standardizedFileURL)
+        let rows = ConfigDoctorService.evaluateWorkspaceContinuity(inputs)
+        XCTAssertEqual(rows.first { $0.id == "continuity.history-elsewhere" }?.severity, .suggest)
+    }
+
+    func testTheOldCLIDomainStaysSilentWhenItHoldsLessHistoryOrNothing() throws {
+        try writeSummaries(count: 5, under: root.appendingPathComponent("Jamf-Reports"),
+                            profile: profile)
+        let cliRoot = root.appendingPathComponent("cli-root", isDirectory: true)
+        try writeSummaries(count: 2, under: cliRoot, profile: profile)
+        for prefs in [try cliPreferences(root: cliRoot), try cliPreferences(root: nil),
+                      root.appendingPathComponent("absent.plist")] {
+            let rows = ConfigDoctorService.evaluateWorkspaceContinuity(
+                ConfigDoctorService.workspaceContinuityInputs(
+                    profile: profile, config: nil, legacyCLIPreferences: prefs))
+            XCTAssertNil(rows.first { $0.id == "continuity.history-elsewhere" })
+        }
+    }
 }

@@ -148,7 +148,7 @@ struct GroupInventoryService: Sendable {
         // The filename stamp, not mtime, which a sync provider restamps on download.
         let dated = [searchesURL, computerGroupsURL, mobileGroupsURL]
             .compactMap { $0 }
-            .map { (url: $0, date: savedDate(of: $0)) }
+            .compactMap { url in savedDate(of: url).map { (url: url, date: $0) } }
         let newest = dated.max { $0.date < $1.date }
 
         let analysis = loadAnalysis(from: analysisURL)
@@ -163,7 +163,7 @@ struct GroupInventoryService: Sendable {
             computerDetails: details(
                 for: computerGroups, membership.computer, unusedIDs: analysis),
             mobileDetails: details(for: mobileGroups, membership.mobile, unusedIDs: nil),
-            analysisDate: analysis == nil ? nil : analysisURL.map(savedDate(of:)),
+            analysisDate: analysis == nil ? nil : analysisURL.flatMap(savedDate(of:)),
             unscopedPolicyCount: loadUnscopedPolicyCount(from: policyStatusURL)
         )
     }
@@ -188,11 +188,8 @@ struct GroupInventoryService: Sendable {
         return result
     }
 
-    private static func savedDate(of url: URL) -> Date {
-        CloudStorage.snapshotTimestamp(of: url)
-            ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
-            ?? .distantPast
+    private static func savedDate(of url: URL) -> Date? {
+        FileManager.snapshotDate(of: url)
     }
 
     // MARK: - Private loaders

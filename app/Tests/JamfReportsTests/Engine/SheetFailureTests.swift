@@ -94,6 +94,20 @@ final class SheetRegistryFailureTests: XCTestCase {
         XCTAssertEqual(sink.lines.first?.level, .info)
     }
 
+    /// An unexpected failure reaches the run log, which the "see lines above" marker points at.
+    func testUnexpectedFailureIsNamedInRunLog() {
+        let template = SingleSheetTemplate(sheetIDs: [.fleetOverview])
+        let plan: [(name: String, write: () throws -> Void)] = [
+            (SheetID.fleetOverview.rawValue, { throw TestRealError(message: "disk full") }),
+        ]
+        let sink = SkipLineSink()
+        _ = SheetRegistry(plan: plan).writeSelected(template: template, onLine: sink.append)
+
+        XCTAssertEqual(sink.lines.count, 1)
+        XCTAssertTrue(sink.lines.first?.text.contains("[fail] \(SheetID.fleetOverview.rawValue): unexpected error") == true)
+        XCTAssertEqual(sink.lines.first?.level, .fail)
+    }
+
     // MARK: - Unexpected error → failure entry
 
     func testUnexpectedErrorProducesFailureEntry() {

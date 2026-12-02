@@ -105,7 +105,9 @@ struct SnapshotFleetDrift {
             }
             let was = OSVersionName.normalized(old.osVersion ?? "")
             let isNow = OSVersionName.normalized(mac.osVersion ?? "")
-            if !was.isEmpty, !isNow.isEmpty, was != isNow { osChanged.append((old, mac)) }
+            if OSVersionName.isMeasured(was), OSVersionName.isMeasured(isNow), was != isNow {
+                osChanged.append((old, mac))
+            }
             guard !staleNotCompared else { continue }
             let (oldAge, newAge) = (age(old, at: priorAt), age(mac, at: currentAt))
             let change = StaleChange(current: mac, priorAge: oldAge, currentAge: newAge)

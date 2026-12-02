@@ -92,9 +92,10 @@ enum ProductSetupChecks {
         let previous = previous.name
         guard let arguments = setDefaultArguments(previous: previous, setUp: setUp),
               let previous else { return nil }
-        let outcome = await JamfCLIProbe.runOutcomeAsync(
-            executable: binary, arguments: arguments)
-        if case .completed(let output) = outcome, output.exitCode == 0 { return nil }
+        if CLIBridge.codesignGate(executable: binary, onLine: CLIBridge.noOpOnLine) == nil,
+           case .completed(let output) = await JamfCLIProbe.runOutcomeAsync(
+               executable: binary, arguments: arguments),
+           output.exitCode == 0 { return nil }
         let word = ProfileName.shellWord(previous)
         return L("jamf-cli now uses \(setUp) as its default profile. To use \(previous) again: jamf-cli config set-default -- \(word)")
     }

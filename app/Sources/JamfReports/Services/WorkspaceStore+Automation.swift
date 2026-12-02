@@ -148,8 +148,9 @@ enum AutomationHealth {
 
             if let expected = input.expectedFire,
                now.timeIntervalSince(expected) >= graceSeconds,
-               !ranAtOrAfter(input.lastRunFinishedAt, expected),
-               !predatesWorkspace(expected, input.activeSince) {
+               case let answeredFrom = input.answeredFrom ?? expected,
+               !ranAtOrAfter(input.lastRunFinishedAt, answeredFrom, now: now),
+               !predatesWorkspace(answeredFrom, input.activeSince) {
                 return AutomationHealthIssue(
                     label: input.label,
                     displayName: input.displayName,
@@ -180,8 +181,12 @@ enum AutomationHealth {
 
     /// True when a run artifact finished at or after the expected fire — i.e.
     /// the scheduled run for this cycle is accounted for.
-    private static func ranAtOrAfter(_ finished: Date?, _ expected: Date) -> Bool {
-        guard let finished else { return false }
+    private static func ranAtOrAfter(_ finished: Date?, _ expected: Date, now: Date) -> Bool {
+        // A status file is peer-writable: a finish far in the future would silence the check
+        // forever, so it counts as no finish (the rule `TickScheduler.startStamp` uses).
+        guard let finished,
+              finished.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance
+        else { return false }
         return finished >= expected
     }
 
@@ -369,15 +374,17 @@ extension WorkspaceStore {
             let wantsTicker = Self.wantsTicker(
                 policy: AutomationPolicy.current(),
                 hasHandBuilt: !ScheduleStore().load().isEmpty)
+            let tickState = TickState.load()
             let inputs = LaunchAgentService.filterHealthInputs(
                 LaunchAgentService.healthInputs(
-                    schedules: schedules, statusProfile: profile, now: now),
+                    schedules: schedules, statusProfile: profile, now: now,
+                    tickState: tickState),
                 forProfile: profile)
             return (status: status,
                     issues: AutomationHealth.evaluate(
                         inputs: inputs, tickerStatus: status, wantsTicker: wantsTicker, now: now),
                     lastRuns: RunHistoryService.newestFinishedRuns(profile: profile),
-                    tickState: TickState.load())
+                    tickState: tickState)
         }.value
         // A later request or a profile switch overtook this read: what it found is for
         // something else, and the newer request publishes its own.

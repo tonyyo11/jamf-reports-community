@@ -93,11 +93,10 @@ final class SidebarDeviceCountTests: XCTestCase {
         return url
     }
 
-    // MARK: - lastSyncedRelative
+    // MARK: - Sync label
 
-    func test_lastSyncedRelative_returnsNeverSynced_whenNoDirExists() {
-        let store = WorkspaceStore(demoMode: false)
-        XCTAssertEqual(store.lastSyncedRelative(for: "ghost"), "Never synced")
+    func test_newestSyncDate_isNil_whenNoDirExists() {
+        XCTAssertNil(WorkspaceStore.newestSyncDate(profile: "ghost"))
     }
 
     // MARK: - Demo mode
@@ -109,6 +108,5 @@ final class SidebarDeviceCountTests: XCTestCase {
         XCTAssertEqual(store.deviceCount(for: DemoData.org.profile), DemoData.totalDevices)
         XCTAssertEqual(store.deviceCount(for: "meridianedu"), DemoData.totalDevices - 37)
         XCTAssertNil(store.deviceCount(for: "ghost"))
-        XCTAssertEqual(store.lastSyncedRelative(for: DemoData.org.profile), "Synced Apr 25, 06:01")
     }
 }

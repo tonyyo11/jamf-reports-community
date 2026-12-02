@@ -385,6 +385,21 @@ final class RunManifestTests: XCTestCase {
         XCTAssertEqual(refused.count, 2)
     }
 
+    func testVerifyRefusesEmptyAndSlashOnlyArtifactNamesWithoutTrapping() throws {
+        try layOutFixtureRun(withReply: false)
+        let forged = RunManifest(generatedAt: "x", generator: "x", artifacts: [
+            .init(name: "", size: 1, sha256: "00"),
+            .init(name: "/", size: 1, sha256: "00"),
+        ])
+        let url = folder.appendingPathComponent(manifestName)
+        try forged.encoded().write(to: url)
+        let result = RunManifest.verify(manifestAt: url)
+        XCTAssertFalse(result.passed)
+        XCTAssertEqual(result.lines.filter {
+            $0.hasSuffix("not a name inside the manifest's folder")
+        }.count, 2)
+    }
+
     func testGenTimeTakesOnlyDigitsAfterTheDecimalPoint() {
         func parse(_ text: String) -> Date? { DER.generalizedTime(ArraySlice(text.utf8)) }
         let whole = parse("20261112130000Z")

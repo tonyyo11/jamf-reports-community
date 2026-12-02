@@ -918,15 +918,16 @@ final class ConfigDoctorServiceTests: XCTestCase {
         let inbox = workspace.appendingPathComponent("csv-inbox", isDirectory: true)
         try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: workspace) }
-        XCTAssertEqual(ConfigDoctorService.csvInboxRows(workspace: workspace), [], "empty folder")
+        XCTAssertEqual(ConfigDoctorService.csvInboxRows(workspace: workspace, shared: false), [], "empty folder")
         try Data("a".utf8).write(to: inbox.appendingPathComponent("export.csv"))
 
-        let rows = ConfigDoctorService.csvInboxRows(workspace: workspace)
+        let rows = ConfigDoctorService.csvInboxRows(workspace: workspace, shared: false)
         XCTAssertEqual(rows.map(\.severity), [.suggest])
-        XCTAssertEqual(rows.first?.detail, "csv-inbox is no longer read since 2.11; you can delete it.")
-        XCTAssertEqual(ConfigDoctorService.csvInboxRows(workspace: nil), [])
+        XCTAssertEqual(rows.first?.detail, "csv-inbox holds inventory exports that nothing has read since 2.11. They can list serial numbers, user names and email addresses.")
+        XCTAssertEqual(ConfigDoctorService.csvInboxRows(workspace: nil, shared: false), [])
         XCTAssertEqual(ConfigDoctorService.csvInboxRows(
-            workspace: workspace.appendingPathComponent("elsewhere")), [], "no csv-inbox")
+            workspace: workspace.appendingPathComponent("elsewhere"), shared: false), [],
+                       "no csv-inbox")
     }
 
     func testALargeDataFolderWithRetentionOffSuggestsRetention() throws {

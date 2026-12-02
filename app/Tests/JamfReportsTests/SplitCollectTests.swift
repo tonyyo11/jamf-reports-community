@@ -6,6 +6,27 @@ import XCTest
 /// Phase 2 of the split collect: a run records why it stopped and what it left, so the tick can
 /// continue a budget stop instead of retrying it as a failure.
 final class SplitCollectTests: XCTestCase {
+    func testOnlyABudgetStopLeavesTheSuccessCardToALaterRun() {
+        let budget = ReportEngine.RunStop.budgetUsed(minutes: 45)
+        XCTAssertFalse(SplitCollect.postsDaySignals(
+            stop: budget, mode: .snapshotOnly, protectOnly: false))
+        XCTAssertTrue(SplitCollect.postsDaySignals(
+            stop: .manualRefresh(sameWorkspaceFull: true), mode: .snapshotOnly, protectOnly: false))
+        XCTAssertTrue(SplitCollect.postsDaySignals(
+            stop: budget, mode: .snapshotOnly, protectOnly: true))
+        XCTAssertTrue(SplitCollect.postsDaySignals(
+            stop: budget, mode: .jamfCLIOnly, protectOnly: false))
+        XCTAssertTrue(SplitCollect.postsDaySignals(
+            stop: nil, mode: .snapshotOnly, protectOnly: false))
+    }
+
+    func testEmptyOutcomesDoNotSpendTheEarlySummaryWrite() {
+        let landed = [ReportEngine.CollectOutcome(kind: "overview", exitCode: 0)]
+        XCTAssertFalse(ReportEngine.mayWriteEarly(wrote: false, outcomes: []))
+        XCTAssertTrue(ReportEngine.mayWriteEarly(wrote: false, outcomes: landed))
+        XCTAssertFalse(ReportEngine.mayWriteEarly(wrote: true, outcomes: landed))
+    }
+
     func testOnlyABudgetStopOrAnotherRefreshIsContinued() {
         let budget = ReportEngine.RunStop.budgetUsed(minutes: 45)
         XCTAssertEqual(SplitCollect.continuableStop(

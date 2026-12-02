@@ -183,8 +183,9 @@ folder records it in its manifest (`products.pro.state: skipped`); a run with no
 part to keep writes no backup folder at all. The run reads as Partial
 when nobody has chosen yet or a `true` waits for this Mac's confirmation; an explicit `false`
 is your decision and the run is not Partial. A value that is not `true` or `false`, a
-`config.yaml` that does not decode, or a workspace this Mac pinned as shared (even if the file
-now says it is not) all keep Jamf Pro off the shared folder. Local storage needs no key.
+`config.yaml` that does not decode on shared storage (also when `shared_workspace.enabled: true`
+is the only sign of the share), or a workspace this Mac pinned as shared (even if the file now
+says it is not) all keep Jamf Pro off the shared folder. Local storage needs no key.
 
 **Jamf Protect backups hold credentials, so on shared storage your policy decides.** When a
 Jamf Pro workspace has Protect connected (a Jamf School workspace with Protect backs up
@@ -284,9 +285,10 @@ it decide where data goes or what runs: the report, archive, data and chart-hist
 `retention.archive_dir`, the Jamf Protect, Platform API and Jamf Security Cloud profiles this Mac
 collects from (`protect.profile`, `profiles.platform`, `profiles.security_cloud`), the
 `notify.detail` level, the `notify.heartbeat` switch, the `notify.url` webhook, the
-`html.history_file` and `branding.logo_path` files, the `output.timestamp_authority` address
-and the two backup-on-synced-storage choices (`protect.backup_on_synced_storage`,
-`backup.pro_on_synced_storage`). Each Mac records the values it was set up with in its own
+`html.history_file` and `branding.logo_path` files, the `output.timestamp_authority` address, and
+the two backup-on-synced-storage choices (`protect.backup_on_synced_storage`,
+`backup.pro_on_synced_storage`), `jamf_cli.keep_account_names`, and the two source lists
+`jamf_cli.collect_skip` and `jamf_cli.collect_opt_in`. That is every pinned key, 23 in all. Each Mac records the values it was set up with in its own
 Application Support folder (for the webhook only the host and port and a SHA-256 of the URL,
 never the URL) and compares them with `config.yaml` at the start of every collect and report.
 If a value changed, a scheduled run, the background item, an automatic collect in the app or the
@@ -295,10 +297,11 @@ If a value changed, a scheduled run, the background item, an automatic collect i
 default, retention archives and never deletes, a changed Protect, Platform API or Security Cloud profile skips that product, a changed
 detail level sends `minimal`, a changed webhook sends nothing, a changed history file or logo
 is not used, a changed timestamp authority is not contacted, and a changed backup choice
-keeps the safer answer (a change to `false` applies at once, a `true` waits). The run log gets one
-`[warn] shared config changed <key>` line per key, and the run still counts as successful. A
-collect or report you start yourself in the app keeps reading `config.yaml` as typed, and Config
-Doctor carries the warning. Setting `shared_workspace.enabled: false` in the shared file does not
+keeps the safer answer (a change to `false` applies at once, a `true` waits), a changed `jamf_cli.keep_account_names` reads as `false` (account names are not kept), a changed `jamf_cli.collect_skip` keeps the list this Mac confirmed, and a changed `jamf_cli.collect_opt_in` collects only the opt-in sources this Mac confirmed. The run log gets one
+`[warn] shared config changed <key>` line per key, and the run still counts as successful. The
+same safe values apply to a collect or report you start yourself in the app, so a changed value
+reads as its safe one there too until you confirm it; Config Doctor carries the warning and the
+Confirm button. Setting `shared_workspace.enabled: false` in the shared file does not
 turn pinning off on a Mac that already pinned, and that setting is itself pinned.
 
 **Set `shared_workspace.enabled: true` on a share the app cannot detect.** The app recognises a

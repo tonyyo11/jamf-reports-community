@@ -46,7 +46,7 @@ struct Schedules: AsyncParsableCommand {
         static func line(for r: ScheduleRecord, status: Schedule.LastStatus?) -> String {
             let target = r.allWorkspaces ? "all-profiles" : r.workspace
             let flag = r.enabled ? "" : " (disabled)"
-            let state = status?.rawValue.uppercased() ?? "-"
+            let state = status.map { $0 == .inProgress ? "IN-PROGRESS" : $0.rawValue.uppercased() } ?? "-"
             return "\(r.label)\t\(target)\t\(effectiveMode(of: r))\t\(r.schedule)\t\(state)\(flag)"
         }
 

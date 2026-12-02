@@ -110,8 +110,9 @@ jamf_cli:
   # regardless of this setting. Threat-model T-11.
   require_manifest: false
   # Sources collect never runs. Data Sources has a switch for each one; this is the
-  # list those switches write. Any source can be listed except the core ones the
-  # daily summary is built from (overview, security, inventory-summary,
+  # list those switches write. Any source can be listed except the opt-in ones
+  # (those have no skip switch: they stay off until listed in collect_opt_in below)
+  # and the core ones the daily summary is built from (overview, security, inventory-summary,
   # device-compliance, computers, school-devices; mobile-devices-list on a fleet of
   # only mobile devices; protect-computers in a Protect-only environment);
   # underscores and hyphens are interchangeable, and a core name or a typo is
@@ -230,8 +231,10 @@ branding:
   org_name: ""
 
   # Path to a PNG logo file. The logo is placed at the top left of the
-  # workbook's first tab. A relative path resolves from the workspace folder. The file must be
-  # a regular PNG of at most 2 MB, and not in a system or credentials folder.
+  # workbook's first tab. A relative path resolves from the workspace folder. An absolute
+  # path outside the workspace needs no opt-in (output.allow_absolute_paths does not apply),
+  # but it is refused in system and credentials folders. The file must be
+  # a regular PNG of at most 2 MB.
   # Other image formats are skipped with a warning; the HTML report shows no
   # logo. On a shared workspace a change from another Mac is ignored until you
   # confirm it in Config Doctor.

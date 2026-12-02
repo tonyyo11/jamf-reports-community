@@ -139,7 +139,6 @@ struct MSCPChartDataBuilder: Sendable {
 
         // --- Source 2: ea-results snapshots (preferred — full fidelity backfill) ---
         let eaResultsDir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
-        let fm = FileManager.default
         guard let files = FileManager.snapshotFolderEntries(in: eaResultsDir) else {
             return sortedByBaseline(byBaseline)
         }
@@ -160,7 +159,8 @@ struct MSCPChartDataBuilder: Sendable {
                 )
                 continue
             }
-            let snapshotDate = dateFromSnapshotFilename(url, fm: fm)
+            // No trusted date (a far-future stamp) is no point, never 0001-01-01.
+            guard let snapshotDate = FileManager.snapshotDate(of: url) else { continue }
             let dayKey = SummaryJSONParser.dateFormatter.string(from: snapshotDate)
             let isSalvaged = EAResultRow.isSalvageReason(decoded.reason)
 
@@ -288,13 +288,16 @@ struct MSCPChartDataBuilder: Sendable {
         return d
     }
 
-    /// `urls` ordered by `dateFromSnapshotFilename`, parsing each name once, not per comparison.
+    /// `urls` ordered by their trusted filename stamp, parsing each name once; a file with no
+    /// trusted stamp (a lying one, or none) is left out.
     static func sortedBySnapshotDate(
         _ urls: [URL], descending: Bool = false, fm: FileManager = .default
     ) -> [URL] {
-        urls.map { ($0, dateFromSnapshotFilename($0, fm: fm)) }
-            .sorted { descending ? $0.1 > $1.1 : $0.1 < $1.1 }
-            .map(\.0)
+        urls.compactMap { url in
+            CloudStorage.trustedSnapshotTimestamp(of: url).map { (url, $0) }
+        }
+        .sorted { descending ? $0.1 > $1.1 : $0.1 < $1.1 }
+        .map(\.0)
     }
 
     /// Extract a date from an ea-results snapshot filename.
@@ -302,16 +305,10 @@ struct MSCPChartDataBuilder: Sendable {
     /// Handles the canonical `saveSnapshot` form `<kind>_yyyyMMddTHHmmss.json`
     /// and the python-era dashed form `<kind>_yyyy-MM-ddTHHmmss<microseconds>.json`
     /// (trailing microsecond digits ignored). Falls back to the file modification
-    /// time when neither pattern matches.
+    /// time when neither pattern matches; `.distantPast` when the date is untrusted.
     static func dateFromSnapshotFilename(_ url: URL, fm: FileManager = .default) -> Date {
-        // One parser, shared with FileSystemHelpers' newest* helpers, so the
-        // ordering used by the charts can never drift from the ordering used by
-        // the dashboards reading the same directory.
-        if let stamped = CloudStorage.snapshotTimestamp(of: url) { return stamped }
-        // No canonical stamp. Callers filter sync-conflict copies out before
-        // they reach here, so this is a legacy or hand-placed file; mtime is the
-        // only signal left.
-        let attrs = try? fm.attributesOfItem(atPath: url.path)
-        return (attrs?[.modificationDate] as? Date) ?? .distantPast
+        // One rule, shared with every picker (`FileManager.snapshotDate`): the trusted stamp,
+        // else an mtime no further ahead than the clock-skew allowance, else no date.
+        FileManager.snapshotDate(of: url) ?? .distantPast
     }
 }

@@ -245,7 +245,7 @@ enum PatchVelocityBuilder {
                 )
                 continue
             }
-            let date = MSCPChartDataBuilder.dateFromSnapshotFilename(url, fm: fm)
+            guard let date = FileManager.snapshotDate(of: url) else { continue }
             let dayKey = dayKeyFormatter.string(from: date)
             // Later file (newer snapshot date) for the same day wins.
             byDay[dayKey] = DayRows(date: date, rows: rows)

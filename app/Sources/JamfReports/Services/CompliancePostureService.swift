@@ -213,10 +213,12 @@ extension FleetInsightInput {
     /// policy ignores, or the report has no count for, sends nothing. Nil when nothing is left.
     static func posture(_ screen: PostureScreen) -> FleetInsightInput? {
         let macs: Int, rows: [PostureRow], policy: SecurityControlPolicy
+        var hasTotal = true
         var more: [Fact] = [], extraNotes: [String] = [], byMajor = false
         switch screen {
         case .security(let snapshot):
             (macs, policy) = (snapshot.totalDevices, snapshot.policy)
+            hasTotal = snapshot.hasTotal
             rows = securityRows(snapshot.fleetCounts, policy: policy)
             more = actionItemFacts(snapshot.fleetCounts)
             if !more.isEmpty { extraNotes.append(postureActionNote) }
@@ -235,14 +237,15 @@ extension FleetInsightInput {
         guard !facts.isEmpty else { return nil }
         let notes = [postureGapNote(warnings: rows.contains { $0.warning > 0 }),
                      FleetInsightInput.noEarlierDataNote] + extraNotes
-        let total = Fact(label: "Macs in the security report", value: .count(macs), prior: nil,
-                         polarity: .neutral)
+        let total = hasTotal
+            ? [Fact(label: "Macs in the security report", value: .count(macs), prior: nil,
+                    polarity: .neutral)] : []
         let subject = byMajor
             ? "which control and which macOS major account" : "which control accounts"
         return FleetInsightInput(
             title: "Posture insight",
             focus: subject + " for most of the gap, and what to do first.",
-            facts: [total] + facts, notes: notes)
+            facts: total + facts, notes: notes)
     }
 
     /// The warning sentence goes only where a warning fact does: defined without one, the

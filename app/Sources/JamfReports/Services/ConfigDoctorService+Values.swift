@@ -26,13 +26,14 @@ extension ConfigDoctorService {
         rows += filePrefixRows(config.output, raw: raw)
         rows += retentionValueRows(config.retention, workspace: workspace)
         rows += sharedWorkspaceValueRows(config.sharedWorkspace)
-        rows += limitValueRows(config, profile: profile)
+        rows += limitValueRows(config, raw: raw, profile: profile)
         rows += colourValueRows(config)
         rows += sheetValueRows(config, profile: profile)
         rows += exceptionValueRows(config)
         rows += thresholdValueRows(config)
         rows += wholeNumberRows(raw)
         rows += customEAValueRows(config)
+        rows += textListRows(raw)
         rows += alertValueRows(config.alerts, raw: raw)
         rows += productValueRows(config, profile: profile)
         rows += displayValueRows(raw)
@@ -162,8 +163,10 @@ extension ConfigDoctorService {
         ].compactMap { $0 }
     }
 
-    private static func limitValueRows(_ config: ReportConfig, profile: String) -> [DoctorRow] {
-        var rows = collectSkipValueRows(config, profile: profile)
+    private static func limitValueRows(
+        _ config: ReportConfig, raw: [String: Any], profile: String
+    ) -> [DoctorRow] {
+        var rows = collectSkipValueRows(config, raw: raw, profile: profile)
         if let output = config.output, let typed = output.keepLatestRuns, typed < 1 {
             rows.append(valueRow(
                 "output.keep_latest_runs",
@@ -385,6 +388,44 @@ extension ConfigDoctorService {
         return rows
     }
 
+    /// The text-list keys the decoder reads leniently: a value that is no list reads as unset and a
+    /// non-text item is skipped, so each is named from the file as typed.
+    private static func textListRows(_ raw: [String: Any]) -> [DoctorRow] {
+        var found: [(key: String, value: Any?)] = ["only", "skip", "order"].map {
+            ("sheets.\($0)", ConfigLoader.rawValue(at: ["sheets", $0], in: raw))
+        }
+        let benchmarks = "platform.compliance_benchmarks"
+        found.append((benchmarks, ConfigLoader.rawValue(
+            at: benchmarks.split(separator: ".").map(String.init), in: raw)))
+        let eas = ConfigLoader.rawValue(at: ["custom_eas"], in: raw) as? [Any] ?? []
+        for (index, ea) in eas.enumerated() {
+            found.append(("custom_eas[\(index)].current_versions",
+                          (ea as? [String: Any])?["current_versions"]))
+        }
+        var rows: [DoctorRow] = []
+        for (key, value) in found {
+            guard let value, !(value is NSNull) else { continue }
+            guard let items = value as? [Any] else {
+                rows.append(valueRow(
+                    key, L("\(key) is not a list, so the app ignores it."),
+                    L("Write it as a list of text values."), tag: ".notList"))
+                continue
+            }
+            let strays = items.filter { !TextOrIgnored.readsAsText($0) }.map { ConfigSchema.displayText(yamlish($0)) }
+            if !strays.isEmpty {
+                let detail = strays.count == 1
+                    ? L("\(listed(strays)) in \(key) is not text, so the app skips it.")
+                    : L("\(listed(strays)) in \(key) are not text, so the app skips them.")
+                // An empty sheets list does nothing (`SheetsConfig.applyTo`).
+                let hint = key.hasPrefix("sheets.") && strays.count == items.count
+                    ? L("Quote them to keep them as text. With every item skipped, the list is empty and does nothing.")
+                    : L("Quote it to keep it as text.")
+                rows.append(valueRow(key, detail, hint, tag: ".dropped"))
+            }
+        }
+        return Array(rows.prefix(20))
+    }
+
     /// `true_value` is left out: the period report reads it for any type.
     private static func customEAValueRows(_ config: ReportConfig) -> [DoctorRow] {
         var rows: [DoctorRow] = []
@@ -453,9 +494,19 @@ extension ConfigDoctorService {
 
     // MARK: - Row builders
 
+    /// A value as YAML flow text (`{a: b}`, `[a, b]`), not Swift's dictionary description.
+    private static func yamlish(_ value: Any) -> String {
+        if let map = value as? [String: Any] {
+            return "{" + map.sorted { $0.key < $1.key }
+                .map { "\($0.key): \(yamlish($0.value))" }.joined(separator: ", ") + "}"
+        }
+        if let list = value as? [Any] { return "[" + list.map(yamlish).joined(separator: ", ") + "]" }
+        return String(describing: value)
+    }
+
     /// `collect_skip` names that turn nothing off: a core source (always collected) or no source.
     private static func collectSkipValueRows(
-        _ config: ReportConfig, profile: String
+        _ config: ReportConfig, raw: [String: Any], profile: String
     ) -> [DoctorRow] {
         let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: profile)
             .isConfirmedProtectOnly(workspace: profile)
@@ -465,13 +516,23 @@ extension ConfigDoctorService {
             ReportEngine.isCoreKind(
                 ReportEngine.normalizedKind($0), protectOnly: protectOnly, fleet: fleet)
         }
+        // The decoder drops an item that is not text, so name it from the file as typed.
+        let strays = ((ConfigLoader.rawValue(at: ["jamf_cli", "collect_skip"], in: raw) as? [Any])
+            ?? []).filter { !($0 is String) }.map { ConfigSchema.displayText(yamlish($0)) }
         let unknown = typed.filter {
             !ReportEngine.allSourceKinds.contains(ReportEngine.normalizedKind($0))
-        }
+        } + strays
         let optIn = typed.filter {
             ReportEngine.serverHealthOptInKinds.contains(ReportEngine.normalizedKind($0))
         }
         var rows: [DoctorRow] = []
+        if let value = ConfigLoader.rawValue(at: ["jamf_cli", "collect_skip"], in: raw),
+           !(value is [Any]), !(value is NSNull) {
+            rows.append(valueRow(
+                "jamf_cli.collect_skip",
+                L("jamf_cli.collect_skip is not a list, so nothing is turned off."),
+                L("Turn sources off with the switches on Data Sources."), tag: ".notList"))
+        }
         if !optIn.isEmpty {
             rows.append(valueRow(
                 "jamf_cli.collect_skip",

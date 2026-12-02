@@ -144,6 +144,33 @@ final class CLIBridgeStreamingTests: XCTestCase {
                           "returned after the grace, not when the grandchild exits")
     }
 
+    /// `run` gives the same grace after the exit: a process the child left running does not
+    /// hold the call, and a last line with no newline still reaches `onLine`.
+    func testAGrandchildHoldingThePipesDoesNotHoldRunAfterTheChildExits() async throws {
+        let pidFile = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("JRC-Grandchild-\(UUID().uuidString).pid")
+        defer {
+            if let text = try? String(contentsOf: pidFile, encoding: .utf8),
+               let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                kill(pid, SIGKILL)
+            }
+            try? FileManager.default.removeItem(at: pidFile)
+        }
+        let collector = LineCollector()
+
+        let started = Date()
+        let exit = try await CLIBridge().run(
+            executable: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "printf 'line\\nlast'; sleep 20 & echo $! > '\(pidFile.path)'"],
+            onLine: { line in collector.append(line) }
+        )
+
+        XCTAssertEqual(exit, 0)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 12,
+                          "returned after the grace, not when the grandchild exits")
+        XCTAssertEqual(collector.snapshot().map(\.text), ["line", "last"])
+    }
+
     func testTimeoutTerminatesTheChildAndReturnsTheTimedOutCode() async throws {
         let bridge = CLIBridge()
         let started = Date()

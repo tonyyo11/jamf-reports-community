@@ -176,6 +176,7 @@ enum CollectRouter {
         gate: @escaping Gate = realGate,
         locateJamfCLI: @escaping @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         schoolScanLimits: ReportEngine.SchoolDeviceScanLimits = .init(),
+        claimRenewal: TimeInterval = SharedWorkspace.claimRenewal,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws {
         try await AttentionLog.recording(profile: workspace.name) {
@@ -187,7 +188,8 @@ enum CollectRouter {
                 schoolCollect: schoolCollect, protectCollect: protectCollect,
                 securityCollect: securityCollect,
                 resolved: resolved, gate: gate, locateJamfCLI: locateJamfCLI,
-                schoolScanLimits: schoolScanLimits, now: now, onLine: onLine)
+                schoolScanLimits: schoolScanLimits, claimRenewal: claimRenewal, now: now,
+                onLine: onLine)
             }
         }
     }
@@ -207,6 +209,7 @@ enum CollectRouter {
         gate: Gate,
         locateJamfCLI: @escaping @Sendable () -> URL?,
         schoolScanLimits: ReportEngine.SchoolDeviceScanLimits,
+        claimRenewal: TimeInterval,
         now: Date,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws {
@@ -280,7 +283,12 @@ enum CollectRouter {
             if !environment.isProtectOnly { await followWithAddOns(disposition) }
             return
         case .proceed(let holdsClaim, let coordinating):
-            defer { if holdsClaim { SharedWorkspace.release(profile: profile) } }
+            // Renewed while the run lasts: one source can run longer than the claim's TTL.
+            let hold = SharedWorkspace.ClaimHold(
+                profile: profile, operation: "collect", holds: holdsClaim,
+                ttl: config?.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL,
+                every: claimRenewal)
+            defer { hold.end() }
             // Snapshot retention (v2.2.0): config-driven, OFF by default, once per calendar day
             // by its own marker. Here, past the gate, so every product's run sweeps once;
             // best-effort, never fails the collect.
