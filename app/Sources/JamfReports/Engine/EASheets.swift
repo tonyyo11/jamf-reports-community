@@ -15,6 +15,8 @@ struct EASheetWriter: Sendable {
     let orgName: String
     let deviceHeader: String
     let serialHeader: String
+    /// The run's one time, so Days Until agrees with the other tabs.
+    let now: Date
 
     func write(_ ea: CustomEAConfig, entries: [EAEntry]) {
         switch ea.type {
@@ -200,7 +202,6 @@ struct EASheetWriter: Sendable {
         ws.setColumnWidth(3, 3, 14)
 
         let warnDays = ea.warningDays ?? config.thresholds?.resolvedCertWarningDays ?? 90
-        let now = Date()
 
         ws.write(deviceHeader, row: row, col: 0, format: .header)
         ws.write(serialHeader, row: row, col: 1, format: .header)
@@ -243,6 +244,7 @@ struct EASheetWriter: Sendable {
 struct EASheets: Sendable {
     let config: ReportConfig
     let workbook: Workbook
+    let now: Date
     private let tabs: [(ea: CustomEAConfig, entries: [EAEntry])]
     private let warnings: [(ea: CustomEAConfig, reason: String)]
 
@@ -251,7 +253,7 @@ struct EASheets: Sendable {
     /// without rows gets an EA Warnings row saying so.
     static func load(
         config: ReportConfig, workbook: Workbook, dataDir: URL,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+        now: Date = Date(), onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> EASheets? {
         guard let eas = config.customEas, !eas.isEmpty else {
             AttentionLog.clear(.eaSnapshotUnreadable)
@@ -323,7 +325,7 @@ struct EASheets: Sendable {
                 : "Not defined in Jamf Pro")
             warnings.append((ea, why))
         }
-        return EASheets(config: config, workbook: workbook,
+        return EASheets(config: config, workbook: workbook, now: now,
                         tabs: tabs, warnings: warnings)
     }
 
@@ -346,7 +348,7 @@ struct EASheets: Sendable {
     private var writer: EASheetWriter {
         EASheetWriter(config: config, workbook: workbook,
                       orgName: config.branding?.resolvedOrgName ?? "",
-                      deviceHeader: "Computer Name", serialHeader: "Serial Number")
+                      deviceHeader: "Computer Name", serialHeader: "Serial Number", now: now)
     }
 
     private func writeWarnings() {

@@ -140,7 +140,7 @@ final class PatchVersionHistorySheetTests: XCTestCase {
 
     func testTheHTMLSectionListsTheSlowestWindowsFirstInTheCappedTable() throws {
         let block = try report().buildPatchVersionHistory(
-            crossedVersions(12), dates: .rows([], stamp: "20261125T060000", bytes: Data()))
+            crossedVersions(12), dates: .rows([], stamp: "20261125T060000", bytes: Data()), now: Date())
         XCTAssertTrue(block.isShown)
         XCTAssertTrue(block.html.contains("Slowest to 90% in the last 90 days (12)"), block.html)
         let slowest = try XCTUnwrap(block.html.range(of: "Title 11"))
@@ -151,9 +151,9 @@ final class PatchVersionHistorySheetTests: XCTestCase {
 
     func testTheHTMLSectionNamesAMissingOrUnreadableReleaseDatesFile() throws {
         let versions = crossedVersions(2, withDates: false)
-        let absent = try report().buildPatchVersionHistory(versions, dates: .absent)
+        let absent = try report().buildPatchVersionHistory(versions, dates: .absent, now: Date())
         XCTAssertTrue(absent.html.contains("Release dates not read"), absent.html)
-        let unreadable = try report().buildPatchVersionHistory(versions, dates: .unreadable("x"))
+        let unreadable = try report().buildPatchVersionHistory(versions, dates: .unreadable("x"), now: Date())
         XCTAssertTrue(unreadable.html.contains("Release dates could not be read."), unreadable.html)
     }
 
@@ -165,14 +165,14 @@ final class PatchVersionHistorySheetTests: XCTestCase {
                 title: "T", id: "1", onLatest: 10, onOther: 0, total: 100, latest: "1.0",
                 compliancePct: "")])],
             lookup: ReleaseDateLookup(versionRows: [], releaseFilesNewestFirst: []))
-        XCTAssertEqual(try report().buildPatchVersionHistory(low, dates: read).omission,
+        XCTAssertEqual(try report().buildPatchVersionHistory(low, dates: read, now: Date()).omission,
                        "no version window reached 90% in the last 90 days")
         let undated = try report().buildPatchVersionHistory(
-            crossedVersions(2, withDates: false), dates: read)
+            crossedVersions(2, withDates: false), dates: read, now: Date())
         XCTAssertTrue(undated.isShown, "crossings with no release date still show the figure")
         XCTAssertTrue(undated.html.contains("Reached 90% with no release date: 2"), undated.html)
         XCTAssertFalse(undated.html.contains("Slowest to 90%"))
-        XCTAssertEqual(try report().buildPatchVersionHistory([], dates: read).omission,
+        XCTAssertEqual(try report().buildPatchVersionHistory([], dates: read, now: Date()).omission,
                        "no patch-status history")
     }
 

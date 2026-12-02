@@ -89,7 +89,7 @@ final class BinaryMissingTests: XCTestCase {
     func testAManagedNeverInventoriedMacIsListedApartAndTheSummaryStaleFigureStands() throws {
         let fleet = fleet + [uninventoried("Managed-DEP", managed: true)]
         let html = try report(computers: fleet)
-            .buildInterventionList(computersInventory: fleet).html
+            .buildInterventionList(computersInventory: fleet, now: Date()).html
         XCTAssertEqual(try tableRows(html).first { $0[0] == "Managed-DEP" }?[5],
                        "Jamf binary missing")
         let inputs = try report(computers: fleet).loadInputs(for: Set(SectionID.allCases))
@@ -208,7 +208,7 @@ final class BinaryMissingTests: XCTestCase {
 
     func testTheInterventionListGivesTheMacsItsOwnReasonAndKeepsThemOutOfStale() throws {
         let report = try report(computers: fleet)
-        let html = report.buildInterventionList(computersInventory: fleet).html
+        let html = report.buildInterventionList(computersInventory: fleet, now: Date()).html
         let rows = try tableRows(html)
 
         XCTAssertEqual(rows.map { $0[0] }, ["DEP - C02AAA", "Renamed", "StaleOnly"],

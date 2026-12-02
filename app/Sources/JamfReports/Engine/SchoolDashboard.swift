@@ -101,7 +101,8 @@ struct SchoolDashboard: Sendable {
             ("Trends", writeSchoolTrends),
         ]
         return school
-            + CoreDashboard(config: config, dataDir: dataDir, workbook: workbook).protectSheetPlan
+            + CoreDashboard(
+                config: config, dataDir: dataDir, workbook: workbook, now: now).protectSheetPlan
             + [("Device Health", writeSchoolDeviceHealth)]
     }
 

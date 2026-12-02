@@ -106,7 +106,7 @@ final class ComputerInventoryV4FieldsTests: XCTestCase {
         ]]
 
         let html = report.buildInterventionList(
-            computersInventory: [checkedInRecently, silent]).html
+            computersInventory: [checkedInRecently, silent], now: Date()).html
 
         XCTAssertTrue(html.contains("Silent-Mac"))
         XCTAssertFalse(html.contains("Fresh-Mac"), "checked in 2 days ago, so not stale")

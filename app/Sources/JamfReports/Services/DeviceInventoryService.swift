@@ -434,7 +434,8 @@ extension DeviceInventoryService {
     static func recordFromComputer(
         _ item: [String: Any],
         source: String,
-        staleThresholdDays: Int = 30
+        staleThresholdDays: Int = 30,
+        now: Date = Date()
     ) -> DeviceInventoryRecord {
         let flat = flattened(item)
         let name = first(flat, ["general.name", "name", "general.displayName"])
@@ -474,7 +475,7 @@ extension DeviceInventoryService {
         record.contactDate = dates.contact
         record.carriesDates = true
         record.neverInventoried = NeverInventoried.isNeverInventoried(computer: item)
-        record.daysSinceContact = daysSince(label: record.lastContact)
+        record.daysSinceContact = daysSince(label: record.lastContact, now: now)
         record.stale = (record.daysSinceContact ?? 0) > staleThresholdDays
         record.fileVault = FileVaultValue.raw(computer: item) ?? ""
         record.sip = first(flat, ["security.sipStatus", "security.systemIntegrityProtection"])
@@ -512,7 +513,7 @@ extension DeviceInventoryService {
         record.osVersion = clean(item["os_version"]) ?? clean(item["operating_system"]) ?? ""
         record.lastContact = clean(item["last_contact"]) ?? clean(item["last_checkin"]) ?? ""
         record.checkInDate = parseDate(record.lastContact)
-        record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact)
+        record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact, now: Date())
         record.managedState = managedLabel(clean(item["managed"]) ?? "")
         // jamf-cli's own `stale` flag is a 14-day cut: it decides only a row with no day count.
         if let days = record.daysSinceContact {
@@ -680,13 +681,13 @@ extension DeviceInventoryService {
 
 private extension DeviceInventoryService {
 
-    static func daysSince(label: String) -> Int? {
+    static func daysSince(label: String, now: Date) -> Int? {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if let first = trimmed.split(separator: " ").first, let days = Int(first) {
             return days
         }
         guard let date = parseDate(trimmed) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: Date()).day
+        return Calendar.current.dateComponents([.day], from: date, to: now).day
     }
 
     static func flattened(_ dict: [String: Any]) -> [String: Any] {

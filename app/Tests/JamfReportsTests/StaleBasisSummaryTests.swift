@@ -9,14 +9,14 @@ final class StaleBasisSummaryTests: XCTestCase {
     // MARK: - Fixtures
 
     private func iso(daysAgo days: Double) -> String {
-        ISO8601DateFormatter().string(from: Date().addingTimeInterval(-days * 86_400 - 3_600))
+        ISO8601DateFormatter().string(from: Date.testNoon.addingTimeInterval(-days * 86_400 - 3_600))
     }
 
     private var recentStamp: String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd'T'HHmmss"
-        return formatter.string(from: Date().addingTimeInterval(-3_600))
+        return formatter.string(from: Date.testNoon.addingTimeInterval(-3_600))
     }
 
     /// One `computers` element: Jamf Pro v4 inventory keys.
@@ -159,7 +159,7 @@ final class StaleBasisSummaryTests: XCTestCase {
         sources.computerDates = index
         return SecurityScoreInputs.measures(
             for: [SecurityScoreFactor(.checkedIn, weight: 5)], fleet: nil, sources: sources,
-            config: config)[SecurityScoreFactor(.checkedIn, weight: 5).key]
+            config: config, now: .testNoon)[SecurityScoreFactor(.checkedIn, weight: 5).key]
     }
 
     func testTheCheckedInFactorFollowsTheBasis() throws {

@@ -153,7 +153,7 @@ final class ManagementHealthHtmlTests: XCTestCase {
             mac(5, profile: -2, approved: false),
         ])
         let macs = pair.0.interventionMacs(
-            pair.1.computers,
+            pair.1.computers, now: Date(),
             management: ManagementReport.interventionFindings(pair.1.management))
         let byName = Dictionary(uniqueKeysWithValues: macs.map {
             (pair.0.inventoryName($0.item), $0.reason)
@@ -169,7 +169,7 @@ final class ManagementHealthHtmlTests: XCTestCase {
     func testTheListHasItsTitleNoteAndEscapesText() throws {
         let pair = try report([mac(1, name: "<b>Mac</b> & co", profile: -5)])
         let html = pair.0.buildInterventionList(
-            computersInventory: pair.1.computers, management: pair.1.management).html
+            computersInventory: pair.1.computers, now: Date(), management: pair.1.management).html
         XCTAssertTrue(html.contains("Macs to follow up (1)"), html)
         XCTAssertTrue(html.contains("1 with a management finding"), html)
         XCTAssertTrue(html.contains("MDM profile expired"), html)
@@ -181,7 +181,7 @@ final class ManagementHealthHtmlTests: XCTestCase {
     func testWithoutManagementTheListIsUnchanged() throws {
         let pair = try report([mac(1, profile: -5)])
         XCTAssertEqual(
-            pair.0.buildInterventionList(computersInventory: pair.1.computers).omission,
+            pair.0.buildInterventionList(computersInventory: pair.1.computers, now: Date()).omission,
             "no Mac has gone more than 30 days without a check-in")
     }
 
@@ -191,7 +191,7 @@ final class ManagementHealthHtmlTests: XCTestCase {
                 .appendingPathComponent("none-\(UUID().uuidString)"))
         let inputs = report.loadInputs(for: Set(SectionID.allCases))
         XCTAssertNil(inputs.management)
-        XCTAssertEqual(report.buildInterventionList(computersInventory: []).omission,
+        XCTAssertEqual(report.buildInterventionList(computersInventory: [], now: Date()).omission,
                        "no computers snapshot")
     }
 }

@@ -370,7 +370,7 @@ final class HtmlSectionTests: XCTestCase {
             ["name": "Stale-Mac", "serial_number": "S001",
              "last_check_in": "2020-01-01", "username": "jdoe"],
         ]
-        let html = report.buildInterventionList(computersInventory: inventory).html
+        let html = report.buildInterventionList(computersInventory: inventory, now: Date()).html
         XCTAssertTrue(html.contains("intervention-list"))
         XCTAssertTrue(html.contains("<table"))
         XCTAssertTrue(html.contains("Stale-Mac"))
@@ -378,7 +378,7 @@ final class HtmlSectionTests: XCTestCase {
     }
 
     func testInterventionListIsLeftOutWithoutAComputersSnapshot() {
-        let block = makeReport().buildInterventionList(computersInventory: [])
+        let block = makeReport().buildInterventionList(computersInventory: [], now: Date())
         XCTAssertTrue(block.html.isEmpty)
         XCTAssertEqual(block.omission, "no computers snapshot")
     }
@@ -397,15 +397,15 @@ final class HtmlSectionTests: XCTestCase {
             ["name": "Mac-at-30", "serial_number": "S30", "last_check_in": stamp(daysAgo: 30)],
             ["name": "Mac-at-31", "serial_number": "S31", "last_check_in": stamp(daysAgo: 31)],
         ]
-        XCTAssertEqual(report.staleComputers(inventory).map(\.age), [.days(31)])
-        let html = report.buildInterventionList(computersInventory: inventory).html
+        XCTAssertEqual(report.staleComputers(inventory, now: Date()).map(\.age), [.days(31)])
+        let html = report.buildInterventionList(computersInventory: inventory, now: Date()).html
         XCTAssertTrue(html.contains("Mac-at-31"))
         XCTAssertFalse(html.contains("Mac-at-30"))
     }
 
     func testInterventionListIsLeftOutWhenNoMacIsPastTheThreshold() {
         let recent: [[String: Any]] = [["name": "Fresh", "last_check_in": "2999-01-01"]]
-        let block = makeReport().buildInterventionList(computersInventory: recent)
+        let block = makeReport().buildInterventionList(computersInventory: recent, now: Date())
         XCTAssertTrue(block.html.isEmpty)
         XCTAssertEqual(block.omission, "no Mac has gone more than 30 days without a check-in")
     }
@@ -413,7 +413,7 @@ final class HtmlSectionTests: XCTestCase {
     /// A hundred stale Macs: ten show, the other ninety sit behind "Show all".
     func testInterventionListKeepsEveryRowBehindShowAll() {
         let inventory = Self.staleMacs(count: 100)
-        let html = makeReport().buildInterventionList(computersInventory: inventory).html
+        let html = makeReport().buildInterventionList(computersInventory: inventory, now: Date()).html
         let (shown, rest) = Self.splitAtShowAll(html)
         XCTAssertEqual(Self.bodyRows(shown), 10)
         XCTAssertEqual(Self.bodyRows(rest), 90)
@@ -425,7 +425,7 @@ final class HtmlSectionTests: XCTestCase {
     /// rows and says how many more the workbook has.
     func testInterventionListHoldsAtMostAHundredRows() {
         let html = makeReport()
-            .buildInterventionList(computersInventory: Self.staleMacs(count: 150)).html
+            .buildInterventionList(computersInventory: Self.staleMacs(count: 150), now: Date()).html
         XCTAssertEqual(Self.bodyRows(html), 100)
         XCTAssertTrue(html.contains("50 more rows are in the workbook."))
         XCTAssertTrue(html.contains("<summary>Show 100 of 150</summary>"))
@@ -444,7 +444,7 @@ final class HtmlSectionTests: XCTestCase {
             ["name": Self.xssPayload, "serial_number": "",
              "last_check_in": "2020-01-01", "username": ""],
         ]
-        let html = report.buildInterventionList(computersInventory: inventory).html
+        let html = report.buildInterventionList(computersInventory: inventory, now: Date()).html
         XCTAssertFalse(html.contains("<script>"))
     }
 

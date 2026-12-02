@@ -138,7 +138,7 @@ extension HtmlReport {
     /// counts has never had it, so it is the oldest of all, unless it is unmanaged and has
     /// never checked in: that is `binaryMissingComputers`, not stale.
     func staleComputers(
-        _ computers: [[String: Any]], now: Date = Date()
+        _ computers: [[String: Any]], now: Date
     ) -> [(item: [String: Any], age: StaleAge)] {
         computers.compactMap { item -> (item: [String: Any], age: StaleAge)? in
             guard !BinaryMissing.isMissing(computer: item),
@@ -161,7 +161,7 @@ extension HtmlReport {
 
     /// The gap a Mac shows (`ContactGap`), nil when none: the one place the report reads it, so
     /// the attention sentences, the group headline and the intervention list agree.
-    func contactGap(of item: [String: Any], now: Date = Date()) -> ContactGap? {
+    func contactGap(of item: [String: Any], now: Date) -> ContactGap? {
         guard !BinaryMissing.isMissing(computer: item) else { return nil }
         let dates = ComputerDates(item: item)
         return ContactGap.of(
@@ -171,7 +171,7 @@ extension HtmlReport {
 
     /// The Macs MDM reaches whose check-in or inventory lags (`ContactGap`), counted by kind.
     func contactGapCounts(
-        _ computers: [[String: Any]], now: Date = Date()
+        _ computers: [[String: Any]], now: Date
     ) -> [ContactGap: Int] {
         var counts: [ContactGap: Int] = [:]
         for item in computers {
@@ -212,7 +212,7 @@ extension HtmlReport {
     /// the Macs a management finding lists (`management`, by record ID), then the Macs that
     /// are only stale, oldest first. Each Mac once.
     func interventionMacs(
-        _ computers: [[String: Any]], now: Date = Date(),
+        _ computers: [[String: Any]], now: Date,
         management: [String: [ManagementHealth.Finding]] = [:]
     ) -> [InterventionMac] {
         let rows = computers.compactMap { item -> InterventionMac? in
@@ -256,7 +256,7 @@ extension HtmlReport {
     /// stale and a gap has one row with both. Titled by the stale rule alone when no other
     /// reason applies.
     func buildInterventionList(
-        computersInventory: [[String: Any]], now: Date = Date(),
+        computersInventory: [[String: Any]], now: Date,
         management: ManagementHealth? = nil
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
@@ -355,7 +355,7 @@ extension HtmlReport {
     /// slowest first. A missing or unreadable release-dates file is named, never shown as
     /// counts; the section is left out only when the file was read and no window reached 90%.
     func buildPatchVersionHistory(
-        _ versions: [VersionVelocity], dates: VersionDatesRead, now: Date = Date()
+        _ versions: [VersionVelocity], dates: VersionDatesRead, now: Date
     ) -> HtmlBlock {
         guard !versions.isEmpty else { return .omitted("no patch-status history") }
         let summary = PatchVelocityBuilder.summary(versions, now: now)
@@ -489,7 +489,7 @@ extension HtmlReport {
             df.dateFormat = "yyyy-MM-dd"
             return df
         }()
-        let today = Calendar.current.startOfDay(for: Date())
+        let today = Calendar.current.startOfDay(for: now)
 
         let tableRows: [String] = exceptions.map { ex -> String in
             let isExpired: Bool

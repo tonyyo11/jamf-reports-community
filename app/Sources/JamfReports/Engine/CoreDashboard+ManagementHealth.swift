@@ -19,7 +19,7 @@ extension CoreDashboard {
         // A snapshot that is not a list of computers is unreadable, not an empty fleet.
         guard let rows = loaded as? [[String: Any]] else { throw warnManagementUnreadable(names) }
         guard !rows.isEmpty else { throw CoreDashboardError.noCachedData(names: names) }
-        let now = Date()
+        let now = self.now
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         guard let health = ManagementReport.health(
