@@ -85,6 +85,8 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         try FileManager.default.removeItem(at: marker)
         try ReportEngine.initializeWorkspace(profile: "keep", workspacesRoot: root) { _ in }
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        try OnboardingFlow.createWorkspaceFolders(for: "keep")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), "onboarding")
     }
 
     /// A link at the marker's name is not a marker: it is replaced by a file, never followed.
