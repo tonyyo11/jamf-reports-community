@@ -50,9 +50,12 @@ final class SummaryJSONParserCorruptTests: XCTestCase {
 
     func test_parseDirectory_dropsASummaryTwoDaysAhead() throws {
         let dir = try makeDir()
-        let ahead = SummaryJSONParser.dateFormatter.string(from: Date().addingTimeInterval(50 * 3600))
+        // Noon: 50 h and the 26 h 5 min limit can share a day when run near midnight.
+        let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())
+            ?? Date()
+        let ahead = SummaryJSONParser.dateFormatter.string(from: now.addingTimeInterval(50 * 3600))
         try writeSummaryJSON(date: ahead, totalDevices: 5, to: dir)
-        XCTAssertTrue(SummaryJSONParser.parseDirectory(dir).isEmpty)
+        XCTAssertTrue(SummaryJSONParser.parseDirectory(dir, now: now).isEmpty)
     }
 
     func test_parseDirectory_allowsADayAheadWithinTheZoneSpread() throws {
