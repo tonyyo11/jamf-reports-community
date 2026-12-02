@@ -101,6 +101,24 @@ final class SnapshotRetentionServiceTests: XCTestCase {
 
     // MARK: - Archive mode
 
+    /// A same-named file already in the archive is never overwritten: both are kept.
+    func testArchiveKeepsAnAlreadyArchivedFileOfTheSameName() throws {
+        let old = try writeSnapshot(kind: "computers", ageDays: 400)
+        let archived = archiveRoot
+            .appendingPathComponent("jamf-cli-data/computers/\(old.lastPathComponent)")
+        try FileManager.default.createDirectory(
+            at: archived.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "earlier".write(to: archived, atomically: true, encoding: .utf8)
+        _ = SnapshotRetentionService.sweep(
+            dataDir: dataDir, summariesDir: nil, archiveRoot: archiveRoot,
+            policy: policy(mode: .archive, keepDays: 365))
+        XCTAssertEqual(try String(contentsOf: archived, encoding: .utf8), "earlier")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        let names = try FileManager.default.contentsOfDirectory(
+            atPath: archived.deletingLastPathComponent().path)
+        XCTAssertEqual(names.count, 2, "the moved file sits beside the earlier one")
+    }
+
     func testArchiveMovesOldFilesPreservingKind() throws {
         let old = try writeSnapshot(kind: "computers", ageDays: 400)
         let fresh = try writeSnapshot(kind: "computers", ageDays: 1)

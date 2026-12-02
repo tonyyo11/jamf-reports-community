@@ -371,10 +371,17 @@ enum SnapshotRetentionService {
             }
         case .archive:
             guard let destDir = archiveDir else { return false }
-            let dest = destDir.appendingPathComponent(url.lastPathComponent)
+            var dest = destDir.appendingPathComponent(url.lastPathComponent)
             do {
                 try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
-                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
+                // An archived file is never replaced: the newcomer takes a numbered name.
+                var n = 1
+                while fm.fileExists(atPath: dest.path) {
+                    n += 1
+                    dest = destDir.appendingPathComponent(
+                        url.deletingPathExtension().lastPathComponent + "-\(n)."
+                            + url.pathExtension)
+                }
                 try fm.moveItem(at: url, to: dest)
                 return true
             } catch {

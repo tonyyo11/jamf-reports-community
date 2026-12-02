@@ -53,6 +53,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- Snapshot retention in archive mode no longer overwrites a file of the same name already in the archive; the newly archived file gets a numbered name.
 - A security report with no total device count now shows P0 and P1 as not reported, and the workbook shows a dash for Total Computers, instead of 0.
 - jamf-reports verify no longer crashes on a manifest that lists an artifact named "" or "/"; it reports the name as refused.
 - The Patch Summary Dashboard no longer counts a patch title with no devices as 0% and Critical; it is left out of the compliance bands.
