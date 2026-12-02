@@ -8045,48 +8045,48 @@
         }
       }
     },
-    "%@ priority, %lld devices, %@" : {
+    "%@ priority, %@ devices, %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorität %@, %lld Geräte, %@"
+            "value" : "Priorität %@, %@ Geräte, %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ priority, %2$lld devices, %3$@"
+            "value" : "%1$@ priority, %2$@ devices, %3$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridad %@, %lld dispositivos, %@"
+            "value" : "Prioridad %@, %@ dispositivos, %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorité %@, %lld appareils, %@"
+            "value" : "Priorité %@, %@ appareils, %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorità %@, %lld dispositivi, %@"
+            "value" : "Priorità %@, %@ dispositivi, %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "優先度%1$@、%2$lld台のデバイス、%3$@"
+            "value" : "優先度 %@、%@ 台のデバイス、%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridade %@, %lld dispositivos, %@"
+            "value" : "Prioridade %@, %@ dispositivos, %@"
           }
         }
       }
@@ -54115,46 +54115,6 @@
         }
       }
     },
-    "Current: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuell: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actual: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actuel : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrente: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atual: %@"
-          }
-        }
-      }
-    },
     "Custom EA" : {
       "localizations" : {
         "de" : {
@@ -70018,46 +69978,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encontrado 1 ambiente para configurar. São três etapas para o app começar a funcionar: criar o espaço de trabalho dele, escolher com que frequência os dados são atualizados automaticamente e executar uma primeira coleta para que os painéis e o histórico de tendências tenham um ponto de partida."
-          }
-        }
-      }
-    },
-    "Frequency table" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufigkeitstabelle"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabla de frecuencias"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tableau de fréquences"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabella di frequenza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "度数表"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabela de frequência"
           }
         }
       }
@@ -144893,46 +144813,6 @@
         }
       }
     },
-    "True value: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wahrer Wert: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valor verdadero: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valeur vraie : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valore vero: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "真の値: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valor verdadeiro: %@"
-          }
-        }
-      }
-    },
     "Try again" : {
       "localizations" : {
         "de" : {
@@ -150865,46 +150745,6 @@
         }
       }
     },
-    "Warn within %@ days · Past = expired" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warnung innerhalb von %@ Tagen · Vergangen = abgelaufen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisar con %@ días de antelación · Fecha pasada = caducado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avertir dans les %@ jours · Passé = expiré"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avviso entro %@ giorni · Passato = scaduto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@日以内に警告 · 期限を過ぎると期限切れ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisar em até %@ dias · Passado = expirado"
-          }
-        }
-      }
-    },
     "Warning" : {
       "comment" : "Severity. Noun.",
       "localizations" : {
@@ -151142,52 +150982,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aviso ≥"
-          }
-        }
-      }
-    },
-    "Warning ≥ %@%% · Critical ≥ %@%%" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warnung ≥ %@%% · Kritisch ≥ %@%%"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Warning ≥ %1$@%% · Critical ≥ %2$@%%"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Advertencia ≥ %@%% · Crítico ≥ %@%%"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avertissement ≥ %@%% · Critique ≥ %@%%"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avviso ≥ %@%% · Critico ≥ %@%%"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "警告 ≥ %@%% · 重大 ≥ %@%%"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aviso ≥ %@%% · Crítico ≥ %@%%"
           }
         }
       }
