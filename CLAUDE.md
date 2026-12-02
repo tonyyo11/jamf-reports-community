@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This file orients AI coding assistants working on this project. Read it before making
 any changes.
 
-> **Note:** `AGENTS.md` is a mirror of this file for OpenAI-compatible agents. Keep them
-> in sync when making changes here.
+> **Note:** `AGENTS.md` is a symbolic link to this file, for OpenAI-compatible agents. Edit
+> `CLAUDE.md` only.
 
 > **Note:** Deferred review findings out of scope for the current change are tracked as
 > category-epic issues on GitHub; `BACKLOG.md` at the repo root is the index. Check the
@@ -2405,7 +2405,7 @@ jamf-reports-community/
 ├── CHANGELOG.md                # User-visible changes between commits and releases
 ├── README.md                   # End-user setup and usage guide
 ├── CLAUDE.md                   # This file
-├── AGENTS.md                   # Mirror of CLAUDE.md for OpenAI-compatible agents
+├── AGENTS.md                   # Link to CLAUDE.md, for OpenAI-compatible agents
 ├── BACKLOG.md                  # Index of deferred-findings epic issues (GitHub)
 ├── LICENSE                     # MIT — canonical; mirrored to app/Sources/JamfReports/Resources/
 ├── NOTICE.md                   # Trademark/affiliation notice — canonical; mirrored to Resources
