@@ -167,7 +167,7 @@ struct JamfCLIConfig: Decodable, Sendable {
 }
 
 /// One list item that reads as nil, not as a failed decode, when it is not a string.
-private struct StringOrIgnored: Decodable {
+struct StringOrIgnored: Decodable {
     let value: String?
     init(from decoder: Decoder) throws {
         value = try? decoder.singleValueContainer().decode(String.self)
@@ -184,7 +184,8 @@ extension JamfCLIConfig {
         useCachedData = try c.decodeIfPresent(Bool.self, forKey: .useCachedData)
         requireManifest = try c.decodeIfPresent(Bool.self, forKey: .requireManifest)
         maxCacheAgeHours = try c.decodeIfPresent(Int.self, forKey: .maxCacheAgeHours)
-        collectSkip = try c.decodeIfPresent([String].self, forKey: .collectSkip)
+        collectSkip = try? c.decodeIfPresent([StringOrIgnored].self, forKey: .collectSkip)?
+            .compactMap(\.value)
         keepAccountNames = try? c.decodeIfPresent(Bool.self, forKey: .keepAccountNames)
         // A non-string item is dropped and the rest kept, as the pin reads the list; a non-list is nil.
         collectOptIn = (try? c.decodeIfPresent([StringOrIgnored].self, forKey: .collectOptIn))?

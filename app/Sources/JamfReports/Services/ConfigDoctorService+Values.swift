@@ -26,7 +26,7 @@ extension ConfigDoctorService {
         rows += filePrefixRows(config.output, raw: raw)
         rows += retentionValueRows(config.retention, workspace: workspace)
         rows += sharedWorkspaceValueRows(config.sharedWorkspace)
-        rows += limitValueRows(config, profile: profile)
+        rows += limitValueRows(config, raw: raw, profile: profile)
         rows += colourValueRows(config)
         rows += sheetValueRows(config, profile: profile)
         rows += exceptionValueRows(config)
@@ -162,8 +162,10 @@ extension ConfigDoctorService {
         ].compactMap { $0 }
     }
 
-    private static func limitValueRows(_ config: ReportConfig, profile: String) -> [DoctorRow] {
-        var rows = collectSkipValueRows(config, profile: profile)
+    private static func limitValueRows(
+        _ config: ReportConfig, raw: [String: Any], profile: String
+    ) -> [DoctorRow] {
+        var rows = collectSkipValueRows(config, raw: raw, profile: profile)
         if let output = config.output, let typed = output.keepLatestRuns, typed < 1 {
             rows.append(valueRow(
                 "output.keep_latest_runs",
@@ -455,7 +457,7 @@ extension ConfigDoctorService {
 
     /// `collect_skip` names that turn nothing off: a core source (always collected) or no source.
     private static func collectSkipValueRows(
-        _ config: ReportConfig, profile: String
+        _ config: ReportConfig, raw: [String: Any], profile: String
     ) -> [DoctorRow] {
         let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: profile)
             .isConfirmedProtectOnly(workspace: profile)
@@ -465,9 +467,12 @@ extension ConfigDoctorService {
             ReportEngine.isCoreKind(
                 ReportEngine.normalizedKind($0), protectOnly: protectOnly, fleet: fleet)
         }
+        // The decoder drops an item that is not text, so name it from the file as typed.
+        let strays = ((ConfigLoader.rawValue(at: ["jamf_cli", "collect_skip"], in: raw) as? [Any])
+            ?? []).filter { !($0 is String) }.map { ConfigSchema.displayText(String(describing: $0)) }
         let unknown = typed.filter {
             !ReportEngine.allSourceKinds.contains(ReportEngine.normalizedKind($0))
-        }
+        } + strays
         let optIn = typed.filter {
             ReportEngine.serverHealthOptInKinds.contains(ReportEngine.normalizedKind($0))
         }

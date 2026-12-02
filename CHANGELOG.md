@@ -61,6 +61,7 @@ versions in this repository map to git tags.
 - An unexpected failure while writing a workbook sheet now appears in the run's log, so Run History shows what failed.
 - Exporting the log from Settings tells you when the file cannot be written.
 - `jamf-reports schedules list` prints `IN-PROGRESS` for a split collect that is still being continued.
+- A config.yaml whose `jamf_cli.collect_skip` holds an item that is not text (a nested list or a mapping) no longer stops the app reading the whole file; the item is skipped and Config Doctor names it
 - Turning an admin hygiene source on or off in Data Sources no longer fails with "changed on another Mac" when `jamf_cli.collect_opt_in` also holds a name that is not a source, and a list with one item that is not text keeps its valid sources instead of turning them all off
 - A Health Audit that finds nothing is saved as no findings. jamf-cli then prints nothing but "All checks passed", and the app recorded a failed collect.
 - With `jamf_cli.require_manifest` on, the Health Audit read the snapshot manifest as its newest audit and showed no findings. It now skips the manifest and sync-conflict copies, orders audits and group analyses by when they were collected rather than when a sync service last touched the file, and shows that date.

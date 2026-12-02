@@ -213,6 +213,14 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
                                 + "  min_collect_interval_hours: 12\n"), [])
     }
 
+    func testACollectSkipItemThatIsNotTextIsDroppedAndNamed() throws {
+        let yaml = "jamf_cli:\n  collect_skip: [update-status, {a: b}]\n"
+        XCTAssertEqual(try ConfigLoader.loadFromString(yaml).jamfCli?.collectSkip, ["update-status"])
+        XCTAssertEqual(
+            try rows(yaml).first { $0.id == "config.value.jamf_cli.collect_skip" }?.detail,
+            "\"{\"a\": \"b\"}\" is not a source this app collects, so it turns nothing off.")
+    }
+
     func testCollectSkipNamesCoreAndUnknownEntries() throws {
         let found = try rows("jamf_cli:\n  collect_skip: [update_status, computers, Foo]\n")
         XCTAssertEqual(
