@@ -76,13 +76,25 @@ enum LegacyResidueCleanup {
     /// `ownExecutable`, links resolved. A Python-era plist, one at another path and a disabled
     /// schedule's are left for the Doctor row. Nothing is stored, so a plist laid down again is
     /// retired at the next success; a kept one is logged once a local day and tried again then.
-    static func retireAfterSuccess(label: String, enabled: Bool, deps: Dependencies) {
+    static func retireAfterSuccess(
+        label: String, enabled: Bool, keptBecause: String? = nil, deps: Dependencies
+    ) {
         guard enabled, label != AutomationHealth.tickerLabel, let own = deps.ownExecutable
         else { return }
+        let url = deps.agentsDir.appendingPathComponent("\(label).plist")
         var info = stat()
         // The common case on every run: no plist, one file check.
-        guard lstat(deps.agentsDir.appendingPathComponent("\(label).plist").path, &info) == 0
-        else { return }
+        guard lstat(url.path, &info) == 0 else { return }
+        if let keptBecause {
+            // Said only for a plist the retire would take; another is left to the Doctor row.
+            guard let bytes = try? BoundedFile.read(
+                      url, limit: BoundedFile.documentLimit, followSymlinks: false,
+                      inside: deps.agentsDir),
+                  runs(own, bytes) else { return }
+            deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): "
+                + "\(keptBecause); the next run that finishes tries again")
+            return
+        }
         let result = LaunchAgentService.archiveAndRemove(
             labels: [label], includingManaged: true, in: deps.agentsDir,
             archiveDir: deps.archiveDir, bootout: deps.bootout, loadedState: deps.loadedState,

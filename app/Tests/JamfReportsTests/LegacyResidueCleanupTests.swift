@@ -612,6 +612,26 @@ final class LegacyPlistRetireTests: XCTestCase {
         XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
     }
 
+    /// A run that refused or did not finish a profile keeps the plist and says why, once a day.
+    func testAKeptPlistIsLoggedWithTheRunsReason() throws {
+        let url = try plist()
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, keptBecause: "profile beta did not finish", deps: deps())
+        XCTAssertTrue(exists(url))
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(launchctl, [])
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
+        XCTAssertTrue(first.contains("profile beta did not finish"), first)
+    }
+
+    func testAKeptReasonIsNotLoggedForAPlistTheRetireWouldLeaveAnyway() throws {
+        try plist(program: "/usr/bin/python3")
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, keptBecause: "the run was refused", deps: deps())
+        XCTAssertEqual(logged, [])
+    }
+
     func testAPlistLaidDownAgainIsRetiredAgainAtTheNextSuccess() throws {
         let url = try plist()
         LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())

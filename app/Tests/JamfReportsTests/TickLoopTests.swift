@@ -368,7 +368,8 @@ final class TickLoopRetireTests: XCTestCase {
 
     private static let done = ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
 
-    /// The labels `runDue` asked to retire.
+    /// The labels `runDue` asked to retire, and `<label> kept: <reason>` for one it asked to
+    /// keep with a reason.
     private func retired(
         _ due: TickScheduler.DueRun, outcome: ScheduleRunOutcome = done,
         state: TickState = TickState(), losesLock: Bool = false
@@ -383,8 +384,9 @@ final class TickLoopRetireTests: XCTestCase {
                 return outcome
             },
             recordFailure: { _, _ in }, holdsLock: { held.holds },
-            retireLegacyPlist: { schedule in
-                asked.withLock { $0.append(schedule.launchAgentLabel ?? "") }
+            retireLegacyPlist: { schedule, kept in
+                let label = schedule.launchAgentLabel ?? ""
+                asked.withLock { $0.append(kept.map { "\(label) kept: \($0)" } ?? label) }
             },
             notifyOverdue: {})
         return asked.withLock { $0 }
@@ -455,10 +457,43 @@ final class TickLoopRetireTests: XCTestCase {
         XCTAssertEqual(failed, [])
     }
 
-    func testARefusedRunIsNotRetired() async {
-        let asked = await retired(
-            run(), outcome: ScheduleRunOutcome(exitCode: 0, incomplete: false))
-        XCTAssertEqual(asked, [], "exit 0 from a refusal is not a run that did its work")
+    func testARefusedRunIsNotRetiredAndSaysWhy() async {
+        let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .refused)])
+        let asked = await retired(run(), outcome: ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, ranToEnd: verdict.ranToEnd,
+            notRetiredReason: verdict.reason))
+        XCTAssertEqual(asked, ["\(label) kept: \(verdict.reason ?? "")"])
+        XCTAssertFalse(verdict.ranToEnd, "exit 0 from a refusal is not a run that did its work")
+    }
+
+    /// A workspace the run refuses every time does not hold back the schedule's other profiles.
+    func testAnAllProfilesRunBesideAnAlwaysRefusedWorkspaceRetires() async {
+        let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .finished), ("beta", .refused)])
+        XCTAssertTrue(verdict.ranToEnd)
+        XCTAssertNil(verdict.reason)
+        let asked = await retired(run(), outcome: ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, ranToEnd: verdict.ranToEnd,
+            notRetiredReason: verdict.reason))
+        XCTAssertEqual(asked, [label])
+    }
+
+    func testAnAttemptedProfileThatDidNotFinishKeepsThePlistAndSaysWhich() async {
+        let verdict = ScheduleRunOutcome.retireVerdict(
+            [("alpha", .finished), ("beta", .unfinished), ("gamma", .refused)])
+        XCTAssertFalse(verdict.ranToEnd)
+        let reason = verdict.reason ?? ""
+        XCTAssertTrue(reason.contains("beta") && !reason.contains("gamma"), reason)
+        let asked = await retired(run(), outcome: ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, ranToEnd: verdict.ranToEnd,
+            notRetiredReason: verdict.reason))
+        XCTAssertEqual(asked, ["\(label) kept: \(reason)"])
+    }
+
+    func testARunThatAttemptedNoProfileDoesNotRetire() {
+        let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .refused), ("beta", .refused)])
+        XCTAssertFalse(verdict.ranToEnd)
+        XCTAssertNotNil(verdict.reason)
+        XCTAssertFalse(ScheduleRunOutcome.retireVerdict([]).ranToEnd)
     }
 
     func testARunThatLostTheLockIsNotRetired() async {

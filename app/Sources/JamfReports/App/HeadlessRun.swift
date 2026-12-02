@@ -348,6 +348,7 @@ private func scheduledRunSingleBody(
             refusedRecorder.record(message)
             refusedRecorder.finish(exitCode: 0, refused: true)
         }
+        progress.refused = true
         // Exit 0 so the tick does not retry it, but not silence: one card a day. Never for a case
         // variant, whose webhook and stamp folder are another spelling's (`notifyTargets`).
         await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -466,6 +467,7 @@ private func scheduledRunSingleBody(
             print(message)
             recorder?.record(message)
             recorder?.finish(exitCode: 0)
+            progress.refused = true
             return 0
         }
         do {
@@ -854,7 +856,9 @@ func runSchedule(
         ? [] : ProfileService.workspacesMissingJamfCLIProfile()
     guard schedule.isMulti else {
         if await skippedForMissingProfile(schedule.profile, missing: missing) {
-            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+            let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, .refused)])
+            return ScheduleRunOutcome(
+                exitCode: 0, incomplete: false, notRetiredReason: verdict.reason)
         }
         let honesty = CollectHonestyWatcher()
         let progress = ReportEngine.RunProgress()
@@ -864,6 +868,7 @@ func runSchedule(
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
             continuing: continuing?.profiles[""])
+        let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, progress.runEnd)])
         return ScheduleRunOutcome(
             exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(
@@ -873,7 +878,7 @@ func runSchedule(
             planned: progress.planned, left: progress.left,
             failureRetryCouldHelp: honesty.retryCouldHelp(
                 profile: schedule.profile, exitCode: code, since: start, countingStop: false),
-            ranToEnd: progress.ranToEnd)
+            ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
     }
     let excluded = Set(schedule.excludedProfiles ?? [])
     let discovered = ProfileService.discoverLocal()
@@ -908,13 +913,13 @@ func runSchedule(
     }
     let skip = continuing.map { split in
         Set(names).subtracting(split.profiles.keys) } ?? skipping
-    var allRanToEnd = true
+    var ends: [(profile: String, end: ScheduleRunOutcome.RunEnd)] = []
     let result = await TickScheduler.runProfiles(
         names: profiles.map(\.name), skipping: skip,
         leftOutNote: continuing == nil ? nil : "continuing only profiles with sources left"
     ) { name in
         if await skippedForMissingProfile(name, missing: missing) {
-            allRanToEnd = false
+            ends.append((name, .refused))
             return nil
         }
         // One watcher per profile: a shared one would carry profile A's
@@ -927,7 +932,7 @@ func runSchedule(
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
             continuing: continuing?.profiles[name])
-        if !progress.ranToEnd { allRanToEnd = false }
+        ends.append((name, progress.runEnd))
         return ProfileOutcome(
             profile: name, exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(profile: name, exitCode: code, since: start),
@@ -941,9 +946,10 @@ func runSchedule(
     if [.jamfCLIOnly, .jamfCLIFull].contains(schedule.mode) {
         emitConsolidatedReports()
     }
+    let verdict = ScheduleRunOutcome.retireVerdict(ends)
     return ScheduleRunOutcome(
         over: result.ran, ran: result.ran, considered: result.considered,
-        ranToEnd: allRanToEnd && !result.ran.isEmpty)
+        ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
 }
 
 // MARK: - check subcommand

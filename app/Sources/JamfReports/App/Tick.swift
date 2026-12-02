@@ -27,8 +27,8 @@ struct TickEnvironment: Sendable {
     /// This Mac's own cleanup after the due runs (`perMacCleanup(now:)`), under the tick's lock.
     var perMacCleanup: @Sendable (Date) -> Void = { TickEnvironment.perMacCleanup(now: $0) }
     /// R5: a schedule `runDue` ran to the end retires its pre-2.8 plist, under the tick's lock.
-    var retireLegacyPlist: @Sendable (Schedule) -> Void = {
-        TickEnvironment.retireLegacyPlist($0)
+    var retireLegacyPlist: @Sendable (Schedule, String?) -> Void = {
+        TickEnvironment.retireLegacyPlist($0, keptBecause: $1)
     }
     var heartbeatEvery: Duration = TickLock.heartbeatInterval
     var heartbeatLimit: Duration = TickLock.heartbeatLimit
@@ -48,13 +48,13 @@ struct TickEnvironment: Sendable {
 
     /// `LegacyResidueCleanup.retireAfterSuccess` for the schedule's label. A test process does
     /// nothing unless it injects it: the live agents folder is the real `~/Library/LaunchAgents`.
-    static func retireLegacyPlist(_ schedule: Schedule) {
+    static func retireLegacyPlist(_ schedule: Schedule, keptBecause: String?) {
         #if DEBUG
         if NSClassFromString("XCTestCase") != nil { return }
         #endif
         guard let label = schedule.launchAgentLabel else { return }
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: schedule.enabled, deps: .live)
+            label: label, enabled: schedule.enabled, keptBecause: keptBecause, deps: .live)
     }
 
     /// The stored policy. A test process shares `UserDefaults.standard` across suites, so a
@@ -165,12 +165,12 @@ func runTick(
         recordFailure: failures.record,
         holdsLock: { hold.isHeld },
         // Inside the heartbeat like the runs: two bounded launchctl calls can take a minute.
-        retireLegacyPlist: { schedule in
+        retireLegacyPlist: { schedule, kept in
             await hold.keepingAlive(
                 every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
                 onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
             ) {
-                environment.retireLegacyPlist(schedule)
+                environment.retireLegacyPlist(schedule, kept)
             }
         },
         // Once per wake, after all runs, so a schedule that just fired is not
@@ -348,7 +348,7 @@ enum TickLoop {
         perform: (TickScheduler.DueRun) async -> ScheduleRunOutcome,
         recordFailure: (Schedule, String) -> Void,
         holdsLock: () -> Bool = { true },
-        retireLegacyPlist: (Schedule) async -> Void = { _ in },
+        retireLegacyPlist: (Schedule, String?) async -> Void = { _, _ in },
         notifyOverdue: () async -> Void
     ) async -> Int32 {
         var state = initial
@@ -432,8 +432,11 @@ enum TickLoop {
             // run that outlasted the lock.
             let stopped = ran.stop != nil || ran.profiles.contains { $0.stop != nil }
                 || state.splitDay[label]?.isOpen(on: startedAt) == true
-            if outcome.succeeded, ran.ranToEnd, !stopped, holdsLock() {
-                await retireLegacyPlist(run.schedule)
+            // A run that did not do its work keeps the plist, and its reason is logged.
+            if outcome.succeeded, !stopped, holdsLock() {
+                await retireLegacyPlist(
+                    run.schedule,
+                    ran.ranToEnd ? nil : ran.notRetiredReason ?? "the run did not finish")
             }
             print(tickResultLine(
                 label: label, reason: run.reason, outcome: outcome,

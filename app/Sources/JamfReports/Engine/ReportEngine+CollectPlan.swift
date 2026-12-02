@@ -229,6 +229,7 @@ extension ReportEngine {
             var stop: RunStop?
             var protectOnly = false
             var ranToEnd = false
+            var refused = false
         }
         private let state = Mutex(State())
 
@@ -247,6 +248,14 @@ extension ReportEngine {
         var ranToEnd: Bool {
             get { state.withLock { $0.ranToEnd } }
             set { state.withLock { $0.ranToEnd = newValue } }
+        }
+        /// Set by the scheduled run when it refused or skipped its workspace on purpose.
+        var refused: Bool {
+            get { state.withLock { $0.refused } }
+            set { state.withLock { $0.refused = newValue } }
+        }
+        var runEnd: ScheduleRunOutcome.RunEnd {
+            ranToEnd ? .finished : refused ? .refused : .unfinished
         }
 
         func addPlanned(_ names: [String]) {

@@ -97,7 +97,9 @@ final class RunTickTests: XCTestCase {
             order.add("run")
             return ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
         })
-        env.retireLegacyPlist = { order.add("retire \($0.launchAgentLabel ?? "")") }
+        env.retireLegacyPlist = { schedule, _ in
+            order.add("retire \(schedule.launchAgentLabel ?? "")")
+        }
         env.perMacCleanup = { _ in order.add("cleanup") }
 
         _ = await runTick(arguments: ["--tick"], environment: env)
