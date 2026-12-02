@@ -358,9 +358,8 @@ private func scheduledRunSingleBody(
     }
 
     // Per-run record in <workspace>/automation/ — this is what Run History
-    // and the Schedules "Last Run" column read. The launchd stdout/stderr
-    // redirect to ~/Library/Logs/JamfReports/<label>/ is unchanged (raw
-    // stream capture); the recorder is the structured per-run record.
+    // and the Schedules "Last Run" column read. Only a pre-2.8 plist still loaded writes
+    // ~/Library/Logs/JamfReports/<label>/; R6 trashes the folder once its plist is gone.
     // Legacy plists without --label fall back to a profile+mode label so
     // their runs are recorded too.
     let recorder = ScheduledRunRecorder(workspace: workspace, label: runLabel)
