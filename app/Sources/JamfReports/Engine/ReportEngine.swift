@@ -419,11 +419,13 @@ struct ReportEngine: Sendable {
         }
     }
 
-    /// True when both URLs name one folder once `..` and symlinks are resolved. Case is
-    /// ignored because a differently cased spelling reaches the same folder on APFS.
-    private static func isSameFolder(_ lhs: URL, _ rhs: URL) -> Bool {
-        let paths = [lhs, rhs].map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
-        return paths[0].caseInsensitiveCompare(paths[1]) == .orderedSame
+    /// True when both URLs are one existing folder (same device and inode), so a differently
+    /// cased spelling matches on APFS and two folders differing only in case stay apart on a
+    /// case-sensitive volume. A folder that is not there yet is no one's folder.
+    static func isSameFolder(_ lhs: URL, _ rhs: URL) -> Bool {
+        var a = stat(), b = stat()
+        guard stat(lhs.path, &a) == 0, stat(rhs.path, &b) == 0 else { return false }
+        return a.st_dev == b.st_dev && a.st_ino == b.st_ino
     }
 
     private static func isSameFile(_ lhs: URL, _ rhs: URL) -> Bool {

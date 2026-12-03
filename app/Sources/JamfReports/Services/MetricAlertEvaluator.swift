@@ -334,6 +334,8 @@ enum MetricAlertEvaluator {
         case .compliancePct: return current.complianceIsProxy == prior.complianceIsProxy
         case .patchPct: return current.patchPctBasis == prior.patchPctBasis
         case .securityScore: return current.securityScoreBasis == prior.securityScoreBasis
+        case .mobileOSCurrentPct:
+            return MobileSummary.osCurrentComparable(current.mobile, prior.mobile)
         default: return true
         }
     }

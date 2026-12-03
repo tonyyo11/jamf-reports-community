@@ -89,7 +89,8 @@ enum DeviceInventoryService {
         let devices = merger.records
             .map { restatingStale($0, rule: staleRule, now: now) }
             .map {
-                let risk = RiskScoringService.risk(for: $0, policy: policy, staleRule: staleRule)
+                let risk = RiskScoringService.risk(
+                    for: $0, policy: policy, staleRule: staleRule, now: now)
                 return (record: $0, score: risk.score)
             }
             .sorted { lhs, rhs in

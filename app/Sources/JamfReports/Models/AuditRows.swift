@@ -60,6 +60,35 @@ enum AuditRows {
     static let platformNotReadNote =
         "The Platform API checks are not in these findings: their snapshot is missing or could not be read."
 
+    /// When the `audit-platform` snapshot was saved, and whether a later run of it failed: a
+    /// failed run leaves the old snapshot on disk, so its counts would read as current.
+    struct PlatformStamp: Equatable {
+        let date: Date
+        let lastRunFailed: Bool
+
+        /// nil without a snapshot date: an absent date is not shown as a made-up one.
+        init?(snapshot: Date?, failedAt: Date?) {
+            guard let snapshot else { return nil }
+            date = snapshot
+            lastRunFailed = failedAt.map { $0 > snapshot } ?? false
+        }
+
+        /// English text for the workbook and the HTML report.
+        var note: String {
+            "Platform API checks as of \(ISO8601Time.string(date))"
+                + (lastRunFailed ? "; the last run of them failed, so these may be out of date" : "")
+        }
+    }
+
+    /// The stamp for the snapshot dated `snapshot`, with the failure `StateFileStore` holds for
+    /// the kind (`collect` records it; a success clears it).
+    static func platformStamp(dataDir: URL, snapshot: Date?) -> PlatformStamp? {
+        let state = StateFileStore(directory: dataDir.appendingPathComponent("state"))
+        return PlatformStamp(
+            snapshot: snapshot,
+            failedAt: state.failures(report: ReportEngine.platformAuditKind)?.last)
+    }
+
     /// The category `pro audit --checks platform` gives its rows (captured from jamf-cli 1.38).
     /// A Platform check jamf-cli files under another category would not be recognised.
     static let platformCategory = "platform"

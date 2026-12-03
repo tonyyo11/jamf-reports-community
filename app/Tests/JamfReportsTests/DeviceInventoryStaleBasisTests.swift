@@ -76,7 +76,7 @@ final class DeviceInventoryStaleBasisTests: XCTestCase {
         XCTAssertEqual(snapshot.staleDays, 30)
         XCTAssertEqual(snapshot.contactGapDays, 14)
         XCTAssertEqual(stale(snapshot), ["C"])
-        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30), 1)
+        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30, now: Date()), 1)
     }
 
     func testTheConfiguredBasisMakesTheInventoryDateCount() throws {
@@ -90,7 +90,7 @@ final class DeviceInventoryStaleBasisTests: XCTestCase {
         XCTAssertEqual(snapshot.staleBasis, [.checkIn, .inventory])
         XCTAssertEqual(snapshot.contactGapDays, 10)
         XCTAssertEqual(stale(snapshot), ["B", "C"], "B by inventory, C by check-in")
-        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30), 2)
+        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30, now: Date()), 2)
         let tiers = StaleDeviceService.snapshot(
             from: snapshot.devices, staleDays: 30, staleBasis: snapshot.staleBasis)
         XCTAssertEqual(Set(tiers.devicesByTier[.offline]?.map(\.name) ?? []), ["B", "C"])
@@ -99,7 +99,7 @@ final class DeviceInventoryStaleBasisTests: XCTestCase {
     func testTheContactGapListsComeFromTheSameLoad() throws {
         try workspace(config: "thresholds:\n  stale_basis: [check_in]\n")
         let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
-        let gaps = snapshot.contactGaps(staleDays: snapshot.staleDays)
+        let gaps = snapshot.contactGaps(staleDays: snapshot.staleDays, now: Date())
         XCTAssertEqual(gaps[.binarySilent]?.map(\.name), ["C"])
         XCTAssertEqual(gaps[.inventoryStale]?.map(\.name), ["B"])
         let findings = contactGapFindings(snapshot)

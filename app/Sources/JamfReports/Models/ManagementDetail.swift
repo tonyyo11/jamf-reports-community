@@ -114,7 +114,8 @@ enum ManagementDetail {
         "MDA_UNSUPPORTED_DUE_TO_HARDWARE", "SERVICE_RECOMMENDED",
         // The "not collected" family `SecurityControlPolicy.reading` treats as no reading.
         "NOT_SUPPORTED", "NOT_APPLICABLE", "NOT_AVAILABLE", "SOME_PARTITIONS", "NO_PARTITIONS",
-        "ENCRYPTING_PAUSED",
+        "ENCRYPTING_PAUSED", "DECRYPTING", "DECRYPTED", "MISSING", "DISCONNECTED", "UNCONNECTED",
+        "INSTALLED", "RUNNING", "CONNECTED",
     ]
 
     static func rows(

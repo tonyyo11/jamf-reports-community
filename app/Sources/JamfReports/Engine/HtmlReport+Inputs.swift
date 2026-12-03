@@ -47,6 +47,8 @@ extension HtmlReport {
         var auditFindings: [[String: Any]] = []
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
+        /// When the Platform checks were saved, and whether a later run failed.
+        var platformAuditStamp: AuditRows.PlatformStamp?
         var eaRows: [EAResultRow]?
         var fleet: SecurityFleetCounts?
         /// Oldest first, as `SummaryJSONParser.parseDirectory` returns them.
@@ -149,6 +151,8 @@ extension HtmlReport {
                     label: "Platform audit checks", kind: kind,
                     date: FileManager.snapshotDate(of: url)))
                 inputs.auditFindings = AuditRows.merged(inputs.auditFindings, platform: platform)
+                inputs.platformAuditStamp = AuditRows.platformStamp(
+                    dataDir: dataDir, snapshot: FileManager.snapshotDate(of: url))
             } else {
                 inputs.platformAuditNotRead = true
             }

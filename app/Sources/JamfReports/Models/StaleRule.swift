@@ -130,7 +130,7 @@ struct StaleRule: Sendable, Equatable {
     }
 
     /// The oldest listed date's age; nil when the source knows none of them.
-    func age(of inputs: StaleInputs, now: Date = Date()) -> StaleAge? {
+    func age(of inputs: StaleInputs, now: Date) -> StaleAge? {
         var ages: [StaleAge] = []
         for date in basis {
             switch date {
@@ -159,7 +159,7 @@ struct StaleRule: Sendable, Equatable {
         return ages.max()
     }
 
-    func isStale(_ inputs: StaleInputs, now: Date = Date()) -> Bool {
+    func isStale(_ inputs: StaleInputs, now: Date) -> Bool {
         guard let age = age(of: inputs, now: now) else { return inputs.flag }
         return age > .days(days)
     }

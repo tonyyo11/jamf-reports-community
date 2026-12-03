@@ -165,7 +165,7 @@ final class SecurityPolicyConsistencyTests: XCTestCase {
         for item in items {
             let record = DeviceInventoryService.recordFromComputer(item, source: "jamf-cli")
             let input = RiskScoringService.Input.from(
-                record: record, policy: policy, staleRule: StaleRule(days: 30))
+                record: record, policy: policy, staleRule: StaleRule(days: 30), now: Date())
             let risk = RiskScoringService.score(input: input)
             factors[record.serial] = Set(risk.triggered.map(\.factor))
         }

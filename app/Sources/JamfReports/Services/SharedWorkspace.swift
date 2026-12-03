@@ -37,6 +37,12 @@ enum SharedWorkspace {
         return String(raw.unicodeScalars.filter { !disallowed.contains($0) })
     }
 
+    /// Peer-written text for a run-log line: no control characters and no `[` or `]`, so a
+    /// peer cannot write a `[partial]` marker into this Mac's log.
+    static func logSafe(_ raw: String) -> String {
+        strippingControlCharacters(raw).filter { $0 != "[" && $0 != "]" }
+    }
+
     /// Whether `workspace` is shared with other Macs: `shared_workspace.enabled` when set,
     /// else `CloudStorage.isSharedStorage`. Behind `ReportEngine.coordinationGate`.
     /// `SharedConfigPin` and `BackupMaintenance` use the same storage test but not the opt-out:
@@ -66,7 +72,7 @@ enum SharedWorkspace {
         /// decoded peer's) keeps its full length so equality checks against
         /// `Host.currentHost` still work.
         var display: String {
-            let cleaned = SharedWorkspace.strippingControlCharacters(name).prefix(64)
+            let cleaned = SharedWorkspace.logSafe(name).prefix(64)
             return cleaned.isEmpty ? String(id.prefix(8)) : String(cleaned)
         }
     }
@@ -120,14 +126,11 @@ enum SharedWorkspace {
             self.appVersion = appVersion
         }
 
-        /// Strips control characters from `host.name` and `operation` on
-        /// the way in — both are peer-controlled free strings that reach
-        /// Run History and Doctor notes verbatim. Length is NOT capped
-        /// here: a decoded `host.name` must still compare equal to
-        /// `Host.currentHost` (real hostnames can exceed 64 characters),
-        /// and `operation` has no display accessor of its own to cap in.
-        /// On-disk shape and `encode(to:)` are unchanged (synthesized as
-        /// before).
+        /// Cleans the two peer-controlled free strings on the way in, since both reach run logs,
+        /// Run History and Doctor notes: `host.name` loses control characters only (it must still
+        /// compare equal to `Host.currentHost`; `display` drops `[`/`]` and caps it), and
+        /// `operation` goes through `logSafe` and is capped at 120 characters. On-disk shape and
+        /// `encode(to:)` are unchanged.
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             let decodedHost = try container.decode(Host.self, forKey: .host)
@@ -136,7 +139,7 @@ enum SharedWorkspace {
                 name: SharedWorkspace.strippingControlCharacters(decodedHost.name)
             )
             let decodedOperation = try container.decode(String.self, forKey: .operation)
-            operation = SharedWorkspace.strippingControlCharacters(decodedOperation)
+            operation = String(SharedWorkspace.logSafe(decodedOperation).prefix(120))
             startedAt = try container.decode(Date.self, forKey: .startedAt)
             expiresAt = try container.decode(Date.self, forKey: .expiresAt)
             pid = try container.decode(Int32.self, forKey: .pid)

@@ -140,9 +140,33 @@ final class SharedWorkspaceTests: XCTestCase {
         let decoded = try decoder.decode(SharedWorkspace.Claim.self, from: Data(json.utf8))
 
         XCTAssertFalse(decoded.operation.contains("\n"))
-        XCTAssertTrue(decoded.operation.contains("[ok] exit 0"))
+        XCTAssertTrue(decoded.operation.contains("ok exit 0"))
         XCTAssertFalse(decoded.host.name.contains("\n"))
         XCTAssertTrue(decoded.host.name.contains("[ok] exit 0"))
+    }
+
+    /// A peer's claim text reaches this Mac's run log: no brackets, so no `[partial]` marker, and
+    /// the operation is capped; `host.name` stays whole so it still compares to the current host.
+    func testDecodingKeepsBracketsOutOfOperationAndHostDisplay() throws {
+        let json = """
+        {
+            "host": {"id": "BBBB-2222", "name": "[partial] Mac"},
+            "operation": "[partial] merge\(String(repeating: "x", count: 500))",
+            "startedAt": "2026-01-01T00:00:00Z",
+            "expiresAt": "2026-01-01T00:30:00Z",
+            "pid": 1234,
+            "appVersion": "2.7.0"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(SharedWorkspace.Claim.self, from: Data(json.utf8))
+
+        for text in [decoded.operation, decoded.host.display] {
+            XCTAssertFalse(text.contains("[") || text.contains("]"), text)
+        }
+        XCTAssertEqual(decoded.operation.count, 120)
+        XCTAssertEqual(decoded.host.name, "[partial] Mac")
     }
 
     /// The regression this fix round closes: a CI runner's 67-character
@@ -342,7 +366,7 @@ final class SharedWorkspaceTests: XCTestCase {
         let hostile = SharedWorkspace.Host(id: "AAAA-1111", name: "evil\n[ok] exit 0")
         let rendered = hostile.display
         XCTAssertFalse(rendered.contains("\n"))
-        XCTAssertTrue(rendered.contains("[ok] exit 0"))
+        XCTAssertTrue(rendered.contains("ok exit 0"))
     }
 
     func testDisplayCapsAnOverlongName() {

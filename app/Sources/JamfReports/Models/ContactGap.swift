@@ -22,7 +22,7 @@ enum ContactGap: String, CaseIterable, Sendable, Equatable {
     /// older than any gap.
     static func of(
         checkIn: Date?, inventory: Date?, contact: Date?,
-        staleDays: Int, gapDays: Int, now: Date = Date()
+        staleDays: Int, gapDays: Int, now: Date
     ) -> ContactGap? {
         guard let contact,
               StaleRule.wholeDays(from: contact, to: now) <= staleDays else { return nil }

@@ -354,23 +354,35 @@ enum CollectRouter {
         // when the gate let the run in and nothing threw. The workspace passes rewrite files in
         // place, so they run only while this process holds the tick lock.
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
-            ReportEngine.scrubCredentials(
-                workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
-                now: now, onLine: onLine)
+            // Both passes rewrite files a peer's merge or account-name pass may be planning
+            // over; neither writes its day marker or record, so a later run retries.
+            let peer = livePeerClaim(profile: profile)
+            if let peer {
+                onLine(.init(timestamp: Date(), level: .info, text:
+                    "[info] credential scrub and account-name pass skipped: "
+                    + "\(peer.host.display) holds the shared-workspace claim "
+                    + "(\(peer.operation)); they run after a later collect"))
+            } else {
+                ReportEngine.scrubCredentials(
+                    workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
+                    now: now, onLine: onLine)
+            }
             // On the run's remaining budget, capped at the scan budget from here (a GUI collect
             // has no run budget); never `stopsRun`, so a stop opens no split day.
             let passStart = Date()
             let budget = TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
                 ?? JamfCLIConfig.defaultScanBudgetMinutes))
             let runStop = ReportEngine.runStop
-            ReportEngine.reduceAccountNames(
-                workspace: workspace, mode: .automatic, now: now,
-                shouldStop: {
-                    ReportEngine.passShouldStop(
-                        passStart: passStart, now: Date(), budget: budget, runStop: runStop)
-                },
-                savedThisRun: [landed.computerFile?.url].compactMap { $0 },
-                onLine: onLine)
+            if peer == nil {
+                ReportEngine.reduceAccountNames(
+                    workspace: workspace, mode: .automatic, now: now,
+                    shouldStop: {
+                        ReportEngine.passShouldStop(
+                            passStart: passStart, now: Date(), budget: budget, runStop: runStop)
+                    },
+                    savedThisRun: [landed.computerFile?.url].compactMap { $0 },
+                    onLine: onLine)
+            }
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,
@@ -384,6 +396,16 @@ enum CollectRouter {
             plan: landed.schoolScanPlan ?? .stateUnavailable,
             devicesData: landed.schoolDevices, locateJamfCLI: locateJamfCLI,
             limits: limits, now: now, onLine: onLine)
+    }
+
+    /// Another host's live claim, read now: this run's own is released by here, and a forced run
+    /// beside a peer never held one. Read whatever the storage, since only a shared workspace
+    /// has a foreign claim and a peer-written `enabled: false` must not switch this off.
+    private static func livePeerClaim(profile: String) -> SharedWorkspace.Claim? {
+        guard case .blocked(let live) = SharedWorkspace.decide(
+            existing: SharedWorkspace.readClaim(profile: profile),
+            me: SharedWorkspace.currentHost, now: Date()) else { return nil }
+        return live
     }
 
     private static func runProducts(

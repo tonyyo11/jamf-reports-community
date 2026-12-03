@@ -215,7 +215,7 @@ final class LegacyResidueCleanupTests: XCTestCase {
         try FileManager.default.setAttributes(
             [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: stale.path)
 
-        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        underMtimeStagingClock { LegacyResidueCleanup.sweepPerMac(deps: deps()) }
         XCTAssertFalse(exists(oldFolder), "the stale staging file went and so did the folder")
 
         try FileManager.default.createDirectory(at: oldFolder, withIntermediateDirectories: true)
@@ -226,7 +226,7 @@ final class LegacyResidueCleanupTests: XCTestCase {
         try FileManager.default.setAttributes(
             [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: other.path)
 
-        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        underMtimeStagingClock { LegacyResidueCleanup.sweepPerMac(deps: deps()) }
         XCTAssertTrue(exists(fresh))
         XCTAssertTrue(exists(other), "only the staging name, with a UUID, is removed")
     }
@@ -431,6 +431,20 @@ final class LegacyResidueCleanupTests: XCTestCase {
         XCTAssertEqual(
             try FileManager.default.contentsOfDirectory(atPath: archive.path), ["a.plist"])
         XCTAssertEqual(logged.count, 1)
+    }
+
+    /// A root and a link to it are one folder: a file left in it counts once.
+    func testARootAndALinkToItCountLeftFilesOnce() throws {
+        let target = try plist("target")
+        let link = oldFolder.appendingPathComponent("link.plist")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let alias = base.appendingPathComponent("alias", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps(roots: [root, alias]))
+
+        XCTAssertTrue(logged.contains { $0.contains("left 1") }, "\(logged)")
+        XCTAssertFalse(logged.contains { $0.contains("left 2") }, "\(logged)")
     }
 
     /// Both roots, when they differ, are swept.
@@ -715,6 +729,15 @@ final class LegacyLaunchdLogTests: XCTestCase {
         try Data("run output\n".utf8).write(to: url.appendingPathComponent("stdout.log"))
         try Data().write(to: url.appendingPathComponent("stderr.log"))
         return url
+    }
+
+    /// A logs folder with more entries than one sweep reads says so, once a day.
+    func testAListingCutShortIsSaid() throws {
+        for index in 0...LegacyResidueCleanup.maxEntries {
+            try Data().write(to: logs.appendingPathComponent("note-\(index).txt"))
+        }
+        LegacyResidueCleanup.trashLaunchdLogs(deps: deps())
+        XCTAssertEqual(lines.withLock { $0.filter { $0.hasPrefix("r6-cut: ") }.count }, 1)
     }
 
     @discardableResult

@@ -1,3 +1,5 @@
+import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -157,7 +159,7 @@ final class CredentialScrubTests: XCTestCase {
         let recoveredLog = try write(Self.dirtyLog, logs.appendingPathComponent(
             "a.20250101-120000.log.recovered-1700000000"))
 
-        scrub()
+        underMtimeStagingClock { scrub() }
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagedBak.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagedLog.path))
@@ -594,5 +596,95 @@ final class CredentialScrubWiringTests: XCTestCase {
         let marker = try WorkspacePaths.stateDir(for: profile)
             .appendingPathComponent(ReportEngine.credentialScrubMarker)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    private static let namesSnapshot = #"""
+        [{"id":"1","general":{"name":"Mac-A","lastLoggedInUsernameMdm":"placeholder-user"},
+          "userAndLocation":{"username":"placeholder-user","realname":"Placeholder Name"}}]
+        """#
+
+    /// A local workspace the automatic account-name pass would reduce (readable config.yaml,
+    /// a snapshot holding account names), plus the dirty backup the scrub would clean.
+    private func makeReducibleWorkspace(
+        _ profile: String, peer: Bool
+    ) throws -> (bak: URL, dirty: String, lock: TickLock) {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScrubPeer-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let workspace = root.appendingPathComponent(profile, isDirectory: true)
+        let automation = workspace.appendingPathComponent("automation", isDirectory: true)
+        let computers = workspace.appendingPathComponent("jamf-cli-data/computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: automation, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: computers, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try "jamf_cli:\n  profile: \"\(profile)\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try Data(Self.namesSnapshot.utf8).write(
+            to: computers.appendingPathComponent("computers_2026-01-01T000000.json"))
+        let dirty = "notify:\n  url: \"https://hooks.slack.com/services/T0/B0/abcdef\"\n"
+        let bak = workspace.appendingPathComponent("config.yaml.bak-20250101-120000")
+        try dirty.write(to: bak, atomically: true, encoding: .utf8)
+        if peer {
+            let claim = SharedWorkspace.Claim(
+                host: .init(id: "other-mac-id", name: "Other Mac"), operation: "merge",
+                startedAt: Date(), expiresAt: Date().addingTimeInterval(1800), pid: 1,
+                appVersion: "test")
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(claim).write(
+                to: automation.appendingPathComponent(SharedWorkspace.claimFilename))
+        }
+        return (bak, dirty, TickLock(url: root.appendingPathComponent(".tick.lock")))
+    }
+
+    private func routedCollect(
+        _ profile: String, lock: TickLock, lines: OSAllocatedUnfairLock<[String]>
+    ) async throws {
+        try await CLIRun.exclusively(profile: profile, lock: lock) {
+            try await CollectRouter.run(
+                workspace: try WorkspaceID(validating: profile), tiers: [.refresh], force: true,
+                config: nil,
+                proCollect: { _, _, _, _, _, _, _ in .collected },
+                gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+                onLine: { line in lines.withLock { $0.append(line.text) } })
+        }
+    }
+
+    /// Control for the peer test: with no claim the same workspace is scrubbed and the
+    /// automatic account-name pass writes its result file.
+    func testWithoutAPeerBothPassesRun() async throws {
+        let profile = "scrubnopeer"
+        let (bak, dirty, lock) = try makeReducibleWorkspace(profile, peer: false)
+        try await routedCollect(profile, lock: lock, lines: OSAllocatedUnfairLock(initialState: []))
+
+        XCTAssertNotEqual(try String(contentsOf: bak, encoding: .utf8), dirty)
+        let result = try WorkspacePaths.stateDir(for: profile)
+            .appendingPathComponent(ReportEngine.accountNamesResultFile)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: result.path))
+    }
+
+    /// A peer holds the shared-workspace claim (a forced run proceeds beside it without holding
+    /// one): both passes wait, write no day marker or result and say so.
+    func testAPeersLiveClaimDefersTheScrubWithoutAMarker() async throws {
+        let profile = "scrubpeer"
+        let (bak, dirty, lock) = try makeReducibleWorkspace(profile, peer: true)
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        try await routedCollect(profile, lock: lock, lines: lines)
+
+        XCTAssertEqual(try String(contentsOf: bak, encoding: .utf8), dirty, "left as it was")
+        let marker = try WorkspacePaths.stateDir(for: profile)
+            .appendingPathComponent(ReportEngine.credentialScrubMarker)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        XCTAssertEqual(lines.withLock {
+            $0.filter { $0.hasPrefix("[info] credential scrub and account-name pass skipped") }
+        }.count, 1)
+        let result = try WorkspacePaths.stateDir(for: profile)
+            .appendingPathComponent(ReportEngine.accountNamesResultFile)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: result.path),
+                       "the account-name pass waits for the peer too")
     }
 }

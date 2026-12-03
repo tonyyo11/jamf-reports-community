@@ -169,4 +169,58 @@ final class MobileSummaryTests: XCTestCase {
             rules: rules, current: reported, prior: nil).map(\.metricLabel),
             ["Mobile passcode compliance", "Jailbroken mobile devices"])
     }
+
+    // MARK: - osCurrent basis (2.13)
+
+    private func osDay(_ date: String, met: Int, basis: String?) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", mobile: MobileSummary(
+                managed: 10, unmanaged: 0, osCurrent: .init(met: met, of: 10),
+                osCurrentBasis: basis))
+    }
+
+    func testABuiltShareCarriesTheBasisAndItRoundTrips() throws {
+        let built = MobileSummary.build(
+            [.init(os: .init(feed: "ios", version: "26.1"))],
+            latestByFeed: ["ios": [26: "26.1"]], staleDays: 30, now: Date())
+        XCTAssertEqual(built?.osCurrentBasis, MobileSummary.perPlatformFeedBasis)
+        let back = try JSONDecoder().decode(
+            MobileSummary.self, from: JSONEncoder().encode(built))
+        XCTAssertEqual(back, built)
+        let old = Data(#"{"managed":1,"unmanaged":0,"osCurrent":{"met":1,"of":1}}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(MobileSummary.self, from: old).osCurrentBasis)
+    }
+
+    func testAFilledShareKeepsTheBasisOfTheSummaryItCameFrom() {
+        let older = osDay("2026-10-19", met: 4, basis: nil).mobile
+        let fresh = MobileSummary(managed: 6, unmanaged: 0)
+        XCTAssertNil(fresh.filling(from: older).osCurrentBasis)
+        XCTAssertEqual(fresh.filling(from: older).osCurrent, older?.osCurrent)
+        let own = MobileSummary(
+            managed: 6, unmanaged: 0, osCurrent: .init(met: 1, of: 2), osCurrentBasis: "x")
+        XCTAssertEqual(own.filling(from: older).osCurrentBasis, "x")
+    }
+
+    func testAMobileOSDropAcrossABasisChangeDoesNotFire() {
+        let rule = [AlertRule(metric: "mobile_os_current_pct", when: "drops_more_than",
+                              threshold: 5)]
+        let prior = osDay("2026-12-01", met: 9, basis: nil)
+        let now = osDay("2026-12-02", met: 5, basis: MobileSummary.perPlatformFeedBasis)
+        XCTAssertTrue(MetricAlertEvaluator.evaluate(rules: rule, current: now, prior: prior)
+            .isEmpty)
+        let same = osDay("2026-12-01", met: 9, basis: MobileSummary.perPlatformFeedBasis)
+        XCTAssertEqual(MetricAlertEvaluator.evaluate(rules: rule, current: now, prior: same)
+            .count, 1)
+    }
+
+    func testTheTrendsSeriesStartsAtTheBasisChange() {
+        let days = [
+            osDay("2026-12-01", met: 9, basis: nil),
+            osDay("2026-12-02", met: 5, basis: MobileSummary.perPlatformFeedBasis),
+            osDay("2026-12-03", met: 6, basis: MobileSummary.perPlatformFeedBasis),
+        ]
+        XCTAssertEqual(TrendStore.comparableValues(of: .mobileOSCurrent, in: days), [50, 60])
+    }
 }

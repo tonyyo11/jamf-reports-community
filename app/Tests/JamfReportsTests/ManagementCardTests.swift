@@ -171,12 +171,12 @@ final class ManagementCardTests: XCTestCase {
         let result = health(list)
         let rows = DevicesView.buildRows(
             devices: list, query: "", osFilter: nil, filter: .management,
-            sortOrder: [], policy: .default, staleRule: rule, contactGapDays: 14,
+            sortOrder: [], policy: .default, staleRule: rule, contactGapDays: 14, now: Date(),
             needsManagementAttention: { result.needsAttention($0) },
             searchableText: { $0.searchableText },
             risk: { device in
                 RiskScoringService.risk(
-                    for: device, agentCheck: nil, policy: .default, staleRule: self.rule)
+                    for: device, agentCheck: nil, policy: .default, staleRule: self.rule, now: Date())
             })
         XCTAssertEqual(rows.map(\.device.name), ["mac-gap"])
     }
@@ -289,6 +289,23 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.statusValue("NOT_APPLICABLE"), "Not applicable")
         XCTAssertEqual(ManagementDetail.statusValue("ENCRYPTING_PAUSED"), "Encrypting paused")
         XCTAssertEqual(ManagementDetail.statusValue("FIELD_OPS"), "FIELD_OPS", "a name with _")
+    }
+
+    /// `statusWords` follows what `SecurityControlPolicy.reading` knows: each word its vocabulary
+    /// names, as Jamf sends it (upper case, `_` for a space), is rewritten, never left raw.
+    func testEveryWordTheSecurityReadingKnowsIsAStatusWord() {
+        let vocabulary = [
+            "not collected", "not available", "not applicable", "not supported", "unknown",
+            "pending", "some partitions", "no partitions", "disabled", "unencrypted", "inactive",
+            "decrypting", "decrypted", "missing", "encrypting paused", "disconnected",
+            "unconnected", "enabled", "encrypted", "escrowed", "installed", "active", "running",
+            "connected",
+        ]
+        for word in vocabulary {
+            let token = word.uppercased().replacingOccurrences(of: " ", with: "_")
+            XCTAssertNotEqual(ManagementDetail.statusValue(token), token,
+                              "\(token) is read by SecurityControlPolicy but shown raw")
+        }
     }
 
     /// Values as jamf-cli and Jamf send them: `pro audit` WARNING/INFO, `policy-status` warning,

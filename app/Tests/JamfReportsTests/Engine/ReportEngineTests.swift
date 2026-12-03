@@ -499,7 +499,7 @@ final class ReportEngineTests: XCTestCase {
         let devSnapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
             generatedAt: "", generatedDate: nil, isDemo: false)
-        let uiStaleCount = devSnapshot.staleCount(thresholdDays: staleDays)
+        let uiStaleCount = devSnapshot.staleCount(thresholdDays: staleDays, now: Date())
 
         // The summary engine counts device-compliance rows through
         // `DeviceComplianceRow.isStale(atDays:)`. Synthesize the matching rows.

@@ -681,7 +681,7 @@ final class RunManifestTests: XCTestCase {
                 [.modificationDate: now.addingTimeInterval(-2 * AtomicInstall.staleStagingAge)],
                 ofItemAtPath: url.path)
         }
-        AtomicInstall.removeStaleStaging(in: folder, now: now)
+        underMtimeStagingClock { AtomicInstall.removeStaleStaging(in: folder, now: now) }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
     }
 

@@ -347,6 +347,8 @@ enum SnapshotRetentionService {
         return SweepResult(acted: acted, failed: failed)
     }
 
+    /// A numbered name (`<stem>-2.json`) is not a canonical snapshot name, so a later reader
+    /// by `CloudStorage.snapshotTimestamp` sees it as unstamped; rare, needs a name collision.
     /// Most numbered names tried (`-2` through `-100`) before an archive move gives up.
     static let maxArchiveNameTries = 100
 
@@ -387,9 +389,7 @@ enum SnapshotRetentionService {
                              text: "[warn] retention: \(detail) for \(name)"))
             }
             // Moving a file into the folder it is in would replace it with itself.
-            let folders = [url.deletingLastPathComponent(), destDir]
-                .map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
-            guard folders[0].caseInsensitiveCompare(folders[1]) != .orderedSame else {
+            guard !ReportEngine.isSameFolder(url.deletingLastPathComponent(), destDir) else {
                 warn("the archive folder is the folder it is in, not archived")
                 return false
             }

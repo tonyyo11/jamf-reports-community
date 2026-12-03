@@ -168,8 +168,10 @@ final class AtomicInstallWritersTests: XCTestCase {
         try fm.setAttributes([.modificationDate: now.addingTimeInterval(-2 * day)],
                              ofItemAtPath: root.path)
 
-        try AtomicInstall.write(Data("new".utf8), to: root.appendingPathComponent("a.json"),
-                                now: now)
+        try underMtimeStagingClock {
+            try AtomicInstall.write(Data("new".utf8), to: root.appendingPathComponent("a.json"),
+                                    now: now)
+        }
 
         for gone in [oldJSON, oldLast, oldConfig] {
             XCTAssertFalse(fm.fileExists(atPath: gone.path), gone.lastPathComponent)
@@ -243,6 +245,43 @@ final class AtomicInstallWritersTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: kept, encoding: .utf8), "old")
     }
 
+    /// A rewrite stages its bytes under the file's OLD mtime and swaps; the name then holds the
+    /// original, also old by mtime. The swap changes the ctime, so a peer's sweep leaves both.
+    func testTheStagingSweepJudgesAgeByCtimeNotMtime() throws {
+        let staged = root.appendingPathComponent(".a.log.tmp-\(UUID().uuidString)")
+        try Data("x".utf8).write(to: staged)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-30 * 86_400)], ofItemAtPath: staged.path)
+
+        AtomicInstall.removeStaleStaging(in: root, now: Date(), scope: .workspace)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: staged.path), "old mtime, new ctime")
+
+        AtomicInstall.removeStaleStaging(
+            in: root, now: Date().addingTimeInterval(AtomicInstall.staleStagingAge + 60),
+            scope: .workspace)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path), "a day past its ctime")
+    }
+
+    /// `removeStaleStaging` relies on this: after a RENAME_SWAP the name holds the original's
+    /// inode with a fresh ctime and its old mtime.
+    func testARenameSwapUpdatesTheCtimeOfTheFileLeftAtTheStagingName() throws {
+        let a = root.appendingPathComponent("a.log")
+        let b = root.appendingPathComponent("b.log")
+        try Data("a".utf8).write(to: a)
+        let old = Date().addingTimeInterval(-3 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: a.path)
+        try Data("b".utf8).write(to: b)
+        guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw XCTSkip("RENAME_SWAP unsupported here: errno \(errno)")
+        }
+        var info = stat()
+        XCTAssertEqual(lstat(b.path, &info), 0)
+        XCTAssertEqual(try String(contentsOf: b, encoding: .utf8), "a")
+        let now = Date().timeIntervalSince1970
+        XCTAssertGreaterThan(Double(info.st_ctimespec.tv_sec), now - 60, "ctime is fresh")
+        XCTAssertLessThan(Double(info.st_mtimespec.tv_sec), now - 86_400, "mtime stays old")
+    }
+
     func testAFailedWriteLeavesNoStagingFile() throws {
         let dest = root.appendingPathComponent("locked.json")
         try Data("old".utf8).write(to: dest)
@@ -291,4 +330,12 @@ final class AtomicInstallWritersTests: XCTestCase {
         try AtomicInstall.write(Data("b".utf8), to: root.appendingPathComponent("a.json"), now: now)
         XCTAssertTrue(fm.fileExists(atPath: second.path), "the folder was swept once already")
     }
+}
+
+
+/// A test cannot backdate a ctime: run `body` with a staging entry's age read from its mtime,
+/// which `setAttributes(.modificationDate)` does set.
+func underMtimeStagingClock<T>(_ body: () throws -> T) rethrows -> T {
+    try AtomicInstall.$stagingAgeStamp.withValue(
+        { Date(timeIntervalSince1970: TimeInterval($0.st_mtimespec.tv_sec)) }, operation: body)
 }

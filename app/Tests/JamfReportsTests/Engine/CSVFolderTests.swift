@@ -364,7 +364,9 @@ final class CSVFolderTests: XCTestCase {
 
         let workbook = Workbook()
         workbook.addSheet("Cover").write("x", row: 0, col: 0)
-        try workbook.writeCSVFolder(to: parent.appendingPathComponent("report_z_csv"), now: noon)
+        try underMtimeStagingClock {
+            try workbook.writeCSVFolder(to: parent.appendingPathComponent("report_z_csv"), now: noon)
+        }
 
         XCTAssertFalse(fm.fileExists(atPath: oldFolder.path))
         XCTAssertFalse(fm.fileExists(atPath: oldFile.path), "an old staged workbook goes too")
@@ -379,7 +381,7 @@ final class CSVFolderTests: XCTestCase {
         let ancient = try file(".report_w.xlsx.tmp-\(UUID().uuidString)", age: 0)
         try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)],
                              ofItemAtPath: ancient.path)
-        try workbook.write(to: parent.appendingPathComponent("report_w.xlsx"))
+        try underMtimeStagingClock { try workbook.write(to: parent.appendingPathComponent("report_w.xlsx")) }
         XCTAssertFalse(fm.fileExists(atPath: ancient.path))
         XCTAssertTrue(fm.fileExists(atPath: parent.appendingPathComponent("report_w.xlsx").path))
     }

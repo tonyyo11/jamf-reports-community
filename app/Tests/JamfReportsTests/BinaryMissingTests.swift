@@ -124,19 +124,19 @@ final class BinaryMissingTests: XCTestCase {
     // MARK: - Stale and contact gap
 
     func testAMacWithoutTheBinaryIsNotStaleButAnUnmanagedMacThatCheckedInStillCan() {
-        XCTAssertFalse(record(computer("A", managed: false, checkIn: nil)).isStale(rule))
-        XCTAssertTrue(record(computer("B", managed: true, checkIn: nil)).isStale(rule),
+        XCTAssertFalse(record(computer("A", managed: false, checkIn: nil)).isStale(rule, now: Date()))
+        XCTAssertTrue(record(computer("B", managed: true, checkIn: nil)).isStale(rule, now: Date()),
                       "managed and never checked in: still stale as before")
-        XCTAssertTrue(record(computer("C", managed: false, checkIn: 90)).isStale(rule))
+        XCTAssertTrue(record(computer("C", managed: false, checkIn: 90)).isStale(rule, now: Date()))
         XCTAssertFalse(record(computer("D", managed: false, checkIn: 90)).isBinaryMissing)
     }
 
     func testAMacWithoutTheBinaryShowsNoContactGapEvenWhenMDMReachesIt() {
         let reached = record(computer("A", managed: false, checkIn: nil, contact: 1))
         XCTAssertTrue(reached.isBinaryMissing, "Last Contact does not make it checked in")
-        XCTAssertNil(reached.contactGap(rule: rule, gapDays: 14))
+        XCTAssertNil(reached.contactGap(rule: rule, gapDays: 14, now: Date()))
         let silent = record(computer("B", managed: true, checkIn: nil, contact: 1))
-        XCTAssertEqual(silent.contactGap(rule: rule, gapDays: 14), .binarySilent)
+        XCTAssertEqual(silent.contactGap(rule: rule, gapDays: 14, now: Date()), .binarySilent)
     }
 
     func testTheDevicesStaleCountAndTheBinaryMissingCountDoNotOverlap() {
@@ -148,9 +148,9 @@ final class BinaryMissingTests: XCTestCase {
         ]
         var snapshot = DeviceInventorySnapshot.empty
         snapshot.devices = devices
-        XCTAssertEqual(snapshot.staleCount(rule), 1)
+        XCTAssertEqual(snapshot.staleCount(rule, now: Date()), 1)
         XCTAssertEqual(snapshot.binaryMissingCount, 2)
-        XCTAssertTrue(snapshot.contactGaps(staleDays: 30).isEmpty)
+        XCTAssertTrue(snapshot.contactGaps(staleDays: 30, now: Date()).isEmpty)
         XCTAssertEqual(snapshot.totalDevices, 4, "the Mac is still in the inventory")
     }
 
