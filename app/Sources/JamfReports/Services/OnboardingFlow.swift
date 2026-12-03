@@ -1238,10 +1238,14 @@ final class OnboardingFlow {
         binary: URL,
         enforce: Bool = JamfCLIIdentity.enforceSignatureCheck,
         expectedTeamID: String? = JamfCLIIdentity.expectedTeamID,
-        verify: (URL, String) -> Bool = { CodeSignVerifier.verify(url: $0, expectedTeamID: $1) }
+        verify: @Sendable (URL, String) -> Bool = { CodeSignVerifier.verify(url: $0, expectedTeamID: $1) }
     ) throws {
         if enforce {
-            guard let teamID = expectedTeamID, verify(binary, teamID) else {
+            // Through the fingerprint cache, so the launch-time check is a cache hit.
+            guard let teamID = expectedTeamID,
+                  case .success = JamfCLIIdentity.ensureVerifiedJamfCLI(
+                    executable: binary, expectedTeamID: teamID, verify: verify)
+            else {
                 throw FlowError.processFailed(
                     L("jamf-cli signature verification failed — binary may be untrusted")
                 )
@@ -1498,7 +1502,6 @@ final class OnboardingFlow {
         executable: URL,
         arguments: [String],
         stdin: Data,
-        enforce: Bool = JamfCLIIdentity.enforceSignatureCheck,
         expectedTeamID: String? = JamfCLIIdentity.expectedTeamID,
         verify: @escaping @Sendable (URL, String) -> Bool = {
             CodeSignVerifier.verify(url: $0, expectedTeamID: $1)
@@ -1542,7 +1545,18 @@ final class OnboardingFlow {
             let slaveHandle = FileHandle(fileDescriptor: slave, closeOnDealloc: false)
 
             let process = Process()
-            let launchURL = executable.resolvingSymlinksInPath()
+            // The file fingerprinted and verified is the file launched, as for every jamf-cli launch.
+            // Called directly, not through verifiedLaunchURL: that skips any file not named jamf-cli.
+            let launchURL: URL
+            switch JamfCLIIdentity.ensureVerifiedJamfCLI(
+                executable: executable, expectedTeamID: expectedTeamID, verify: verify) {
+            case .success(let verified):
+                launchURL = verified
+            case .failure:
+                Darwin.close(slave)
+                throw FlowError.processFailed(
+                    L("jamf-cli signature verification failed — binary may be untrusted"))
+            }
             process.executableURL = launchURL
             process.arguments = arguments
             // SF-10/B-13: this is the most security-sensitive Process site —
@@ -1564,14 +1578,6 @@ final class OnboardingFlow {
                 exitSignal.finish()
             }
 
-            do {
-                try signatureGate(
-                    binary: launchURL, enforce: enforce,
-                    expectedTeamID: expectedTeamID, verify: verify)
-            } catch {
-                Darwin.close(slave)
-                throw error
-            }
             do {
                 try process.run()
             } catch {

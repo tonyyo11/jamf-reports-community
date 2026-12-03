@@ -2012,8 +2012,8 @@ file (legacy import or live run) populates that field.
   (`anchor apple generic and certificate leaf[subject.OU] = "<team>"`, strict validation), not
   the team ID an ad-hoc signature can carry; `JamfCLIIdentity` fingerprints the
   symlink-resolved binary by its size, inode, mtime and ctime, all from one `stat()`, and
-  `OnboardingFlow.runWithPTY` re-verifies the resolved path immediately before `process.run()`
-  on both auth paths. `CLIBridge.run`, `runAndCapture` and `JamfCLIProbe` do the same at the
+  `OnboardingFlow.runWithPTY` launches the path `JamfCLIIdentity.verifiedLaunchURL` fingerprinted and
+  verified, immediately before `process.run()` (an injected `verify` is its test seam). `CLIBridge.run`, `runAndCapture` and `JamfCLIProbe` do the same at the
   launch (`JamfCLIIdentity.verifiedLaunchURL`; the two runners through `CLIBridge.verifiedLaunch`,
   `codesignGate` with the URL, whose refusal logs the `[fatal]` line once) and launch the resolved file they verified, so a
   link repointed after a caller's gate runs nothing. The fingerprint is an `lstat` of that
