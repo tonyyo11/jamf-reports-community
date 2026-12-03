@@ -148,7 +148,7 @@ struct ContentView: View {
                         }
                     }
 
-                    StatusBar(status: workspace.statusLine)
+                    WorkspaceStatusBar()
                 }
             }
             .background(Theme.Colors.winBG.ignoresSafeArea())
@@ -480,4 +480,12 @@ struct TabPage: View {
         case .schoolDevices:     SchoolDevicesView()
         }
     }
+}
+
+/// Reads the status line in its own body, so a collect's log lines redraw only the status bar,
+/// not the window shell around every screen.
+private struct WorkspaceStatusBar: View {
+    @Environment(WorkspaceStore.self) private var workspace
+
+    var body: some View { StatusBar(status: workspace.statusLine) }
 }

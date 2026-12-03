@@ -70,6 +70,8 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- Moving the pointer over the Trends archive bars redraws only the bar under it, and a refresh's progress lines redraw only the status bar, not the whole window around the screen.
+- Computers no longer rebuilds its whole list a second time on opening when no security agent is configured, or when a refresh brings the same agent data.
 - Computers opens faster on a large fleet. Its summary figures (stale count, patch issues, FileVault, security gaps, macOS versions) are now worked out in the background, once per inventory load instead of twice, so the window no longer freezes for over a second while they are counted; a figure shows a dash until it is ready, and the stale count shows one while a new stale window is counted.
 - Trends no longer keeps the app busy while it sits open. The pulse on a worsening metric and on the latest archive bar redrew every chart on the page on every frame, which used a quarter to half of the app's main thread for as long as Trends was on screen.
 - Changing the Trends range on a year of history takes about half as long: the chart no longer rescans every daily summary for each point it draws.

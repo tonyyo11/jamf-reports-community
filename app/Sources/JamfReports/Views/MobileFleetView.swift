@@ -642,9 +642,11 @@ struct MobileFleetView: View {
         .accessibilityLabel("\(method): \(count) devices, \(PercentFormat.whole.numberText(percentage)) percent")
     }
 
+    /// Reads `osDistribution` (a pass over every device) once per redraw.
     @ViewBuilder
     private var osDistributionCard: some View {
-        if !snapshot.osDistribution.isEmpty {
+        let all = snapshot.osDistribution
+        if !all.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -659,7 +661,6 @@ struct MobileFleetView: View {
                         .accessibilityLabel("Export iOS/iPadOS version distribution chart as PNG")
                         .help("Save the iOS/iPadOS version distribution bar chart as a PNG image")
                     }
-                    let all = snapshot.osDistribution
                     let shown = Array(all.prefix(Self.osVersionsShown))
                     let colors = Theme.ChartColors.colors(forVersions: shown.map(\.osVersion))
                     ForEach(Array(shown.enumerated()), id: \.element.osVersion) {

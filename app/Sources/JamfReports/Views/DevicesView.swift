@@ -1678,17 +1678,24 @@ struct DevicesView: View {
     }
 
     /// The one writer of `snapshot` and `agentStatusLookup`: the cached list and ratings are
-    /// keyed on `dataRevision`, so a write that skipped the bump would serve stale rows.
+    /// keyed on `dataRevision`, so a write that skipped the bump would serve stale rows. A
+    /// lookup equal to the current one (no agent configured, or a refresh) bumps nothing, so
+    /// the rows are not rebuilt for it.
     private func applyLoaded(
         snapshot newSnapshot: DeviceInventorySnapshot? = nil,
         agentStatusLookup newLookup: [String: String]? = nil
     ) {
+        var changed = false
         if let newSnapshot {
             snapshot = newSnapshot
             snapshotRevision += 1
+            changed = true
         }
-        if let newLookup { agentStatusLookup = newLookup }
-        dataRevision += 1
+        if let newLookup, newLookup != agentStatusLookup {
+            agentStatusLookup = newLookup
+            changed = true
+        }
+        if changed { dataRevision += 1 }
     }
 
     private func loadSelectedDeviceDetail() async {
