@@ -1253,7 +1253,9 @@ struct AuditView: View {
             decodedFindings(platformSnapshots.first)
         }
         // The saved date and any later failed run, so an old snapshot is not read as current.
-        let platformDate = platformNow == nil ? nil : platformSnapshots.first?.modified
+        // `.distantPast` is the cached reader's "could not date it", not a date to show.
+        let platformDate = platformNow == nil ? nil
+            : platformSnapshots.first.map(\.modified).flatMap { $0 == .distantPast ? nil : $0 }
         let stamp = await Task.detached(priority: .userInitiated) {
             (try? WorkspacePaths.dataDir(for: loadProfile)).flatMap {
                 AuditRows.platformStamp(dataDir: $0, snapshot: platformDate)
