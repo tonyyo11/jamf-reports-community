@@ -126,14 +126,11 @@ enum SharedWorkspace {
             self.appVersion = appVersion
         }
 
-        /// Strips control characters from `host.name` and `operation` on
-        /// the way in — both are peer-controlled free strings that reach
-        /// Run History and Doctor notes verbatim. Length is NOT capped
-        /// here: a decoded `host.name` must still compare equal to
-        /// `Host.currentHost` (real hostnames can exceed 64 characters),
-        /// and `operation` has no display accessor of its own to cap in.
-        /// On-disk shape and `encode(to:)` are unchanged (synthesized as
-        /// before).
+        /// Cleans the two peer-controlled free strings on the way in, since both reach run logs,
+        /// Run History and Doctor notes: `host.name` loses control characters only (it must still
+        /// compare equal to `Host.currentHost`; `display` drops `[`/`]` and caps it), and
+        /// `operation` goes through `logSafe` and is capped at 120 characters. On-disk shape and
+        /// `encode(to:)` are unchanged.
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             let decodedHost = try container.decode(Host.self, forKey: .host)
