@@ -10,7 +10,8 @@ workspace is `examplecorp` and the webhook is an `example.invalid` address.
 - `Jamf-Reports/_archived-launchagents`: the managed plists 2.8 archived there.
 - `Library/Logs/JamfReports/<label>`: launchd output from 2.4.
 - `Jamf-Reports/examplecorp/config.yaml.bak-*`: a 2.9 Config-save backup that still holds the
-  webhook URL in clear. `config.yaml` is the live file and keeps it on purpose.
+  webhook URL in clear. `config.yaml.fixture` is the live `config.yaml`, which keeps the URL
+  on purpose; the repo ignores every `config.yaml`, so the test renames it when it copies the tree.
 
 The plists write the home folder as `__HOME__`; the test swaps in its temp home when it copies
 them. Git keeps no empty folder, so the test creates the three empty log folders the VM also

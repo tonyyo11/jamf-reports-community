@@ -32,6 +32,11 @@ final class UpgradeChainFixtureTests: XCTestCase {
             .appendingPathComponent("upgrade-chain-\(UUID().uuidString)", isDirectory: true)
         home = base.appendingPathComponent("home", isDirectory: true)
         try TestFixtures.copyDir("upgrade-chain/home", to: home)
+        // The repo's .gitignore keeps every config.yaml out, so the fixture holds it under
+        // another name.
+        try FileManager.default.moveItem(
+            at: workspace.appendingPathComponent("config.yaml.fixture"),
+            to: workspace.appendingPathComponent("config.yaml"))
         try FileManager.default.createDirectory(at: trashDir, withIntermediateDirectories: true)
         // Git keeps no empty folder; the VM had these three.
         for name in ["backup", "reports", "scan"].map({ "\(Self.prefix).multi.managed-\($0)" }) {
