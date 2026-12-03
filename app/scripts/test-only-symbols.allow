@@ -11,6 +11,7 @@ StubTickerRegistrar               # TickerRegistrar test double; tests run the t
 invokeRetryForTesting             # ErrorStateView: fires the retry action without a rendered button
 controlTextDidChange              # NSTextFieldDelegate method on SecureSecretField's coordinator; AppKit calls it
 controlTextDidEndEditing          # NSTextFieldDelegate method on SecureSecretField's coordinator; AppKit calls it
+hitTest                           # NSView override on LayerPulseView (passes clicks through); AppKit calls it
 
 # --- jamf-cli command catalog -------------------------------------------------
 privilegesListed  # CommandCatalog query: "lists none" (nil) versus "not in the catalog" (nil path), asserted by the catalog tests
