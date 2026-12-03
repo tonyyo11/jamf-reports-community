@@ -895,6 +895,7 @@ enum DiagnosticBundleService {
         }
         var content = String(decoding: data, as: UTF8.self)
         if redact {
+            content = hidingLegacyLabelProfiles(in: content)
             var seeds = sources.macProfiles
             if !sources.cliProfile.isEmpty {
                 seeds[sources.cliProfile] = ProfileSeeds(
@@ -909,6 +910,19 @@ enum DiagnosticBundleService {
             return [.skipped(path: arcname, reason: "could not stage log")]
         }
         return [.file(path: arcname, size: content.utf8.count, redacted: redact)]
+    }
+
+    /// The pre-2.8 labels the cleanup log names (`<prefix>.<profile>.<slug>`) embed the profile
+    /// name, which no seed covers for a profile jamf-cli no longer lists or one under 4
+    /// characters. `multi` and `tick` are the labels with no profile part.
+    static func hidingLegacyLabelProfiles(in text: String) -> String {
+        let prefix = NSRegularExpression.escapedPattern(for: LaunchAgentWriter.labelPrefix)
+        guard let pattern = try? NSRegularExpression(
+            pattern: "(\(prefix)\\.)(?!(?:multi|tick)(?![A-Za-z0-9_%-]))[A-Za-z0-9_%-]+")
+        else { return text }
+        return pattern.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text),
+            withTemplate: "$1workspace-redacted")
     }
 
     // MARK: - Collectors
