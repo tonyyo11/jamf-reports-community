@@ -19,38 +19,29 @@ extension MobileFleetService.Snapshot {
             updateErrors: updateErrors)
     }
 
-    /// Each finding's device count. A finding no device reports the field for is absent, never
-    /// 0; a finding that judged devices and found none is 0.
-    func findingCounts(_ context: MobileFinding.Context) -> [MobileFinding: Int] {
-        var counts: [MobileFinding: Int] = [:]
+    /// The positions in `richDevices`, ascending, of the devices each finding affects, from one
+    /// pass over the fleet: what the Health Audit card counts and lists and the Mobile Devices
+    /// filter shows. A finding no device reports the field for is absent, never empty; a finding
+    /// that judged devices and found none is empty.
+    func findingMembers(_ context: MobileFinding.Context) -> [MobileFinding: [Int]] {
+        var members: [MobileFinding: [Int]] = [:]
         let listRows = lightDevicesByID
-        for device in richDevices where MobileFleetService.reportsPosture(device) {
+        for (position, device) in richDevices.enumerated()
+        where MobileFleetService.reportsPosture(device) {
             let reading = MobileSummary.device(device)
             let identity = identity(of: device, listRows: listRows)
             for finding in MobileFinding.allCases {
                 guard let hit = finding.isAffected(
                     reading, serial: identity.serial, name: identity.name, context: context)
                 else { continue }
-                counts[finding, default: 0] += hit ? 1 : 0
+                if hit {
+                    members[finding, default: []].append(position)
+                } else if members[finding] == nil {
+                    members[finding] = []
+                }
             }
         }
-        return counts
-    }
-
-    /// The devices among `devices` that show `finding`, in their original order: what the
-    /// Mobile Devices table lists when the filter is set.
-    func devices(
-        _ devices: [MobileDeviceInventoryItem], affectedBy finding: MobileFinding,
-        context: MobileFinding.Context
-    ) -> [MobileDeviceInventoryItem] {
-        let listRows = lightDevicesByID
-        return devices.filter { device in
-            guard MobileFleetService.reportsPosture(device) else { return false }
-            let identity = identity(of: device, listRows: listRows)
-            return finding.isAffected(
-                MobileSummary.device(device), serial: identity.serial, name: identity.name,
-                context: context) == true
-        }
+        return members
     }
 
     /// How the update scan names a device: its serial and display name.

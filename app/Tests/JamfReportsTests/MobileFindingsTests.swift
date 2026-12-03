@@ -102,7 +102,7 @@ final class MobileFindingsTests: XCTestCase {
 
     func testEachFindingCountsTheDevicesThatReportTheFieldAndShowIt() throws {
         let (snapshot, context) = try loaded()
-        let counts = snapshot.findingCounts(context)
+        let counts = snapshot.findingMembers(context).mapValues(\.count)
         XCTAssertEqual(counts[.jailbreak], 1, "device 4")
         XCTAssertEqual(counts[.unmanaged], 1, "device 3")
         XCTAssertEqual(counts[.passcode], 2, "devices 2 and 5; 6 reports no SECURITY")
@@ -199,6 +199,34 @@ final class MobileFindingsTests: XCTestCase {
             data, latestByFeed: context.latestByFeed, staleDays: 30, now: now))
         XCTAssertEqual(summary.osCurrent, .init(met: 2, of: 5), "devices 1 and 3 are current")
         XCTAssertEqual(MobileFinding.osBehind.count(in: summary), card)
+    }
+
+    /// One pass gives each finding exactly the devices the rule judges one finding at a time, in
+    /// fleet order, and leaves out a finding no device reports, with or without the stripped
+    /// SECURITY sections and the update scan.
+    func testFindingMembersAreTheDevicesEachRuleJudgesAffected() throws {
+        for stripSecurity in [false, true] {
+            try? FileManager.default.removeItem(at: dataDir)
+            try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+            let rows = try rows().map { row -> [String: Any] in
+                var row = row
+                if stripSecurity { row["security"] = NSNull() }
+                return row
+            }
+            try write(rows, scan: !stripSecurity)
+            let snapshot = MobileFleetService.load(dataDir: dataDir)
+            let context = snapshot.findingContext(staleDays: 30, now: now)
+            let members = snapshot.findingMembers(context)
+            for kind in MobileFinding.allCases {
+                let judged = snapshot.richDevices.indices.filter {
+                    snapshot.judge(snapshot.richDevices[$0], kind, context) == true
+                }
+                let reported = snapshot.richDevices.contains {
+                    snapshot.judge($0, kind, context) != nil
+                }
+                XCTAssertEqual(members[kind], reported ? judged : nil, "\(kind) \(stripSecurity)")
+            }
+        }
     }
 
     // MARK: - Absent is not failing
@@ -451,5 +479,29 @@ final class MobileFindingsTests: XCTestCase {
                 snapshot.devices(snapshot.richDevices, affectedBy: kind ?? .stale, context: context)
                     .count, item.name)
         }
+    }
+}
+
+extension MobileFleetService.Snapshot {
+    /// One device under one rule, as the Mobile Devices filter judged it before `findingMembers`
+    /// judged them all in one pass: the reference the tests check that pass against.
+    func judge(
+        _ device: MobileDeviceInventoryItem, _ finding: MobileFinding,
+        _ context: MobileFinding.Context
+    ) -> Bool? {
+        guard MobileFleetService.reportsPosture(device) else { return nil }
+        let serial = MobileFleetService.serialNumber(
+            of: device, listRow: device.mobileDeviceId.flatMap { lightDevicesByID[$0] })
+        return finding.isAffected(
+            MobileSummary.device(device), serial: serial, name: device.general?.displayName,
+            context: context)
+    }
+
+    /// The devices among `devices` the rule judges affected, in order.
+    func devices(
+        _ devices: [MobileDeviceInventoryItem], affectedBy finding: MobileFinding,
+        context: MobileFinding.Context
+    ) -> [MobileDeviceInventoryItem] {
+        devices.filter { judge($0, finding, context) == true }
     }
 }

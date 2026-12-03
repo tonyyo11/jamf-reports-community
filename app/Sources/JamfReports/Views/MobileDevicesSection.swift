@@ -13,10 +13,11 @@ func mobileDevicesFindings(
     deviceCap: Int = mobileFindingDeviceCap
 ) -> [AuditFinding] {
     guard snapshot.totalDevices > 0 else { return [] }
-    let counts = snapshot.findingCounts(context)
+    let members = snapshot.findingMembers(context)
     return MobileFinding.allCases.compactMap { finding -> AuditFinding? in
-        guard let count = counts[finding] else { return nil }
-        let names = count == 0 ? [] : deviceNames(snapshot, affectedBy: finding, context: context)
+        guard let positions = members[finding] else { return nil }
+        let count = positions.count
+        let names = deviceNames(snapshot, at: positions)
         let shown = Array(names.prefix(deviceCap))
         let more = names.count - shown.count
         return AuditFinding(
@@ -37,14 +38,11 @@ func mobileDevicesFindings(
     }
 }
 
-/// "Name (serial)" of each device showing `finding`, sorted by name.
-private func deviceNames(
-    _ snapshot: MobileFleetService.Snapshot, affectedBy finding: MobileFinding,
-    context: MobileFinding.Context
-) -> [String] {
+/// "Name (serial)" of the devices at `positions` in `richDevices`, sorted by name.
+private func deviceNames(_ snapshot: MobileFleetService.Snapshot, at positions: [Int]) -> [String] {
+    guard !positions.isEmpty else { return [] }
     let listRows = snapshot.lightDevicesByID
-    let affected = snapshot.devices(snapshot.richDevices, affectedBy: finding, context: context)
-    let names: [String] = affected.map { device in
+    let names: [String] = positions.map { snapshot.richDevices[$0] }.map { device in
         let serial = MobileFleetService.serialNumber(
             of: device, listRow: device.mobileDeviceId.flatMap { listRows[$0] })
         return "\(device.general?.displayName ?? L("Untitled Device")) (\(serial ?? L("no serial")))"
