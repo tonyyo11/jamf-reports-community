@@ -4,9 +4,8 @@ import OSLog
 
 /// Writes the per-run artifacts that Run History and the Schedules screen read.
 ///
-/// The headless `--scheduled-run` path (invoked by both launchd and the GUI's
-/// "Run now" button) historically wrote its output only to
-/// `~/Library/Logs/JamfReports/<label>/` via launchd stdout redirection.
+/// The headless `--scheduled-run` path (the tick and the GUI's "Run now") once wrote its output
+/// only to `~/Library/Logs/JamfReports/<label>/` through a pre-2.8 plist's launchd redirect.
 /// Neither `RunHistoryService` (which scans `<workspace>/automation/logs/`)
 /// nor `LaunchAgentService.parse` (which reads
 /// `<workspace>/automation/<label>_status.json`) ever sees those files, so

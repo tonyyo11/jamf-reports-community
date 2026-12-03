@@ -77,6 +77,15 @@ when it passes 1 MB). A cleanup that keeps failing writes its line at most once 
   the same name with other contents is kept, and the new copy gets a numbered name (`-2`, `-3`).
   On a synced or shared workspaces folder the files stay where they are, with the webhook
   address removed. The old folder is removed only when it is empty.
+- **Old launchd log folders.** Before 2.8, each schedule had launchd write its output to
+  `~/Library/Logs/JamfReports/<schedule label>/` (`stdout.log` and `stderr.log`, with no size
+  limit). Checked once a day, such a folder moves to the Trash, unread, once that schedule's
+  file is gone from
+  `~/Library/LaunchAgents`, launchd confirms the schedule is no longer loaded, and no schedule
+  file left there writes into the folder. A folder holding anything besides those two files
+  stays. While a schedule file there cannot be read, or launchd
+  does not answer, every folder stays. `diagnostics/`, `crash_*.log` and `legacy-cleanup.log`
+  are never touched. To get one back, take it out of the Trash.
 - **Folder permissions.** Each workspace folder and the app's own `_archive`,
   `_archived-launchagents`, `_fleet-reports` and `_merged` folders in the workspaces folder are
   made readable by your user account only, with their contents. Other folders, such as your own
