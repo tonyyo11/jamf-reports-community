@@ -731,6 +731,15 @@ final class LegacyLaunchdLogTests: XCTestCase {
         return url
     }
 
+    /// A logs folder with more entries than one sweep reads says so, once a day.
+    func testAListingCutShortIsSaid() throws {
+        for index in 0...LegacyResidueCleanup.maxEntries {
+            try Data().write(to: logs.appendingPathComponent("note-\(index).txt"))
+        }
+        LegacyResidueCleanup.trashLaunchdLogs(deps: deps())
+        XCTAssertEqual(lines.withLock { $0.filter { $0.hasPrefix("r6-cut: ") }.count }, 1)
+    }
+
     @discardableResult
     private func plist(_ name: String, _ dict: [String: Any]) throws -> URL {
         let url = agents.appendingPathComponent("\(name).plist")

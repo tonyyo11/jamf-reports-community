@@ -94,7 +94,12 @@ enum LegacyResidueCleanup {
         let fd = open(deps.logsDir.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { return 0 }
         defer { close(fd) }
-        guard let names = names(in: fd) else { return 0 }
+        guard let listed = names(in: fd, limit: maxEntries + 1) else { return 0 }
+        let names = listed.prefix(maxEntries)
+        if listed.count > maxEntries {
+            deps.logOncePerDay("r6-cut", "looked at the first \(maxEntries) entries of the "
+                + "pre-2.8 launchd log folder only; the rest were not judged")
+        }
         // Read once, and only when a folder reaches that gate.
         var outputPaths: [[String]]?, readPaths = false
         var moved = 0, claimed = false, calls = 0
