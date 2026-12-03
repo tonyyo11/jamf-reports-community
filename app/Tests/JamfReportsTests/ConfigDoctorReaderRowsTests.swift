@@ -231,6 +231,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             let row = rows(record: done, shared: shared)
             XCTAssertEqual(row.map(\.severity), [.warn], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("2 files") ?? false, "\(shared)")
+            XCTAssertNil(row.first?.action, "another pass cannot change them")
         }
     }
 
@@ -269,13 +270,14 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         for (shared, record) in [(false, nil), (false, record(complete: false)),
                                  (true, nil)] as [(Bool, ReportEngine.AccountNameReduceRecord?)] {
             let row = ConfigDoctorService.accountNameRows(
-                configured: false, effective: false,
+                profile: "names", configured: false, effective: false,
                 pass: Pass(setting: .absent, record: record, gateLocal: true, olderPeer: nil,
                            sharedFolderKeeps: true),
                 onSharedStorage: { shared })
             XCTAssertEqual(row.map(\.severity), [.suggest], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("Another workspace") ?? false, "\(shared)")
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
+            XCTAssertNil(row.first?.action, "\(shared)")
         }
     }
 
