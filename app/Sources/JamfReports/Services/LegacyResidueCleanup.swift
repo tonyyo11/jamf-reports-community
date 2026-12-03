@@ -355,8 +355,12 @@ enum LegacyResidueCleanup {
     @discardableResult
     static func moveArchivedPlists(deps: Dependencies) -> ArchiveTally {
         var tally = ArchiveTally()
-        // The two roots are one folder on most Macs; the second pass then finds nothing.
-        for root in deps.roots() { sweepOldArchive(under: root, deps: deps, tally: &tally) }
+        // The two roots are one folder on most Macs (or a link to it): once, so a file left in
+        // it counts once.
+        var seen = Set<String>()
+        for root in deps.roots() where seen.insert(root.resolvingSymlinksInPath().path).inserted {
+            sweepOldArchive(under: root, deps: deps, tally: &tally)
+        }
         if tally.changed {
             deps.log(tally.line)
         } else if tally.left > 0 {

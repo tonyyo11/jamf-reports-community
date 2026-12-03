@@ -433,6 +433,20 @@ final class LegacyResidueCleanupTests: XCTestCase {
         XCTAssertEqual(logged.count, 1)
     }
 
+    /// A root and a link to it are one folder: a file left in it counts once.
+    func testARootAndALinkToItCountLeftFilesOnce() throws {
+        let target = try plist("target")
+        let link = oldFolder.appendingPathComponent("link.plist")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let alias = base.appendingPathComponent("alias", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: root)
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps(roots: [root, alias]))
+
+        XCTAssertTrue(logged.contains { $0.contains("left 1") }, "\(logged)")
+        XCTAssertFalse(logged.contains { $0.contains("left 2") }, "\(logged)")
+    }
+
     /// Both roots, when they differ, are swept.
     func testTheDefaultRootIsSweptBesideTheCurrentOne() throws {
         let other = base.appendingPathComponent("Old-Root", isDirectory: true)
