@@ -1498,7 +1498,6 @@ final class OnboardingFlow {
         executable: URL,
         arguments: [String],
         stdin: Data,
-        enforce: Bool = JamfCLIIdentity.enforceSignatureCheck,
         expectedTeamID: String? = JamfCLIIdentity.expectedTeamID,
         verify: @escaping @Sendable (URL, String) -> Bool = {
             CodeSignVerifier.verify(url: $0, expectedTeamID: $1)
@@ -1542,7 +1541,14 @@ final class OnboardingFlow {
             let slaveHandle = FileHandle(fileDescriptor: slave, closeOnDealloc: false)
 
             let process = Process()
-            let launchURL = executable.resolvingSymlinksInPath()
+            // The file fingerprinted and verified is the file launched, as for every jamf-cli launch.
+            guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(
+                for: executable, expectedTeamID: expectedTeamID, verify: verify)
+            else {
+                Darwin.close(slave)
+                throw FlowError.processFailed(
+                    L("jamf-cli signature verification failed — binary may be untrusted"))
+            }
             process.executableURL = launchURL
             process.arguments = arguments
             // SF-10/B-13: this is the most security-sensitive Process site —
@@ -1564,14 +1570,6 @@ final class OnboardingFlow {
                 exitSignal.finish()
             }
 
-            do {
-                try signatureGate(
-                    binary: launchURL, enforce: enforce,
-                    expectedTeamID: expectedTeamID, verify: verify)
-            } catch {
-                Darwin.close(slave)
-                throw error
-            }
             do {
                 try process.run()
             } catch {

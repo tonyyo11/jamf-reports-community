@@ -28,7 +28,7 @@ final class OnboardingFlowPTYTests: XCTestCase {
         -> OnboardingFlow.PTYResult {
         try await OnboardingFlow.runWithPTY(
             executable: stub, arguments: [], stdin: Data(input.utf8),
-            enforce: false, expectedTeamID: nil, verify: { _, _ in true }, timeout: timeout)
+            expectedTeamID: nil, verify: { _, _ in true }, timeout: timeout)
     }
 
     func test_aChildThatNeverFinishesIsStoppedAndReported() async throws {
