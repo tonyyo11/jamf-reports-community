@@ -420,15 +420,15 @@ enum LegacyResidueCleanup {
     }
 
     /// `name` is a regular file staged as `AtomicInstall.stagedURL` names it (`.<name>.tmp-<uuid>`)
-    /// and older than `AtomicInstall.staleStagingAge`.
+    /// and older than `AtomicInstall.staleStagingAge` by `stagingAgeStamp`.
     private static func isStaleStaging(_ name: String, in folder: HeldFolder) -> Bool {
         guard name.hasPrefix("."), let marker = name.range(of: ".tmp-", options: .backwards),
               UUID(uuidString: String(name[marker.upperBound...])) != nil else { return false }
         var info = stat()
         guard fstatat(folder.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0,
               info.st_mode & S_IFMT == S_IFREG else { return false }
-        let age = Date().timeIntervalSince1970 - TimeInterval(info.st_mtimespec.tv_sec)
-        return age > AtomicInstall.staleStagingAge
+        return Date().timeIntervalSince(AtomicInstall.stagingAgeStamp(info))
+            > AtomicInstall.staleStagingAge
     }
 
     /// The names in the folder `fd` holds, at most `maxEntries` read: a peer can fill a shared

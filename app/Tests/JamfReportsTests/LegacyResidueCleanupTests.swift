@@ -215,7 +215,7 @@ final class LegacyResidueCleanupTests: XCTestCase {
         try FileManager.default.setAttributes(
             [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: stale.path)
 
-        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        underMtimeStagingClock { LegacyResidueCleanup.sweepPerMac(deps: deps()) }
         XCTAssertFalse(exists(oldFolder), "the stale staging file went and so did the folder")
 
         try FileManager.default.createDirectory(at: oldFolder, withIntermediateDirectories: true)
@@ -226,7 +226,7 @@ final class LegacyResidueCleanupTests: XCTestCase {
         try FileManager.default.setAttributes(
             [.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: other.path)
 
-        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        underMtimeStagingClock { LegacyResidueCleanup.sweepPerMac(deps: deps()) }
         XCTAssertTrue(exists(fresh))
         XCTAssertTrue(exists(other), "only the staging name, with a UUID, is removed")
     }
