@@ -262,6 +262,26 @@ final class AtomicInstallWritersTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path), "a day past its ctime")
     }
 
+    /// `removeStaleStaging` relies on this: after a RENAME_SWAP the name holds the original's
+    /// inode with a fresh ctime and its old mtime.
+    func testARenameSwapUpdatesTheCtimeOfTheFileLeftAtTheStagingName() throws {
+        let a = root.appendingPathComponent("a.log")
+        let b = root.appendingPathComponent("b.log")
+        try Data("a".utf8).write(to: a)
+        let old = Date().addingTimeInterval(-3 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: a.path)
+        try Data("b".utf8).write(to: b)
+        guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw XCTSkip("RENAME_SWAP unsupported here: errno \(errno)")
+        }
+        var info = stat()
+        XCTAssertEqual(lstat(b.path, &info), 0)
+        XCTAssertEqual(try String(contentsOf: b, encoding: .utf8), "a")
+        let now = Date().timeIntervalSince1970
+        XCTAssertGreaterThan(Double(info.st_ctimespec.tv_sec), now - 60, "ctime is fresh")
+        XCTAssertLessThan(Double(info.st_mtimespec.tv_sec), now - 86_400, "mtime stays old")
+    }
+
     func testAFailedWriteLeavesNoStagingFile() throws {
         let dest = root.appendingPathComponent("locked.json")
         try Data("old".utf8).write(to: dest)

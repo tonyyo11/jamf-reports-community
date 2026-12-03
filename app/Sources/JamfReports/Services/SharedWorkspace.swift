@@ -37,6 +37,12 @@ enum SharedWorkspace {
         return String(raw.unicodeScalars.filter { !disallowed.contains($0) })
     }
 
+    /// Peer-written text for a run-log line: no control characters and no `[` or `]`, so a
+    /// peer cannot write a `[partial]` marker into this Mac's log.
+    static func logSafe(_ raw: String) -> String {
+        strippingControlCharacters(raw).filter { $0 != "[" && $0 != "]" }
+    }
+
     /// Whether `workspace` is shared with other Macs: `shared_workspace.enabled` when set,
     /// else `CloudStorage.isSharedStorage`. Behind `ReportEngine.coordinationGate`.
     /// `SharedConfigPin` and `BackupMaintenance` use the same storage test but not the opt-out:
@@ -66,7 +72,7 @@ enum SharedWorkspace {
         /// decoded peer's) keeps its full length so equality checks against
         /// `Host.currentHost` still work.
         var display: String {
-            let cleaned = SharedWorkspace.strippingControlCharacters(name).prefix(64)
+            let cleaned = SharedWorkspace.logSafe(name).prefix(64)
             return cleaned.isEmpty ? String(id.prefix(8)) : String(cleaned)
         }
     }
@@ -136,7 +142,7 @@ enum SharedWorkspace {
                 name: SharedWorkspace.strippingControlCharacters(decodedHost.name)
             )
             let decodedOperation = try container.decode(String.self, forKey: .operation)
-            operation = SharedWorkspace.strippingControlCharacters(decodedOperation)
+            operation = String(SharedWorkspace.logSafe(decodedOperation).prefix(120))
             startedAt = try container.decode(Date.self, forKey: .startedAt)
             expiresAt = try container.decode(Date.self, forKey: .expiresAt)
             pid = try container.decode(Int32.self, forKey: .pid)

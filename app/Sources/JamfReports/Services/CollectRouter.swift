@@ -354,12 +354,13 @@ enum CollectRouter {
         // when the gate let the run in and nothing threw. The workspace passes rewrite files in
         // place, so they run only while this process holds the tick lock.
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
-            if let peer = livePeerClaim(profile: profile) {
-                // The scrub rewrites logs and backup copies a peer's merge or account-name pass
-                // may be planning over; the day marker is not written, so the next run retries.
+            // Both passes rewrite files a peer's merge or account-name pass may be planning
+            // over; neither writes its day marker or record, so a later run retries.
+            let peer = livePeerClaim(profile: profile)
+            if let peer {
                 onLine(.init(timestamp: Date(), level: .info, text:
-                    "[info] credential scrub skipped: \(peer.host.display) holds the "
-                    + "shared-workspace claim (\(peer.operation)); it runs after a later collect"))
+                    "[info] credential scrub and account-name pass skipped: \(peer.host.display) "
+                    + "holds the shared-workspace claim (\(peer.operation)); they run after a later collect"))
             } else {
                 ReportEngine.scrubCredentials(
                     workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
@@ -371,14 +372,14 @@ enum CollectRouter {
             let budget = TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
                 ?? JamfCLIConfig.defaultScanBudgetMinutes))
             let runStop = ReportEngine.runStop
-            ReportEngine.reduceAccountNames(
+            if peer == nil { ReportEngine.reduceAccountNames(
                 workspace: workspace, mode: .automatic, now: now,
                 shouldStop: {
                     ReportEngine.passShouldStop(
                         passStart: passStart, now: Date(), budget: budget, runStop: runStop)
                 },
                 savedThisRun: [landed.computerFile?.url].compactMap { $0 },
-                onLine: onLine)
+                onLine: onLine) }
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,
