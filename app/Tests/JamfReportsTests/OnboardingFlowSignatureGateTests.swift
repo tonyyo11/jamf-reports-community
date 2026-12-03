@@ -50,7 +50,7 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
     /// rather than silently skipping — nil team ID with enforce=true is a
     /// misconfiguration, not a skip path.
     func test_rejectUntrusted_throwsWhenTeamIDIsNil() throws {
-        var verifierCalled = false
+        let calls = PathRecorder()
 
         XCTAssertThrowsError(
             try OnboardingFlow.signatureGate(
@@ -58,19 +58,19 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
                 enforce: true,
                 expectedTeamID: nil,
                 verify: { _, _ in
-                    verifierCalled = true
+                    calls.record("called")
                     return true
                 }
             )
         )
-        XCTAssertFalse(verifierCalled, "Verifier must not be called when teamID is nil")
+        XCTAssertTrue(calls.paths.isEmpty, "Verifier must not be called when teamID is nil")
     }
 
     // MARK: - enforcement-disabled
 
     /// When enforce=false the gate must not call the verifier and must not throw.
     func test_enforcementDisabled_doesNotCallVerifierAndDoesNotThrow() throws {
-        var verifierCallCount = 0
+        let calls = PathRecorder()
 
         XCTAssertNoThrow(
             try OnboardingFlow.signatureGate(
@@ -78,13 +78,13 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
                 enforce: false,
                 expectedTeamID: "483DWKW443",
                 verify: { _, _ in
-                    verifierCallCount += 1
+                    calls.record("called")
                     return false  // Would fail if reached
                 }
             )
         )
         XCTAssertEqual(
-            verifierCallCount, 0,
+            calls.paths.count, 0,
             "Verifier must not be invoked when enforcement is disabled"
         )
     }
@@ -168,7 +168,36 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
         )
     }
 
+    override func setUp() {
+        super.setUp()
+        JamfCLIIdentity.clearVerificationCacheForTesting()
+    }
+
     // MARK: - gate at launch
+
+    /// The file the check saw must be the file launched: one replaced while the check ran is refused.
+    func test_runWithPTY_refusesAFileReplacedDuringVerification() async throws {
+        let dir = try makeStubDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (stub, marker) = try makeMarkerStub(in: dir)
+
+        do {
+            _ = try await OnboardingFlow.runWithPTY(
+                executable: stub, arguments: [marker.path], stdin: Data(),
+                expectedTeamID: "TEAM",
+                verify: { url, _ in
+                    try? FileManager.default.removeItem(at: url)
+                    try? Data("#!/bin/sh\ntouch \"$1\"\n".utf8).write(to: url)
+                    try? FileManager.default.setAttributes(
+                        [.posixPermissions: 0o755], ofItemAtPath: url.path)
+                    return true
+                })
+            XCTFail("A file replaced after the check must not launch")
+        } catch let OnboardingFlow.FlowError.processFailed(message) {
+            XCTAssertTrue(message.contains("signature verification failed"), message)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
 
     /// The gate at registration time is followed by a version probe of up to 60 s, so the check
     /// that matters is the one immediately before the child is spawned.
@@ -180,7 +209,7 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
         do {
             _ = try await OnboardingFlow.runWithPTY(
                 executable: stub, arguments: [marker.path], stdin: Data(),
-                enforce: true, expectedTeamID: "TEAM", verify: { _, _ in false }
+                expectedTeamID: "TEAM", verify: { _, _ in false }
             )
             XCTFail("An untrusted binary must not launch")
         } catch let OnboardingFlow.FlowError.processFailed(message) {
@@ -191,18 +220,39 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
             "The child must not have run")
     }
 
+    /// The check does not depend on the file's name.
+    func test_runWithPTY_refusesAnyFileNameWhenVerifierFails() async throws {
+        let dir = try makeStubDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (jamf, marker) = try makeMarkerStub(in: dir)
+        let other = dir.appendingPathComponent("not-jamf")
+        try FileManager.default.copyItem(at: jamf, to: other)
+
+        do {
+            _ = try await OnboardingFlow.runWithPTY(
+                executable: other, arguments: [marker.path], stdin: Data(),
+                expectedTeamID: "TEAM", verify: { _, _ in false })
+            XCTFail("An untrusted binary must not launch, whatever its name")
+        } catch let OnboardingFlow.FlowError.processFailed(message) {
+            XCTAssertTrue(message.contains("signature verification failed"), message)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
+
     /// The verified path and the launched path are the same symlink-resolved file.
     func test_runWithPTY_verifiesAndLaunchesTheResolvedPath() async throws {
         let dir = try makeStubDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let (stub, marker) = try makeMarkerStub(in: dir)
-        let link = dir.appendingPathComponent("link-to-stub")
+        let linkDir = dir.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: linkDir, withIntermediateDirectories: true)
+        let link = linkDir.appendingPathComponent("jamf-cli")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: stub)
 
         let seen = PathRecorder()
         let result = try await OnboardingFlow.runWithPTY(
             executable: link, arguments: [marker.path], stdin: Data(),
-            enforce: true, expectedTeamID: "TEAM",
+            expectedTeamID: "TEAM",
             verify: { url, _ in seen.record(url.path); return true }
         )
         XCTAssertEqual(result.exitCode, 0)
@@ -217,10 +267,10 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
         return dir
     }
 
-    /// A script that creates the file named by its first argument. Not named `jamf-cli`, which
-    /// `CLIBridge.codesignGate` keys on.
+    /// A script that creates the file named by its first argument. Named `jamf-cli`, the one name
+    /// the launch gate (`JamfCLIIdentity.verifiedLaunchURL`) checks.
     private func makeMarkerStub(in dir: URL) throws -> (stub: URL, marker: URL) {
-        let stub = dir.appendingPathComponent("onboarding-stub")
+        let stub = dir.appendingPathComponent("jamf-cli")
         try Data("#!/bin/sh\ntouch \"$1\"\n".utf8).write(to: stub)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         return (stub, dir.appendingPathComponent("launched"))

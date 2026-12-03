@@ -171,6 +171,11 @@ final class Worksheet: @unchecked Sendable {
         cells.append((row, col, .safe(value), format))
     }
 
+    /// A count Jamf did not send is a dash, never 0.
+    func writeCount(_ value: Int?, row: Int, col: Int, format: CellFormat? = nil) {
+        write(value ?? "\u{2014}", row: row, col: col, format: format)
+    }
+
     func writeBlank(row: Int, col: Int, format: CellFormat? = nil) {
         cells.append((row, col, .blank, format))
     }

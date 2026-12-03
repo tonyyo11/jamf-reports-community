@@ -1090,6 +1090,23 @@ final class LegacyLaunchdLogTests: XCTestCase {
         XCTAssertTrue(exists(url), "a link named stdout.log")
     }
 
+    /// The old Python runner's `status.json` sat beside launchd's two files; a folder holding it is
+    /// still all launchd residue, but a `status.json` next to an unknown file does not change that rule.
+    func testTheOldRunnersStatusFileDoesNotHoldTheFolder() throws {
+        let url = try folder()
+        try Data(#"{"status_file":"x","success":true}"#.utf8)
+            .write(to: url.appendingPathComponent("status.json"))
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertFalse(exists(url))
+
+        claimed.withLock { $0.removeAll() }
+        let kept = try folder("\(LaunchAgentWriter.labelPrefix).kept.daily")
+        try Data("{}".utf8).write(to: kept.appendingPathComponent("status.json"))
+        try Data("mine".utf8).write(to: kept.appendingPathComponent("notes.txt"))
+        LegacyResidueCleanup.sweepPerMac(deps: deps())
+        XCTAssertTrue(exists(kept))
+    }
+
     /// A folder swapped for a link after it was listed is not followed when its contents are read.
     func testAFolderSwappedForALinkIsNotReadThrough() throws {
         let url = try folder()

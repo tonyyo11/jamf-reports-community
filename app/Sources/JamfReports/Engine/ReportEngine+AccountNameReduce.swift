@@ -397,7 +397,8 @@ extension ReportEngine {
         return plan.sorted { $0.date > $1.date }
     }
 
-    /// Counts `outcome`; true when the file is finished with (checked list).
+    /// Counts `outcome`; true when the file is finished with and goes on the checked list (a
+    /// file the pass cannot use is counted but never listed).
     private static func tally(
         _ outcome: SnapshotRewriteWalk.Outcome, into record: inout AccountNameReduceRecord
     ) -> Bool {
@@ -405,9 +406,10 @@ extension ReportEngine {
         case .unchanged: record.checked += 1; return true
         case .rewritten: record.checked += 1; record.reduced += 1; return true
         case .skippedPermanent:
+            // Off the list so every pass reports it: a link or hard link is refused by lstat,
+            // an oversize file by size, and a non-JSON file is one bounded read.
             record.checked += 1
             record.skipped.permanent += 1
-            return true
         case .unreadable: record.skipped.unreadable += 1
         case .writeFailed, .fileChanged: record.skipped.writeFailed += 1
         case .placeholder: record.skipped.placeholder += 1

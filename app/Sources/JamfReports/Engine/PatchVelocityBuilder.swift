@@ -234,7 +234,7 @@ enum PatchVelocityBuilder {
         let jsonFiles = MSCPChartDataBuilder.sortedBySnapshotDate(files
             .filter { $0.pathExtension == "json"
                 && $0.lastPathComponent.lowercased() != "manifest.json" }
-            .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) }, fm: fm)
+            .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) })
 
         var byDay: [String: DayRows] = [:]
         for url in jsonFiles {

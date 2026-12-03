@@ -147,7 +147,7 @@ struct HtmlReport: Sendable {
         fleet: SecurityFleetCounts?
     ) -> String {
         let tiles: [(String, String, Double?, SecurityControl?)] = [
-            ("Computers", "\(total)", nil, nil),
+            ("Computers", total > 0 ? "\(total)" : "\u{2014}", nil, nil),
             ("FileVault", config.percentFormat.text(fileVaultPct), fileVaultPct, .fileVault),
             ("SIP", config.percentFormat.text(sipPct), sipPct, .sip),
             ("Firewall", config.percentFormat.text(firewallPct), firewallPct, .firewall),
@@ -389,9 +389,11 @@ struct HtmlReport: Sendable {
         guard !osVersions.isEmpty else {
             return .omitted("the security report has no OS version counts")
         }
-        let osRows = OSVersionName.merged(osVersions.map {
-            .init(version: $0["os_version"] as? String ?? "",
-                  count: asInt($0["count"]) ?? 0, pct: 0)
+        // A row with no count is left out: a bar of 0 would claim no Mac runs it.
+        let osRows = OSVersionName.merged(osVersions.compactMap { row in
+            asInt(row["count"]).map {
+                .init(version: row["os_version"] as? String ?? "", count: $0, pct: 0)
+            }
         })
         let rows = osRows.enumerated()
             .sorted { ($0.element.count, $1.offset) > ($1.element.count, $0.offset) }
@@ -426,11 +428,15 @@ struct HtmlReport: Sendable {
         }
         let summary = first["summary"] as? [String: Any] ?? [:]
         let findings = first["config_findings"] as? [[String: Any]] ?? []
-        let total = asInt(summary["total_policies"]) ?? 0
-        let enabled = asInt(summary["enabled"]) ?? 0
-        let disabled = asInt(summary["disabled"]) ?? 0
+        let total = asInt(summary["total_policies"])
+        let enabled = asInt(summary["enabled"])
+        let disabled = asInt(summary["disabled"])
+        let totalText = total.map { $0 == 1 ? "1 policy" : "\($0) policies" }
+        // A figure the snapshot lacks is left out of the sentence, never printed as 0.
+        let enabledText = enabled.map { "\($0) enabled" }
         guard !findings.isEmpty else {
-            return .omitted("no policy findings; \(total == 1 ? "1 policy" : "\(total) policies"), \(enabled) enabled")
+            let figures = [totalText, enabledText].compactMap { $0 }.joined(separator: ", ")
+            return .omitted(figures.isEmpty ? "no policy findings" : "no policy findings; \(figures)")
         }
         func rank(_ finding: [String: Any]) -> Int {
             switch (finding["severity"] as? String ?? "").lowercased() {
@@ -453,9 +459,13 @@ struct HtmlReport: Sendable {
             default: return nil
             }
         }
-        let note = "\(total == 1 ? "1 policy" : "\(total) policies"): \(enabled) enabled, \(disabled) disabled. "
-            + "\(findings.count) finding\(findings.count == 1 ? "" : "s"), "
-            + "\(asInt(summary["warnings"]) ?? 0) of them warnings."
+        let counts = [enabledText, disabled.map { "\($0) disabled" }]
+            .compactMap { $0 }.joined(separator: ", ")
+        let lead = [totalText, counts.isEmpty ? nil : counts].compactMap { $0 }
+            .joined(separator: ": ")
+        let findingsText = "\(findings.count) finding\(findings.count == 1 ? "" : "s")"
+            + (asInt(summary["warnings"]).map { ", \($0) of them warnings" } ?? "")
+        let note = (lead.isEmpty ? "" : lead + ". ") + findingsText + "."
         let body = "<p class=\"block-note\">\(HtmlSectionFormatters.escapeHTML(note))</p>"
             + HtmlSectionFormatters.renderCappedTable(
                 headers: ["Severity", "Policy", "Check", "Detail"], rows: rows,
@@ -498,15 +508,15 @@ struct HtmlReport: Sendable {
                 id: item["id"] as? String ?? asInt(item["id"]).map(String.init),
                 noun: noun == "app" ? "app" : "profile"),
              item["device_type"] as? String ?? "",
-             "\(asInt(item["errors"]) ?? 0)", "\(asInt(item["devices"]) ?? 0)",
+             asInt(item["errors"]).map(String.init) ?? "\u{2014}",
+             asInt(item["devices"]).map(String.init) ?? "\u{2014}",
              item["top_error"] as? String ?? item["last_error"] as? String ?? ""]
         }
         let count = ordered.count
         let healthy = total > count ? " (\(total - count) of \(total) had none)" : ""
         let note = "\(count) \(noun)\(count == 1 ? "" : "s") reported install errors in "
             + "\(window)\(healthy): "
-            + "\(HtmlSectionFormatters.plural(report.totalErrors, "error")) on "
-            + "\(HtmlSectionFormatters.plural(report.uniqueDevices, "device"))."
+            + Self.failureTotalsText(report)
         let body = "<p class=\"block-note\">\(HtmlSectionFormatters.escapeHTML(note))</p>"
             + HtmlSectionFormatters.renderCappedTable(
                 headers: ["Name", "Device type", "Errors", "Devices", "Top error"],
@@ -602,7 +612,7 @@ struct HtmlReport: Sendable {
             guard item["section"] as? String == "os_version" else { continue }
             let ver = item["os_version"] as? String ?? ""
             guard OSVersionName.isMeasured(ver) else { continue }
-            let count = asInt(item["count"]) ?? 0
+            guard let count = asInt(item["count"]) else { continue }
             versions.append((ver, count))
         }
 
@@ -815,6 +825,18 @@ struct HtmlReport: Sendable {
         return (
             SecurityFleetCounts.build(items: items, hardware: hardware, policy: policy),
             P0Gaps.build(items: items, hardware: hardware, policy: policy))
+    }
+
+    /// "N errors on M devices", with each figure the snapshot lacks left out.
+    static func failureTotalsText(_ report: FailureReport) -> String {
+        let errors = report.totalErrors.map { HtmlSectionFormatters.plural($0, "error") }
+        let devices = report.uniqueDevices.map { HtmlSectionFormatters.plural($0, "device") }
+        switch (errors, devices) {
+        case let (e?, d?): return "\(e) on \(d)."
+        case let (e?, nil): return "\(e)."
+        case let (nil, d?): return "errors on \(d)."
+        case (nil, nil): return "error counts not reported."
+        }
     }
 
     func overviewDeviceCount(_ overview: [[String: Any]]) -> Int {

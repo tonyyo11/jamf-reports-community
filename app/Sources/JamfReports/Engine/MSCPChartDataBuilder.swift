@@ -288,16 +288,12 @@ struct MSCPChartDataBuilder: Sendable {
         return d
     }
 
-    /// `urls` ordered by their trusted filename stamp, parsing each name once; a file with no
-    /// trusted stamp (a lying one, or none) is left out.
-    static func sortedBySnapshotDate(
-        _ urls: [URL], descending: Bool = false, fm: FileManager = .default
-    ) -> [URL] {
-        urls.compactMap { url in
-            CloudStorage.trustedSnapshotTimestamp(of: url).map { (url, $0) }
-        }
-        .sorted { descending ? $0.1 > $1.1 : $0.1 < $1.1 }
-        .map(\.0)
+    /// `urls` ordered by `FileManager.snapshotDate` (the trusted stamp, else a bounded mtime),
+    /// parsing each name once; a file with no date is left out.
+    static func sortedBySnapshotDate(_ urls: [URL], descending: Bool = false) -> [URL] {
+        urls.compactMap { url in FileManager.snapshotDate(of: url).map { (url, $0) } }
+            .sorted { descending ? $0.1 > $1.1 : $0.1 < $1.1 }
+            .map(\.0)
     }
 
     /// Extract a date from an ea-results snapshot filename.
