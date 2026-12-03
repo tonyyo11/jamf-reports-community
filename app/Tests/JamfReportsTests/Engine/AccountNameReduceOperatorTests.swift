@@ -499,7 +499,8 @@ final class AccountNameReduceOperatorTests: XCTestCase {
             return .acquire
         }
         let profile = profile
-        let pass = Task.detached { try await Self.run(profile, deps, .init(profile: profile)) }
+        let held = deps  // a `let` copy, so the detached closure is Sendable on Swift 6.1
+        let pass = Task.detached { try await Self.run(profile, held, .init(profile: profile)) }
         for _ in 0..<1000 where entered.all.isEmpty {
             try await Task.sleep(nanoseconds: 5_000_000)
         }
