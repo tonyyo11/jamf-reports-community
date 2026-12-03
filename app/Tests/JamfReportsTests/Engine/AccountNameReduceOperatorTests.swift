@@ -304,6 +304,88 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         }
     }
 
+    /// A refused pass never takes the claim: the keep setting is read first.
+    func testARefusedPassTakesNoClaim() async throws {
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        try snapshot("2026-01-01T000000")
+        try config("  keep_account_names: true\n")
+        let calls = Calls()
+        let outcome = try await run(try deps(hold: hold, calls: calls))
+        XCTAssertEqual(outcome, .notRun)
+        XCTAssertEqual(calls.all, [], "no claim taken or released")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: claimURL.path))
+    }
+
+    /// This Mac's record is written when the pass starts, so a crash mid-pass leaves a started,
+    /// incomplete record and the row keeps offering the action.
+    func testThisMacsRecordIsStartedBeforeTheFirstFile() async throws {
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
+        let seen = OwnSeen()
+        let support = support!, profile = profile
+        let deps = try deps(hold: hold, renewal: 0) { name in
+            seen.add(ReportEngine.ownAccountNameRecord(workspace: profile, appSupport: support))
+            return SharedWorkspace.acquire(
+                profile: name, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
+        }
+        let outcome = try await run(deps)
+        guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
+        let during = seen.all.dropFirst()
+        XCTAssertFalse(during.isEmpty)
+        for own in during {
+            XCTAssertEqual(own?.complete, false, "started, not complete")
+            XCTAssertEqual(own.map { Int($0.startedAt.timeIntervalSince1970) },
+                           Int(record.startedAt.timeIntervalSince1970), "the same run")
+        }
+        XCTAssertEqual(
+            ReportEngine.ownAccountNameRecord(workspace: profile, appSupport: support)?.complete,
+            true, "updated when the run ends")
+    }
+
+    private final class OwnSeen: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [ReportEngine.AccountNameReduceRecord?] = []
+        func add(_ value: ReportEngine.AccountNameReduceRecord?) {
+            lock.lock(); stored.append(value); lock.unlock()
+        }
+        var all: [ReportEngine.AccountNameReduceRecord?] {
+            lock.lock(); defer { lock.unlock() }; return stored
+        }
+    }
+
+    /// Once the hold gives the lock up, the pass writes nothing more: no checked list and no
+    /// final record (the started one stays).
+    func testAPassThatLosesTheHoldWritesNoStateAfterwards() throws {
+        for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
+        let asked = Calls()
+        // The start check, the first file's loop check and its write; then the lock is gone.
+        let record = ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .operator,
+            shouldStop: { false },
+            stillHolds: { asked.add("x"); return asked.all.count <= 3 }, onLine: { _ in })
+        XCTAssertEqual(record?.complete, false)
+        XCTAssertFalse(stateFiles.contains(ReportEngine.accountNamesCheckedFile), "\(stateFiles)")
+        XCTAssertNil(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.completedAt,
+                     "the record the pass started with is left as it was")
+    }
+
+    /// The operator run's log line points to Config Doctor, not to the next collect.
+    func testTheOperatorLineIsWordedForTheOperator() async throws {
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
+        let tracker = ReportEngine.AccountNameReduceRun(profile: profile)
+        tracker.requestStop()
+        let lines = Calls()
+        _ = try await ReportEngine.reduceAccountNamesForOperator(
+            workspace: try WorkspaceID(validating: profile), run: tracker,
+            deps: try deps(hold: hold), onLine: { lines.add($0.text) })
+        XCTAssertTrue(lines.all.contains { $0.contains("Remove account names") }, "\(lines.all)")
+        XCTAssertFalse(lines.all.contains { $0.contains("next collect") }, "\(lines.all)")
+    }
+
     // MARK: - Lock refusals
 
     func testRefusedWhileACollectOrAReportHoldsTheLock() async throws {

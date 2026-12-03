@@ -58,19 +58,23 @@ extension ReportEngine {
     /// The Config Doctor action (W9 PR 8, R1): one `reduceAccountNames(mode: .operator)` pass a
     /// person confirmed, for a workspace other Macs may read. In order: the tick lock under
     /// `HoldPurpose.reduce` (refused like a collect while another hold or a tick runs); nothing
-    /// more without it; the shared-workspace claim (`reduceClaimOperation`, the merge's TTL),
-    /// refused while another Mac holds a live one; the pass, with no budget, stopping before the
-    /// next file on Stop, when the hold no longer holds the lock (the pass's `stillHolds`), or
-    /// when a renewal (every `claimRenewal`, from progress) finds the claim is no longer this
-    /// Mac's; then the claim is released. This Mac's own copy of the record is kept in Application
-    /// Support (`ownAccountNameRecord`), since a peer can plant one in the workspace.
+    /// more without it or when the pass would refuse (`accountNameReduceAllowed`); the
+    /// shared-workspace claim (`reduceClaimOperation`, the merge's TTL), refused while another
+    /// Mac holds a live one; this Mac's own record, started (`ownAccountNameRecord`, Application
+    /// Support, since a peer can plant one in the workspace); the pass, with no budget, stopping
+    /// before the next file on Stop, when the hold no longer holds the lock, or when a renewal
+    /// (every `claimRenewal`, from progress) answers anything but `.acquire`; then the own record
+    /// is updated and the claim released.
     static func reduceAccountNamesForOperator(
         workspace: WorkspaceID, run: AccountNameReduceRun,
         deps: OperatorReduceDependencies = .live,
         onLine: @escaping @Sendable (CLIBridge.LogLine) -> Void
     ) async throws -> OperatorReduceOutcome {
         try await deps.hold {
-            guard TickLock.bodyHoldsLock else { return .notRun }
+            // A refused pass (no lock, names kept, config.yaml unreadable) takes no claim.
+            guard TickLock.bodyHoldsLock,
+                  accountNameReduceAllowed(workspace: workspace, mode: .operator)
+            else { return .notRun }
             let profile = workspace.name
             if case .blocked(let peer) = deps.acquireClaim(profile) {
                 return .peerClaim(host: peer.host.display)
@@ -78,6 +82,8 @@ extension ReportEngine {
             defer { deps.releaseClaim(profile) }
             let start = Date()
             let own = ownAccountNameRecordURL(workspace: profile, appSupport: deps.appSupport)
+            // Started before the first file, so a crash mid-pass leaves it incomplete.
+            writeOwnAccountNameRecord(AccountNameReduceRecord(startedAt: start), to: own)
             var renewed = start
             var lostClaim = false
             let record = reduceAccountNames(
