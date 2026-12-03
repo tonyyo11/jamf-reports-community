@@ -1,0 +1,50 @@
+  [skip] Executive Summary: noCachedData(names: ["security", "patch-status", "device-compliance"])
+  [skip] Fleet Overview: noCachedData(names: ["overview"])
+  [skip] Security Posture: noCachedData(names: ["security"])
+  [skip] Patch Compliance: noCachedData(names: ["patch-status"])
+  [skip] Device Compliance: noCachedData(names: ["device-compliance", "device_compliance"])
+  [skip] Audit Summary: noCachedData(names: ["audit"])
+  [skip] Inventory Summary: noCachedData(names: ["inventory-summary", "inventory_summary"])
+  [skip] Hardware Models: noCachedData(names: ["inventory-summary", "inventory_summary"])
+  [skip] Mobile Fleet Summary: noCachedData(names: ["mobile-device-inventory-details"])
+  [skip] Mobile Inventory: noCachedData(names: ["mobile-device-inventory-details"])
+  [skip] Policy Health: noCachedData(names: ["policy-status", "policy_status"])
+  [skip] Profile Status: noCachedData(names: ["classic-macos-profiles", "macos-profiles", "profiles", "profile-status"])
+  [skip] Mobile Config Profiles: noCachedData(names: ["classic-ios-profiles"])
+  [skip] App Status: noCachedData(names: ["app-status", "app_status"])
+  [skip] Software Installs: noCachedData(names: ["software-installs", "software_installs"])
+  [skip] Package Lifecycle: noCachedData(names: ["packages"])
+  [skip] EA Coverage: noCachedData(names: ["ea-results", "ea_results"])
+  [skip] EA Definitions: noCachedData(names: ["computer-extension-attributes", "ea-definitions"])
+  [skip] Environment Stats: noCachedData(names: ["env-stats", "env_stats"])
+  [skip] Check-in Health: noCachedData(names: ["device-compliance", "device_compliance"])
+  [skip] Active Devices: noCachedData(names: ["device-compliance", "device_compliance"])
+  [skip] Group Hygiene: noCachedData(names: ["groups"])
+  [skip] Patch Failures: noCachedData(names: ["patch-device-failures", "patch_device_failures"])
+  [skip] Update Status: noCachedData(names: ["update-status"])
+  [skip] Update Failures: noCachedData(names: ["update-device-failures", "update_device_failures"])
+  [skip] Smart Groups: noCachedData(names: ["groups"])
+  [skip] Patch Summary Dashboard: noCachedData(names: ["patch-status"])
+  [skip] Device Security State: noCachedData(names: ["computers", "computers-list", "computers_list"])
+  [skip] Mobile Supervision Status: noCachedData(names: ["mobile-device-inventory-details"])
+  [skip] Compliance Devices: noCachedData(names: ["compliance-devices"])
+  [skip] Compliance Rules: noCachedData(names: ["compliance-rules"])
+  [skip] DDM Status: noCachedData(names: ["ddm-status"])
+  [skip] Blueprint Status: noCachedData(names: ["blueprint-status"])
+  [skip] Protect Overview: noCachedData(names: ["protect-overview"])
+  [skip] Protect Alerts: noCachedData(names: ["protect-alerts"])
+  [skip] Protect Computers: noCachedData(names: ["protect-computers"])
+  [skip] Protect Insights: noCachedData(names: ["protect-insights"])
+  [skip] Protect Plans: noCachedData(names: ["protect-plans"])
+  [skip] Protect Threat Overview: noCachedData(names: ["protect-alerts"])
+  [skip] mSCP Compliance: noCachedData(names: ["ea-results (no baselines configured)"])
+  [skip] Compliance Trend: noCachedData(names: ["ea-results (no baselines configured)"])
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — CSV archival skipped
+[ok] sha256: d2cc7fd09f7a34dcf745cd6a397b6e9cf4832f0e1c2a110cc9d7b4041c6081e8 report_examplecorp.xlsx
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — CSV archival skipped
+[ok] scheduled run complete for 'examplecorp': report_examplecorp.xlsx
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — summary skipped
+[ok] sha256: 467fa0c3153e573e6170708af483d639db3c3dac64049734aad5057336883147 jamf_report_examplecorp.xlsx
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — summary skipped
+[ok] run manifest written: jamf_report_examplecorp.manifest.json
+[ok] scheduled run complete for 'examplecorp': jamf_report_examplecorp.xlsx

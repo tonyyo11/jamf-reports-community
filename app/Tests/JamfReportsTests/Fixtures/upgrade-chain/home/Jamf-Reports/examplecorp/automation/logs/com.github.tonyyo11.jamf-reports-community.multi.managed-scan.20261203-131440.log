@@ -1,0 +1,46 @@
+[info] run started 2026-12-03T13:14:40Z for com.github.tonyyo11.jamf-reports-community.multi.managed-scan
+[skip] overview: tier refresh not selected
+[skip] security: tier refresh not selected
+[skip] patch-status: tier refresh not selected
+[info] collecting patch-device-failures for examplecorp
+[warn] patch-device-failures: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[skip] update-status: tier inventory not selected
+[info] collecting update-device-failures for examplecorp
+[warn] update-device-failures: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[skip] inventory-summary: tier refresh not selected
+[skip] device-compliance: tier inventory not selected
+[skip] policy-status: tier refresh not selected
+[skip] classic-macos-profiles: tier inventory not selected
+[skip] app-status: tier inventory not selected
+[skip] software-installs: tier inventory not selected
+[skip] computer-extension-attributes: tier inventory not selected
+[skip] ea-results: tier inventory not selected
+[skip] profile-status: tier inventory not selected
+[skip] mobile-devices-list: tier inventory not selected
+[skip] compliance-devices: tier inventory not selected
+[skip] compliance-rules: tier inventory not selected
+[skip] ddm-status: tier inventory not selected
+[skip] blueprint-status: tier inventory not selected
+[skip] computers: tier inventory not selected
+[skip] policies: tier inventory not selected
+[skip] scripts: tier inventory not selected
+[skip] packages: tier inventory not selected
+[skip] smart-computer-groups: tier inventory not selected
+[skip] groups: tier inventory not selected
+[skip] sites: tier inventory not selected
+[skip] buildings: tier inventory not selected
+[skip] departments: tier inventory not selected
+[skip] advanced-mobile-device-searches: tier inventory not selected
+[skip] classic-computer-groups: tier inventory not selected
+[skip] classic-mobile-device-groups: tier inventory not selected
+[skip] categories: tier inventory not selected
+[skip] classic-ios-profiles: tier inventory not selected
+[skip] device-enrollment-instances: tier inventory not selected
+[skip] mobile-device-inventory-details: tier inventory not selected
+[skip] audit: tier refresh not selected
+[skip] duplicate-serials: tier inventory not selected
+[partial] 2 of 2 source(s) did not land this run: patch-device-failures, update-device-failures — earlier snapshots are used where they exist
+[skip] device scan: no computers snapshot
+[partial] summary not written: no source landed this run — Trends did not advance
+[ok] scheduled snapshot complete for 'examplecorp'
+[info] exit 0 after 0s

@@ -1,0 +1,39 @@
+[info] run started 2026-12-03T13:35:04Z for com.github.tonyyo11.jamf-reports-community.examplecorp.daily-report
+[skip] Device Compliance: No cached jamf-cli snapshot found for: device-compliance, device_compliance
+[skip] Audit Summary: No cached jamf-cli snapshot found for: audit
+[skip] Inventory Summary: No cached jamf-cli snapshot found for: inventory-summary, inventory_summary
+[skip] Hardware Models: No cached jamf-cli snapshot found for: inventory-summary, inventory_summary
+[skip] Profile Status: No cached jamf-cli snapshot found for: profile-status, profile_status
+[skip] Mobile Config Profiles: No cached jamf-cli snapshot found for: classic-ios-profiles
+[skip] App Status: No cached jamf-cli snapshot found for: app-status, app_status
+[skip] Software Installs: No cached jamf-cli snapshot found for: software-installs, software_installs
+[skip] Package Lifecycle: No cached jamf-cli snapshot found for: packages
+[skip] Environment Stats: No cached jamf-cli snapshot found for: env-stats, env_stats
+[skip] Check-in Health: No cached jamf-cli snapshot found for: device-compliance
+[skip] Active Devices: No cached jamf-cli snapshot found for: device-compliance, device_compliance
+[skip] Group Hygiene: No cached jamf-cli snapshot found for: groups
+[skip] Patch Failures: No cached jamf-cli snapshot found for: patch-device-failures, patch_device_failures
+[skip] Update Status: No cached jamf-cli snapshot found for: update-status
+[skip] Update Failures: No cached jamf-cli snapshot found for: update-device-failures, update_device_failures
+[skip] Smart Groups: No cached jamf-cli snapshot found for: groups
+[skip] Patch Summary Dashboard: No cached jamf-cli snapshot found for: device-compliance, device_compliance
+[skip] Compliance Devices: No cached jamf-cli snapshot found for: compliance-devices
+[skip] Compliance Rules: No cached jamf-cli snapshot found for: compliance-rules
+[skip] DDM Status: No cached jamf-cli snapshot found for: ddm-status
+[skip] Blueprint Status: No cached jamf-cli snapshot found for: blueprint-status
+[skip] DDM Device Status: No cached jamf-cli snapshot found for: ddm-device-status
+[skip] MDM Command Health: No cached jamf-cli snapshot found for: mdm-command-health
+[skip] Protect Overview: protect.enabled is off
+[skip] Protect Alerts: protect.enabled is off
+[skip] Protect Computers: protect.enabled is off
+[skip] Protect Plans: protect.enabled is off
+[skip] Protect Threat Overview: protect.enabled is off
+[skip] mSCP Compliance: No cached jamf-cli snapshot found for: ea-results (no baselines configured)
+[skip] Compliance Trend: No cached jamf-cli snapshot found for: ea-results (no baselines configured)
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — summary skipped
+[ok] sha256: 467fa0c3153e573e6170708af483d639db3c3dac64049734aad5057336883147 jamf_report_examplecorp.xlsx
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — summary skipped
+[ok] run manifest written: jamf_report_examplecorp.manifest.json
+[ok] scheduled run complete for 'examplecorp': jamf_report_examplecorp.xlsx
+[warn] webhook notification failed for 'examplecorp': could not reach the teams webhook (NSURLErrorDomain -1003)
+[info] exit 0 after 36s

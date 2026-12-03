@@ -1,0 +1,6 @@
+[info] run started 2026-12-03T13:12:17Z for com.github.tonyyo11.jamf-reports-community.examplecorp.daily-report
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — CSV archival skipped
+[ok] sha256: d2cc7fd09f7a34dcf745cd6a397b6e9cf4832f0e1c2a110cc9d7b4041c6081e8 report_examplecorp.xlsx
+[warn] could not resolve historical_csv_dir for 'examplecorp': Path '../snapshots/computers' escapes workspace root examplecorp — CSV archival skipped
+[ok] scheduled run complete for 'examplecorp': report_examplecorp.xlsx
+[info] exit 0 after 35s

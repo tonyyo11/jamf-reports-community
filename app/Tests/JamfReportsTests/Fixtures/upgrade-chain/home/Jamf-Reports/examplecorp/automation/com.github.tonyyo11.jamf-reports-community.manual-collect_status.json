@@ -1,0 +1,1 @@
+{"attention":[{"code":"webhookRejected","count":2,"first_seen":"2026-12-03T13:35:41Z","last_seen":"2026-12-03T13:35:41Z","message":"webhook rejected (could not reach the teams webhook (NSURLErrorDomain -1003))","profile":"examplecorp"}],"attention_at":1796304941.3714619,"label":"com.github.tonyyo11.jamf-reports-community.manual-collect"}

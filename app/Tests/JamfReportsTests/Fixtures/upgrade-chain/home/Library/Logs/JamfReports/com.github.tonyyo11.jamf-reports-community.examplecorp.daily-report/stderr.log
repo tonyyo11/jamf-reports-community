@@ -1,0 +1,2 @@
+[warn] webhook notification failed for 'examplecorp': could not reach the teams webhook (NSURLErrorDomain -1003)
+[warn] overdue digest notification failed for examplecorp: could not reach the teams webhook (NSURLErrorDomain -1003)
