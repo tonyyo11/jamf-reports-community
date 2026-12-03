@@ -323,7 +323,7 @@ struct DevicesView: View {
         listCache.risk(of: device, key: key) {
             RiskScoringService.risk(
                 for: device, agentCheck: agentCheck(for: device),
-                policy: activeSnapshot.securityPolicy, staleRule: staleRule, now: Date())
+                policy: activeSnapshot.securityPolicy, staleRule: staleRule, now: evaluationDate)
         }
     }
 

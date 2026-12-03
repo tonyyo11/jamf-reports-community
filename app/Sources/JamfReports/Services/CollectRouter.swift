@@ -359,8 +359,9 @@ enum CollectRouter {
             let peer = livePeerClaim(profile: profile)
             if let peer {
                 onLine(.init(timestamp: Date(), level: .info, text:
-                    "[info] credential scrub and account-name pass skipped: \(peer.host.display) "
-                    + "holds the shared-workspace claim (\(peer.operation)); they run after a later collect"))
+                    "[info] credential scrub and account-name pass skipped: "
+                    + "\(peer.host.display) holds the shared-workspace claim "
+                    + "(\(peer.operation)); they run after a later collect"))
             } else {
                 ReportEngine.scrubCredentials(
                     workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
@@ -372,14 +373,16 @@ enum CollectRouter {
             let budget = TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
                 ?? JamfCLIConfig.defaultScanBudgetMinutes))
             let runStop = ReportEngine.runStop
-            if peer == nil { ReportEngine.reduceAccountNames(
-                workspace: workspace, mode: .automatic, now: now,
-                shouldStop: {
-                    ReportEngine.passShouldStop(
-                        passStart: passStart, now: Date(), budget: budget, runStop: runStop)
-                },
-                savedThisRun: [landed.computerFile?.url].compactMap { $0 },
-                onLine: onLine) }
+            if peer == nil {
+                ReportEngine.reduceAccountNames(
+                    workspace: workspace, mode: .automatic, now: now,
+                    shouldStop: {
+                        ReportEngine.passShouldStop(
+                            passStart: passStart, now: Date(), budget: budget, runStop: runStop)
+                    },
+                    savedThisRun: [landed.computerFile?.url].compactMap { $0 },
+                    onLine: onLine)
+            }
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,
