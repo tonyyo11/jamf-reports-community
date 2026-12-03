@@ -27,7 +27,8 @@ enum LegacyResidueLog {
     }
 
     /// `append`, at most once per local day for `key`; true when it logged. The day is stamped
-    /// only after the line is written, so a failed append logs again on the next call.
+    /// BEFORE the line is written (as `claimDay` does), and a day that cannot be stamped appends
+    /// nothing: it would repeat on every wake until the log's 1 MB cap emptied it.
     @discardableResult
     static func appendOncePerDay(
         key: String, _ line: String, now: Date = Date(), in logsDir: URL = logsDirectory(),
@@ -39,9 +40,9 @@ enum LegacyResidueLog {
         var days = readDays(url)
         let today = SummaryJSONParser.dateFormatter.string(from: now)
         guard days[key] != today else { return false }
-        try append(line, in: logsDir)
         days[key] = today
         try writeDays(days, to: url)
+        try append(line, in: logsDir)
         return true
     }
 
