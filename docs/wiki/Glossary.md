@@ -464,7 +464,8 @@ Before 2.8.0, a macOS user-scoped scheduled job the app wrote, one per schedule,
 legacy path `~/Library/LaunchAgents/com.github.tonyyo11.jamf-reports-community.*.plist`.
 2.8.0 replaced these with the single bundled **Background item (ticker)**; a
 legacy plist found on first launch of that version is imported once into a schedule
-record, then archived when the operator retires it. Never installed system-wide
+record, then archived and removed by the background item after it runs that schedule to
+the end, or when the operator retires it. Never installed system-wide
 LaunchDaemons or requested `sudo`, and still doesn't. *see also: Background item
 (ticker).*
 

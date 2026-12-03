@@ -25,12 +25,28 @@ enum ScheduleConsolidation {
     /// Imported hand-built plists that are still loaded by launchd. Until the
     /// operator retires them, each fires twice: once from launchd, once from
     /// the tick. Managed plists never appear here — the first launch removed them.
-    static func stillLoaded(installed: [Schedule], storeLabels: Set<String>) -> [Candidate] {
+    static func stillLoaded(
+        installed: [Schedule], storeLabels: Set<String>, fileNames: Set<String>
+    ) -> [Candidate] {
         installed.compactMap { s in
+            // The retire reads `<label>.plist` only; another file name is left to Config Doctor.
             guard let label = s.launchAgentLabel, storeLabels.contains(label),
-                  !ManagedAutomation.owns(label) else { return nil }
+                  !ManagedAutomation.owns(label), fileNames.contains("\(label).plist")
+            else { return nil }
             return Candidate(label: label, displayName: s.name, mode: s.mode,
                              coveredBy: "the JamfReports background item")
+        }
+    }
+
+    /// The card's Retire: `remove` under a tick-lock hold of its own, so no job is booted out
+    /// while a collect, a report or a scheduled run holds the lock (refused instead).
+    static func retire(
+        _ labels: [String],
+        remove: @escaping @Sendable ([String]) -> LaunchAgentService.ConsolidationRemovalResult
+            = { LaunchAgentService.archiveAndRemove(labels: $0) }
+    ) async throws -> LaunchAgentService.ConsolidationRemovalResult {
+        try await CLIBridge.holdingTickLock(purpose: .retire) {
+            await Task.detached { remove(labels) }.value
         }
     }
 }

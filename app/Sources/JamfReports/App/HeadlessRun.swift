@@ -348,6 +348,7 @@ private func scheduledRunSingleBody(
             refusedRecorder.record(message)
             refusedRecorder.finish(exitCode: 0, refused: true)
         }
+        progress.refused = true
         // Exit 0 so the tick does not retry it, but not silence: one card a day. Never for a case
         // variant, whose webhook and stamp folder are another spelling's (`notifyTargets`).
         await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -466,6 +467,7 @@ private func scheduledRunSingleBody(
             print(message)
             recorder?.record(message)
             recorder?.finish(exitCode: 0)
+            progress.refused = true
             return 0
         }
         do {
@@ -476,6 +478,7 @@ private func scheduledRunSingleBody(
                 onLine: onLine
             )
             let exit = run.exit
+            progress.ranToEnd = exit == 0
             // Exit 7 keeps its partial export on disk, so retention has to see
             // it — otherwise partial backups accumulate unpruned forever. The
             // run itself still reports non-success: an incomplete backup is not
@@ -628,6 +631,9 @@ private func scheduledRunSingleBody(
             }
             ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
             recorder?.finish(exitCode: 0)
+            // A stand-down collected nothing: skipped on purpose, like a refusal.
+            progress.ranToEnd = !honesty.stoodDown
+            progress.refused = honesty.stoodDown
             return 0
         }
 
@@ -661,6 +667,8 @@ private func scheduledRunSingleBody(
             print(line)
             recorder?.record(line)
             recorder?.finish(exitCode: 0)
+            // Nothing rendered: skipped on purpose, like a refusal.
+            progress.refused = true
             return 0
         case .proceed(let state, let notes):
             holdsGenerateClaim = state.holdsClaim
@@ -738,6 +746,7 @@ private func scheduledRunSingleBody(
             exitCode: 0, sheetFailures: failures.count,
             artifacts: [outputURL] + (htmlURL.map { [$0] } ?? [])
                 + (generated.csvFolder.map { [$0] } ?? []))
+        progress.ranToEnd = true
         return 0
     } catch {
         let errorDesc = error.localizedDescription
@@ -850,7 +859,9 @@ func runSchedule(
         ? [] : ProfileService.workspacesMissingJamfCLIProfile()
     guard schedule.isMulti else {
         if await skippedForMissingProfile(schedule.profile, missing: missing) {
-            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+            let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, .refused)])
+            return ScheduleRunOutcome(
+                exitCode: 0, incomplete: false, notRetiredReason: verdict.reason)
         }
         let honesty = CollectHonestyWatcher()
         let progress = ReportEngine.RunProgress()
@@ -860,6 +871,7 @@ func runSchedule(
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
             continuing: continuing?.profiles[""])
+        let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, progress.runEnd)])
         return ScheduleRunOutcome(
             exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(
@@ -868,7 +880,8 @@ func runSchedule(
                 progress.stop, mode: schedule.mode, protectOnly: progress.protectOnly),
             planned: progress.planned, left: progress.left,
             failureRetryCouldHelp: honesty.retryCouldHelp(
-                profile: schedule.profile, exitCode: code, since: start, countingStop: false))
+                profile: schedule.profile, exitCode: code, since: start, countingStop: false),
+            ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
     }
     let excluded = Set(schedule.excludedProfiles ?? [])
     let discovered = ProfileService.discoverLocal()
@@ -903,11 +916,15 @@ func runSchedule(
     }
     let skip = continuing.map { split in
         Set(names).subtracting(split.profiles.keys) } ?? skipping
+    var ends: [(profile: String, end: ScheduleRunOutcome.RunEnd)] = []
     let result = await TickScheduler.runProfiles(
         names: profiles.map(\.name), skipping: skip,
         leftOutNote: continuing == nil ? nil : "continuing only profiles with sources left"
     ) { name in
-        if await skippedForMissingProfile(name, missing: missing) { return nil }
+        if await skippedForMissingProfile(name, missing: missing) {
+            ends.append((name, .refused))
+            return nil
+        }
         // One watcher per profile: a shared one would carry profile A's
         // stand-down into profile B's completion line.
         let honesty = CollectHonestyWatcher()
@@ -918,6 +935,7 @@ func runSchedule(
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
             continuing: continuing?.profiles[name])
+        ends.append((name, progress.runEnd))
         return ProfileOutcome(
             profile: name, exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(profile: name, exitCode: code, since: start),
@@ -931,8 +949,10 @@ func runSchedule(
     if [.jamfCLIOnly, .jamfCLIFull].contains(schedule.mode) {
         emitConsolidatedReports()
     }
+    let verdict = ScheduleRunOutcome.retireVerdict(ends)
     return ScheduleRunOutcome(
-        over: result.ran, ran: result.ran, considered: result.considered)
+        over: result.ran, ran: result.ran, considered: result.considered,
+        ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
 }
 
 // MARK: - check subcommand

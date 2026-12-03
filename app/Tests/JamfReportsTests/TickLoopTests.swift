@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// The per-schedule half of a tick (`TickLoop.runDue`), with the state file, the
@@ -351,4 +352,161 @@ private final class TickLoopRecorder: @unchecked Sendable {
     var saved: [TickState] { lock.withLock { _saved } }
     var markerOnDiskAtRunStart: [Bool] { lock.withLock { _markerOnDisk } }
     var failures: [(label: String, message: String)] { lock.withLock { _failures } }
+}
+
+/// R5: `runDue` asks to retire a schedule's pre-2.8 plist only after a run that did its work
+/// to the end, while the tick still holds the lock (case matrix R1-R5, R9).
+final class TickLoopRetireTests: XCTestCase {
+    private let label = "com.github.tonyyo11.jamf-reports-community.alpha.daily"
+
+    private func run(_ reason: TickScheduler.Reason = .fire) -> TickScheduler.DueRun {
+        TickScheduler.DueRun(schedule: Schedule(
+            name: "daily", profile: "alpha", schedule: "Daily 06:00", cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: label), reason: reason)
+    }
+
+    private static let done = ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
+
+    /// The labels `runDue` asked to retire, and `<label> kept: <reason>` for one it asked to
+    /// keep with a reason.
+    private func retired(
+        _ due: TickScheduler.DueRun, outcome: ScheduleRunOutcome = done,
+        state: TickState = TickState(), losesLock: Bool = false
+    ) async -> [String] {
+        let asked = OSAllocatedUnfairLock(initialState: [String]())
+        let held = HoldFlag()
+        _ = await TickLoop.runDue(
+            [due], state: state, runNowLabels: due.reason == .runNow ? [label] : [],
+            save: { _ in }, clearRunNowMarker: { _ in },
+            perform: { _ in
+                if losesLock { held.lose() }
+                return outcome
+            },
+            recordFailure: { _, _ in }, holdsLock: { held.holds },
+            retireLegacyPlist: { schedule, kept in
+                let label = schedule.launchAgentLabel ?? ""
+                asked.withLock { $0.append(kept.map { "\(label) kept: \($0)" } ?? label) }
+            },
+            notifyOverdue: {})
+        return asked.withLock { $0 }
+    }
+
+    func testAFireOrCatchUpThatSucceededRetiresItsPlist() async {
+        let fire = await retired(run(.fire))
+        let catchUp = await retired(run(.catchUp))
+        XCTAssertEqual(fire, [label])
+        XCTAssertEqual(catchUp, [label])
+    }
+
+    func testARunNowThatSucceededRetiresItsPlist() async {
+        let asked = await retired(run(.runNow))
+        XCTAssertEqual(asked, [label])
+    }
+
+    func testARunStoppedOnItsBudgetIsNotRetired() async {
+        let stopped = ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, stop: .budget, left: ["computers"], ranToEnd: true)
+        let fire = await retired(run(.fire), outcome: stopped)
+        let runNow = await retired(run(.runNow), outcome: stopped)
+        XCTAssertEqual(fire, [], "the split day is open")
+        XCTAssertEqual(runNow, [], "a Run now records no split day, but its run stopped")
+    }
+
+    /// A continuation that finished one profile while another still has sources left today.
+    func testAContinuationWhileAnotherProfilesSplitDayIsOpenIsNotRetired() async {
+        let now = Date()
+        var state = TickState()
+        state.splitDay[label] = SplitDay(
+            day: Calendar.current.startOfDay(for: now),
+            profiles: ["beta": SplitDay.ProfileProgress(
+                planned: ["computers"], left: ["computers"], lastFinished: now)],
+            failed: false)
+        let alpha = ProfileOutcome(
+            profile: "alpha", exitCode: 0, incomplete: false, retryCouldHelp: false,
+            started: now, finished: now)
+        let outcome = ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, profiles: [alpha], considered: ["alpha", "beta"],
+            ranToEnd: true)
+        let asked = await retired(run(.continuation), outcome: outcome, state: state)
+        XCTAssertEqual(asked, [])
+    }
+
+    func testAMultiProfileRetryWithAStoredIncompleteOutcomeIsNotRetired() async {
+        let now = Date()
+        var state = TickState()
+        state.profileOutcomes[label] = [ProfileOutcome(
+            profile: "beta", exitCode: 0, incomplete: true, retryCouldHelp: true,
+            started: now, finished: now)]
+        let alpha = ProfileOutcome(
+            profile: "alpha", exitCode: 0, incomplete: false, retryCouldHelp: false,
+            started: now, finished: now)
+        let outcome = ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, profiles: [alpha], considered: ["alpha", "beta"],
+            ranToEnd: true)
+        let asked = await retired(run(.retry), outcome: outcome, state: state)
+        XCTAssertEqual(asked, [])
+    }
+
+    func testAnIncompleteOrFailedRunIsNotRetired() async {
+        let incomplete = await retired(
+            run(), outcome: ScheduleRunOutcome(exitCode: 0, incomplete: true, ranToEnd: true))
+        let failed = await retired(
+            run(), outcome: ScheduleRunOutcome(exitCode: 1, incomplete: false, ranToEnd: true))
+        XCTAssertEqual(incomplete, [])
+        XCTAssertEqual(failed, [])
+    }
+
+    func testARefusedRunIsNotRetiredAndSaysWhy() async {
+        let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .refused)])
+        let asked = await retired(run(), outcome: ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, ranToEnd: verdict.ranToEnd,
+            notRetiredReason: verdict.reason))
+        XCTAssertEqual(asked, ["\(label) kept: \(verdict.reason ?? "")"])
+        XCTAssertFalse(verdict.ranToEnd, "exit 0 from a refusal is not a run that did its work")
+    }
+
+    /// A workspace the run refuses every time does not hold back the schedule's other profiles.
+    func testAnAllProfilesRunBesideAnAlwaysRefusedWorkspaceRetires() async {
+        let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .finished), ("beta", .refused)])
+        XCTAssertTrue(verdict.ranToEnd)
+        XCTAssertNil(verdict.reason)
+        let asked = await retired(run(), outcome: ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, ranToEnd: verdict.ranToEnd,
+            notRetiredReason: verdict.reason))
+        XCTAssertEqual(asked, [label])
+    }
+
+    func testAnAttemptedProfileThatDidNotFinishKeepsThePlistAndSaysWhich() async {
+        let verdict = ScheduleRunOutcome.retireVerdict(
+            [("alpha", .finished), ("beta", .unfinished), ("gamma", .refused)])
+        XCTAssertFalse(verdict.ranToEnd)
+        let reason = verdict.reason ?? ""
+        XCTAssertTrue(reason.contains("beta") && !reason.contains("gamma"), reason)
+        let asked = await retired(run(), outcome: ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, ranToEnd: verdict.ranToEnd,
+            notRetiredReason: verdict.reason))
+        XCTAssertEqual(asked, ["\(label) kept: \(reason)"])
+    }
+
+    /// A stop the tick does not continue (a manual refresh, any Protect-only stop) still means
+    /// the run was cut short, whatever it set before the stop.
+    func testARunCutShortByAManualRefreshIsUnfinished() {
+        let progress = ReportEngine.RunProgress()
+        progress.ranToEnd = true
+        progress.recordStop(.manualRefresh(sameWorkspaceFull: true), left: ["computers"])
+        XCTAssertEqual(progress.runEnd, .unfinished)
+    }
+
+    func testARunThatAttemptedNoProfileDoesNotRetire() {
+        let verdict = ScheduleRunOutcome.retireVerdict([("alpha", .refused), ("beta", .refused)])
+        XCTAssertFalse(verdict.ranToEnd)
+        XCTAssertNotNil(verdict.reason)
+        XCTAssertFalse(ScheduleRunOutcome.retireVerdict([]).ranToEnd)
+    }
+
+    func testARunThatLostTheLockIsNotRetired() async {
+        let asked = await retired(run(), losesLock: true)
+        XCTAssertEqual(asked, [])
+    }
 }

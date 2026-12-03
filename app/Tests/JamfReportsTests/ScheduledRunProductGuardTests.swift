@@ -47,6 +47,8 @@ final class ScheduledRunProductGuardTests: XCTestCase {
             XCTAssertEqual(outcome.exitCode, 0, "\(mode)")
             XCTAssertTrue(outcome.endsRetries, "\(mode): the tick must not retry it")
             XCTAssertTrue(outcome.succeeded, "\(mode)")
+            XCTAssertFalse(outcome.ranToEnd, "\(mode): a refusal never retires a legacy plist")
+            XCTAssertTrue(outcome.notRetiredReason?.contains("refused") == true, "\(mode)")
         }
         let runs = RunHistoryService.list(profile: profile)
         XCTAssertEqual(runs.count, modes.count, "one Run History entry per refused run")

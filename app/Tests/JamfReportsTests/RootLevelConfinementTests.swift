@@ -119,7 +119,7 @@ final class RootLevelConfinementTests: XCTestCase {
             format: .xml, options: 0).write(to: plist)
 
         let result = LaunchAgentService.archiveAndRemove(
-            labels: [label], includingManaged: true, in: agents)
+            labels: [label], includingManaged: true, in: agents, bootout: { _ in 0 })
 
         XCTAssertEqual(result.removed, [label])
         XCTAssertEqual(result.archiveDir, LaunchAgentService.archivedAgentsDir())

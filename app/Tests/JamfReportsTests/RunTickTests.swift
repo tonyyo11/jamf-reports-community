@@ -90,6 +90,23 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(order.values, ["run", "cleanup"])
     }
 
+    /// R5: the wake's retire closure gets the schedule a run finished, before the cleanup.
+    func testAScheduleRunToTheEndAsksToRetireItsPlist() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
+        })
+        env.retireLegacyPlist = { schedule, _ in
+            order.add("retire \(schedule.launchAgentLabel ?? "")")
+        }
+        env.perMacCleanup = { _ in order.add("cleanup") }
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(order.values, ["run", "retire \(label)", "cleanup"])
+    }
+
     /// A Run now (the GUI, `schedules run`) does not wait on the cleanup; the next wake runs it.
     func testARunNowSkipsThePerMacCleanup() async throws {
         let order = Counter()

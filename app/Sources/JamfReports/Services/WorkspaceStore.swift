@@ -168,6 +168,14 @@ final class WorkspaceStore {
     var resolveAuthMethod: @Sendable (String) -> ProfileAuthMethod.Resolved? = {
         ProfileAuthMethod.resolve(profile: $0)
     }
+    /// The one-time legacy-plist import `applyAutomationPolicy` runs off the main actor.
+    /// Injectable so a test reads no real `~/Library/LaunchAgents`.
+    var importLegacySchedules: @Sendable () -> Void = {
+        WorkspaceStore.importLegacySchedulesIfNeeded()
+    }
+    /// The import in flight, which an overlapping `applyAutomationPolicy` awaits instead of
+    /// starting a second one.
+    @ObservationIgnored var legacyImportTask: Task<Void, Never>?
     private var didAutoUpdateJamfCLI = false
     /// Dedup guard for `autoRefreshAuditIfStale()` — rapid profile switches or
     /// repeated launch-task firings must not stack concurrent audit runs

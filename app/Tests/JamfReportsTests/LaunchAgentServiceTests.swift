@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -609,7 +610,7 @@ final class LaunchAgentServiceTests: XCTestCase {
             ],
         ])
         let data = try XCTUnwrap(
-            LaunchAgentService.redactedPlistData(at: url),
+            LaunchAgentService.redactedPlistData(try Data(contentsOf: url)),
             "a plist carrying --notify must be redacted, not copied verbatim")
         let plist = try XCTUnwrap(
             PropertyListSerialization.propertyList(from: data, options: [], format: nil)
@@ -631,7 +632,7 @@ final class LaunchAgentServiceTests: XCTestCase {
                 "/usr/local/bin/jamf-cli-reports", "--notify", "<redacted-on-archive>",
             ],
         ])
-        XCTAssertNil(LaunchAgentService.redactedPlistData(at: url))
+        XCTAssertNil(LaunchAgentService.redactedPlistData(try Data(contentsOf: url)))
     }
 
     func testRedactedPlistDataReturnsNilWhenNoSecret() throws {
@@ -642,7 +643,7 @@ final class LaunchAgentServiceTests: XCTestCase {
                 "--mode", "snapshot-only",
             ],
         ])
-        XCTAssertNil(LaunchAgentService.redactedPlistData(at: url),
+        XCTAssertNil(LaunchAgentService.redactedPlistData(try Data(contentsOf: url)),
                      "a plist with no secret args is copied verbatim (nil = no redaction)")
     }
 
@@ -667,4 +668,296 @@ final class LaunchAgentServiceTests: XCTestCase {
         return url
     }
 
+}
+
+/// `archiveAndRemove`'s removal rule (W9 R5): a plist goes only after its archive copy is on
+/// disk and launchd confirms the job is gone, never through a link. launchctl is injected.
+final class ArchiveAndRemoveRuleTests: XCTestCase {
+    private var base: URL!
+    private var agents: URL { base.appendingPathComponent("LaunchAgents", isDirectory: true) }
+    private var archive: URL { base.appendingPathComponent("support/archived-launchagents") }
+    private let label = "\(LaunchAgentWriter.labelPrefix).alpha.daily-report"
+    private let webhook = "https://example.webhook.office.com/secret-token-xyz"
+    private let calls = OSAllocatedUnfairLock(initialState: [String]())
+
+    override func setUpWithError() throws {
+        base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("archive-rule-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        chmod(agents.path, 0o700)
+        try? FileManager.default.removeItem(at: base)
+    }
+
+    @discardableResult
+    private func plist(
+        _ label: String? = nil, notify: Bool = false, extra: [String: Any] = [:]
+    ) throws -> URL {
+        let label = label ?? self.label
+        var args = ["/Applications/JamfReports.app/Contents/MacOS/JamfReports", "--scheduled-run"]
+        if notify { args += ["--notify", webhook] }
+        let url = agents.appendingPathComponent("\(label).plist")
+        var dict: [String: Any] = ["Label": label, "ProgramArguments": args]
+        dict.merge(extra) { $1 }
+        try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
+            .write(to: url)
+        return url
+    }
+
+    /// `archiveAndRemove` with launchctl answering `bootout` and `print` (nil: the bound fired).
+    private func remove(
+        _ labels: [String]? = nil, bootout: Int32?, print: Int32? = 113,
+        onBootout: @escaping @Sendable () -> Void = {},
+        accept: (Data) -> Bool = { _ in true },
+        now: () -> Date = Date.init
+    ) -> LaunchAgentService.ConsolidationRemovalResult {
+        let calls = calls
+        return LaunchAgentService.archiveAndRemove(
+            labels: labels ?? [label], includingManaged: true, in: agents, archiveDir: archive,
+            bootout: { label in
+                calls.withLock { $0.append("bootout \(label)") }
+                onBootout()
+                return bootout
+            },
+            loadedState: { label in
+                calls.withLock { $0.append("print \(label)") }
+                return print
+            },
+            accept: accept, now: now)
+    }
+
+    private func archived() -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: archive.path)) ?? []
+    }
+
+    private func mode(_ url: URL) throws -> Int {
+        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+        return ((attrs[.posixPermissions] as? NSNumber)?.intValue ?? -1) & 0o7777
+    }
+
+    func testABootedOutJobIsRemovedAndArchivedOwnerOnly() throws {
+        let url = try plist()
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.removed, [label])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(archived().count, 1)
+        XCTAssertEqual(try mode(archive), 0o700)
+        XCTAssertEqual(try mode(archive.appendingPathComponent(archived()[0])), 0o600)
+        XCTAssertEqual(calls.withLock { $0 }, ["bootout \(label)"], "no print after a bootout 0")
+    }
+
+    func testAFailedBootoutOfAJobLaunchdDoesNotHaveIsRemoved() throws {
+        let url = try plist()
+        let result = remove(bootout: 5, print: 113)
+        XCTAssertEqual(result.removed, [label])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testAFailedBootoutOfAJobStillLoadedKeepsThePlist() throws {
+        let url = try plist()
+        for answer: Int32? in [0, 5, nil] {
+            let result = remove(bootout: 5, print: answer)
+            XCTAssertEqual(result.rejected, [label], "print \(String(describing: answer))")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        }
+        XCTAssertEqual(archived().count, 1, "a kept attempt reuses the copy already archived")
+    }
+
+    /// `launchctl print gui/<uid>/<label>` says nothing about another session type's domain.
+    func testAPlistLimitedToAnotherSessionTypeIsKept() throws {
+        for value: Any in ["Background", ["Aqua", "LoginWindow"]] {
+            let url = try plist(extra: ["LimitLoadToSessionType": value])
+            let result = remove(bootout: 0)
+            XCTAssertEqual(result.rejected, [label], "\(value)")
+            XCTAssertTrue(result.causes[label]?.contains("LimitLoadToSessionType") == true)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        }
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testAPlistLimitedToAquaIsRetired() throws {
+        for value: Any in ["Aqua", ["Aqua"]] {
+            let url = try plist(extra: ["LimitLoadToSessionType": value])
+            XCTAssertEqual(remove(bootout: 0).removed, [label], "\(value)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        }
+    }
+
+    /// The file at the name is replaced (same bytes, another inode) between the bootout and the
+    /// unlink: the file removed must be the one read.
+    func testAFileSwappedInAfterTheReadIsNotRemoved() throws {
+        let url = try plist()
+        let bytes = try Data(contentsOf: url)
+        let staged = agents.appendingPathComponent("staged.tmp")
+        let result = remove(bootout: 0, onBootout: {
+            try? bytes.write(to: staged)
+            _ = rename(staged.path, url.path)
+        })
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testAHardLinkedPlistIsRefused() throws {
+        let url = try plist()
+        let other = base.appendingPathComponent("other-link.plist")
+        XCTAssertEqual(link(url.path, other.path), 0)
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testEachKeptPlistNamesTheCauseItHit() throws {
+        try plist()
+        XCTAssertTrue(remove(bootout: nil).causes[label]?.contains("timed out") == true)
+        XCTAssertTrue(remove(bootout: 5, print: 0).causes[label]?.contains("did not confirm")
+            == true)
+        let other = try plist("\(LaunchAgentWriter.labelPrefix).beta.weekly")
+        try FileManager.default.removeItem(at: agents.appendingPathComponent("\(label).plist"))
+        try FileManager.default.moveItem(
+            at: other, to: agents.appendingPathComponent("\(label).plist"))
+        XCTAssertTrue(remove(bootout: 0).causes[label]?.contains("Label") == true)
+    }
+
+    /// An archive copy of other bytes already at this second's name: the next name is taken.
+    func testACopyOfOtherBytesAtTheSameStampTakesASuffixedName() throws {
+        try plist()
+        let fixed = Date(timeIntervalSince1970: 1_800_000_000)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd_HHmmss"
+        let stamp = formatter.string(from: fixed)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try Data("other".utf8).write(
+            to: archive.appendingPathComponent("\(label).\(stamp).plist"))
+        let result = remove(bootout: 0, now: { fixed })
+        XCTAssertEqual(result.removed, [label])
+        XCTAssertEqual(Set(archived()), ["\(label).\(stamp).plist", "\(label).\(stamp)-2.plist"])
+    }
+
+    func testAnEarlierArchiveCopyWithTheSameBytesIsReused() throws {
+        let url = try plist()
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: url, to: archive.appendingPathComponent("\(label).2020-01-01_000000.plist"))
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.removed, [label])
+        XCTAssertEqual(archived().count, 1)
+    }
+
+    func testABootoutThatTimedOutKeepsThePlistWithoutAskingPrint() throws {
+        let url = try plist()
+        let result = remove(bootout: nil, print: 113)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(calls.withLock { $0 }, ["bootout \(label)"])
+    }
+
+    /// The link points at a plist in the same folder, so only the no-follow read refuses it.
+    func testALinkAtThePlistNameIsNeitherFollowedNorRemoved() throws {
+        let target = agents.appendingPathComponent("elsewhere.plist")
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": ["/bin/true"]],
+            format: .xml, options: 0).write(to: target)
+        let link = agents.appendingPathComponent("\(label).plist")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertNotNil(try? FileManager.default.destinationOfSymbolicLink(atPath: link.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(calls.withLock { $0 }, [], "nothing is booted out")
+    }
+
+    func testALaunchAgentsFolderThatIsALinkIsNotEntered() throws {
+        let real = base.appendingPathComponent("RealAgents", isDirectory: true)
+        try FileManager.default.moveItem(at: agents, to: real)
+        try FileManager.default.createSymbolicLink(at: agents, withDestinationURL: real)
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": ["/bin/true"]],
+            format: .xml, options: 0).write(to: real.appendingPathComponent("\(label).plist"))
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: real.appendingPathComponent("\(label).plist").path))
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testAnArchiveFolderThatIsALinkKeepsThePlist() throws {
+        let url = try plist()
+        let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: archive, withDestinationURL: elsewhere)
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path), [])
+        XCTAssertEqual(calls.withLock { $0 }, [], "no bootout without an archive copy")
+    }
+
+    func testAPlistChangedAfterItWasArchivedIsKept() throws {
+        let url = try plist()
+        let result = remove(bootout: 0, onBootout: { try? Data("changed".utf8).write(to: url) })
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertEqual(try Data(contentsOf: url), Data("changed".utf8))
+    }
+
+    /// The folder held is swapped for another holding the same bytes: nothing there is removed.
+    func testAFolderSwappedAfterItWasOpenedIsLeftAlone() throws {
+        let url = try plist()
+        let bytes = try Data(contentsOf: url)
+        let agents = agents
+        let moved = base.appendingPathComponent("LaunchAgents-held", isDirectory: true)
+        let result = remove(bootout: 0, onBootout: {
+            try? FileManager.default.moveItem(at: agents, to: moved)
+            try? FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+            try? bytes.write(to: url)
+        })
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testAPlistWhoseLabelIsNotItsNameIsKept() throws {
+        let url = try plist("\(LaunchAgentWriter.labelPrefix).beta.weekly")
+        let renamed = agents.appendingPathComponent("\(label).plist")
+        try FileManager.default.moveItem(at: url, to: renamed)
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.rejected, [label])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.path))
+    }
+
+    func testTheTickersOwnLabelIsNeverRemoved() throws {
+        let url = try plist(AutomationHealth.tickerLabel)
+        let result = remove([AutomationHealth.tickerLabel], bootout: 0)
+        XCTAssertEqual(result.rejected, [AutomationHealth.tickerLabel])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testAPlistTheCallerDeclinesIsLeftAsItIs() throws {
+        let url = try plist()
+        let result = remove(bootout: 0, accept: { _ in false })
+        XCTAssertEqual(result.declined, [label])
+        XCTAssertEqual(result.rejected, [])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(calls.withLock { $0 }, [])
+    }
+
+    func testANotifyWebhookIsRedactedInTheArchiveAndTheLabelNamed() throws {
+        try plist(notify: true)
+        let result = remove(bootout: 0)
+        XCTAssertEqual(result.notifyLabels, [label])
+        let data = try Data(contentsOf: archive.appendingPathComponent(archived()[0]))
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("secret-token-xyz"))
+        let copy = try PropertyListSerialization.propertyList(from: data, format: nil)
+        let args = (copy as? [String: Any])?["ProgramArguments"] as? [String]
+        XCTAssertEqual(args?.last, LaunchAgentService.redactedArgPlaceholder)
+    }
 }

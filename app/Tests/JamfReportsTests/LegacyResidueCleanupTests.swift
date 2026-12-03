@@ -9,6 +9,9 @@ final class LegacyResidueCleanupTests: XCTestCase {
     private var root: URL { base.appendingPathComponent("Jamf-Reports", isDirectory: true) }
     private var oldFolder: URL { root.appendingPathComponent("_archived-launchagents") }
     private var archive: URL { base.appendingPathComponent("support/archived-launchagents") }
+    private var agents: URL { base.appendingPathComponent("LaunchAgents", isDirectory: true) }
+    /// The executable every Swift-era plist these tests write names.
+    private static let executable = "/Applications/JamfReports.app/Contents/MacOS/JamfReports"
     private let lines = OSAllocatedUnfairLock(initialState: [String]())
     private var logged: [String] { lines.withLock { $0 } }
     private let webhook = "https://example.webhook.office.com/secret-token-xyz"
@@ -41,6 +44,8 @@ final class LegacyResidueCleanupTests: XCTestCase {
             log: { line in lines.withLock { $0.append(line) } },
             logOncePerDay: { key, line in lines.withLock { $0.append("\(key): \(line)") } },
             claimDay: { key in claimed.withLock { $0.insert(key).inserted } },
+            agentsDir: agents, ownExecutable: URL(fileURLWithPath: Self.executable),
+            bootout: { _ in 0 }, loadedState: { _ in 113 },
             interleave: interleave)
     }
 
@@ -460,5 +465,192 @@ final class LegacyResidueCleanupTests: XCTestCase {
         try FileManager.default.removeItem(at: oldFolder)
         LegacyResidueCleanup.sweepPerMac(deps: deps())
         XCTAssertEqual(logged, [])
+    }
+}
+
+/// R5: after the tick ran a schedule to the end, its pre-2.8 plist is retired
+/// (`retireAfterSuccess`; case matrix R1, R6-R8, R10, R11). launchctl is injected.
+final class LegacyPlistRetireTests: XCTestCase {
+    private var base: URL!
+    private var agents: URL { base.appendingPathComponent("LaunchAgents", isDirectory: true) }
+    private var archive: URL { base.appendingPathComponent("support/archived-launchagents") }
+    private let label = "\(LaunchAgentWriter.labelPrefix).alpha.daily-report"
+    private let exe = "/Applications/JamfReports.app/Contents/MacOS/JamfReports"
+    private let webhook = "https://example.webhook.office.com/secret-token-xyz"
+    private let lines = OSAllocatedUnfairLock(initialState: [String]())
+    private let calls = OSAllocatedUnfairLock(initialState: [String]())
+
+    override func setUpWithError() throws {
+        base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("retire-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        chmod(agents.path, 0o700)
+        try? FileManager.default.removeItem(at: base)
+    }
+
+    private func deps(
+        own: String? = nil, bootout: Int32? = 0, print: Int32? = 113
+    ) -> LegacyResidueCleanup.Dependencies {
+        let lines = lines, calls = calls
+        return LegacyResidueCleanup.Dependencies(
+            roots: { [] }, archiveDir: archive, isShared: { _ in false },
+            log: { line in lines.withLock { $0.append(line) } },
+            logOncePerDay: { key, line in lines.withLock { $0.append("\(key): \(line)") } },
+            claimDay: { _ in true },
+            agentsDir: agents, ownExecutable: URL(fileURLWithPath: own ?? exe),
+            bootout: { label in calls.withLock { $0.append("bootout \(label)") }; return bootout },
+            loadedState: { label in calls.withLock { $0.append("print \(label)") }; return print })
+    }
+
+    @discardableResult
+    private func plist(
+        _ label: String? = nil, program: String? = nil, notify: Bool = false
+    ) throws -> URL {
+        let label = label ?? self.label
+        var args = [program ?? exe, "--scheduled-run", "--profile", "alpha"]
+        if notify { args += ["--notify", webhook] }
+        let url = agents.appendingPathComponent("\(label).plist")
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": args], format: .xml, options: 0)
+            .write(to: url)
+        return url
+    }
+
+    private var logged: [String] { lines.withLock { $0 } }
+    private var first: String { logged.first ?? "" }
+    private var launchctl: [String] { calls.withLock { $0 } }
+
+    private func archived() -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: archive.path)) ?? []
+    }
+
+    private func exists(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
+    func testThisAppsPlistIsArchivedRemovedAndLoggedOnce() throws {
+        let url = try plist()
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        XCTAssertFalse(exists(url))
+        XCTAssertEqual(archived().count, 1)
+        let attrs = try FileManager.default.attributesOfItem(
+            atPath: archive.appendingPathComponent((archived().first ?? "")).path)
+        XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(first.contains(label), first)
+        XCTAssertFalse(first.contains("--notify"), first)
+    }
+
+    func testANotifyLabelIsNamedButNeverItsWebhook() throws {
+        try plist(notify: true)
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(first.contains("--notify"), first)
+        XCTAssertFalse(logged.joined().contains("secret-token-xyz"))
+    }
+
+    func testAReservedManagedLabelIsRetired() throws {
+        let managed = try XCTUnwrap(ManagedAutomation.reservedLabels.sorted().first)
+        let url = try plist(managed)
+        LegacyResidueCleanup.retireAfterSuccess(label: managed, enabled: true, deps: deps())
+        XCTAssertFalse(exists(url))
+    }
+
+    func testAPlistThatRunsAnotherProgramIsNeverRetired() throws {
+        for program in ["/usr/bin/python3", "/Users/Shared/Old/JamfReports.app/Contents/MacOS/JamfReports"] {
+            let url = try plist(program: program)
+            LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+            XCTAssertTrue(exists(url), program)
+        }
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(launchctl, [])
+        XCTAssertEqual(logged, [], "the Doctor row names it; the log stays quiet")
+    }
+
+    func testTheExecutableIsComparedWithLinksResolved() throws {
+        let real = base.appendingPathComponent("JamfReports.app/Contents/MacOS/JamfReports")
+        try FileManager.default.createDirectory(
+            at: real.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: real)
+        let link = base.appendingPathComponent("jamf-reports")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let url = try plist(program: link.path)
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, deps: deps(own: real.path))
+        XCTAssertFalse(exists(url))
+    }
+
+    func testADisabledScheduleOrTheTickersLabelIsNeverRetired() throws {
+        let url = try plist()
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: false, deps: deps())
+        XCTAssertTrue(exists(url))
+        let tick = try plist(AutomationHealth.tickerLabel)
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: AutomationHealth.tickerLabel, enabled: true, deps: deps())
+        XCTAssertTrue(exists(tick))
+        XCTAssertEqual(launchctl, [])
+        XCTAssertEqual(logged, [])
+    }
+
+    func testNoPlistIsNothingToDoAndNothingLogged() {
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        XCTAssertEqual(launchctl, [])
+        XCTAssertEqual(logged, [])
+        XCTAssertEqual(archived(), [])
+    }
+
+    func testABootoutThatTimedOutKeepsThePlistAndLogsOnceADay() throws {
+        let url = try plist()
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, deps: deps(bootout: nil))
+        XCTAssertTrue(exists(url))
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
+        XCTAssertTrue(first.contains("timed out"), first)
+    }
+
+    /// A run that refused or did not finish a profile keeps the plist and says why, once a day.
+    func testAKeptPlistIsLoggedWithTheRunsReason() throws {
+        let url = try plist()
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, keptBecause: "profile beta did not finish", deps: deps())
+        XCTAssertTrue(exists(url))
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(launchctl, [])
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
+        XCTAssertTrue(first.contains("profile beta did not finish"), first)
+    }
+
+    func testAKeptReasonIsNotLoggedForAPlistTheRetireWouldLeaveAnyway() throws {
+        try plist(program: "/usr/bin/python3")
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, keptBecause: "the run was refused", deps: deps())
+        XCTAssertEqual(logged, [])
+    }
+
+    func testAPlistLaidDownAgainIsRetiredAgainAtTheNextSuccess() throws {
+        let url = try plist()
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        XCTAssertFalse(exists(url))
+        try plist()
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        XCTAssertFalse(exists(url))
+        XCTAssertEqual(logged.count, 2)
+    }
+
+    func testARemovalThatFailsAfterBootoutKeepsThePlistAndLogsOnceADay() throws {
+        let url = try plist()
+        chmod(agents.path, 0o500)
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        chmod(agents.path, 0o700)
+        XCTAssertTrue(exists(url))
+        XCTAssertEqual(launchctl, ["bootout \(label)"])
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
     }
 }

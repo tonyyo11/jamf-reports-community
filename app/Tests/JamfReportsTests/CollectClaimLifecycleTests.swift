@@ -159,6 +159,58 @@ final class CollectClaimLifecycleTests: XCTestCase {
                        "the generate took the expired claim and released it")
     }
 
+    /// A scheduled generate that stood down for a peer did not render: it never retires a plist.
+    func testAGenerateThatStoodDownForAPeerDidNotFinish() async throws {
+        let peer = SharedWorkspace.Claim(
+            host: SharedWorkspace.Host(id: "PEER-LIVE", name: "peer-mac"), operation: "collect",
+            startedAt: Date(), expiresAt: Date().addingTimeInterval(3600), pid: 1,
+            appVersion: "x")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try FileManager.default.createDirectory(
+            at: claimFile().deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(peer).write(to: claimFile())
+        let schedule = Schedule(
+            name: "gen", profile: profile, schedule: "Mon 07:00", cadence: "custom",
+            mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.\(profile).gen",
+            multiTarget: nil, tiers: nil, excludedProfiles: nil)
+
+        let outcome = await runSchedule(schedule, verbose: false)
+
+        XCTAssertEqual(outcome.exitCode, 0)
+        XCTAssertFalse(outcome.ranToEnd)
+        XCTAssertTrue(outcome.notRetiredReason?.contains("refused or skipped") == true,
+                      outcome.notRetiredReason ?? "nil")
+    }
+
+    /// A scheduled snapshot that stood down for a peer collected nothing: skipped on purpose.
+    func testASnapshotThatStoodDownForAPeerIsSkippedOnPurpose() async throws {
+        let peer = SharedWorkspace.Claim(
+            host: SharedWorkspace.Host(id: "PEER-LIVE", name: "peer-mac"), operation: "collect",
+            startedAt: Date(), expiresAt: Date().addingTimeInterval(3600), pid: 1,
+            appVersion: "x")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try FileManager.default.createDirectory(
+            at: claimFile().deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(peer).write(to: claimFile())
+        let schedule = Schedule(
+            name: "snap", profile: profile, schedule: "Mon 07:00", cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.\(profile).snap",
+            multiTarget: nil, tiers: nil, excludedProfiles: nil)
+
+        let outcome = await runSchedule(schedule, verbose: false)
+
+        XCTAssertEqual(outcome.exitCode, 0)
+        XCTAssertFalse(outcome.ranToEnd)
+        XCTAssertTrue(outcome.notRetiredReason?.contains("refused or skipped") == true,
+                      outcome.notRetiredReason ?? "nil")
+    }
+
     /// The whole point of the `defer`: a collect that dies partway through must
     /// still release its claim, or one crashed run wedges the shared folder for
     /// every other Mac until the lease expires.

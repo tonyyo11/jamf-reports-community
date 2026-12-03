@@ -300,12 +300,38 @@ struct ScheduleRunOutcome: Sendable {
     let left: [String]
     /// `retryCouldHelp` for failures alone: a stop the tick continues is not a failure.
     let failureRetryCouldHelp: Bool
+    /// The run did its work to the end: false for a refusal, a skip and a stand-in that ran
+    /// nothing, which also exit 0. Only this run's own, never merged from stored outcomes.
+    let ranToEnd: Bool
+    /// Why `ranToEnd` is false, for the line `legacy-cleanup.log` keeps about a plist kept.
+    let notRetiredReason: String?
+
+    /// How one profile's scheduled run ended, for the legacy-plist retire.
+    enum RunEnd: Sendable { case finished, refused, unfinished }
+
+    /// `ranToEnd` and its reason: every profile the run attempted finished. A profile it
+    /// refused or skipped on purpose was not attempted; a run that attempted none is not.
+    static func retireVerdict(
+        _ ends: [(profile: String, end: RunEnd)]
+    ) -> (ranToEnd: Bool, reason: String?) {
+        let unfinished = ends.filter { $0.end == .unfinished }.map(\.profile)
+            .filter { !$0.isEmpty }.map(ConfigSchema.displayText)
+        if ends.contains(where: { $0.end == .unfinished }) {
+            return (false, unfinished.isEmpty ? "the run did not finish"
+                : "the run did not finish for " + unfinished.joined(separator: ", "))
+        }
+        guard ends.contains(where: { $0.end == .finished }) else {
+            return (false, "the run was refused or skipped for every workspace it covers")
+        }
+        return (true, nil)
+    }
 
     init(
         exitCode: Int32, incomplete: Bool, retryCouldHelp: Bool? = nil,
         profiles: [ProfileOutcome] = [], considered: Set<String>? = nil,
         stop: SplitStop? = nil, planned: [String] = [], left: [String] = [],
-        failureRetryCouldHelp: Bool? = nil
+        failureRetryCouldHelp: Bool? = nil, ranToEnd: Bool = false,
+        notRetiredReason: String? = nil
     ) {
         self.exitCode = exitCode
         self.incomplete = incomplete
@@ -316,17 +342,23 @@ struct ScheduleRunOutcome: Sendable {
         self.planned = planned
         self.left = left
         self.failureRetryCouldHelp = failureRetryCouldHelp ?? self.retryCouldHelp
+        self.ranToEnd = ranToEnd
+        self.notRetiredReason = notRetiredReason
     }
 
     /// The schedule's outcome over every profile's latest (`all`), of which this run's
     /// `ran` are the newest: a retry that ran two of three profiles still judges all three.
-    init(over all: [ProfileOutcome], ran: [ProfileOutcome], considered: Set<String>? = nil) {
+    init(
+        over all: [ProfileOutcome], ran: [ProfileOutcome], considered: Set<String>? = nil,
+        ranToEnd: Bool = false, notRetiredReason: String? = nil
+    ) {
         self.init(
             exitCode: all.contains { $0.exitCode != 0 } ? 1 : 0,
             incomplete: all.contains(where: \.incomplete),
             retryCouldHelp: all.contains(where: \.retryCouldHelp), profiles: ran,
             considered: considered,
-            failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp))
+            failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp), ranToEnd: ranToEnd,
+            notRetiredReason: notRetiredReason)
     }
 
     /// Exit 0 with nothing left on the table.
