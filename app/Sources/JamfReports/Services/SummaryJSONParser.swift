@@ -662,9 +662,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
 }
 
 extension DailySummary {
-    /// False when any number is non-finite or past `SummaryJSONParser.maxSummaryNumber`, a count
-    /// is negative, or a
-    /// mobile share counts more devices than report the field.
+    /// False when any number is non-finite or past `SummaryJSONParser.maxSummaryNumber`, a share
+    /// is outside 0-100 (the writers cap every one), a count is negative, or a mobile share
+    /// counts more devices than report the field.
     var numbersAreInRange: Bool {
         let limit = SummaryJSONParser.maxSummaryNumber
         let percents = [
@@ -679,7 +679,7 @@ extension DailySummary {
             staleCount, actionItemsP0, actionItemsP1, actionItemsP2, noBaselineActive,
             mobileDeviceCount,
         ].compactMap { $0 } + (mobile?.counts ?? []) + environmentCounts
-        return percents.allSatisfy { $0.isFinite && abs($0) <= Double(limit) }
+        return percents.allSatisfy { $0.isFinite && (0...100).contains($0) }
             // A count of devices is never negative; a summary with one is damaged.
             && counts.allSatisfy { (0...limit).contains($0) }
             && mobile?.sharesAreConsistent != false

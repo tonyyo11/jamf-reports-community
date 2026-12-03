@@ -70,6 +70,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- A daily summary with a percentage below 0 or above 100 is set aside as damaged, like one with a negative device count, instead of showing a figure such as "72000.0%" in Overview's Since last collect. The app never writes such a value; a hand-edited file or a peer's copy could.
 - Computers opens faster on a large fleet. Its summary figures (stale count, patch issues, FileVault, security gaps, macOS versions) are now worked out in the background, once per inventory load instead of twice, so the window no longer freezes for over a second while they are counted; a figure shows a dash until it is ready, and the stale count shows one while a new stale window is counted.
 - Trends no longer keeps the app busy while it sits open. The pulse on a worsening metric and on the latest archive bar redrew every chart on the page on every frame, which used a quarter to half of the app's main thread for as long as Trends was on screen.
 - Changing the Trends range on a year of history takes about half as long: the chart no longer rescans every daily summary for each point it draws.
