@@ -538,7 +538,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
 
     /// The newest run of measured days that share the metric's basis, oldest first; nil for a
     /// metric with one definition. The bases are the ones the alerts, the HTML report and the
-    /// period report compare: `securityScoreBasis`, `complianceIsProxy` and `patchPctBasis`.
+    /// period report compare: `securityScoreBasis`, `complianceIsProxy`, `patchPctBasis` and the mobile `osCurrentBasis`.
     nonisolated static func comparableValues(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [Double]? {
@@ -553,6 +553,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .securityScore: read = { ($0.securityScore, $0.securityScoreBasis) }
         case .compliance: read = { ($0.compliancePct, $0.complianceIsProxy.map { "\($0)" }) }
         case .patch: read = { ($0.patchPct, $0.patchPctBasis) }
+        case .mobileOSCurrent:
+            read = { ($0.mobile?.osCurrent?.pct, $0.mobile?.osCurrentBasis) }
         case .appInstallersAtLevel, .patchPoliciesAtLevel:
             read = { summary in
                 let group = deploymentGroup(metric, in: summary)
