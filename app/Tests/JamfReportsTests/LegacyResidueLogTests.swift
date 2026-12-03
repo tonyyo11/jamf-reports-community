@@ -98,6 +98,18 @@ final class LegacyResidueLogTests: XCTestCase {
         XCTAssertFalse(LegacyResidueLog.claimDay(key: "r10", appSupport: blocker))
     }
 
+    /// With no day stamp the line is not appended either: it would repeat on every wake and the
+    /// 1 MB cap would then empty the log of the record it keeps.
+    func testALineIsNotAppendedWhenTheDayCannotBeStamped() throws {
+        let blocker = root.appendingPathComponent("blocker")
+        try Data().write(to: blocker)
+        for _ in 0..<2 {
+            XCTAssertThrowsError(try LegacyResidueLog.appendOncePerDay(
+                key: "plist", "kept a.plist", in: logs, appSupport: blocker))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: log.path))
+    }
+
     /// A stamp file that cannot be read logs again rather than staying silent.
     func testUnreadableStampFileStillLogs() throws {
         try Data("not json".utf8).write(

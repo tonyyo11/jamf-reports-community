@@ -653,6 +653,36 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
     }
 
+    /// A label names the workspace of a profile since removed from jamf-cli, or one under 4
+    /// characters, which no seed covers: the label's profile part is replaced outright.
+    func testLegacyCleanupLogHidesTheProfilePartOfEveryLegacyLabel() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let staging = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let log = workspace.root.appendingPathComponent("legacy-cleanup.log")
+        let prefix = LaunchAgentWriter.labelPrefix
+        try ("2026-12-02T00:00:00Z retired the pre-2.8 plist \(prefix).Gone-Campus.daily-report\n"
+            + "2026-12-02T00:00:01Z kept the pre-2.8 launchd log folder \(prefix).Zed.backup\n"
+            + "2026-12-02T00:00:02Z kept \(prefix).multi.freshness and \(prefix).tick\n")
+            .write(to: log, atomically: true, encoding: .utf8)
+        var sources = workspace.sources
+        sources.legacyCleanupLog = log
+
+        _ = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: staging,
+            redactor: DiagnosticRedactor(), options: .init(), now: Date())
+
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("legacy-cleanup.log"), encoding: .utf8)
+        for leaked in ["Gone-Campus", ".Zed."] {
+            XCTAssertFalse(staged.contains(leaked), "\(leaked) leaked: \(staged)")
+        }
+        for kept in ["daily-report", ".backup", "\(prefix).multi.freshness", "\(prefix).tick"] {
+            XCTAssertTrue(staged.contains(kept), "\(kept) lost: \(staged)")
+        }
+    }
+
     func testStageFilesLeavesOutAMissingLegacyCleanupLog() throws {
         let workspace = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: workspace.root) }

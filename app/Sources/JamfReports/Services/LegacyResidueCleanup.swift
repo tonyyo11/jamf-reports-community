@@ -94,7 +94,12 @@ enum LegacyResidueCleanup {
         let fd = open(deps.logsDir.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { return 0 }
         defer { close(fd) }
-        guard let names = names(in: fd) else { return 0 }
+        guard let listed = names(in: fd, limit: maxEntries + 1) else { return 0 }
+        let names = listed.prefix(maxEntries)
+        if listed.count > maxEntries {
+            deps.logOncePerDay("r6-cut", "looked at the first \(maxEntries) entries of the "
+                + "pre-2.8 launchd log folder only; the rest were not judged")
+        }
         // Read once, and only when a folder reaches that gate.
         var outputPaths: [[String]]?, readPaths = false
         var moved = 0, claimed = false, calls = 0
@@ -355,8 +360,12 @@ enum LegacyResidueCleanup {
     @discardableResult
     static func moveArchivedPlists(deps: Dependencies) -> ArchiveTally {
         var tally = ArchiveTally()
-        // The two roots are one folder on most Macs; the second pass then finds nothing.
-        for root in deps.roots() { sweepOldArchive(under: root, deps: deps, tally: &tally) }
+        // The two roots are one folder on most Macs (or a link to it): once, so a file left in
+        // it counts once.
+        var seen = Set<String>()
+        for root in deps.roots() where seen.insert(root.resolvingSymlinksInPath().path).inserted {
+            sweepOldArchive(under: root, deps: deps, tally: &tally)
+        }
         if tally.changed {
             deps.log(tally.line)
         } else if tally.left > 0 {
@@ -420,15 +429,15 @@ enum LegacyResidueCleanup {
     }
 
     /// `name` is a regular file staged as `AtomicInstall.stagedURL` names it (`.<name>.tmp-<uuid>`)
-    /// and older than `AtomicInstall.staleStagingAge`.
+    /// and older than `AtomicInstall.staleStagingAge` by `stagingAgeStamp`.
     private static func isStaleStaging(_ name: String, in folder: HeldFolder) -> Bool {
         guard name.hasPrefix("."), let marker = name.range(of: ".tmp-", options: .backwards),
               UUID(uuidString: String(name[marker.upperBound...])) != nil else { return false }
         var info = stat()
         guard fstatat(folder.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0,
               info.st_mode & S_IFMT == S_IFREG else { return false }
-        let age = Date().timeIntervalSince1970 - TimeInterval(info.st_mtimespec.tv_sec)
-        return age > AtomicInstall.staleStagingAge
+        return Date().timeIntervalSince(AtomicInstall.stagingAgeStamp(info))
+            > AtomicInstall.staleStagingAge
     }
 
     /// The names in the folder `fd` holds, at most `maxEntries` read: a peer can fill a shared

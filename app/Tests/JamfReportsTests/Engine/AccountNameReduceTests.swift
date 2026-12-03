@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -389,6 +390,29 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(stateFiles, [])
     }
 
+    /// An automatic collect with nothing to check must not leave an unfinished record that a
+    /// kill before the closing write would keep ("has not finished" in Doctor). The lock is
+    /// lost after the first look, so only the early write could put the file there.
+    func testAnEmptyPlanWritesNoEarlyUnfinishedRecordAndStampsThePassClock() throws {
+        func run(stillHolds: @escaping @Sendable () -> Bool) throws
+            -> ReportEngine.AccountNameReduceRecord? {
+            ReportEngine.reduceAccountNames(
+                workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+                shouldStop: { false }, stillHolds: stillHolds,
+                gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
+        }
+        let first = OSAllocatedUnfairLock(initialState: true)
+        let record = try run { first.withLock { let was = $0; $0 = false; return was } }
+        XCTAssertEqual(record?.completedAt, now)
+        XCTAssertEqual(stateFiles, [], "nothing planned, nothing written")
+
+        try snapshot("computers", "2026-01-01T000000", Self.names)
+        first.withLock { $0 = true }
+        _ = try run { first.withLock { let was = $0; $0 = false; return was } }
+        XCTAssertEqual(stateFiles, [ReportEngine.accountNamesResultFile],
+                       "a non-empty plan still writes the unfinished record first")
+    }
+
     // MARK: - Folders
 
     func testTheArchiveAndBothCacheFoldersAreReduced() throws {
@@ -455,7 +479,7 @@ final class AccountNameReduceTests: XCTestCase {
         let recovered = file.deletingLastPathComponent()
             .appendingPathComponent("\(file.lastPathComponent).recovered-1")
         try Data(Self.names.utf8).write(to: recovered)
-        XCTAssertEqual(try reduce()?.reduced, 2)
+        XCTAssertEqual(try underMtimeStagingClock { try reduce() }?.reduced, 2)
         XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path))
         XCTAssertFalse(try text(recovered).contains("Placeholder Name"))
     }

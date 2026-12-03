@@ -144,7 +144,7 @@ extension ConfigDoctorService {
                     false, true))
             } else {
                 entries.append((
-                    file, L("its schedule was imported, and launchd still loads this file, so the schedule can run twice"),
+                    file, L("its schedule was imported, and launchd may still load this file, so the schedule could run twice"),
                     false, true))
             }
         }
