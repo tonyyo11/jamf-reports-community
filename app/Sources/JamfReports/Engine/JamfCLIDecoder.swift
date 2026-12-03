@@ -204,7 +204,7 @@ struct PatchFailureRow: Decodable, Sendable, Identifiable, Equatable {
     let device: String
     let deviceId: String
     let statusDate: String
-    let attempt: Int
+    let attempt: Int?
     let lastAction: String
     let serial: String
     let osVersion: String
@@ -255,7 +255,7 @@ extension PatchFailureRow {
         device = text(.device)
         deviceId = text(.deviceId)
         statusDate = text(.statusDate)
-        attempt = (try? c.decodeIfPresent(AnyCodable.self, forKey: .attempt))?.intValue ?? 0
+        attempt = (try? c.decodeIfPresent(AnyCodable.self, forKey: .attempt))?.intValue
         lastAction = text(.lastAction)
         serial = text(.serial)
         osVersion = text(.osVersion)

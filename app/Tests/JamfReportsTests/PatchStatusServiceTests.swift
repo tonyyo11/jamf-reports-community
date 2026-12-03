@@ -117,7 +117,7 @@ final class PatchStatusServiceTests: XCTestCase {
 
         let snapshot = try XCTUnwrap(
             PatchStatusService.load(from: titlesURL, failuresURL: failuresURL))
-        XCTAssertEqual(snapshot.failures.map(\.attempt), [3, 0])
+        XCTAssertEqual(snapshot.failures.map(\.attempt), [3, nil])
         XCTAssertEqual(snapshot.devicesWithFailures, 2)
     }
 

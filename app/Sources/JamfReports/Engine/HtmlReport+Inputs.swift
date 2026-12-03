@@ -12,9 +12,9 @@ extension HtmlReport {
     /// profile or app that errored.
     struct FailureReport {
         let days: Int?
-        let totalErrors: Int
+        let totalErrors: Int?
         let uniqueItems: Int
-        let uniqueDevices: Int
+        let uniqueDevices: Int?
         let failures: [[String: Any]]
     }
 
@@ -236,9 +236,9 @@ extension HtmlReport {
         let failures = envelope["failures"] as? [[String: Any]] ?? []
         return FailureReport(
             days: asInt(summary["days"]),
-            totalErrors: asInt(summary["total_errors"]) ?? 0,
+            totalErrors: asInt(summary["total_errors"]),
             uniqueItems: asInt(summary[uniqueKey]) ?? failures.count,
-            uniqueDevices: asInt(summary["unique_devices"]) ?? 0,
+            uniqueDevices: asInt(summary["unique_devices"]),
             failures: failures)
     }
 

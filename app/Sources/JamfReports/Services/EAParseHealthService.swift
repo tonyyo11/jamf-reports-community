@@ -231,7 +231,7 @@ struct EAParseHealthService {
             .filter { $0.pathExtension.lowercased() == "json" }
             .filter { $0.lastPathComponent.lowercased() != "manifest.json" }
             .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) },
-            descending: true, fm: fm)
+            descending: true)
 
         switch twoNewestDistinctDays(snapshots, fm: fm, inside: dataDir) {
         case .found(let current, let previous):
