@@ -174,8 +174,16 @@ enum AtomicInstall {
         }
     }
 
+    /// The date a staging entry's age is judged by: its status-change time, which a
+    /// `RENAME_SWAP` updates. `SnapshotRewriteWalk` stages bytes under the file's OLD mtime, so
+    /// that name holds a live rewrite (or the swapped-out original) with an old mtime a peer's
+    /// sweep must not take. A test cannot backdate a ctime and binds a reader of the mtime.
+    @TaskLocal static var stagingAgeStamp: @Sendable (stat) -> Date = {
+        Date(timeIntervalSince1970: TimeInterval($0.st_ctimespec.tv_sec))
+    }
+
     /// Removes the staging entries a crash, or the tick's give-up exit, left in `parent`, older
-    /// than `staleStagingAge`: hidden `.<name>.tmp-<uuid>` entries (the UUID must parse) of the
+    /// than `staleStagingAge` (by `stagingAgeStamp`): hidden `.<name>.tmp-<uuid>` entries (the UUID must parse) of the
     /// shapes `scope` lists, each `lstat`-checked; a link is never touched. Another tool's
     /// `.tmp-` files in a folder a person chose are left alone.
     static func removeStaleStaging(
@@ -201,8 +209,7 @@ enum AtomicInstall {
             guard kind == S_IFREG || kind == S_IFDIR,
                   scope.stages(original: name[..<marker.lowerBound], isDirectory: kind == S_IFDIR)
             else { continue }
-            let modified = Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec))
-            if now.timeIntervalSince(modified) > staleStagingAge { discard(url) }
+            if now.timeIntervalSince(stagingAgeStamp(info)) > staleStagingAge { discard(url) }
         }
     }
 

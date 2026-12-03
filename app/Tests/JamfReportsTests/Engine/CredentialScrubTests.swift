@@ -157,7 +157,7 @@ final class CredentialScrubTests: XCTestCase {
         let recoveredLog = try write(Self.dirtyLog, logs.appendingPathComponent(
             "a.20250101-120000.log.recovered-1700000000"))
 
-        scrub()
+        underMtimeStagingClock { scrub() }
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagedBak.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagedLog.path))
