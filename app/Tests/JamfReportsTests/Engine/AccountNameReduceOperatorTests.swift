@@ -135,7 +135,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         try await Self.run(profile, deps, run ?? .init(profile: profile))
     }
 
-    private static func run(
+    nonisolated private static func run(
         _ profile: String, _ deps: ReportEngine.OperatorReduceDependencies,
         _ run: ReportEngine.AccountNameReduceRun
     ) async throws -> ReportEngine.OperatorReduceOutcome {
@@ -499,8 +499,11 @@ final class AccountNameReduceOperatorTests: XCTestCase {
             return .acquire
         }
         let profile = profile
-        let held = deps  // a `let` copy, so the detached closure is Sendable on Swift 6.1
-        let pass = Task.detached { try await Self.run(profile, held, .init(profile: profile)) }
+        let held = deps
+        // Explicitly @Sendable and nonisolated: Swift 6.1 infers this closure main-actor isolated.
+        let pass = Task.detached { @Sendable in
+            try await Self.run(profile, held, .init(profile: profile))
+        }
         for _ in 0..<1000 where entered.all.isEmpty {
             try await Task.sleep(nanoseconds: 5_000_000)
         }
