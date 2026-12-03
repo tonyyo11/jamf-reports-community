@@ -68,6 +68,7 @@ versions in this repository map to git tags.
 ### Fixed
 
 - Old launchd log folders that also hold the old Python runner's `status.json` are now moved to the Trash with the rest of that leftover, not kept.
+- Config Doctor and the run log keep saying which saved snapshots may still hold account names after a second pass; the files the cleanup cannot use (a link, a hard link, one over the size limit, or one that isn't JSON) were dropped from the warning on the next pass.
 - On a Mac west of UTC, release dates showed one day early in the workbook's OS Currency tab, the HTML report's OS currency section, OS Updates (all from SOFA) and Patch Compliance's Version History card. They now show the day the source gives.
 - Mobile Devices no longer captions its total as "iOS and iPadOS devices": the total also counts Apple TV and Vision Pro.
 - With a Needs attention filter set, Mobile Devices no longer judges every device again on each click: the findings are judged once when the screen loads (selecting a row took about 17 ms at 6,000 devices). The Health Audit's Mobile Devices card judges the fleet once instead of once per finding.
