@@ -69,6 +69,7 @@ versions in this repository map to git tags.
 
 - On a Mac west of UTC, release dates showed one day early in the workbook's OS Currency tab, the HTML report's OS currency section, OS Updates (all from SOFA) and Patch Compliance's Version History card. They now show the day the source gives.
 - Mobile Devices no longer captions its total as "iOS and iPadOS devices": the total also counts Apple TV and Vision Pro.
+- With a Needs attention filter set, Mobile Devices no longer judges every device again on each click: the findings are judged once when the screen loads (selecting a row took about 17 ms at 6,000 devices). The Health Audit's Mobile Devices card judges the fleet once instead of once per finding.
 - One file the permission sweep cannot change (on a network folder, for example) no longer makes the sweep run again at every launch; it is counted in `legacy-cleanup.log` instead.
 - A scan time far in the future, or a scan file stamped in the future, no longer makes a Mac look freshly scanned; it is rescanned and shows no Scanned date.
 - Security Posture shows a dash for Total Computers, and no total in its insight, when the security report has no device total, instead of 0.

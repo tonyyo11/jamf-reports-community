@@ -20,9 +20,10 @@ struct MobileFleetView: View {
     /// Finding the devices table is filtered to (a Health Audit count opens it set); applies
     /// with `supervisionFilter`, both must hold.
     @State private var findingFilter: MobileFinding?
-    @State private var findingContext: MobileFinding.Context?
-    /// Devices per finding for `findingContext`; a finding no device reports is absent.
-    @State private var findingCounts: [MobileFinding: Int] = [:]
+    /// Each finding's devices, by position in `snapshot.richDevices`, judged once per load so a
+    /// row click does not judge the fleet again; a finding no device reports is absent.
+    @State private var findingMembers: [MobileFinding: [Int]] = [:]
+    private var findingCounts: [MobileFinding: Int] { findingMembers.mapValues(\.count) }
 
     var body: some View {
         PageScaffold {
@@ -97,12 +98,13 @@ struct MobileFleetView: View {
         if loadedSource != source {
             loadedSource = nil
             snapshot = .empty
+            findingMembers = [:]
             findingFilter = nil
         }
         guard !workspace.demoMode else {
             let context = DemoData.mobileFindingContext
-            apply(Self.demoSnapshot, context: context,
-                  counts: Self.demoSnapshot.findingCounts(context), source: source)
+            apply(Self.demoSnapshot,
+                  members: Self.demoSnapshot.findingMembers(context), source: source)
             return
         }
         let profile = workspace.profile
@@ -112,22 +114,20 @@ struct MobileFleetView: View {
             read: {
                 let loaded = MobileFleetService.load(profile: profile)
                 let context = loaded.findingContext(staleDays: staleDays, now: Date())
-                return (loaded, context, loaded.findingCounts(context))
+                return (loaded, loaded.findingMembers(context))
             }
         ) else { return }
-        apply(loaded.0, context: loaded.1, counts: loaded.2, source: source)
+        apply(loaded.0, members: loaded.1, source: source)
     }
 
     private func apply(
-        _ loaded: MobileFleetService.Snapshot, context: MobileFinding.Context,
-        counts: [MobileFinding: Int], source: String
+        _ loaded: MobileFleetService.Snapshot, members: [MobileFinding: [Int]], source: String
     ) {
         snapshot = loaded
-        findingContext = context
-        findingCounts = counts
+        findingMembers = members
         // A reload whose data no longer reports the finding must not leave its chip over an
         // empty table.
-        if let active = findingFilter, counts[active] == nil { findingFilter = nil }
+        if let active = findingFilter, members[active] == nil { findingFilter = nil }
         supervisionFilter = nil
         loadedSource = source
         applyPendingFilter()
@@ -1029,12 +1029,10 @@ struct MobileFleetView: View {
     /// fleet's first 50 reach the table.
     private var tableRows: [Either<MobileDeviceListRow, MobileDeviceInventoryItem>] {
         if !snapshot.richDevices.isEmpty {
-            var matched = MobileFleetService.devices(snapshot.richDevices, in: supervisionFilter)
-            if let findingFilter, let findingContext {
-                matched = snapshot.devices(
-                    matched, affectedBy: findingFilter, context: findingContext)
-            }
-            return matched.map { .right($0) }
+            let devices = findingFilter.map { finding in
+                (findingMembers[finding] ?? []).map { snapshot.richDevices[$0] }
+            } ?? snapshot.richDevices
+            return MobileFleetService.devices(devices, in: supervisionFilter).map { .right($0) }
         }
         return snapshot.lightDevices.map { .left($0) }
     }
