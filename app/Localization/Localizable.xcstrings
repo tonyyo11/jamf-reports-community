@@ -158885,42 +158885,42 @@
         }
       }
     },
-    "its schedule was imported, and launchd still loads this file, so the schedule can run twice" : {
+    "its schedule was imported, and launchd may still load this file, so the schedule could run twice" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sein Zeitplan wurde importiert, und launchd lädt diese Datei noch, sodass der Zeitplan doppelt laufen kann"
+            "value" : "sein Zeitplan wurde importiert, und launchd lädt diese Datei möglicherweise noch, sodass der Zeitplan doppelt laufen könnte"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "su programación se importó y launchd sigue cargando este archivo, por lo que la programación puede ejecutarse dos veces"
+            "value" : "su programación se importó y es posible que launchd siga cargando este archivo, por lo que la programación podría ejecutarse dos veces"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sa planification a été importée et launchd charge toujours ce fichier, donc la planification peut s’exécuter deux fois"
+            "value" : "sa planification a été importée et launchd charge peut-être encore ce fichier, donc la planification pourrait s’exécuter deux fois"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "la sua pianificazione è stata importata e launchd carica ancora questo file, quindi la pianificazione può essere eseguita due volte"
+            "value" : "la sua pianificazione è stata importata e launchd potrebbe ancora caricare questo file, quindi la pianificazione potrebbe essere eseguita due volte"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スケジュールは取り込み済みですが、launchdがこのファイルをまだ読み込んでいるため、スケジュールが二重に実行されることがあります"
+            "value" : "スケジュールは取り込み済みですが、launchdがこのファイルをまだ読み込んでいる可能性があり、スケジュールが二重に実行されるおそれがあります"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "o agendamento dele foi importado e o launchd ainda carrega este arquivo, então o agendamento pode ser executado duas vezes"
+            "value" : "o agendamento dele foi importado e o launchd ainda pode carregar este arquivo, então o agendamento poderia ser executado duas vezes"
           }
         }
       }
