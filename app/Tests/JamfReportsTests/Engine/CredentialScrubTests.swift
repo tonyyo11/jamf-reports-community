@@ -1,3 +1,5 @@
+import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -594,5 +596,50 @@ final class CredentialScrubWiringTests: XCTestCase {
         let marker = try WorkspacePaths.stateDir(for: profile)
             .appendingPathComponent(ReportEngine.credentialScrubMarker)
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    /// A peer holds the shared-workspace claim (a forced run proceeds beside it without holding
+    /// one): the scrub waits, writes no day marker and says so; the run's own claim is not a peer.
+    func testAPeersLiveClaimDefersTheScrubWithoutAMarker() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScrubPeer-\(UUID().uuidString)", isDirectory: true)
+        let profile = "scrubpeer"
+        let workspace = root.appendingPathComponent(profile, isDirectory: true)
+        let automation = workspace.appendingPathComponent("automation", isDirectory: true)
+        try FileManager.default.createDirectory(at: automation, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let dirty = "notify:\n  url: \"https://hooks.slack.com/services/T0/B0/abcdef\"\n"
+        let bak = workspace.appendingPathComponent("config.yaml.bak-20250101-120000")
+        try dirty.write(to: bak, atomically: true, encoding: .utf8)
+        let peer = SharedWorkspace.Claim(
+            host: .init(id: "other-mac-id", name: "Other Mac"), operation: "merge",
+            startedAt: Date(), expiresAt: Date().addingTimeInterval(1800), pid: 1,
+            appVersion: "test")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(peer).write(
+            to: automation.appendingPathComponent(SharedWorkspace.claimFilename))
+        let lock = TickLock(url: root.appendingPathComponent(".tick.lock"))
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+
+        try await CLIRun.exclusively(profile: profile, lock: lock) {
+            try await CollectRouter.run(
+                workspace: try WorkspaceID(validating: profile), tiers: [.refresh], force: true,
+                config: nil,
+                proCollect: { _, _, _, _, _, _, _ in .collected },
+                gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+                onLine: { line in lines.withLock { $0.append(line.text) } })
+        }
+
+        XCTAssertEqual(try String(contentsOf: bak, encoding: .utf8), dirty, "left as it was")
+        let marker = try WorkspacePaths.stateDir(for: profile)
+            .appendingPathComponent(ReportEngine.credentialScrubMarker)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        XCTAssertEqual(lines.withLock { $0.filter { $0.hasPrefix("[info] credential scrub skipped") } }
+            .count, 1)
     }
 }

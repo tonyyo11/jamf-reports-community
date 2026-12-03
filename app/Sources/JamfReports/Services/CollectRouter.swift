@@ -354,9 +354,17 @@ enum CollectRouter {
         // when the gate let the run in and nothing threw. The workspace passes rewrite files in
         // place, so they run only while this process holds the tick lock.
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
-            ReportEngine.scrubCredentials(
-                workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
-                now: now, onLine: onLine)
+            if let peer = livePeerClaim(profile: profile) {
+                // The scrub rewrites logs and backup copies a peer's merge or account-name pass
+                // may be planning over; the day marker is not written, so the next run retries.
+                onLine(.init(timestamp: Date(), level: .info, text:
+                    "[info] credential scrub skipped: \(peer.host.display) holds the "
+                    + "shared-workspace claim (\(peer.operation)); it runs after a later collect"))
+            } else {
+                ReportEngine.scrubCredentials(
+                    workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
+                    now: now, onLine: onLine)
+            }
             // On the run's remaining budget, capped at the scan budget from here (a GUI collect
             // has no run budget); never `stopsRun`, so a stop opens no split day.
             let passStart = Date()
@@ -384,6 +392,16 @@ enum CollectRouter {
             plan: landed.schoolScanPlan ?? .stateUnavailable,
             devicesData: landed.schoolDevices, locateJamfCLI: locateJamfCLI,
             limits: limits, now: now, onLine: onLine)
+    }
+
+    /// Another host's live claim, read now: this run's own is released by here, and a forced run
+    /// beside a peer never held one. Read whatever the storage, since only a shared workspace
+    /// has a foreign claim and a peer-written `enabled: false` must not switch this off.
+    private static func livePeerClaim(profile: String) -> SharedWorkspace.Claim? {
+        guard case .blocked(let live) = SharedWorkspace.decide(
+            existing: SharedWorkspace.readClaim(profile: profile),
+            me: SharedWorkspace.currentHost, now: Date()) else { return nil }
+        return live
     }
 
     private static func runProducts(
