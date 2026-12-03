@@ -83,7 +83,7 @@ struct MobileFleetView: View {
 
     private var subtitle: String? {
         guard snapshot.totalDevices > 0 else { return nil }
-        return (snapshot.totalDevices == 1 ? L("\(snapshot.totalDevices) mobile device across iOS and iPadOS.") : L("\(snapshot.totalDevices) mobile devices across iOS and iPadOS."))
+        return (snapshot.totalDevices == 1 ? L("\(snapshot.totalDevices) mobile device.") : L("\(snapshot.totalDevices) mobile devices."))
     }
 
     // MARK: - Data loading
@@ -298,7 +298,7 @@ struct MobileFleetView: View {
             StatTile(
                 label: L("Total Mobile Devices"),
                 value: "\(snapshot.totalDevices)",
-                sub: L("iOS and iPadOS devices"),
+                sub: L("Every mobile device type"),
                 fillsHeight: true
             )
             StatTile(
