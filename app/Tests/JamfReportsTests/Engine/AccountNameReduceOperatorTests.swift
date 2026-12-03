@@ -88,12 +88,26 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
     }
 
+    /// Polls `condition` until it holds or `timeout` passes. The renewal runs on the cooperative
+    /// pool, which a busy CI runner can starve past any fixed sleep.
+    @discardableResult
+    nonisolated private static func waitUntil(
+        timeout: TimeInterval = 10, _ condition: () -> Bool
+    ) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() > deadline { return false }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        return true
+    }
+
     /// The live claim functions (the claim held through `ClaimHold`, renewed every
     /// `renewEvery`) and a hold on a real temporary lock (`bodyHold` bound). `onRead` runs
     /// before the pass reads its Nth file (1 is the newest).
     private func deps(
         hold: TickLockHold? = nil, calls: Calls = Calls(), renewEvery: TimeInterval = 3600,
-        walk: SnapshotRewriteWalk.Dependencies = .live,
+        walk: SnapshotRewriteWalk.Dependencies = .live, lost: Calls? = nil,
         onRead: (@Sendable (Int) -> Void)? = nil
     ) throws -> ReportEngine.OperatorReduceDependencies {
         var deps = ReportEngine.OperatorReduceDependencies.live
@@ -110,7 +124,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         let liveHold = deps.holdClaim
         deps.holdClaim = { profile, every, onLost in
             calls.add("hold")
-            return liveHold(profile, every, onLost)
+            return liveHold(profile, every) { lost?.add("lost"); onLost() }
         }
         deps.claimRenewal = renewEvery
         var walk = walk
@@ -185,7 +199,10 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         let profile = profile
         let deps = try deps(hold: hold, renewEvery: 0.05) { _ in
             let before = SharedWorkspace.readClaim(profile: profile)
-            Thread.sleep(forTimeInterval: 1.2)
+            Self.waitUntil {
+                (SharedWorkspace.readClaim(profile: profile)?.startedAt ?? .distantPast)
+                    > (before?.startedAt ?? .distantFuture)
+            }
             let after = SharedWorkspace.readClaim(profile: profile)
             seen.add(after?.operation ?? "none")
             seen.add((after?.startedAt ?? .distantPast) > (before?.startedAt ?? .distantFuture)
@@ -203,10 +220,11 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         defer { hold.release() }
         let files = try ["2026-01-01T000000", "2026-01-02T000000"].map { try snapshot($0) }
         let claimURL = claimURL
-        let deps = try deps(hold: hold, renewEvery: 0.02) { index in
+        let lost = Calls()
+        let deps = try deps(hold: hold, renewEvery: 0.02, lost: lost) { index in
             guard index == 1 else { return }
             try? Self.plantPeerClaim(at: claimURL, expiresIn: 600)
-            Thread.sleep(forTimeInterval: 0.4)
+            Self.waitUntil { !lost.all.isEmpty }
         }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
@@ -224,9 +242,10 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         defer { hold.release() }
         try snapshot("2026-01-01T000000")
         let claimURL = claimURL
-        let deps = try deps(hold: hold, renewEvery: 0.02) { _ in
+        let lost = Calls()
+        let deps = try deps(hold: hold, renewEvery: 0.02, lost: lost) { _ in
             try? FileManager.default.removeItem(at: claimURL)
-            Thread.sleep(forTimeInterval: 0.4)
+            Self.waitUntil { !lost.all.isEmpty }
         }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }

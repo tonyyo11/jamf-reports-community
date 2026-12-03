@@ -170,25 +170,65 @@ final class DevicesViewListCacheTests: XCTestCase {
         }
     }
 
-    func testFiguresSurviveAListChangeButNotADataChange() {
-        let cache = Screen.ListCache()
+    private func figuresKey(
+        revision: Int = 1, demo: Bool = false, staleDays: Int = 30, warningDays: Int = 90,
+        hour: Int = 490_000
+    ) -> Screen.FiguresKey {
+        Screen.FiguresKey(
+            snapshotRevision: revision, demoMode: demo, staleDays: staleDays,
+            warningDays: warningDays, hourBucket: hour)
+    }
+
+    func testFiguresMatchTheSnapshotsOwnCalculations() {
         let snapshot = DeviceInventorySnapshot(
             devices: fleet(50), patchTitles: [], sourceFiles: [], warnings: [],
             generatedAt: "", generatedDate: nil, isDemo: false)
-        let first = listKey()
-        func figures(_ key: Screen.ListKey) -> Screen.Figures {
-            cache.figures(for: key.data) { Screen.Figures(snapshot: snapshot, rule: rule, warningDays: 90, now: Date()) }
-        }
-        let built = figures(first)
-        _ = figures(listKey(query: "mac"))
-        _ = figures(listKey(filter: .patch))
-        XCTAssertEqual(cache.figureBuilds, 1, "typing in the search box leaves the figures alone")
+        let now = Date()
+        let built = Screen.Figures(snapshot: snapshot, rule: rule, warningDays: 90, now: now)
         XCTAssertEqual(built.patchIssueCount, snapshot.patchIssueCount)
         XCTAssertEqual(built.osDistribution, snapshot.osDistribution)
         XCTAssertEqual(built.fileVaultPercent, snapshot.fileVaultPercent)
-        _ = figures(listKey(staleDays: 60))
-        _ = figures(listKey(revision: 1))
-        XCTAssertEqual(cache.figureBuilds, 3)
+        XCTAssertEqual(built.staleCount, snapshot.staleCount(rule, now: now))
+        XCTAssertEqual(built.securityGapCount, snapshot.securityGapCount)
+    }
+
+    /// Another snapshot's figures are never drawn beside this one (L104).
+    func testFiguresOfAnotherSnapshotOrModeAreNotShown() {
+        let figures = Screen.Figures(
+            snapshot: .empty, rule: rule, warningDays: 90, now: Date())
+        let state = Screen.FiguresState(key: figuresKey(), figures: figures)
+        XCTAssertNil(Screen.figuresToShow(state, for: figuresKey(revision: 2)).figures)
+        XCTAssertNil(Screen.figuresToShow(state, for: figuresKey(demo: true)).figures)
+        XCTAssertNil(Screen.figuresToShow(nil, for: figuresKey()).figures)
+        let same = Screen.figuresToShow(state, for: figuresKey())
+        XCTAssertNotNil(same.figures)
+        XCTAssertTrue(same.ruleCurrent)
+    }
+
+    /// A new stale window, hour or warning window keeps the snapshot's figures on screen but
+    /// marks the rule-dependent ones (the stale count) not current until the rebuild lands.
+    func testARuleHourOrWarningChangeKeepsTheFiguresButNotAsCurrent() {
+        let figures = Screen.Figures(
+            snapshot: .empty, rule: rule, warningDays: 90, now: Date())
+        let state = Screen.FiguresState(key: figuresKey(), figures: figures)
+        for moved in [figuresKey(staleDays: 60), figuresKey(hour: 490_001),
+                      figuresKey(warningDays: 30)] {
+            let shown = Screen.figuresToShow(state, for: moved)
+            XCTAssertNotNil(shown.figures, "\(moved)")
+            XCTAssertFalse(shown.ruleCurrent, "\(moved)")
+        }
+    }
+
+    /// Only the Management filter reads the figures, so only its rows are keyed on them.
+    func testOnlyTheManagementFilterIsKeyedOnTheFigures() {
+        let state = Screen.FiguresState(
+            key: figuresKey(),
+            figures: Screen.Figures(snapshot: .empty, rule: rule, warningDays: 90, now: Date()))
+        XCTAssertEqual(Screen.managementKey(filter: .management, state: state), figuresKey())
+        for filter in Screen.DeviceFilter.allCases where filter != .management {
+            XCTAssertNil(Screen.managementKey(filter: filter, state: state), "\(filter)")
+        }
+        XCTAssertNil(Screen.managementKey(filter: .management, state: nil))
     }
 
     func testARiskIsRatedOncePerDataAndRatedAgainWhenTheDataMoves() {

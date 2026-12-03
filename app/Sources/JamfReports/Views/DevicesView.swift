@@ -35,6 +35,10 @@ struct DevicesView: View {
     /// Bumped whenever `snapshot` or `agentStatusLookup` is replaced, so the cached list and
     /// risk ratings rebuild on exactly the changes that can alter them.
     @State private var dataRevision = 0
+    /// Bumped only when `snapshot` is replaced: what `Figures` are keyed on.
+    @State private var snapshotRevision = 0
+    /// Built off the main actor by `rebuildFigures`; read through `figuresToShow`.
+    @State private var figuresState: FiguresState?
     @State private var listCache = ListCache()
     /// Per-kind newest-file dates for the freshness chip row (Devices merges
     /// several kinds; the snapshot's single generatedDate can't express that).
@@ -173,13 +177,14 @@ struct DevicesView: View {
         let data = dataKey
         let key = ListKey(
             data: data, query: query, osFilter: osFilter, filter: filter, sortOrder: sortOrder,
-            change: changeFilter, changeRevision: changeRevision)
+            change: changeFilter, changeRevision: changeRevision,
+            management: Self.managementKey(filter: filter, state: figuresState))
         return listCache.list(for: key) {
             Self.buildRows(
                 devices: activeSnapshot.devices, query: query, osFilter: osFilter, filter: filter,
                 sortOrder: sortOrder, policy: activeSnapshot.securityPolicy, staleRule: staleRule,
                 contactGapDays: activeSnapshot.contactGapDays, now: evaluationDate,
-                needsManagementAttention: { figures.management.needsAttention($0) },
+                needsManagementAttention: { management?.needsAttention($0) ?? false },
                 changeKeep: changeFilter.map { _ in
                     Self.changeKeep(changeResult, match: changeMatch)
                 },
@@ -200,12 +205,38 @@ struct DevicesView: View {
         max(Int(workspace.configState.certWarningDays) ?? ManagementHealth.defaultWarningDays, 1)
     }
 
-    private var figures: Figures {
-        listCache.figures(for: dataKey) {
-            Figures(
-                snapshot: activeSnapshot, rule: staleRule, warningDays: certWarningDays,
-                now: evaluationDate)
-        }
+    private var figuresKey: FiguresKey {
+        FiguresKey(
+            snapshotRevision: snapshotRevision, demoMode: workspace.demoMode,
+            staleDays: staleDays, warningDays: certWarningDays,
+            hourBucket: Int(Date().timeIntervalSince1970 / 3600))
+    }
+
+    /// This snapshot's figures, or nil while they are built.
+    private var figures: Figures? { Self.figuresToShow(figuresState, for: figuresKey).figures }
+
+    /// False while a rebuild for a new stale window, hour or warning days is under way.
+    private var staleFiguresCurrent: Bool {
+        Self.figuresToShow(figuresState, for: figuresKey).ruleCurrent
+    }
+
+    /// The Management filter's findings: the newest built for this snapshot, so the rows keep
+    /// their last set while a rebuild runs and are rebuilt when it lands (`ListKey.management`).
+    private var management: ManagementHealth? { figures?.management }
+
+    /// `Figures` walk every Mac several times (about 0.65 s at 6,000), so they are built off
+    /// the main actor and published only while the key they were built for is still current.
+    private func rebuildFigures(for key: FiguresKey) async {
+        guard figuresState?.key != key else { return }
+        let snapshot = activeSnapshot
+        let rule = staleRule
+        let warningDays = certWarningDays
+        let now = evaluationDate
+        guard let built = await ScreenLoad.paint(
+            stillCurrent: { figuresKey == key },
+            read: { Figures(snapshot: snapshot, rule: rule, warningDays: warningDays, now: now) }
+        ) else { return }
+        figuresState = FiguresState(key: key, figures: built)
     }
 
     private var filteredDevices: [DeviceInventoryRecord] { derivedList.devices }
@@ -436,6 +467,7 @@ struct DevicesView: View {
         }
         .onChange(of: dataRevision) { updateChangeNotInList() }
         .task(id: changeTaskID) { await resolveChange() }
+        .task(id: figuresKey) { await rebuildFigures(for: figuresKey) }
         .task(id: dataSource) {
             await reload()
         }
@@ -658,19 +690,20 @@ struct DevicesView: View {
                      fillsHeight: true,
                      action: { show(.all) },
                      actionHint: L("Shows every computer in the table below"))
-            StatTile(label: L("Stale"), value: "\(figures.staleCount)",
+            StatTile(label: L("Stale"),
+                     value: staleFiguresCurrent ? (figures.map { "\($0.staleCount)" } ?? "—") : "—",
                      sub: staleTileSub,
                      fillsHeight: true,
                      action: { show(.stale) },
                      actionHint: L("Filters the table below to stale Macs"))
-            StatTile(label: L("Patch Issues"), value: "\(figures.patchIssueCount)",
+            StatTile(label: L("Patch Issues"), value: figures.map { "\($0.patchIssueCount)" } ?? "—",
                      sub: L("\(activeSnapshot.patchTitles.count) patch titles"),
                      fillsHeight: true,
                      action: { show(.patch) },
                      actionHint: L("Filters the table below to Macs with patch failures"))
             // Inert: the value is a share of Macs with FileVault on, which no filter lists.
             StatTile(label: L("FileVault"),
-                     value: Self.fileVaultTileValue(figures.fileVaultPercent),
+                     value: Self.fileVaultTileValue(figures?.fileVaultPercent),
                      sub: fileVaultTileSub, fillsHeight: true)
         }
     }
@@ -679,7 +712,7 @@ struct DevicesView: View {
     /// missing (`BinaryMissing`).
     private var staleTileSub: String {
         let rule = L(">\(staleDays) days since \(staleRule.basisPhrase)")
-        let missing = figures.binaryMissingCount
+        let missing = figures?.binaryMissingCount ?? 0
         return missing == 0 ? rule : L("\(rule) · \(missing) without the Jamf binary not counted")
     }
 
@@ -691,6 +724,7 @@ struct DevicesView: View {
     /// Macs the hardware rule took out of the gaps are named, so the share and the gap
     /// count do not look as if they disagree.
     private var fileVaultTileSub: String {
+        guard let figures else { return "" }
         let gaps = figures.securityGapCount
         let moved = figures.fileVaultOffHardwareEncryptedCount
         guard moved > 0 else { return L("\(gaps) security gaps") }
@@ -1040,20 +1074,23 @@ struct DevicesView: View {
     }
 
     private var osDistributionCard: some View {
-        Card(padding: 18) {
+        let osDistribution = figures?.osDistribution ?? []
+        return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     SectionHeader(title: L("macOS Versions"))
                     Spacer()
-                    Pill(text: "\(figures.osDistribution.count)", tone: .muted)
+                    Pill(text: figures.map { "\($0.osDistribution.count)" } ?? "—", tone: .muted)
                 }
 
-                if figures.osDistribution.isEmpty {
+                if figures == nil {
+                    ProgressView().controlSize(.small)
+                } else if osDistribution.isEmpty {
                     Text("No OS data available.")
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 } else {
-                    Chart(figures.osDistribution.prefix(6)) { item in
+                    Chart(osDistribution.prefix(6)) { item in
                         BarMark(
                             x: .value("Computers", item.count),
                             y: .value("Version", item.version)
@@ -1072,13 +1109,13 @@ struct DevicesView: View {
                     .accessibilityChartDescriptor(BarDistributionChartDescriptor(
                         title: L("macOS Version Distribution"),
                         unit: L(" computers"),
-                        bars: figures.osDistribution.prefix(6).map {
+                        bars: osDistribution.prefix(6).map {
                             .init(label: $0.version, value: Double($0.count))
                         }
                     ))
 
                     VStack(spacing: 0) {
-                        ForEach(figures.osDistribution.prefix(5)) { item in
+                        ForEach(osDistribution.prefix(5)) { item in
                             Button {
                                 osFilter = osFilter == item.version ? nil : item.version
                             } label: {
@@ -1646,7 +1683,10 @@ struct DevicesView: View {
         snapshot newSnapshot: DeviceInventorySnapshot? = nil,
         agentStatusLookup newLookup: [String: String]? = nil
     ) {
-        if let newSnapshot { snapshot = newSnapshot }
+        if let newSnapshot {
+            snapshot = newSnapshot
+            snapshotRevision += 1
+        }
         if let newLookup { agentStatusLookup = newLookup }
         dataRevision += 1
     }

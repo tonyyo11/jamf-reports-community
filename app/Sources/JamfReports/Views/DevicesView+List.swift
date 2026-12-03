@@ -3,7 +3,7 @@ import SwiftUI
 /// What the Computers screen derives from its inputs, built once per input change instead of
 /// once per redraw (a redraw used to filter and sort the whole inventory several times).
 extension DevicesView {
-    /// The inputs the figures and risk ratings depend on. `dataRevision` stands for the
+    /// The inputs the rows and risk ratings depend on. `dataRevision` stands for the
     /// loaded snapshot and the security-agent lookup, which the view replaces as values.
     struct DataKey: Hashable {
         var dataRevision: Int
@@ -29,6 +29,47 @@ extension DevicesView {
         /// new result rebuilds the rows without hashing the set.
         var change: ChangeFilter? = nil
         var changeRevision = 0
+        /// The figures the Management filter read, so its rows rebuild when new ones land.
+        /// nil under every other filter, which does not read them.
+        var management: FiguresKey? = nil
+    }
+
+    /// What `Figures` were built from. `snapshotRevision` moves only when the snapshot is
+    /// replaced, so the security-agent lookup no longer rebuilds them.
+    struct FiguresKey: Hashable, Sendable {
+        var snapshotRevision: Int
+        var demoMode: Bool
+        var staleDays: Int
+        var warningDays: Int
+        var hourBucket: Int
+
+        func sameSnapshot(as other: FiguresKey) -> Bool {
+            snapshotRevision == other.snapshotRevision && demoMode == other.demoMode
+        }
+    }
+
+    struct FiguresState: Sendable {
+        var key: FiguresKey
+        var figures: Figures
+    }
+
+    /// The figures to draw for `key`: built for the same snapshot or nil (never another
+    /// snapshot's beside this one). `ruleCurrent` is false while the stale window, the hour
+    /// or the warning days moved and the rebuild has not landed, so the stale count and the
+    /// management findings, the parts that depend on them, are not shown as current.
+    nonisolated static func figuresToShow(
+        _ state: FiguresState?, for key: FiguresKey
+    ) -> (figures: Figures?, ruleCurrent: Bool) {
+        guard let state, state.key.sameSnapshot(as: key) else { return (nil, false) }
+        return (state.figures, state.key == key)
+    }
+
+    /// `ListKey.management`: only the Management filter reads the figures, so only it rebuilds
+    /// its rows when they change; every other filter builds once per input change.
+    nonisolated static func managementKey(
+        filter: DeviceFilter, state: FiguresState?
+    ) -> FiguresKey? {
+        filter == .management ? state?.key : nil
     }
 
     /// The table's rows with the lookups the panels read beside them.
@@ -54,7 +95,7 @@ extension DevicesView {
 
     /// The snapshot-wide figures the summary tiles and the macOS card show. Each is the
     /// snapshot's own calculation, run once per data change.
-    struct Figures {
+    struct Figures: Sendable {
         var staleCount: Int
         var patchIssueCount: Int
         var fileVaultPercent: Double?
@@ -65,7 +106,7 @@ extension DevicesView {
         /// The Management filter's one calculation, so a redraw never recounts it per row.
         var management: ManagementHealth
 
-        init(
+        nonisolated init(
             snapshot: DeviceInventorySnapshot, rule: StaleRule,
             warningDays: Int, now: Date
         ) {
@@ -81,16 +122,15 @@ extension DevicesView {
         }
     }
 
-    /// Holds the last list, figures, risk ratings and search text, and rebuilds each only when
-    /// its key changes. `listBuilds` and `figureBuilds` are the seam tests count through.
+    /// Holds the last list, risk ratings and search text, and rebuilds each only when its key
+    /// changes. `listBuilds` is the seam tests count through. `Figures` are built off the main
+    /// actor (`DevicesView.rebuildFigures`), not here.
     @MainActor
     final class ListCache {
         private(set) var listBuilds = 0
-        private(set) var figureBuilds = 0
         private var dataKey: DataKey?
         private var listKey: ListKey?
         private var list = DerivedList.empty
-        private var figures: Figures?
         private var risks: [String: DeviceRisk] = [:]
         private var searchText: [String: String] = [:]
 
@@ -98,19 +138,9 @@ extension DevicesView {
         private func sync(_ key: DataKey) {
             guard dataKey != key else { return }
             dataKey = key
-            figures = nil
             risks = [:]
             searchText = [:]
             listKey = nil
-        }
-
-        func figures(for key: DataKey, build: () -> Figures) -> Figures {
-            sync(key)
-            if let figures { return figures }
-            figureBuilds += 1
-            let built = build()
-            figures = built
-            return built
         }
 
         /// The one rating of a Mac (`RiskScoringService.risk`), kept until the data changes.
