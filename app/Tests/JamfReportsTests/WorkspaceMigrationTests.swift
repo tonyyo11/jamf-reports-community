@@ -163,6 +163,24 @@ final class WorkspaceMigrationTests: XCTestCase {
         XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("alpha")), 0o700)
     }
 
+    /// A default root an older build made 0755 becomes owner-only (L102).
+    func test_run_makesTheDefaultLocalRootOwnerOnly() throws {
+        try makeProfile(name: "alpha", files: [:], includeMarker: true)
+        chmod(tempRoot.path, 0o755)
+        WorkspaceMigration.run(defaults: defaults, defaultRoot: tempRoot)
+        XCTAssertEqual(try mode(of: tempRoot), 0o700)
+    }
+
+    /// A root the operator chose may be a team folder: its mode stays theirs.
+    func test_run_leavesACustomRootsModeAlone() throws {
+        try makeProfile(name: "alpha", files: [:], includeMarker: true)
+        chmod(tempRoot.path, 0o755)
+        let elsewhere = tempRoot.deletingLastPathComponent().appendingPathComponent("Jamf-Reports")
+        WorkspaceMigration.run(defaults: defaults, defaultRoot: elsewhere)
+        XCTAssertEqual(try mode(of: tempRoot), 0o755)
+        XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("alpha")), 0o700)
+    }
+
     /// The app's own `_` folders in the root are swept by exact name; an operator's `_notes`
     /// beside them keeps its modes.
     func test_run_sweepsTheAppsUnderscoreFoldersAndLeavesOthers() throws {
