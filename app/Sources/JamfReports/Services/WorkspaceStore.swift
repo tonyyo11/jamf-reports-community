@@ -123,6 +123,11 @@ final class WorkspaceStore {
     /// running collect's, else nil ("Ready").
     var statusLine: String? { globalStatus ?? collectStatus }
     var toast: Toast? = nil
+    /// Config Doctor's Remove account names, waiting for its confirmation: the workspace and
+    /// its data folder, which the dialog names. Dropped on a workspace switch or demo change.
+    var pendingAccountNameReduce: PendingAccountNameReduce?
+    /// That action's pass while it runs; the Doctor row polls it for progress and Stop.
+    private(set) var accountNameReduce: ReportEngine.AccountNameReduceRun?
     /// The setup on screen has registered a jamf-cli profile or created a workspace folder and
     /// is not finished; `AddSheetPlan.addRefusal` keeps the Add sheet closed meanwhile.
     var onboardingRunHasWork = false
@@ -524,6 +529,7 @@ final class WorkspaceStore {
     // MARK: Profile switching
 
     func setProfile(_ id: String) {
+        pendingAccountNameReduce = nil
         // An `.error` profile never becomes active: a case variant's paths reach
         // another profile's folder, and Audit and Refresh write there unchecked.
         if profiles.first(where: { $0.name == id })?.status == .error {
@@ -616,6 +622,7 @@ final class WorkspaceStore {
     }
 
     func setDemoMode(_ enabled: Bool) {
+        pendingAccountNameReduce = nil
         UserDefaults.standard.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {
             demoMode = true
@@ -984,6 +991,87 @@ final class WorkspaceStore {
         _ keys: Set<SharedConfigPin.Key>, written: [SharedConfigPin.Key: String]
     ) {
         SharedConfigPin.confirmWritten(written.filter { keys.contains($0.key) }, profile: profile)
+    }
+
+    /// Config Doctor's Remove account names: only asks for the confirmation, naming the data
+    /// folder (`jamf_cli.data_dir` can lie outside the workspace), read off the main actor.
+    func requestAccountNameReduce(profile: String) async {
+        // Demo mode reads no workspace; the running check follows the lookup.
+        guard !demoMode else { return }
+        let folder = await Task.detached {
+            (try? WorkspacePaths.dataDir(for: profile))?.path
+        }.value
+        guard !demoMode, accountNameReduce == nil else { return }
+        pendingAccountNameReduce = PendingAccountNameReduce(
+            profile: profile, dataFolder: folder ?? "")
+    }
+
+    /// The pass the confirmation dialog's button starts, its one caller, for the workspace the
+    /// row named (W9 PR 8). Returns the toast; nil in demo mode or while one runs.
+    func runConfirmedAccountNameReduce(
+        profile: String, deps: ReportEngine.OperatorReduceDependencies = .live
+    ) async -> Toast? {
+        pendingAccountNameReduce = nil
+        guard !demoMode, accountNameReduce == nil,
+              let workspace = try? WorkspaceID(validating: profile) else { return nil }
+        let run = ReportEngine.AccountNameReduceRun(profile: profile)
+        accountNameReduce = run
+        defer { accountNameReduce = nil }
+        do {
+            let outcome = try await ReportEngine.reduceAccountNamesForOperator(
+                workspace: workspace, run: run, deps: deps,
+                onLine: { AppLogger.event(.collect, $0.level == .warn ? .error : .notice, $0.text) })
+            return Self.accountNameReduceToast(outcome)
+        } catch {
+            return Self.collectFailureToast(error, operation: L("Removing account names"))
+        }
+    }
+
+    func stopAccountNameReduce() { accountNameReduce?.requestStop() }
+
+    nonisolated static func accountNameReduceToast(
+        _ outcome: ReportEngine.OperatorReduceOutcome
+    ) -> Toast {
+        switch outcome {
+        case .ran(let record) where record.complete:
+            return Toast(message: record.reduced == 1
+                ? L("Account names removed from 1 saved snapshot")
+                : L("Account names removed from \(record.reduced) saved snapshots"),
+                style: .success)
+        case .ran(let record):
+            return Toast(
+                message: L("Removing account names stopped before it finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked). Choose Remove account names again to continue."),
+                style: .warning)
+        case .refused(let refusal):
+            return Toast(message: accountNameRefusalText(refusal), style: .warning)
+        case .lockNotHeld:
+            return Toast(
+                message: L("Nothing was changed: this Mac could not hold its lock while removing names."),
+                style: .warning)
+        case .peerClaim(let host):
+            return Toast(
+                message: L("\(ConfigSchema.displayText(host)) is working in this workspace — try again when it finishes."),
+                style: .info)
+        }
+    }
+
+    nonisolated private static func accountNameRefusalText(
+        _ refusal: ReportEngine.AccountNameReduceRefusal
+    ) -> String {
+        switch refusal {
+        case .noDataFolder:
+            L("Nothing was changed: this workspace has no data folder yet.")
+        case .configUnreadable:
+            L("Nothing was changed: config.yaml cannot be read.")
+        case .kept:
+            L("Nothing was changed: keep_account_names is true in config.yaml.")
+        case .notBoolean:
+            L("Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read.")
+        case .sharedFolderKeeps:
+            L("Nothing was changed: another workspace that uses this data folder keeps account names.")
+        case .storageShared:
+            L("Nothing was changed: this workspace is on storage other Macs can reach.")
+        }
     }
 
     /// Each of these writes one setting to config.yaml, then adopts it and re-reads the file's
@@ -1737,6 +1825,13 @@ enum SidebarMode: String, CaseIterable {
 }
 
 // MARK: - Toast Model
+
+/// Config Doctor's Remove account names waiting for its confirmation.
+struct PendingAccountNameReduce: Equatable, Sendable {
+    let profile: String
+    /// The data folder's path, empty when it cannot be resolved.
+    let dataFolder: String
+}
 
 struct Toast: Identifiable, Sendable {
     enum Style: Sendable { case info, success, warning, danger }

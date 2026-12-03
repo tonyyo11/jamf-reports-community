@@ -106,18 +106,9 @@ extension ReportEngine {
         progress: (AccountNameReduceRecord) -> Void = { _ in },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> AccountNameReduceRecord? {
-        guard stillHolds(), let scope = reduceScope(workspace, workspacesRoot) else { return nil }
-        guard let configText = scope.configText,
-              (try? ConfigLoader.loadFromString(configText)) != nil else { return nil }
-        switch ConfigLoader.keepAccountNamesSetting(text: configText) {
-        case .absent, .notKept: break
-        case .keep, .notBoolean: return nil
-        }
-        guard !anotherWorkspaceKeepsNames(
-            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) else { return nil }
-        if mode == .automatic {
-            guard scope.storage(workspace, probes: gateProbes) == .local else { return nil }
-        }
+        guard stillHolds(), case .success(let scope) = allowedScope(
+            workspace, mode: mode, workspacesRoot: workspacesRoot, gateProbes: gateProbes,
+            dataDirOfWorkspace: dataDirOfWorkspace) else { return nil }
         let (stateDir, dataDir, targets) = (scope.stateDir, scope.dataDir, scope.targets)
 
         var record = AccountNameReduceRecord(startedAt: now)
@@ -143,7 +134,7 @@ extension ReportEngine {
                let entry = checkedEntry(item.file) {
                 checked.files[item.key] = entry
             }
-            if done % checkedListSaveEvery == 0 {
+            if done % checkedListSaveEvery == 0, stillHolds() {
                 writeReduceState(checked, to: stateDir.appendingPathComponent(
                     accountNamesCheckedFile))
             }
@@ -152,10 +143,72 @@ extension ReportEngine {
         record.left = plan.count - done
         record.complete = record.left == 0 && record.retries == 0
         record.completedAt = Date()
-        writeReduceState(checked, to: stateDir.appendingPathComponent(accountNamesCheckedFile))
-        writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
-        reportReduce(record, onLine)
+        // A tick may run once the lock is given up: nothing more is written to the workspace.
+        if stillHolds() {
+            writeReduceState(checked, to: stateDir.appendingPathComponent(accountNamesCheckedFile))
+            writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
+        }
+        reportReduce(record, mode: mode, onLine)
         return record
+    }
+
+    /// Why a pass refuses, the hold aside.
+    enum AccountNameReduceRefusal: Error, Equatable, Sendable {
+        /// No data folder yet, or its `state` folder is refused: nothing to reduce.
+        case noDataFolder
+        case configUnreadable
+        /// `jamf_cli.keep_account_names` is true.
+        case kept
+        /// The keep value is not true or false, or the reader could not judge it.
+        case notBoolean
+        /// Another workspace using the same data folder keeps names.
+        case sharedFolderKeeps
+        /// `.automatic` only: the strict gate does not call the storage local.
+        case storageShared
+    }
+
+    /// Every refusal of `reduceAccountNames` but the hold: config.yaml decodes, the keep value
+    /// allows it, no other workspace on the same data folder keeps names, and for `.automatic`
+    /// the strict gate calls the storage local.
+    private static func allowedScope(
+        _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
+        gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?
+    ) -> Result<ReduceScope, AccountNameReduceRefusal> {
+        guard let scope = reduceScope(workspace, workspacesRoot) else {
+            return .failure(.noDataFolder)
+        }
+        guard let configText = scope.configText,
+              (try? ConfigLoader.loadFromString(configText)) != nil else {
+            return .failure(.configUnreadable)
+        }
+        switch ConfigLoader.keepAccountNamesSetting(text: configText) {
+        case .absent, .notKept: break
+        case .keep: return .failure(.kept)
+        case .notBoolean: return .failure(.notBoolean)
+        }
+        guard !anotherWorkspaceKeepsNames(
+            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) else {
+            return .failure(.sharedFolderKeeps)
+        }
+        if mode == .automatic, scope.storage(workspace, probes: gateProbes) != .local {
+            return .failure(.storageShared)
+        }
+        return .success(scope)
+    }
+
+    /// Why a pass in `mode` would refuse now, the hold aside, or nil when it would run; asked
+    /// before the operator's run takes the shared claim, so a refused pass takes none.
+    static func accountNameReduceRefusal(
+        workspace: WorkspaceID, mode: AccountNameReduceMode,
+        workspacesRoot: URL = ProfileService.workspacesRoot(),
+        dataDirOfWorkspace: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) }
+    ) -> AccountNameReduceRefusal? {
+        if case .failure(let refusal) = allowedScope(
+            workspace, mode: mode, workspacesRoot: workspacesRoot, gateProbes: .live,
+            dataDirOfWorkspace: dataDirOfWorkspace) {
+            return refusal
+        }
+        return nil
     }
 
     /// The folders a pass reads and what the gate judges, worked out once for the pass and for
@@ -426,8 +479,12 @@ extension ReportEngine {
     }
 
     private static func reportReduce(
-        _ record: AccountNameReduceRecord, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+        _ record: AccountNameReduceRecord, mode: AccountNameReduceMode,
+        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
+        // The operator's run continues only when someone starts it again.
+        let next = mode == .automatic
+            ? "the next collect" : "the next Remove account names in Config Doctor"
         var parts: [String] = []
         if record.reduced > 0 {
             parts.append("removed account names and purchasing details from \(record.reduced) "
@@ -440,10 +497,10 @@ extension ReportEngine {
         }
         if record.retries > 0 {
             parts.append("\(record.retries) files or folders could not be checked; tried again "
-                + "on the next collect")
+                + "on \(next)")
         }
         if record.left > 0 {
-            parts.append("\(record.left) files left for the next collect")
+            parts.append("\(record.left) files left for \(next)")
         }
         guard !parts.isEmpty else { return }
         let problem = record.skipped.permanent + record.retries > 0

@@ -450,8 +450,20 @@ or `false`; any other value, or a line the reader skipped, stops it.
 **The removal cannot be undone.** No copy is kept, on purpose: a copy would keep the names in
 the same place. Jamf still holds the current values, but not earlier ones (past users, devices
 deleted since), and copies in a sync provider's version history, Time Machine or another backup
-are not reached. A workspace on shared storage is not changed from one Mac without someone
-asking; Config Doctor names it.
+are not reached.
+
+**On a shared workspace the removal is an action a person starts.** A workspace another Mac or a
+sync provider can reach is never changed on its own. Config Doctor (**Health Audit → Config**)
+shows **Remove account names…** on its account-name row and asks for a confirmation that says
+the removal cannot be undone and changes files other Macs read. It is refused while a collect, a
+report or a scheduled run is running on this Mac, and while another Mac holds the workspace's
+shared claim; it then takes that claim itself, so neither starts beside it, and works through
+the files with a progress line and a **Stop** button. It stops on its own if this Mac loses the
+claim or its lock. What is done stays done; start it again to finish. Run it once every Mac that
+collects in the workspace runs 2.12 or later: an older Mac writes the names again, and the row
+comes back naming it. The keep setting stops it as above. Whether the removal finished is read
+from a record this Mac keeps in Application Support, since a record in the shared folder could
+have been written by another Mac.
 
 **A snapshot folder that has been replaced by a link is refused.** The readers behind every
 screen and report open snapshots only inside the workspace's data folder, so a Mac sharing the

@@ -1405,6 +1405,35 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertEqual(check().drifts.map(\.key), [.keepAccountNames])
     }
 
+    /// The account-name pass reads the value as typed. It agrees with the pin where the pin
+    /// applies a change at once (false), and while a typed true waits for a Confirm (new
+    /// snapshots still lose names) the pass is already off: it never removes names someone set
+    /// to keep.
+    func testTheAccountNamePassAgreesWithThePinOnKeep() throws {
+        let passRuns = { [self] () throws -> Bool in
+            let text = try String(
+                contentsOf: workspace.appendingPathComponent("config.yaml"), encoding: .utf8)
+            switch ConfigLoader.keepAccountNamesSetting(text: text) {
+            case .absent, .notKept: return true
+            case .keep, .notBoolean: return false
+            }
+        }
+        try writeConfig(keepNames: "true")
+        try confirmAll()
+        XCTAssertTrue(try namesKept())
+        XCTAssertFalse(try passRuns())
+        try writeConfig(keepNames: "false")
+        XCTAssertFalse(try namesKept(), "false applies at once")
+        XCTAssertTrue(try passRuns(), "and the pass runs at once")
+        _ = check()  // a collect's checkpoint pins the safe false
+        try writeConfig(keepNames: "true")
+        XCTAssertFalse(try namesKept(), "true waits for a Confirm")
+        XCTAssertFalse(try passRuns(), "the pass is off meanwhile")
+        try confirmAll()
+        XCTAssertTrue(try namesKept())
+        XCTAssertFalse(try passRuns())
+    }
+
     func testAPinWrittenBeforeTheKeyAdoptsATrueAsUnconfirmed() throws {
         try writeConfig()
         _ = check()

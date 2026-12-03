@@ -31,6 +31,9 @@ struct DoctorRowItem: Identifiable, Sendable, Equatable {
 enum DoctorAction: Sendable, Equatable {
     /// Re-pin the listed values, each only while config.yaml still holds the value shown.
     case confirmSharedConfig([SharedConfigPin.Drift])
+    /// Remove account names from the workspace's saved snapshots, after a confirmation
+    /// (`WorkspaceStore.requestAccountNameReduce`).
+    case reduceAccountNames(profile: String)
 }
 
 /// The full result of a config-doctor run, with per-severity counts.
@@ -110,7 +113,7 @@ enum ConfigDoctorService {
                 ProBackup.syncedStorageChoice(profile: profile, config: config))
             let keepConfigured = config.jamfCli?.keepsAccountNames ?? false
             rows += accountNameRows(
-                configured: keepConfigured,
+                profile: profile, configured: keepConfigured,
                 effective: SharedConfigPin.keepAccountNames(keepConfigured, profile: profile),
                 pass: accountNamePass(profile: profile, workspaceRoot: workspaceRoot),
                 onSharedStorage: {

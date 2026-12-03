@@ -76,7 +76,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         peer: String? = nil, shared: Bool = false
     ) -> [DoctorRow] {
         ConfigDoctorService.accountNameRows(
-            configured: configured, effective: effective,
+            profile: "names", configured: configured, effective: effective,
             pass: Pass(setting: setting, record: record, gateLocal: gateLocal, olderPeer: peer),
             onSharedStorage: { shared })
     }
@@ -94,14 +94,32 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertTrue(partway.first?.detail.contains("cannot be undone") ?? false)
     }
 
-    /// Shared storage, or storage the strict gate refuses (a pin, `enabled: true`): the row says
-    /// the action will be offered, never that the next collect continues it.
-    func testTheAccountNameRowOnSharedStorageWaitsForAnAction() {
+    /// Shared storage, or storage the strict gate refuses (a pin, `enabled: true`): the row
+    /// offers the action, never says that the next collect continues it, and gives the counts
+    /// of a pass that did not finish.
+    func testTheAccountNameRowOnSharedStorageOffersTheAction() {
         for (shared, gateLocal) in [(true, true), (false, false)] {
             let row = rows(gateLocal: gateLocal, shared: shared)
             XCTAssertEqual(row.map(\.severity), [.warn])
-            XCTAssertTrue(row.first?.detail.contains("will be offered") ?? false)
+            XCTAssertTrue(row.first?.detail.contains("Remove account names") ?? false)
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true)
+            XCTAssertEqual(row.first?.action, .reduceAccountNames(profile: "names"))
+        }
+        let partway = rows(record: record(complete: false), shared: true)
+        XCTAssertTrue(partway.first?.detail.contains("4 reduced, 2 left") ?? false)
+    }
+
+    /// Every warn state carries the action; a kept or unreadable value never does.
+    func testOnlyTheWarnStatesOfferTheAction() {
+        let action = DoctorAction.reduceAccountNames(profile: "names")
+        for row in [rows(), rows(record: record(complete: false)),
+                    rows(record: record(complete: true), peer: "Mac-Old", shared: true)] {
+            XCTAssertEqual(row.first?.action, action)
+        }
+        for row in [rows(setting: .keep), rows(setting: .notBoolean),
+                    rows(configured: true, effective: true, setting: .keep, shared: true),
+                    rows(configured: true, setting: .keep, shared: true)] {
+            XCTAssertTrue(row.allSatisfy { $0.action == nil })
         }
     }
 
@@ -171,6 +189,18 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertEqual(pass.setting, .absent)
         XCTAssertFalse(pass.gateLocal, "enabled: true refuses the automatic pass")
         XCTAssertEqual(pass.record?.reduced, 1)
+        XCTAssertEqual(pass.record?.complete, false,
+                       "a complete record on shared storage needs this Mac's own copy")
+        var own = try XCTUnwrap(pass.record)
+        own.complete = true
+        let ownURL = ReportEngine.ownAccountNameRecordURL(
+            workspace: "namesdoc", appSupport: AppSupport.directory())
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(own).write(to: ownURL)
+        defer { try? fileManager.removeItem(at: ownURL) }
+        XCTAssertEqual(ConfigDoctorService.accountNamePass(profile: "namesdoc").record?.complete,
+                       true, "this Mac's own copy of the same pass")
     }
 
     /// Every host file is read: a peer cannot hide an older Mac behind 200 newer ones.
@@ -201,6 +231,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             let row = rows(record: done, shared: shared)
             XCTAssertEqual(row.map(\.severity), [.warn], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("2 files") ?? false, "\(shared)")
+            XCTAssertNil(row.first?.action, "another pass cannot change them")
         }
     }
 
@@ -239,13 +270,14 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         for (shared, record) in [(false, nil), (false, record(complete: false)),
                                  (true, nil)] as [(Bool, ReportEngine.AccountNameReduceRecord?)] {
             let row = ConfigDoctorService.accountNameRows(
-                configured: false, effective: false,
+                profile: "names", configured: false, effective: false,
                 pass: Pass(setting: .absent, record: record, gateLocal: true, olderPeer: nil,
                            sharedFolderKeeps: true),
                 onSharedStorage: { shared })
             XCTAssertEqual(row.map(\.severity), [.suggest], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("Another workspace") ?? false, "\(shared)")
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
+            XCTAssertNil(row.first?.action, "\(shared)")
         }
     }
 
