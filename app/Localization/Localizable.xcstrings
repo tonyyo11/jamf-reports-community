@@ -8045,48 +8045,48 @@
         }
       }
     },
-    "%@ priority, %lld devices, %@" : {
+    "%@ priority, %@ devices, %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorität %@, %lld Geräte, %@"
+            "value" : "Priorität %@, %@ Geräte, %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ priority, %2$lld devices, %3$@"
+            "value" : "%1$@ priority, %2$@ devices, %3$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridad %@, %lld dispositivos, %@"
+            "value" : "Prioridad %@, %@ dispositivos, %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorité %@, %lld appareils, %@"
+            "value" : "Priorité %@, %@ appareils, %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorità %@, %lld dispositivi, %@"
+            "value" : "Priorità %@, %@ dispositivi, %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "優先度%1$@、%2$lld台のデバイス、%3$@"
+            "value" : "優先度 %@、%@ 台のデバイス、%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridade %@, %lld dispositivos, %@"
+            "value" : "Prioridade %@, %@ dispositivos, %@"
           }
         }
       }
@@ -16987,42 +16987,42 @@
         }
       }
     },
-    "%lld mobile device across iOS and iPadOS." : {
+    "%lld mobile device." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Mobilgerät in iOS und iPadOS."
+            "value" : "%lld Mobilgerät."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dispositivo móvil entre iOS e iPadOS."
+            "value" : "%lld dispositivo móvil."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld appareil mobile sous iOS et iPadOS."
+            "value" : "%lld appareil mobile."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dispositivo mobile tra iOS e iPadOS."
+            "value" : "%lld dispositivo mobile."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOSとiPadOSのモバイルデバイス%lld 台。"
+            "value" : "モバイルデバイス %lld 台。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dispositivo móvel entre iOS e iPadOS."
+            "value" : "%lld dispositivo móvel."
           }
         }
       }
@@ -17067,42 +17067,42 @@
         }
       }
     },
-    "%lld mobile devices across iOS and iPadOS." : {
+    "%lld mobile devices." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Mobilgeräte in iOS und iPadOS."
+            "value" : "%lld Mobilgeräte."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dispositivos móviles entre iOS e iPadOS."
+            "value" : "%lld dispositivos móviles."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld appareils mobiles sous iOS et iPadOS."
+            "value" : "%lld appareils mobiles."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dispositivi mobile tra iOS e iPadOS."
+            "value" : "%lld dispositivi mobile."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOSとiPadOSのモバイルデバイス%lld 台。"
+            "value" : "モバイルデバイス %lld 台。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dispositivos móveis entre iOS e iPadOS."
+            "value" : "%lld dispositivos móveis."
           }
         }
       }
@@ -54115,46 +54115,6 @@
         }
       }
     },
-    "Current: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuell: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actual: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actuel : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrente: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atual: %@"
-          }
-        }
-      }
-    },
     "Custom EA" : {
       "localizations" : {
         "de" : {
@@ -62935,6 +62895,46 @@
         }
       }
     },
+    "Every mobile device type" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Mobilgerätetypen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los tipos de dispositivo móvil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les types d'appareil mobile"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i tipi di dispositivo mobile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのモバイルデバイスの種類"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os tipos de dispositivo móvel"
+          }
+        }
+      }
+    },
     "Everyone with access to this %@ folder will be able to read your fleet's device data" : {
       "localizations" : {
         "de" : {
@@ -70018,46 +70018,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encontrado 1 ambiente para configurar. São três etapas para o app começar a funcionar: criar o espaço de trabalho dele, escolher com que frequência os dados são atualizados automaticamente e executar uma primeira coleta para que os painéis e o histórico de tendências tenham um ponto de partida."
-          }
-        }
-      }
-    },
-    "Frequency table" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufigkeitstabelle"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabla de frecuencias"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tableau de fréquences"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabella di frequenza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "度数表"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabela de frequência"
           }
         }
       }
@@ -144893,46 +144853,6 @@
         }
       }
     },
-    "True value: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wahrer Wert: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valor verdadero: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valeur vraie : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valore vero: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "真の値: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valor verdadeiro: %@"
-          }
-        }
-      }
-    },
     "Try again" : {
       "localizations" : {
         "de" : {
@@ -150865,46 +150785,6 @@
         }
       }
     },
-    "Warn within %@ days · Past = expired" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warnung innerhalb von %@ Tagen · Vergangen = abgelaufen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisar con %@ días de antelación · Fecha pasada = caducado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avertir dans les %@ jours · Passé = expiré"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avviso entro %@ giorni · Passato = scaduto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@日以内に警告 · 期限を過ぎると期限切れ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisar em até %@ dias · Passado = expirado"
-          }
-        }
-      }
-    },
     "Warning" : {
       "comment" : "Severity. Noun.",
       "localizations" : {
@@ -151142,52 +151022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aviso ≥"
-          }
-        }
-      }
-    },
-    "Warning ≥ %@%% · Critical ≥ %@%%" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warnung ≥ %@%% · Kritisch ≥ %@%%"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Warning ≥ %1$@%% · Critical ≥ %2$@%%"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Advertencia ≥ %@%% · Crítico ≥ %@%%"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avertissement ≥ %@%% · Critique ≥ %@%%"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avviso ≥ %@%% · Critico ≥ %@%%"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "警告 ≥ %@%% · 重大 ≥ %@%%"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aviso ≥ %@%% · Crítico ≥ %@%%"
           }
         }
       }
@@ -158561,46 +158395,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "https://..."
-          }
-        }
-      }
-    },
-    "iOS and iPadOS devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS- und iPadOS-Geräte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivos iOS y iPadOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "appareils iOS et iPadOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivi iOS e iPadOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOSとiPadOSのデバイス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivos iOS e iPadOS"
           }
         }
       }
