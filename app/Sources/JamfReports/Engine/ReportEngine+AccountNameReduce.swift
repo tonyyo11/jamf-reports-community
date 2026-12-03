@@ -113,11 +113,15 @@ extension ReportEngine {
 
         var record = AccountNameReduceRecord(startedAt: now)
         record.skipped.folderFailed = scope.folderFailed
-        writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
         var checked = loadCheckedList(stateDir: stateDir, dataDir: dataDir, targets: targets)
         let plan = planReduce(
             targets: targets, savedThisRun: savedThisRun, checked: &checked, now: now,
             record: &record)
+        // Only a pass with work can be killed unfinished; an empty one would leave "has not
+        // finished" in Doctor over a workspace that is done.
+        if !plan.isEmpty {
+            writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
+        }
         var deps = walkDependencies
         deps.mayWrite = stillHolds
         var done = 0
@@ -142,7 +146,7 @@ extension ReportEngine {
         }
         record.left = plan.count - done
         record.complete = record.left == 0 && record.retries == 0
-        record.completedAt = Date()
+        record.completedAt = now
         // A tick may run once the lock is given up: nothing more is written to the workspace.
         if stillHolds() {
             writeReduceState(checked, to: stateDir.appendingPathComponent(accountNamesCheckedFile))
