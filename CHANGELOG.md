@@ -70,6 +70,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- Computers opens faster on a large fleet. Its summary figures (stale count, patch issues, FileVault, security gaps, macOS versions) are now worked out in the background, once per inventory load instead of twice, so the window no longer freezes for over a second while they are counted; a figure shows a dash until it is ready, and the stale count shows one while a new stale window is counted.
 - Mobile "OS current" changes are no longer compared across the 2.13 change in how Apple TV and Vision Pro are judged. The daily summary records which way each day was judged, and a Trends change, a `mobile_os_current_pct` drop alert and the AI insight skip a comparison between the two.
 - Older ea-results files without a stamped name count again in the compliance trend, the EA coverage drift and patch adoption history.
 - The workbook shows a dash instead of 0 for a figure Jamf did not send (patch attempt, update and install counts, DDM and blueprint counts, group member counts, pending counts), and a group with no member count is no longer listed as unused. The HTML report does the same: a policy, install-error, patch-queue or OS-version figure Jamf did not send is left out of the sentence or shown as a dash, not 0.
