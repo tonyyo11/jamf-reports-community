@@ -89,6 +89,10 @@ struct PatchVersionHistoryModel: Equatable, Sendable {
 /// The Patch screen's Version History card: a title picker over every title Jamf reports,
 /// the chosen title's versions, and the fleet's days to 90% over the last 90 days.
 struct PatchVersionHistoryCard: View {
+    /// A release date is a calendar day read as UTC midnight; printed in the Mac's zone it reads
+    /// as the day before west of UTC.
+    nonisolated static let releaseDay = Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)
+
     let titles: [PatchStatusRow]
     let versions: [VersionVelocity]
     let dates: VersionDatesRead
@@ -195,7 +199,7 @@ struct PatchVersionHistoryCard: View {
             Text(row.version)
                 .font(.callout.monospacedDigit())
                 .frame(width: 140, alignment: .leading)
-            Text(row.released.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
+            Text(row.released.map { $0.formatted(Self.releaseDay) } ?? "—")
                 .font(.caption)
                 .frame(width: 110, alignment: .leading)
             Text(row.outcome.map { LShown($0.label) } ?? L("Never the latest in this history"))

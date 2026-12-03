@@ -276,7 +276,7 @@ extension FleetInsightInput {
             share("Mobile supervised (of managed)", \.supervised, "not supervised"),
             share("Mobile passcode compliant", \.passcode, "not passcode compliant"),
             share("Mobile OS current", \.osCurrent,
-                  "behind the newest release of their iOS or iPadOS version"),
+                  "behind the newest release of their OS version"),
             count("Stale mobile devices (no recent inventory update)", \.stale),
             count("Jailbroken mobile devices", \.jailbroken),
             Fact(label: "Unmanaged mobile devices", value: .count(mobile.unmanaged),

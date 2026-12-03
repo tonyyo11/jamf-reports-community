@@ -580,7 +580,7 @@ anything about your fleet. Two more hosts are contacted only when you turn the f
 
 | Host | When | How to turn it off |
 |------|------|--------------------|
-| `sofafeed.macadmins.io` | Each collect, for macOS and XProtect release dates | `jamf_cli.collect_skip: [sofa]` (below) |
+| `sofafeed.macadmins.io` | Each collect, for macOS, iOS, tvOS, watchOS, visionOS and XProtect release dates | `jamf_cli.collect_skip: [sofa]` (below) |
 | `api.github.com` (this project) | Once a day while the app is open: one GET for the latest stable release | Settings → App updates, or the profile below |
 | `api.github.com` (jamf-cli) and `github.com` | Only when you check for or install a jamf-cli update, or turn on Auto-update jamf-cli | Leave Auto-update jamf-cli off (the default) |
 | Your time-stamp authority | Only when `output.timestamp_authority` is set (and confirmed on this Mac): each run sends the manifest's SHA-256, a random number and fixed request headers | Leave `output.timestamp_authority` empty (the default) |
@@ -600,7 +600,7 @@ for the preference domain `com.tonyyo.jamfreports` with:
 
 Settings then shows the switch as set by your organization, and the app makes no request.
 
-**SOFA feed.** When collecting, the app fetches macOS and XProtect release dates from
+**SOFA feed.** When collecting, the app fetches macOS, iOS, tvOS, watchOS, visionOS and XProtect release dates from
 `sofafeed.macadmins.io` to score currency in your security posture metrics. If your network
 must not reach third-party hosts, disable this fetch by adding it to `jamf_cli.collect_skip`
 in `config.yaml`:

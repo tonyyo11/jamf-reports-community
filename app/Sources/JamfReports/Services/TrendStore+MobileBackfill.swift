@@ -45,7 +45,7 @@ extension TrendStore {
             figures[day] = MobileBackfillCache.shared.figures(for: key) {
                 BoundedFile.readLogged(snapshot.url, inside: dataDir).flatMap {
                     MobileSummary.fromMobileDevicesList(
-                        $0, latestByMajor: [:], staleDays: staleDays, now: snapshot.date)
+                        $0, latestByFeed: [:], staleDays: staleDays, now: snapshot.date)
                 }
             }
         }

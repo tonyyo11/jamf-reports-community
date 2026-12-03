@@ -2890,42 +2890,42 @@
         }
       }
     },
-    "%@ are behind the current iOS or iPadOS release." : {
+    "%@ are behind the current release of their OS." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sind hinter der aktuellen iOS- oder iPadOS-Version zurück."
+            "value" : "%@ sind hinter der aktuellen Version ihres Betriebssystems zurück."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ están por detrás de la versión actual de iOS o iPadOS."
+            "value" : "%@ están por detrás de la versión actual de su SO."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sont en retard sur la version actuelle d’iOS ou d’iPadOS."
+            "value" : "%@ sont en retard sur la version actuelle de leur OS."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sono indietro rispetto alla versione corrente di iOS o iPadOS."
+            "value" : "%@ sono indietro rispetto alla versione corrente del loro OS."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は現在のiOSまたはiPadOSリリースより古いバージョンです。"
+            "value" : "%@は各OSの現在のリリースより古いバージョンです。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ estão atrás da versão atual do iOS ou iPadOS."
+            "value" : "%@ estão atrás da versão atual do seu SO."
           }
         }
       }
@@ -5628,42 +5628,42 @@
         }
       }
     },
-    "%@ is behind the current iOS or iPadOS release." : {
+    "%@ is behind the current release of its OS." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ist hinter der aktuellen iOS- oder iPadOS-Version zurück."
+            "value" : "%@ ist hinter der aktuellen Version seines Betriebssystems zurück."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ está por detrás de la versión actual de iOS o iPadOS."
+            "value" : "%@ está por detrás de la versión actual de su SO."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : version antérieure à la version actuelle d’iOS ou d’iPadOS."
+            "value" : "%@ : version antérieure à la version actuelle de son OS."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è indietro rispetto alla versione corrente di iOS o iPadOS."
+            "value" : "%@ è indietro rispetto alla versione corrente del suo OS."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は現在のiOSまたはiPadOSリリースより古いバージョンです。"
+            "value" : "%@はOSの現在のリリースより古いバージョンです。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ está atrás da versão atual do iOS ou iPadOS."
+            "value" : "%@ está atrás da versão atual do seu SO."
           }
         }
       }
@@ -17989,52 +17989,6 @@
         }
       }
     },
-    "%lld of %lld iOS and iPadOS devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von %lld iOS- und iPadOS-Geräten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld iOS and iPadOS devices"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivos iOS e iPadOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sur %lld appareils iOS et iPadOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld di %lld dispositivi iOS e iPadOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS および iPadOS デバイス %lld 台中 %lld 台"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivos iOS e iPadOS"
-          }
-        }
-      }
-    },
     "%lld of %lld identified Jamf Protect computers match this environment's inventory ('%@' against %@)." : {
       "localizations" : {
         "de" : {
@@ -18203,6 +18157,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld dispositivos móveis gerenciados"
+          }
+        }
+      }
+    },
+    "%lld of %lld mobile devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld mobilen Geräten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld mobile devices"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld dispositivos móviles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld appareils mobiles"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld dispositivi mobili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイス %2$lld 台中 %1$lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld dispositivos móveis"
           }
         }
       }
@@ -139720,42 +139720,42 @@
         }
       }
     },
-    "These devices run an older iOS or iPadOS than the newest release of their major version. Push the update, or check that nothing defers it." : {
+    "These devices run an older OS than the newest release of their major version. Push the update, or check that nothing defers it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf diesen Geräten läuft ein älteres iOS oder iPadOS als die neueste Version ihrer Hauptversion. Spielen Sie das Update aus oder prüfen Sie, ob nichts es aufschiebt."
+            "value" : "Auf diesen Geräten läuft ein älteres Betriebssystem als die neueste Version ihrer Hauptversion. Spielen Sie das Update aus oder prüfen Sie, ob nichts es aufschiebt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estos dispositivos ejecutan un iOS o iPadOS anterior a la versión más reciente de su versión principal. Envíe la actualización o compruebe que nada la aplaza."
+            "value" : "Estos dispositivos ejecutan un SO anterior a la versión más reciente de su versión principal. Envíe la actualización o compruebe que nada la aplaza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ces appareils exécutent une version d’iOS ou d’iPadOS plus ancienne que la dernière version de leur version majeure. Déployez la mise à jour, ou vérifiez que rien ne la diffère."
+            "value" : "Ces appareils exécutent un OS plus ancien que la dernière version de leur version majeure. Déployez la mise à jour, ou vérifiez que rien ne la diffère."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questi dispositivi usano una versione di iOS o iPadOS precedente all’ultima release della loro versione principale. Invia l’aggiornamento o verifica che nulla lo posticipi."
+            "value" : "Questi dispositivi usano un OS precedente all’ultima release della loro versione principale. Invia l’aggiornamento o verifica che nulla lo posticipi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これらのデバイスは、メジャーバージョンの最新リリースより古いiOSまたはiPadOSで動作しています。アップデートを配信するか、延期されていないか確認してください。"
+            "value" : "これらのデバイスは、メジャーバージョンの最新リリースより古いOSで動作しています。アップデートを配信するか、延期されていないか確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estes dispositivos executam um iOS ou iPadOS mais antigo que a versão mais recente da sua versão principal. Envie a atualização ou verifique se algo a está adiando."
+            "value" : "Estes dispositivos executam um SO mais antigo que a versão mais recente da sua versão principal. Envie a atualização ou verifique se algo a está adiando."
           }
         }
       }

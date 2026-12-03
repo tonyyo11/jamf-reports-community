@@ -131,7 +131,7 @@ final class SummaryDeviceMapsTests: XCTestCase {
     }
 
     /// No captured Vision Pro row yet: the shape follows the iPad rows with Apple's identifier.
-    func testVisionProIsItsOwnFormFactorAndLeavesOSCurrent() throws {
+    func testVisionProIsItsOwnFormFactorAndIsJudgedAgainstVisionOS() throws {
         let json = #"[{"deviceType":"visionOS","hardware":{"model":"Apple Vision Pro","#
             + #""modelIdentifier":"RealityDevice14,1"},"general":{"osVersion":"26.1","#
             + #""managed":true,"supervised":true}},"#
@@ -143,10 +143,10 @@ final class SummaryDeviceMapsTests: XCTestCase {
         XCTAssertEqual(maps.formFactor["Vision Pro"], 1)
         XCTAssertEqual(maps.osMajor["visionOS 26"], 1)
         let vision = MobileSummary.device(items[0])
-        XCTAssertNil(vision.iOSVersion, "SOFA has no visionOS feed")
+        XCTAssertEqual(vision.os, .init(feed: "visionos", version: "26.1"))
         XCTAssertEqual(vision.managed, true)
         XCTAssertEqual(vision.supervised, true)
-        XCTAssertEqual(MobileSummary.device(items[1]).iOSVersion, "18.2")
+        XCTAssertEqual(MobileSummary.device(items[1]).os, .init(feed: "ios", version: "18.2"))
     }
 
     func testMobileOnlyFleetFieldsHaveNoComputerMaps() throws {

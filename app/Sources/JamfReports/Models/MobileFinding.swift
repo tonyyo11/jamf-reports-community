@@ -17,8 +17,9 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
 
     /// What the rules judge devices against.
     struct Context: Sendable, Equatable {
-        /// The iOS / iPadOS feed's newest release per major; empty leaves `osBehind` unjudged.
-        var latestByMajor: [Int: String] = [:]
+        /// Each mobile feed's newest release per major (`SOFAFeedService.mobileLatestByMajor`);
+        /// a device whose feed is missing is not judged for `osBehind`.
+        var latestByFeed: [String: [Int: String]] = [:]
         var staleDays: Int
         var now: Date
         /// The devices in the update scan's non-computer error rows; nil when no scan has
@@ -73,7 +74,7 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
         case .dataProtection:
             L("Data protection is off on these devices, usually because no passcode is set. Require a passcode with a configuration profile.")
         case .osBehind:
-            L("These devices run an older iOS or iPadOS than the newest release of their major version. Push the update, or check that nothing defers it.")
+            L("These devices run an older OS than the newest release of their major version. Push the update, or check that nothing defers it.")
         case .updateErrors:
             L("The software update scan found errors on these devices. Open OS Updates for the products and status, and check that the device can reach Apple.")
         case .stale:
@@ -92,7 +93,7 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
             return (one ? L("\(devices) does not meet the passcode requirement.") : L("\(devices) do not meet the passcode requirement."))
         case .dataProtection: return (one ? L("\(devices) has data protection off.") : L("\(devices) have data protection off."))
         case .osBehind:
-            return (one ? L("\(devices) is behind the current iOS or iPadOS release.") : L("\(devices) are behind the current iOS or iPadOS release."))
+            return (one ? L("\(devices) is behind the current release of its OS.") : L("\(devices) are behind the current release of their OS."))
         case .updateErrors:
             return (one ? L("\(devices) has software update errors.") : L("\(devices) have software update errors."))
         case .stale:
@@ -122,8 +123,10 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
         case .passcode: return device.passcodeCompliant.map { !$0 }
         case .dataProtection: return device.dataProtected.map { !$0 }
         case .osBehind:
-            return device.iOSVersion
-                .flatMap { SOFAFeedService.isCurrent($0, latestByMajor: context.latestByMajor) }
+            return device.os
+                .flatMap {
+                    SOFAFeedService.isCurrent($0.version, feed: $0.feed, in: context.latestByFeed)
+                }
                 .map { !$0 }
         case .updateErrors:
             return context.updateErrors.map { $0.contains(serial: serial, name: name) }

@@ -242,7 +242,7 @@ private struct MobileFiguresCard: View {
                     if let osCurrent {
                         StatTile(label: L("Current release"),
                                  value: percentFormat.text(osCurrent.met, of: osCurrent.of),
-                                 sub: L("\(osCurrent.met) of \(osCurrent.of) iOS and iPadOS devices"),
+                                 sub: L("\(osCurrent.met) of \(osCurrent.of) mobile devices"),
                                  fillsHeight: true, labelLineLimit: 2)
                     }
                     if let jailbroken {

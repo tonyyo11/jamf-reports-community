@@ -1,0 +1,31 @@
+{
+  "SchemaVersion": "2026.11.15.1",
+  "OSName": "tvOS",
+  "Version": "2.0",
+  "UpdateHash": "ea66280b50ebb37fb50aaedcf1e7d83e874d9c9766528efdd50ed665588fa630",
+  "LastCheck": "2026-12-02T06:55:02.817624530+00:00",
+  "OSVersions": [
+    {
+      "OSVersion": "tvOS 27",
+      "Latest": {
+        "ProductVersion": "27.2.1",
+        "Build": "24K6157",
+        "ReleaseDate": "2026-11-13T00:00:00Z",
+        "SecurityInfo": "https://support.apple.com/en-us/149721",
+        "ActivelyExploitedCVEs": [
+          "CVE-2026-111497"
+        ]
+      }
+    },
+    {
+      "OSVersion": "tvOS 26",
+      "Latest": {
+        "ProductVersion": "26.6.1",
+        "Build": "23L781",
+        "ReleaseDate": "2026-10-26T00:00:00Z",
+        "SecurityInfo": "https://support.apple.com/en-us/100100",
+        "ActivelyExploitedCVEs": []
+      }
+    }
+  ]
+}

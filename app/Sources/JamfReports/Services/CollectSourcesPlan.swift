@@ -208,7 +208,7 @@ struct CollectSourcesPlan: Equatable, Sendable {
     /// currency in its daily summary.
     private static func sofa(_ inputs: Inputs) -> Source {
         Source(product: .other, kind: ReportEngine.sofaKind,
-               command: "SOFA macOS and iOS feeds (sofafeed.macadmins.io)",
+               command: "SOFA OS feeds (sofafeed.macadmins.io)",
                skipReason: inputs.collectSkip.contains(ReportEngine.sofaKind)
                    ? text(.collectSkip) : nil)
     }

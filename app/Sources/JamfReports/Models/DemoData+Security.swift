@@ -484,7 +484,7 @@ extension DemoData {
 
     /// What the demo's Mobile Devices filters and Audit findings judge devices against.
     static let mobileFindingContext = MobileFinding.Context(
-        latestByMajor: [18: "18.2.1", 17: "17.6.1"], staleDays: 30, now: referenceDate)
+        latestByFeed: demoLatestByFeed, staleDays: 30, now: referenceDate)
 
     /// Computer groups no policy or profile references.
     static let unusedGroups: [UnusedGroup] = [

@@ -15,7 +15,7 @@ extension MobileFleetService.Snapshot {
     /// What the rules judge this snapshot's devices against.
     func findingContext(staleDays: Int, now: Date) -> MobileFinding.Context {
         MobileFinding.Context(
-            latestByMajor: iOSLatestByMajor, staleDays: staleDays, now: now,
+            latestByFeed: latestByFeed, staleDays: staleDays, now: now,
             updateErrors: updateErrors)
     }
 

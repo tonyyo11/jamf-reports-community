@@ -288,9 +288,11 @@ final class HtmlReportFollowupsTests: XCTestCase {
         XCTAssertTrue(jailbreak.contains(">1<"), jailbreak)
         XCTAssertTrue(jailbreak.contains("of 2 reporting"), jailbreak)
 
-        XCTAssertEqual(html.components(separatedBy: "cohort-bar-row\"").count - 1, 2,
-                       "one CSS bar per OS version, 17.4 and 18.0")
-        XCTAssertTrue(html.contains("17.4") && html.contains("18.0"))
+        XCTAssertEqual(html.components(separatedBy: "cohort-bar-row\"").count - 1, 3,
+                       "one CSS bar per platform and version; the iPhone and Apple TV on 18.0 apart")
+        for label in ["iPadOS 17.4", "iOS 18.0", "tvOS 18.0"] {
+            XCTAssertTrue(html.contains(">\(label)<"), label)
+        }
         XCTAssertFalse(html.contains("<table"), "no per-device table")
         XCTAssertFalse(html.contains("Secret-Name") || html.contains("MSER"))
     }

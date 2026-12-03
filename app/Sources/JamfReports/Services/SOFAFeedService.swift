@@ -9,7 +9,7 @@ import Foundation
 /// `SOFAFeedClient` writes to the same location, so both engines share a
 /// single cached copy per workspace.
 ///
-/// **Refresh path:** downloads all 4 platform feeds from SOFA v2 via
+/// **Refresh path:** downloads every platform feed from SOFA v2 via
 /// URLSession (TLS — no curl needed in Swift) and atomically replaces each
 /// cached file on success. Failures preserve the existing cache and surface
 /// a warning string rather than throwing, so callers can render partial data.
@@ -23,8 +23,8 @@ struct SOFAFeedService: Sendable {
     /// SOFA v2 base URL — one feed per platform slug.
     static let feedBaseURL = "https://sofafeed.macadmins.io/v2"
 
-    /// All four platform slugs.
-    static let allPlatforms: [String] = ["macos", "ios", "tvos", "watchos"]
+    /// Every platform slug the app fetches.
+    static let allPlatforms: [String] = ["macos", "ios", "tvos", "watchos", "visionos"]
 
     /// Platform slug → human-readable report label.
     /// Must match Python's `SOFA_PLATFORM_LABELS` exactly — fleet currency join
@@ -34,6 +34,7 @@ struct SOFAFeedService: Sendable {
         "ios":     "iOS / iPadOS",
         "tvos":    "tvOS",
         "watchos": "watchOS",
+        "visionos": "visionOS",
     ]
 
     // MARK: - Model
@@ -175,8 +176,8 @@ struct SOFAFeedService: Sendable {
 
     /// Parse a SOFA date string into a `Date`.
     ///
-    /// Handles both ISO timestamp format (`2026-06-01T00:00:00Z`, used by macOS/iOS)
-    /// and date-only format (`2026-05-11`, used by tvOS/watchOS).
+    /// Handles both ISO timestamp format (`2026-06-01T00:00:00Z`, every v2 feed since late 2026)
+    /// and date-only format (`2026-05-11`, older tvOS/watchOS feeds).
     static func parseSOFADate(_ raw: String) -> Date? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -244,10 +245,34 @@ struct SOFAFeedService: Sendable {
         return latest
     }
 
-    /// `latestByMajor` over the iOS / iPadOS rows of `rows`, the feed every mobile figure is
-    /// judged against (`MobileSummary`, the Mobile Devices filters, the Health Audit).
-    static func iOSLatestByMajor(_ rows: [OSFamilyRow]) -> [Int: String] {
-        latestByMajor(rows.filter { $0.platform == platformLabels["ios"] })
+    /// The feeds a mobile device is judged against, by slug.
+    static let mobileFeeds = ["ios", "tvos", "visionos"]
+
+    /// `latestByMajor` of each mobile feed, by slug: `MobileSummary`, the Mobile Devices filters
+    /// and the Health Audit judge a device against its own platform's feed, never a bare major
+    /// (iOS, tvOS and visionOS all have a 26). A feed not cached is empty.
+    static func mobileLatestByMajor(_ rows: [OSFamilyRow]) -> [String: [Int: String]] {
+        Dictionary(uniqueKeysWithValues: mobileFeeds.map { slug in
+            (slug, latestByMajor(rows.filter { $0.platform == platformLabels[slug] }))
+        })
+    }
+
+    /// The mobile feed for a platform word ("iOS", "iPadOS", "tvOS", "visionOS"); nil for any
+    /// other, such as macOS.
+    static func mobileFeed(platform: String) -> String? {
+        switch platform.lowercased() {
+        case "ios", "ipados": "ios"
+        case "tvos": "tvos"
+        case "visionos": "visionos"
+        default: nil
+        }
+    }
+
+    /// `isCurrent` against `feed`'s releases in `latest`; nil when that feed is not cached or
+    /// does not list the major.
+    static func isCurrent(_ version: String, feed: String, in latest: [String: [Int: String]])
+        -> Bool? {
+        latest[feed].flatMap { isCurrent(version, latestByMajor: $0) }
     }
 
     /// Whether `version` is at or past the newest release of its own major.
@@ -305,15 +330,8 @@ struct SOFAFeedService: Sendable {
             } else {
                 daysAgo = nil
             }
-            let relStr: String
-            if let pd = parsedDate {
-                let df = DateFormatter()
-                df.locale = Locale(identifier: "en_US_POSIX")
-                df.dateFormat = "yyyy-MM-dd"
-                relStr = df.string(from: pd)
-            } else {
-                relStr = ""
-            }
+            // In UTC: the feed's day is UTC midnight, the day before in the Mac's zone west of UTC.
+            let relStr = parsedDate.map(utcDayFormatter.string(from:)) ?? ""
             let cveCount = latest.activelyExploitedCVEs?.count ?? 0
             result.append(OSFamilyRow(
                 platform: label,

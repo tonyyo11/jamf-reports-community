@@ -258,8 +258,8 @@ struct MobileFleetService: Sendable {
         var sourceDates: [String: Date] = [:]
         /// A device snapshot was collected and read, whether or not it holds any device.
         var inventoryCollected = false
-        /// The cached iOS / iPadOS feed's newest release per major, for the OS-behind finding.
-        var iOSLatestByMajor: [Int: String] = [:]
+        /// Each cached mobile feed's newest release per major, for the OS-behind finding.
+        var latestByFeed: [String: [Int: String]] = [:]
         /// The devices the update scan lists with errors (`MobileFinding`); nil when no scan
         /// has run.
         var updateErrors: MobileFinding.UpdateErrors?
@@ -489,7 +489,7 @@ struct MobileFleetService: Sendable {
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.inventoryCollected == rhs.inventoryCollected &&
-            lhs.iOSLatestByMajor == rhs.iOSLatestByMajor &&
+            lhs.latestByFeed == rhs.latestByFeed &&
             lhs.updateErrors == rhs.updateErrors
         }
     }
@@ -520,7 +520,7 @@ struct MobileFleetService: Sendable {
             profilesURL: newest("classic-ios-profiles"))
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
         guard snapshot.isDetected else { return snapshot }
-        snapshot.iOSLatestByMajor = SOFAFeedService.iOSLatestByMajor(
+        snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir).rows)
         snapshot.updateErrors = newest("update-device-failures")
             .flatMap { BoundedFile.readLogged($0, inside: dir) }

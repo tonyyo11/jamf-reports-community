@@ -49,7 +49,8 @@ struct PlatformOverview: Equatable, Sendable {
     /// Platforms past `ManagementHealth.maxShownValues` that the map names and no card shows;
     /// the map is peer-writable.
     var platformsOmitted = 0
-    /// Every non-Mac device together (`MobileSummary`): iOS and iPadOS share these figures.
+    /// Every non-Mac device together (`MobileSummary`); OS current judges each device against
+    /// its own platform's SOFA feed.
     let mobileOSCurrent: MobileSummary.Share?
     let mobileJailbroken: Int?
 
