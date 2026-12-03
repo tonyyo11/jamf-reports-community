@@ -1,0 +1,83 @@
+[info] run started 2026-12-03T13:14:39Z for com.github.tonyyo11.jamf-reports-community.multi.managed-freshness
+[info] collecting overview for examplecorp
+[warn] overview: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting security for examplecorp
+[warn] security: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting patch-status for examplecorp
+[warn] patch-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[skip] patch-device-failures: tier scan not selected
+[info] collecting update-status for examplecorp
+[warn] update-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[skip] update-device-failures: tier scan not selected
+[info] collecting inventory-summary for examplecorp
+[warn] inventory-summary: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting device-compliance for examplecorp
+[warn] device-compliance: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting policy-status for examplecorp
+[warn] policy-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting classic-macos-profiles for examplecorp
+[warn] classic-macos-profiles: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting app-status for examplecorp
+[warn] app-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting software-installs for examplecorp
+[warn] software-installs: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting computer-extension-attributes for examplecorp
+[warn] computer-extension-attributes: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting ea-results for examplecorp
+[warn] ea-results: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting profile-status for examplecorp
+[warn] profile-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting mobile-devices-list for examplecorp
+[warn] mobile-devices-list: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting compliance-devices for examplecorp
+[warn] compliance-devices: exit 2 (accepts 1 arg(s), received 0) — no cached snapshot available
+[info] collecting compliance-rules for examplecorp
+[warn] compliance-rules: exit 2 (accepts 1 arg(s), received 0) — no cached snapshot available
+[info] collecting ddm-status for examplecorp
+[warn] ddm-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting blueprint-status for examplecorp
+[warn] blueprint-status: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting computers for examplecorp
+[warn] computers: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting policies for examplecorp
+[warn] policies: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting scripts for examplecorp
+[warn] scripts: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting packages for examplecorp
+[warn] packages: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting smart-computer-groups for examplecorp
+[warn] smart-computer-groups: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting groups for examplecorp
+[warn] groups: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting sites for examplecorp
+[warn] sites: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting buildings for examplecorp
+[warn] buildings: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting departments for examplecorp
+[warn] departments: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting advanced-mobile-device-searches for examplecorp
+[warn] advanced-mobile-device-searches: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting classic-computer-groups for examplecorp
+[warn] classic-computer-groups: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting classic-mobile-device-groups for examplecorp
+[warn] classic-mobile-device-groups: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting categories for examplecorp
+[warn] categories: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting classic-ios-profiles for examplecorp
+[warn] classic-ios-profiles: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting device-enrollment-instances for examplecorp
+[warn] device-enrollment-instances: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting mobile-device-inventory-details for examplecorp
+[warn] mobile-device-inventory-details: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting audit for examplecorp
+[warn] audit: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[info] collecting duplicate-serials for examplecorp
+[warn] duplicate-serials: exit 2 (server URL is required: use --url, JAMF_URL env var, or jamf-cli config add-profile) — no cached snapshot available
+[partial] 36 of 36 source(s) did not land this run: advanced-mobile-device-searches, app-status, audit, blueprint-status, buildings, categories, classic-computer-groups, classic-ios-profiles, classic-macos-profiles, classic-mobile-device-groups, compliance-devices, compliance-rules, computer-extension-attributes, computers, ddm-status, departments, device-compliance, device-enrollment-instances, duplicate-serials, ea-results, groups, inventory-summary, mobile-device-inventory-details, mobile-devices-list, overview, packages, patch-status, policies, policy-status, profile-status, scripts, security, sites, smart-computer-groups, software-installs, update-status — earlier snapshots are used where they exist
+[info] collecting sofa for examplecorp
+[ok] sofa: feeds refreshed
+[info] collecting patch-release-dates for examplecorp
+[warn] patch-release-dates: no patch-status snapshot; skipping
+[partial] summary not written: no source landed this run — Trends did not advance
+[ok] scheduled snapshot complete for 'examplecorp'
+[info] exit 0 after 1s

@@ -1,0 +1,19 @@
+[
+  {
+    "allProfiles" : false,
+    "enabled" : true,
+    "excludedProfiles" : [
+
+    ],
+    "label" : "com.github.tonyyo11.jamf-reports-community.examplecorp.daily-report",
+    "mode" : "jamf-cli-only",
+    "name" : "Daily Report",
+    "profile" : "examplecorp",
+    "schedule" : "Daily 06:00",
+    "tiers" : [
+      "inventory",
+      "refresh",
+      "scan"
+    ]
+  }
+]

@@ -1,0 +1,78 @@
+[info] run started 2026-12-03T13:12:19Z for com.github.tonyyo11.jamf-reports-community.multi.managed-freshness
+[info] collecting overview for examplecorp
+[warn] overview: exit 2 — skipped (using cached)
+[info] collecting security for examplecorp
+[warn] security: exit 2 — skipped (using cached)
+[info] collecting patch-status for examplecorp
+[warn] patch-status: exit 2 — skipped (using cached)
+[skip] patch-device-failures: tier scan not selected
+[info] collecting update-status for examplecorp
+[warn] update-status: exit 2 — skipped (using cached)
+[skip] update-device-failures: tier scan not selected
+[info] collecting inventory-summary for examplecorp
+[warn] inventory-summary: exit 2 — skipped (using cached)
+[info] collecting device-compliance for examplecorp
+[warn] device-compliance: exit 2 — skipped (using cached)
+[info] collecting policy-status for examplecorp
+[warn] policy-status: exit 2 — skipped (using cached)
+[info] collecting classic-macos-profiles for examplecorp
+[warn] classic-macos-profiles: exit 2 — skipped (using cached)
+[info] collecting app-status for examplecorp
+[warn] app-status: exit 2 — skipped (using cached)
+[info] collecting software-installs for examplecorp
+[warn] software-installs: exit 2 — skipped (using cached)
+[info] collecting computer-extension-attributes for examplecorp
+[warn] computer-extension-attributes: exit 2 — skipped (using cached)
+[info] collecting ea-results for examplecorp
+[warn] ea-results: exit 2 — skipped (using cached)
+[info] collecting profile-status for examplecorp
+[warn] profile-status: exit 2 — skipped (using cached)
+[info] collecting mobile-devices-list for examplecorp
+[warn] mobile-devices-list: exit 2 — skipped (using cached)
+[info] collecting compliance-devices for examplecorp
+[warn] compliance-devices: exit 2 — skipped (using cached)
+[info] collecting compliance-rules for examplecorp
+[warn] compliance-rules: exit 2 — skipped (using cached)
+[info] collecting ddm-status for examplecorp
+[warn] ddm-status: exit 2 — skipped (using cached)
+[info] collecting blueprint-status for examplecorp
+[warn] blueprint-status: exit 2 — skipped (using cached)
+[info] collecting computers for examplecorp
+[warn] computers: exit 2 — skipped (using cached)
+[info] collecting policies for examplecorp
+[warn] policies: exit 2 — skipped (using cached)
+[info] collecting scripts for examplecorp
+[warn] scripts: exit 2 — skipped (using cached)
+[info] collecting packages for examplecorp
+[warn] packages: exit 2 — skipped (using cached)
+[info] collecting smart-computer-groups for examplecorp
+[warn] smart-computer-groups: exit 2 — skipped (using cached)
+[info] collecting groups for examplecorp
+[warn] groups: exit 2 — skipped (using cached)
+[info] collecting sites for examplecorp
+[warn] sites: exit 2 — skipped (using cached)
+[info] collecting buildings for examplecorp
+[warn] buildings: exit 2 — skipped (using cached)
+[info] collecting departments for examplecorp
+[warn] departments: exit 2 — skipped (using cached)
+[info] collecting advanced-mobile-device-searches for examplecorp
+[warn] advanced-mobile-device-searches: exit 2 — skipped (using cached)
+[info] collecting classic-computer-groups for examplecorp
+[warn] classic-computer-groups: exit 2 — skipped (using cached)
+[info] collecting classic-mobile-device-groups for examplecorp
+[warn] classic-mobile-device-groups: exit 2 — skipped (using cached)
+[info] collecting categories for examplecorp
+[warn] categories: exit 2 — skipped (using cached)
+[info] collecting classic-ios-profiles for examplecorp
+[warn] classic-ios-profiles: exit 2 — skipped (using cached)
+[info] collecting device-enrollment-instances for examplecorp
+warning: `device-enrollment-instances` is a deprecated name for `device-enrollments` and stops working after 2027-03-09. Use `pro device-enrollments`.
+[warn] device-enrollment-instances: exit 2 — skipped (using cached)
+[info] collecting mobile-device-inventory-details for examplecorp
+warning: `mobile-device-inventory-details` is a deprecated name for `mobile-devices` and stops working after 2027-03-09. Use `pro mobile-devices`.
+[warn] mobile-device-inventory-details: exit 2 — skipped (using cached)
+[info] collecting audit for examplecorp
+[warn] audit: exit 2 — skipped (using cached)
+[error] all 35 live jamf-cli call(s) failed for 'examplecorp' (server unreachable or jamf-cli broken) — no snapshot written.
+[error] 'examplecorp': All 35 live jamf-cli call(s) failed for profile 'examplecorp' (server unreachable or jamf-cli broken). No snapshot was written. Check network connectivity and jamf-cli health, then re-run collect.
+[info] exit 1 after 0s

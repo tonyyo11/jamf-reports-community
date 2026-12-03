@@ -1,0 +1,1 @@
+[error] 'examplecorp': All 35 live jamf-cli call(s) failed for profile 'examplecorp' (server unreachable or jamf-cli broken). No snapshot was written. Check network connectivity and jamf-cli health, then re-run collect.

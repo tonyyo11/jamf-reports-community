@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Disabled</key>
+	<false/>
+	<key>Label</key>
+	<string>com.github.tonyyo11.jamf-reports-community.multi.managed-reports</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/JamfReports.app/Contents/MacOS/JamfReports</string>
+		<string>--scheduled-run</string>
+		<string>--profile</string>
+		<string>examplecorp</string>
+		<string>--mode</string>
+		<string>jamf-cli-only</string>
+		<string>--label</string>
+		<string>com.github.tonyyo11.jamf-reports-community.multi.managed-reports</string>
+		<string>--all-profiles</string>
+	</array>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/JamfReports/com.github.tonyyo11.jamf-reports-community.multi.managed-reports/stderr.log</string>
+	<key>StandardOutPath</key>
+	<string>__HOME__/Library/Logs/JamfReports/com.github.tonyyo11.jamf-reports-community.multi.managed-reports/stdout.log</string>
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict>
+			<key>Hour</key>
+			<integer>6</integer>
+			<key>Minute</key>
+			<integer>20</integer>
+			<key>Weekday</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__HOME__/Jamf-Reports</string>
+</dict>
+</plist>
