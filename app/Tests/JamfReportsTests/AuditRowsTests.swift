@@ -296,4 +296,32 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertFalse(try htmlInputs().platformAuditNotRead)
         XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
+
+    private func failure(at date: Date) throws {
+        let state = StateFileStore(directory: dataDir.appendingPathComponent("state"))
+        try state.recordFailure(report: ReportEngine.platformAuditKind, at: date, exitCode: 1)
+    }
+
+    /// The snapshot is stamped 2026-12-01T06:00 local (`snapshot`).
+    func testASnapshotIsDatedAndAFailureNewerThanItIsSaid() throws {
+        try snapshot(ReportEngine.platformAuditKind, [])
+        XCTAssertTrue(try auditSheet().contains { $0.hasPrefix("Platform API checks as of ") })
+        XCTAssertFalse(try auditSheet().contains { $0.contains("last run of them failed") })
+        XCTAssertEqual(try htmlInputs().platformAuditStamp?.lastRunFailed, false)
+
+        try failure(at: Date())
+        XCTAssertTrue(try auditSheet().contains { $0.contains("last run of them failed") })
+        XCTAssertEqual(try htmlInputs().platformAuditStamp?.lastRunFailed, true)
+    }
+
+    func testAFailureOlderThanTheSnapshotIsNotSaid() throws {
+        try snapshot(ReportEngine.platformAuditKind, [])
+        try failure(at: Date(timeIntervalSince1970: 1_000_000_000))
+        XCTAssertEqual(try htmlInputs().platformAuditStamp?.lastRunFailed, false)
+    }
+
+    func testNoSnapshotMeansNoStamp() throws {
+        XCTAssertNil(try htmlInputs().platformAuditStamp)
+        XCTAssertNil(AuditRows.PlatformStamp(snapshot: nil, failedAt: Date()))
+    }
 }

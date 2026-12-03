@@ -108988,6 +108988,46 @@
         }
       }
     },
+    "Platform API checks as of %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platform-API-Prüfungen vom %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobaciones de la API de Platform del %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifications de l’API Platform du %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlli dell’API Platform del %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platform API のチェック(%@ 時点)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificações da API Platform de %@."
+          }
+        }
+      }
+    },
     "Platform API fields rejected" : {
       "localizations" : {
         "de" : {
@@ -139036,6 +139076,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O último processo terminou, mas %lld arquivos que ele não pode usar (um link, um segundo link físico, acima do limite de tamanho ou não JSON) ainda podem conter nomes de conta e detalhes de compra. Exclua-os ou substitua-os; o processo não os altera."
+          }
+        }
+      }
+    },
+    "The last run of the Platform API checks failed. Their findings are from %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der letzte Lauf der Platform-API-Prüfungen ist fehlgeschlagen. Die Ergebnisse stammen vom %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última ejecución de las comprobaciones de la API de Platform falló. Sus hallazgos son del %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dernière exécution des vérifications de l’API Platform a échoué. Leurs résultats datent du %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ultima esecuzione dei controlli dell’API Platform non è riuscita. I risultati sono del %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platform API のチェックの前回の実行に失敗しました。結果は %@ 時点のものです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A última execução das verificações da API Platform falhou. Os resultados são de %@."
           }
         }
       }

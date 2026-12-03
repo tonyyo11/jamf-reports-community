@@ -291,6 +291,23 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.statusValue("FIELD_OPS"), "FIELD_OPS", "a name with _")
     }
 
+    /// `statusWords` follows what `SecurityControlPolicy.reading` knows: each word its vocabulary
+    /// names, as Jamf sends it (upper case, `_` for a space), is rewritten, never left raw.
+    func testEveryWordTheSecurityReadingKnowsIsAStatusWord() {
+        let vocabulary = [
+            "not collected", "not available", "not applicable", "not supported", "unknown",
+            "pending", "some partitions", "no partitions", "disabled", "unencrypted", "inactive",
+            "decrypting", "decrypted", "missing", "encrypting paused", "disconnected",
+            "unconnected", "enabled", "encrypted", "escrowed", "installed", "active", "running",
+            "connected",
+        ]
+        for word in vocabulary {
+            let token = word.uppercased().replacingOccurrences(of: " ", with: "_")
+            XCTAssertNotEqual(ManagementDetail.statusValue(token), token,
+                              "\(token) is read by SecurityControlPolicy but shown raw")
+        }
+    }
+
     /// Values as jamf-cli and Jamf send them: `pro audit` WARNING/INFO, `policy-status` warning,
     /// Protect High/Informational and its disconnect codes, a report's `device_type`.
     func testJamfValuesSentAsCodesReadAsWords() {

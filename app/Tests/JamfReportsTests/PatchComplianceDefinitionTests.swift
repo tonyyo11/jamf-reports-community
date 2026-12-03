@@ -340,6 +340,13 @@ final class PatchComplianceDefinitionTests: XCTestCase {
         XCTAssertEqual(try count("High Risk (<50%)"), "int(1)")
         XCTAssertEqual(try count("High Risk (<50%)"), try beforeCount("High Risk (<50%)"))
         XCTAssertEqual(try count("Total Patch Titles"), "int(4)")
+        let total = try XCTUnwrap(cells.first {
+            if case .string("Total Patch Titles") = $0.value { return $0.col == 0 }
+            return false
+        })
+        XCTAssertEqual(
+            "\(try XCTUnwrap(cells.first { $0.row == total.row && $0.col == 2 }).value)",
+            "string(\"3 with devices\")", "the bands below add up to the titles with devices")
     }
 
     /// The sheet rescales each title through Double; a total near Int.max trapped the Int

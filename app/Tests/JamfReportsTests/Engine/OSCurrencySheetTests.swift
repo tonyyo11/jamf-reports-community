@@ -159,6 +159,47 @@ final class OSCurrencySheetTests: XCTestCase {
         XCTAssertEqual(count, 6)
     }
 
+    // MARK: - tvOS and visionOS
+
+    /// An Apple TV is counted against the tvOS feed only: its row carries the fleet columns, and
+    /// the iOS row does not take it (before, every mobile device counted against iOS).
+    func testAnAppleTVCountsOnTheTVOSRowAndNotTheIOSRow() throws {
+        let sofaDir = tmpDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofaDir, withIntermediateDirectories: true)
+        for (name, dir) in [("ios", "sofa"), ("tvos", "sofa-captured"), ("visionos", "sofa-captured")] {
+            try TestFixtures.copyFile(
+                TestFixtures.dir("\(dir)/\(name)_data_feed.json"),
+                to: sofaDir.appendingPathComponent("\(name)_data_feed.json"))
+        }
+        let listDir = tmpDir.appendingPathComponent("mobile-devices-list", isDirectory: true)
+        try FileManager.default.createDirectory(at: listDir, withIntermediateDirectories: true)
+        let rows = [("AppleTV14,1", "26.6.1"), ("AppleTV14,1", "26.5"),
+                    ("RealityDevice14,1", "26.6.1"), ("iPhone15,4", "26.5")].enumerated().map {
+            #"{"id":"\#($0.offset + 1)","hardware":{"modelIdentifier":"\#($0.element.0)"},"#
+                + #""general":{"osVersion":"\#($0.element.1)","managed":true}}"#
+        }
+        try Data("[\(rows.joined(separator: ","))]".utf8).write(
+            to: listDir.appendingPathComponent("mobile-devices-list_2026-10-02T120000000000.json"))
+
+        let workbook = Workbook(accentColor: "#2D5EA2")
+        let dashboard = CoreDashboard(config: ReportConfig(), dataDir: tmpDir, workbook: workbook)
+        try dashboard.writeOSCurrency()
+
+        let cells = try XCTUnwrap(workbook.sheet(named: "OS Currency")).dedupedCells
+        func figure(_ platform: String, _ family: String, col: Int) throws -> String {
+            let name = try XCTUnwrap(cells.first {
+                if case .string(let s) = $0.value { return $0.col == 1 && s == family }
+                return false
+            })
+            XCTAssertEqual("\(try XCTUnwrap(cells.first { $0.row == name.row && $0.col == 0 }).value)",
+                           "string(\"\(platform)\")")
+            return "\(try XCTUnwrap(cells.first { $0.row == name.row && $0.col == col }).value)"
+        }
+        XCTAssertEqual(try figure("tvOS", "tvOS 26", col: 7), "int(1)")
+        XCTAssertEqual(try figure("tvOS", "tvOS 26", col: 8), "int(1)")
+        XCTAssertEqual(try figure("visionOS", "visionOS 26", col: 7), "int(1)")
+    }
+
     // MARK: - Helpers
 
     private func copyMacOSFixture() throws {
