@@ -59,6 +59,15 @@ final class DeviceInventoryStaleThresholdTests: XCTestCase {
         XCTAssertTrue(fallback.stale)
     }
 
+    /// A row with no day count is aged against the load's `now`, not the wall clock (L73).
+    func testComplianceRowIsAgedAgainstTheGivenNow() throws {
+        let item: [String: Any] = ["name": "M", "serial": "S", "last_contact": "2026-01-01T00:00:00Z"]
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-01-11T12:00:00Z"))
+        let record = DeviceInventoryService.recordFromCompliance(
+            item, source: "dc.json", staleThresholdDays: 30, now: now)
+        XCTAssertEqual(record.daysSinceContact, 10)
+    }
+
     func testComplianceMacAtExactlyTheThresholdIsNotStaleOneDayLaterIs() {
         func record(days: String) -> DeviceInventoryRecord {
             DeviceInventoryService.recordFromCompliance(

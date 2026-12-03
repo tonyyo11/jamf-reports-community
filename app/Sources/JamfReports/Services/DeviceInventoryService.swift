@@ -31,6 +31,8 @@ enum DeviceInventoryService {
             )
         }
 
+        // One clock for the whole load, so rows from both snapshots age against the same instant.
+        let now = Date()
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
         warnings.append(contentsOf: linkedFolderWarnings(config: config, root: root))
@@ -44,7 +46,7 @@ enum DeviceInventoryService {
             root: root
         ) {
             loadComputersList(computers, root: root, into: &merger, warnings: &warnings,
-                              staleThresholdDays: config.staleDeviceDays)
+                              staleThresholdDays: config.staleDeviceDays, now: now)
             sourceFiles.append(displayPath(computers, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(computers))
         }
@@ -55,7 +57,7 @@ enum DeviceInventoryService {
             root: root
         ) {
             loadDeviceCompliance(compliance, root: root, into: &merger, warnings: &warnings,
-                                 staleThresholdDays: config.staleDeviceDays)
+                                 staleThresholdDays: config.staleDeviceDays, now: now)
             sourceFiles.append(displayPath(compliance, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(compliance))
         }
@@ -85,7 +87,7 @@ enum DeviceInventoryService {
         // Scored once per device: scoring reads several values, and the sort compares many
         // times. The Devices screen re-scores with the security agent's status.
         let devices = merger.records
-            .map { restatingStale($0, rule: staleRule) }
+            .map { restatingStale($0, rule: staleRule, now: now) }
             .map {
                 let risk = RiskScoringService.risk(for: $0, policy: policy, staleRule: staleRule)
                 return (record: $0, score: risk.score)
@@ -394,11 +396,12 @@ private extension DeviceInventoryService {
         root: URL,
         into merger: inout DeviceRecordMerger,
         warnings: inout [String],
-        staleThresholdDays: Int = 30
+        staleThresholdDays: Int = 30,
+        now: Date = Date()
     ) {
         for item in jsonArray(from: url, root: root, warnings: &warnings) {
             merger.upsert(recordFromComputer(item, source: url.lastPathComponent,
-                                             staleThresholdDays: staleThresholdDays))
+                                             staleThresholdDays: staleThresholdDays, now: now))
         }
     }
 
@@ -407,11 +410,12 @@ private extension DeviceInventoryService {
         root: URL,
         into merger: inout DeviceRecordMerger,
         warnings: inout [String],
-        staleThresholdDays: Int = 30
+        staleThresholdDays: Int = 30,
+        now: Date = Date()
     ) {
         for item in jsonArray(from: url, root: root, warnings: &warnings) {
             merger.upsert(recordFromCompliance(item, source: url.lastPathComponent,
-                                               staleThresholdDays: staleThresholdDays))
+                                               staleThresholdDays: staleThresholdDays, now: now))
         }
     }
 
@@ -501,7 +505,8 @@ extension DeviceInventoryService {
     static func recordFromCompliance(
         _ item: [String: Any],
         source: String,
-        staleThresholdDays: Int = 30
+        staleThresholdDays: Int = 30,
+        now: Date = Date()
     ) -> DeviceInventoryRecord {
         let name = clean(item["name"]) ?? clean(item["device"]) ?? ""
         let serial = clean(item["serial"]) ?? clean(item["serial_number"]) ?? ""
@@ -513,7 +518,7 @@ extension DeviceInventoryService {
         record.osVersion = clean(item["os_version"]) ?? clean(item["operating_system"]) ?? ""
         record.lastContact = clean(item["last_contact"]) ?? clean(item["last_checkin"]) ?? ""
         record.checkInDate = parseDate(record.lastContact)
-        record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact, now: Date())
+        record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact, now: now)
         record.managedState = managedLabel(clean(item["managed"]) ?? "")
         // jamf-cli's own `stale` flag is a 14-day cut: it decides only a row with no day count.
         if let days = record.daysSinceContact {
