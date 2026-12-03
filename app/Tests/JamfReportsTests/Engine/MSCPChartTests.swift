@@ -464,6 +464,20 @@ final class MSCPChartTests: XCTestCase {
         XCTAssertEqual(decoded.mscpBandColumns?["NIST"], "NIST - Failures")
     }
 
+    /// An older ea-results file with no stamped name is dated by its mtime, as every picker does.
+    func testSortedBySnapshotDateKeepsAnUnstampedFileWithARealMtime() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sorted-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let old = dir.appendingPathComponent("ea-results.json")
+        let stamped = dir.appendingPathComponent("ea-results_20261103T060000.json")
+        for url in [old, stamped] { try "[]".write(to: url, atomically: true, encoding: .utf8) }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)], ofItemAtPath: old.path)
+        XCTAssertEqual(MSCPChartDataBuilder.sortedBySnapshotDate([stamped, old]), [old, stamped])
+    }
+
     func testSortedBySnapshotDateOrdersByStampNotName() {
         let dir = URL(fileURLWithPath: "/nonexistent", isDirectory: true)
         let urls = ["ea-results_20261103T060000.json", "ea-results_2026-11-01T060000.json",

@@ -353,8 +353,8 @@ final class CloudStorageTests: XCTestCase {
                        FileManager.snapshotDate(of: real))
     }
 
-    /// `datedSnapshots` and the chart builders date a file by its trusted stamp only: an
-    /// unstamped file with a planted mtime (year 2999) is not a dated snapshot, so never newest.
+    /// An unstamped file with a planted mtime (year 2999) is not a dated snapshot, so never newest;
+    /// `sortedBySnapshotDate` shares that rule.
     func testAPlantedMtimeOnAnUnstampedFileIsNeverNewest() throws {
         let kind = tempDir.appendingPathComponent("computers", isDirectory: true)
         try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
