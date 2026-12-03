@@ -341,9 +341,11 @@ enum SharedWorkspace {
             }
         }
 
+        /// `onLost` runs once, when the claim is found to be no longer this Mac's.
         static func start(
             profile: String, operation: String, ttl: TimeInterval,
-            every interval: TimeInterval = claimRenewal
+            every interval: TimeInterval = claimRenewal,
+            onLost: @escaping @Sendable () -> Void = {}
         ) -> ClaimRenewal {
             ClaimRenewal(every: min(interval, max(60, ttl) / 2)) {
                 // Only this Mac's own claim: another Mac's, even an expired one, is not taken
@@ -351,6 +353,7 @@ enum SharedWorkspace {
                 guard readClaim(profile: profile)?.host.id == currentHost.id else {
                     AppLogger.collect.warning(
                         "workspace claim is no longer this Mac's; renewal stopped")
+                    onLost()
                     return false
                 }
                 acquire(profile: profile, operation: operation, ttl: ttl)
@@ -373,11 +376,13 @@ enum SharedWorkspace {
 
         init(
             profile: String, operation: String, holds: Bool, ttl: TimeInterval,
-            every interval: TimeInterval = claimRenewal
+            every interval: TimeInterval = claimRenewal,
+            onLost: @escaping @Sendable () -> Void = {}
         ) {
             self.profile = profile
             renewal = holds ? .start(
-                profile: profile, operation: operation, ttl: ttl, every: interval) : nil
+                profile: profile, operation: operation, ttl: ttl, every: interval,
+                onLost: onLost) : nil
         }
 
         func end() {

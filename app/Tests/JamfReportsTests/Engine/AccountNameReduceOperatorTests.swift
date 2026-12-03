@@ -65,6 +65,10 @@ final class AccountNameReduceOperatorTests: XCTestCase {
     }
 
     private func plantPeerClaim(expiresIn seconds: TimeInterval) throws {
+        try Self.plantPeerClaim(at: claimURL, expiresIn: seconds)
+    }
+
+    nonisolated private static func plantPeerClaim(at claimURL: URL, expiresIn seconds: TimeInterval) throws {
         let now = Date()
         let claim = SharedWorkspace.Claim(
             host: .init(id: "peer-mac", name: "Peer Mac"), operation: "collect",
@@ -84,12 +88,13 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
     }
 
-    /// The live claim functions and a hold on a real temporary lock (`bodyHold` bound), or the
-    /// live `holdingTickLock(purpose: .reduce)` when `liveHold`.
+    /// The live claim functions (the claim held through `ClaimHold`, renewed every
+    /// `renewEvery`) and a hold on a real temporary lock (`bodyHold` bound). `onRead` runs
+    /// before the pass reads its Nth file (1 is the newest).
     private func deps(
-        hold: TickLockHold? = nil, calls: Calls = Calls(), renewal: TimeInterval = 3600,
-        claim: (@Sendable (String) -> SharedWorkspace.ClaimDecision)? = nil,
-        walk: SnapshotRewriteWalk.Dependencies = .live
+        hold: TickLockHold? = nil, calls: Calls = Calls(), renewEvery: TimeInterval = 3600,
+        walk: SnapshotRewriteWalk.Dependencies = .live,
+        onRead: (@Sendable (Int) -> Void)? = nil
     ) throws -> ReportEngine.OperatorReduceDependencies {
         var deps = ReportEngine.OperatorReduceDependencies.live
         if let hold {
@@ -99,11 +104,25 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         }
         deps.acquireClaim = { profile in
             calls.add("acquire")
-            return claim?(profile) ?? SharedWorkspace.acquire(
+            return SharedWorkspace.acquire(
                 profile: profile, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
         }
-        deps.releaseClaim = { calls.add("release"); SharedWorkspace.release(profile: $0) }
-        deps.claimRenewal = renewal
+        let liveHold = deps.holdClaim
+        deps.holdClaim = { profile, every, onLost in
+            calls.add("hold")
+            return liveHold(profile, every, onLost)
+        }
+        deps.claimRenewal = renewEvery
+        var walk = walk
+        if let onRead {
+            let reads = Calls()
+            let read = walk.read
+            walk.read = { file, limit, root in
+                reads.add("read")
+                onRead(reads.all.count)
+                return try read(file, limit, root)
+            }
+        }
         deps.walk = walk
         deps.appSupport = support
         return deps
@@ -151,48 +170,68 @@ final class AccountNameReduceOperatorTests: XCTestCase {
             Int(record.startedAt.timeIntervalSince1970), "the record has its startedAt")
         XCTAssertEqual(tracker.record?.reduced, 1, "progress reaches the row")
         XCTAssertEqual(held.all, ["held"], "the claim is taken under the lock")
-        XCTAssertEqual(calls.all, ["acquire", "release"])
+        XCTAssertEqual(calls.all, ["acquire", "hold"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: claimURL.path), "claim released")
         XCTAssertNil(CLIBridge.collectRefusal(), "hold ended")
     }
 
-    /// The claim names the operation while the pass runs, and is renewed every `claimRenewal`.
-    func testTheClaimIsRenewedWhileThePassRuns() async throws {
+    /// The claim is renewed on a timer, also while one slow file is read, and names the
+    /// operation.
+    func testTheClaimIsRenewedDuringASlowFile() async throws {
         let hold = try temporaryTickLockHold()
         defer { hold.release() }
-        for stamp in ["2026-01-01T000000", "2026-01-02T000000", "2026-01-03T000000"] {
-            try snapshot(stamp)
-        }
-        let calls = Calls()
+        try snapshot("2026-01-01T000000")
         let seen = Calls()
-        let deps = try deps(hold: hold, calls: calls, renewal: 0) { profile in
-            seen.add(SharedWorkspace.readClaim(profile: profile)?.operation ?? "none")
-            return SharedWorkspace.acquire(
-                profile: profile, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
+        let profile = profile
+        let deps = try deps(hold: hold, renewEvery: 0.05) { _ in
+            let before = SharedWorkspace.readClaim(profile: profile)
+            Thread.sleep(forTimeInterval: 1.2)
+            let after = SharedWorkspace.readClaim(profile: profile)
+            seen.add(after?.operation ?? "none")
+            seen.add((after?.startedAt ?? .distantPast) > (before?.startedAt ?? .distantFuture)
+                ? "renewed" : "not renewed")
         }
         _ = try await run(deps)
-        XCTAssertEqual(calls.all, ["acquire", "acquire", "acquire", "acquire", "release"])
-        XCTAssertEqual(Array(seen.all.dropFirst()),
-                       Array(repeating: ReportEngine.reduceClaimOperation, count: 3))
+        XCTAssertEqual(seen.all, [ReportEngine.reduceClaimOperation, "renewed"])
     }
 
-    /// A renewal that finds another Mac's claim (this Mac slept past the TTL) stops the pass.
-    func testARenewalThatFindsAPeerStopsThePass() async throws {
+    /// A renewal that finds another Mac's claim (this Mac slept past the TTL) stops the pass,
+    /// and nothing more is written under the peer's claim: not the file being read, not the
+    /// checked list, not the final record; the peer's claim stays.
+    func testARenewalThatFindsAPeerStopsThePassAndWritesNothing() async throws {
         let hold = try temporaryTickLockHold()
         defer { hold.release() }
         let files = try ["2026-01-01T000000", "2026-01-02T000000"].map { try snapshot($0) }
-        let peer = SharedWorkspace.Claim(
-            host: .init(id: "peer-mac", name: "Peer Mac"), operation: "collect",
-            startedAt: Date(), expiresAt: Date().addingTimeInterval(600), pid: 1, appVersion: "x")
-        let calls = Calls()
-        let deps = try deps(hold: hold, calls: calls, renewal: 0) { _ in
-            calls.all.count > 1 ? .blocked(peer) : .acquire
+        let claimURL = claimURL
+        let deps = try deps(hold: hold, renewEvery: 0.02) { index in
+            guard index == 1 else { return }
+            try? Self.plantPeerClaim(at: claimURL, expiresIn: 600)
+            Thread.sleep(forTimeInterval: 0.4)
         }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertFalse(record.complete)
-        XCTAssertEqual(record.reduced, 1)
-        XCTAssertTrue(try text(files[0]).contains("Placeholder Name"), "the older is left")
+        XCTAssertEqual(record.reduced, 0)
+        for file in files { XCTAssertEqual(try text(file), Self.names) }
+        XCTAssertFalse(stateFiles.contains(ReportEngine.accountNamesCheckedFile), "\(stateFiles)")
+        XCTAssertNil(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.completedAt)
+        XCTAssertEqual(SharedWorkspace.readClaim(profile: profile)?.host.id, "peer-mac")
+    }
+
+    /// A claim a peer removed is not recreated by the renewal: the pass stops.
+    func testARemovedClaimIsNotRecreated() async throws {
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        try snapshot("2026-01-01T000000")
+        let claimURL = claimURL
+        let deps = try deps(hold: hold, renewEvery: 0.02) { _ in
+            try? FileManager.default.removeItem(at: claimURL)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        let outcome = try await run(deps)
+        guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertFalse(record.complete)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: claimURL.path))
     }
 
     // MARK: - A10, A11
@@ -209,7 +248,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         XCTAssertEqual(try text(file), Self.names)
         XCTAssertEqual(stateFiles, [], "no record, no checked list")
         XCTAssertEqual(try Data(contentsOf: claimURL), planted, "the peer's claim stays")
-        XCTAssertEqual(calls.all, ["acquire"], "a claim not taken is not released")
+        XCTAssertEqual(calls.all, ["acquire"], "a claim not taken is not held or released")
     }
 
     func testA11AnExpiredPeerClaimIsTakenOver() async throws {
@@ -226,25 +265,19 @@ final class AccountNameReduceOperatorTests: XCTestCase {
 
     // MARK: - A12, A13
 
-    /// The heartbeat gave the lock up: the pass stops before the next file, incomplete.
+    /// The heartbeat gave the lock up: the pass writes nothing more, incomplete.
     func testA12AHoldGivenUpStopsThePass() async throws {
         let hold = try temporaryTickLockHold()
         defer { hold.release() }
         for stamp in ["2026-01-01T000000", "2026-01-02T000000", "2026-01-03T000000"] {
             try snapshot(stamp)
         }
-        let calls = Calls()
-        // Renewing after the first file is where the test gives the lock up.
-        let deps = try deps(hold: hold, calls: calls, renewal: 0) { profile in
-            if calls.all.count > 1 { hold.release() }
-            return SharedWorkspace.acquire(
-                profile: profile, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
-        }
+        let deps = try deps(hold: hold) { index in if index == 2 { hold.release() } }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertFalse(record.complete)
         XCTAssertEqual(record.reduced, 1)
-        XCTAssertEqual(calls.all.last, "release", "the claim is released")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: claimURL.path), "claim released")
     }
 
     func testA12NoHoldNoClaimNoChange() async throws {
@@ -253,7 +286,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         var deps = try deps(calls: calls)
         deps.hold = { body in try await body() }
         let outcome = try await run(deps)
-        XCTAssertEqual(outcome, .notRun)
+        XCTAssertEqual(outcome, .lockNotHeld)
         XCTAssertEqual(calls.all, [], "no claim without the lock")
         XCTAssertEqual(try text(file), Self.names)
     }
@@ -278,11 +311,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         defer { hold.release() }
         for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
         let tracker = ReportEngine.AccountNameReduceRun(profile: profile)
-        let calls = Calls()
-        let deps = try deps(hold: hold, calls: calls, renewal: 0) { profile in
-            if calls.all.count > 1 { tracker.requestStop() }
-            return .acquire
-        }
+        let deps = try deps(hold: hold) { index in if index == 1 { tracker.requestStop() } }
         let outcome = try await run(deps, run: tracker)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertFalse(record.complete)
@@ -294,11 +323,15 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         let hold = try temporaryTickLockHold()
         defer { hold.release() }
         let file = try snapshot("2026-01-01T000000")
-        for extra in ["  keep_account_names: maybe\n", "  keep_account_names: true\n",
-                      "  keep_account_names: yes\n", "notes: |\n  text\n"] {
+        let cases: [(String, ReportEngine.AccountNameReduceRefusal)] = [
+            ("  keep_account_names: maybe\n", .notBoolean), ("  keep_account_names: true\n", .kept),
+            ("  keep_account_names: yes\n", .notBoolean), ("notes: |\n  text\n", .notBoolean),
+            ("  keep_account_names: [\n", .notBoolean),
+        ]
+        for (extra, refusal) in cases {
             try config(extra)
             let outcome = try await run(try deps(hold: hold))
-            XCTAssertEqual(outcome, .notRun, extra)
+            XCTAssertEqual(outcome, .refused(refusal), extra)
             XCTAssertEqual(try text(file), Self.names, extra)
             XCTAssertEqual(stateFiles, [], extra)
         }
@@ -312,9 +345,34 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         try config("  keep_account_names: true\n")
         let calls = Calls()
         let outcome = try await run(try deps(hold: hold, calls: calls))
-        XCTAssertEqual(outcome, .notRun)
+        XCTAssertEqual(outcome, .refused(.kept))
         XCTAssertEqual(calls.all, [], "no claim taken or released")
         XCTAssertFalse(FileManager.default.fileExists(atPath: claimURL.path))
+    }
+
+    /// Another workspace whose data folder is this one keeps names: the refusal names it.
+    func testAnotherWorkspaceKeepingNamesInThisDataFolderIsNamed() throws {
+        try snapshot("2026-01-01T000000")
+        let keeper = workspace.deletingLastPathComponent().appendingPathComponent("keeper")
+        try FileManager.default.createDirectory(at: keeper, withIntermediateDirectories: true)
+        try "jamf_cli:\n  keep_account_names: true\n".write(
+            to: keeper.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let shared = dataDir!
+        let refusal = ReportEngine.accountNameReduceRefusal(
+            workspace: try WorkspaceID(validating: profile), mode: .operator,
+            dataDirOfWorkspace: { $0.lastPathComponent == "keeper" ? shared
+                : try? WorkspacePaths.dataDir(workspace: $0) })
+        XCTAssertEqual(refusal, .sharedFolderKeeps)
+    }
+
+    func testAConfigThatDoesNotDecodeIsNamed() async throws {
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        try snapshot("2026-01-01T000000")
+        try "jamf_cli: \"not a block\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let outcome = try await run(try deps(hold: hold))
+        XCTAssertEqual(outcome, .refused(.configUnreadable))
     }
 
     /// This Mac's record is written when the pass starts, so a crash mid-pass leaves a started,
@@ -325,14 +383,12 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
         let seen = OwnSeen()
         let support = support!, profile = profile
-        let deps = try deps(hold: hold, renewal: 0) { name in
+        let deps = try deps(hold: hold) { _ in
             seen.add(ReportEngine.ownAccountNameRecord(workspace: profile, appSupport: support))
-            return SharedWorkspace.acquire(
-                profile: name, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
         }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
-        let during = seen.all.dropFirst()
+        let during = seen.all
         XCTAssertFalse(during.isEmpty)
         for own in during {
             XCTAssertEqual(own?.complete, false, "started, not complete")

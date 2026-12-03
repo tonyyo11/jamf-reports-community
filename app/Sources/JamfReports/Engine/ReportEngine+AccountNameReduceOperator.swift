@@ -25,8 +25,10 @@ extension ReportEngine {
     enum OperatorReduceOutcome: Equatable, Sendable {
         /// The pass ran; `complete` says whether it finished.
         case ran(AccountNameReduceRecord)
-        /// Nothing changed: names are kept, config.yaml does not decode, or the lock is not held.
-        case notRun
+        /// The pass would refuse (`accountNameReduceRefusal`); nothing changed, no claim taken.
+        case refused(AccountNameReduceRefusal)
+        /// The hold does not hold the tick lock (it could not be written, or was given up).
+        case lockNotHeld
         /// Another Mac holds the shared-workspace claim; nothing changed.
         case peerClaim(host: String)
     }
@@ -35,13 +37,19 @@ extension ReportEngine {
         var hold: @Sendable (
             _ body: @Sendable () async throws -> OperatorReduceOutcome
         ) async throws -> OperatorReduceOutcome
+        /// Takes the shared-workspace claim; `.blocked` names the peer.
         var acquireClaim: @Sendable (_ profile: String) -> SharedWorkspace.ClaimDecision
-        var releaseClaim: @Sendable (_ profile: String) -> Void
+        /// Holds the taken claim: renewed on its own timer, `onLost` once it is no longer this
+        /// Mac's (never recreated), released by `end()`.
+        var holdClaim: @Sendable (
+            _ profile: String, _ every: TimeInterval, _ onLost: @escaping @Sendable () -> Void
+        ) -> SharedWorkspace.ClaimHold
         var claimRenewal: TimeInterval = WorkspaceMergeExecutor.claimRenewal
         var walk: SnapshotRewriteWalk.Dependencies = .live
         var appSupport: URL
 
-        /// `holdingTickLock(purpose: .reduce)` and the claim as the merge takes it.
+        /// `holdingTickLock(purpose: .reduce)` and the claim as the merge takes it, held through
+        /// `SharedWorkspace.ClaimHold` as a collect's is.
         static var live: OperatorReduceDependencies {
             OperatorReduceDependencies(
                 hold: { body in try await CLIBridge.holdingTickLock(purpose: .reduce, body) },
@@ -50,55 +58,65 @@ extension ReportEngine {
                         profile: $0, operation: reduceClaimOperation,
                         ttl: WorkspaceMergeExecutor.claimTTL)
                 },
-                releaseClaim: { SharedWorkspace.release(profile: $0) },
+                holdClaim: { profile, every, onLost in
+                    SharedWorkspace.ClaimHold(
+                        profile: profile, operation: reduceClaimOperation, holds: true,
+                        ttl: WorkspaceMergeExecutor.claimTTL, every: every, onLost: onLost)
+                },
                 appSupport: AppSupport.directory())
         }
+    }
+
+    private final class ClaimLost: Sendable {
+        let value = Mutex(false)
     }
 
     /// The Config Doctor action (W9 PR 8, R1): one `reduceAccountNames(mode: .operator)` pass a
     /// person confirmed, for a workspace other Macs may read. In order: the tick lock under
     /// `HoldPurpose.reduce` (refused like a collect while another hold or a tick runs); nothing
-    /// more without it or when the pass would refuse (`accountNameReduceAllowed`); the
-    /// shared-workspace claim (`reduceClaimOperation`, the merge's TTL), refused while another
-    /// Mac holds a live one; this Mac's own record, started (`ownAccountNameRecord`, Application
-    /// Support, since a peer can plant one in the workspace); the pass, with no budget, stopping
-    /// before the next file on Stop, when the hold no longer holds the lock, or when a renewal
-    /// (every `claimRenewal`, from progress) answers anything but `.acquire`; then the own record
-    /// is updated and the claim released.
+    /// more without it (`lockNotHeld`) or when the pass would refuse (`refused`, the reason
+    /// from `accountNameReduceRefusal`); the shared-workspace claim (`reduceClaimOperation`, the
+    /// merge's TTL), refused while another Mac holds a live one, then held through
+    /// `ClaimHold`; this Mac's own record, started (`ownAccountNameRecord`, Application Support,
+    /// since a peer can plant one in the workspace); the pass, with no budget, stopping before
+    /// the next file on Stop. Its `stillHolds` is false once the hold gave up the lock or the
+    /// claim's renewal found it no longer this Mac's, so nothing more is written to the
+    /// workspace then. Last, the own record is updated and the claim released.
     static func reduceAccountNamesForOperator(
         workspace: WorkspaceID, run: AccountNameReduceRun,
         deps: OperatorReduceDependencies = .live,
         onLine: @escaping @Sendable (CLIBridge.LogLine) -> Void
     ) async throws -> OperatorReduceOutcome {
         try await deps.hold {
-            // A refused pass (no lock, names kept, config.yaml unreadable) takes no claim.
-            guard TickLock.bodyHoldsLock,
-                  accountNameReduceAllowed(workspace: workspace, mode: .operator)
-            else { return .notRun }
+            guard TickLock.bodyHoldsLock else { return .lockNotHeld }
+            // A refused pass takes no claim.
+            if let refusal = accountNameReduceRefusal(workspace: workspace, mode: .operator) {
+                return .refused(refusal)
+            }
             let profile = workspace.name
             if case .blocked(let peer) = deps.acquireClaim(profile) {
                 return .peerClaim(host: peer.host.display)
             }
-            defer { deps.releaseClaim(profile) }
+            let lost = ClaimLost()
+            let claim = deps.holdClaim(profile, deps.claimRenewal) {
+                lost.value.withLock { $0 = true }
+            }
+            defer { claim.end() }
             let start = Date()
             let own = ownAccountNameRecordURL(workspace: profile, appSupport: deps.appSupport)
             // Started before the first file, so a crash mid-pass leaves it incomplete.
             writeOwnAccountNameRecord(AccountNameReduceRecord(startedAt: start), to: own)
-            var renewed = start
-            var lostClaim = false
             let record = reduceAccountNames(
                 workspace: workspace, mode: .operator, now: start,
-                shouldStop: { run.stopRequested || lostClaim },
+                shouldStop: { run.stopRequested },
+                stillHolds: { TickLock.bodyHoldsLock && !lost.value.withLock { $0 } },
                 walkDependencies: deps.walk,
-                progress: { record in
-                    run.report(record)
-                    guard Date().timeIntervalSince(renewed) >= deps.claimRenewal else { return }
-                    renewed = Date()
-                    // Anything but this Mac's own claim (it slept past the TTL): stop.
-                    if deps.acquireClaim(profile) != .acquire { lostClaim = true }
-                },
+                progress: { run.report($0) },
                 onLine: onLine)
-            guard let record else { return .notRun }
+            guard let record else {
+                return accountNameReduceRefusal(workspace: workspace, mode: .operator)
+                    .map(OperatorReduceOutcome.refused) ?? .lockNotHeld
+            }
             run.report(record)
             writeOwnAccountNameRecord(record, to: own)
             return .ran(record)

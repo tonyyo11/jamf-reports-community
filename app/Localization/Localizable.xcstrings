@@ -99272,42 +99272,282 @@
         }
       }
     },
-    "Nothing was changed: keep_account_names is not false, config.yaml cannot be read, or this Mac could not take its lock." : {
+    "Nothing was changed: another workspace that uses this data folder keeps account names." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde geändert: keep_account_names ist nicht false, config.yaml kann nicht gelesen werden oder dieser Mac konnte seine Sperre nicht übernehmen."
+            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cambió nada: keep_account_names no es false, config.yaml no se puede leer o este Mac no pudo obtener su bloqueo."
+            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été modifié : keep_account_names n'est pas false, config.yaml ne peut pas être lu, ou ce Mac n'a pas pu prendre son verrou."
+            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nulla è stato modificato: keep_account_names non è false, config.yaml non può essere letto oppure questo Mac non ha potuto ottenere il proprio blocco."
+            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: keep_account_names が false ではない、config.yaml を読み込めない、またはこの Mac がロックを取得できませんでした。"
+            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi alterado: keep_account_names não é false, o config.yaml não pode ser lido ou este Mac não conseguiu obter seu bloqueio."
+            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta."
+          }
+        }
+      }
+    },
+    "Nothing was changed: config.yaml cannot be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: config.yaml kann nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: config.yaml no se puede leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : config.yaml ne peut pas être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: config.yaml non può essere letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: config.yaml を読み込めません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: o config.yaml não pode ser lido."
+          }
+        }
+      }
+    },
+    "Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: keep_account_names hat einen anderen Wert als true oder false, oder eine Zeile damit konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: keep_account_names tiene un valor distinto de true o false, o no se pudo leer una línea que lo contiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : keep_account_names a une valeur autre que true ou false, ou une ligne qui le contient n'a pas pu être lue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: keep_account_names ha un valore diverso da true o false, oppure una riga che lo contiene non è stata letta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: keep_account_names が true または false 以外に設定されているか、それを含む行を読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: keep_account_names tem um valor diferente de true ou false, ou uma linha com ele não pôde ser lida."
+          }
+        }
+      }
+    },
+    "Nothing was changed: keep_account_names is true in config.yaml." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: keep_account_names ist in config.yaml true."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: keep_account_names es true en config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : keep_account_names vaut true dans config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: keep_account_names è true in config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: config.yaml で keep_account_names が true です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: keep_account_names é true no config.yaml."
+          }
+        }
+      }
+    },
+    "Nothing was changed: this Mac could not hold its lock while removing names." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: Dieser Mac konnte seine Sperre beim Entfernen der Namen nicht halten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: este Mac no pudo mantener su bloqueo mientras eliminaba los nombres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : ce Mac n'a pas pu garder son verrou pendant le retrait des noms."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: questo Mac non ha potuto mantenere il proprio blocco durante la rimozione dei nomi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: 名前の削除中にこの Mac がロックを保持できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: este Mac não conseguiu manter seu bloqueio durante a remoção dos nomes."
+          }
+        }
+      }
+    },
+    "Nothing was changed: this workspace has no data folder yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: Dieser Arbeitsbereich hat noch keinen Datenordner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: este espacio de trabajo aún no tiene carpeta de datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : cet espace de travail n'a pas encore de dossier de données."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: questo spazio di lavoro non ha ancora una cartella dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: このワークスペースにはまだデータフォルダがありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: este espaço de trabalho ainda não tem pasta de dados."
+          }
+        }
+      }
+    },
+    "Nothing was changed: this workspace is on storage other Macs can reach." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: Dieser Arbeitsbereich liegt auf einem Speicher, den andere Macs erreichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: este espacio de trabajo está en un almacenamiento al que acceden otros Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : cet espace de travail se trouve sur un stockage accessible à d'autres Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: questo spazio di lavoro si trova su uno spazio raggiungibile da altri Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: このワークスペースは他の Mac がアクセスできるストレージにあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: este espaço de trabalho está em um armazenamento que outros Macs acessam."
           }
         }
       }
@@ -115342,42 +115582,82 @@
         }
       }
     },
-    "Remove account names from saved snapshots?" : {
+    "Remove account names from saved snapshots in %@?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kontonamen aus gespeicherten Snapshots entfernen?"
+            "value" : "Kontonamen aus gespeicherten Snapshots in %@ entfernen?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eliminar nombres de cuenta de las instantáneas guardadas?"
+            "value" : "¿Eliminar nombres de cuenta de las instantáneas guardadas en %@?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retirer les noms de compte des instantanés enregistrés ?"
+            "value" : "Retirer les noms de compte des instantanés enregistrés dans %@ ?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rimuovere i nomi account dagli snapshot salvati?"
+            "value" : "Rimuovere i nomi account dagli snapshot salvati in %@?"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存済みスナップショットからアカウント名を削除しますか？"
+            "value" : "%@ の保存済みスナップショットからアカウント名を削除しますか？"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remover nomes de conta dos snapshots salvos?"
+            "value" : "Remover nomes de conta dos snapshots salvos em %@?"
+          }
+        }
+      }
+    },
+    "Remove account names?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar nombres de cuenta?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les noms de compte ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovere i nomi account?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名を削除しますか？"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover nomes de conta?"
           }
         }
       }
@@ -141270,42 +141550,42 @@
         }
       }
     },
-    "This cannot be undone. It rewrites saved snapshots in this workspace's folder, which other Macs read, removing account names, FileVault users, real names, phone numbers, positions, rooms, Shared iPad users, enrollment contact fields and purchasing details other than the PO date. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached." : {
+    "This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in %@, which other Macs read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dies lässt sich nicht rückgängig machen. Gespeicherte Snapshots im Ordner dieses Arbeitsbereichs, den andere Macs lesen, werden neu geschrieben; entfernt werden Kontonamen, FileVault-Benutzer, echte Namen, Telefonnummern, Positionen, Räume, Benutzer von Shared iPad, Kontaktfelder der Registrierung und Kaufdetails außer dem PO-Datum. Jamf bewahrt die früheren Werte nicht auf, sodass sie nicht erneut erfasst werden können, und Kopien im Verlauf eines Synchronisierungsanbieters oder in einem Backup werden nicht erreicht."
+            "value" : "Dies lässt sich nicht rückgängig machen. Kontonamen und Kaufdetails werden aus den gespeicherten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen in %@, den andere Macs lesen, aus den Kopien, die die Aufbewahrung ins Archiv des Arbeitsbereichs verschoben hat, und aus den gespeicherten Kopien der Gerätesuche entfernt: angemeldete, FileVault-, MDM-fähige und Shared-iPad-Benutzer, der Name des Verwaltungskontos, echte Namen, Telefonnummern, Positionen, Räume, die Benutzernamen in Statuszeilen, Text für den Modus „Verloren“, Kontaktfelder der Registrierung und Kaufdetails (bei Macs alle außer dem PO-Datum). Benutzername und E-Mail des zugewiesenen Benutzers bleiben. Jamf bewahrt die früheren Werte nicht auf, sodass sie nicht erneut erfasst werden können, und Kopien im Verlauf eines Synchronisierungsanbieters oder in einem Backup werden nicht erreicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto no se puede deshacer. Reescribe las instantáneas guardadas en la carpeta de este espacio de trabajo, que leen otros Mac, y elimina nombres de cuenta, usuarios de FileVault, nombres reales, números de teléfono, cargos, salas, usuarios de Shared iPad, campos de contacto de la inscripción y detalles de compra salvo la fecha del pedido. Jamf no conserva los valores anteriores, así que no se pueden volver a recopilar, y no alcanza las copias en el historial de un proveedor de sincronización ni en una copia de seguridad."
+            "value" : "Esto no se puede deshacer. Elimina nombres de cuenta y detalles de compra de las instantáneas guardadas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones en %@, que leen otros Mac, de las copias que la retención movió al archivo del espacio de trabajo y de las copias guardadas de Búsqueda de dispositivos: usuarios con sesión iniciada, de FileVault, con capacidad MDM y de Shared iPad, el nombre de la cuenta de gestión, nombres reales, números de teléfono, cargos, salas, los nombres de usuario de las filas de estado, el texto del modo perdido, los campos de contacto de la inscripción y los detalles de compra (en los Mac, todos salvo la fecha del pedido). El nombre de usuario y el correo del usuario asignado se conservan. Jamf no conserva los valores anteriores, así que no se pueden volver a recopilar, y no alcanza las copias en el historial de un proveedor de sincronización ni en una copia de seguridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette action est irréversible. Elle réécrit les instantanés enregistrés dans le dossier de cet espace de travail, que d'autres Mac lisent, et retire les noms de compte, les utilisateurs FileVault, les noms réels, les numéros de téléphone, les postes, les salles, les utilisateurs de Shared iPad, les champs de contact de l'inscription et les détails d'achat autres que la date de commande. Jamf ne conserve pas les valeurs antérieures, qui ne peuvent donc pas être collectées de nouveau, et les copies dans l'historique d'un fournisseur de synchronisation ou une sauvegarde ne sont pas atteintes."
+            "value" : "Cette action est irréversible. Elle retire les noms de compte et les détails d'achat des instantanés enregistrés d'ordinateurs, d'appareils mobiles, d'état des apps et des profils et d'inscriptions dans %@, que d'autres Mac lisent, des copies que la rétention a déplacées dans l'archive de l'espace de travail et des copies enregistrées de Recherche d'appareil : utilisateurs connectés, FileVault, compatibles MDM et Shared iPad, nom du compte de gestion, noms réels, numéros de téléphone, postes, salles, noms d'utilisateur des lignes d'état, texte du mode Perdu, champs de contact de l'inscription et détails d'achat (sur les Mac, tous sauf la date de commande). Le nom d'utilisateur et l'adresse e-mail de l'utilisateur attribué restent. Jamf ne conserve pas les valeurs antérieures, qui ne peuvent donc pas être collectées de nouveau, et les copies dans l'historique d'un fournisseur de synchronisation ou une sauvegarde ne sont pas atteintes."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'operazione non può essere annullata. Riscrive gli snapshot salvati nella cartella di questo spazio di lavoro, che altri Mac leggono, rimuovendo nomi account, utenti FileVault, nomi reali, numeri di telefono, posizioni, stanze, utenti di Shared iPad, campi di contatto della registrazione e dettagli di acquisto diversi dalla data dell'ordine. Jamf non conserva i valori precedenti, quindi non possono essere raccolti di nuovo, e le copie nella cronologia di un provider di sincronizzazione o in un backup non vengono raggiunte."
+            "value" : "L'operazione non può essere annullata. Rimuove nomi account e dettagli di acquisto dagli snapshot salvati di computer, dispositivi mobili, stato di app e profili e registrazioni in %@, che altri Mac leggono, dalle copie che la conservazione ha spostato nell'archivio dello spazio di lavoro e dalle copie salvate di Ricerca dispositivo: utenti connessi, FileVault, con capacità MDM e di Shared iPad, il nome dell'account di gestione, nomi reali, numeri di telefono, posizioni, stanze, i nomi utente nelle righe di stato, il testo della modalità smarrito, i campi di contatto della registrazione e i dettagli di acquisto (sui Mac, tutti tranne la data dell'ordine). Il nome utente e l'e-mail dell'utente assegnato restano. Jamf non conserva i valori precedenti, quindi non possono essere raccolti di nuovo, e le copie nella cronologia di un provider di sincronizzazione o in un backup non vengono raggiunte."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この操作は元に戻せません。他の Mac が読むこのワークスペースのフォルダ内の保存済みスナップショットを書き換え、アカウント名、FileVault ユーザ、本名、電話番号、役職、部屋、Shared iPad のユーザ、登録の連絡先フィールド、および発注日以外の購入情報を削除します。Jamf は以前の値を保持しないため再び収集することはできず、同期プロバイダの履歴やバックアップ内のコピーには及びません。"
+            "value" : "この操作は元に戻せません。他の Mac が読む %@ 内のコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録の保存済みスナップショット、保持設定がワークスペースのアーカイブへ移したコピー、デバイス検索の保存済みコピーから、アカウント名と購入情報を削除します。対象は、ログインユーザ、FileVault・MDM 対応・Shared iPad のユーザ、管理アカウント名、本名、電話番号、役職、部屋、状況行のユーザ名、紛失モードのテキスト、登録の連絡先フィールド、購入情報（Mac では発注日以外すべて）です。割り当てられたユーザのユーザ名とメールアドレスは残ります。Jamf は以前の値を保持しないため再び収集することはできず、同期プロバイダの履歴やバックアップ内のコピーには及びません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isso não pode ser desfeito. Reescreve os snapshots salvos na pasta deste espaço de trabalho, que outros Macs leem, removendo nomes de conta, usuários do FileVault, nomes reais, números de telefone, cargos, salas, usuários do Shared iPad, campos de contato do registro e detalhes de compra além da data do pedido. A Jamf não guarda os valores anteriores, então eles não podem ser coletados de novo, e cópias no histórico de um provedor de sincronização ou em um backup não são alcançadas."
+            "value" : "Isso não pode ser desfeito. Remove nomes de conta e detalhes de compra dos snapshots salvos de computadores, dispositivos móveis, status de apps e perfis e registros em %@, que outros Macs leem, das cópias que a retenção moveu para o arquivo do espaço de trabalho e das cópias salvas da Busca de dispositivos: usuários com sessão, do FileVault, compatíveis com MDM e do Shared iPad, o nome da conta de gerenciamento, nomes reais, números de telefone, cargos, salas, os nomes de usuário das linhas de status, o texto do modo perdido, os campos de contato do registro e os detalhes de compra (nos Macs, todos menos a data do pedido). O nome de usuário e o e-mail do usuário atribuído permanecem. A Jamf não guarda os valores anteriores, então eles não podem ser coletados de novo, e cópias no histórico de um provedor de sincronização ou em um backup não são alcançadas."
           }
         }
       }
@@ -167719,6 +167999,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "este login não consegue ler %@; verifique os privilégios da função de API para isso"
+          }
+        }
+      }
+    },
+    "this workspace's data folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dem Datenordner dieses Arbeitsbereichs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la carpeta de datos de este espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le dossier de données de cet espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la cartella dati di questo spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースのデータフォルダ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a pasta de dados deste espaço de trabalho"
           }
         }
       }

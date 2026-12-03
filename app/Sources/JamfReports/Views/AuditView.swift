@@ -290,14 +290,17 @@ struct AuditView: View {
             Text(exportError ?? L("Unknown error"))
         }
         .confirmationDialog(
-            L("Remove account names from saved snapshots?"),
+            workspace.pendingAccountNameReduce.map(Self.accountNameReduceTitle)
+                ?? L("Remove account names?"),
             isPresented: accountNameReduceConfirmation, titleVisibility: .visible,
             presenting: workspace.pendingAccountNameReduce
-        ) { profile in
-            Button(L("Remove account names"), role: .destructive) { runAccountNameReduce(profile) }
+        ) { pending in
+            Button(L("Remove account names"), role: .destructive) {
+                runAccountNameReduce(pending.profile)
+            }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(L("This cannot be undone. It rewrites saved snapshots in this workspace's folder, which other Macs read, removing account names, FileVault users, real names, phone numbers, positions, rooms, Shared iPad users, enrollment contact fields and purchasing details other than the PO date. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached."))
+        } message: { pending in
+            Text(Self.accountNameReduceMessage(pending))
         }
     }
 
@@ -441,7 +444,7 @@ struct AuditView: View {
                 await workspace.refreshDataFreshness()
             }
         case .reduceAccountNames(let profile):
-            workspace.requestAccountNameReduce(profile: profile)
+            Task { await workspace.requestAccountNameReduce(profile: profile) }
         }
     }
 
@@ -453,6 +456,19 @@ struct AuditView: View {
             }
             loadDoctorReport()
         }
+    }
+
+    nonisolated static func accountNameReduceTitle(_ pending: PendingAccountNameReduce) -> String {
+        L("Remove account names from saved snapshots in \(ConfigSchema.displayText(pending.profile))?")
+    }
+
+    /// What the reducers remove (`accountNameReducer(forKind:)`, `deviceCacheReducer`), in the
+    /// CHANGELOG's words, and what stays.
+    nonisolated static func accountNameReduceMessage(_ pending: PendingAccountNameReduce) -> String {
+        let folder = pending.dataFolder.isEmpty
+            ? L("this workspace's data folder")
+            : ConfigSchema.fullDisplayText(pending.dataFolder).text
+        return L("This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in \(folder), which other Macs read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached.")
     }
 
     private var accountNameReduceConfirmation: Binding<Bool> {
