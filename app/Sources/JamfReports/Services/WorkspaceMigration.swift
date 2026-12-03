@@ -109,7 +109,9 @@ enum WorkspaceMigration {
     /// Force a run, ignoring the sentinel. Exposed for tests; production callers
     /// should use `runIfNeeded` so we don't walk the workspace on every launch.
     @discardableResult
-    static func run(defaults: UserDefaults = .standard) -> RunResult {
+    static func run(
+        defaults: UserDefaults = .standard, defaultRoot: URL = WorkspaceRootStore.defaultRoot
+    ) -> RunResult {
         let root = ProfileService.workspacesRoot()
         let fm = FileManager.default
         guard fm.fileExists(atPath: root.path) else {
@@ -123,6 +125,9 @@ enum WorkspaceMigration {
 
         var counts = RunResult(profiles: [])
         var results: [ProfileResult] = []
+        // Older builds made the default root 0755, so other accounts could list the
+        // workspace names; new installs make it 0700. A custom root may be a team folder.
+        if isLocalDefaultFolder(root, defaultRoot: defaultRoot) { counts.add(ownerOnly(root)) }
         for profile in profiles {
             guard let workspace = ProfileService.workspaceURL(for: profile) else {
                 results.append(ProfileResult(profile: profile, succeeded: false))
@@ -165,6 +170,16 @@ enum WorkspaceMigration {
             AppLogger.collect.warning(
                 "legacy-cleanup.log not written: \(error.englishDescription, privacy: .private)")
         }
+    }
+
+    /// `root` is the default root, a real folder (not a link) and not on shared storage.
+    private static func isLocalDefaultFolder(_ root: URL, defaultRoot: URL) -> Bool {
+        guard root.standardizedFileURL.path == defaultRoot.standardizedFileURL.path else {
+            return false
+        }
+        var info = stat()
+        guard lstat(root.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return false }
+        return !CloudStorage.isSharedStorage(root)
     }
 
     /// `folder` itself to 0700 through a descriptor opened without following a link.
