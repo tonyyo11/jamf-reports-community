@@ -43,6 +43,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # No step pushes; keep the job token out of .git/config.
+          persist-credentials: false
 
       # Pin the Xcode bundle (not a standalone Swift via
       # swift-actions/setup-swift) so the toolchain and SDK stay in sync —
@@ -102,6 +105,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # No step pushes; keep the job token out of .git/config.
+          persist-credentials: false
 
       # shellcheck is pre-installed on ubuntu-latest GitHub-hosted runners.
       # bash mode is the project convention for zsh scripts (shellcheck has no
