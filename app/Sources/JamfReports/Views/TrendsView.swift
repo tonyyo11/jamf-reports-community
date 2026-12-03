@@ -6,7 +6,6 @@ import Charts
 struct TrendsView: View {
     @Environment(WorkspaceStore.self) private var workspaceStore
     @Environment(\.percentFormat) private var percentFormat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
 
@@ -25,9 +24,7 @@ struct TrendsView: View {
     /// Index of the snapshot bar currently hovered, for floating tooltip in archive timeline.
     @State private var hoveredArchiveIdx: Int? = nil
     /// Drives the pulsing "live" indicator on the latest snapshot bar.
-    @State private var archivePulse: Bool = false
     /// Drives the danger wash pulse on negative-trend metric pills.
-    @State private var pillPulse: Bool = false
 
     private var trendPoints: [TrendPoint] {
         workspaceStore.demoMode
@@ -559,8 +556,9 @@ struct TrendsView: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(isActive ? color.opacity(0.14) : Color.white.opacity(0.03))
                     if isBadTrend {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Theme.Colors.danger.opacity(pillPulse ? 0.12 : 0.04))
+                        LayerPulse(spec: .init(
+                            circle: false, cornerRadius: 8, color: Theme.Colors.danger,
+                            fromOpacity: 0.04, toOpacity: 0.12, duration: 1.4, autoreverses: true))
                     }
                 }
             )
@@ -588,12 +586,6 @@ struct TrendsView: View {
         ))
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .help("Show \(metricLabel(m)) trend")
-        .onAppear {
-            guard !pillPulse, !reduceMotion else { return }
-            withMotionSafeAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
-                pillPulse = true
-            }
-        }
     }
 
     // MARK: Hero chart
@@ -655,11 +647,13 @@ struct TrendsView: View {
 
     private func heroChart(selection: Binding<Date?>) -> some View {
         let selectedPoint = nearestPoint(to: selection.wrappedValue)
+        // Once, not per point: the chart below builds its marks for every day in range.
+        let label = metricLabel(metric)
         return Card(padding: 22) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Kicker(text: metricLabel(metric))
+                        Kicker(text: label)
                         // The range pill drops under the number only when the one-line row
                         // does not fit, so the wide layout is unchanged.
                         ViewThatFits(in: .horizontal) {
@@ -731,8 +725,8 @@ struct TrendsView: View {
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
                                 AreaMark(x: .value("Date", point.date),
-                                         yStart: .value(metricLabel(metric), areaFloor),
-                                         yEnd: .value(metricLabel(metric), point.value),
+                                         yStart: .value(label, areaFloor),
+                                         yEnd: .value(label, point.value),
                                          series: .value("Segment", segment))
                                     .foregroundStyle(LinearGradient(
                                         colors: [Color(hex: metric.colorHex).opacity(0.14),
@@ -741,7 +735,7 @@ struct TrendsView: View {
                                     ))
                                     .interpolationMethod(.linear)
                                 LineMark(x: .value("Date", point.date),
-                                         y: .value(metricLabel(metric), point.value),
+                                         y: .value(label, point.value),
                                          series: .value("Segment", segment))
                                     .foregroundStyle(Color(hex: metric.colorHex))
                                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
@@ -749,7 +743,7 @@ struct TrendsView: View {
 
                                 // Always-visible data point dots
                                 PointMark(x: .value("Date", point.date),
-                                          y: .value(metricLabel(metric), point.value))
+                                          y: .value(label, point.value))
                                     .foregroundStyle(Color.white)
                                     .symbolSize(36)
                                     .annotation(position: .overlay) {
@@ -771,7 +765,7 @@ struct TrendsView: View {
                                     .zIndex(-1)
 
                                 PointMark(x: .value("Selected", selectedPoint.date),
-                                          y: .value(metricLabel(metric), selectedPoint.value))
+                                          y: .value(label, selectedPoint.value))
                                     .foregroundStyle(Color(hex: metric.colorHex))
                                     .symbolSize(100)
                                     .annotation(position: .top, spacing: 8) {
@@ -785,7 +779,7 @@ struct TrendsView: View {
                                     }
                             } else if let lastPoint = trendPoints.last {
                                 PointMark(x: .value("Date", lastPoint.date),
-                                          y: .value(metricLabel(metric), lastPoint.value))
+                                          y: .value(label, lastPoint.value))
                                     .foregroundStyle(Color(hex: metric.colorHex))
                                     .symbolSize(60)
                             }
@@ -824,17 +818,17 @@ struct TrendsView: View {
                     .chartLegend(heroLegendVisibility)
                     .overlay {
                         if trendPoints.isEmpty, metric != .mscpBandTrend {
-                            Text("No snapshot in this range records \(metricLabel(metric)).")
+                            Text("No snapshot in this range records \(label).")
                                 .font(.callout)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
                     }
                     .frame(height: 260)
                     .motionSafeAnimation(.snappy(duration: 0.35), value: metric)
-                    .accessibilityLabel(Self.metricTrendChartLabel(metricLabel(metric)))
+                    .accessibilityLabel(Self.metricTrendChartLabel(label))
                     .accessibilityChartDescriptor(TrendLineChartDescriptor(
-                        title: L("\(metricLabel(metric)) Trend"),
-                        seriesName: metricLabel(metric),
+                        title: L("\(label) Trend"),
+                        seriesName: label,
                         dates: trendPoints.map(\.date),
                         values: trendPoints.map(\.value),
                         unit: metric.unit,
@@ -1431,11 +1425,10 @@ struct TrendsView: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .top) {
                 if isLatest {
-                    Circle()
-                        .fill(Theme.Colors.goldBright)
+                    LayerPulse(spec: .init(
+                        circle: true, color: Theme.Colors.goldBright, fromOpacity: 0.9,
+                        toOpacity: 0, toScale: 1.4, duration: 1.0, autoreverses: false))
                         .frame(width: 6, height: 6)
-                        .scaleEffect(reduceMotion ? 1.0 : (archivePulse ? 1.4 : 1.0))
-                        .opacity(reduceMotion ? 0.9 : (archivePulse ? 0.0 : 0.9))
                         .offset(y: -3)
                         .allowsHitTesting(false)
                 }
@@ -1461,14 +1454,6 @@ struct TrendsView: View {
             }
             .onHover { inside in
                 hoveredArchiveIdx = inside ? idx : (hoveredArchiveIdx == idx ? nil : hoveredArchiveIdx)
-            }
-            .onAppear {
-                guard isLatest, !archivePulse, !reduceMotion else { return }
-                withMotionSafeAnimation(
-                    .easeInOut(duration: 1.0).repeatForever(autoreverses: false)
-                ) {
-                    archivePulse = true
-                }
             }
             .accessibilityLabel(archiveBarLabel(date: date, value: value, isLatest: isLatest))
     }
