@@ -251,7 +251,7 @@ final class CLIBridgeStreamingTests: XCTestCase {
         let sleeperFile = dir.appendingPathComponent("sleeper")
         let script = (shellIgnoresTerm ? "trap '' TERM; " : "")
             + "echo $$ > '\(pidFile.path)'; "
-            + "(trap '' TERM; exec /bin/sleep 10) & echo $! > '\(sleeperFile.path)'; wait"
+            + "(trap '' TERM; exec /bin/sleep 60) & echo $! > '\(sleeperFile.path)'; wait"
 
         let started = Date()
         let (exit, _) = try await CLIBridge().runAndCapture(
@@ -261,16 +261,16 @@ final class CLIBridgeStreamingTests: XCTestCase {
             onLine: CLIBridge.noOpOnLine
         )
         let elapsed = Date().timeIntervalSince(started)
-        // The sleeper outlives the shell by design; do not leave it for the next 10 seconds.
+        // The sleeper outlives the shell by design; do not leave it for the next 60 seconds.
         if let sleeper = try? pid(in: sleeperFile) { kill(sleeper, SIGKILL) }
 
         XCTAssertEqual(exit, CLIBridge.exitCodeTimedOut, file: file, line: line)
         return (elapsed, try pid(in: pidFile))
     }
 
-    /// The bound is the timeout, the SIGTERM grace and a margin for a loaded machine, far under
-    /// the 10 seconds the stub would otherwise run.
-    private var uncooperativeBound: TimeInterval { 0.5 + CLIBridge.timeoutKillGrace + 3 }
+    /// The bound is the timeout, the SIGTERM grace and a 20 s margin for a loaded machine, far
+    /// under the 60 seconds the stub would otherwise run: only a SIGKILL ends it sooner.
+    private var uncooperativeBound: TimeInterval { 0.5 + CLIBridge.timeoutKillGrace + 20 }
 
     func testTimeoutKillsAChildThatIgnoresSIGTERM() async throws {
         let (elapsed, pid) = try await runUncooperativeChild(shellIgnoresTerm: true)

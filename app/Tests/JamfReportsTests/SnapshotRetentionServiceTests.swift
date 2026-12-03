@@ -196,6 +196,23 @@ final class SnapshotRetentionServiceTests: XCTestCase {
                        "\(lines.texts)")
     }
 
+    /// One folder is judged by device and inode: a link to it matches, a folder that is not
+    /// there yet and a different folder do not.
+    func testIsSameFolderComparesTheFolderNotItsSpelling() throws {
+        let fm = FileManager.default
+        let a = root.appendingPathComponent("same-a", isDirectory: true)
+        let b = root.appendingPathComponent("same-b", isDirectory: true)
+        let link = root.appendingPathComponent("same-link")
+        try fm.createDirectory(at: a, withIntermediateDirectories: true)
+        try fm.createDirectory(at: b, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: link, withDestinationURL: a)
+        XCTAssertTrue(ReportEngine.isSameFolder(a, link))
+        XCTAssertFalse(ReportEngine.isSameFolder(a, b))
+        let missing = root.appendingPathComponent("not-there")
+        XCTAssertFalse(ReportEngine.isSameFolder(a, missing))
+        XCTAssertFalse(ReportEngine.isSameFolder(missing, missing), "judged by identity, not text")
+    }
+
     /// A file name from the snapshot folder is shown through displayText in a warning.
     func testRetentionWarningNamesGoThroughDisplayText() throws {
         let old = try writeSnapshot(kind: "computers", ageDays: 400)
