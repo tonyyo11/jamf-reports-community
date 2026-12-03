@@ -1238,10 +1238,14 @@ final class OnboardingFlow {
         binary: URL,
         enforce: Bool = JamfCLIIdentity.enforceSignatureCheck,
         expectedTeamID: String? = JamfCLIIdentity.expectedTeamID,
-        verify: (URL, String) -> Bool = { CodeSignVerifier.verify(url: $0, expectedTeamID: $1) }
+        verify: @Sendable (URL, String) -> Bool = { CodeSignVerifier.verify(url: $0, expectedTeamID: $1) }
     ) throws {
         if enforce {
-            guard let teamID = expectedTeamID, verify(binary, teamID) else {
+            // Through the fingerprint cache, so the launch-time check is a cache hit.
+            guard let teamID = expectedTeamID,
+                  case .success = JamfCLIIdentity.ensureVerifiedJamfCLI(
+                    executable: binary, expectedTeamID: teamID, verify: verify)
+            else {
                 throw FlowError.processFailed(
                     L("jamf-cli signature verification failed — binary may be untrusted")
                 )
@@ -1542,9 +1546,13 @@ final class OnboardingFlow {
 
             let process = Process()
             // The file fingerprinted and verified is the file launched, as for every jamf-cli launch.
-            guard let launchURL = JamfCLIIdentity.verifiedLaunchURL(
-                for: executable, expectedTeamID: expectedTeamID, verify: verify)
-            else {
+            // Called directly, not through verifiedLaunchURL: that skips any file not named jamf-cli.
+            let launchURL: URL
+            switch JamfCLIIdentity.ensureVerifiedJamfCLI(
+                executable: executable, expectedTeamID: expectedTeamID, verify: verify) {
+            case .success(let verified):
+                launchURL = verified
+            case .failure:
                 Darwin.close(slave)
                 throw FlowError.processFailed(
                     L("jamf-cli signature verification failed — binary may be untrusted"))

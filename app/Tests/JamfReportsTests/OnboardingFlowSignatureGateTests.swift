@@ -50,7 +50,7 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
     /// rather than silently skipping — nil team ID with enforce=true is a
     /// misconfiguration, not a skip path.
     func test_rejectUntrusted_throwsWhenTeamIDIsNil() throws {
-        var verifierCalled = false
+        let calls = PathRecorder()
 
         XCTAssertThrowsError(
             try OnboardingFlow.signatureGate(
@@ -58,19 +58,19 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
                 enforce: true,
                 expectedTeamID: nil,
                 verify: { _, _ in
-                    verifierCalled = true
+                    calls.record("called")
                     return true
                 }
             )
         )
-        XCTAssertFalse(verifierCalled, "Verifier must not be called when teamID is nil")
+        XCTAssertTrue(calls.paths.isEmpty, "Verifier must not be called when teamID is nil")
     }
 
     // MARK: - enforcement-disabled
 
     /// When enforce=false the gate must not call the verifier and must not throw.
     func test_enforcementDisabled_doesNotCallVerifierAndDoesNotThrow() throws {
-        var verifierCallCount = 0
+        let calls = PathRecorder()
 
         XCTAssertNoThrow(
             try OnboardingFlow.signatureGate(
@@ -78,13 +78,13 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
                 enforce: false,
                 expectedTeamID: "483DWKW443",
                 verify: { _, _ in
-                    verifierCallCount += 1
+                    calls.record("called")
                     return false  // Would fail if reached
                 }
             )
         )
         XCTAssertEqual(
-            verifierCallCount, 0,
+            calls.paths.count, 0,
             "Verifier must not be invoked when enforcement is disabled"
         )
     }
@@ -218,6 +218,25 @@ final class OnboardingFlowSignatureGateTests: XCTestCase {
         XCTAssertFalse(
             FileManager.default.fileExists(atPath: marker.path),
             "The child must not have run")
+    }
+
+    /// The check does not depend on the file's name.
+    func test_runWithPTY_refusesAnyFileNameWhenVerifierFails() async throws {
+        let dir = try makeStubDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (jamf, marker) = try makeMarkerStub(in: dir)
+        let other = dir.appendingPathComponent("not-jamf")
+        try FileManager.default.copyItem(at: jamf, to: other)
+
+        do {
+            _ = try await OnboardingFlow.runWithPTY(
+                executable: other, arguments: [marker.path], stdin: Data(),
+                expectedTeamID: "TEAM", verify: { _, _ in false })
+            XCTFail("An untrusted binary must not launch, whatever its name")
+        } catch let OnboardingFlow.FlowError.processFailed(message) {
+            XCTAssertTrue(message.contains("signature verification failed"), message)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
 
     /// The verified path and the launched path are the same symlink-resolved file.
