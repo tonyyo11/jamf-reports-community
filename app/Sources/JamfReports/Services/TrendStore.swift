@@ -17,7 +17,16 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             overviewChangesCache = nil
         }
     }
-    private(set) var filteredSummaries: [DailySummary] = []
+    private(set) var filteredSummaries: [DailySummary] = [] {
+        didSet {
+            latestComplianceIsProxy = filteredSummaries.filter { $0.compliancePct != nil }
+                .max { $0.date < $1.date }?.complianceIsProxy == true
+        }
+    }
+    /// Whether the newest compliance figure in range is the four-control proxy, which names
+    /// the figure on every screen instead of the configured benchmark. Stored, not computed:
+    /// the Trends hero chart reads it once per point.
+    private(set) var latestComplianceIsProxy = false
 
     /// Built once per load and format, not on every Overview redraw.
     @ObservationIgnored private var overviewChangesCache:
@@ -527,13 +536,6 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// two measured days, which have no change to compare.
     func latestValuesComparable(metric: TrendSeries.Metric) -> Bool {
         values(metric: metric).count < 2 || comparableValues(metric: metric).count >= 2
-    }
-
-    /// Whether the newest compliance figure in range is the four-control proxy, which names
-    /// the figure on every screen instead of the configured benchmark.
-    var latestComplianceIsProxy: Bool {
-        filteredSummaries.filter { $0.compliancePct != nil }
-            .max { $0.date < $1.date }?.complianceIsProxy == true
     }
 
     /// The newest run of measured days that share the metric's basis, oldest first; nil for a
