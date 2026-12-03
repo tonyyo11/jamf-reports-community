@@ -252,6 +252,19 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(try text(outside), Self.names, "never written through a link")
     }
 
+    /// A file the pass cannot use stays off the checked list, so every pass reports it.
+    func testA22bAnUnusableFileIsReportedByEveryPass() throws {
+        let folder = try snapshot("computers", "2026-01-01T000000", Self.names)
+            .deletingLastPathComponent()
+        try Data("not json \"realname\"".utf8).write(
+            to: folder.appendingPathComponent("computers_2026-01-04T000000.json"))
+        for pass in 1...2 {
+            let record = try XCTUnwrap(try reduce())
+            XCTAssertTrue(record.complete, "pass \(pass)")
+            XCTAssertEqual(record.skipped.permanent, 1, "pass \(pass)")
+        }
+    }
+
     func testA23AllowListResidueIsReduced() throws {
         let enrollment = try snapshot(ReportEngine.enrollmentInstancesKind, "2026-01-01T000000",
                                       #"[{"id":"1","name":"ADE","orgEmail":"org@example.com"}]"#)
