@@ -135,6 +135,7 @@ struct AuditView: View {
     @State private var resolvedFindings: [AuditFinding] = []
     /// The Platform checks belong in the findings but their snapshot is missing or unreadable.
     @State private var platformChecksNotRead = false
+    @State private var platformStamp: AuditRows.PlatformStamp?
     /// A previous audit snapshot was read, so the two drift values above mean something.
     @State private var hasPreviousAudit = false
 
@@ -560,6 +561,18 @@ struct AuditView: View {
             if platformChecksNotRead {
                 InlineBanner(icon: "info.circle", tone: .info) {
                     Text(L("The Platform API checks are not in these findings: their snapshot is missing or could not be read."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Colors.fg2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let platformStamp {
+                let date = platformStamp.date.formatted(date: .abbreviated, time: .shortened)
+                InlineBanner(icon: platformStamp.lastRunFailed ? "exclamationmark.triangle" : "info.circle",
+                             tone: platformStamp.lastRunFailed ? .warn : .info) {
+                    Text(platformStamp.lastRunFailed
+                        ? L("The last run of the Platform API checks failed. Their findings are from \(date).")
+                        : L("Platform API checks as of \(date)."))
                         .font(.footnote)
                         .foregroundStyle(Theme.Colors.fg2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1169,6 +1182,7 @@ struct AuditView: View {
             newFindingKeys = []
             resolvedFindings = []
             platformChecksNotRead = false
+            platformStamp = nil
             integritySummary = nil
             duplicateSerials = DemoData.duplicateSerialsSnapshot
             commandHealth = .empty
@@ -1189,6 +1203,7 @@ struct AuditView: View {
         newFindingKeys = []
         resolvedFindings = []
         platformChecksNotRead = false
+        platformStamp = nil
         duplicateSerials = .empty
         commandHealth = .empty
         scanProgress = nil
@@ -1237,6 +1252,15 @@ struct AuditView: View {
         let platformNow = AuditRows.platformFindings(platformSource) {
             decodedFindings(platformSnapshots.first)
         }
+        // The saved date and any later failed run, so an old snapshot is not read as current.
+        // `.distantPast` is the cached reader's "could not date it", not a date to show.
+        let platformDate = platformNow == nil ? nil
+            : platformSnapshots.first.map(\.modified).flatMap { $0 == .distantPast ? nil : $0 }
+        let stamp = await Task.detached(priority: .userInitiated) {
+            (try? WorkspacePaths.dataDir(for: loadProfile)).flatMap {
+                AuditRows.platformStamp(dataDir: $0, snapshot: platformDate)
+            }
+        }.value
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
@@ -1246,6 +1270,7 @@ struct AuditView: View {
             failedCommandTotal = split.failedCommandTotal
             findings = AuditRows.merged(decoded, platform: platformNow ?? [])
             platformChecksNotRead = platformSource == .snapshot && platformNow == nil
+            platformStamp = stamp
             lastAuditDate = current.modified
 
             var previous: [AuditFinding]?

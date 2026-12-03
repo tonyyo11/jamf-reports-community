@@ -399,7 +399,8 @@ extension HtmlReport {
     /// recommendation}` from `pro audit`; the older `check`, `policy` and `detail` spellings
     /// still read.
     func buildAuditEvidence(
-        auditFindings: [[String: Any]], platformNotRead: Bool = false
+        auditFindings: [[String: Any]], platformNotRead: Bool = false,
+        platformStamp: AuditRows.PlatformStamp? = nil
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard !auditFindings.isEmpty else {
@@ -463,6 +464,9 @@ extension HtmlReport {
 
         if platformNotRead {
             parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.platformNotReadNote))</p>", at: 0)
+        }
+        if let platformStamp {
+            parts.insert("<p class=\"note\">\(f.escapeHTML(platformStamp.note))</p>", at: 0)
         }
         return .shown(f.block(
             id: "audit-evidence",

@@ -1384,8 +1384,14 @@ struct CoreDashboard: Sendable {
             ws.writeCount(asInt(item["affected"]), row: row, col: 4, format: fmt)
             row += 1
         }
-        if includesPlatformAudit, platform == nil {
-            ws.write(AuditRows.platformNotReadNote, row: row + 1, col: 0, format: .cell)
+        if includesPlatformAudit {
+            if platform == nil {
+                ws.write(AuditRows.platformNotReadNote, row: row + 1, col: 0, format: .cell)
+            } else if let stamp = AuditRows.platformStamp(
+                dataDir: dataDir,
+                snapshot: latestSnapshotDate(names: [ReportEngine.platformAuditKind])) {
+                ws.write(stamp.note, row: row + 1, col: 0, format: .cell)
+            }
         }
     }
 
@@ -2674,6 +2680,8 @@ struct CoreDashboard: Sendable {
         row += 1
         ws.write("Total Patch Titles", row: row, col: 0, format: .cell)
         ws.write(totalTitles, row: row, col: 1, format: .cell)
+        // The bands below count only the titles that have devices.
+        ws.write("\(measured.count) with devices", row: row, col: 2, format: .cell)
         row += 1
         ws.write("Fleet Compliance (devices on latest)", row: row, col: 0, format: .cell)
         ws.write(config.percentFormat.text(fleetPct),
@@ -2948,7 +2956,15 @@ struct CoreDashboard: Sendable {
 
         // Build macOS and mobile os_version → count lookups from cached snapshots.
         let macosCounts = macosOSCounts()
+        // Per SOFA feed: an Apple TV is judged against tvOS and a Vision Pro against visionOS,
+        // never counted into the iOS row (`MobileSummary.device`).
         let mobileCounts = mobileOSCounts()
+        func osCounts(of platform: String) -> [String: Int]? {
+            if platform == "macOS" { return macosCounts }
+            return SOFAFeedService.mobileFeeds.first {
+                SOFAFeedService.platformLabels[$0] == platform
+            }.map { mobileCounts[$0] ?? [:] }
+        }
 
         // Collect family majors per platform to detect EOL devices.
         var familyMajors: [String: Set<Int>] = [:]
@@ -2960,12 +2976,7 @@ struct CoreDashboard: Sendable {
         }
 
         for entry in sofaSnapshot.rows {
-            let counts: [String: Int]?
-            switch entry.platform {
-            case "macOS":        counts = macosCounts
-            case "iOS / iPadOS": counts = mobileCounts
-            default:             counts = nil
-            }
+            let counts = osCounts(of: entry.platform)
 
             ws.write(entry.platform, row: row, col: 0, format: .cell)
             ws.write(entry.osFamily, row: row, col: 1, format: .cell)
@@ -3000,8 +3011,10 @@ struct CoreDashboard: Sendable {
         }
 
         // EOL row: devices on majors older than every SOFA-tracked major.
-        let eolSources = [("macOS", macosCounts), ("iOS / iPadOS", mobileCounts)]
-        for (platform, counts) in eolSources {
+        // tvOS and visionOS follow the two older platforms, so existing rows keep their place.
+        let eolSources = ["macOS", "iOS / iPadOS", "tvOS", "visionOS"]
+        for platform in eolSources {
+            guard let counts = osCounts(of: platform) else { continue }
             let majors = familyMajors[platform] ?? []
             let (eolDevices, eolVersions) = SOFAFeedService.fleetEOLCount(
                 familyMajors: majors, osCounts: counts)
@@ -3033,13 +3046,15 @@ struct CoreDashboard: Sendable {
         return counts
     }
 
-    /// Returns {osVersion: count} for iOS/iPadOS from the cached mobile inventory.
-    private func mobileOSCounts() -> [String: Int] {
-        var counts: [String: Int] = [:]
+    /// {SOFA feed slug: {osVersion: count}} from the cached mobile inventory; the feed is the
+    /// one `MobileSummary.device` judges the device against.
+    private func mobileOSCounts() -> [String: [String: Int]] {
+        var counts: [String: [String: Int]] = [:]
         for item in loadMobileInventoryRows() {
             let ver = item.general?.osVersion ?? ""
-            guard OSVersionName.isMeasured(ver) else { continue }
-            counts[OSVersionName.normalized(ver), default: 0] += 1
+            guard OSVersionName.isMeasured(ver),
+                  let feed = MobileSummary.device(item).os?.feed else { continue }
+            counts[feed, default: [:]][OSVersionName.normalized(ver), default: 0] += 1
         }
         return counts
     }
