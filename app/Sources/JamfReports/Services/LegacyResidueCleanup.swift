@@ -149,7 +149,9 @@ enum LegacyResidueCleanup {
             }
             guard state == LaunchAgentService.notLoadedExit else { return .keep }
         }
-        if !read { (paths, read) = (remainingOutputPaths(deps: deps), true) }
+        if !read {
+            (paths, read) = (remainingOutputPaths(in: deps.agentsDir, home: deps.home), true)
+        }
         guard let paths else {
             deps.logOncePerDay("r6-held", "kept pre-2.8 launchd log folders: a plist in "
                 + "LaunchAgents could not be read, so where it writes is unknown")
@@ -227,8 +229,9 @@ enum LegacyResidueCleanup {
     /// the forms a path can take (as written, links resolved; `~` expanded, relative to
     /// `WorkingDirectory`). Read raw, so a Python-era plist counts. Nil when one could not be
     /// read (a link, a second hard link, too large) or the listing was cut short.
-    private static func remainingOutputPaths(deps: Dependencies) -> [[String]]? {
-        let agents = deps.agentsDir
+    static func remainingOutputPaths(
+        in agents: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> [[String]]? {
         let fd = open(agents.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { return errno == ENOENT ? [] : nil }
         defer { close(fd) }
@@ -244,12 +247,12 @@ enum LegacyResidueCleanup {
                     as? [String: Any] else { continue }
             let base = URL(
                 fileURLWithPath: expandingTilde(
-                    dict["WorkingDirectory"] as? String ?? "/", home: deps.home),
+                    dict["WorkingDirectory"] as? String ?? "/", home: home),
                 isDirectory: true)
             for key in ["StandardOutPath", "StandardErrorPath"] {
                 guard let raw = dict[key] as? String else { continue }
                 let url = URL(
-                    fileURLWithPath: expandingTilde(raw, home: deps.home), relativeTo: base)
+                    fileURLWithPath: expandingTilde(raw, home: home), relativeTo: base)
                 paths.append(forms(of: url))
             }
         }
@@ -258,7 +261,7 @@ enum LegacyResidueCleanup {
 
     /// `url` as written and with links resolved, each with and without `/private`, lowercased:
     /// APFS folds case and `/var` is `/private/var`.
-    private static func forms(of url: URL) -> [String] {
+    static func forms(of url: URL) -> [String] {
         Set([url.standardizedFileURL.path, url.resolvingSymlinksInPath().path].flatMap {
             [$0, $0.hasPrefix("/private/") ? String($0.dropFirst(8)) : "/private" + $0]
         }).map { $0.lowercased() }

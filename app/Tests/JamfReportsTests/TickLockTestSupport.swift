@@ -12,6 +12,17 @@ func spawnLiveForeignProcess() throws -> Process {
     return process
 }
 
+/// A real hold on a temporary lock file, for code that checks `TickLock.bodyHoldsLock`. The
+/// caller releases it (and may delete `hold.url`'s folder with its own temporary files).
+func temporaryTickLockHold() throws -> TickLockHold {
+    let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("tick-hold-\(UUID().uuidString).lock")
+    guard case .acquired(let hold) = TickLock(url: url).claim() else {
+        throw CocoaError(.fileWriteUnknown)
+    }
+    return hold
+}
+
 extension XCTestCase {
     /// Points `CLIBridge.tickLock` at a temporary file for this test and restores the
     /// previous seam at teardown, so no test reads or writes the background item's lock.

@@ -201,7 +201,7 @@ extension ReportEngine {
             case .rewritten: tally.rewritten += 1
             case .skippedPermanent: tally.unparsable.append(name)
             case .unreadable, .placeholder: tally.unreadable.append(name)
-            case .writeFailed: tally.writeFailed.append(name)
+            case .writeFailed, .fileChanged: tally.writeFailed.append(name)
             case .folderFailed: tally.folderFailed = true
             }
         }

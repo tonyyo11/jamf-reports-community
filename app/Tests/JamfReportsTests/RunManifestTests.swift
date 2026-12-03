@@ -1060,7 +1060,7 @@ final class TimestampAuthorityRedactionTests: XCTestCase {
         XCTAssertTrue(copy.contains("  timestamp_authority: \"\""), copy)
         XCTAssertTrue(copy.contains(
             "# output.timestamp_authority removed from this copy "
-                + "(was https://tsa.example.test/…)"))
+                + "(was tsa.example.test)"))
         XCTAssertTrue(copy.contains("  csv_folder: true"))
     }
 

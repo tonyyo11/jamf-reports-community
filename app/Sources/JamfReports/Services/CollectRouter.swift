@@ -314,7 +314,7 @@ enum CollectRouter {
                     locateJamfCLI: locateJamfCLI, onLine: onLine))
                 finalize()
                 if coordinating { SharedWorkspace.recordActivity(profile: profile) }
-                return
+                break
             }
             guard let mdm = environment.mdm else {
                 throw CLIBridgeError.wrongProduct(
@@ -350,7 +350,14 @@ enum CollectRouter {
             if coordinating { SharedWorkspace.recordActivity(profile: profile) }
         }
         // Last: the summary, the add-ons, the claim release and this Mac's activity are done, so
-        // a scan that fails, stalls or is killed costs nothing but itself.
+        // a pass or scan that fails, stalls or is killed costs nothing but itself. Reached only
+        // when the gate let the run in and nothing threw. The workspace passes rewrite files in
+        // place, so they run only while this process holds the tick lock.
+        if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
+            ReportEngine.scrubCredentials(
+                workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
+                now: now, onLine: onLine)
+        }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,
            ReportEngine.stopsRun(left: ["device scan"], onLine: onLine) { return }

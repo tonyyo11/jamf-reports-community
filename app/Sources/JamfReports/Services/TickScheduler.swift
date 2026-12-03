@@ -736,6 +736,15 @@ struct TickLock: Sendable {
     /// The bundled agent's `StartInterval`: a wake the lock turned away runs this long later.
     static let wakeInterval: TimeInterval = 300
 
+    /// The hold a run this process started under the lock (`holdingForRun`,
+    /// `CLIBridge.holdingTickLock`/`holdingGenerate`, the tick's due runs). Nil when the claim
+    /// came back `.writeFailed` and the body ran unlocked, and for anything outside those.
+    @TaskLocal static var bodyHold: TickLockHold?
+
+    /// Still holding it now (false once the heartbeat gave it up), so a write that must not race
+    /// another Mac-local run checks it and skips (fails closed).
+    static var bodyHoldsLock: Bool { bodyHold?.isHeld == true }
+
     let url: URL
 
     /// What `claim` found.
@@ -923,7 +932,7 @@ struct TickLock: Sendable {
             let beats = hold.heartbeat(every: interval, limit: limit, onGiveUp: onGiveUp)
             defer { hold.release() }
             do {
-                let result = try await body()
+                let result = try await Self.$bodyHold.withValue(hold) { try await body() }
                 beats.cancel()
                 await beats.value
                 return result
