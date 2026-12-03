@@ -144,7 +144,12 @@ enum WorkspacePaths {
         guard let workspace = workspaceRoot(for: profile) else {
             throw PathError.invalidProfile(profile)
         }
-        return try resolve(
+        return try dataDir(workspace: workspace)
+    }
+
+    /// `dataDir(for:)` for a workspace folder already found (symlinks resolved).
+    static func dataDir(workspace: URL) throws -> URL {
+        try resolve(
             rawValue: try configValue(workspace: workspace, section: "jamf_cli", key: "data_dir")
                 as? String,
             fallback: "jamf-cli-data",

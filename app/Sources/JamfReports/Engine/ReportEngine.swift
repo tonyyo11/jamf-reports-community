@@ -5194,14 +5194,22 @@ struct ReportEngine: Sendable {
 
     /// The payload with the `table` keys removed at any depth. `null` and an empty list are
     /// valid empty answers. Nil when it does not parse or cannot be written back.
-    static func droppingAccountNames(_ data: Data, table: [String: Set<String>]) -> Data? {
+    static func droppingAccountNames(
+        _ data: Data, table: [String: Set<String>], sortedKeys: Bool = false
+    ) -> Data? {
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: [.fragmentsAllowed]) else { return nil }
         guard object is [Any] || object is [String: Any] || object is NSNull else { return nil }
         var removed = false
         let stripped = removingKeys(object, removing: table) { removed = true }
         guard removed else { return data }
-        return try? JSONSerialization.data(withJSONObject: stripped)
+        return try? JSONSerialization.data(withJSONObject: stripped, options: writing(sortedKeys))
+    }
+
+    /// `sortedKeys` makes a reducer's bytes a function of the content alone (see
+    /// `droppingLostModeText`); collect leaves it off, so its output is as it was.
+    private static func writing(_ sortedKeys: Bool) -> JSONSerialization.WritingOptions {
+        sortedKeys ? [.sortedKeys] : []
     }
 
     private static let userContactKeys: Set<String> = [
@@ -5279,7 +5287,9 @@ struct ReportEngine: Sendable {
     /// number, vendor, contact and account names stay out of a snapshot that can sync to a
     /// shared folder. Returned unchanged when there is nothing to remove; nil when the result
     /// cannot be written back, so the caller saves nothing rather than the full section.
-    static func reducingComputers(_ data: Data, keepAccountNames: Bool = false) -> Data? {
+    static func reducingComputers(
+        _ data: Data, keepAccountNames: Bool = false, sortedKeys: Bool = false
+    ) -> Data? {
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: [.fragmentsAllowed]) else { return nil }
         var removed = false
@@ -5304,14 +5314,14 @@ struct ReportEngine: Sendable {
             stripped = removingKeys(stripped, removing: computerAccountNameKeys) { removed = true }
         }
         guard removed else { return data }
-        return try? JSONSerialization.data(withJSONObject: stripped)
+        return try? JSONSerialization.data(withJSONObject: stripped, options: writing(sortedKeys))
     }
 
     /// The enrollment instance list with each row cut to `enrollmentIdentityKeys`, whether it
     /// is a bare list or the `results` of an envelope. `null` (jamf-cli's empty list) and `[]`
     /// are valid empty answers. Unchanged when every row already holds only those keys; nil
     /// when it is anything else or cannot be written back, so nothing is saved on a guess.
-    static func keepingEnrollmentIdentity(_ data: Data) -> Data? {
+    static func keepingEnrollmentIdentity(_ data: Data, sortedKeys: Bool = false) -> Data? {
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: [.fragmentsAllowed]) else { return nil }
         if object is NSNull { return data }
@@ -5334,7 +5344,7 @@ struct ReportEngine: Sendable {
             result = envelope
         }
         guard removed else { return data }
-        return try? JSONSerialization.data(withJSONObject: result)
+        return try? JSONSerialization.data(withJSONObject: result, options: writing(sortedKeys))
     }
 
     /// Labels `pro device` and `pro mobile-devices get` print for a person's contact details in
@@ -5349,11 +5359,12 @@ struct ReportEngine: Sendable {
     /// cannot be reduced or an array holds anything but objects, so the caller caches nothing;
     /// the live data is not touched.
     static func reducingDeviceDetail(
-        _ data: Data, mobile: Bool, keepAccountNames: Bool
+        _ data: Data, mobile: Bool, keepAccountNames: Bool, sortedKeys: Bool = false
     ) -> Data? {
         let keyed = mobile
-            ? droppingLostModeText(data, removingAccountNames: !keepAccountNames)
-            : reducingComputers(data, keepAccountNames: keepAccountNames)
+            ? droppingLostModeText(
+                data, sortedKeys: sortedKeys, removingAccountNames: !keepAccountNames)
+            : reducingComputers(data, keepAccountNames: keepAccountNames, sortedKeys: sortedKeys)
         guard let keyed else { return nil }
         guard !keepAccountNames else { return keyed }
         guard let object = try? JSONSerialization.jsonObject(
@@ -5365,7 +5376,7 @@ struct ReportEngine: Sendable {
             if !isAccountNameRow(row) { kept.append(row) }
         }
         guard kept.count != elements.count else { return keyed }
-        return try? JSONSerialization.data(withJSONObject: kept)
+        return try? JSONSerialization.data(withJSONObject: kept, options: writing(sortedKeys))
     }
 
     /// A flat device-detail row that names a person's contact details or logged-in user.

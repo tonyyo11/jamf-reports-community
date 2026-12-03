@@ -432,8 +432,26 @@ shared folder that setting must be confirmed on each Mac in **Health Audit → C
 applies there, so one Mac cannot switch it on for another. Turning it back off applies at once.
 Config Doctor says which applies and warns when names are kept on shared storage.
 
-**Snapshots saved by earlier builds are not rewritten.** They keep what they held until
-retention removes them or you delete them.
+**Snapshots saved before 2.12 are reduced the same way, on this Mac's own disk.** After each
+collect, the app removes the same fields, and purchasing details other than the PO date, from
+the computer, mobile device, status report and enrollment snapshots saved earlier, the copies
+retention moved to the workspace's own archive, and Device Lookup's saved copies, newest first.
+It runs on the time left in the run's scan budget (`jamf_cli.scan_budget_minutes`), and a
+checked list in the data folder's `state` lets the next collect continue where it stopped. Each
+file keeps its date; a link, a second hard link, a file over the read limit and a file that is
+not JSON are never written and are counted in the run log.
+
+It runs only when every folder it would write is on this Mac's own disk: not under a sync
+provider, a File Provider folder, a sync tool's folder or a network volume, not when this Mac
+pins the workspace's shared config, and not when `shared_workspace.enabled` is set to anything
+but `false`. It also needs config.yaml to load and `jamf_cli.keep_account_names` to be absent
+or `false`; any other value, or a line the reader skipped, stops it.
+
+**The removal cannot be undone.** No copy is kept, on purpose: a copy would keep the names in
+the same place. Jamf still holds the current values, but not earlier ones (past users, devices
+deleted since), and copies in a sync provider's version history, Time Machine or another backup
+are not reached. A workspace on shared storage is not changed from one Mac without someone
+asking; Config Doctor names it.
 
 **A snapshot folder that has been replaced by a link is refused.** The readers behind every
 screen and report open snapshots only inside the workspace's data folder, so a Mac sharing the

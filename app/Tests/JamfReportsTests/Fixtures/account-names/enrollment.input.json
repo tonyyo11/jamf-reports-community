@@ -1,0 +1,4 @@
+[{"id": "1", "name": "Placeholder ADE", "serverName": "Placeholder Server",
+  "tokenExpirationDate": "2027-01-01", "adminId": "admin-x",
+  "orgEmail": "org@example.com", "orgPhone": "555-0100", "orgAddress": "1 Example St",
+  "serverUuid": "uuid-x", "orgName": "Example Org"}]

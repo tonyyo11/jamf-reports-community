@@ -1,0 +1,5 @@
+{"name":"iPad-A","managed":true,
+ "location":{"username":"placeholder","emailAddress":"p@example.com",
+             "realName":"Placeholder Name","phoneNumber":"555-0100",
+             "position":"Teacher","room":"12"},
+ "ios":{"mdmCapableUsers":["placeholder"],"supervised":true}}

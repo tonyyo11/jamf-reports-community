@@ -105,37 +105,154 @@ extension ConfigDoctorService {
         )]
     }
 
-    /// Which of the two applies to account names in saved snapshots, as a `.suggest`, and a
-    /// `.warn` when this Mac keeps them on storage other Macs reach. `configured` is what
-    /// config.yaml says, `effective` what this Mac does after the pin (`SharedConfigPin`).
+    /// What the account-name pass (R1, R15) has done for the workspace, for `accountNameRows`.
+    struct AccountNamePass: Equatable, Sendable {
+        var setting: ConfigLoader.KeepAccountNamesSetting
+        var record: ReportEngine.AccountNameReduceRecord?
+        /// `AccountNameReduceGate` calls the workspace local, so the next collect runs the pass.
+        var gateLocal: Bool
+        /// A Mac below 2.12, or one whose version cannot be read, that collected here since the
+        /// newest complete pass started.
+        var olderPeer: String?
+        /// Another workspace using the same data folder keeps names, so the pass refuses.
+        var sharedFolderKeeps = false
+    }
+
+    /// The `snapshots.account_names` row: which applies to account names in new snapshots, and
+    /// whether the pass that removes them from snapshots saved before 2.12 is done; a `.warn`
+    /// when this Mac keeps them on storage other Macs reach. `configured` is what config.yaml
+    /// says, `effective` what this Mac does after the pin (`SharedConfigPin`).
     static func accountNameRows(
-        configured: Bool, effective: Bool, onSharedStorage: () -> Bool
+        configured: Bool, effective: Bool, pass: AccountNamePass, onSharedStorage: () -> Bool
     ) -> [DoctorRow] {
         let key = SharedConfigPin.Key.keepAccountNames.rawValue
-        let earlier = L("Snapshots saved before this build still hold the names; they leave only through retention or by deleting the files.")
-        guard effective else {
+        if effective {
+            let earlier = L("Snapshots saved before 2.12 are not changed while it is true.")
+            var rows = [DoctorRow(
+                id: "snapshots.account_names", severity: .suggest,
+                title: L("Names no report reads are kept in new snapshots"),
+                detail: L("\(key) is true, so new snapshots hold the account names jamf-cli returns. \(earlier)"),
+                hint: L("Set it to false to remove them from new snapshots."))]
+            if onSharedStorage() {
+                rows.append(DoctorRow(
+                    id: "snapshots.account_names_shared", severity: .warn,
+                    title: L("Names no report reads are kept on shared storage"),
+                    detail: L("This workspace's data folder is reachable by other Macs or a sync provider, and \(key) keeps account names in snapshots saved there."),
+                    hint: L("Set \(key) to false unless your organization's storage policy allows it.")))
+            }
+            return rows
+        }
+        switch pass.setting {
+        case .keep, .notBoolean:
             let waiting = configured
                 ? L(" \(key) is true in config.yaml but not confirmed on this Mac, so names are still removed.")
                 : ""
+            let earlier = pass.setting == .keep
+                ? L("The pass that removes them from snapshots saved before 2.12 is off while it is true.")
+                : L("The pass that removes them from snapshots saved before 2.12 is off until \(key) is true or false.")
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Names no report reads are removed from new snapshots"),
                 detail: L("New computer, mobile and enrollment snapshots leave out account names, FileVault users, real name, phone, position, room and the enrollment contact fields. The username and email under user and location stay (Offline Outreach reads them), as do the username columns of the patch and update failure reports.\(waiting) \(earlier)"),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
+        case .absent, .notKept:
+            break
         }
-        var rows = [DoctorRow(
-            id: "snapshots.account_names", severity: .suggest,
-            title: L("Names no report reads are kept in new snapshots"),
-            detail: L("\(key) is true, so new snapshots hold the account names jamf-cli returns. \(earlier)"),
-            hint: L("Set it to false to remove them from new snapshots."))]
-        if onSharedStorage() {
-            rows.append(DoctorRow(
-                id: "snapshots.account_names_shared", severity: .warn,
-                title: L("Names no report reads are kept on shared storage"),
-                detail: L("This workspace's data folder is reachable by other Macs or a sync provider, and \(key) keeps account names in snapshots saved there."),
-                hint: L("Set \(key) to false unless your organization's storage policy allows it.")))
+        if pass.sharedFolderKeeps {
+            return [DoctorRow(
+                id: "snapshots.account_names", severity: .suggest,
+                title: L("Earlier snapshots may still hold account names"),
+                detail: L("Another workspace that uses this data folder keeps account names, so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
+                hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
-        return rows
+        let complete = pass.record?.complete == true
+        // Files the pass can never use (a link, a hard link, oversize, not JSON) let it complete.
+        let unusable = complete ? pass.record?.skipped.permanent ?? 0 : 0
+        let unusableDetail = L("The last pass finished, but \(unusable) files it cannot use (a link, a second hard link, over the size limit or not JSON) may still hold account names and purchasing details. Delete or replace them; the pass does not change them.")
+        let detail: String
+        if !onSharedStorage(), pass.gateLocal {
+            guard !complete || unusable > 0 else { return [] }
+            if complete {
+                detail = unusableDetail
+            } else if let record = pass.record {
+                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked); the next collect continues it. The removal cannot be undone and does not reach a sync provider's history or a backup.")
+            } else {
+                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it. The removal cannot be undone and does not reach a sync provider's history or a backup.")
+            }
+        } else if !complete {
+            detail = L("This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here.")
+        } else if let peer = pass.olderPeer {
+            detail = L("'\(peer)' collected here after the last pass on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Removing them cannot be undone and does not reach the provider's history; an action for it will be offered here.")
+        } else if unusable > 0 {
+            detail = unusableDetail
+        } else {
+            return []
+        }
+        return [DoctorRow(
+            id: "snapshots.account_names", severity: .warn,
+            title: L("Earlier snapshots may still hold account names"), detail: detail,
+            hint: L("Set \(key) to true only if your own tools read those fields."))]
+    }
+
+    /// `AccountNamePass` read from disk: the keep value as typed, the newest result record, the
+    /// gate the automatic pass applies, and an older peer since the newest complete pass.
+    static func accountNamePass(profile: String, workspaceRoot: URL? = nil) -> AccountNamePass {
+        let text = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))
+            .flatMap { try? ConfigLoader.readText(at: $0) }
+        let root = workspaceRoot ?? ProfileService.workspacesRoot()
+        let workspace = (try? WorkspaceID(validating: profile)).map {
+            WorkspacePaths.workspaceURL(for: $0, under: root)
+                .resolvingSymlinksInPath().standardizedFileURL
+        }
+        let record = workspace.flatMap { try? WorkspacePaths.dataDir(workspace: $0) }
+            .flatMap { ReportEngine.accountNameReduceRecord(dataDir: $0) }
+        var gateLocal = true
+        if let id = try? WorkspaceID(validating: profile),
+           case .shared? = ReportEngine.accountNameReduceStorage(
+               workspace: id, workspacesRoot: root) {
+            gateLocal = false
+        }
+        let hosts = workspace.flatMap {
+            try? WorkspacePaths.confinedFolder(["automation", "hosts"], under: $0)
+        }
+        return AccountNamePass(
+            setting: text.map(ConfigLoader.keepAccountNamesSetting(text:)) ?? .notBoolean,
+            record: record, gateLocal: gateLocal,
+            olderPeer: record.flatMap {
+                $0.complete ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
+            },
+            sharedFolderKeeps: (try? WorkspaceID(validating: profile)).map {
+                ReportEngine.accountNameSharedFolderKeeps(workspace: $0, workspacesRoot: root)
+            } ?? false)
+    }
+
+    /// The first Mac other than this one whose host record (`automation/hosts`, a folder peers
+    /// write) shows a collect after `since` with a version below 2.12 or none that reads: its
+    /// files may hold names again. Read leniently, since `HostActivity` drops a file without
+    /// `appVersion`; bounded per file, every file read; the name only through `Host.display`.
+    static func accountNamesOlderPeer(
+        hostsDir: URL?, since: Date, me: String = SharedWorkspace.currentHost.id
+    ) -> String? {
+        // Every entry: a peer that plants files must not push an older Mac out of view.
+        guard let hostsDir, let entries = FileManager.snapshotFolderEntries(
+            in: hostsDir, includingPropertiesForKeys: nil) else { return nil }
+        let dates = ISO8601DateFormatter()
+        for file in entries.filter({ $0.pathExtension == "json" })
+            .sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            guard let data = BoundedFile.stateData(file),
+                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let host = object["host"] as? [String: Any], let id = host["id"] as? String,
+                  id != me,
+                  let collected = (object["lastCollectAt"] as? String).flatMap(dates.date(from:)),
+                  collected > since.addingTimeInterval(-SharedWorkspace.clockSkewTolerance)
+            else { continue }
+            let version = object["appVersion"] as? String
+            guard version.map({
+                JamfCLIInstaller.compareVersions($0, "2.12") == .orderedAscending }) ?? true
+            else { continue }
+            return SharedWorkspace.Host(id: id, name: host["name"] as? String ?? "").display
+        }
+        return nil
     }
 
     /// One `.suggest` row while backups skip Jamf Pro, or are about to, because the workspace is

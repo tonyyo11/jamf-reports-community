@@ -357,6 +357,20 @@ enum CollectRouter {
             ReportEngine.scrubCredentials(
                 workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
                 now: now, onLine: onLine)
+            // On the run's remaining budget, capped at the scan budget from here (a GUI collect
+            // has no run budget); never `stopsRun`, so a stop opens no split day.
+            let passStart = Date()
+            let budget = TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
+                ?? JamfCLIConfig.defaultScanBudgetMinutes))
+            let runStop = ReportEngine.runStop
+            ReportEngine.reduceAccountNames(
+                workspace: workspace, mode: .automatic, now: now,
+                shouldStop: {
+                    ReportEngine.passShouldStop(
+                        passStart: passStart, now: Date(), budget: budget, runStop: runStop)
+                },
+                savedThisRun: [landed.computerFile?.url].compactMap { $0 },
+                onLine: onLine)
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,
