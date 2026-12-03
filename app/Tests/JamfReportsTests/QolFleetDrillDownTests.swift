@@ -27,8 +27,8 @@ final class QolFleetDrillDownTests: XCTestCase {
         DevicesView.buildRows(
             devices: devices, query: "", osFilter: nil, filter: filter,
             sortOrder: [KeyPathComparator(\DeviceSortRow.device.displayName)], policy: policy,
-            staleRule: rule, contactGapDays: 14, searchableText: { $0.searchableText },
-            risk: { RiskScoringService.risk(for: $0, policy: self.policy, staleRule: self.rule) })
+            staleRule: rule, contactGapDays: 14, now: Date(), searchableText: { $0.searchableText },
+            risk: { RiskScoringService.risk(for: $0, policy: self.policy, staleRule: self.rule, now: Date()) })
     }
 
     /// The Security Posture tile shows the share with the control on; its destination lists the

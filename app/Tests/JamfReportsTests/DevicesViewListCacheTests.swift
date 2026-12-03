@@ -30,7 +30,7 @@ final class DevicesViewListCacheTests: XCTestCase {
     }
 
     private func risk(_ device: DeviceInventoryRecord) -> DeviceRisk {
-        RiskScoringService.risk(for: device, policy: policy, staleRule: rule)
+        RiskScoringService.risk(for: device, policy: policy, staleRule: rule, now: Date())
     }
 
     /// The pipeline the view ran per redraw before the cache: the same predicates, written
@@ -45,8 +45,8 @@ final class DevicesViewListCacheTests: XCTestCase {
             if let osFilter, device.osVersion != osFilter { return false }
             switch filter {
             case .all: return true
-            case .stale: return device.isStale(rule)
-            case .contactGap: return device.contactGap(rule: rule, gapDays: 14) != nil
+            case .stale: return device.isStale(rule, now: Date())
+            case .contactGap: return device.contactGap(rule: rule, gapDays: 14, now: Date()) != nil
             case .binaryMissing: return device.isBinaryMissing
             case .management: return false
             case .patch: return device.patchFailureCount > 0
@@ -70,7 +70,7 @@ final class DevicesViewListCacheTests: XCTestCase {
     ) -> [DeviceSortRow] {
         Screen.buildRows(
             devices: devices, query: query, osFilter: osFilter, filter: filter,
-            sortOrder: sortOrder, policy: policy, staleRule: rule, contactGapDays: 14,
+            sortOrder: sortOrder, policy: policy, staleRule: rule, contactGapDays: 14, now: Date(),
             searchableText: { $0.searchableText }, risk: risk)
     }
 
@@ -93,7 +93,7 @@ final class DevicesViewListCacheTests: XCTestCase {
             Screen.buildRows(
                 devices: devices, query: "", osFilter: nil, filter: .all,
                 sortOrder: [KeyPathComparator(\DeviceSortRow.device.serial)], policy: policy,
-                staleRule: rule, contactGapDays: 14,
+                staleRule: rule, contactGapDays: 14, now: Date(),
                 changeKeep: Screen.changeKeep(result, match: match),
                 searchableText: { $0.searchableText }, risk: risk).map(\.device.serial)
         }
@@ -245,7 +245,7 @@ final class DevicesViewListCacheTests: XCTestCase {
                     _ = cache.list(for: key) {
                         Screen.buildRows(
                             devices: devices, query: query, osFilter: nil, filter: filter,
-                            sortOrder: [sort], policy: policy, staleRule: rule, contactGapDays: 14,
+                            sortOrder: [sort], policy: policy, staleRule: rule, contactGapDays: 14, now: Date(),
                             searchableText: { cache.searchableText(of: $0, key: key.data) },
                             risk: { device in
                                 cache.risk(of: device, key: key.data) { self.risk(device) }

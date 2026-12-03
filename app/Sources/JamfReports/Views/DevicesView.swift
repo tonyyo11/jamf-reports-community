@@ -178,7 +178,7 @@ struct DevicesView: View {
             Self.buildRows(
                 devices: activeSnapshot.devices, query: query, osFilter: osFilter, filter: filter,
                 sortOrder: sortOrder, policy: activeSnapshot.securityPolicy, staleRule: staleRule,
-                contactGapDays: activeSnapshot.contactGapDays,
+                contactGapDays: activeSnapshot.contactGapDays, now: evaluationDate,
                 needsManagementAttention: { figures.management.needsAttention($0) },
                 changeKeep: changeFilter.map { _ in
                     Self.changeKeep(changeResult, match: changeMatch)
@@ -323,7 +323,7 @@ struct DevicesView: View {
         listCache.risk(of: device, key: key) {
             RiskScoringService.risk(
                 for: device, agentCheck: agentCheck(for: device),
-                policy: activeSnapshot.securityPolicy, staleRule: staleRule)
+                policy: activeSnapshot.securityPolicy, staleRule: staleRule, now: Date())
         }
     }
 
@@ -1537,11 +1537,12 @@ struct DevicesView: View {
     }
 
     private func isStale(_ device: DeviceInventoryRecord) -> Bool {
-        device.isStale(staleRule)
+        device.isStale(staleRule, now: evaluationDate)
     }
 
     private func contactGap(of device: DeviceInventoryRecord) -> ContactGap? {
-        device.contactGap(rule: staleRule, gapDays: activeSnapshot.contactGapDays)
+        device.contactGap(
+            rule: staleRule, gapDays: activeSnapshot.contactGapDays, now: evaluationDate)
     }
 
     /// Jamf Pro's Last Contact, which counts MDM and declarative device management, written as

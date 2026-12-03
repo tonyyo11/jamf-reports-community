@@ -171,12 +171,12 @@ final class ManagementCardTests: XCTestCase {
         let result = health(list)
         let rows = DevicesView.buildRows(
             devices: list, query: "", osFilter: nil, filter: .management,
-            sortOrder: [], policy: .default, staleRule: rule, contactGapDays: 14,
+            sortOrder: [], policy: .default, staleRule: rule, contactGapDays: 14, now: Date(),
             needsManagementAttention: { result.needsAttention($0) },
             searchableText: { $0.searchableText },
             risk: { device in
                 RiskScoringService.risk(
-                    for: device, agentCheck: nil, policy: .default, staleRule: self.rule)
+                    for: device, agentCheck: nil, policy: .default, staleRule: self.rule, now: Date())
             })
         XCTAssertEqual(rows.map(\.device.name), ["mac-gap"])
     }

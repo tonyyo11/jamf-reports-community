@@ -71,7 +71,7 @@ extension DevicesView {
         ) {
             management = ManagementHealth(
                 records: snapshot.devices, rule: rule, warningDays: warningDays, now: now)
-            staleCount = snapshot.staleCount(rule)
+            staleCount = snapshot.staleCount(rule, now: now)
             patchIssueCount = snapshot.patchIssueCount
             fileVaultPercent = snapshot.fileVaultPercent
             binaryMissingCount = snapshot.binaryMissingCount
@@ -170,7 +170,7 @@ extension DevicesView {
     nonisolated static func buildRows(
         devices: [DeviceInventoryRecord], query: String, osFilter: String?, filter: DeviceFilter,
         sortOrder: [KeyPathComparator<DeviceSortRow>], policy: SecurityControlPolicy,
-        staleRule: StaleRule, contactGapDays: Int,
+        staleRule: StaleRule, contactGapDays: Int, now: Date,
         needsManagementAttention: (DeviceInventoryRecord) -> Bool = { _ in false },
         changeKeep: ((DeviceInventoryRecord) -> Bool)? = nil,
         searchableText: (DeviceInventoryRecord) -> String,
@@ -186,9 +186,9 @@ extension DevicesView {
             case .all:
                 return true
             case .stale:
-                return device.isStale(staleRule)
+                return device.isStale(staleRule, now: now)
             case .contactGap:
-                return device.contactGap(rule: staleRule, gapDays: contactGapDays) != nil
+                return device.contactGap(rule: staleRule, gapDays: contactGapDays, now: now) != nil
             case .binaryMissing:
                 return device.isBinaryMissing
             case .management:

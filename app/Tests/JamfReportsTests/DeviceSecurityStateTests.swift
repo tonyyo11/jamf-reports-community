@@ -7,7 +7,7 @@ import XCTest
 private func scored(_ record: DeviceInventoryRecord, _ policy: SecurityControlPolicy) -> DeviceRisk {
     var current = record
     current.daysSinceContact = current.daysSinceContact ?? 0
-    return RiskScoringService.risk(for: current, policy: policy, staleRule: StaleRule(days: 30))
+    return RiskScoringService.risk(for: current, policy: policy, staleRule: StaleRule(days: 30), now: Date())
 }
 
 /// Verifies the per-device security state surfacing added in v2.1.0 PR 2.

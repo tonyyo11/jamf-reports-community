@@ -66,7 +66,9 @@ struct OutreachView: View {
     /// A Mac's stale age as the table shows it: days, or "never" for a Mac without a date the
     /// rule counts.
     private func ageText(_ device: DeviceInventoryRecord) -> String {
-        guard let age = device.staleAge(staleRule) else { return "\(device.daysSinceContact ?? 0)" }
+        guard let age = device.staleAge(staleRule, now: screenNow) else {
+            return device.daysSinceContact.map(String.init) ?? "\u{2014}"
+        }
         return age.days.map(String.init) ?? "never"
     }
 
@@ -403,10 +405,11 @@ struct OutreachView: View {
         }
     }
 
+    /// Demo ages are measured from the demo's own "now", not today's date.
+    private var screenNow: Date { workspace.demoMode ? DemoData.referenceDate : Date() }
+
     private func relativeDate(from dateString: String) -> String {
-        // Demo ages are measured from the demo's own "now", not today's date.
-        let now = workspace.demoMode ? DemoData.referenceDate : Date()
-        return Self.relativeDate(from: dateString, now: now)
+        Self.relativeDate(from: dateString, now: screenNow)
     }
 
     /// Jamf timestamps carry millisecond fractions of varying length; the one

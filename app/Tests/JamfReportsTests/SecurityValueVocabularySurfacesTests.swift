@@ -67,7 +67,7 @@ final class SecurityValueVocabularySurfacesTests: XCTestCase {
 
         XCTAssertEqual(records.map { $0.securityGapCount(policy: policy) }, [0, 1, 1, 0])
         XCTAssertEqual(records.map {
-            RiskScoringService.risk(for: $0, policy: policy, staleRule: StaleRule(days: 30)).level
+            RiskScoringService.risk(for: $0, policy: policy, staleRule: StaleRule(days: 30), now: Date()).level
         },
                        [.clean, .low, .low, .clean])
         let snapshot = DeviceInventorySnapshot(

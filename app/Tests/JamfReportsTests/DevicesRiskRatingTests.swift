@@ -26,7 +26,7 @@ final class DevicesRiskRatingTests: XCTestCase {
         let mac = healthyMac(daysSinceContact: 120)
         XCTAssertEqual(mac.securityGapCount(policy: .default), 0)
 
-        let risk = RiskScoringService.risk(for: mac, policy: .default, staleRule: thirtyDays)
+        let risk = RiskScoringService.risk(for: mac, policy: .default, staleRule: thirtyDays, now: Date())
         XCTAssertEqual(risk.triggered.map(\.factor), [.staleOffline])
         XCTAssertEqual(risk.score, 5)
         XCTAssertEqual(risk.level, .low)
@@ -36,14 +36,14 @@ final class DevicesRiskRatingTests: XCTestCase {
     func testTheListPillAndThePanelBadgeNameTheSameBand() {
         for days in [1, 45, 120] {
             let risk = RiskScoringService.risk(
-                for: healthyMac(daysSinceContact: days), policy: .default, staleRule: thirtyDays)
+                for: healthyMac(daysSinceContact: days), policy: .default, staleRule: thirtyDays, now: Date())
             let pill = DevicesView.riskPillText(risk.level)
             XCTAssertEqual(pill, risk.level.displayLabel)
             XCTAssertEqual(DevicesView.priorityRiskBadgeText(risk), "\(pill) · \(risk.score)")
         }
         var broken = healthyMac(daysSinceContact: 1)
         broken.fileVault = "UNENCRYPTED"
-        let risk = RiskScoringService.risk(for: broken, policy: .default, staleRule: thirtyDays)
+        let risk = RiskScoringService.risk(for: broken, policy: .default, staleRule: thirtyDays, now: Date())
         XCTAssertEqual(risk.level, .high)
         XCTAssertEqual(DevicesView.riskPillText(risk.level), "High")
         XCTAssertEqual(DevicesView.priorityRiskBadgeText(risk), "High · 15")
@@ -63,7 +63,7 @@ final class DevicesRiskRatingTests: XCTestCase {
             DevicePatchFailure(
                 title: "App \($0)", status: "Failed", date: "2026-10-01", latestVersion: "1.0")
         }
-        let risk = RiskScoringService.risk(for: mac, policy: .default, staleRule: thirtyDays)
+        let risk = RiskScoringService.risk(for: mac, policy: .default, staleRule: thirtyDays, now: Date())
         XCTAssertLessThan(risk.level, .critical)
         XCTAssertTrue(risk.triggered.isEmpty)
     }
@@ -73,7 +73,7 @@ final class DevicesRiskRatingTests: XCTestCase {
         let row = DevicesView.exportCSV(
             devices: [stale], policy: .default,
             riskLevel: {
-                RiskScoringService.risk(for: $0, policy: .default, staleRule: thirtyDays).level
+                RiskScoringService.risk(for: $0, policy: .default, staleRule: thirtyDays, now: Date()).level
             }
         ).components(separatedBy: "\n")[1]
         XCTAssertTrue(row.hasSuffix(",low"), row)
@@ -84,7 +84,7 @@ final class DevicesRiskRatingTests: XCTestCase {
         let down = RiskScoringService.SecurityAgentCheck(
             value: "Missing", connectedValue: "Installed")
         let risk = RiskScoringService.risk(
-            for: mac, agentCheck: down, policy: .default, staleRule: thirtyDays)
+            for: mac, agentCheck: down, policy: .default, staleRule: thirtyDays, now: Date())
         XCTAssertEqual(risk.triggered.map(\.factor), [.securityAgentDisconnected])
     }
 }

@@ -174,12 +174,12 @@ final class RiskScoringServiceTests: XCTestCase {
             record: record,
             agentCheck: .init(value: "Service not running", connectedValue: "Connected"),
             policy: .default,
-            staleRule: Self.rule
+            staleRule: Self.rule, now: Date()
         )
         XCTAssertEqual(disconnectedInput.securityAgentConnected, false)
 
         let noCheckInput = RiskScoringService.Input.from(
-            record: record, policy: .default, staleRule: Self.rule)
+            record: record, policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertNil(noCheckInput.securityAgentConnected)
     }
 
@@ -242,7 +242,7 @@ final class RiskScoringServiceTests: XCTestCase {
         )
 
         let input = RiskScoringService.Input.from(
-            record: record, policy: .default, staleRule: Self.rule)
+            record: record, policy: .default, staleRule: Self.rule, now: Date())
 
         XCTAssertTrue(input.fileVaultEncrypted)
         XCTAssertTrue(input.sipEnabled)
@@ -269,7 +269,7 @@ final class RiskScoringServiceTests: XCTestCase {
     private func staleTriggered(
         _ record: DeviceInventoryRecord, _ rule: StaleRule
     ) -> DeviceRisk.TriggeredFactor? {
-        RiskScoringService.risk(for: record, policy: .default, staleRule: rule)
+        RiskScoringService.risk(for: record, policy: .default, staleRule: rule, now: Date())
             .triggered.first { $0.factor == .staleOffline }
     }
 
@@ -301,7 +301,7 @@ final class RiskScoringServiceTests: XCTestCase {
         let record = statusRecord(
             fileVault: "NOT_APPLICABLE", sip: "Enabled", firewall: "Enabled", gatekeeper: "Enabled")
         let input = RiskScoringService.Input.from(
-            record: record, policy: .default, staleRule: Self.rule)
+            record: record, policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertTrue(input.fileVaultEncrypted, "no FileVault risk factor for an unmeasured value")
         XCTAssertNil(SecurityControlPolicy.default.reading("NOT_APPLICABLE", for: .fileVault))
         XCTAssertEqual(SecurityControlPolicy.default.verdict(
@@ -336,7 +336,7 @@ final class RiskScoringServiceTests: XCTestCase {
         let input = RiskScoringService.Input.from(record: statusRecord(
             fileVault: "Not Encrypted", sip: "Not Enabled",
             firewall: "Not Enabled", gatekeeper: "Off"
-        ), policy: .default, staleRule: Self.rule)
+        ), policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertFalse(input.fileVaultEncrypted, "\"Not Encrypted\" is not encrypted")
         XCTAssertFalse(input.sipEnabled, "\"Not Enabled\" is not enabled")
         XCTAssertFalse(input.firewallEnabled, "\"Not Enabled\" is not enabled")
@@ -353,7 +353,7 @@ final class RiskScoringServiceTests: XCTestCase {
         let input = RiskScoringService.Input.from(record: statusRecord(
             fileVault: "NOT_ENCRYPTED", sip: "NOT_ENABLED",
             firewall: "DISABLED", gatekeeper: "NOT_ENABLED"
-        ), policy: .default, staleRule: Self.rule)
+        ), policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertFalse(input.fileVaultEncrypted)
         XCTAssertFalse(input.sipEnabled)
         XCTAssertFalse(input.firewallEnabled)
@@ -364,7 +364,7 @@ final class RiskScoringServiceTests: XCTestCase {
         let input = RiskScoringService.Input.from(record: statusRecord(
             fileVault: "Encrypted", sip: "Enabled",
             firewall: "Enabled", gatekeeper: "Yes"
-        ), policy: .default, staleRule: Self.rule)
+        ), policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertTrue(input.fileVaultEncrypted)
         XCTAssertTrue(input.sipEnabled)
         XCTAssertTrue(input.firewallEnabled)
@@ -376,7 +376,7 @@ final class RiskScoringServiceTests: XCTestCase {
     func testEmptyStatusIsNotScoredAsFailing() {
         let input = RiskScoringService.Input.from(record: statusRecord(
             fileVault: "", sip: "", firewall: "", gatekeeper: ""
-        ), policy: .default, staleRule: Self.rule)
+        ), policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertTrue(input.fileVaultEncrypted)
         XCTAssertTrue(input.sipEnabled)
     }
@@ -390,7 +390,7 @@ final class RiskScoringServiceTests: XCTestCase {
         let policy = SecurityControlPolicy(
             fileVault: .fail, sip: .warning, firewall: .ignore, gatekeeper: .fail)
         let input = RiskScoringService.Input.from(
-            record: record, policy: policy, staleRule: Self.rule)
+            record: record, policy: policy, staleRule: Self.rule, now: Date())
         XCTAssertFalse(input.fileVaultEncrypted)
         XCTAssertTrue(input.sipEnabled, "a warning is not a risk point")
         XCTAssertTrue(input.firewallEnabled, "an ignored control is not a risk point")
@@ -398,7 +398,7 @@ final class RiskScoringServiceTests: XCTestCase {
         XCTAssertFalse(input.bootstrapEscrowed)
 
         let atDefault = RiskScoringService.Input.from(
-            record: record, policy: .default, staleRule: Self.rule)
+            record: record, policy: .default, staleRule: Self.rule, now: Date())
         XCTAssertFalse(atDefault.sipEnabled)
         XCTAssertFalse(atDefault.firewallEnabled)
     }

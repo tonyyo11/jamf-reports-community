@@ -675,23 +675,23 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     /// old, so a Mac at exactly the threshold is not. A record with none of those dates keeps
     /// the `stale` flag its sources set. A Mac whose Jamf binary is missing is never stale: it
     /// has its own state (`BinaryMissing`).
-    func isStale(_ rule: StaleRule, now: Date = Date()) -> Bool {
+    func isStale(_ rule: StaleRule, now: Date) -> Bool {
         !isBinaryMissing && rule.isStale(staleInputs, now: now)
     }
 
     /// `isStale` on the default basis, the last check-in alone.
-    func isStale(atDays thresholdDays: Int) -> Bool {
-        isStale(StaleRule(days: thresholdDays))
+    func isStale(atDays thresholdDays: Int, now: Date) -> Bool {
+        isStale(StaleRule(days: thresholdDays), now: now)
     }
 
     /// How old the oldest counted date is; nil when the record has none of them.
-    func staleAge(_ rule: StaleRule, now: Date = Date()) -> StaleAge? {
+    func staleAge(_ rule: StaleRule, now: Date) -> StaleAge? {
         rule.age(of: staleInputs, now: now)
     }
 
     /// The contact gap the Mac shows, if any (`ContactGap.of`). A Mac whose Jamf binary is
     /// missing shows none: its binary never checked in, which is a different finding.
-    func contactGap(rule: StaleRule, gapDays: Int, now: Date = Date()) -> ContactGap? {
+    func contactGap(rule: StaleRule, gapDays: Int, now: Date) -> ContactGap? {
         guard !isBinaryMissing else { return nil }
         return ContactGap.of(
             checkIn: checkInDate, inventory: inventoryDate, contact: contactDate,
@@ -735,11 +735,11 @@ struct DeviceInventorySnapshot: Sendable {
         }.count
     }
 
-    func staleCount(thresholdDays: Int, now: Date = Date()) -> Int {
+    func staleCount(thresholdDays: Int, now: Date) -> Int {
         staleCount(StaleRule(days: thresholdDays, basis: staleBasis), now: now)
     }
 
-    func staleCount(_ rule: StaleRule, now: Date = Date()) -> Int {
+    func staleCount(_ rule: StaleRule, now: Date) -> Int {
         devices.filter { $0.isStale(rule, now: now) }.count
     }
 
@@ -748,7 +748,7 @@ struct DeviceInventorySnapshot: Sendable {
 
     /// The Macs MDM reaches whose check-in or inventory has fallen behind, by kind.
     func contactGaps(
-        staleDays: Int, now: Date = Date()
+        staleDays: Int, now: Date
     ) -> [ContactGap: [DeviceInventoryRecord]] {
         let rule = StaleRule(days: staleDays, basis: staleBasis)
         var found: [ContactGap: [DeviceInventoryRecord]] = [:]
