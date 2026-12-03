@@ -647,7 +647,7 @@ struct CoreDashboard: Sendable {
             ws.write(item["serial"] as? String ?? "", row: row, col: 2, format: .cell)
             ws.write(item["os_version"] as? String ?? "", row: row, col: 3, format: .cell)
             ws.write(item["status_date"] as? String ?? "", row: row, col: 4, format: .cell)
-            ws.write(asInt(item["attempt"]) ?? 0, row: row, col: 5, format: .cell)
+            ws.writeCount(asInt(item["attempt"]), row: row, col: 5, format: .cell)
             ws.write(item["last_action"] as? String ?? "", row: row, col: 6, format: .cell)
             row += 1
         }
@@ -810,7 +810,7 @@ struct CoreDashboard: Sendable {
         for item in sorted {
             ws.write(item["model"] as? String ?? "Unknown", row: row, col: 0, format: .cell)
             ws.write(item["os_version"] as? String ?? "Unknown", row: row, col: 1, format: .cell)
-            ws.write(asInt(item["count"]) ?? 0, row: row, col: 2, format: .cell)
+            ws.writeCount(asInt(item["count"]), row: row, col: 2, format: .cell)
             row += 1
         }
     }
@@ -990,9 +990,9 @@ struct CoreDashboard: Sendable {
     /// profile or app that errored.
     private struct FailureReport {
         let days: Int?
-        let totalErrors: Int
+        let totalErrors: Int?
         let uniqueItems: Int
-        let uniqueDevices: Int
+        let uniqueDevices: Int?
         let failures: [[String: Any]]
     }
 
@@ -1007,9 +1007,9 @@ struct CoreDashboard: Sendable {
         let failures = (envelope["failures"] as? [[String: Any]]) ?? []
         return FailureReport(
             days: asInt(summary["days"]),
-            totalErrors: asInt(summary["total_errors"]) ?? 0,
+            totalErrors: asInt(summary["total_errors"]),
             uniqueItems: asInt(summary[uniqueKey]) ?? failures.count,
-            uniqueDevices: asInt(summary["unique_devices"]) ?? 0,
+            uniqueDevices: asInt(summary["unique_devices"]),
             failures: failures)
     }
 
@@ -1024,7 +1024,7 @@ struct CoreDashboard: Sendable {
             ws.setColumnWidth(col, col, width)
         }
         let window = report.days.map { "last \($0) days" } ?? "report window"
-        let summary: [(String, Int)] = [
+        let summary: [(String, Int?)] = [
             ("\(subject) with errors", report.uniqueItems),
             ("Devices affected", report.uniqueDevices),
             ("Total errors", report.totalErrors),
@@ -1034,7 +1034,7 @@ struct CoreDashboard: Sendable {
         row += 1
         for (label, value) in summary {
             ws.write(label, row: row, col: 0, format: .cell)
-            ws.write(value, row: row, col: 1, format: .cell)
+            ws.writeCount(value, row: row, col: 1, format: .cell)
             row += 1
         }
         row += 1
@@ -1051,15 +1051,16 @@ struct CoreDashboard: Sendable {
             (asInt($0["errors"]) ?? 0) > (asInt($1["errors"]) ?? 0)
         }
         for item in ordered {
-            let errors = asInt(item["errors"]) ?? 0
+            let errors = asInt(item["errors"])
             let id = item["id"] as? String ?? asInt(item["id"]).map(String.init) ?? ""
             ws.write(id, row: row, col: 0, format: .cell)
             ws.write(FailureRowName.display(name: item["name"] as? String, id: id.isEmpty ? nil : id,
                                             noun: subject == "Apps" ? "app" : "profile"),
                      row: row, col: 1, format: .cell)
             ws.write(item["device_type"] as? String ?? "", row: row, col: 2, format: .cell)
-            ws.write(errors, row: row, col: 3, format: errors >= warnAtErrors ? .yellow : .cell)
-            ws.write(asInt(item["devices"]) ?? 0, row: row, col: 4, format: .cell)
+            ws.writeCount(errors, row: row, col: 3,
+                         format: (errors ?? 0) >= warnAtErrors ? .yellow : .cell)
+            ws.writeCount(asInt(item["devices"]), row: row, col: 4, format: .cell)
             ws.write(item["last_error"] as? String ?? "", row: row, col: 5, format: .cell)
             ws.write(item["top_error"] as? String ?? "", row: row, col: 6, format: .cell)
             row += 1
@@ -1380,7 +1381,7 @@ struct CoreDashboard: Sendable {
             ws.write(item["category"] as? String ?? "", row: row, col: 1, format: fmt)
             ws.write(severity, row: row, col: 2, format: fmt)
             ws.write(item["recommendation"] as? String ?? "", row: row, col: 3, format: fmt)
-            ws.write(asInt(item["affected"]) ?? 0, row: row, col: 4, format: fmt)
+            ws.writeCount(asInt(item["affected"]), row: row, col: 4, format: fmt)
             row += 1
         }
         if includesPlatformAudit, platform == nil {
@@ -1412,7 +1413,7 @@ struct CoreDashboard: Sendable {
         for (col, h) in headers.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
 
-        let unused = items.filter { (asInt($0["membershipCount"]) ?? 0) == 0 }
+        let unused = items.filter { asInt($0["membershipCount"]) == 0 }
         if unused.isEmpty {
             ws.write("No unused computer groups found.", row: row, col: 0, format: .cell)
             return
@@ -1426,7 +1427,7 @@ struct CoreDashboard: Sendable {
             ws.write(item["groupName"] as? String ?? "", row: row, col: 0, format: .cell)
             ws.write(item["groupType"] as? String ?? "", row: row, col: 1, format: .cell)
             ws.write(item["groupJamfProId"] as? String ?? "", row: row, col: 2, format: .cell)
-            ws.write(asInt(item["membershipCount"]) ?? 0, row: row, col: 3, format: .cell)
+            ws.writeCount(asInt(item["membershipCount"]), row: row, col: 3, format: .cell)
             row += 1
         }
     }
@@ -1580,9 +1581,9 @@ struct CoreDashboard: Sendable {
             ("extension_attributes", "Extension Attributes"),
             ("categories", "Categories"),
         ]
-        let rows = displayFields.compactMap { key, label -> (String, Int)? in
+        let rows = displayFields.compactMap { key, label -> (String, Int?)? in
             guard let v = envelope[key] else { return nil }
-            return (label, asInt(v) ?? 0)
+            return (label, asInt(v))
         }
         guard !rows.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["env-stats"])
@@ -1599,7 +1600,7 @@ struct CoreDashboard: Sendable {
         row += 1
         for (label, count) in rows {
             ws.write(label, row: row, col: 0, format: .cell)
-            ws.write(count, row: row, col: 1, format: .cell)
+            ws.writeCount(count, row: row, col: 1, format: .cell)
             row += 1
         }
     }
@@ -1733,7 +1734,7 @@ struct CoreDashboard: Sendable {
             ($1["groupName"] as? String ?? "").lowercased()
         }
         for item in sorted {
-            let count = asInt(item["membershipCount"]) ?? 0
+            let count = asInt(item["membershipCount"])
             let isSmart = asBool(item["smart"]) ?? false
             let isScopeFail = isSmart && count == 0
             let note = isScopeFail ? "Zero members" : ""
@@ -1742,7 +1743,7 @@ struct CoreDashboard: Sendable {
             ws.write(item["groupName"] as? String ?? "", row: row, col: 0, format: fmt)
             ws.write(groupType, row: row, col: 1, format: fmt)
             ws.write(isSmart ? "Yes" : "No", row: row, col: 2, format: fmt)
-            ws.write(count, row: row, col: 3, format: fmt)
+            ws.writeCount(count, row: row, col: 3, format: fmt)
             ws.write("", row: row, col: 4, format: fmt)
             ws.write("", row: row, col: 5, format: fmt)
             ws.write(note, row: row, col: 6, format: fmt)
@@ -2127,14 +2128,14 @@ struct CoreDashboard: Sendable {
         for (col, h) in hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
         for item in items {
-            let unsuccessful = asInt(item["unsuccessful"]) ?? 0
-            let fmt: CellFormat = unsuccessful > 0 ? .yellow : .cell
+            let unsuccessful = asInt(item["unsuccessful"])
+            let fmt: CellFormat = (unsuccessful ?? 0) > 0 ? .yellow : .cell
             ws.write(item["source"] as? String ?? "", row: row, col: 0, format: .cell)
             ws.write(item["type"] as? String ?? "", row: row, col: 1, format: .cell)
-            ws.write(asInt(item["devices"]) ?? 0, row: row, col: 2, format: .cell)
-            ws.write(asInt(item["declarations"]) ?? 0, row: row, col: 3, format: .cell)
-            ws.write(asInt(item["successful"]) ?? 0, row: row, col: 4, format: .cell)
-            ws.write(unsuccessful, row: row, col: 5, format: fmt)
+            ws.writeCount(asInt(item["devices"]), row: row, col: 2, format: .cell)
+            ws.writeCount(asInt(item["declarations"]), row: row, col: 3, format: .cell)
+            ws.writeCount(asInt(item["successful"]), row: row, col: 4, format: .cell)
+            ws.writeCount(unsuccessful, row: row, col: 5, format: fmt)
             row += 1
         }
     }
@@ -2157,14 +2158,14 @@ struct CoreDashboard: Sendable {
         for (col, h) in hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
         for item in items {
-            let failed = asInt(item["failed"]) ?? 0
-            let fmt: CellFormat = failed > 0 ? .yellow : .cell
+            let failed = asInt(item["failed"])
+            let fmt: CellFormat = (failed ?? 0) > 0 ? .yellow : .cell
             ws.write(item["name"] as? String ?? "", row: row, col: 0, format: .cell)
             ws.write(item["state"] as? String ?? "", row: row, col: 1, format: .cell)
-            ws.write(asInt(item["scope"]) ?? 0, row: row, col: 2, format: .cell)
-            ws.write(failed, row: row, col: 3, format: fmt)
-            ws.write(asInt(item["pending"]) ?? 0, row: row, col: 4, format: .cell)
-            ws.write(asInt(item["succeeded"]) ?? 0, row: row, col: 5, format: .cell)
+            ws.writeCount(asInt(item["scope"]), row: row, col: 2, format: .cell)
+            ws.writeCount(failed, row: row, col: 3, format: fmt)
+            ws.writeCount(asInt(item["pending"]), row: row, col: 4, format: .cell)
+            ws.writeCount(asInt(item["succeeded"]), row: row, col: 5, format: .cell)
             row += 1
         }
     }
@@ -2243,13 +2244,13 @@ struct CoreDashboard: Sendable {
             return a > b
         }
         for item in sorted {
-            let failed = asInt(item["failedCount"]) ?? 0
+            let failed = asInt(item["failedCount"])
             let oldest = asInt(item["oldestPendingDays"])
             let stale = (oldest ?? 0) >= DeviceScanBuilders.pendingAgeThresholdDays
             ws.write(item["deviceId"] as? String ?? "", row: row, col: 0, format: .cell)
             ws.write(item["name"] as? String ?? "", row: row, col: 1, format: .cell)
-            ws.write(failed, row: row, col: 2, format: failed > 0 ? .yellow : .cell)
-            ws.write(asInt(item["pendingCount"]) ?? 0, row: row, col: 3, format: .cell)
+            ws.writeCount(failed, row: row, col: 2, format: (failed ?? 0) > 0 ? .yellow : .cell)
+            ws.writeCount(asInt(item["pendingCount"]), row: row, col: 3, format: .cell)
             if let oldest { ws.write(oldest, row: row, col: 4, format: stale ? .yellow : .cell) }
             else { ws.write("", row: row, col: 4, format: .cell) }
             let names = (item["failedCommands"] as? [String]) ?? []
