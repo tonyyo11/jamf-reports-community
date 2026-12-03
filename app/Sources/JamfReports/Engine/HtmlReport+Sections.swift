@@ -338,7 +338,7 @@ extension HtmlReport {
         }
         let tableRows = pending.map { item -> [String] in
             [item["title"] as? String ?? "", item["latest"] as? String ?? "—",
-             "\(asInt(item["on_other"]) ?? 0)", "\(asInt(item["total"]) ?? 0)",
+             "\(asInt(item["on_other"]) ?? 0)", asInt(item["total"]).map(String.init) ?? "\u{2014}",
              item["compliance_pct"] as? String ?? "—"]
         }
         return .shown(HtmlSectionFormatters.block(

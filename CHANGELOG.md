@@ -68,7 +68,7 @@ versions in this repository map to git tags.
 ### Fixed
 
 - Older ea-results files without a stamped name count again in the compliance trend, the EA coverage drift and patch adoption history.
-- The workbook shows a dash instead of 0 for a figure Jamf did not send (patch attempt, update and install counts, DDM and blueprint counts, group member counts, pending counts), and a group with no member count is no longer listed as unused.
+- The workbook shows a dash instead of 0 for a figure Jamf did not send (patch attempt, update and install counts, DDM and blueprint counts, group member counts, pending counts), and a group with no member count is no longer listed as unused. The HTML report does the same: a policy, install-error, patch-queue or OS-version figure Jamf did not send is left out of the sentence or shown as a dash, not 0.
 - On a Mac west of UTC, release dates showed one day early in the workbook's OS Currency tab, the HTML report's OS currency section, OS Updates (all from SOFA) and Patch Compliance's Version History card. They now show the day the source gives.
 - Mobile Devices no longer captions its total as "iOS and iPadOS devices": the total also counts Apple TV and Vision Pro.
 - With a Needs attention filter set, Mobile Devices no longer judges every device again on each click: the findings are judged once when the screen loads (selecting a row took about 17 ms at 6,000 devices). The Health Audit's Mobile Devices card judges the fleet once instead of once per finding.

@@ -331,7 +331,7 @@ final class HtmlReportTests: XCTestCase {
             ["os_version": "15.2", "count": 4],
         ]).html
         XCTAssertTrue(html.contains("15.2: 4 devices"), "a valid count survives")
-        XCTAssertTrue(html.contains("15.1: 0 devices"), "a corrupt count reads as 0")
+        XCTAssertFalse(html.contains("15.1"), "a corrupt count is no count: the row is left out")
     }
 
     /// Most Macs first, and "26.7" and "26.7.0" are one row.
