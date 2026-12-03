@@ -194,9 +194,12 @@ enum LegacyResidueCleanup {
         return info
     }
 
-    /// Names that launchd's redirect and Finder put in a `<label>` folder; nothing in 2.0-2.7
-    /// rotated these files (`LaunchAgentLogRotator` covered `automation/logs` only).
-    private static let launchdLogNames: Set<String> = ["stdout.log", "stderr.log", ".DS_Store"]
+    /// Names that launchd's redirect, Finder and the old Python multi-profile runner
+    /// (`status.json`) put in a `<label>` folder; nothing in 2.0-2.7 rotated these files
+    /// (`LaunchAgentLogRotator` covered `automation/logs` only).
+    private static let launchdLogNames: Set<String> = [
+        "stdout.log", "stderr.log", ".DS_Store", "status.json",
+    ]
 
     /// The `<label>` folder, opened without following a link, holds only regular files named in
     /// `launchdLogNames`; anything else may be an operator's own.
