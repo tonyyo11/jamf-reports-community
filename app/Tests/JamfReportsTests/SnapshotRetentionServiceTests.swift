@@ -208,7 +208,9 @@ final class SnapshotRetentionServiceTests: XCTestCase {
         try fm.createSymbolicLink(at: link, withDestinationURL: a)
         XCTAssertTrue(ReportEngine.isSameFolder(a, link))
         XCTAssertFalse(ReportEngine.isSameFolder(a, b))
-        XCTAssertFalse(ReportEngine.isSameFolder(a, root.appendingPathComponent("not-there")))
+        let missing = root.appendingPathComponent("not-there")
+        XCTAssertFalse(ReportEngine.isSameFolder(a, missing))
+        XCTAssertFalse(ReportEngine.isSameFolder(missing, missing), "judged by identity, not text")
     }
 
     /// A file name from the snapshot folder is shown through displayText in a warning.

@@ -510,6 +510,7 @@ final class OnboardingFlow {
             workspace.appendingPathComponent("snapshots", isDirectory: true),
         ]
 
+        let isNew = !fm.fileExists(atPath: workspace.path)
         for url in paths {
             try fm.createDirectory(at: url, withIntermediateDirectories: true, attributes: attrs)
             try? fm.setAttributes(attrs, ofItemAtPath: url.path)
@@ -519,9 +520,9 @@ final class OnboardingFlow {
         // workspace contents (device serials, usernames, compliance findings)
         // get indexed and become queryable system-wide via `mdfind`, leak via
         // universal search, and end up in iCloud / Time Machine metadata.
-        // `.metadata_never_index` is the documented opt-out for `mdimport`. Written whenever it
-        // is missing: a folder a CLI collect made first would otherwise wait for the migration.
-        WorkspaceMigration.dropNeverIndexMarker(at: workspace)
+        // `.metadata_never_index` is the documented opt-out for `mdimport`. Only into a folder
+        // made now: one that was there keeps what its owner chose (the migration backfills).
+        if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         // Backfill: tighten any 0644 artifacts a previous version of the app
         // (or a prior CLI run with default umask) left behind. Cheap because

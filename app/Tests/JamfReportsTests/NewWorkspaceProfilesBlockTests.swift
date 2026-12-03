@@ -78,18 +78,15 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         }
     }
 
-    /// A folder that was there before, with no marker, gets one from either creator.
-    func testAnExistingFolderWithoutAMarkerGetsOne() throws {
-        for name in ["early", "early-two"] {
-            try FileManager.default.createDirectory(
-                at: root.appendingPathComponent(name), withIntermediateDirectories: true)
-        }
-        try ReportEngine.initializeWorkspace(profile: "early", workspacesRoot: root) { _ in }
-        try OnboardingFlow.createWorkspaceFolders(for: "early-two")
-        for name in ["early", "early-two"] {
-            XCTAssertTrue(FileManager.default.fileExists(
-                atPath: root.appendingPathComponent("\(name)/.metadata_never_index").path), name)
-        }
+    /// The marker is written only into a folder made now: one removed on purpose stays removed.
+    func testInitializeDoesNotPutBackAMarkerRemovedOnPurpose() throws {
+        try ReportEngine.initializeWorkspace(profile: "keep", workspacesRoot: root) { _ in }
+        let marker = root.appendingPathComponent("keep/.metadata_never_index")
+        try FileManager.default.removeItem(at: marker)
+        try ReportEngine.initializeWorkspace(profile: "keep", workspacesRoot: root) { _ in }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        try OnboardingFlow.createWorkspaceFolders(for: "keep")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), "onboarding")
     }
 
     /// A link at the marker's name is not a marker: it is replaced by a file, never followed.
