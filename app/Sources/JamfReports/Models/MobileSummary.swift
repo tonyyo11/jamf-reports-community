@@ -19,9 +19,15 @@ struct MobileSummary: Codable, Sendable, Equatable {
     var dataProtection: Share?
     var activationLock: Share?
     var osCurrent: Share?
+    /// Which definition `osCurrent` was judged by; absent on a file written before 2.13, which
+    /// judged iOS and iPadOS only. Two shares compare only on equal bases.
+    var osCurrentBasis: String?
     var stale: Int?
     var jailbroken: Int?
     var updateErrors: Int?
+
+    /// Each device against its own platform feed (iOS, tvOS, visionOS), 2.13.
+    static let perPlatformFeedBasis = "per-platform-feed"
 
     /// One device as the summary reads it. nil is "not reported"; School fills only the
     /// fields its rows carry.
@@ -72,6 +78,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
         let current = devices.compactMap(\.os).map {
             SOFAFeedService.isCurrent($0.version, feed: $0.feed, in: latestByFeed)
         }
+        let osShare = share(current)
         return MobileSummary(
             managed: devices.filter { $0.managed == true }.count,
             unmanaged: devices.filter(\.isUnmanaged).count,
@@ -79,7 +86,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
             passcode: share(devices.map(\.passcodeCompliant)),
             dataProtection: share(devices.map(\.dataProtected)),
             activationLock: share(devices.map(\.activationLock)),
-            osCurrent: share(current),
+            osCurrent: osShare,
+            osCurrentBasis: osShare == nil ? nil : perPlatformFeedBasis,
             stale: seen.isEmpty ? nil : seen.filter {
                 isStale(lastSeen: $0, staleDays: staleDays, now: now)
             }.count,
@@ -153,7 +161,10 @@ struct MobileSummary: Codable, Sendable, Equatable {
         merged.passcode = passcode ?? older.passcode
         merged.dataProtection = dataProtection ?? older.dataProtection
         merged.activationLock = activationLock ?? older.activationLock
-        merged.osCurrent = osCurrent ?? older.osCurrent
+        if osCurrent == nil {
+            merged.osCurrent = older.osCurrent
+            merged.osCurrentBasis = older.osCurrentBasis
+        }
         merged.stale = stale ?? older.stale
         merged.jailbroken = jailbroken ?? older.jailbroken
         merged.updateErrors = updateErrors ?? older.updateErrors
@@ -170,5 +181,14 @@ struct MobileSummary: Codable, Sendable, Equatable {
 
     private var shares: [Share] {
         [supervised, passcode, dataProtection, activationLock, osCurrent].compactMap { $0 }
+    }
+}
+
+extension MobileSummary {
+    /// Whether both days' `osCurrent` shares were judged by one definition; a day with no share
+    /// has nothing to compare, so it does not differ.
+    static func osCurrentComparable(_ a: MobileSummary?, _ b: MobileSummary?) -> Bool {
+        guard a?.osCurrent != nil, b?.osCurrent != nil else { return true }
+        return a?.osCurrentBasis == b?.osCurrentBasis
     }
 }

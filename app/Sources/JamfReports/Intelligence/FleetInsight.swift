@@ -254,12 +254,14 @@ extension FleetInsightInput {
     fileprivate static func mobileFacts(current: DailySummary, previous: DailySummary?) -> [Fact] {
         guard let mobile = current.mobile else { return [] }
         let before = previous?.mobile
+        let osComparable = MobileSummary.osCurrentComparable(mobile, before)
         func share(
             _ label: String, _ key: KeyPath<MobileSummary, MobileSummary.Share?>, _ rest: String
         ) -> Fact? {
             guard let now = mobile[keyPath: key], let pct = now.pct else { return nil }
+            let comparable = key != \.osCurrent || osComparable
             return Fact(label: label, value: .percent(pct),
-                        prior: before?[keyPath: key]?.pct.map(Value.percent),
+                        prior: comparable ? before?[keyPath: key]?.pct.map(Value.percent) : nil,
                         polarity: .higherIsBetter, complement: rest)
         }
         func count(_ label: String, _ key: KeyPath<MobileSummary, Int?>) -> Fact? {
