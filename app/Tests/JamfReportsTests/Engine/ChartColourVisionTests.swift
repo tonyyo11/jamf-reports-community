@@ -83,4 +83,18 @@ final class ChartColourVisionTests: XCTestCase {
             }
         }
     }
+
+    /// `charts.palette: colour_blind_safe`: every pair of its hues, on both schemes.
+    func testColourBlindSafeHuesStayApartOnBothSchemes() {
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            for scheme in [ChartPalette.Scheme.dark, .light] {
+                let hues = (0..<ChartPalette.slotCount).map { ChartPalette.hex(slot: $0, scheme: scheme) }
+                for (index, a) in hues.enumerated() {
+                    for (offset, b) in hues.dropFirst(index + 1).enumerated() {
+                        assertApart(a, b, "\(scheme) slots \(index) and \(index + offset + 1)")
+                    }
+                }
+            }
+        }
+    }
 }

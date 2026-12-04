@@ -56,6 +56,40 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
+    /// The colour-blind-safe set keeps the same 4.5:1 on every surface of its scheme.
+    func testColourBlindSafeSlotsKeepFourAndAHalfToOne() {
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            XCTAssertEqual(ChartPalette.slotCount, 6)
+            for slot in 0..<ChartPalette.slotCount {
+                for shade in 0..<ChartPalette.shadeCount {
+                    for surface in darkSurfaces {
+                        XCTAssertGreaterThanOrEqual(
+                            contrast(ChartPalette.hex(slot: slot, shade: shade, scheme: .dark), surface),
+                            4.5, "dark safe \(slot).\(shade)")
+                    }
+                    for surface in lightSurfaces {
+                        XCTAssertGreaterThanOrEqual(
+                            contrast(ChartPalette.hex(slot: slot, shade: shade, scheme: .light), surface),
+                            4.5, "light safe \(slot).\(shade)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// The binding a report makes wins over the app's choice, and only inside it.
+    func testAReportBindsItsOwnColourSet() {
+        let standard = ChartPalette.hex(slot: 0, scheme: .dark)
+        let safe = ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            ChartPalette.hex(slot: 0, scheme: .dark)
+        }
+        XCTAssertNotEqual(standard, safe)
+        XCTAssertEqual(ChartPalette.hex(slot: 0, scheme: .dark), standard)
+        XCTAssertEqual(ChartPalette.$reportColourSet.withValue(.standard) {
+            ChartPalette.hex(slot: 0, scheme: .dark)
+        }, standard)
+    }
+
     /// A band is one colour on both schemes, so it must clear 3:1 (non-text graphics) on all
     /// six surfaces. The supervision pair and the neutral grey are held to the same minimum.
     func testBandsNeutralAndSupervisionKeepThreeToOneOnTheirSurfaces() {

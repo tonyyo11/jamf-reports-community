@@ -74,6 +74,30 @@ final class ChartsConfigStoreTests: XCTestCase {
         XCTAssertTrue(loaded.perMajorCharts, "one switch must not drag the other with it")
     }
 
+    func testStoryAndPaletteRoundTrip() throws {
+        try write("charts:\n  enabled: true\n")
+        try ChartsConfigWriter.save(
+            ChartsOptions(savePNGs: true, perMajorCharts: true, story: .annotated,
+                          colourSet: .colourBlindSafe), profile: profile)
+        let loaded = ChartsConfigLoader.load(profile: profile)
+        XCTAssertEqual(loaded.story, .annotated)
+        XCTAssertEqual(loaded.colourSet, .colourBlindSafe)
+    }
+
+    /// A typed value in another case or spelling reads as its level or set; one that is none
+    /// of them, or not text, reads as the default and never fails the decode.
+    func testTypedStoryAndPaletteReadLeniently() throws {
+        try write("charts:\n  story: Plain\n  palette: color-blind-safe\n")
+        var loaded = ChartsConfigLoader.load(profile: profile)
+        XCTAssertEqual(loaded.story, .plain)
+        XCTAssertEqual(loaded.colourSet, .colourBlindSafe)
+        try write("charts:\n  story: dramatic\n  palette: [a, b]\n  save_png: false\n")
+        loaded = ChartsConfigLoader.load(profile: profile)
+        XCTAssertEqual(loaded.story, .guided)
+        XCTAssertEqual(loaded.colourSet, .standard)
+        XCTAssertFalse(loaded.savePNGs, "the rest of the block still decodes")
+    }
+
     // MARK: - The hazard: charts: is a nested block
 
     /// `charts:` carries historical_csv_dir, the compliance-trend bands list and
