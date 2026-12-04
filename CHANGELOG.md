@@ -67,6 +67,7 @@ versions in this repository map to git tags.
 - The Health Audit's Platform API checks show the date they were saved, and say so when the last run of them failed, since a failed run leaves the old findings in place. The workbook's Audit Summary and the HTML report's audit section carry the same line.
 - The Patch Summary Dashboard's Total Patch Titles row adds "N with devices" beside the count, since the bands below it count only titles that have devices.
 - The OS Currency tab counts Apple TV devices against its tvOS row and Vision Pro devices against its visionOS row (they were counted against iOS), and adds an out-of-support row for each when devices are on a major older than every release SOFA lists.
+- The Trends charts and the Trends chart export draw each data point as a filled dot in the line's colour instead of a white dot with a coloured ring, and the Patch velocity and platform adoption charts draw their dots as part of the line. Long histories open and switch range faster.
 
 ### Fixed
 
