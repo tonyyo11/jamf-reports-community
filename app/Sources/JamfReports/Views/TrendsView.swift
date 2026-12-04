@@ -76,6 +76,18 @@ struct TrendsView: View {
         return runs
     }
 
+    /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
+    /// two, and for the band chart, which has no one figure.
+    private var takeawayText: String? {
+        guard metric != .mscpBandTrend else { return nil }
+        let run = workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
+        guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
+        return TrendChange.takeaway(
+            label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
+            since: first.date.formatted(.dateTime.month(.abbreviated).day()),
+            format: percentFormat)
+    }
+
     /// "Alert below 90%", the rule as the chart labels its line.
     nonisolated static func alertLevelText(_ level: AlertLevel, unit: String) -> String {
         // A fractional level keeps its decimal: "Alert below 90.5%", never a rounded 91%.
@@ -744,6 +756,13 @@ struct TrendsView: View {
                         Spacer()
                         mscpBaselinePicker
                     }
+                }
+
+                if let takeawayText {
+                    Text(takeawayText)
+                        .font(.callout)
+                        .foregroundStyle(Theme.Colors.fg2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 scoreDefinitionCaption
@@ -1576,6 +1595,11 @@ struct TrendsView: View {
             subtitle = first.date == last.date
                 ? L("\(f.string(from: first.date)) · 1 snapshot")
                 : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
+        }
+
+        // The image leads with the same takeaway the hero shows.
+        if m == metric, let takeawayText, let range = subtitle {
+            subtitle = "\(takeawayText) \(range)"
         }
 
         let label = metricLabel(m)

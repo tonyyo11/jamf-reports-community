@@ -134,7 +134,7 @@ enum ChartRenderer {
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
         let changes = series.map { Set($0.definitionChanges.map(calendar.startOfDay)) }
         let note = joinedNote(
-            joinedNote(footnote, definitionChangeNote(series, calendar: calendar)),
+            joinedNote(definitionChangeNote(series, calendar: calendar), footnote),
             singleDayNote(first: first, last: last, calendar: calendar))
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
@@ -198,6 +198,28 @@ enum ChartRenderer {
             }
         }
         return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
+    }
+
+    /// One takeaway per series, over the days since its last definition change, for a chart's
+    /// footnote: "Patch rose from 70.0% to 82.0% since 4 Nov 2026."
+    static func takeawayNote(
+        _ series: [ChartSeries], yAxis: ChartYAxis, format: PercentFormat
+    ) -> String? {
+        let calendar = chartCalendar()
+        let sentences = series.compactMap { s -> String? in
+            let start = s.definitionChanges.max().map(calendar.startOfDay)
+            let points = s.points.sorted { $0.date < $1.date }
+                .filter { p in start.map { calendar.startOfDay(for: p.date) >= $0 } ?? true }
+            guard points.count >= 2, let first = points.first, let last = points.last else {
+                return nil
+            }
+            let label = s.label.hasSuffix(" %") ? String(s.label.dropLast(2)) : s.label
+            return TrendChange.takeaway(
+                label: label, unit: yAxis == .percent ? "%" : "", first: first.value,
+                last: last.value, since: dayLabel(first.date, calendar: calendar, withYear: true),
+                format: format)
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
     // MARK: - Stacked area chart drawing

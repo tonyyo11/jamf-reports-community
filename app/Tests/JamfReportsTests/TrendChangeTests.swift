@@ -89,4 +89,22 @@ final class TrendChangeTests: XCTestCase {
         let dates = days.map { Date(timeIntervalSince1970: $0 * 86_400) }
         XCTAssertEqual(TrendsView.snapshotCadenceLabel(dates), "Daily snapshot")
     }
+
+    // MARK: - Takeaway
+
+    func testTakeawayNamesTheDirectionAndBothPrintedFigures() {
+        XCTAssertEqual(TrendChange.takeaway(label: "FileVault", unit: "%", first: 88, last: 90,
+                                            since: "Nov 4", format: .standard),
+                       "FileVault rose from 88.0% to 90.0% since Nov 4.")
+        XCTAssertEqual(TrendChange.takeaway(label: "Stale devices", unit: "", first: 41, last: 28,
+                                            since: "Nov 4", format: .standard),
+                       "Stale devices fell from 41 to 28 since Nov 4.")
+    }
+
+    /// A change that rounds away "held", so the sentence never claims a move the figures hide.
+    func testAChangeThatRoundsAwayHeld() {
+        XCTAssertEqual(TrendChange.takeaway(label: "SIP", unit: "%", first: 99.94, last: 99.96,
+                                            since: "Nov 4", format: .standard),
+                       "SIP held at 99.9% since Nov 4.")
+    }
 }
