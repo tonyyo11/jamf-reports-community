@@ -71,4 +71,16 @@ final class ChartColourVisionTests: XCTestCase {
     func testSupervisionPairStaysApart() {
         assertApart(0x3987E5, 0xD95926, "supervised and unsupervised")
     }
+
+    /// Compliance bands sit side by side in every band chart and donut, and each band is named
+    /// only by its colour and the legend, so every pair must stay apart.
+    func testComplianceBandsStayApart() {
+        let bands = ComplianceBandingService.Band.allCases.filter { $0 != .noData }
+        for (index, a) in bands.enumerated() {
+            for b in bands.dropFirst(index + 1) {
+                assertApart(ChartPalette.hex(forBand: a), ChartPalette.hex(forBand: b),
+                            "\(a) and \(b) bands")
+            }
+        }
+    }
 }

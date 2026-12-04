@@ -39,6 +39,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The compliance bands' Medium-Low is now olive (#979326), Medium a stronger orange (#F05000) and High a softer red (#E05C4D), on the Compliance screen, Trends, the workbook and the HTML report. The old gold and orange looked alike to readers with red-green colour blindness; every pair of bands now stays apart for red-green and blue-yellow colour blindness.
 - Trends marks a day the shown figure's definition changed (security score inputs, compliance proxy or benchmark, patch compliance basis, mobile OS current basis, deployment levels) with a dashed "Definition changed" line, and no longer joins the line across it. The workbook's Security Metric Trends chart does the same for Patch %, and names the day in its footnote.
 - The workbook's Fleet Size Trend, Security Metric Trends and Stale Device Count Trend charts have a footnote saying what each line did ("Patch rose from 70.0% to 82.0% since 4 Nov 2026."), starting after the last definition change. Charts with one day of history keep their existing note.
 - The Patch velocity chart names each line at its end instead of in a colour legend.
