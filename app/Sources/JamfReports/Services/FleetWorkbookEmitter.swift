@@ -41,6 +41,11 @@ enum FleetWorkbookEmitter {
 
     /// Pure model → workbook assembly (5 sheets). Testable without IO.
     static func workbook(for model: FleetWorkbookModel, notes: [String] = []) -> Workbook {
+        // Several workspaces, so no one workspace's `charts.palette`: the standard colours.
+        ChartPalette.$reportColourSet.withValue(.standard) { buildWorkbook(for: model, notes: notes) }
+    }
+
+    private static func buildWorkbook(for model: FleetWorkbookModel, notes: [String]) -> Workbook {
         let wb = Workbook()
         fleetSummarySheet(wb.addSheet("Fleet Summary"), model, notes: notes)
         perProfileSheet(wb.addSheet("Per-Profile Breakdown"), model)

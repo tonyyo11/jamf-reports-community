@@ -428,6 +428,15 @@ final class WorkspaceStore {
     var percentFormat: PercentFormat = .standard
     /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
     var alertLevels: [AlertLevel] = []
+    /// `charts.story` of the active workspace.
+    var chartStory: ChartStory = .standard
+
+    /// The active workspace's chart settings: the story level here, the colours for every
+    /// chart on screen. Customize calls it after a save.
+    func applyChartOptions(_ options: ChartsOptions) {
+        chartStory = options.story
+        ChartColourState.shared.colourSet = options.colourSet
+    }
     /// The products the active workspace's config.yaml names, read with the config and when
     /// Data Sources connects or disconnects one (`refreshEnvironmentProducts`).
     private var environmentProfiles = EnvironmentProfiles.none
@@ -925,6 +934,7 @@ final class WorkspaceStore {
         securityPolicyIssues = SecurityPolicyConfigLoader.issues(profile: profile)
         percentFormat = DisplayConfigLoader.percentFormat(profile: profile)
         alertLevels = AlertLevel.load(profile: profile)
+        applyChartOptions(ChartsConfigLoader.load(profile: profile))
         do {
             let loaded = try ConfigService.load(profile: profile)
             _loadedDoc = loaded.document
@@ -1141,6 +1151,7 @@ final class WorkspaceStore {
         securityPolicyIssues = []
         percentFormat = .standard
         alertLevels = []
+        applyChartOptions(.defaults)
         rebuildCustomEAs()
     }
 

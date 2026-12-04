@@ -90,10 +90,13 @@ struct ReportEngine: Sendable {
         // A share a caller already bound (one generateAll across formats) is the run's.
         let share = PatchVelocityBuilder.runShare ?? patchHistoryShare
         share.adopt(now: now)
-        return try await PatchVelocityBuilder.$runShare.withValue(share) {
-            try await generateReportBody(
-                outputURL: outputURL, template: template, aiNarrative: aiNarrative,
-                csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+        // The workspace's own `charts.palette`, not the screen's active workspace.
+        return try await ChartPalette.$reportColourSet.withValue(config.chartColourSet) {
+            try await PatchVelocityBuilder.$runShare.withValue(share) {
+                try await generateReportBody(
+                    outputURL: outputURL, template: template, aiNarrative: aiNarrative,
+                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+            }
         }
     }
 

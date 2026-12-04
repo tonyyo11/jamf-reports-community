@@ -787,9 +787,15 @@ struct ChartsConfig: Decodable, Sendable {
     var osAdoption: OSAdoptionConfig?
     var complianceTrend: ComplianceTrendConfig?
     var deviceStateTrend: DeviceStateTrendConfig?
+    /// `plain`, `guided` or `annotated` (`ChartStory`); anything else reads as `guided`, and a
+    /// value that is not text never fails the decode.
+    var story: StringOrIgnored?
+    /// `standard` or `colour_blind_safe` (`ChartColourSet`); anything else reads as `standard`.
+    var palette: StringOrIgnored?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case enabled
+        case story, palette
         case savePng = "save_png"
         case embedInXlsx = "embed_in_xlsx"
         case historicalCsvDir = "historical_csv_dir"
