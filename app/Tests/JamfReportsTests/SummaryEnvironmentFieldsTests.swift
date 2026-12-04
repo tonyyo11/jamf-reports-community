@@ -89,6 +89,22 @@ final class SummaryEnvironmentFieldsTests: XCTestCase {
         XCTAssertTrue(base(matched: .init(met: limit, of: limit)).numbersAreInRange)
     }
 
+    /// Every writer caps a share at 0-100, so one outside it is a damaged or planted summary
+    /// (L103: "Jamf Protect 72000.0%" in Since last collect) and the day is refused.
+    func testAShareOutsideZeroToOneHundredIsRefused() throws {
+        func summary(_ fields: String) -> Data {
+            Data(#"{"date":"2026-12-01","totalDevices":10,"source":"jamf-cli",\#(fields)}"#.utf8)
+        }
+        for field in [#""fileVaultPct":100"#, #""securityScore":0"#,
+                      #""securityAgentCoverage":{"Jamf Protect":100}"#] {
+            XCTAssertNoThrow(try SummaryJSONParser.decode(summary(field)), field)
+        }
+        for field in [#""fileVaultPct":100.1"#, #""patchPct":-0.5"#, #""securityScore":101"#,
+                      #""securityAgentCoverage":{"Jamf Protect":72000}"#] {
+            XCTAssertThrowsError(try SummaryJSONParser.decode(summary(field)), field)
+        }
+    }
+
     func testWithEnvironmentSetsOnlyTheGroupsThisRunMeasured() {
         let start = base(
             products: ["jamf_pro"], matched: .init(met: 7, of: 10), open: 2,
