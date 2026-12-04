@@ -65,6 +65,46 @@ final class ChartRendererTests: XCTestCase {
         XCTAssertGreaterThan(try colouredPixels(png, in: CGRect(x: 560, y: 60, width: 80, height: 460)), 20)
     }
 
+    // MARK: - Definition changes
+
+    /// The footnote names the series and the day; the line still renders with the break.
+    func testADefinitionChangeIsNamedInTheFootnote() throws {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03")
+        let series = [ChartSeries(
+            label: "Patch %", color: medium,
+            points: [(day("2026-11-01"), 70), (day("2026-11-02"), 71), (changed, 82)],
+            definitionChanges: [changed])]
+        XCTAssertEqual(ChartRenderer.definitionChangeNote(series, calendar: cal),
+                       "Patch % definition changed on \(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true))")
+        XCTAssertNotNil(ChartRenderer.lineChart(series: series, yAxis: .percent))
+        let plain = [ChartSeries(label: "FileVault %", color: medium,
+                                 points: [(day("2026-11-01"), 90)])]
+        XCTAssertNil(ChartRenderer.definitionChangeNote(plain, calendar: cal))
+    }
+
+    /// The workbook footnote's takeaway compares only the days since the last definition
+    /// change, and a series with one such day gets none.
+    func testTakeawayNoteStartsAtTheLastDefinitionChange() {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03")
+        let patch = ChartSeries(
+            label: "Patch %", color: medium,
+            points: [(day("2026-11-01"), 40), (changed, 70), (day("2026-11-05"), 82)],
+            definitionChanges: [changed])
+        let fleet = ChartSeries(label: "Total Computers", color: medium,
+                                points: [(day("2026-11-01"), 500), (day("2026-11-05"), 500)])
+        let since = ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)
+        let first = ChartRenderer.dayLabel(day("2026-11-01"), calendar: cal, withYear: true)
+        XCTAssertEqual(ChartRenderer.takeawayNote([patch], yAxis: .percent, format: .standard),
+                       "Patch rose from 70.0% to 82.0% since \(since).")
+        XCTAssertEqual(ChartRenderer.takeawayNote([fleet], yAxis: .count, format: .standard),
+                       "Total Computers held at 500 since \(first).")
+        let oneDay = ChartSeries(label: "Stale Devices", color: medium,
+                                 points: [(day("2026-11-01"), 4)])
+        XCTAssertNil(ChartRenderer.takeawayNote([oneDay], yAxis: .count, format: .standard))
+    }
+
     // MARK: - Layout
 
     private let bandLegend = ["Pass (0)", "Low (1–10)", "Med-Low (11–30)", "Medium (31–50)",

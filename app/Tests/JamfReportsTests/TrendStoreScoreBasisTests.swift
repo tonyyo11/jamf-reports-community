@@ -211,4 +211,28 @@ final class TrendStoreScoreBasisTests: XCTestCase {
         ]).latestComplianceIsProxy)
         XCTAssertFalse(store([]).latestComplianceIsProxy)
     }
+
+    // MARK: - Definition-change dates
+
+    /// Every day whose basis differs from the measured day before it, not only the newest
+    /// change, so the chart can mark each one; days with no score are skipped, not a change.
+    func testDefinitionChangeDatesMarkEveryChange() {
+        let days = [
+            day("2026-10-01", score: 90, basis: old),
+            day("2026-10-02", score: nil, basis: nil),
+            day("2026-10-03", score: 79, basis: new),
+            day("2026-10-04", score: 80, basis: new),
+            day("2026-10-05", score: 88, basis: old),
+        ]
+        let changes = TrendStore.definitionChangeDates(of: .securityScore, in: days)
+        XCTAssertEqual(changes, [days[2].parsedDate, days[4].parsedDate])
+    }
+
+    func testOneBasisAndOneDefinitionMetricsHaveNoChanges() {
+        let days = [
+            day("2026-10-01", score: 88, basis: new), day("2026-10-02", score: 89, basis: new),
+        ]
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .securityScore, in: days), [])
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .fileVault, in: days), [])
+    }
 }

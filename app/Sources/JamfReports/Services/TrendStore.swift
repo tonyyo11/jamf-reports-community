@@ -351,7 +351,34 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     private func value(for metric: TrendSeries.Metric, in summary: DailySummary) -> Double? {
+        guard metric == .mscpBandTrend else { return Self.trendValue(metric, in: summary) }
+        // Derive from the SELECTED baseline's points: find the point whose
+        // date matches this summary's date (string-matched), then sum the 5
+        // bands. Falls back to that baseline's summary.mscpBands entry.
+        let dayKey = summary.date
+        if let name = selectedMSCPBaseline ?? mscpBaselineNames.first,
+           let pt = bandPointsByDay[name]?[dayKey] {
+            let total = pt.counts.pass + pt.counts.low + pt.counts.medLow
+                + pt.counts.medium + pt.counts.high
+            return total > 0 ? Double(total) : nil
+        }
+        // Summary-only fallback: read the selected/first baseline's entry
+        // rather than reducing across all baselines (frameworks differ).
+        guard let bands = summary.mscpBands, !bands.isEmpty else { return nil }
+        let key = selectedMSCPBaseline ?? mscpBaselineNames.first
+        let counts = key.flatMap { bands[$0] } ?? (bands.count == 1 ? bands.values.first : nil)
+        guard let counts else { return nil }
+        let withData = counts.total - counts.noData
+        return withData > 0 ? Double(withData) : nil
+    }
+
+    /// A metric's point in one summary; nil for the mSCP band trend, which reads the selected
+    /// baseline's band history.
+    nonisolated static func trendValue(
+        _ metric: TrendSeries.Metric, in summary: DailySummary
+    ) -> Double? {
         switch metric {
+        case .mscpBandTrend: return nil
         case .stability:     return summary.stabilityIndex
         // Redefined 2.6: active = totalDevices - staleCount, not totalDevices
         // (was redundant with .managedDevices). Nil when staleness is
@@ -368,25 +395,6 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .sip:           return summary.sipPct
         case .firewall:      return summary.firewallPct
         case .gatekeeper:    return summary.gatekeeperPct
-        case .mscpBandTrend:
-            // Derive from the SELECTED baseline's points: find the point whose
-            // date matches this summary's date (string-matched), then sum the 5
-            // bands. Falls back to that baseline's summary.mscpBands entry.
-            let dayKey = summary.date
-            if let name = selectedMSCPBaseline ?? mscpBaselineNames.first,
-               let pt = bandPointsByDay[name]?[dayKey] {
-                let total = pt.counts.pass + pt.counts.low + pt.counts.medLow
-                    + pt.counts.medium + pt.counts.high
-                return total > 0 ? Double(total) : nil
-            }
-            // Summary-only fallback: read the selected/first baseline's entry
-            // rather than reducing across all baselines (frameworks differ).
-            guard let bands = summary.mscpBands, !bands.isEmpty else { return nil }
-            let key = selectedMSCPBaseline ?? mscpBaselineNames.first
-            let counts = key.flatMap { bands[$0] } ?? (bands.count == 1 ? bands.values.first : nil)
-            guard let counts else { return nil }
-            let withData = counts.total - counts.noData
-            return withData > 0 ? Double(withData) : nil
         case .managedDevices:
             // The Mac count only; a day with no Macs (a mobile-only fleet) is a gap, never 0.
             return summary.totalDevices > 0 ? Double(summary.totalDevices) : nil
@@ -396,7 +404,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
              .securityCloudHighRisk, .serverCredentialSoonestDays, .jamfProNotifications,
              .lapsPending, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
-            return Self.environmentValue(metric, in: summary)
+            return environmentValue(metric, in: summary)
         }
     }
 
@@ -550,6 +558,31 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     nonisolated static func comparablePoints(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [TrendPoint]? {
+        guard let measured = basisPoints(of: metric, in: summaries) else { return nil }
+        guard let newest = measured.last else { return [] }
+        return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
+    }
+
+    /// The days in range whose measured value was defined differently from the measured day
+    /// before it, oldest first; the chart breaks its line and marks each one.
+    func definitionChangeDates(metric: TrendSeries.Metric) -> [Date] {
+        Self.definitionChangeDates(of: metric, in: filteredSummaries)
+    }
+
+    nonisolated static func definitionChangeDates(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> [Date] {
+        guard let measured = basisPoints(of: metric, in: summaries) else { return [] }
+        return zip(measured.dropFirst(), measured).compactMap { day, before in
+            day.basis == before.basis ? nil : day.point.date
+        }
+    }
+
+    /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
+    /// definition.
+    private nonisolated static func basisPoints(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> [(point: TrendPoint, basis: String?)]? {
         let read: (DailySummary) -> (value: Double?, basis: String?)
         switch metric {
         case .securityScore: read = { ($0.securityScore, $0.securityScoreBasis) }
@@ -564,12 +597,12 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             }
         default: return nil
         }
-        let measured = summaries.sorted { $0.date < $1.date }.compactMap { day in
-            read(day).value.map { (point: TrendPoint(date: day.parsedDate, value: $0),
-                                   basis: read(day).basis) }
+        return summaries.sorted { $0.date < $1.date }.compactMap { day in
+            let reading = read(day)
+            return reading.value.map {
+                (point: TrendPoint(date: day.parsedDate, value: $0), basis: reading.basis)
+            }
         }
-        guard let newest = measured.last else { return [] }
-        return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
     }
 
     var isEmpty: Bool {

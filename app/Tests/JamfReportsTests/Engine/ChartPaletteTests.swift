@@ -258,7 +258,7 @@ final class ChartPaletteTests: XCTestCase {
 
     func testBandColoursAreFixedAndEveryReaderAgrees() {
         XCTAssertEqual(Band.allCases.map(ChartPalette.hex(forBand:)),
-                       [0x26984C, 0x2A85EE, 0xA4810D, 0xCF6911, 0xEA5041, ChartPalette.neutralHex])
+                       [0x26984C, 0x2A85EE, 0x979326, 0xF05000, 0xE05C4D, ChartPalette.neutralHex])
         XCTAssertEqual(Band.allCases.map(\.colorHex), Band.allCases.map(ChartPalette.hex(forBand:)))
         XCTAssertEqual(ChartPalette.complianceBandColorsWithNoData,
                        Band.allCases.map { ChartPalette.cgColor(hex: ChartPalette.hex(forBand: $0)) })

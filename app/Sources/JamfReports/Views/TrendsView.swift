@@ -36,6 +36,72 @@ struct TrendsView: View {
         trendPoints.map(\.date)
     }
 
+    /// The workspace's `alerts:` levels on the shown figure; none in demo mode.
+    private var alertLevels: [AlertLevel] {
+        workspaceStore.demoMode ? [] : workspaceStore.alertLevels.filter { $0.metric == metric }
+    }
+
+    /// Stretches of the line past an alert level, each with the points where it crosses the
+    /// level, so the shading meets the line. A stretch never crosses a segment break, which
+    /// marks a gap in the history or a changed definition.
+    nonisolated static func shortfallRuns(
+        _ points: [TrendPoint], segments: [Int], threshold: Double, below: Bool
+    ) -> [[TrendPoint]] {
+        func past(_ value: Double) -> Bool { below ? value < threshold : value > threshold }
+        func crossing(_ a: TrendPoint, _ b: TrendPoint) -> TrendPoint {
+            let t = (threshold - a.value) / (b.value - a.value)
+            let seconds = b.date.timeIntervalSince(a.date) * t
+            return TrendPoint(date: a.date.addingTimeInterval(seconds), value: threshold)
+        }
+        var runs: [[TrendPoint]] = []
+        var current: [TrendPoint] = []
+        func flush() {
+            if current.count > 1 { runs.append(current) }
+            current = []
+        }
+        for (index, point) in points.enumerated() {
+            let joined = index > 0 && segments[safe: index] == segments[safe: index - 1]
+            if !joined {
+                flush()
+            } else {
+                let previous = points[index - 1]
+                if past(previous.value) != past(point.value) {
+                    let edge = crossing(previous, point)
+                    if past(previous.value) { current.append(edge); flush() } else { current = [edge] }
+                }
+            }
+            if past(point.value) { current.append(point) }
+        }
+        flush()
+        return runs
+    }
+
+    /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
+    /// two, and for the band chart, which has no one figure.
+    private var takeawayText: String? {
+        guard metric != .mscpBandTrend else { return nil }
+        let run = workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
+        guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
+        return TrendChange.takeaway(
+            label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
+            since: first.date.formatted(.dateTime.month(.abbreviated).day()),
+            format: percentFormat)
+    }
+
+    /// "Alert below 90%", the rule as the chart labels its line.
+    nonisolated static func alertLevelText(_ level: AlertLevel, unit: String) -> String {
+        // A fractional level keeps its decimal: "Alert below 90.5%", never a rounded 91%.
+        let t = level.threshold
+        let value = unit == "%" && t != t.rounded() ? PercentFormat.standard.text(t)
+            : metricValueText(t, unit: unit)
+        return level.isBelow ? L("Alert below \(value)") : L("Alert above \(value)")
+    }
+
+    /// Days in range where the shown figure's definition changed; none in demo mode.
+    private var definitionChanges: [Date] {
+        workspaceStore.demoMode ? [] : trendStore.definitionChangeDates(metric: metric)
+    }
+
     private var chartDomain: ClosedRange<Date>? {
         if workspaceStore.demoMode {
             return TrendDemoSeries.chartDomain(
@@ -78,7 +144,8 @@ struct TrendsView: View {
     }
 
     private var chartYDomain: ClosedRange<Double> {
-        Self.chartYDomain(metric: metric, values: values)
+        // An alert level above every value still has to be on the chart.
+        Self.chartYDomain(metric: metric, values: values + alertLevels.map(\.threshold))
     }
 
     /// Y-axis domain that respects the metric's preferred "good frame" but
@@ -194,16 +261,19 @@ struct TrendsView: View {
     /// The line segment each point belongs to, from 0. The cadence is the lower median interval
     /// between points, so daily and weekly histories each break only at their own gaps; the
     /// lower one because a gap is always a high outlier and must not set the cadence itself.
-    /// `dates` must be ascending, as the trend points are.
-    nonisolated static func lineSegmentIndices(_ dates: [Date]) -> [Int] {
+    /// `dates` must be ascending, as the trend points are. A point dated in `breaks` (a day the
+    /// figure's definition changed) also starts a new segment, so the line does not join two
+    /// definitions.
+    nonisolated static func lineSegmentIndices(_ dates: [Date], breaks: [Date] = []) -> [Int] {
         guard dates.count > 1 else { return dates.map { _ in 0 } }
         let intervals = zip(dates.dropFirst(), dates).map { $0.timeIntervalSince($1) }
         let sorted = intervals.sorted()
         let typical = sorted[(sorted.count - 1) / 2]
         let limit = max(typical * lineGapFactor, minimumLineGap)
+        let breakSet = Set(breaks)
         var segment = 0
-        return [0] + intervals.map { interval in
-            if interval > limit { segment += 1 }
+        return [0] + zip(intervals, dates.dropFirst()).map { interval, date in
+            if interval > limit || breakSet.contains(date) { segment += 1 }
             return segment
         }
     }
@@ -688,6 +758,13 @@ struct TrendsView: View {
                     }
                 }
 
+                if let takeawayText {
+                    Text(takeawayText)
+                        .font(.callout)
+                        .foregroundStyle(Theme.Colors.fg2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 scoreDefinitionCaption
 
                 // Swift Charts line + area mark OR stacked area for mSCP bands
@@ -717,7 +794,11 @@ struct TrendsView: View {
                             let areaFloor = chartYDomain.lowerBound
                             // Each segment is its own series, so a gap in the history breaks the
                             // line instead of a curve being drawn through weeks with no data.
-                            let segments = Self.lineSegmentIndices(trendPoints.map(\.date))
+                            let changes = definitionChanges
+                            let segments = Self.lineSegmentIndices(trendPoints.map(\.date),
+                                                                   breaks: changes)
+                            definitionChangeMarks(changes, label: label)
+                            alertLevelMarks(segments: segments, label: label)
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
                                 AreaMark(x: .value("Date", point.date),
@@ -1105,6 +1186,54 @@ struct TrendsView: View {
         return (series.map(\.label), series.map { Color(cgColor: $0.color) })
     }
 
+    /// A dashed rule on each day the shown figure's definition changed.
+    @ChartContentBuilder
+    private func definitionChangeMarks(_ changes: [Date], label: String) -> some ChartContent {
+        ForEach(changes, id: \.self) { date in
+            RuleMark(x: .value("Definition changed", date))
+                .foregroundStyle(Theme.Colors.fg2)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .annotation(position: .top, alignment: .leading, spacing: 2) {
+                    Text("Definition changed")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                }
+                .accessibilityLabel(L("The definition of \(label) changed on \(date.formatted(date: .abbreviated, time: .omitted))"))
+        }
+    }
+
+    @ChartContentBuilder
+    private func alertLevelMarks(segments: [Int], label: String) -> some ChartContent {
+        // The organization's own alert levels, with the stretches past them
+        // shaded under the line. No `alerts:` rule, no line.
+        ForEach(Array(alertLevels.enumerated()), id: \.offset) { levelIndex, level in
+            let levelText = Self.alertLevelText(level, unit: metric.unit)
+            RuleMark(y: .value("Alert level", level.threshold))
+                .foregroundStyle(Theme.Colors.warn)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                    Text(levelText)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Colors.warn)
+                }
+                .accessibilityLabel(levelText)
+            let runs = Self.shortfallRuns(trendPoints, segments: segments,
+                                          threshold: level.threshold,
+                                          below: level.isBelow)
+            ForEach(Array(runs.enumerated()), id: \.offset) { runIndex, run in
+                ForEach(run, id: \.date) { point in
+                    AreaMark(x: .value("Date", point.date),
+                             yStart: .value(label, level.threshold),
+                             yEnd: .value(label, point.value),
+                             series: .value("Segment",
+                                            10_000 + levelIndex * 1_000 + runIndex))
+                        .foregroundStyle(Theme.Colors.warn.opacity(0.2))
+                        .interpolationMethod(.linear)
+                }
+            }
+        }
+    }
+
     /// Under the Security Score chart when its inputs changed inside the visible range.
     @ViewBuilder
     private var scoreDefinitionCaption: some View {
@@ -1117,6 +1246,11 @@ struct TrendsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if metric.isDeployment, let note = trendStore.deploymentLevelsNote(metric: metric) {
             Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !definitionChanges.isEmpty {
+            Text("The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way.")
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
@@ -1461,6 +1595,11 @@ struct TrendsView: View {
             subtitle = first.date == last.date
                 ? L("\(f.string(from: first.date)) · 1 snapshot")
                 : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
+        }
+
+        // The image leads with the same takeaway the hero shows.
+        if m == metric, let takeawayText, let range = subtitle {
+            subtitle = "\(takeawayText) \(range)"
         }
 
         let label = metricLabel(m)

@@ -72,4 +72,23 @@ struct TrendChange: Equatable, Sendable {
         case .flat: "±0"
         }
     }
+
+    /// The chart's takeaway, "FileVault rose from 88.0% to 90.0% since Nov 4.", over the figures
+    /// as printed: a change that rounds to nothing "held". `since` is the first day compared.
+    static func takeaway(
+        label: String, unit: String, first: Double, last: Double, since: String,
+        format: PercentFormat
+    ) -> String {
+        func text(_ value: Double) -> String {
+            unit == "%" ? format.text(value) : "\(Int(value.rounded()))\(unit)"
+        }
+        let change = TrendChange(unit: unit, polarity: .neutral, first: first, last: last,
+                                 format: format)
+        let from = text(first), to = text(last)
+        return switch change.direction {
+        case .up: L("\(label) rose from \(from) to \(to) since \(since).")
+        case .down: L("\(label) fell from \(from) to \(to) since \(since).")
+        case .flat: L("\(label) held at \(to) since \(since).")
+        }
+    }
 }

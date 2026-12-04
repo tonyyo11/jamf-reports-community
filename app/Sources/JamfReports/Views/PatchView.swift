@@ -483,9 +483,14 @@ struct PatchView: View {
                     .accessibilityLabel("\(title.title): \(PercentFormat.whole.text(pct)) adopted")
                 }
             }
+            velocityMilestoneMarks(titles)
+            velocityEndLabels(titles, colors: colors)
         }
         .chartYScale(domain: 0...100)
         .chartForegroundStyleScale(domain: labels, range: colors)
+        // Each line is named at its end, so the colour legend would say it twice.
+        .chartLegend(.hidden)
+        .chartXScale(range: .plotDimension(endPadding: Self.velocityLabelWidth + 6))
         .chartXAxis {
             AxisMarks {
                 AxisGridLine().foregroundStyle(Theme.Colors.hairline)
@@ -502,6 +507,82 @@ struct PatchView: View {
         }
         .frame(height: 160)
         .accessibilityLabel("Adoption velocity for the \(titles.count) slowest-adopting patch titles")
+    }
+
+    nonisolated static let velocityLabelWidth: CGFloat = 110
+
+    /// Faint 50% and 90% guides, and a diamond where each title first reached one: the
+    /// crossings the rows below count in days.
+    @ChartContentBuilder
+    private func velocityMilestoneMarks(_ titles: [TitleVelocity]) -> some ChartContent {
+        ForEach([50.0, 90.0], id: \.self) { level in
+            RuleMark(y: .value("Milestone", level))
+                .foregroundStyle(Theme.Colors.hairlineStrong)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                .annotation(position: .top, alignment: .leading, spacing: 1) {
+                    Text(PercentFormat.whole.text(level))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                }
+        }
+        ForEach(titles) { title in
+            ForEach(Self.milestoneCrossings(title.series), id: \.level) { crossing in
+                PointMark(x: .value("Date", crossing.date), y: .value("Adoption %", crossing.pct))
+                    .foregroundStyle(by: .value("Title", title.title))
+                    .symbol(.diamond)
+                    .symbolSize(44)
+                    .accessibilityLabel(L("\(title.title) reached \(PercentFormat.whole.text(crossing.level))"))
+            }
+        }
+    }
+
+    /// Each title's name at the end of its line, spread so no two overlap.
+    @ChartContentBuilder
+    private func velocityEndLabels(_ titles: [TitleVelocity], colors: [Color]) -> some ChartContent {
+        let ends = titles.map { $0.series.last }
+        let placed = Self.spreadLabels(ends.map { $0?.adoptionPct ?? 0 }, minGap: 11, range: 4...100)
+        ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+            if let end = ends[index] {
+                PointMark(x: .value("Date", end.date), y: .value("Adoption %", placed[index]))
+                    .symbolSize(0)
+                    .annotation(position: .trailing, alignment: .leading, spacing: 6) {
+                        Text(title.title)
+                            .font(.caption2)
+                            .foregroundStyle(colors[safe: index] ?? Theme.Colors.fg2)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: Self.velocityLabelWidth, alignment: .leading)
+                    }
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// The first day a series reached 50% and 90%, at the value it had that day.
+    nonisolated static func milestoneCrossings(
+        _ series: [(date: Date, adoptionPct: Double)]
+    ) -> [(level: Double, date: Date, pct: Double)] {
+        [50.0, 90.0].compactMap { level in
+            series.first { $0.adoptionPct >= level }.map { (level, $0.date, $0.adoptionPct) }
+        }
+    }
+
+    /// Label heights for line ends, in the input's order: each at its value, then moved apart
+    /// by at least `minGap`, highest first, and kept inside `range`.
+    nonisolated static func spreadLabels(
+        _ values: [Double], minGap: Double, range: ClosedRange<Double>
+    ) -> [Double] {
+        let order = values.indices.sorted { values[$0] > values[$1] }
+        var placed = values.map { min(max($0, range.lowerBound), range.upperBound) }
+        // Down from the top, then back up from the floor, so a crowd at either edge fits.
+        for (above, below) in zip(order, order.dropFirst()) {
+            placed[below] = min(placed[below], placed[above] - minGap)
+        }
+        if let last = order.last { placed[last] = max(placed[last], range.lowerBound) }
+        for (below, above) in zip(order.reversed(), order.reversed().dropFirst()) {
+            placed[above] = max(placed[above], placed[below] + minGap)
+        }
+        return placed
     }
 
     private func complianceColor(for pct: Double?) -> Color {

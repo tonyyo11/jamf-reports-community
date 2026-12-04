@@ -72,16 +72,18 @@ enum ChartPalette {
 
     // MARK: Bands
 
-    /// One colour per band, the same on both schemes: luminance 0.235 holds 3:1 against the
-    /// lightest dark surface and the darkest light one. Pass is green and High is red; the
-    /// workbook donut, the Compliance screen and the Trends band chart all read these.
+    /// One colour per band, the same on both schemes: luminance 0.234 to 0.276 holds 3:1 against
+    /// the lightest dark surface and the darkest light one. Pass is green and High is red; the
+    /// workbook donut, the Compliance screen and the Trends band chart all read these. Every
+    /// pair stays apart for red-green and blue-yellow colour blindness
+    /// (`ChartColourVisionTests`), which is why Medium-Low is olive and Medium a strong orange.
     static func hex(forBand band: ComplianceBandingService.Band) -> UInt32 {
         switch band {
         case .pass:   return 0x26984C
         case .low:    return 0x2A85EE
-        case .medLow: return 0xA4810D
-        case .medium: return 0xCF6911
-        case .high:   return 0xEA5041
+        case .medLow: return 0x979326
+        case .medium: return 0xF05000
+        case .high:   return 0xE05C4D
         case .noData: return neutralHex
         }
     }
