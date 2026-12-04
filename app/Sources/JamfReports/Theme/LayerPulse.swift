@@ -50,7 +50,8 @@ final class LayerPulseView: NSView {
         shape.bounds = bounds
         shape.position = CGPoint(x: bounds.midX, y: bounds.midY)
         if let spec {
-            shape.cornerRadius = spec.circle ? min(bounds.width, bounds.height) / 2 : spec.cornerRadius
+            shape.cornerRadius = spec.circle
+                ? min(bounds.width, bounds.height) / 2 : spec.cornerRadius
         }
         CATransaction.commit()
     }
@@ -77,7 +78,8 @@ final class LayerPulseView: NSView {
     }
 
     private func restartIfNeeded() {
-        guard let spec, animated, window != nil, shape.animation(forKey: Self.key) == nil else { return }
+        guard let spec, animated, window != nil, shape.animation(forKey: Self.key) == nil
+        else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = spec.fromOpacity
         fade.toValue = spec.toOpacity

@@ -1934,12 +1934,14 @@ private struct TrendsArchiveBar: View {
             }
             .overlay(alignment: .top) {
                 if isHovered {
-                    Text("\(SummaryJSONParser.dateFormatter.string(from: date)) · \(TrendsView.metricValueText(value, unit: unit))")
+                    Text(tooltip)
                         .font(Theme.Fonts.mono(10))
                         .foregroundStyle(Theme.Colors.fg)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Theme.Colors.winBG2, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .background(
+                            Theme.Colors.winBG2,
+                            in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
@@ -1953,6 +1955,11 @@ private struct TrendsArchiveBar: View {
             }
             .onHover { isHovered = $0 }
             .accessibilityLabel(label)
+    }
+
+    private var tooltip: String {
+        let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
+        return "\(dateStr) · \(TrendsView.metricValueText(value, unit: unit))"
     }
 
     private var label: String {

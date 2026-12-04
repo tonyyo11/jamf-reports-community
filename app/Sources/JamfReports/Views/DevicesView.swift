@@ -233,7 +233,10 @@ struct DevicesView: View {
         let warningDays = certWarningDays
         let now = evaluationDate
         guard let built = await ScreenLoad.paint(
-            stillCurrent: { figuresKey == key },
+            // Kept for the same snapshot even when the hour moved meanwhile: publishing it
+            // redraws the view, whose new task id then rebuilds for the new hour
+            // (`ruleCurrent` keeps the stale count off until that lands).
+            stillCurrent: { figuresKey.sameSnapshot(as: key) },
             read: { Figures(snapshot: snapshot, rule: rule, warningDays: warningDays, now: now) }
         ) else { return }
         figuresState = FiguresState(key: key, figures: built)
@@ -691,12 +694,14 @@ struct DevicesView: View {
                      action: { show(.all) },
                      actionHint: L("Shows every computer in the table below"))
             StatTile(label: L("Stale"),
-                     value: staleFiguresCurrent ? (figures.map { "\($0.staleCount)" } ?? "—") : "—",
+                     value: staleFiguresCurrent
+                         ? (figures.map { "\($0.staleCount)" } ?? "—") : "—",
                      sub: staleTileSub,
                      fillsHeight: true,
                      action: { show(.stale) },
                      actionHint: L("Filters the table below to stale Macs"))
-            StatTile(label: L("Patch Issues"), value: figures.map { "\($0.patchIssueCount)" } ?? "—",
+            StatTile(label: L("Patch Issues"),
+                     value: figures.map { "\($0.patchIssueCount)" } ?? "—",
                      sub: L("\(activeSnapshot.patchTitles.count) patch titles"),
                      fillsHeight: true,
                      action: { show(.patch) },
