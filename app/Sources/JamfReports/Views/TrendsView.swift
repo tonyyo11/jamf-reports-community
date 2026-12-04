@@ -22,7 +22,6 @@ struct TrendsView: View {
     @State private var isArchiving = false
     @State private var isExporting = false
     /// Index of the snapshot bar currently hovered, for floating tooltip in archive timeline.
-    @State private var hoveredArchiveIdx: Int? = nil
     /// Drives the pulsing "live" indicator on the latest snapshot bar.
     /// Drives the danger wash pulse on negative-trend metric pills.
 
@@ -1382,13 +1381,8 @@ struct TrendsView: View {
                         let isLatest = idx == lastIdx
                         let v = currentMetricValues[safe: idx] ?? 0
                         let h = 4 + (v / rangeMax) * 36
-                        archiveBar(
-                            idx: idx,
-                            date: date,
-                            value: v,
-                            height: h,
-                            isLatest: isLatest
-                        )
+                        TrendsArchiveBar(
+                            date: date, value: v, height: h, isLatest: isLatest, unit: metric.unit)
                     }
                 }
                 .frame(height: 56)
@@ -1409,63 +1403,6 @@ struct TrendsView: View {
             }
         }
     }
-    /// Single archive timeline bar with hover tooltip and (for `isLatest`) a pulsing dot.
-    private func archiveBar(
-        idx: Int,
-        date: Date,
-        value: Double,
-        height: CGFloat,
-        isLatest: Bool
-    ) -> some View {
-        let isHovered = hoveredArchiveIdx == idx
-        return Rectangle()
-            .fill(isLatest ? Theme.Colors.gold : Theme.Colors.tealBright)
-            .opacity(isLatest ? 1 : 0.6)
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .overlay(alignment: .top) {
-                if isLatest {
-                    LayerPulse(spec: .init(
-                        circle: true, color: Theme.Colors.goldBright, fromOpacity: 0.9,
-                        toOpacity: 0, toScale: 1.4, duration: 1.0, autoreverses: false))
-                        .frame(width: 6, height: 6)
-                        .offset(y: -3)
-                        .allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .top) {
-                if isHovered {
-                    Text("\(SummaryJSONParser.dateFormatter.string(from: date)) · \(TrendsView.metricValueText(value, unit: metric.unit))")
-                        .font(Theme.Fonts.mono(10))
-                        .foregroundStyle(Theme.Colors.fg)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(Theme.Colors.winBG2, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
-                        )
-                        .fixedSize()
-                        .offset(y: -28)
-                        .zIndex(1)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-            }
-            .onHover { inside in
-                hoveredArchiveIdx = inside ? idx : (hoveredArchiveIdx == idx ? nil : hoveredArchiveIdx)
-            }
-            .accessibilityLabel(archiveBarLabel(date: date, value: value, isLatest: isLatest))
-    }
-
-    private func archiveBarLabel(date: Date, value: Double, isLatest: Bool) -> String {
-        let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
-        let valueStr = TrendsView.metricValueText(value, unit: metric.unit)
-        return isLatest
-            ? L("\(dateStr): \(valueStr), latest snapshot")
-            : "\(dateStr): \(valueStr)"
-    }
-
     // MARK: Archive
 
     private static var demoSummariesFolderHelp: String {
@@ -1966,5 +1903,63 @@ private struct HeroSelectionHost<Key: Equatable, Content: View>: View {
     var body: some View {
         content($selectedDate)
             .onChange(of: resetOn) { _, _ in selectedDate = nil }
+    }
+}
+
+/// Single archive timeline bar with hover tooltip and (for `isLatest`) a pulsing dot. The hover
+/// is this bar's own state, so moving the pointer redraws one bar, not the whole Trends page.
+private struct TrendsArchiveBar: View {
+    let date: Date
+    let value: Double
+    let height: CGFloat
+    let isLatest: Bool
+    let unit: String
+    @State private var isHovered = false
+
+    var body: some View {
+        Rectangle()
+            .fill(isLatest ? Theme.Colors.gold : Theme.Colors.tealBright)
+            .opacity(isLatest ? 1 : 0.6)
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) {
+                if isLatest {
+                    LayerPulse(spec: .init(
+                        circle: true, color: Theme.Colors.goldBright, fromOpacity: 0.9,
+                        toOpacity: 0, toScale: 1.4, duration: 1.0, autoreverses: false))
+                        .frame(width: 6, height: 6)
+                        .offset(y: -3)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .top) {
+                if isHovered {
+                    Text("\(SummaryJSONParser.dateFormatter.string(from: date)) · \(TrendsView.metricValueText(value, unit: unit))")
+                        .font(Theme.Fonts.mono(10))
+                        .foregroundStyle(Theme.Colors.fg)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Theme.Colors.winBG2, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
+                        )
+                        .fixedSize()
+                        .offset(y: -28)
+                        .zIndex(1)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .onHover { isHovered = $0 }
+            .accessibilityLabel(label)
+    }
+
+    private var label: String {
+        let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
+        let valueStr = TrendsView.metricValueText(value, unit: unit)
+        return isLatest
+            ? L("\(dateStr): \(valueStr), latest snapshot")
+            : "\(dateStr): \(valueStr)"
     }
 }
