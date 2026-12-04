@@ -21,9 +21,6 @@ struct TrendsView: View {
     @State private var range: TrendRange = .w4
     @State private var isArchiving = false
     @State private var isExporting = false
-    /// Index of the snapshot bar currently hovered, for floating tooltip in archive timeline.
-    /// Drives the pulsing "live" indicator on the latest snapshot bar.
-    /// Drives the danger wash pulse on negative-trend metric pills.
 
     private var trendPoints: [TrendPoint] {
         workspaceStore.demoMode
