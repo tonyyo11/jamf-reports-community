@@ -80,4 +80,18 @@ final class ChartStoryTests: XCTestCase {
         XCTAssertNil(OverviewView.concentrationText(shown: [], ruleCount: 4, totalFailures: 0,
                                                     format: .standard))
     }
+
+    // MARK: - Config Doctor
+
+    func testDoctorNamesAStoryOrPaletteTheAppDoesNotUse() throws {
+        func rows(_ yaml: String) throws -> [String] {
+            ConfigDoctorService.chartStyleValueRows(try ConfigLoader.rawMapping(fromYAML: yaml))
+                .map(\.id)
+        }
+        XCTAssertEqual(try rows("charts:\n  story: Annotated\n  palette: color_blind_safe\n"), [])
+        XCTAssertEqual(try rows("charts:\n  save_png: true\n"), [])
+        XCTAssertEqual(try rows("charts:\n  story: loud\n  palette: rainbow\n"),
+                       ["config.value.charts.story", "config.value.charts.palette"])
+        XCTAssertEqual(try rows("charts:\n  story: 3\n"), ["config.value.charts.story"])
+    }
 }
