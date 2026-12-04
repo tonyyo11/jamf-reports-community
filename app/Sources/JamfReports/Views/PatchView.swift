@@ -466,6 +466,7 @@ struct PatchView: View {
         let titles = slowestVelocityTitles
         let labels: [String] = titles.map(\.title)
         let colors: [Color] = Theme.ChartColors.colors(forTitles: labels)
+        let guided = workspace.chartStory.tellsTakeaway
         return Chart {
             ForEach(titles) { title in
                 ForEach(Array(title.series.enumerated()), id: \.offset) { _, point in
@@ -483,14 +484,17 @@ struct PatchView: View {
                     .accessibilityLabel("\(title.title): \(PercentFormat.whole.text(pct)) adopted")
                 }
             }
-            velocityMilestoneMarks(titles)
-            velocityEndLabels(titles, colors: colors)
+            if guided {
+                velocityMilestoneMarks(titles)
+                velocityEndLabels(titles, colors: colors)
+            }
         }
         .chartYScale(domain: 0...100)
         .chartForegroundStyleScale(domain: labels, range: colors)
-        // Each line is named at its end, so the colour legend would say it twice.
-        .chartLegend(.hidden)
-        .chartXScale(range: .plotDimension(endPadding: Self.velocityLabelWidth + 6))
+        // Guided, each line is named at its end, so the colour legend would say it twice;
+        // `charts.story: plain` keeps the legend.
+        .chartLegend(guided ? .hidden : .automatic)
+        .chartXScale(range: .plotDimension(endPadding: guided ? Self.velocityLabelWidth + 6 : 0))
         .chartXAxis {
             AxisMarks {
                 AxisGridLine().foregroundStyle(Theme.Colors.hairline)

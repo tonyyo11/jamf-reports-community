@@ -73,6 +73,8 @@ struct OverviewLiveData: Sendable {
     var failingRules: [FailingRule] = []
     /// Distinct rules failing on at least one Mac.
     var failingRuleCount = 0
+    /// Failures summed over every failing rule, not only the ones kept.
+    var failingRuleFailures = 0
     /// The benchmark or baseline the rules belong to.
     var failingRulesLabel = ""
     /// Macs whose results the rule counts come from; 0 when unknown.
@@ -185,6 +187,7 @@ enum OverviewLiveDataLoader {
             let built = failingRules(benchmarks: benchmarks)
             data.failingRules = Array(built.rules.prefix(rulesKept))
             data.failingRuleCount = built.rules.count
+            data.failingRuleFailures = built.rules.reduce(0) { $0 + $1.fails }
             data.failingRulesLabel = built.label
             data.failingRulesReportingMacs = built.reportingMacs
             return
@@ -210,6 +213,7 @@ enum OverviewLiveDataLoader {
         }
         data.failingRules = Array(built.rules.prefix(rulesKept))
         data.failingRuleCount = built.rules.count
+        data.failingRuleFailures = built.rules.reduce(0) { $0 + $1.fails }
         data.failingRulesLabel = baseline.name
         data.failingRulesReportingMacs = built.reportingMacs
     }

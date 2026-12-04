@@ -222,6 +222,50 @@ enum ChartRenderer {
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
+    /// A trend chart's footnote for `charts.story`: nothing at `plain`, the takeaway at
+    /// `guided`, and for a single line at `annotated` its high, low and largest change too.
+    static func storyNote(
+        _ series: [ChartSeries], yAxis: ChartYAxis, format: PercentFormat, story: ChartStory
+    ) -> String? {
+        guard story.tellsTakeaway else { return nil }
+        let takeaway = takeawayNote(series, yAxis: yAxis, format: format)
+        guard story.annotates, series.count == 1, let line = series.first,
+              let highlights = highlightsNote(line, yAxis: yAxis, format: format) else {
+            return takeaway
+        }
+        return [takeaway, highlights].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// "High 82.0% (5 Nov 2026), low 70.0% (3 Nov 2026), largest change +12.0 pp (3 Nov 2026)."
+    /// The largest change never spans a definition change. English: workbooks are not
+    /// translated.
+    static func highlightsNote(
+        _ series: ChartSeries, yAxis: ChartYAxis, format: PercentFormat
+    ) -> String? {
+        let calendar = chartCalendar()
+        let points = series.points.sorted { $0.date < $1.date }
+        let changes = Set(series.definitionChanges.map(calendar.startOfDay))
+        var segment = 0
+        let segments = points.map { point -> Int in
+            if changes.contains(calendar.startOfDay(for: point.date)) { segment += 1 }
+            return segment
+        }
+        guard let highlights = TrendHighlights.compute(
+            points.map { TrendHighlights.Point(date: $0.date, value: $0.value) }, segments: segments)
+        else { return nil }
+        let unit = yAxis == .percent ? "%" : ""
+        func value(_ v: Double) -> String {
+            unit == "%" ? format.text(v) : "\(Int(v.rounded()))"
+        }
+        func day(_ d: Date) -> String { dayLabel(d, calendar: calendar, withYear: true) }
+        let high = "High \(value(highlights.high.value)) (\(day(highlights.high.date)))"
+        let low = "low \(value(highlights.low.value)) (\(day(highlights.low.date)))"
+        guard let change = highlights.largestChange else { return "\(high), \(low)." }
+        let size = TrendChange(unit: unit, polarity: .neutral, first: change.from,
+                               last: change.to.value, format: format).pillText
+        return "\(high), \(low), largest change \(size) (\(day(change.to.date)))."
+    }
+
     // MARK: - Stacked area chart drawing
 
     private static func drawStackedAreaChart(

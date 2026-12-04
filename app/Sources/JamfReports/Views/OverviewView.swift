@@ -1004,6 +1004,25 @@ struct OverviewView: View {
         workspace.demoMode ? DemoData.topFailingRules.count : live.failingRuleCount
     }
 
+    /// `charts.story: annotated`: how much of every failure the rules shown hold.
+    private var failingRulesConcentration: String? {
+        guard workspace.chartStory.annotates else { return nil }
+        let total = workspace.demoMode
+            ? DemoData.topFailingRules.reduce(0) { $0 + $1.fails } : live.failingRuleFailures
+        return Self.concentrationText(shown: failingRules.map(\.fails), ruleCount: failingRuleTotal,
+                                      totalFailures: total, format: percentFormat)
+    }
+
+    /// "The top 5 of 41 failing rules hold 62.0% of all failures."; nil when every rule is
+    /// shown, so the share would be all of them.
+    nonisolated static func concentrationText(
+        shown: [Int], ruleCount: Int, totalFailures: Int, format: PercentFormat
+    ) -> String? {
+        guard !shown.isEmpty, ruleCount > shown.count, totalFailures > 0 else { return nil }
+        let share = Double(shown.reduce(0, +)) / Double(totalFailures) * 100
+        return L("The top \(shown.count) of \(ruleCount) failing rules hold \(format.text(share)) of all failures.")
+    }
+
     private var failingRulesLabel: String {
         if !workspace.demoMode, !live.failingRulesLabel.isEmpty { return live.failingRulesLabel }
         return workspace.complianceBenchmarkLabel ?? L("Compliance Benchmark")
@@ -1402,6 +1421,12 @@ struct OverviewView: View {
                         Pill(text: L("View all \(failingRuleTotal)"), tone: .gold)
                     }
                     .padding(.trailing, Self.drillChevronRoom)
+                    if let concentration = failingRulesConcentration {
+                        Text(concentration)
+                            .font(.callout)
+                            .foregroundStyle(Theme.Colors.fg2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if failingRules.isEmpty {
                         Text("No rule is failing on any Mac that reported results.")
                             .font(.footnote)

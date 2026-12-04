@@ -79,7 +79,7 @@ struct TrendsView: View {
     /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
     /// two, and for the band chart, which has no one figure.
     private var takeawayText: String? {
-        guard metric != .mscpBandTrend else { return nil }
+        guard metric != .mscpBandTrend, workspaceStore.chartStory.tellsTakeaway else { return nil }
         let run = workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
         guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
         return TrendChange.takeaway(
@@ -799,6 +799,7 @@ struct TrendsView: View {
                                                                    breaks: changes)
                             definitionChangeMarks(changes, label: label)
                             alertLevelMarks(segments: segments, label: label)
+                            highlightMarks(segments: segments, label: label)
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
                                 AreaMark(x: .value("Date", point.date),
@@ -1217,9 +1218,11 @@ struct TrendsView: View {
                         .foregroundStyle(Theme.Colors.warn)
                 }
                 .accessibilityLabel(levelText)
-            let runs = Self.shortfallRuns(trendPoints, segments: segments,
-                                          threshold: level.threshold,
-                                          below: level.isBelow)
+            // `charts.story: plain` keeps the level and leaves out the shading.
+            let runs = workspaceStore.chartStory.tellsTakeaway
+                ? Self.shortfallRuns(trendPoints, segments: segments,
+                                     threshold: level.threshold, below: level.isBelow)
+                : []
             ForEach(Array(runs.enumerated()), id: \.offset) { runIndex, run in
                 ForEach(run, id: \.date) { point in
                     AreaMark(x: .value("Date", point.date),
@@ -1232,6 +1235,47 @@ struct TrendsView: View {
                 }
             }
         }
+    }
+
+    /// `charts.story: annotated`: the line's high and low, and its largest move between two
+    /// joined points, each labelled.
+    @ChartContentBuilder
+    private func highlightMarks(segments: [Int], label: String) -> some ChartContent {
+        let highlights = workspaceStore.chartStory.annotates
+            ? TrendHighlights.compute(
+                trendPoints.map { TrendHighlights.Point(date: $0.date, value: $0.value) },
+                segments: segments)
+            : nil
+        if let highlights {
+            let unit = metric.unit
+            PointMark(x: .value("Date", highlights.high.date), y: .value(label, highlights.high.value))
+                .symbolSize(0)
+                .annotation(position: .top, spacing: 4) {
+                    highlightLabel(L("High \(Self.metricValueText(highlights.high.value, unit: unit))"))
+                }
+            PointMark(x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
+                .symbolSize(0)
+                .annotation(position: .bottom, spacing: 4) {
+                    highlightLabel(L("Low \(Self.metricValueText(highlights.low.value, unit: unit))"))
+                }
+            if let change = highlights.largestChange {
+                let text = TrendChange(metric: metric, first: change.from, last: change.to.value,
+                                       format: percentFormat).pillText
+                PointMark(x: .value("Date", change.to.date), y: .value(label, change.to.value))
+                    .symbolSize(0)
+                    // Below the point when it is also the high, whose label is above it.
+                    .annotation(position: change.to == highlights.high ? .bottom : .top,
+                                spacing: 4) {
+                        highlightLabel(L("Largest change \(text)"))
+                    }
+            }
+        }
+    }
+
+    private func highlightLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(Theme.Text.tertiary(contrast))
     }
 
     /// Under the Security Score chart when its inputs changed inside the visible range.
