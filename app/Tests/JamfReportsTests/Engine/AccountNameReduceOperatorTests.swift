@@ -102,6 +102,16 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         return true
     }
 
+    /// Re-applies `change` to the claim until the renewal reports it lost. A renewal already
+    /// past its own check writes this Mac's claim back over a single change, so one is not enough.
+    nonisolated private static func untilLost(_ lost: Calls, _ change: () -> Void) {
+        waitUntil {
+            guard lost.all.isEmpty else { return true }
+            change()
+            return false
+        }
+    }
+
     /// The live claim functions (the claim held through `ClaimHold`, renewed every
     /// `renewEvery`) and a hold on a real temporary lock (`bodyHold` bound). `onRead` runs
     /// before the pass reads its Nth file (1 is the newest).
@@ -220,11 +230,15 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         defer { hold.release() }
         let files = try ["2026-01-01T000000", "2026-01-02T000000"].map { try snapshot($0) }
         let claimURL = claimURL
+        let profile = profile
         let lost = Calls()
         let deps = try deps(hold: hold, renewEvery: 0.02, lost: lost) { index in
             guard index == 1 else { return }
-            try? Self.plantPeerClaim(at: claimURL, expiresIn: 600)
-            Self.waitUntil { !lost.all.isEmpty }
+            Self.untilLost(lost) {
+                let holder = SharedWorkspace.readClaim(profile: profile)?.host.id
+                guard holder != "peer-mac" else { return }
+                try? Self.plantPeerClaim(at: claimURL, expiresIn: 600)
+            }
         }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
@@ -244,8 +258,10 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         let claimURL = claimURL
         let lost = Calls()
         let deps = try deps(hold: hold, renewEvery: 0.02, lost: lost) { _ in
-            try? FileManager.default.removeItem(at: claimURL)
-            Self.waitUntil { !lost.all.isEmpty }
+            Self.untilLost(lost) {
+                guard FileManager.default.fileExists(atPath: claimURL.path) else { return }
+                try? FileManager.default.removeItem(at: claimURL)
+            }
         }
         let outcome = try await run(deps)
         guard case .ran(let record) = outcome else { return XCTFail("\(outcome)") }
