@@ -351,7 +351,34 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     private func value(for metric: TrendSeries.Metric, in summary: DailySummary) -> Double? {
+        guard metric == .mscpBandTrend else { return Self.trendValue(metric, in: summary) }
+        // Derive from the SELECTED baseline's points: find the point whose
+        // date matches this summary's date (string-matched), then sum the 5
+        // bands. Falls back to that baseline's summary.mscpBands entry.
+        let dayKey = summary.date
+        if let name = selectedMSCPBaseline ?? mscpBaselineNames.first,
+           let pt = bandPointsByDay[name]?[dayKey] {
+            let total = pt.counts.pass + pt.counts.low + pt.counts.medLow
+                + pt.counts.medium + pt.counts.high
+            return total > 0 ? Double(total) : nil
+        }
+        // Summary-only fallback: read the selected/first baseline's entry
+        // rather than reducing across all baselines (frameworks differ).
+        guard let bands = summary.mscpBands, !bands.isEmpty else { return nil }
+        let key = selectedMSCPBaseline ?? mscpBaselineNames.first
+        let counts = key.flatMap { bands[$0] } ?? (bands.count == 1 ? bands.values.first : nil)
+        guard let counts else { return nil }
+        let withData = counts.total - counts.noData
+        return withData > 0 ? Double(withData) : nil
+    }
+
+    /// A metric's point in one summary; nil for the mSCP band trend, which reads the selected
+    /// baseline's band history.
+    nonisolated static func trendValue(
+        _ metric: TrendSeries.Metric, in summary: DailySummary
+    ) -> Double? {
         switch metric {
+        case .mscpBandTrend: return nil
         case .stability:     return summary.stabilityIndex
         // Redefined 2.6: active = totalDevices - staleCount, not totalDevices
         // (was redundant with .managedDevices). Nil when staleness is
@@ -368,25 +395,6 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .sip:           return summary.sipPct
         case .firewall:      return summary.firewallPct
         case .gatekeeper:    return summary.gatekeeperPct
-        case .mscpBandTrend:
-            // Derive from the SELECTED baseline's points: find the point whose
-            // date matches this summary's date (string-matched), then sum the 5
-            // bands. Falls back to that baseline's summary.mscpBands entry.
-            let dayKey = summary.date
-            if let name = selectedMSCPBaseline ?? mscpBaselineNames.first,
-               let pt = bandPointsByDay[name]?[dayKey] {
-                let total = pt.counts.pass + pt.counts.low + pt.counts.medLow
-                    + pt.counts.medium + pt.counts.high
-                return total > 0 ? Double(total) : nil
-            }
-            // Summary-only fallback: read the selected/first baseline's entry
-            // rather than reducing across all baselines (frameworks differ).
-            guard let bands = summary.mscpBands, !bands.isEmpty else { return nil }
-            let key = selectedMSCPBaseline ?? mscpBaselineNames.first
-            let counts = key.flatMap { bands[$0] } ?? (bands.count == 1 ? bands.values.first : nil)
-            guard let counts else { return nil }
-            let withData = counts.total - counts.noData
-            return withData > 0 ? Double(withData) : nil
         case .managedDevices:
             // The Mac count only; a day with no Macs (a mobile-only fleet) is a gap, never 0.
             return summary.totalDevices > 0 ? Double(summary.totalDevices) : nil
@@ -396,7 +404,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
              .securityCloudHighRisk, .serverCredentialSoonestDays, .jamfProNotifications,
              .lapsPending, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
-            return Self.environmentValue(metric, in: summary)
+            return environmentValue(metric, in: summary)
         }
     }
 

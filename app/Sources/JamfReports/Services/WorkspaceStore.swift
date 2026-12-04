@@ -426,6 +426,8 @@ final class WorkspaceStore {
     var securityPolicyIssues: [SecurityPolicyIssue] = []
     /// `display.percent_decimals` of the active workspace; one decimal in demo mode.
     var percentFormat: PercentFormat = .standard
+    /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
+    var alertLevels: [AlertLevel] = []
     /// The products the active workspace's config.yaml names, read with the config and when
     /// Data Sources connects or disconnects one (`refreshEnvironmentProducts`).
     private var environmentProfiles = EnvironmentProfiles.none
@@ -922,6 +924,7 @@ final class WorkspaceStore {
         securityPolicy = SecurityPolicyConfigLoader.load(profile: profile)
         securityPolicyIssues = SecurityPolicyConfigLoader.issues(profile: profile)
         percentFormat = DisplayConfigLoader.percentFormat(profile: profile)
+        alertLevels = AlertLevel.load(profile: profile)
         do {
             let loaded = try ConfigService.load(profile: profile)
             _loadedDoc = loaded.document
@@ -1137,6 +1140,7 @@ final class WorkspaceStore {
         securityPolicy = .default
         securityPolicyIssues = []
         percentFormat = .standard
+        alertLevels = []
         rebuildCustomEAs()
     }
 

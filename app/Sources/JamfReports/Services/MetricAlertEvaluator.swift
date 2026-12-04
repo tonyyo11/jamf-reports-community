@@ -163,6 +163,71 @@ enum AlertMetric: String, CaseIterable, Sendable {
     }
 }
 
+extension AlertMetric {
+    /// The Trends series that charts the same figure this rule reads; nil when Trends has none.
+    var trendMetric: TrendSeries.Metric? {
+        switch self {
+        case .fileVaultPct: .fileVault
+        case .compliancePct: .compliance
+        case .osCurrentPct: .osCurrent
+        case .patchPct: .patch
+        case .sipPct: .sip
+        case .firewallPct: .firewall
+        case .gatekeeperPct: .gatekeeper
+        case .securityScore: .securityScore
+        case .staleCount: .stale
+        case .totalDevices: .managedDevices
+        case .mobileOSCurrentPct: .mobileOSCurrent
+        case .mobilePasscodePct: .mobilePasscode
+        case .mobileSupervisedPct: .mobileSupervised
+        case .mobileDataProtectionPct: .mobileDataProtection
+        case .mobileStaleCount: .mobileStale
+        case .mobileJailbrokenCount: .mobileJailbroken
+        case .protectComputerCount: .protectComputers
+        case .protectMatchedPct: .protectMatched
+        case .protectOpenAlertCount: .protectOpenAlerts
+        case .protectSignaturesBehindCount: .protectSignaturesBehind
+        case .protectAgentBehindCount: .protectAgentBehind
+        case .protectDisconnectedCount: .protectDisconnected
+        case .securityCloudDeviceCount: .securityCloudDevices
+        case .securityCloudMatchedPct: .securityCloudMatched
+        case .securityCloudHighRiskCount: .securityCloudHighRisk
+        case .jamfProNotificationCount: .jamfProNotifications
+        case .lapsPendingCount: .lapsPending
+        case .secureBootPct, .bootstrapPct, .xprotectPct, .cvePct, .mscpScorePct, .actionItemsP0,
+             .protectHighAlertCount, .serverCredentialDaysLeft: nil
+        }
+    }
+}
+
+/// A `below` or `above` alert rule's level, drawn on the Trends chart of the same figure.
+struct AlertLevel: Equatable, Sendable {
+    let metric: TrendSeries.Metric
+    let threshold: Double
+    /// True for `below`: the shortfall is under the line.
+    let isBelow: Bool
+
+    /// The levels of an enabled `alerts:` block. A `drops_more_than` rule has no fixed level.
+    static func levels(in alerts: AlertsConfig?) -> [AlertLevel] {
+        guard let alerts, alerts.isEnabled else { return [] }
+        return alerts.resolvedRules.compactMap { rule in
+            guard let metric = rule.metric.flatMap(AlertMetric.init(rawValue:))?.trendMetric,
+                  let comparison = rule.when.flatMap(AlertRule.Comparison.init(rawValue:)),
+                  comparison != .dropsMoreThan, let threshold = rule.threshold else { return nil }
+            return AlertLevel(metric: metric, threshold: threshold, isBelow: comparison == .below)
+        }
+    }
+
+    /// The workspace's levels; none when config.yaml is missing or does not decode.
+    static func load(profile: String) -> [AlertLevel] {
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return [] }
+        let url = workspace.appendingPathComponent("config.yaml")
+        guard FileManager.default.fileExists(atPath: url.path),
+              let config = try? ConfigLoader.load(from: url) else { return [] }
+        return levels(in: config.alerts)
+    }
+}
+
 /// A single tripped alert — one `MetricAlertEvaluator.evaluate` result.
 struct MetricAlertHit: Sendable, Equatable {
     /// Human label for the metric (e.g. "FileVault").

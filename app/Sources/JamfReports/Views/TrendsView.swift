@@ -36,6 +36,55 @@ struct TrendsView: View {
         trendPoints.map(\.date)
     }
 
+    /// The workspace's `alerts:` levels on the shown figure; none in demo mode.
+    private var alertLevels: [AlertLevel] {
+        workspaceStore.demoMode ? [] : workspaceStore.alertLevels.filter { $0.metric == metric }
+    }
+
+    /// Stretches of the line past an alert level, each with the points where it crosses the
+    /// level, so the shading meets the line. A stretch never crosses a segment break, which
+    /// marks a gap in the history or a changed definition.
+    nonisolated static func shortfallRuns(
+        _ points: [TrendPoint], segments: [Int], threshold: Double, below: Bool
+    ) -> [[TrendPoint]] {
+        func past(_ value: Double) -> Bool { below ? value < threshold : value > threshold }
+        func crossing(_ a: TrendPoint, _ b: TrendPoint) -> TrendPoint {
+            let t = (threshold - a.value) / (b.value - a.value)
+            let seconds = b.date.timeIntervalSince(a.date) * t
+            return TrendPoint(date: a.date.addingTimeInterval(seconds), value: threshold)
+        }
+        var runs: [[TrendPoint]] = []
+        var current: [TrendPoint] = []
+        func flush() {
+            if current.count > 1 { runs.append(current) }
+            current = []
+        }
+        for (index, point) in points.enumerated() {
+            let joined = index > 0 && segments[safe: index] == segments[safe: index - 1]
+            if !joined {
+                flush()
+            } else {
+                let previous = points[index - 1]
+                if past(previous.value) != past(point.value) {
+                    let edge = crossing(previous, point)
+                    if past(previous.value) { current.append(edge); flush() } else { current = [edge] }
+                }
+            }
+            if past(point.value) { current.append(point) }
+        }
+        flush()
+        return runs
+    }
+
+    /// "Alert below 90%", the rule as the chart labels its line.
+    nonisolated static func alertLevelText(_ level: AlertLevel, unit: String) -> String {
+        // A fractional level keeps its decimal: "Alert below 90.5%", never a rounded 91%.
+        let t = level.threshold
+        let value = unit == "%" && t != t.rounded() ? PercentFormat.standard.text(t)
+            : metricValueText(t, unit: unit)
+        return level.isBelow ? L("Alert below \(value)") : L("Alert above \(value)")
+    }
+
     /// Days in range where the shown figure's definition changed; none in demo mode.
     private var definitionChanges: [Date] {
         workspaceStore.demoMode ? [] : trendStore.definitionChangeDates(metric: metric)
@@ -83,7 +132,8 @@ struct TrendsView: View {
     }
 
     private var chartYDomain: ClosedRange<Double> {
-        Self.chartYDomain(metric: metric, values: values)
+        // An alert level above every value still has to be on the chart.
+        Self.chartYDomain(metric: metric, values: values + alertLevels.map(\.threshold))
     }
 
     /// Y-axis domain that respects the metric's preferred "good frame" but
@@ -728,17 +778,8 @@ struct TrendsView: View {
                             let changes = definitionChanges
                             let segments = Self.lineSegmentIndices(trendPoints.map(\.date),
                                                                    breaks: changes)
-                            ForEach(changes, id: \.self) { date in
-                                RuleMark(x: .value("Definition changed", date))
-                                    .foregroundStyle(Theme.Colors.fg2)
-                                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                                    .annotation(position: .top, alignment: .leading, spacing: 2) {
-                                        Text("Definition changed")
-                                            .font(.caption2)
-                                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                                    }
-                                    .accessibilityLabel(L("The definition of \(label) changed on \(date.formatted(date: .abbreviated, time: .omitted))"))
-                            }
+                            definitionChangeMarks(changes, label: label)
+                            alertLevelMarks(segments: segments, label: label)
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
                                 AreaMark(x: .value("Date", point.date),
@@ -1124,6 +1165,54 @@ struct TrendsView: View {
         let series = mscpStackedSeries
         guard !series.isEmpty else { return ([L("Band")], [Theme.Colors.fg2]) }
         return (series.map(\.label), series.map { Color(cgColor: $0.color) })
+    }
+
+    /// A dashed rule on each day the shown figure's definition changed.
+    @ChartContentBuilder
+    private func definitionChangeMarks(_ changes: [Date], label: String) -> some ChartContent {
+        ForEach(changes, id: \.self) { date in
+            RuleMark(x: .value("Definition changed", date))
+                .foregroundStyle(Theme.Colors.fg2)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .annotation(position: .top, alignment: .leading, spacing: 2) {
+                    Text("Definition changed")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                }
+                .accessibilityLabel(L("The definition of \(label) changed on \(date.formatted(date: .abbreviated, time: .omitted))"))
+        }
+    }
+
+    @ChartContentBuilder
+    private func alertLevelMarks(segments: [Int], label: String) -> some ChartContent {
+        // The organization's own alert levels, with the stretches past them
+        // shaded under the line. No `alerts:` rule, no line.
+        ForEach(Array(alertLevels.enumerated()), id: \.offset) { levelIndex, level in
+            let levelText = Self.alertLevelText(level, unit: metric.unit)
+            RuleMark(y: .value("Alert level", level.threshold))
+                .foregroundStyle(Theme.Colors.warn)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                    Text(levelText)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Colors.warn)
+                }
+                .accessibilityLabel(levelText)
+            let runs = Self.shortfallRuns(trendPoints, segments: segments,
+                                          threshold: level.threshold,
+                                          below: level.isBelow)
+            ForEach(Array(runs.enumerated()), id: \.offset) { runIndex, run in
+                ForEach(run, id: \.date) { point in
+                    AreaMark(x: .value("Date", point.date),
+                             yStart: .value(label, level.threshold),
+                             yEnd: .value(label, point.value),
+                             series: .value("Segment",
+                                            10_000 + levelIndex * 1_000 + runIndex))
+                        .foregroundStyle(Theme.Colors.warn.opacity(0.2))
+                        .interpolationMethod(.linear)
+                }
+            }
+        }
     }
 
     /// Under the Security Score chart when its inputs changed inside the visible range.
