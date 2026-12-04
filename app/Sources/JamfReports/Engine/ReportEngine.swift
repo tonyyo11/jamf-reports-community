@@ -1467,7 +1467,8 @@ struct ReportEngine: Sendable {
             if !patchPoints.isEmpty {
                 secSeries.append(ChartSeries(
                     label: "Patch %",
-                    color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints))
+                    color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints,
+                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries)))
             }
             if !secSeries.isEmpty {
                 if let png = ChartRenderer.lineChart(series: secSeries, yAxis: .percent,

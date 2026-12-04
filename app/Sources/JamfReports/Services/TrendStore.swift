@@ -550,6 +550,31 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     nonisolated static func comparablePoints(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [TrendPoint]? {
+        guard let measured = basisPoints(of: metric, in: summaries) else { return nil }
+        guard let newest = measured.last else { return [] }
+        return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
+    }
+
+    /// The days in range whose measured value was defined differently from the measured day
+    /// before it, oldest first; the chart breaks its line and marks each one.
+    func definitionChangeDates(metric: TrendSeries.Metric) -> [Date] {
+        Self.definitionChangeDates(of: metric, in: filteredSummaries)
+    }
+
+    nonisolated static func definitionChangeDates(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> [Date] {
+        guard let measured = basisPoints(of: metric, in: summaries) else { return [] }
+        return zip(measured.dropFirst(), measured).compactMap { day, before in
+            day.basis == before.basis ? nil : day.point.date
+        }
+    }
+
+    /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
+    /// definition.
+    private nonisolated static func basisPoints(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> [(point: TrendPoint, basis: String?)]? {
         let read: (DailySummary) -> (value: Double?, basis: String?)
         switch metric {
         case .securityScore: read = { ($0.securityScore, $0.securityScoreBasis) }
@@ -564,12 +589,12 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             }
         default: return nil
         }
-        let measured = summaries.sorted { $0.date < $1.date }.compactMap { day in
-            read(day).value.map { (point: TrendPoint(date: day.parsedDate, value: $0),
-                                   basis: read(day).basis) }
+        return summaries.sorted { $0.date < $1.date }.compactMap { day in
+            let reading = read(day)
+            return reading.value.map {
+                (point: TrendPoint(date: day.parsedDate, value: $0), basis: reading.basis)
+            }
         }
-        guard let newest = measured.last else { return [] }
-        return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
     }
 
     var isEmpty: Bool {

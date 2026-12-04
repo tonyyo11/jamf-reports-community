@@ -54,4 +54,10 @@ final class TrendsViewLineSegmentTests: XCTestCase {
         let dates = days([0, 1, 2, 10, 11, 12, 30, 31])
         XCTAssertEqual(TrendsView.lineSegmentIndices(dates), [0, 0, 0, 1, 1, 1, 2, 2])
     }
+
+    /// A day the definition changed starts a new segment even inside a regular history.
+    func testADefinitionChangeBreaksTheLine() {
+        let dates = days([0, 1, 2, 3, 4])
+        XCTAssertEqual(TrendsView.lineSegmentIndices(dates, breaks: [dates[2]]), [0, 0, 1, 1, 1])
+    }
 }

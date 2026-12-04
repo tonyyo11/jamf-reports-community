@@ -9,6 +9,8 @@ struct ChartSeries: Sendable {
     let label: String
     let color: CGColor
     let points: [(date: Date, value: Double)]
+    /// Days the series' definition changed: the line chart breaks there and marks the day.
+    var definitionChanges: [Date] = []
 }
 
 struct BarChartData: Sendable {
@@ -130,14 +132,20 @@ enum ChartRenderer {
         guard let first = days.min(), let last = days.max() else { return }
         let scale = axisScale(maxValue: byDay.flatMap(\.values).max() ?? 0, kind: yAxis)
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
-        let note = joinedNote(footnote, singleDayNote(first: first, last: last, calendar: calendar))
+        let changes = series.map { Set($0.definitionChanges.map(calendar.startOfDay)) }
+        let note = joinedNote(
+            joinedNote(footnote, definitionChangeNote(series, calendar: calendar)),
+            singleDayNote(first: first, last: last, calendar: calendar))
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
 
         drawYAxis(ctx: ctx, plot: lay.plot, scale: scale, labels: ticks)
         drawDateLabels(ctx: ctx, lay: lay, first: first, last: last, calendar: calendar)
-        for (s, values) in zip(series, byDay) {
-            let pts = values.keys.sorted().map { d in
+        drawDefinitionMarkers(ctx: ctx, days: changes.reduce(into: Set<Date>()) { $0.formUnion($1) },
+                              first: first, last: last, plot: lay.plot)
+        for (index, (s, values)) in zip(series, byDay).enumerated() {
+            let days = values.keys.sorted()
+            let pts = days.map { d in
                 CGPoint(x: xPosition(d, first: first, last: last, plot: lay.plot),
                         y: yPosition(values[d] ?? 0, scale: scale, plot: lay.plot))
             }
@@ -146,7 +154,10 @@ enum ChartRenderer {
             ctx.setLineWidth(2.5)
             if pts.count > 1 {
                 ctx.move(to: start)
-                for pt in pts.dropFirst() { ctx.addLine(to: pt) }
+                // A day whose definition changed starts a new stroke, not a join.
+                for (day, pt) in zip(days, pts).dropFirst() {
+                    if changes[index].contains(day) { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+                }
                 ctx.strokePath()
             }
             ctx.setFillColor(s.color)
@@ -158,6 +169,35 @@ enum ChartRenderer {
         drawChrome(ctx: ctx, lay: lay, title: title,
                    legend: series.map { ChartLegendEntry(label: $0.label, color: $0.color) },
                    yLabel: yLabel, footnote: note)
+    }
+
+    /// A dashed vertical line, labelled at the top of the plot, on each day a definition changed.
+    private static func drawDefinitionMarkers(
+        ctx: CGContext, days: Set<Date>, first: Date, last: Date, plot: CGRect
+    ) {
+        for day in days.sorted() {
+            let x = xPosition(day, first: first, last: last, plot: plot)
+            ctx.saveGState()
+            ctx.setStrokeColor(muted)
+            ctx.setLineWidth(1)
+            ctx.setLineDash(phase: 0, lengths: [5, 4])
+            ctx.move(to: CGPoint(x: x, y: plot.minY))
+            ctx.addLine(to: CGPoint(x: x, y: plot.maxY))
+            ctx.strokePath()
+            ctx.restoreGState()
+            drawText(ctx: ctx, text: "Definition changed", at: CGPoint(x: x + 4, y: plot.minY + 8),
+                     fontSize: Style.noteFont, color: muted)
+        }
+    }
+
+    /// "Patch % definition changed on 3 Nov 2026", one clause per series that changed.
+    static func definitionChangeNote(_ series: [ChartSeries], calendar: Calendar) -> String? {
+        let clauses = series.flatMap { s in
+            s.definitionChanges.sorted().map { day in
+                "\(s.label) definition changed on \(dayLabel(day, calendar: calendar, withYear: true))"
+            }
+        }
+        return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
     }
 
     // MARK: - Stacked area chart drawing

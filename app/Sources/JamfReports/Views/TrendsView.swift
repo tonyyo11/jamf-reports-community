@@ -36,6 +36,11 @@ struct TrendsView: View {
         trendPoints.map(\.date)
     }
 
+    /// Days in range where the shown figure's definition changed; none in demo mode.
+    private var definitionChanges: [Date] {
+        workspaceStore.demoMode ? [] : trendStore.definitionChangeDates(metric: metric)
+    }
+
     private var chartDomain: ClosedRange<Date>? {
         if workspaceStore.demoMode {
             return TrendDemoSeries.chartDomain(
@@ -194,16 +199,19 @@ struct TrendsView: View {
     /// The line segment each point belongs to, from 0. The cadence is the lower median interval
     /// between points, so daily and weekly histories each break only at their own gaps; the
     /// lower one because a gap is always a high outlier and must not set the cadence itself.
-    /// `dates` must be ascending, as the trend points are.
-    nonisolated static func lineSegmentIndices(_ dates: [Date]) -> [Int] {
+    /// `dates` must be ascending, as the trend points are. A point dated in `breaks` (a day the
+    /// figure's definition changed) also starts a new segment, so the line does not join two
+    /// definitions.
+    nonisolated static func lineSegmentIndices(_ dates: [Date], breaks: [Date] = []) -> [Int] {
         guard dates.count > 1 else { return dates.map { _ in 0 } }
         let intervals = zip(dates.dropFirst(), dates).map { $0.timeIntervalSince($1) }
         let sorted = intervals.sorted()
         let typical = sorted[(sorted.count - 1) / 2]
         let limit = max(typical * lineGapFactor, minimumLineGap)
+        let breakSet = Set(breaks)
         var segment = 0
-        return [0] + intervals.map { interval in
-            if interval > limit { segment += 1 }
+        return [0] + zip(intervals, dates.dropFirst()).map { interval, date in
+            if interval > limit || breakSet.contains(date) { segment += 1 }
             return segment
         }
     }
@@ -717,7 +725,20 @@ struct TrendsView: View {
                             let areaFloor = chartYDomain.lowerBound
                             // Each segment is its own series, so a gap in the history breaks the
                             // line instead of a curve being drawn through weeks with no data.
-                            let segments = Self.lineSegmentIndices(trendPoints.map(\.date))
+                            let changes = definitionChanges
+                            let segments = Self.lineSegmentIndices(trendPoints.map(\.date),
+                                                                   breaks: changes)
+                            ForEach(changes, id: \.self) { date in
+                                RuleMark(x: .value("Definition changed", date))
+                                    .foregroundStyle(Theme.Colors.fg2)
+                                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                    .annotation(position: .top, alignment: .leading, spacing: 2) {
+                                        Text("Definition changed")
+                                            .font(.caption2)
+                                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                                    }
+                                    .accessibilityLabel(L("The definition of \(label) changed on \(date.formatted(date: .abbreviated, time: .omitted))"))
+                            }
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
                                 AreaMark(x: .value("Date", point.date),
@@ -1117,6 +1138,11 @@ struct TrendsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if metric.isDeployment, let note = trendStore.deploymentLevelsNote(metric: metric) {
             Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !definitionChanges.isEmpty {
+            Text("The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way.")
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)

@@ -65,6 +65,24 @@ final class ChartRendererTests: XCTestCase {
         XCTAssertGreaterThan(try colouredPixels(png, in: CGRect(x: 560, y: 60, width: 80, height: 460)), 20)
     }
 
+    // MARK: - Definition changes
+
+    /// The footnote names the series and the day; the line still renders with the break.
+    func testADefinitionChangeIsNamedInTheFootnote() throws {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03")
+        let series = [ChartSeries(
+            label: "Patch %", color: medium,
+            points: [(day("2026-11-01"), 70), (day("2026-11-02"), 71), (changed, 82)],
+            definitionChanges: [changed])]
+        XCTAssertEqual(ChartRenderer.definitionChangeNote(series, calendar: cal),
+                       "Patch % definition changed on \(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true))")
+        XCTAssertNotNil(ChartRenderer.lineChart(series: series, yAxis: .percent))
+        let plain = [ChartSeries(label: "FileVault %", color: medium,
+                                 points: [(day("2026-11-01"), 90)])]
+        XCTAssertNil(ChartRenderer.definitionChangeNote(plain, calendar: cal))
+    }
+
     // MARK: - Layout
 
     private let bandLegend = ["Pass (0)", "Low (1–10)", "Med-Low (11–30)", "Medium (31–50)",
