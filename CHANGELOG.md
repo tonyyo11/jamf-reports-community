@@ -9,6 +9,7 @@ versions in this repository map to git tags.
 
 ### Added
 
+- Customize has a Chart style card. **Story** (`charts.story`) sets how much each chart says: Plain (the data and a legend), Guided (the default: a one-line takeaway, shading past an alert level, labels at line ends) or Annotated (also each line's high, low and largest change, and how much of all failures the Overview's top failing rules hold). Definition-change markers stay at every level. **Colours** (`charts.palette`) switches multi-series charts to a colour-blind-safe set of six hues. The workbook's charts follow both settings, and the HTML report's bars follow the colours.
 - Trends draws your own alert levels. When `alerts:` is enabled and a `below` or `above` rule names a figure Trends charts, its chart shows the level as a dashed line ("Alert below 90%") and shades the stretch of the line past it. With no rule there is no line; `drops_more_than` rules have no fixed level and draw nothing.
 - The Trends chart says what the line did, in one sentence under the figure ("FileVault rose from 88.0% to 90.0% since Nov 4."), over the days measured the same way. The PNG export leads with the same sentence.
 - The Patch velocity chart marks where each title first reached 50% and 90% with a diamond on faint 50% and 90% guides, the crossings its rows count in days.

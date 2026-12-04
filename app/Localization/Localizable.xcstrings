@@ -4662,16 +4662,16 @@
     },
     "%@ fell from %@ to %@ since %@." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sank seit %4$@ von %2$@ auf %3$@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ fell from %2$@ to %3$@ since %4$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ est descendu de %2$@ à %3$@ depuis le %4$@."
           }
         },
         "es" : {
@@ -4680,16 +4680,10 @@
             "value" : "%1$@ bajó de %2$@ a %3$@ desde el %4$@."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ sank seit %4$@ von %2$@ auf %3$@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ caiu de %2$@ para %3$@ desde %4$@."
+            "value" : "%1$@ est descendu de %2$@ à %3$@ depuis le %4$@."
           }
         },
         "it" : {
@@ -4702,6 +4696,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@は%4$@以降、%2$@から%3$@に低下しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ caiu de %2$@ para %3$@ desde %4$@."
           }
         }
       }
@@ -5298,16 +5298,16 @@
     },
     "%@ held at %@ since %@." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ blieb seit %3$@ bei %2$@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ held at %2$@ since %3$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ est resté à %2$@ depuis le %3$@."
           }
         },
         "es" : {
@@ -5316,16 +5316,10 @@
             "value" : "%1$@ se mantuvo en %2$@ desde el %3$@."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ blieb seit %3$@ bei %2$@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ se manteve em %2$@ desde %3$@."
+            "value" : "%1$@ est resté à %2$@ depuis le %3$@."
           }
         },
         "it" : {
@@ -5338,6 +5332,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@は%3$@以降、%2$@で横ばいです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se manteve em %2$@ desde %3$@."
           }
         }
       }
@@ -6632,6 +6632,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não é um de %@. O app usa %@."
+          }
+        }
+      }
+    },
+    "%@ is not plain, guided or annotated, so charts are guided." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est ni plain, ni guided, ni annotated : les graphiques sont donc en mode guided."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no es plain, guided ni annotated, así que los gráficos usan guided."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist weder plain, guided noch annotated, daher verwenden Diagramme guided."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é plain, guided nem annotated, então os gráficos usam guided."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è plain, guided né annotated, quindi i grafici usano guided."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は plain、guided、annotated のいずれでもないため、グラフは guided になります。"
+          }
+        }
+      }
+    },
+    "%@ is not standard or colour_blind_safe, so charts use the standard colours." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est ni standard ni colour_blind_safe : les graphiques utilisent les couleurs standard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no es standard ni colour_blind_safe, así que los gráficos usan los colores estándar."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist weder standard noch colour_blind_safe, daher verwenden Diagramme die Standardfarben."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é standard nem colour_blind_safe, então os gráficos usam as cores padrão."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è standard né colour_blind_safe, quindi i grafici usano i colori standard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は standard でも colour_blind_safe でもないため、グラフは標準の色を使います。"
           }
         }
       }
@@ -8271,16 +8351,16 @@
     },
     "%@ reached %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat %2$@ erreicht"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ reached %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ a atteint %2$@"
           }
         },
         "es" : {
@@ -8289,16 +8369,10 @@
             "value" : "%1$@ alcanzó %2$@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ hat %2$@ erreicht"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ atingiu %2$@"
+            "value" : "%1$@ a atteint %2$@"
           }
         },
         "it" : {
@@ -8311,6 +8385,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@が%2$@に到達"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ atingiu %2$@"
           }
         }
       }
@@ -8449,16 +8529,16 @@
     },
     "%@ rose from %@ to %@ since %@." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ stieg seit %4$@ von %2$@ auf %3$@."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ rose from %2$@ to %3$@ since %4$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ est passé de %2$@ à %3$@ depuis le %4$@."
           }
         },
         "es" : {
@@ -8467,16 +8547,10 @@
             "value" : "%1$@ subió de %2$@ a %3$@ desde el %4$@."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ stieg seit %4$@ von %2$@ auf %3$@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ subiu de %2$@ para %3$@ desde %4$@."
+            "value" : "%1$@ est passé de %2$@ à %3$@ depuis le %4$@."
           }
         },
         "it" : {
@@ -8489,6 +8563,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@は%4$@以降、%2$@から%3$@に上昇しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ subiu de %2$@ para %3$@ desde %4$@."
           }
         }
       }
@@ -31472,6 +31552,46 @@
         }
       }
     },
+    "Adds a one-line takeaway, shading past an alert level, and labels at the ends of lines." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute une conclusion d'une ligne, un ombrage au-delà d'un seuil d'alerte et des libellés en bout de courbe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una conclusión de una línea, sombreado más allá de un umbral de alerta y etiquetas al final de las líneas."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt eine einzeilige Kernaussage, eine Schattierung jenseits einer Warnschwelle und Beschriftungen am Linienende hinzu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adiciona uma conclusão de uma linha, sombreamento além de um limite de alerta e rótulos no fim das linhas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunge una sintesi di una riga, l'ombreggiatura oltre una soglia di avviso ed etichette alla fine delle linee."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 行の要点、アラートしきい値を超えた部分の網掛け、線の端のラベルを追加します。"
+          }
+        }
+      }
+    },
     "Add…" : {
       "localizations" : {
         "de" : {
@@ -32314,10 +32434,10 @@
     },
     "Alert above %@" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alerte au-dessus de %@"
+            "value" : "Warnung über %@"
           }
         },
         "es" : {
@@ -32326,16 +32446,10 @@
             "value" : "Alerta por encima de %@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnung über %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alerta acima de %@"
+            "value" : "Alerte au-dessus de %@"
           }
         },
         "it" : {
@@ -32349,15 +32463,21 @@
             "state" : "translated",
             "value" : "%@超でアラート"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta acima de %@"
+          }
         }
       }
     },
     "Alert below %@" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alerte en dessous de %@"
+            "value" : "Warnung unter %@"
           }
         },
         "es" : {
@@ -32366,16 +32486,10 @@
             "value" : "Alerta por debajo de %@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnung unter %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alerta abaixo de %@"
+            "value" : "Alerte en dessous de %@"
           }
         },
         "it" : {
@@ -32389,15 +32503,21 @@
             "state" : "translated",
             "value" : "%@未満でアラート"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta abaixo de %@"
+          }
         }
       }
     },
     "Alert level" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seuil d'alerte"
+            "value" : "Warnschwelle"
           }
         },
         "es" : {
@@ -32406,16 +32526,10 @@
             "value" : "Umbral de alerta"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnschwelle"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Limite de alerta"
+            "value" : "Seuil d'alerte"
           }
         },
         "it" : {
@@ -32428,6 +32542,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アラートしきい値"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite de alerta"
           }
         }
       }
@@ -33193,6 +33313,46 @@
         }
       }
     },
+    "Also labels each line's high, low and largest change, and how much of a ranked list its top entries hold." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indique aussi le maximum, le minimum et la plus forte variation de chaque courbe, et la part d'une liste classée détenue par ses premières entrées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También marca el máximo, el mínimo y el mayor cambio de cada línea, y cuánto de una lista ordenada acumulan sus primeras entradas."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschriftet außerdem Höchst- und Tiefstwert sowie die größte Veränderung jeder Linie und wie viel einer Rangliste auf ihre ersten Einträge entfällt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também rotula o máximo, o mínimo e a maior variação de cada linha, e quanto de uma lista ordenada suas primeiras entradas concentram."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indica anche il massimo, il minimo e la variazione maggiore di ogni linea, e quanto di una classifica detengono le prime voci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各線の最高値、最低値、最大の変化と、ランキング上位の項目が占める割合も表示します。"
+          }
+        }
+      }
+    },
     "An empty backup cannot be diffed" : {
       "localizations" : {
         "de" : {
@@ -33549,6 +33709,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Analisando…"
+          }
+        }
+      }
+    },
+    "Annotated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoté"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anotado"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotiert"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anotado"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注釈付き"
           }
         }
       }
@@ -40915,6 +41115,46 @@
         }
       }
     },
+    "Chart style" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Style des graphiques"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilo de gráficos"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagrammstil"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilo dos gráficos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stile dei grafici"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グラフのスタイル"
+          }
+        }
+      }
+    },
     "Charts" : {
       "localizations" : {
         "de" : {
@@ -44655,6 +44895,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coleta um snapshot e depois gera o primeiro relatório. As varreduras por dispositivo são executadas depois, no agendamento, ou por Coletar agora na Visão geral."
+          }
+        }
+      }
+    },
+    "Colour-blind safe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapté au daltonisme"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apto para daltonismo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Farbenblinde geeignet"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguro para daltonismo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adatto al daltonismo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色覚多様性に配慮"
+          }
+        }
+      }
+    },
+    "Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. Compliance bands are safe in both." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode adapté au daltonisme utilise six teintes qui restent distinctes en cas de daltonisme rouge-vert ou bleu-jaune. Les tranches de conformité sont adaptées dans les deux modes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo apto para daltonismo usa seis tonos que siguen distinguiéndose con daltonismo rojo-verde y azul-amarillo. Los tramos de cumplimiento son aptos en ambos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Modus für Farbenblinde verwendet sechs Farbtöne, die bei Rot-Grün- und Blau-Gelb-Farbenblindheit unterscheidbar bleiben. Die Compliance-Stufen sind in beiden geeignet."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modo seguro para daltonismo usa seis tons que continuam distintos com daltonismo vermelho-verde e azul-amarelo. As faixas de conformidade são seguras em ambos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La modalità adatta al daltonismo usa sei tonalità che restano distinguibili con il daltonismo rosso-verde e blu-giallo. Le fasce di conformità sono adatte in entrambe."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色覚多様性に配慮した配色は、赤緑・青黄の色覚の違いがあっても区別できる 6 色を使います。コンプライアンスの区分はどちらでも区別できます。"
+          }
+        }
+      }
+    },
+    "Colours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleurs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farben"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色"
           }
         }
       }
@@ -56698,10 +57058,10 @@
     },
     "Definition changed" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Définition modifiée"
+            "value" : "Definition geändert"
           }
         },
         "es" : {
@@ -56710,16 +57070,10 @@
             "value" : "Definición cambiada"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Definition geändert"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definição alterada"
+            "value" : "Définition modifiée"
           }
         },
         "it" : {
@@ -56732,6 +57086,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "定義の変更"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definição alterada"
           }
         }
       }
@@ -73867,6 +74227,46 @@
         }
       }
     },
+    "Guided" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guidé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guiado"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geführt"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guiado"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guidato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ガイド付き"
+          }
+        }
+      }
+    },
     "HEALTH & HYGIENE" : {
       "localizations" : {
         "de" : {
@@ -74551,6 +74951,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alta"
+          }
+        }
+      }
+    },
+    "High %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máx. %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchstwert %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máx. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Max %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高 %@"
           }
         }
       }
@@ -81783,6 +82223,46 @@
         }
       }
     },
+    "Largest change %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus forte variation %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mayor cambio %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größte Veränderung %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maior variação %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variazione maggiore %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大の変化 %@"
+          }
+        }
+      }
+    },
     "Last 90 days: %lld windows reached 90%%, too few for a median." : {
       "localizations" : {
         "de" : {
@@ -85494,6 +85974,46 @@
         }
       }
     },
+    "Low %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Min. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mín. %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefstwert %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mín. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Min %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最低 %@"
+          }
+        }
+      }
+    },
     "MDM approved" : {
       "localizations" : {
         "de" : {
@@ -87683,10 +88203,10 @@
     },
     "Milestone" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jalon"
+            "value" : "Meilenstein"
           }
         },
         "es" : {
@@ -87695,16 +88215,10 @@
             "value" : "Hito"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meilenstein"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marco"
+            "value" : "Jalon"
           }
         },
         "it" : {
@@ -87717,6 +88231,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "マイルストーン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marco"
           }
         }
       }
@@ -109046,6 +109566,46 @@
         }
       }
     },
+    "Plain" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simple"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sencillo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfach"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simples"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semplice"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンプル"
+          }
+        }
+      }
+    },
     "Plan State Distribution" : {
       "localizations" : {
         "de" : {
@@ -127399,6 +127959,86 @@
         }
       }
     },
+    "Set it to plain, guided or annotated, or choose it under Customize › Chart style." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez plain, guided ou annotated, ou choisissez-le dans Personnaliser › Style des graphiques."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establézcalo en plain, guided o annotated, o elíjalo en Personalizar › Estilo de gráficos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie plain, guided oder annotated, oder wählen Sie es unter Anpassen › Diagrammstil."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina como plain, guided ou annotated, ou escolha em Personalizar › Estilo dos gráficos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostalo su plain, guided o annotated, oppure sceglilo in Personalizza › Stile dei grafici."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plain、guided、annotated のいずれかに設定するか、カスタマイズ › グラフのスタイルで選択してください。"
+          }
+        }
+      }
+    },
+    "Set it to standard or colour_blind_safe, or choose it under Customize › Chart style." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez standard ou colour_blind_safe, ou choisissez-le dans Personnaliser › Style des graphiques."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establézcalo en standard o colour_blind_safe, o elíjalo en Personalizar › Estilo de gráficos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie standard oder colour_blind_safe, oder wählen Sie es unter Anpassen › Diagrammstil."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina como standard ou colour_blind_safe, ou escolha em Personalizar › Estilo dos gráficos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostalo su standard o colour_blind_safe, oppure sceglilo in Personalizza › Stile dei grafici."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "standard または colour_blind_safe に設定するか、カスタマイズ › グラフのスタイルで選択してください。"
+          }
+        }
+      }
+    },
     "Set it to the https:// address of an RFC 3161 time-stamp authority in quotes, or remove it." : {
       "localizations" : {
         "de" : {
@@ -133713,6 +134353,46 @@
         }
       }
     },
+    "Standard colours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleurs standard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores estándar"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardfarben"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores padrão"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colori standard"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準の色"
+          }
+        }
+      }
+    },
     "Start a connection with %@" : {
       "localizations" : {
         "de" : {
@@ -134850,6 +135530,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Armazenamento: %1$@ (de %2$lld dispositivos que informaram)"
+          }
+        }
+      }
+    },
+    "Story" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relato"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussage"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narrativa"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Racconto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストーリー"
           }
         }
       }
@@ -138630,10 +139350,10 @@
     },
     "The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ligne en pointillés indique où la définition de ce chiffre a changé. La courbe n'est pas reliée de part et d'autre, et la variation affichée ne compare que des jours mesurés de la même façon."
+            "value" : "Die gestrichelte Linie markiert, wo sich die Definition dieses Werts geändert hat. Die Kurve wird dort nicht verbunden, und die angezeigte Veränderung vergleicht nur Tage, die gleich gemessen wurden."
           }
         },
         "es" : {
@@ -138642,16 +139362,10 @@
             "value" : "La línea discontinua marca dónde cambió la definición de esta cifra. La línea no se une a través de ella, y el cambio mostrado solo compara días medidos de la misma forma."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die gestrichelte Linie markiert, wo sich die Definition dieses Werts geändert hat. Die Kurve wird dort nicht verbunden, und die angezeigte Veränderung vergleicht nur Tage, die gleich gemessen wurden."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A linha tracejada marca onde a definição deste valor mudou. A linha não é ligada através dela, e a variação mostrada compara apenas dias medidos da mesma forma."
+            "value" : "La ligne en pointillés indique où la définition de ce chiffre a changé. La courbe n'est pas reliée de part et d'autre, et la variation affichée ne compare que des jours mesurés de la même façon."
           }
         },
         "it" : {
@@ -138664,6 +139378,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "破線は、この数値の定義が変わった位置を示します。線はその前後でつながっておらず、表示される変化は同じ方法で測定された日だけを比較しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha tracejada marca onde a definição deste valor mudou. A linha não é ligada através dela, e a variação mostrada compara apenas dias medidos da mesma forma."
+          }
+        }
+      }
+    },
+    "The data and a legend. Definition changes and alert levels are still marked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données et une légende. Les changements de définition et les seuils d'alerte restent indiqués."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos y una leyenda. Los cambios de definición y los umbrales de alerta se siguen marcando."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten und eine Legende. Definitionsänderungen und Warnschwellen werden weiterhin markiert."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados e uma legenda. Mudanças de definição e limites de alerta continuam marcados."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dati e una legenda. I cambi di definizione e le soglie di avviso restano indicati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データと凡例のみ。定義の変更とアラートしきい値は引き続き表示されます。"
           }
         }
       }
@@ -138710,16 +139470,16 @@
     },
     "The definition of %@ changed on %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Definition von %1$@ hat sich am %2$@ geändert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "The definition of %1$@ changed on %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La définition de %1$@ a changé le %2$@"
           }
         },
         "es" : {
@@ -138728,16 +139488,10 @@
             "value" : "La definición de %1$@ cambió el %2$@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Definition von %1$@ hat sich am %2$@ geändert"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A definição de %1$@ mudou em %2$@"
+            "value" : "La définition de %1$@ a changé le %2$@"
           }
         },
         "it" : {
@@ -138750,6 +139504,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@の定義は%2$@に変更されました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A definição de %1$@ mudou em %2$@"
           }
         }
       }
@@ -140872,6 +141632,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de origem é movida para %@ e nunca é excluída."
+          }
+        }
+      }
+    },
+    "The top %lld of %lld failing rules hold %@ of all failures." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The top %1$lld of %2$lld failing rules hold %3$@ of all failures."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les %1$lld premières des %2$lld règles en échec représentent %3$@ de tous les échecs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las %1$lld primeras de %2$lld reglas con fallos acumulan el %3$@ de todos los fallos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten %1$lld von %2$lld fehlschlagenden Regeln machen %3$@ aller Fehler aus."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As %1$lld primeiras de %2$lld regras com falha concentram %3$@ de todas as falhas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le prime %1$lld delle %2$lld regole non superate rappresentano il %3$@ di tutti gli errori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗しているルール %2$lld 件のうち上位 %1$lld 件が、全失敗の %3$@ を占めます。"
           }
         }
       }
