@@ -476,15 +476,11 @@ struct PatchView: View {
                     )
                     .foregroundStyle(by: .value("Title", title.title))
                     .interpolationMethod(.linear)
-                    .accessibilityLabel("\(title.title): \(PercentFormat.whole.text(pct)) adopted")
-                    // A title with one measured day has no line; the point keeps it visible.
-                    PointMark(
-                        x: .value("Date", point.date),
-                        y: .value("Adoption %", pct)
-                    )
-                    .foregroundStyle(by: .value("Title", title.title))
+                    // The line's own symbol, not a second mark per point; a title with one
+                    // measured day has no line, and the symbol keeps it visible.
+                    .symbol(.circle)
                     .symbolSize(16)
-                    .accessibilityHidden(true)
+                    .accessibilityLabel("\(title.title): \(PercentFormat.whole.text(pct)) adopted")
                 }
             }
         }

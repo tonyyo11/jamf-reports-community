@@ -736,17 +736,10 @@ struct TrendsView: View {
                                     .foregroundStyle(Color(hex: metric.colorHex))
                                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                                     .interpolationMethod(.linear)
-
-                                // Always-visible data point dots
-                                PointMark(x: .value("Date", point.date),
-                                          y: .value(label, point.value))
-                                    .foregroundStyle(Color.white)
+                                    // Always-visible dots; a one-day segment has no line
+                                    // but keeps its dot.
+                                    .symbol(.circle)
                                     .symbolSize(36)
-                                    .annotation(position: .overlay) {
-                                        Circle()
-                                            .stroke(Color(hex: metric.colorHex), lineWidth: 2.2)
-                                            .frame(width: 8, height: 8)
-                                    }
                             }
                         }
 
@@ -1318,18 +1311,8 @@ struct TrendsView: View {
             .foregroundStyle(color)
             .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.linear)
-
-            PointMark(
-                x: .value("Date", point.date),
-                y: .value(name, point.value)
-            )
-            .foregroundStyle(Color.white)
+            .symbol(.circle)
             .symbolSize(24)
-            .annotation(position: .overlay) {
-                Circle()
-                    .stroke(color, lineWidth: 1.8)
-                    .frame(width: 6, height: 6)
-            }
         }
     }
 
@@ -1729,19 +1712,8 @@ private struct ChartExportView: View {
                 .foregroundStyle(Color(hex: metric.colorHex))
                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.linear)
-
-                PointMark(
-                    x: .value("Date", point.date),
-                    y: .value(axisLabel, point.value)
-                )
-                .foregroundStyle(Color.white)
+                .symbol(.circle)
                 .symbolSize(point.index == points.indices.last ? 82 : 46)
-                .annotation(position: .overlay) {
-                    Circle()
-                        .stroke(Color(hex: metric.colorHex), lineWidth: 2.2)
-                        .frame(width: point.index == points.indices.last ? 11 : 8,
-                               height: point.index == points.indices.last ? 11 : 8)
-                }
             }
 
             if let lastPoint {

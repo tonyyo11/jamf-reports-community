@@ -171,9 +171,7 @@ private struct PlatformAdoptionChart: View {
                             .foregroundStyle(colors[index])
                             .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
                             .interpolationMethod(.linear)
-                        PointMark(x: .value("Date", point.date),
-                                  y: .value("Share", point.percent))
-                            .foregroundStyle(colors[index])
+                            .symbol(.circle)
                             .symbolSize(14)
                     }
                 }
