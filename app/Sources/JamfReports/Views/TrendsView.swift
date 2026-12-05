@@ -1212,7 +1212,8 @@ struct TrendsView: View {
             RuleMark(y: .value("Alert level", level.threshold))
                 .foregroundStyle(Theme.Colors.warn)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                .annotation(position: .top, alignment: .trailing, spacing: 2) {
+                .annotation(position: .top, alignment: .leading, spacing: 2,
+                            overflowResolution: Self.labelsInPlot) {
                     Text(levelText)
                         .font(.caption2)
                         .foregroundStyle(Theme.Colors.warn)
@@ -1250,12 +1251,12 @@ struct TrendsView: View {
             let unit = metric.unit
             PointMark(x: .value("Date", highlights.high.date), y: .value(label, highlights.high.value))
                 .symbolSize(0)
-                .annotation(position: .top, spacing: 4) {
+                .annotation(position: .top, spacing: 4, overflowResolution: Self.labelsInPlot) {
                     highlightLabel(L("High \(Self.metricValueText(highlights.high.value, unit: unit))"))
                 }
             PointMark(x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
                 .symbolSize(0)
-                .annotation(position: .bottom, spacing: 4) {
+                .annotation(position: .bottom, spacing: 4, overflowResolution: Self.labelsInPlot) {
                     highlightLabel(L("Low \(Self.metricValueText(highlights.low.value, unit: unit))"))
                 }
             if let change = highlights.largestChange {
@@ -1265,12 +1266,16 @@ struct TrendsView: View {
                     .symbolSize(0)
                     // Below the point when it is also the high, whose label is above it.
                     .annotation(position: change.to == highlights.high ? .bottom : .top,
-                                spacing: 4) {
+                                spacing: 4, overflowResolution: Self.labelsInPlot) {
                         highlightLabel(L("Largest change \(text)"))
                     }
             }
         }
     }
+
+    /// Keeps a label at the plot's edge inside the plot instead of clipping it.
+    private static let labelsInPlot = AnnotationOverflowResolution(x: .fit(to: .chart),
+                                                                   y: .fit(to: .chart))
 
     private func highlightLabel(_ text: String) -> some View {
         Text(text)

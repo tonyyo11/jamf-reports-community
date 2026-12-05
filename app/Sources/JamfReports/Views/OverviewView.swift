@@ -1009,7 +1009,8 @@ struct OverviewView: View {
         guard workspace.chartStory.annotates else { return nil }
         let total = workspace.demoMode
             ? DemoData.topFailingRules.reduce(0) { $0 + $1.fails } : live.failingRuleFailures
-        return Self.concentrationText(shown: failingRules.map(\.fails), ruleCount: failingRuleTotal,
+        return Self.concentrationText(shown: failingRules.prefix(Self.failingRulesShown).map(\.fails),
+                                      ruleCount: failingRuleTotal,
                                       totalFailures: total, format: percentFormat)
     }
 
@@ -1493,8 +1494,11 @@ struct OverviewView: View {
         size.isAccessibilitySize ? 2 : 1
     }
 
+    /// The bars the card draws; the concentration line counts the same rules.
+    private static let failingRulesShown = 6
+
     private var failingRulesBars: some View {
-        let rules = failingRules.prefix(6)
+        let rules = failingRules.prefix(Self.failingRulesShown)
         let maxFails = rules.map(\.fails).max() ?? 1
         return VStack(spacing: 8) {
             ForEach(Array(rules)) { r in
