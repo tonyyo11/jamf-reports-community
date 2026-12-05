@@ -143,7 +143,8 @@ final class StaleRecountTests: XCTestCase {
         // A later day records the rule in force at the upgrade, 30 days.
         let upgraded = day("2026-03-02", stale: 6, rule: StaleRule(days: 30))
         let resolved = try XCTUnwrap(
-            TrendStore.resolvingStale([summary, upgraded], rule: StaleRule(days: 60), dataDir: dir)
+            TrendStore.resolvingStale(
+                [summary, upgraded], rule: StaleRule(days: 60), dataDir: dir, budget: 10)
                 .first)
         XCTAssertEqual(resolved.staleCount, 4, "61, 1500, never, flagged")
         XCTAssertEqual(resolved.staleRule, RecordedStaleRule(StaleRule(days: 60)))
@@ -174,7 +175,7 @@ final class StaleRecountTests: XCTestCase {
         let summary = try written("", dataDir: dir)
         let basis = StaleRule(days: 30, basis: [.checkIn, .inventory])
         let resolved = try XCTUnwrap(
-            TrendStore.resolvingStale([summary], rule: basis, dataDir: dir).first)
+            TrendStore.resolvingStale([summary], rule: basis, dataDir: dir, budget: 10).first)
         // Inventory 30 days behind puts every Mac with a date past 30 days, plus never and
         // flagged.
         XCTAssertEqual(resolved.staleCount, 8)
@@ -262,5 +263,56 @@ final class StaleRecountTests: XCTestCase {
             days: ["2026-03-01"], rule: StaleRule(days: 30),
             dataDir: dir, budget: 0)
         XCTAssertTrue(ages.isEmpty)
+    }
+
+    func testAnInventorySnapshotPastTheCacheAgeIsNotRead() throws {
+        let dir = try dataDir(computers: true)
+        let summary = try written("", dataDir: dir)
+        let basis = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        // Both snapshots carry one stamp, so any limit keeps the pair; a negative one is no limit.
+        XCTAssertNotNil(TrendStore.snapshotStaleAges(
+            days: [summary.date], rule: basis, dataDir: dir, computersMaxAgeHours: -1)[summary.date])
+        let other = try dataDir(computers: false)
+        XCTAssertNil(TrendStore.snapshotStaleAges(
+            days: [summary.date], rule: basis, dataDir: other)[summary.date])
+    }
+
+    func testAPeriodReportRowAcrossARuleChangeExplainsItself() {
+        XCTAssertNotNil(PeriodReportModel.definitionNote(for: "staleCount"))
+    }
+
+    func testOnTheMainThreadOnlyAgesAlreadyMeasuredAreUsed() throws {
+        let dir = try dataDir(computers: true)
+        let summary = try written("", dataDir: dir)
+        let basis = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        XCTAssertTrue(Thread.isMainThread)
+        XCTAssertEqual(
+            TrendStore.resolvingStale([summary], rule: basis, dataDir: dir).first?.staleCount,
+            summary.staleCount, "nothing measured yet, so the day keeps its count")
+        _ = TrendStore.resolvingStale([summary], rule: basis, dataDir: dir, budget: 10)
+        XCTAssertEqual(
+            TrendStore.resolvingStale([summary], rule: basis, dataDir: dir).first?.staleCount, 8,
+            "measured once, so the main thread reads it")
+    }
+
+    func testAConfigThatDoesNotLoadLeavesEveryDayAsRecorded() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-StaleConfig-\(UUID().uuidString)", isDirectory: true)
+        roots.append(root)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let workspace = workspaces.appendingPathComponent("staleconfigprof", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let summary = try written("thresholds:\n  stale_device_days: 45\n", dataDir: try dataDir())
+        XCTAssertEqual(summary.staleCount, 5)
+        try "thresholds: [not, a, mapping\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let resolved = TrendStore.resolvingStale([summary], profile: "staleconfigprof")
+        XCTAssertEqual(resolved.first?.staleCount, 5, "not recounted at the default 30 days")
+        // No config.yaml at all: the default rule applies.
+        try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertEqual(TrendStore.resolvingStale([summary], profile: "staleconfigprof")
+            .first?.staleCount, 6)
     }
 }
