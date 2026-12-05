@@ -373,7 +373,7 @@ struct SecurityPostureView: View {
     }
 
     /// The versions behind a fix, at most `exposureRowLimit`, with the vulnerabilities and the
-    /// update that fixes them all.
+    /// newest release of their major to update to.
     private func exposureRows(_ exposure: ExploitedExposure) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(exposure.exposed.prefix(Self.exposureRowLimit), id: \.version) { row in
@@ -391,7 +391,7 @@ struct SecurityPostureView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if let fixed = row.fixedIn {
-                        Text("Update to \(fixed)")
+                        Text(Self.updateAdvice(fixed))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -407,6 +407,12 @@ struct SecurityPostureView: View {
     }
 
     nonisolated static let exposureRowLimit = 6
+
+    /// Always the newest release of the Mac's own major, never the release that fixed the
+    /// vulnerability: an in-between release can carry exploited vulnerabilities of its own.
+    nonisolated static func updateAdvice(_ newest: String) -> String {
+        L("Update to macOS \(newest) or later")
+    }
 
     /// "CVE-2026-1, CVE-2026-2, CVE-2026-3 and 2 more": the IDs are long, the count is what
     /// a reader compares.

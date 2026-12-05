@@ -206,7 +206,7 @@ A Jamf School workspace gets a Device health card instead; see
   SIP, firewall, Gatekeeper), prioritized action items, an Actively Exploited Vulnerabilities
   card, and an OS-version donut. The vulnerabilities card counts the Macs whose macOS
   version a later release of the same version fixed an actively exploited vulnerability in,
-  from the cached SOFA feed (CVE IDs and the update that fixes them per version; Macs on a
+  from the cached SOFA feed (CVE IDs and the newest release of that macOS version to update to; Macs on a
   version the feed no longer lists are counted apart). The rest follows the workspace's security policy (Config → Scoring): a control set to warning
   is not a P0 or P1 gap, an ignored one is left out, hardware-encrypted Macs with
   FileVault off are counted apart, and Macs that did not report a control are left out

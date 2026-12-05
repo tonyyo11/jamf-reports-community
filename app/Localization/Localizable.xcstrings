@@ -150301,42 +150301,42 @@
         }
       }
     },
-    "Update to %@" : {
+    "Update to macOS %@ or later" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf %@ aktualisieren"
+            "value" : "Auf macOS %@ oder neuer aktualisieren"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actualizar a %@"
+            "value" : "Actualizar a macOS %@ o posterior"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettre à jour vers %@"
+            "value" : "Mettre à jour vers macOS %@ ou ultérieur"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiorna a %@"
+            "value" : "Aggiorna a macOS %@ o successivo"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ にアップデート"
+            "value" : "macOS %@ 以降にアップデート"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Atualizar para %@"
+            "value" : "Atualizar para o macOS %@ ou posterior"
           }
         }
       }
