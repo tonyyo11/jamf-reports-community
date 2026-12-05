@@ -42,12 +42,10 @@ final class ChartsA11yTests: XCTestCase {
     }
 
     func testMultilineComparisonLabel() {
-        // The multi-metric comparison chart names all metrics it contains.
-        // "NIST" was removed — the label now uses the generic "Compliance" token.
-        let label = TrendsView.multilineComparisonChartLabel.lowercased()
-        XCTAssertTrue(label.contains("filevault"), "Must mention FileVault")
-        XCTAssertTrue(label.contains("compliance"), "Must mention Compliance")
-        XCTAssertTrue(label.contains("macos"), "Must mention macOS")
+        // The comparison chart names the lines it draws.
+        let label = TrendsView.comparisonChartLabel(["FileVault", "Firewall", "Patch compliance"])
+        XCTAssertTrue(label.hasPrefix("Comparison of FileVault, Firewall"), label)
+        XCTAssertTrue(label.hasSuffix("and Patch compliance"), label)
     }
 
     func testStabilityChartLabel() {
