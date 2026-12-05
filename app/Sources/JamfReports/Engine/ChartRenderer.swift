@@ -11,6 +11,8 @@ struct ChartSeries: Sendable {
     let points: [(date: Date, value: Double)]
     /// Days the series' definition changed: the line chart breaks there and marks the day.
     var definitionChanges: [Date] = []
+    /// What the latest of those changes changed, appended to its footnote clause.
+    var definitionChangeReason: String? = nil
 }
 
 struct BarChartData: Sendable {
@@ -193,8 +195,11 @@ enum ChartRenderer {
     /// "Patch % definition changed on 3 Nov 2026", one clause per series that changed.
     static func definitionChangeNote(_ series: [ChartSeries], calendar: Calendar) -> String? {
         let clauses = series.flatMap { s in
-            s.definitionChanges.sorted().map { day in
-                "\(s.label) definition changed on \(dayLabel(day, calendar: calendar, withYear: true))"
+            let days = s.definitionChanges.sorted()
+            return days.map { day in
+                let clause = "\(s.label) definition changed on \(dayLabel(day, calendar: calendar, withYear: true))"
+                guard day == days.last, let reason = s.definitionChangeReason else { return clause }
+                return "\(clause): \(reason)"
             }
         }
         return clauses.isEmpty ? nil : clauses.joined(separator: "; ")

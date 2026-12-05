@@ -8,6 +8,9 @@ struct TrendsView: View {
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
+    /// The small line in each metric pill; off leaves the change, and the pill still opens
+    /// the full chart.
+    @AppStorage("trendPillMiniCharts") private var showsPillMiniCharts = true
 
     // WCAG 1.4.4: Dynamic Type scaling for KPI numerals
     @ScaledMetric(relativeTo: .largeTitle) private var heroMetricSize: CGFloat = 44
@@ -512,6 +515,11 @@ struct TrendsView: View {
                     selection: $range,
                     options: TrendRange.allCases.map { ($0, $0.rawValue, nil) }
                 )
+                PNPButton(title: showsPillMiniCharts ? L("Hide mini charts") : L("Show mini charts"),
+                          icon: "chart.line.uptrend.xyaxis", iconOnly: true) {
+                    showsPillMiniCharts.toggle()
+                }
+                .disabled(ManagedPreference.isForced("trendPillMiniCharts"))
                 PNPButton(title: isExporting ? L("Exporting…") : L("Export PNG"), icon: "arrow.down.circle") {
                     Task { await exportChartPNG() }
                 }
@@ -603,7 +611,7 @@ struct TrendsView: View {
                     metric: m, series: changeSeries(for: m, series), format: percentFormat))
                     .font(Theme.Fonts.mono(10.5, weight: .semibold))
                     .foregroundStyle(verdictColor(verdict))
-                if sparkValues.count >= 2 {
+                if showsPillMiniCharts, sparkValues.count >= 2 {
                     Sparkline(
                         values: sparkValues,
                         color: verdict == .neutral ? Theme.Colors.gold : verdictColor(verdict),
@@ -1299,7 +1307,9 @@ struct TrendsView: View {
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
         } else if !definitionChanges.isEmpty {
-            Text("The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way.")
+            let reason = workspaceStore.demoMode ? nil : trendStore.definitionChangeReason(metric: metric)
+            Text([reason, L("The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way.")]
+                .compactMap { $0 }.joined(separator: " "))
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)

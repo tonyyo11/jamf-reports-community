@@ -23,6 +23,7 @@ struct OverviewView: View {
     /// When enabled, "Generate Report" runs a Health Audit before generating so
     /// audit-derived workbook content is current. Shared with GenerateSheet.
     @AppStorage("includeAuditInGenerate") private var includeAuditInGenerate = false
+    @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
     /// T-13 fingerprints captured from the live generate log so the success
     /// toast can surface the first artifact's 12-char short hash. Cleared
     /// after each run completes. PR-15.
@@ -981,6 +982,17 @@ struct OverviewView: View {
         workspace.demoMode ? DemoData.osDistribution : live.osDistribution
     }
 
+    /// The card's slices: with Settings' grouping on (the default) the small versions become
+    /// one grey "Other" slice. The detail view and the versions count keep every version.
+    private var osCardRows: [OSDistribution] {
+        guard groupsSmallOSVersions else { return osRows }
+        let (shown, rest) = OSVersionName.grouped(osRows, version: \.version, count: \.count)
+        guard !rest.isEmpty else { return shown }
+        return shown + [OSDistribution(
+            version: L("Other (\(rest.count) versions)"), count: rest.reduce(0) { $0 + $1.count },
+            pct: rest.reduce(0) { $0 + $1.pct }, colorHex: ChartPalette.neutralHex, current: false)]
+    }
+
     /// Percent of Macs on their major's newest release; nil when unknown.
     private var osCurrentShare: Double? {
         guard workspace.demoMode else { return live.osCurrentShare }
@@ -1373,7 +1385,7 @@ struct OverviewView: View {
                     HStack(alignment: .center, spacing: 18) {
                         donut
                         VStack(alignment: .leading, spacing: 6) {
-                            ForEach(osRows) { o in
+                            ForEach(osCardRows) { o in
                                 HStack(spacing: 8) {
                                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                                         .fill(Color(hex: o.colorHex))
@@ -1452,7 +1464,7 @@ struct OverviewView: View {
         let summary = share.map {
             L("macOS distribution donut chart: \(percentFormat.numberText($0)) percent of Macs are on the newest release of their macOS version")
         } ?? L("macOS distribution donut chart: \(osDeviceCount) Macs")
-        return Chart(osRows) { o in
+        return Chart(osCardRows) { o in
             SectorMark(
                 angle: .value("Devices", o.pct),
                 innerRadius: .ratio(0.62),

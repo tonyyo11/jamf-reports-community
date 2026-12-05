@@ -28,6 +28,8 @@ the app, so it sees the same preferences and profiles.
 | `skipExpensiveCollections` | Boolean | `false` | Leave the four per-device report commands (EA results, patch failures, update failures, device compliance) and the per-device scan out of the collects the app runs while open, and stop the health strip expecting them. Scheduled runs, and the app's catch-up and repair collects, do not read it. Read at each collect. | Yes |
 | `workspacesRootPath` | String | absent (`~/Jamf-Reports`) | The folder that holds every workspace. An absolute path: `~` and `$HOME` are not expanded. Read on every use, by the app and the background item. | Yes |
 | `defaultTrendRange` | String | `W4` | The range Overview and Trends open on: `W4`, `W12`, `W26`, `W52` or `All`. | Yes |
+| `groupSmallOSVersions` | Boolean | `true` | The macOS version donuts on Overview and Security Posture show the six versions with the most Macs, and the newest release, and put the rest in one grey Other slice. `false` shows every version. The details list every version either way. | Yes |
+| `trendPillMiniCharts` | Boolean | `true` | The small line beside each metric's change in Trends' metric buttons. `false` shows only the change. | Yes |
 | `hiddenTabs` | String | empty | Sidebar tabs to hide, as a comma-separated list. Overview, Computers, Data Sources and Settings are never hidden. To get the value, hide the tabs in Settings › Sidebar Visibility on a test Mac and run `defaults read com.tonyyo.jamfreports hiddenTabs`. | Yes |
 
 **Managed values win.** macOS returns a configuration profile's value to the app ahead of

@@ -419,4 +419,15 @@ final class ChartPaletteTests: XCTestCase {
         XCTAssertEqual(Theme.ChartColors.colors(forTitles: ["Firefox"], scheme: .light).map(hex),
                        ChartPalette.hexes(for: .title, keys: ["Firefox"], scheme: .light))
     }
+
+    /// The band list every band chart reads follows the colour set at the time it is read.
+    func testBandColoursFollowTheColourSet() {
+        let standard = ChartPalette.complianceBandColors
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            XCTAssertEqual(ChartPalette.complianceBandColors.first,
+                           ChartPalette.cgColor(hex: 0x248AF0))
+            XCTAssertNotEqual(ChartPalette.complianceBandColors, standard)
+        }
+        XCTAssertEqual(ChartPalette.complianceBandColors, standard)
+    }
 }

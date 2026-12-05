@@ -6638,10 +6638,10 @@
     },
     "%@ is not plain, guided or annotated, so charts are guided." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ n'est ni plain, ni guided, ni annotated : les graphiques sont donc en mode guided."
+            "value" : "%@ ist weder plain, guided noch annotated, daher verwenden Diagramme guided."
           }
         },
         "es" : {
@@ -6650,16 +6650,10 @@
             "value" : "%@ no es plain, guided ni annotated, así que los gráficos usan guided."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ist weder plain, guided noch annotated, daher verwenden Diagramme guided."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não é plain, guided nem annotated, então os gráficos usam guided."
+            "value" : "%@ n'est ni plain, ni guided, ni annotated : les graphiques sont donc en mode guided."
           }
         },
         "it" : {
@@ -6673,15 +6667,21 @@
             "state" : "translated",
             "value" : "%@ は plain、guided、annotated のいずれでもないため、グラフは guided になります。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é plain, guided nem annotated, então os gráficos usam guided."
+          }
         }
       }
     },
     "%@ is not standard or colour_blind_safe, so charts use the standard colours." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ n'est ni standard ni colour_blind_safe : les graphiques utilisent les couleurs standard."
+            "value" : "%@ ist weder standard noch colour_blind_safe, daher verwenden Diagramme die Standardfarben."
           }
         },
         "es" : {
@@ -6690,16 +6690,10 @@
             "value" : "%@ no es standard ni colour_blind_safe, así que los gráficos usan los colores estándar."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ist weder standard noch colour_blind_safe, daher verwenden Diagramme die Standardfarben."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não é standard nem colour_blind_safe, então os gráficos usam as cores padrão."
+            "value" : "%@ n'est ni standard ni colour_blind_safe : les graphiques utilisent les couleurs standard."
           }
         },
         "it" : {
@@ -6712,6 +6706,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ は standard でも colour_blind_safe でもないため、グラフは標準の色を使います。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é standard nem colour_blind_safe, então os gráficos usam as cores padrão."
           }
         }
       }
@@ -28178,6 +28178,46 @@
         }
       }
     },
+    "A small line beside each metric's change on Trends. Off shows only the change; the button still opens the full chart." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine kleine Linie neben der Änderung jeder Kennzahl in Trends. Aus zeigt nur die Änderung; die Schaltfläche öffnet weiterhin das vollständige Diagramm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una pequeña línea junto al cambio de cada métrica en Tendencias. Desactivado, solo se muestra el cambio; el botón sigue abriendo el gráfico completo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une petite courbe à côté de la variation de chaque indicateur dans Tendances. Désactivé, seule la variation s'affiche ; le bouton ouvre toujours le graphique complet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una piccola linea accanto alla variazione di ogni metrica in Tendenze. Disattivato mostra solo la variazione; il pulsante apre comunque il grafico completo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンドで各指標の変化の横に表示する小さな線。オフにすると変化のみを表示します。ボタンを押すと引き続き完全なグラフを開きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma pequena linha ao lado da variação de cada métrica em Tendências. Desligado, mostra só a variação; o botão continua abrindo o gráfico completo."
+          }
+        }
+      }
+    },
     "A snapshot could not be read" : {
       "localizations" : {
         "de" : {
@@ -31554,10 +31594,10 @@
     },
     "Adds a one-line takeaway, shading past an alert level, and labels at the ends of lines." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoute une conclusion d'une ligne, un ombrage au-delà d'un seuil d'alerte et des libellés en bout de courbe."
+            "value" : "Fügt eine einzeilige Kernaussage, eine Schattierung jenseits einer Warnschwelle und Beschriftungen am Linienende hinzu."
           }
         },
         "es" : {
@@ -31566,16 +31606,10 @@
             "value" : "Añade una conclusión de una línea, sombreado más allá de un umbral de alerta y etiquetas al final de las líneas."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt eine einzeilige Kernaussage, eine Schattierung jenseits einer Warnschwelle und Beschriftungen am Linienende hinzu."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adiciona uma conclusão de uma linha, sombreamento além de um limite de alerta e rótulos no fim das linhas."
+            "value" : "Ajoute une conclusion d'une ligne, un ombrage au-delà d'un seuil d'alerte et des libellés en bout de courbe."
           }
         },
         "it" : {
@@ -31588,6 +31622,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 行の要点、アラートしきい値を超えた部分の網掛け、線の端のラベルを追加します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adiciona uma conclusão de uma linha, sombreamento além de um limite de alerta e rótulos no fim das linhas."
           }
         }
       }
@@ -33315,10 +33355,10 @@
     },
     "Also labels each line's high, low and largest change, and how much of a ranked list its top entries hold." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indique aussi le maximum, le minimum et la plus forte variation de chaque courbe, et la part d'une liste classée détenue par ses premières entrées."
+            "value" : "Beschriftet außerdem Höchst- und Tiefstwert sowie die größte Veränderung jeder Linie und wie viel einer Rangliste auf ihre ersten Einträge entfällt."
           }
         },
         "es" : {
@@ -33327,16 +33367,10 @@
             "value" : "También marca el máximo, el mínimo y el mayor cambio de cada línea, y cuánto de una lista ordenada acumulan sus primeras entradas."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beschriftet außerdem Höchst- und Tiefstwert sowie die größte Veränderung jeder Linie und wie viel einer Rangliste auf ihre ersten Einträge entfällt."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Também rotula o máximo, o mínimo e a maior variação de cada linha, e quanto de uma lista ordenada suas primeiras entradas concentram."
+            "value" : "Indique aussi le maximum, le minimum et la plus forte variation de chaque courbe, et la part d'une liste classée détenue par ses premières entrées."
           }
         },
         "it" : {
@@ -33349,6 +33383,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "各線の最高値、最低値、最大の変化と、ランキング上位の項目が占める割合も表示します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também rotula o máximo, o mínimo e a maior variação de cada linha, e quanto de uma lista ordenada suas primeiras entradas concentram."
           }
         }
       }
@@ -33715,10 +33755,10 @@
     },
     "Annotated" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Annoté"
+            "value" : "Annotiert"
           }
         },
         "es" : {
@@ -33727,16 +33767,10 @@
             "value" : "Anotado"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Annotiert"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anotado"
+            "value" : "Annoté"
           }
         },
         "it" : {
@@ -33749,6 +33783,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "注釈付き"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anotado"
           }
         }
       }
@@ -41117,10 +41157,10 @@
     },
     "Chart style" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Style des graphiques"
+            "value" : "Diagrammstil"
           }
         },
         "es" : {
@@ -41129,16 +41169,10 @@
             "value" : "Estilo de gráficos"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diagrammstil"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estilo dos gráficos"
+            "value" : "Style des graphiques"
           }
         },
         "it" : {
@@ -41151,6 +41185,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "グラフのスタイル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilo dos gráficos"
           }
         }
       }
@@ -44901,10 +44941,10 @@
     },
     "Colour-blind safe" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adapté au daltonisme"
+            "value" : "Für Farbenblinde geeignet"
           }
         },
         "es" : {
@@ -44913,16 +44953,10 @@
             "value" : "Apto para daltonismo"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für Farbenblinde geeignet"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguro para daltonismo"
+            "value" : "Adapté au daltonisme"
           }
         },
         "it" : {
@@ -44936,55 +44970,61 @@
             "state" : "translated",
             "value" : "色覚多様性に配慮"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguro para daltonismo"
+          }
         }
       }
     },
-    "Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. Compliance bands are safe in both." : {
+    "Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. It also colours compliance bands from blue (Pass) to orange (High)." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le mode adapté au daltonisme utilise six teintes qui restent distinctes en cas de daltonisme rouge-vert ou bleu-jaune. Les tranches de conformité sont adaptées dans les deux modes."
+            "value" : "Die farbenblindsichere Palette nutzt sechs Farbtöne, die bei Rot-Grün- und Blau-Gelb-Farbenblindheit unterscheidbar bleiben. Sie färbt auch die Compliance-Stufen von Blau (Bestanden) bis Orange (Hoch)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El modo apto para daltonismo usa seis tonos que siguen distinguiéndose con daltonismo rojo-verde y azul-amarillo. Los tramos de cumplimiento son aptos en ambos."
+            "value" : "El juego apto para daltonismo usa seis tonos que se distinguen con daltonismo rojo-verde y azul-amarillo. También colorea las franjas de cumplimiento del azul (Aprobado) al naranja (Alto)."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Modus für Farbenblinde verwendet sechs Farbtöne, die bei Rot-Grün- und Blau-Gelb-Farbenblindheit unterscheidbar bleiben. Die Compliance-Stufen sind in beiden geeignet."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O modo seguro para daltonismo usa seis tons que continuam distintos com daltonismo vermelho-verde e azul-amarelo. As faixas de conformidade são seguras em ambos."
+            "value" : "Le jeu adapté au daltonisme utilise six teintes qui restent distinctes pour le daltonisme rouge-vert et bleu-jaune. Il colore aussi les tranches de conformité du bleu (Réussite) à l'orange (Élevé)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La modalità adatta al daltonismo usa sei tonalità che restano distinguibili con il daltonismo rosso-verde e blu-giallo. Le fasce di conformità sono adatte in entrambe."
+            "value" : "Il set adatto al daltonismo usa sei tonalità che restano distinte con il daltonismo rosso-verde e blu-giallo. Colora anche le fasce di conformità dal blu (Superato) all'arancione (Alto)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "色覚多様性に配慮した配色は、赤緑・青黄の色覚の違いがあっても区別できる 6 色を使います。コンプライアンスの区分はどちらでも区別できます。"
+            "value" : "色覚多様性対応の配色は、赤緑・青黄の色覚異常でも区別できる 6 色を使います。コンプライアンスの区分も青（合格）からオレンジ（高）で塗り分けます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O conjunto seguro para daltonismo usa seis tons que continuam distintos no daltonismo vermelho-verde e azul-amarelo. Ele também colore as faixas de conformidade do azul (Aprovado) ao laranja (Alto)."
           }
         }
       }
     },
     "Colours" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couleurs"
+            "value" : "Farben"
           }
         },
         "es" : {
@@ -44993,16 +45033,10 @@
             "value" : "Colores"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Farben"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cores"
+            "value" : "Couleurs"
           }
         },
         "it" : {
@@ -45015,6 +45049,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "色"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores"
           }
         }
       }
@@ -45991,6 +46031,46 @@
         }
       }
     },
+    "Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read. Before, it was the benchmark's own results." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compliance wurde zu einer Schätzung: dem Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper, weil keine Benchmark-Ergebnisse gelesen wurden. Vorher waren es die Ergebnisse des Benchmarks selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cumplimiento pasó a ser una estimación, la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados, porque no se leyeron resultados de la referencia de control. Antes eran los resultados de la propia referencia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformité est devenue une estimation, la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés, car aucun résultat de référentiel de contrôle n'a été lu. Avant, c'étaient les résultats du référentiel lui-même."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformità è diventata una stima, la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi, perché non sono stati letti risultati del benchmark. Prima erano i risultati del benchmark stesso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベンチマークの結果を読み取れなかったため、コンプライアンスは FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値になりました。以前はベンチマーク自体の結果でした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conformidade passou a ser uma estimativa, a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados, porque nenhum resultado de benchmark foi lido. Antes, eram os resultados do próprio benchmark."
+          }
+        }
+      }
+    },
     "Compliance benchmark" : {
       "localizations" : {
         "de" : {
@@ -46187,6 +46267,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A conformidade está ativada, mas failures_count_column ou failures_list_column está vazio."
+          }
+        }
+      }
+    },
+    "Compliance now reads the benchmark's own results. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compliance liest jetzt die Ergebnisse des Benchmarks selbst. Vorher war es eine Schätzung: der Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cumplimiento ahora lee los resultados de la propia referencia de control. Antes era una estimación: la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformité lit désormais les résultats du référentiel de contrôle lui-même. Avant, c'était une estimation : la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformità ora legge i risultati del benchmark stesso. Prima era una stima: la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンプライアンスはベンチマーク自体の結果を読み取るようになりました。以前は FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値でした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conformidade agora lê os resultados do próprio benchmark. Antes, era uma estimativa: a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados."
           }
         }
       }
@@ -63553,6 +63673,46 @@
         }
       }
     },
+    "Every mobile device is now judged against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Mobilgerät wird jetzt an den Versionen seiner eigenen Plattform gemessen, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada dispositivo móvil se compara ahora con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque appareil mobile est désormais comparé aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni dispositivo mobile viene ora valutato rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各モバイルデバイスを、Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada dispositivo móvel agora é avaliado pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
+          }
+        }
+      }
+    },
     "Every mobile device type" : {
       "localizations" : {
         "de" : {
@@ -74187,6 +74347,46 @@
         }
       }
     },
+    "Group small macOS versions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleine macOS-Versionen zusammenfassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar las versiones de macOS pequeñas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regrouper les petites versions de macOS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raggruppa le versioni di macOS minori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少数の macOS バージョンをまとめる"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar versões pequenas do macOS"
+          }
+        }
+      }
+    },
     "Groups & Searches" : {
       "localizations" : {
         "de" : {
@@ -74229,10 +74429,10 @@
     },
     "Guided" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guidé"
+            "value" : "Geführt"
           }
         },
         "es" : {
@@ -74241,16 +74441,10 @@
             "value" : "Guiado"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geführt"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guiado"
+            "value" : "Guidé"
           }
         },
         "it" : {
@@ -74263,6 +74457,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ガイド付き"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guiado"
           }
         }
       }
@@ -74794,6 +74994,46 @@
         }
       }
     },
+    "Hide mini charts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini-Diagramme ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar minigráficos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les mini-graphiques"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi mini grafici"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ミニグラフを隠す"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar minigráficos"
+          }
+        }
+      }
+    },
     "Hide objects" : {
       "localizations" : {
         "de" : {
@@ -74957,10 +75197,10 @@
     },
     "High %@" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Max. %@"
+            "value" : "Höchstwert %@"
           }
         },
         "es" : {
@@ -74969,16 +75209,10 @@
             "value" : "Máx. %@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Höchstwert %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Máx. %@"
+            "value" : "Max. %@"
           }
         },
         "it" : {
@@ -74991,6 +75225,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最高 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máx. %@"
           }
         }
       }
@@ -82225,10 +82465,10 @@
     },
     "Largest change %@" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus forte variation %@"
+            "value" : "Größte Veränderung %@"
           }
         },
         "es" : {
@@ -82237,16 +82477,10 @@
             "value" : "Mayor cambio %@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Größte Veränderung %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maior variação %@"
+            "value" : "Plus forte variation %@"
           }
         },
         "it" : {
@@ -82259,6 +82493,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最大の変化 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maior variação %@"
           }
         }
       }
@@ -85976,10 +86216,10 @@
     },
     "Low %@" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Min. %@"
+            "value" : "Tiefstwert %@"
           }
         },
         "es" : {
@@ -85988,16 +86228,10 @@
             "value" : "Mín. %@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiefstwert %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mín. %@"
+            "value" : "Min. %@"
           }
         },
         "it" : {
@@ -86010,6 +86244,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最低 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mín. %@"
           }
         }
       }
@@ -88277,6 +88517,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mín · Máx · Méd"
+          }
+        }
+      }
+    },
+    "Mini charts in Trends buttons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini-Diagramme in den Trends-Schaltflächen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minigráficos en los botones de Tendencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini-graphiques dans les boutons de Tendances"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini grafici nei pulsanti di Tendenze"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンドのボタン内のミニグラフ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minigráficos nos botões de Tendências"
           }
         }
       }
@@ -106103,46 +106383,6 @@
         }
       }
     },
-    "Other (%lld)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere (%lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otros (%lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autres (%lld)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altri (%lld)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他（%lld）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outros (%lld)"
-          }
-        }
-      }
-    },
     "Other (1 version)" : {
       "localizations" : {
         "de" : {
@@ -108039,6 +108279,46 @@
         }
       }
     },
+    "Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Patch-Compliance wird jetzt nach Geräten gewichtet: der Anteil aller Patch-Titel-Installationen auf der neuesten Version, sodass ein Titel auf 500 Macs mehr zählt als einer auf 5. Vorher war es der Durchschnitt der Prozentwerte der einzelnen Titel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cumplimiento de parches ahora se pondera por dispositivo: la proporción de todas las instalaciones de títulos de parche en la última versión, así que un título en 500 Mac cuenta más que uno en 5. Antes era la media del porcentaje de cada título."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformité des correctifs est désormais pondérée par appareil : la part de toutes les installations de titres de correctif sur la dernière version, donc un titre présent sur 500 Mac compte plus qu'un titre sur 5. Avant, c'était la moyenne du pourcentage de chaque titre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformità patch è ora ponderata per dispositivo: la quota di tutte le installazioni dei titoli patch all'ultima versione, quindi un titolo su 500 Mac conta più di uno su 5. Prima era la media della percentuale di ciascun titolo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチコンプライアンスはデバイス単位で重み付けするようになりました。全パッチタイトルのインストールのうち最新バージョンの割合なので、500 台の Mac にあるタイトルは 5 台のタイトルより重く数えます。以前は各タイトルの割合の平均でした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conformidade de patches agora é ponderada por dispositivo: a parcela de todas as instalações de títulos de patch na versão mais recente, então um título em 500 Macs pesa mais que um em 5. Antes, era a média do percentual de cada título."
+          }
+        }
+      }
+    },
     "Patch data stops updating. Patch screens and report tabs keep showing what was last collected, with its date; the daily summary and the patch part of the Security Score stop using it." : {
       "localizations" : {
         "de" : {
@@ -109568,10 +109848,10 @@
     },
     "Plain" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Simple"
+            "value" : "Einfach"
           }
         },
         "es" : {
@@ -109580,16 +109860,10 @@
             "value" : "Sencillo"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einfach"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Simples"
+            "value" : "Simple"
           }
         },
         "it" : {
@@ -109602,6 +109876,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "シンプル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simples"
           }
         }
       }
@@ -127961,10 +128241,10 @@
     },
     "Set it to plain, guided or annotated, or choose it under Customize › Chart style." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indiquez plain, guided ou annotated, ou choisissez-le dans Personnaliser › Style des graphiques."
+            "value" : "Setzen Sie plain, guided oder annotated, oder wählen Sie es unter Anpassen › Diagrammstil."
           }
         },
         "es" : {
@@ -127973,16 +128253,10 @@
             "value" : "Establézcalo en plain, guided o annotated, o elíjalo en Personalizar › Estilo de gráficos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setzen Sie plain, guided oder annotated, oder wählen Sie es unter Anpassen › Diagrammstil."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Defina como plain, guided ou annotated, ou escolha em Personalizar › Estilo dos gráficos."
+            "value" : "Indiquez plain, guided ou annotated, ou choisissez-le dans Personnaliser › Style des graphiques."
           }
         },
         "it" : {
@@ -127996,15 +128270,21 @@
             "state" : "translated",
             "value" : "plain、guided、annotated のいずれかに設定するか、カスタマイズ › グラフのスタイルで選択してください。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina como plain, guided ou annotated, ou escolha em Personalizar › Estilo dos gráficos."
+          }
         }
       }
     },
     "Set it to standard or colour_blind_safe, or choose it under Customize › Chart style." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indiquez standard ou colour_blind_safe, ou choisissez-le dans Personnaliser › Style des graphiques."
+            "value" : "Setzen Sie standard oder colour_blind_safe, oder wählen Sie es unter Anpassen › Diagrammstil."
           }
         },
         "es" : {
@@ -128013,16 +128293,10 @@
             "value" : "Establézcalo en standard o colour_blind_safe, o elíjalo en Personalizar › Estilo de gráficos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setzen Sie standard oder colour_blind_safe, oder wählen Sie es unter Anpassen › Diagrammstil."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Defina como standard ou colour_blind_safe, ou escolha em Personalizar › Estilo dos gráficos."
+            "value" : "Indiquez standard ou colour_blind_safe, ou choisissez-le dans Personnaliser › Style des graphiques."
           }
         },
         "it" : {
@@ -128035,6 +128309,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "standard または colour_blind_safe に設定するか、カスタマイズ › グラフのスタイルで選択してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina como standard ou colour_blind_safe, ou escolha em Personalizar › Estilo dos gráficos."
           }
         }
       }
@@ -130802,6 +131082,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar no Finder"
+          }
+        }
+      }
+    },
+    "Show mini charts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini-Diagramme einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar minigráficos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les mini-graphiques"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra mini grafici"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ミニグラフを表示"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar minigráficos"
           }
         }
       }
@@ -134355,10 +134675,10 @@
     },
     "Standard colours" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couleurs standard"
+            "value" : "Standardfarben"
           }
         },
         "es" : {
@@ -134367,16 +134687,10 @@
             "value" : "Colores estándar"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standardfarben"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cores padrão"
+            "value" : "Couleurs standard"
           }
         },
         "it" : {
@@ -134389,6 +134703,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標準の色"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores padrão"
           }
         }
       }
@@ -135536,10 +135856,10 @@
     },
     "Story" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Récit"
+            "value" : "Aussage"
           }
         },
         "es" : {
@@ -135548,16 +135868,10 @@
             "value" : "Relato"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aussage"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Narrativa"
+            "value" : "Récit"
           }
         },
         "it" : {
@@ -135570,6 +135884,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ストーリー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narrativa"
           }
         }
       }
@@ -139390,10 +139710,10 @@
     },
     "The data and a legend. Definition changes and alert levels are still marked." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les données et une légende. Les changements de définition et les seuils d'alerte restent indiqués."
+            "value" : "Die Daten und eine Legende. Definitionsänderungen und Warnschwellen werden weiterhin markiert."
           }
         },
         "es" : {
@@ -139402,16 +139722,10 @@
             "value" : "Los datos y una leyenda. Los cambios de definición y los umbrales de alerta se siguen marcando."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Daten und eine Legende. Definitionsänderungen und Warnschwellen werden weiterhin markiert."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados e uma legenda. Mudanças de definição e limites de alerta continuam marcados."
+            "value" : "Les données et une légende. Les changements de définition et les seuils d'alerte restent indiqués."
           }
         },
         "it" : {
@@ -139424,6 +139738,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "データと凡例のみ。定義の変更とアラートしきい値は引き続き表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados e uma legenda. Mudanças de definição e limites de alerta continuam marcados."
           }
         }
       }
@@ -140870,6 +141190,46 @@
         }
       }
     },
+    "The macOS donuts on Overview and Security Posture show the %lld versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die macOS-Ringdiagramme in Übersicht und Sicherheitsstatus zeigen die %lld Versionen mit den meisten Macs und die neueste Version und fassen den Rest in einem grauen Segment „Andere“ zusammen. Die Details listen jede Version."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los anillos de macOS de Resumen y Postura de seguridad muestran las %lld versiones con más Mac, y la versión más reciente, y agrupan el resto en una porción gris Otras. El detalle muestra todas las versiones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les anneaux macOS de Vue d'ensemble et de Posture de sécurité affichent les %lld versions qui comptent le plus de Mac, et la version la plus récente, et regroupent le reste dans une part grise Autre. Le détail liste toutes les versions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli anelli di macOS in Panoramica e Postura di sicurezza mostrano le %lld versioni con più Mac, e la versione più recente, e raggruppano il resto in una fetta grigia Altro. Il dettaglio elenca tutte le versioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要とセキュリティ状況の macOS ドーナツグラフは、Mac の台数が多い %lld バージョンと最新リリースを表示し、残りを灰色の「その他」1 区分にまとめます。詳細にはすべてのバージョンが表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os anéis do macOS em Visão geral e Postura de segurança mostram as %lld versões com mais Macs, e a versão mais recente, e agrupam o resto em uma fatia cinza Outras. Os detalhes listam todas as versões."
+          }
+        }
+      }
+    },
     "The merge did not start: %@" : {
       "localizations" : {
         "de" : {
@@ -141638,16 +141998,16 @@
     },
     "The top %lld of %lld failing rules hold %@ of all failures." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten %1$lld von %2$lld fehlschlagenden Regeln machen %3$@ aller Fehler aus."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "The top %1$lld of %2$lld failing rules hold %3$@ of all failures."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les %1$lld premières des %2$lld règles en échec représentent %3$@ de tous les échecs."
           }
         },
         "es" : {
@@ -141656,16 +142016,10 @@
             "value" : "Las %1$lld primeras de %2$lld reglas con fallos acumulan el %3$@ de todos los fallos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die ersten %1$lld von %2$lld fehlschlagenden Regeln machen %3$@ aller Fehler aus."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As %1$lld primeiras de %2$lld regras com falha concentram %3$@ de todas as falhas."
+            "value" : "Les %1$lld premières des %2$lld règles en échec représentent %3$@ de tous les échecs."
           }
         },
         "it" : {
@@ -141678,6 +142032,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失敗しているルール %2$lld 件のうち上位 %1$lld 件が、全失敗の %3$@ を占めます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As %1$lld primeiras de %2$lld regras com falha concentram %3$@ de todas as falhas."
           }
         }
       }

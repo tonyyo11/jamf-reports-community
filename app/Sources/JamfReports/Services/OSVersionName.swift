@@ -54,3 +54,31 @@ enum OSVersionName {
         !part.isEmpty && part.allSatisfy { ("0"..."9").contains($0) }
     }
 }
+
+extension OSVersionName {
+    /// The `@AppStorage` key for grouping a version donut's small slices (on when absent).
+    static let groupsSmallVersionsKey = "groupSmallOSVersions"
+
+    /// The slices a version donut keeps when grouping; the rest become one "Other" slice.
+    static let donutSlices = 6
+
+    /// Splits a donut's rows into the `keep` with the most Macs and the rest, in their own
+    /// order. The newest version is always kept, so a new release's adoption stays visible.
+    /// A rest of one row is not worth a slice of its own name, so nothing is grouped then.
+    static func grouped<Row>(
+        _ rows: [Row], keep: Int = donutSlices,
+        version: (Row) -> String, count: (Row) -> Int
+    ) -> (shown: [Row], rest: [Row]) {
+        guard keep > 0, rows.count > keep + 1 else { return (rows, []) }
+        let order = rows.indices.sorted { count(rows[$0]) > count(rows[$1]) }
+        var kept = Set(order.prefix(keep))
+        if let newest = rows.indices.max(by: {
+            version(rows[$0]).compare(version(rows[$1]), options: .numeric) == .orderedAscending
+        }), !kept.contains(newest), let smallest = order.prefix(keep).last {
+            kept.remove(smallest)
+            kept.insert(newest)
+        }
+        return (rows.indices.filter(kept.contains).map { rows[$0] },
+                rows.indices.filter { !kept.contains($0) }.map { rows[$0] })
+    }
+}

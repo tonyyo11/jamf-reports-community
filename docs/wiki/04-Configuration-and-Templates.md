@@ -483,8 +483,8 @@ The **Customize** screen holds the report options that are not in Config:
   low and largest change, and how much of all failures the Overview's top failing rules hold.
   A day a figure's definition changed is marked at every level. **Colours**
   (`charts.palette`): standard, or **Colour-blind safe** (`colour_blind_safe`), six hues that
-  stay apart for red-green and blue-yellow colour blindness. Compliance bands are colour-blind
-  safe in both. Both settings apply to the screens and the workbook's charts; the colours also
+  stay apart for red-green and blue-yellow colour blindness, with compliance bands from blue
+  (Pass) to orange (High). The standard bands also stay apart, but mostly by lightness. Both settings apply to the screens and the workbook's charts; the colours also
   to the HTML report's bars.
 - **Percentages** (`display.percent_decimals`, saved with Apply): `56.7%` (one decimal, the
   default) or `57%` (whole numbers). Every screen, workbook, CSV folder, HTML report, period

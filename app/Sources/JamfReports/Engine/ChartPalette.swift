@@ -100,7 +100,20 @@ enum ChartPalette {
     /// workbook donut, the Compliance screen and the Trends band chart all read these. Every
     /// pair stays apart for red-green and blue-yellow colour blindness
     /// (`ChartColourVisionTests`), which is why Medium-Low is olive and Medium a strong orange.
+    /// `charts.palette: colour_blind_safe` steps from blue (Pass) through tan to orange (High)
+    /// instead, an order that holds for red-green and blue-yellow colour blindness, with every
+    /// band, No Data's grey included, a little further apart than in the standard set.
     static func hex(forBand band: ComplianceBandingService.Band) -> UInt32 {
+        if colourSet == .colourBlindSafe {
+            switch band {
+            case .pass:   return 0x248AF0
+            case .low:    return 0x788ACC
+            case .medLow: return 0xA88466
+            case .medium: return 0xC6783C
+            case .high:   return 0xD86600
+            case .noData: return neutralHex
+            }
+        }
         switch band {
         case .pass:   return 0x26984C
         case .low:    return 0x2A85EE
@@ -223,9 +236,11 @@ enum ChartPalette {
 
     /// Band colours for the mSCP/STIG donut and band trend. Order: Pass, Low, Med-Low, Medium,
     /// High (no No-Data: a stacked trend has no area for it).
-    static let complianceBandColors: [CGColor] =
+    /// Read each time: the colour set can change while the app runs.
+    static var complianceBandColors: [CGColor] {
         [ComplianceBandingService.Band.pass, .low, .medLow, .medium, .high]
             .map { cgColor(hex: hex(forBand: $0)) }
+    }
 
     static let noDataColor: CGColor = cgColor(hex: neutralHex)
 

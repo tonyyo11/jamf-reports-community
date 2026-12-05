@@ -432,7 +432,7 @@ private struct ChartStyleCard: View {
                 .labelsHidden()
                 .padding(.top, 4)
                 swatches
-                Text("Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. Compliance bands are safe in both.")
+                Text("Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. It also colours compliance bands from blue (Pass) to orange (High).")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)

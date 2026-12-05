@@ -155,4 +155,36 @@ final class OSVersionNameTests: XCTestCase {
         XCTAssertEqual(built.total, 10)
         XCTAssertEqual(built.rows.map(\.version), ["macOS 26.7"])
     }
+
+    // MARK: - Donut grouping
+
+    private typealias V = (version: String, count: Int)
+
+    private func grouped(_ rows: [V], keep: Int = 3) -> (shown: [String], rest: [String]) {
+        let r = OSVersionName.grouped(rows, keep: keep, version: \.version, count: \.count)
+        return (r.shown.map(\.version), r.rest.map(\.version))
+    }
+
+    /// The largest stay, in their own order, the rest go to Other; the newest release stays
+    /// even when small, in place of the smallest kept one.
+    func testGroupingKeepsTheLargestAndTheNewest() {
+        let rows: [V] = [("26.2", 3), ("15.7.3", 120), ("15.7.2", 40), ("15.6", 30),
+                         ("14.7.6", 12), ("13.7.8", 5)]
+        let r = grouped(rows)
+        XCTAssertEqual(r.shown, ["26.2", "15.7.3", "15.7.2"])
+        XCTAssertEqual(r.rest, ["15.6", "14.7.6", "13.7.8"])
+    }
+
+    /// Numeric order, so 15.10 is newer than 15.9.
+    func testTheNewestIsComparedAsNumbers() {
+        let rows: [V] = [("15.9", 50), ("15.8", 40), ("15.7", 30), ("15.6", 20), ("15.10", 1)]
+        XCTAssertEqual(grouped(rows).shown, ["15.9", "15.8", "15.10"])
+    }
+
+    /// An Other of one version would hide its name for nothing.
+    func testNoGroupingWhenOnlyOneWouldBeLeftOver() {
+        let rows: [V] = [("15.4", 9), ("15.3", 8), ("15.2", 7), ("15.1", 6)]
+        XCTAssertEqual(grouped(rows).rest, [])
+        XCTAssertEqual(grouped(rows).shown.count, 4)
+    }
 }

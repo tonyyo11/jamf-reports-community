@@ -1474,7 +1474,8 @@ struct ReportEngine: Sendable {
                 secSeries.append(ChartSeries(
                     label: "Patch %",
                     color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints,
-                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries)))
+                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries),
+                    definitionChangeReason: TrendStore.definitionChangeReason(of: .patch, in: summaries)))
             }
             if !secSeries.isEmpty {
                 if let png = ChartRenderer.lineChart(

@@ -965,7 +965,8 @@ charts:
 
   # Colours of a chart's categories (OS versions, patch titles, metrics):
   # standard, or colour_blind_safe (six hues that stay apart for red-green and
-  # blue-yellow colour blindness). Compliance bands are the same in both.
+  # blue-yellow colour blindness, and compliance bands from blue for Pass to
+  # orange for High).
   palette: standard
 
   # Folder for chart history: the daily summaries Trends reads live in its

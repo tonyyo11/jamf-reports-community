@@ -578,6 +578,34 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }
     }
 
+    func definitionChangeReason(metric: TrendSeries.Metric) -> String? {
+        Self.definitionChangeReason(of: metric, in: filteredSummaries)
+    }
+
+    /// What the latest definition change of `metric` in `summaries` changed, for the text
+    /// beside its marker. nil when none is in range, and for the Security Score and the
+    /// deployment counts, whose notes name their own inputs.
+    nonisolated static func definitionChangeReason(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> String? {
+        guard let measured = basisPoints(of: metric, in: summaries),
+              let change = Array(zip(measured.dropFirst(), measured)).last(where: { $0.0.basis != $0.1.basis })
+        else { return nil }
+        let now = change.0.basis
+        switch metric {
+        case .patch where now == DailySummary.deviceWeightedPatchBasis:
+            return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage.")
+        case .compliance where now == "true":
+            return L("Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read. Before, it was the benchmark's own results.")
+        case .compliance where now == "false":
+            return L("Compliance now reads the benchmark's own results. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
+        case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis:
+            return L("Every mobile device is now judged against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
+        default:
+            return nil
+        }
+    }
+
     /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
     /// definition.
     private nonisolated static func basisPoints(
