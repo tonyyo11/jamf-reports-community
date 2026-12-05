@@ -266,7 +266,7 @@ enum ChartRenderer {
         let high = "High \(value(highlights.high.value)) (\(day(highlights.high.date)))"
         let low = "low \(value(highlights.low.value)) (\(day(highlights.low.date)))"
         guard let change = highlights.largestChange else { return "\(high), \(low)." }
-        let size = TrendChange(unit: unit, polarity: .neutral, first: change.from,
+        let size = TrendChange(unit: unit, polarity: .neutral, first: change.from.value,
                                last: change.to.value, format: format).pillText
         return "\(high), \(low), largest change \(size) (\(day(change.to.date)))."
     }

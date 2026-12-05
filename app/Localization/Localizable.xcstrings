@@ -37053,6 +37053,46 @@
         }
       }
     },
+    "Average %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moyenne %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Média %@"
+          }
+        }
+      }
+    },
     "Awaiting configuration" : {
       "localizations" : {
         "de" : {
@@ -74994,46 +75034,6 @@
         }
       }
     },
-    "Hide mini charts" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mini-Diagramme ausblenden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocultar minigráficos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masquer les mini-graphiques"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nascondi mini grafici"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ミニグラフを隠す"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocultar minigráficos"
-          }
-        }
-      }
-    },
     "Hide objects" : {
       "localizations" : {
         "de" : {
@@ -75195,42 +75195,48 @@
         }
       }
     },
-    "High %@" : {
+    "High %@, %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Höchstwert %@"
+            "value" : "Höchstwert %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "High %1$@, %2$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Máx. %@"
+            "value" : "Máximo %1$@, %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Max. %@"
+            "value" : "Haut %1$@, %2$@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Max %@"
+            "value" : "Massimo %1$@, %2$@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最高 %@"
+            "value" : "最高 %1$@（%2$@）"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Máx. %@"
+            "value" : "Máximo %1$@, %2$@"
           }
         }
       }
@@ -82463,42 +82469,88 @@
         }
       }
     },
-    "Largest change %@" : {
+    "Largest change" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Größte Veränderung %@"
+            "value" : "Größte Änderung"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mayor cambio %@"
+            "value" : "Mayor cambio"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus forte variation %@"
+            "value" : "Plus forte variation"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Variazione maggiore %@"
+            "value" : "Variazione maggiore"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最大の変化 %@"
+            "value" : "最大の変化"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maior variação %@"
+            "value" : "Maior variação"
+          }
+        }
+      }
+    },
+    "Largest change %@, %@ to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größte Änderung %1$@, %2$@ bis %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Largest change %1$@, %2$@ to %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mayor cambio %1$@, del %2$@ al %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus forte variation %1$@, du %2$@ au %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variazione maggiore %1$@, dal %2$@ al %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大の変化 %1$@（%2$@〜%3$@）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maior variação %1$@, de %2$@ a %3$@"
           }
         }
       }
@@ -86214,42 +86266,48 @@
         }
       }
     },
-    "Low %@" : {
+    "Low %@, %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiefstwert %@"
+            "value" : "Tiefstwert %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Low %1$@, %2$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mín. %@"
+            "value" : "Mínimo %1$@, %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Min. %@"
+            "value" : "Bas %1$@, %2$@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Min %@"
+            "value" : "Minimo %1$@, %2$@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最低 %@"
+            "value" : "最低 %1$@（%2$@）"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mín. %@"
+            "value" : "Mínimo %1$@, %2$@"
           }
         }
       }
@@ -131086,46 +131144,6 @@
         }
       }
     },
-    "Show mini charts" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mini-Diagramme einblenden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar minigráficos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les mini-graphiques"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra mini grafici"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ミニグラフを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar minigráficos"
-          }
-        }
-      }
-    },
     "Show objects" : {
       "localizations" : {
         "de" : {
@@ -156516,6 +156534,52 @@
         }
       }
     },
+    "above it on %lld of %lld snapshots" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darüber bei %1$lld von %2$lld Snapshots"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "above it on %1$lld of %2$lld snapshots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por encima en %1$lld de %2$lld instantáneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "au-dessus sur %1$lld des %2$lld instantanés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sopra in %1$lld snapshot su %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件のスナップショットで上回る"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "acima em %1$lld de %2$lld snapshots"
+          }
+        }
+      }
+    },
     "across %lld jamf-cli profile" : {
       "localizations" : {
         "de" : {
@@ -157032,6 +157096,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "backups"
+          }
+        }
+      }
+    },
+    "below it on %lld of %lld snapshots" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darunter bei %1$lld von %2$lld Snapshots"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "below it on %1$lld of %2$lld snapshots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por debajo en %1$lld de %2$lld instantáneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en dessous sur %1$lld des %2$lld instantanés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sotto in %1$lld snapshot su %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件のスナップショットで下回る"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abaixo em %1$lld de %2$lld snapshots"
           }
         }
       }

@@ -14,12 +14,20 @@ final class ChartStoryTests: XCTestCase {
 
     // MARK: - Highlights
 
+    /// A value on the level does not count: the alert does not fire there.
+    func testCountPastAnAlertLevel() {
+        let values: [Double] = [70, 68, 66, 69, 71]
+        XCTAssertEqual(TrendHighlights.countPast(values, threshold: 68, below: true), 1)
+        XCTAssertEqual(TrendHighlights.countPast(values, threshold: 68, below: false), 3)
+        XCTAssertEqual(TrendHighlights.countPast([], threshold: 68, below: true), 0)
+    }
+
     func testHighLowAndLargestChange() throws {
         let line = points([70, 72, 60, 80, 79])
         let h = try XCTUnwrap(TrendHighlights.compute(line, segments: [0, 0, 0, 0, 0]))
         XCTAssertEqual(h.high, line[3])
         XCTAssertEqual(h.low, line[2])
-        XCTAssertEqual(h.largestChange?.from, 60)
+        XCTAssertEqual(h.largestChange?.from, line[2])
         XCTAssertEqual(h.largestChange?.to, line[3])
     }
 
@@ -27,7 +35,7 @@ final class ChartStoryTests: XCTestCase {
     func testTheLargestChangeNeverSpansABreak() throws {
         let line = points([70, 74, 90, 91])
         let h = try XCTUnwrap(TrendHighlights.compute(line, segments: [0, 0, 1, 1]))
-        XCTAssertEqual(h.largestChange?.from, 70, "the 16-point jump at the break is not a change")
+        XCTAssertEqual(h.largestChange?.from, line[0], "the 16-point jump at the break is not a change")
         XCTAssertEqual(h.largestChange?.to, line[1])
     }
 
