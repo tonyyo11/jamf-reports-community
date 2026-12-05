@@ -126,6 +126,18 @@ final class PostureViewsRenderTests: XCTestCase {
         XCTAssertEqual(
             SecurityPostureView.missingText(absent, fleet: noFileVault),
             "No data for FileVault, Gatekeeper, \(rest), so not scored.")
+
+        // Every Mac's FileVault unreported (virtual Macs report a blank): no data, not the
+        // hardware rule, which is not in use.
+        let unreported = SecurityFleetCounts(
+            totalDevices: 2,
+            controls: [.fileVault: .init(level: .fail, on: 0, fail: 0, warning: 0, notReported: 2),
+                       .sip: on, .firewall: on],
+            fileVaultOffHardwareEncrypted: 0)
+        let text = SecurityPostureView.missingText(
+            SecurityScoreTestSupport.score(unreported), fleet: unreported)
+        XCTAssertTrue(text.hasPrefix("No data for FileVault"), text)
+        XCTAssertFalse(text.contains("hardware-encrypted"), text)
     }
 
     /// The check-in factor is named for the workspace's own stale window.

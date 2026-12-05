@@ -102,6 +102,6 @@ final class RunSlugDisplayNameTests: XCTestCase {
         var s = MobileSummary(managed: 1, unmanaged: 0)
         s.passcode = .init(met: 0, of: 1)
         let tile = s.overviewTiles(format: .standard, formFactors: nil).first { $0.label == "Passcode compliant" }
-        XCTAssertEqual(tile?.caption, "0 of 1 device reporting")
+        XCTAssertEqual(tile?.caption, "0 of 1 reporting device")
     }
 }

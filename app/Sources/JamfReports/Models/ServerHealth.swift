@@ -357,11 +357,49 @@ extension ServerHealth {
     /// "3 (A: 2, B: 1)", the five most common types with "5 of M types" when there are more.
     static func notificationsText(_ figure: Notifications) -> String {
         guard figure.total > 0 else { return L("None visible to this login") }
-        let list = figure.shown.map { "\($0.name): \($0.count)" }.joined(separator: ", ")
+        let list = figure.shown.map { "\(notificationTypeLabel($0.name)): \($0.count)" }
+            .joined(separator: ", ")
         let more = figure.types.count > figure.shown.count
             ? " · " + L("\(figure.shown.count) of \(figure.types.count) types") : ""
         return "\(figure.total) (\(list))" + more
     }
+
+    /// Jamf Pro's notification type in words: "PUSH_CERT_EXPIRED" reads "Push cert expired".
+    /// Acronyms stay capitals and Jamf's two misspellings are corrected; anything else that is
+    /// not a SCREAMING_SNAKE key is shown as given. The words are Jamf's, so they stay English.
+    static func notificationTypeLabel(_ raw: String) -> String {
+        let words = raw.split(separator: "_").map(String.init)
+        guard words.count > 1 || raw.uppercased() == raw,
+              raw.allSatisfy({ $0.isUppercase || $0.isNumber || $0 == "_" }) else { return raw }
+        let acronyms: Set<String> = ["AD", "APNS", "CA", "DEP", "GSX", "HCL", "ID", "IDP", "JIM",
+                                     "LDAP", "MAID", "MDM", "MII", "PSSO", "SAML", "SSL", "SSO",
+                                     "URL", "VPP"]
+        let fixes = ["EXTENTION": "extension", "UNATHORIZED": "unauthorized"]
+        var parts = words.map { word -> String in
+            if acronyms.contains(word) { return word }
+            return fixes[word] ?? word.lowercased()
+        }
+        // "T_C" is terms and conditions.
+        if let t = parts.firstIndex(of: "t"), t + 1 < parts.count, parts[t + 1] == "c" {
+            parts.replaceSubrange(t...(t + 1), with: ["T&C"])
+        }
+        guard let first = parts.first else { return raw }
+        parts[0] = acronyms.contains(first) || first == "T&C"
+            ? first : first.prefix(1).uppercased() + first.dropFirst()
+        var text = " " + parts.joined(separator: " ") + " "
+        for (plain, name) in Self.notificationProductNames {
+            text = text.replacingOccurrences(of: " \(plain) ", with: " \(name) ")
+        }
+        return text.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Product and feature names inside Jamf's notification types, as their makers write them.
+    private static let notificationProductNames: [(String, String)] = [
+        ("Apple school manager", "Apple School Manager"), ("Jamf connect", "Jamf Connect"),
+        ("Jamf protect", "Jamf Protect"), ("App installers", "App Installers"),
+        ("Device enrollment program", "Device Enrollment Program"),
+        ("Azure AD", "Azure AD"), ("Beyond corp", "BeyondCorp"), ("Tomcat", "Tomcat")
+    ]
 
     static func credentialText(_ credential: CredentialExpiry) -> String {
         guard let left = credential.daysLeft, let day = expiryDay(credential) else {

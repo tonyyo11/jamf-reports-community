@@ -47,6 +47,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The legends of the Trends "Security Posture · Compared" chart and the cross-platform version adoption charts show each line's latest figure, so lines drawn over each other still read apart.
 - The Security Posture macOS donut groups versions past the six largest (and the newest) into Other, where it grouped past ten. Overview's macOS donut, which listed every version, groups the same way.
 - The compliance bands' Medium-Low is now olive (#979326), Medium a stronger orange (#F05000) and High a softer red (#E05C4D), on the Compliance screen, Trends, the workbook and the HTML report. The old gold and orange looked alike to readers with red-green colour blindness; every pair of bands now stays apart for red-green and blue-yellow colour blindness.
 - Trends marks a day the shown figure's definition changed (security score inputs, compliance proxy or benchmark, patch compliance basis, mobile OS current basis, deployment levels) with a dashed "Measured differently" line, and no longer joins the line across it. The workbook's Security Metric Trends chart does the same for Patch %, and names the day in its footnote.
@@ -87,6 +88,13 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- The Health Audit no longer shows "Last audit: Never", "No audit findings yet" and a Collect now banner for a moment while it reads the saved audit; it says it is loading.
+- Where a Trends chart's figure was measured differently on days close together, the "Measured differently" lines share one label instead of printing over each other, and a label near the right edge stays inside the chart. The workbook's chart images follow the same rule.
+- The Trends takeaway prints its figures as whole percentages, as the large figure and Min · Max · Avg beside it do, so "held at 1.4%" no longer sits next to "1%".
+- Security Posture says "No data for FileVault" when no Mac reports FileVault, and keeps the hardware-encryption reason for when that rule left Macs out of the score.
+- The Computers FileVault tile reads "No Mac reports FileVault" under its dash, instead of the gap count of every control.
+- Jamf Pro notifications are named in words ("Patch extension attribute", "DEP instance expired") instead of Jamf's raw keys; a type the app does not know is shown as Jamf sends it.
+- The Overview's mobile Passcode compliant line reads "0 of 1 reporting device", not "0 of 1 device reporting", which read as none reporting. Management health's per-value rows add how many Macs did not report the field.
 - Moving the pointer over the Trends archive bars redraws only the bar under it, and a refresh's progress lines redraw only the status bar, not the whole window around the screen.
 - Computers no longer rebuilds its whole list a second time on opening when no security agent is configured, or when a refresh brings the same agent data.
 - A daily summary with a percentage below 0 or above 100 is set aside as damaged, like one with a negative device count, instead of showing a figure such as "72000.0%" in Overview's Since last collect. The app never writes such a value; a hand-edited file or a peer's copy could.
