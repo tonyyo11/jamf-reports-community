@@ -18333,6 +18333,52 @@
         }
       }
     },
+    "%lld of %lld Macs is on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs nutzt eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs is on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac usa una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld utilise une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac su %2$lld usa una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs está em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
     "%lld of %lld Protect computer matches a %@ computer." : {
       "localizations" : {
         "de" : {
