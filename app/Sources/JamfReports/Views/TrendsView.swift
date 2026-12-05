@@ -1255,7 +1255,7 @@ struct TrendsView: View {
     }
 
     /// Shapes only: the words are in the facts row above the chart (`storyFacts`), where they
-    /// cannot collide on a flat line. Each shape matches its fact's.
+    /// cannot collide on a flat line. Each shape matches its fact's swatch.
     @ChartContentBuilder
     private func highlightMarks(label: String) -> some ChartContent {
         if let highlights = storyHighlights {
@@ -1267,10 +1267,15 @@ struct TrendsView: View {
             PointMark(x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
                 .symbol(.square).symbolSize(90).foregroundStyle(colour)
                 .accessibilityLabel(L("Low"))
+            // A move, so the stretch of line it ran along, not a point that could cover the high.
             if let change = highlights.largestChange {
-                PointMark(x: .value("Date", change.to.date), y: .value(label, change.to.value))
-                    .symbol(.diamond).symbolSize(110).foregroundStyle(colour)
-                    .accessibilityLabel(L("Largest change"))
+                ForEach([change.from, change.to], id: \.date) { point in
+                    LineMark(x: .value("Date", point.date), y: .value(label, point.value),
+                             series: .value("Segment", 90_000))
+                        .foregroundStyle(colour.opacity(0.35))
+                        .lineStyle(StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .accessibilityLabel(L("Largest change"))
+                }
             }
         }
     }
@@ -1299,7 +1304,7 @@ struct TrendsView: View {
             if let change = h.largestChange {
                 let size = TrendChange(metric: metric, first: change.from.value, last: change.to.value,
                                        format: percentFormat).pillText
-                facts.append(TrendStoryFact(shape: .diamond, text: L("Largest change \(size), \(day(change.from.date)) to \(day(change.to.date))")))
+                facts.append(TrendStoryFact(shape: .segment, text: L("Largest change \(size), \(day(change.from.date)) to \(day(change.to.date))")))
             }
             if let avg = Self.valueStats(values)?.avg {
                 facts.append(TrendStoryFact(shape: nil, text: L("Average \(Self.metricValueText(avg, unit: unit))")))
@@ -2157,7 +2162,7 @@ private struct TrendsArchiveBar: View {
 
 /// One fact the chart story states beside the chart, with the shape that marks it in the plot.
 struct TrendStoryFact: Hashable {
-    enum Shape: Hashable { case dashedLine, triangle, square, diamond }
+    enum Shape: Hashable { case dashedLine, triangle, square, segment }
     var shape: Shape?
     var text: String
     var tone: Color = Theme.Colors.fg2
@@ -2190,7 +2195,10 @@ private struct TrendStoryFactsRow: View {
                 .accessibilityHidden(true)
         case .triangle: symbol("triangle.fill")
         case .square: symbol("square.fill")
-        case .diamond: symbol("diamond.fill")
+        case .segment:
+            Capsule().fill(Theme.Colors.fg.opacity(0.35))
+                .frame(width: 16, height: 6)
+                .accessibilityHidden(true)
         }
     }
 
