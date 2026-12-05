@@ -2121,7 +2121,8 @@ struct OverviewView: View {
         metric.displayLabel(
             benchmarkLabel: workspace.complianceBenchmarkLabel,
             edrAgentName: workspace.edrAgentName,
-            complianceIsProxy: complianceIsProxy)
+            complianceIsProxy: complianceIsProxy,
+            staleDays: workspace.configState.staleRule.days)
     }
 
     /// The demo fleet's compliance is a benchmark's; a live one reads its newest summary.

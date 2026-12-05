@@ -315,4 +315,11 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertEqual(TrendStore.resolvingStale([summary], profile: "staleconfigprof")
             .first?.staleCount, 6)
     }
+
+    func testTheStaleLabelNamesTheWorkspaceThreshold() {
+        XCTAssertEqual(TrendSeries.Metric.stale.displayLabel(benchmarkLabel: nil, staleDays: 45),
+                       "Stale Computers (>45d)")
+        XCTAssertEqual(TrendSeries.Metric.stale.displayLabel(benchmarkLabel: nil),
+                       "Stale Computers (>30d)")
+    }
 }
