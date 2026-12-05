@@ -271,7 +271,7 @@ final class OverviewMobileSectionTests: XCTestCase {
         XCTAssertEqual(tiles[1].value, "80.4%")
         XCTAssertEqual(tiles[1].caption, "90 of 112 devices with a listed version")
         XCTAssertEqual(tiles[2].value, "95.7%")
-        XCTAssertEqual(tiles[2].caption, "110 of 115 devices reporting")
+        XCTAssertEqual(tiles[2].caption, "110 of 115 reporting devices")
         XCTAssertEqual(tiles[3].value, "6", "1 jailbroken + 2 unmanaged + 3 update errors")
         XCTAssertEqual(tiles[3].caption, "2 unmanaged, 1 jailbroken, 3 update errors")
         XCTAssertEqual(tiles.map(\.opensAudit), [false, false, false, true])
@@ -336,7 +336,7 @@ final class OverviewMobileSectionTests: XCTestCase {
     func testAShareOfNothingMetIsZeroPercentNotADash() {
         let tiles = mobileFigures(passcode: .init(met: 0, of: 9)).overviewTiles(format: .standard, formFactors: nil)
         XCTAssertEqual(tiles[2].value, "0.0%")
-        XCTAssertEqual(tiles[2].caption, "0 of 9 devices reporting")
+        XCTAssertEqual(tiles[2].caption, "0 of 9 reporting devices")
     }
 
     // MARK: - Demo

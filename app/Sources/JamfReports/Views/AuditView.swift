@@ -129,6 +129,9 @@ struct AuditView: View {
     @State private var isRunningHygiene = false
     @State private var lastAuditDate: Date?
     @State private var lastHygieneDate: Date?
+    /// The workspace whose cached audit has been read; until it matches, the screen says it is
+    /// loading rather than "Never" and empty, which read as no audit and offered Collect now.
+    @State private var loadedKey: String?
     @State private var selectedFinding: AuditFinding?
     @State private var selectedCommandFinding: AuditFinding?
     @State private var newFindingKeys: Set<String> = []
@@ -209,7 +212,7 @@ struct AuditView: View {
         PageScaffold {
             header
 
-            if !workspace.demoMode && selectedTab != 2 {
+            if !workspace.demoMode && selectedTab != 2 && !isLoading {
                 let auditCacheSource = CacheSource.from(snapshotDate: lastAuditDate, withinHours: 36)
                 let hygieneCacheSource = CacheSource.from(snapshotDate: lastHygieneDate, withinHours: 36)
                 // The audit snapshot comes from the refresh tier; group hygiene is only written by
@@ -263,7 +266,7 @@ struct AuditView: View {
             default: configSection
             }
         }
-        .task(id: "\(workspace.demoMode)|\(workspace.profile)") {
+        .task(id: loadKey) {
             await loadCached()
         }
         .task(id: doctorTaskKey) {
@@ -319,7 +322,7 @@ struct AuditView: View {
             VStack(alignment: .trailing, spacing: 6) {
                 if selectedTab != 2 {
                     Mono(
-                        text: selectedTab == 0
+                        text: isLoading ? L("Loading…") : selectedTab == 0
                             ? lastRunLabel(lastAuditDate, empty: L("Last audit: Never"))
                             : lastRunLabel(lastHygieneDate, empty: L("Last analysis: Never")),
                         size: 10.5
@@ -555,7 +558,16 @@ struct AuditView: View {
         )
     }
 
+    @ViewBuilder
     private var auditSection: some View {
+        if isLoading {
+            ScreenLoadingCard(what: L("audit findings"))
+        } else {
+            auditContent
+        }
+    }
+
+    private var auditContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             integrityCard
             if platformChecksNotRead {
@@ -1012,7 +1024,16 @@ struct AuditView: View {
             : L("Re-run Collect to attach manifests.")
     }
 
+    @ViewBuilder
     private var hygieneSection: some View {
+        if isLoading {
+            ScreenLoadingCard(what: L("group analysis"))
+        } else {
+            hygieneContent
+        }
+    }
+
+    private var hygieneContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             if unusedGroups.isEmpty {
                 EmptyStateView(
@@ -1171,7 +1192,11 @@ struct AuditView: View {
         }
     }
 
+    private var loadKey: String { "\(workspace.demoMode)|\(workspace.profile)" }
+    private var isLoading: Bool { loadedKey != loadKey }
+
     private func loadCached() async {
+        let key = loadKey
         if workspace.demoMode {
             // The demo's own findings, groups and run dates. The dates replace a
             // live run's, which otherwise stayed on the header through the demo.
@@ -1193,9 +1218,11 @@ struct AuditView: View {
             serverHealth = DemoData.serverHealth
             deploymentCard = DemoData.deploymentHealth
             mobileFindingList = DemoData.mobileAuditFindings
+            loadedKey = key
             return
         }
 
+        loadedKey = nil
         findings = []
         unusedGroups = []
         lastAuditDate = nil
@@ -1351,6 +1378,7 @@ struct AuditView: View {
             unusedGroups = UnusedGroup.merging(decoded, withGroupCounts: groupsSnapshots.first?.data)
             lastHygieneDate = latestHygiene.modified
         }
+        loadedKey = key
     }
 
     /// PR-10 / threat-model T-11: scan the workspace's jamf-cli-data/<type>

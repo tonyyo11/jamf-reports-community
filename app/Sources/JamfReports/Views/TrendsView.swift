@@ -89,7 +89,8 @@ struct TrendsView: View {
         return TrendChange.takeaway(
             label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
             since: first.date.formatted(.dateTime.month(.abbreviated).day()),
-            format: percentFormat)
+            // Whole, as the hero number and Min · Max · Avg print it beside this line.
+            format: .whole)
     }
 
     /// "Alert below 90%", the rule as the chart labels its line.
@@ -1194,6 +1195,12 @@ struct TrendsView: View {
                 .foregroundStyle(comparedColor(position: position))
                 .accessibilityHidden(true)
             Text(comparedName(metric)).font(.caption).foregroundStyle(Theme.Colors.fg2)
+            // The latest figure, so lines drawn on top of each other still read apart.
+            if let latest = points(for: metric).last?.value {
+                Text(percentFormat.text(latest))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
         }
     }
 

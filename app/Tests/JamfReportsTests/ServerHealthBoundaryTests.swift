@@ -176,4 +176,24 @@ final class ServerHealthBoundaryTests: XCTestCase {
         XCTAssertNil(wholeCount(NSNumber(value: false)))
         XCTAssertEqual(wholeCount(NSNumber(value: 3)), 3)
     }
+
+    /// Jamf's notification types read as words, with its two misspellings corrected.
+    func testNotificationTypesReadAsWords() {
+        let cases = [
+            ("PATCH_EXTENTION_ATTRIBUTE", "Patch extension attribute"),
+            ("PUSH_CERT_EXPIRED", "Push cert expired"),
+            ("DEP_INSTANCE_EXPIRED", "DEP instance expired"),
+            ("VPP_ACCOUNT_EXPIRED", "VPP account expired"),
+            ("APPLE_SCHOOL_MANAGER_T_C_NOT_SIGNED", "Apple School Manager T&C not signed"),
+            ("JAMF_CONNECT_UPDATE", "Jamf Connect update"),
+            ("MII_UNATHORIZED_RESPONSE_NOTIFICATION", "MII unauthorized response notification"),
+            ("TOMCAT_SSL_CERT_EXPIRED", "Tomcat SSL cert expired"),
+            ("Some other text", "Some other text")
+        ]
+        for (raw, words) in cases {
+            XCTAssertEqual(ServerHealth.notificationTypeLabel(raw), words, raw)
+        }
+        XCTAssertEqual(ServerHealth.notificationsText(.init(types: ["PUSH_CERT_EXPIRED"])),
+                       "1 (Push cert expired: 1)")
+    }
 }
