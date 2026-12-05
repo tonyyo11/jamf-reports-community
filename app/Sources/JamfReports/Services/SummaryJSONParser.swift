@@ -83,7 +83,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
              changes,
              // 2.13: the stale rule `staleCount` was measured under, and the Macs by stale
              // age, so a changed threshold recounts the day.
-             staleRule, staleAges
+             staleRule, staleAges,
+             // 2.13: the snapshot and instant the stale count was measured at.
+             staleSource
     }
 
     var id: String { date }
@@ -106,6 +108,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// The Macs by stale age under `staleRule`'s basis; `TrendStore.resolvingStale` reads the
     /// count under today's threshold from it.
     private(set) var staleAges: StaleAgeCounts?
+    /// The snapshot and instant `staleCount` was measured at; nil before 2.13 and on a day
+    /// with no `device-compliance` snapshot to name.
+    private(set) var staleSource: StaleSource?
     /// Omitted when source data is absent or fails to decode; nil propagates to
     /// TrendStore so the chart skips the point rather than emitting a misleading 0%.
     let osCurrentPct: Double?
@@ -437,7 +442,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             changes: changes.map { $0.filling(from: older.changes) } ?? older.changes,
             // The rule and ages travel with the count they describe.
             staleRule: staleFromOlder ? older.staleRule : staleRule,
-            staleAges: staleFromOlder ? older.staleAges : staleAges
+            staleAges: staleFromOlder ? older.staleAges : staleAges,
+            staleSource: staleFromOlder ? older.staleSource : staleSource
         )
     }
 
@@ -519,12 +525,14 @@ struct DailySummary: Codable, Identifiable, Sendable {
         patchPolicyHealth: DeploymentSummaryGroup? = nil,
         changes: FleetChangeSummary? = nil,
         staleRule: RecordedStaleRule? = nil,
-        staleAges: StaleAgeCounts? = nil
+        staleAges: StaleAgeCounts? = nil,
+        staleSource: StaleSource? = nil
     ) {
         self.changes = changes
         // A rule or ages without the count they describe say nothing.
         self.staleRule = staleCount == nil ? nil : staleRule
         self.staleAges = staleCount == nil ? nil : staleAges
+        self.staleSource = staleCount == nil ? nil : staleSource
         self.date = date
         parsedDate = Self.day(date)
         self.totalDevices = totalDevices
@@ -666,6 +674,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             : (try? container.decodeIfPresent(RecordedStaleRule.self, forKey: .staleRule)) ?? nil
         staleAges = staleCount == nil ? nil
             : (try? container.decodeIfPresent(StaleAgeCounts.self, forKey: .staleAges)) ?? nil
+        staleSource = staleCount == nil ? nil
+            : (try? container.decodeIfPresent(StaleSource.self, forKey: .staleSource)) ?? nil
     }
 
     func encode(to encoder: Encoder) throws {
@@ -726,6 +736,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(changes, forKey: .changes)
         try container.encodeIfPresent(staleRule, forKey: .staleRule)
         try container.encodeIfPresent(staleAges, forKey: .staleAges)
+        try container.encodeIfPresent(staleSource, forKey: .staleSource)
     }
 }
 

@@ -680,7 +680,7 @@ final class CredentialScrubWiringTests: XCTestCase {
             .appendingPathComponent(ReportEngine.credentialScrubMarker)
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
         XCTAssertEqual(lines.withLock {
-            $0.filter { $0.hasPrefix("[info] credential scrub and account-name pass skipped") }
+            $0.filter { $0.hasPrefix("[info] credential scrub, account-name and stale history") }
         }.count, 1)
         let result = try WorkspacePaths.stateDir(for: profile)
             .appendingPathComponent(ReportEngine.accountNamesResultFile)

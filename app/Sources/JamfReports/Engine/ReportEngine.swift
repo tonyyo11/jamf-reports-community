@@ -958,6 +958,7 @@ struct ReportEngine: Sendable {
         // not zero, and a 0 here renders as a measured "0 stale devices".
         var staleCount: Int? = nil
         var staleMeasure: (ages: StaleAgeCounts, rule: StaleRule)? = nil
+        var staleSource: StaleSource? = nil
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         if let compData = cachedData(kind: "device-compliance"),
@@ -976,6 +977,10 @@ struct ReportEngine: Sendable {
             let measure = StaleAgeCounts.measure(
                 rows, rule: staleRule, computers: computerDates, now: now)
             staleMeasure = measure
+            // The file `cachedData` read, so a later basis change measures it at this instant.
+            staleSource = (try? Self.latestSnapshotURL(
+                kind: "device-compliance", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours,
+                now: now)).map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
             staleCount = measure.ages.count(atDays: measure.rule.days)
                 ?? rows.filter { $0.isStale(staleRule, computers: computerDates, now: now) }.count
             complianceRows = rows
@@ -1183,7 +1188,8 @@ struct ReportEngine: Sendable {
             mobileFormFactorCounts: maps.formFactor,
             lastSeenBuckets: maps.lastSeen,
             staleRule: staleMeasure.map { RecordedStaleRule($0.rule) },
-            staleAges: staleMeasure?.ages
+            staleAges: staleMeasure?.ages,
+            staleSource: staleSource
         )
     }
 
