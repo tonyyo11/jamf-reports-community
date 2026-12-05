@@ -74524,25 +74524,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kleine macOS-Versionen zusammenfassen"
+            "value" : "macOS-Versionen mit wenigen Macs zusammenfassen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agrupar las versiones de macOS pequeñas"
+            "value" : "Agrupar las versiones de macOS con pocos Mac"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regrouper les petites versions de macOS"
+            "value" : "Regrouper les versions de macOS peu représentées"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Raggruppa le versioni di macOS minori"
+            "value" : "Raggruppa le versioni di macOS con pochi Mac"
           }
         },
         "ja" : {
@@ -74554,7 +74554,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agrupar versões pequenas do macOS"
+            "value" : "Agrupar versões do macOS com poucos Macs"
           }
         }
       }
@@ -75350,7 +75350,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haut %1$@, %2$@"
+            "value" : "Maximum %1$@, %2$@"
           }
         },
         "it" : {
@@ -86461,7 +86461,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bas %1$@, %2$@"
+            "value" : "Minimum %1$@, %2$@"
           }
         },
         "it" : {
@@ -139269,7 +139269,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Security Score wird seit %1$@ anders gemessen: Er gewichtet jetzt %2$@. Vorher gewichtete er %3$@. Seine Faktoren oder deren Gewichte wurden unter Konfiguration › Bewertung geändert; der Sprung dort kommt von dieser Änderung, nicht von der Flotte."
+            "value" : "Der Sicherheitswert wird seit %1$@ anders gemessen: Er gewichtet jetzt %2$@. Vorher gewichtete er %3$@. Seine Faktoren oder deren Gewichte wurden unter Konfiguration › Bewertung geändert; der Sprung dort kommt von dieser Änderung, nicht von der Flotte."
           }
         },
         "en" : {
@@ -139281,31 +139281,31 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Security Score se mide de otra forma desde el %1$@: ahora pondera %2$@. Antes ponderaba %3$@. Sus factores o sus pesos cambiaron en Configuración › Puntuación, así que el salto ahí se debe al cambio, no a la flota."
+            "value" : "La puntuación de seguridad se mide de otra forma desde el %1$@: ahora pondera %2$@. Antes ponderaba %3$@. Sus factores o sus pesos cambiaron en Configuración › Puntuación, así que el salto ahí se debe al cambio, no a la flota."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Security Score est mesuré autrement depuis le %1$@ : il pondère désormais %2$@. Avant, il pondérait %3$@. Ses facteurs ou leurs poids ont changé dans Config › Scoring ; le saut à cet endroit vient de ce changement, pas de la flotte."
+            "value" : "Le score de sécurité est mesuré autrement depuis le %1$@ : il pondère désormais %2$@. Avant, il pondérait %3$@. Ses facteurs ou leurs poids ont changé dans Config › Scoring ; le saut à cet endroit vient de ce changement, pas du parc."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il Security Score è misurato diversamente dal %1$@: ora pondera %2$@. Prima ponderava %3$@. I suoi fattori o i loro pesi sono cambiati in Config › Punteggio, quindi il salto lì è dovuto al cambiamento, non alla flotta."
+            "value" : "Il punteggio di sicurezza è misurato diversamente dal %1$@: ora pondera %2$@. Prima ponderava %3$@. I suoi fattori o i loro pesi sono cambiati in Config › Punteggio, quindi il salto lì è dovuto al cambiamento, non al parco dispositivi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ から Security Score の測定方法が変わりました。現在は %2$@ を重み付けしています。以前は %3$@ でした。構成 › スコアリングで要素または重みが変更されたため、その段差は変更によるもので、デバイス群の変化ではありません。"
+            "value" : "%1$@ からセキュリティスコアの測定方法が変わりました。現在は %2$@ を重み付けしています。以前は %3$@ でした。構成 › スコアリングで要素または重みが変更されたため、その段差は変更によるもので、フリートの変化ではありません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Security Score é medido de outra forma desde %1$@: agora pondera %2$@. Antes, ponderava %3$@. Seus fatores ou pesos mudaram em Config › Pontuação, então o salto ali é a mudança, não a frota."
+            "value" : "A pontuação de segurança é medida de outra forma desde %1$@: agora pondera %2$@. Antes, ponderava %3$@. Seus fatores ou pesos mudaram em Config › Pontuação, então o salto ali é a mudança, não a frota."
           }
         }
       }
@@ -141363,13 +141363,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les niveaux ont changé le %@ : une ligne est désormais en avertissement à partir de %lld %% d’échecs et en critique à partir de %lld %%, avec au moins %lld Mac dans la portée. Les jours précédents gardent le nombre avec lequel ils ont été évalués : le saut vient de la règle, pas de la flotte."
+            "value" : "Les niveaux ont changé le %@ : une ligne est désormais en avertissement à partir de %lld %% d’échecs et en critique à partir de %lld %%, avec au moins %lld Mac dans la portée. Les jours précédents gardent le nombre avec lequel ils ont été évalués : le saut vient de la règle, pas du parc."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I livelli sono cambiati il %@: ora una riga è in avviso da %lld%% di errori e critica da %lld%%, con almeno %lld Mac nell'ambito. I giorni precedenti mantengono il conteggio con cui sono stati valutati, quindi il salto è dovuto alla regola, non alla flotta."
+            "value" : "I livelli sono cambiati il %@: ora una riga è in avviso da %lld%% di errori e critica da %lld%%, con almeno %lld Mac nell'ambito. I giorni precedenti mantengono il conteggio con cui sono stati valutati, quindi il salto è dovuto alla regola, non al parco dispositivi."
           }
         },
         "ja" : {
