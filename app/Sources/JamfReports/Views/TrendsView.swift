@@ -1371,17 +1371,35 @@ struct TrendsView: View {
     /// A dashed rule on each day the shown figure's definition changed.
     @ChartContentBuilder
     private func definitionChangeMarks(_ changes: [Date], label: String) -> some ChartContent {
-        ForEach(changes, id: \.self) { date in
+        let labelled = Self.labelledDefinitionChanges(changes, domain: chartDomain)
+        ForEach(Array(changes.enumerated()), id: \.element) { index, date in
             RuleMark(x: .value("Measured differently", date))
                 .foregroundStyle(Theme.Colors.fg2)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .annotation(position: .top, alignment: .leading, spacing: 2) {
-                    Text("Measured differently")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                .annotation(position: .top, alignment: .leading, spacing: 2,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    if labelled.contains(index) {
+                        Text("Measured differently")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
                 }
                 .accessibilityLabel(L("\(label) is measured differently from \(date.formatted(date: .abbreviated, time: .omitted))"))
         }
+    }
+
+    /// The markers that carry a label: markers within a fifth of the shown range of the last
+    /// labelled one share its label, about the label's width at the narrowest page.
+    nonisolated static func labelledDefinitionChanges(
+        _ changes: [Date], domain: ClosedRange<Date>?
+    ) -> Set<Int> {
+        guard let domain, domain.upperBound > domain.lowerBound else {
+            return changes.isEmpty ? [] : [0]
+        }
+        let span = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        return ChartRenderer.labelledMarkers(
+            changes.map { CGFloat($0.timeIntervalSince(domain.lowerBound) / span) },
+            labelWidth: 0.2)
     }
 
     @ChartContentBuilder

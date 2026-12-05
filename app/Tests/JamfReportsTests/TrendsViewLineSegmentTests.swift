@@ -89,4 +89,19 @@ final class TrendsViewLineSegmentTests: XCTestCase {
                                             threshold: 20, below: false)
         XCTAssertEqual(runs.map { $0.map(\.value) }, [[20, 30, 30]])
     }
+
+    func testMarkersCloseTogetherShareOneLabel() {
+        // Breaks after Dec 1 and Dec 3 in a four-week range: one label, not two printed over
+        // each other.
+        let range = days([0])[0]...days([28])[0]
+        XCTAssertEqual(TrendsView.labelledDefinitionChanges(days([25, 27]), domain: range), [0])
+        XCTAssertEqual(TrendsView.labelledDefinitionChanges(days([2, 25, 27]), domain: range),
+                       [0, 1])
+        XCTAssertEqual(TrendsView.labelledDefinitionChanges([], domain: range), [])
+    }
+
+    func testRendererLabelsMarkersALabelWidthApart() {
+        XCTAssertEqual(ChartRenderer.labelledMarkers([10, 50, 130, 200], labelWidth: 100), [0, 2])
+        XCTAssertEqual(ChartRenderer.labelledMarkers([], labelWidth: 100), [])
+    }
 }

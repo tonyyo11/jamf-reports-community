@@ -89,6 +89,7 @@ versions in this repository map to git tags.
 ### Fixed
 
 - The Health Audit no longer shows "Last audit: Never", "No audit findings yet" and a Collect now banner for a moment while it reads the saved audit; it says it is loading.
+- Where a Trends chart's figure was measured differently on days close together, the "Measured differently" lines share one label instead of printing over each other, and a label near the right edge stays inside the chart. The workbook's chart images follow the same rule.
 - The Trends takeaway prints its figures as whole percentages, as the large figure and Min · Max · Avg beside it do, so "held at 1.4%" no longer sits next to "1%".
 - Security Posture says "No data for FileVault" when no Mac reports FileVault, and keeps the hardware-encryption reason for when that rule left Macs out of the score.
 - The Computers FileVault tile reads "No Mac reports FileVault" under its dash, instead of the gap count of every control.
