@@ -235,8 +235,10 @@ struct SecurityPostureView: View {
         _ score: SecurityScore, fleet: SecurityFleetCounts, staleDays: Int? = nil,
         staleBasis: [StaleBasis] = StaleBasis.default
     ) -> String {
+        // The hardware reason only when the rule dropped Macs; a FileVault no Mac reported is
+        // "no data", as for any other factor.
         let fileVaultNotCounted = score.missing.contains { $0.kind == .fileVault }
-            && fleet.controls[.fileVault] != nil
+            && fleet.fileVaultNotCountedByHardware > 0
         let names = score.missing
             .filter { !(fileVaultNotCounted && $0.kind == .fileVault) }
             .map { $0.label(staleDays: staleDays, staleBasis: staleBasis) }

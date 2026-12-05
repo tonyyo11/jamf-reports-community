@@ -730,6 +730,8 @@ struct DevicesView: View {
     /// count do not look as if they disagree.
     private var fileVaultTileSub: String {
         guard let figures else { return "" }
+        // A dash over a gap count read as FileVault's gaps; say why there is no share.
+        guard figures.fileVaultPercent != nil else { return L("No Mac reports FileVault") }
         let gaps = figures.securityGapCount
         let moved = figures.fileVaultOffHardwareEncryptedCount
         guard moved > 0 else { return L("\(gaps) security gaps") }

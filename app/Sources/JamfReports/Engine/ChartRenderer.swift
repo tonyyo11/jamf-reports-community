@@ -177,8 +177,11 @@ enum ChartRenderer {
     private static func drawDefinitionMarkers(
         ctx: CGContext, days: Set<Date>, first: Date, last: Date, plot: CGRect
     ) {
-        for day in days.sorted() {
-            let x = xPosition(day, first: first, last: last, plot: plot)
+        let text = "Measured differently"
+        let width = textWidth(text, fontSize: Style.noteFont)
+        let xs = days.sorted().map { xPosition($0, first: first, last: last, plot: plot) }
+        let labelled = labelledMarkers(xs, labelWidth: width + 8)
+        for (index, x) in xs.enumerated() {
             ctx.saveGState()
             ctx.setStrokeColor(muted)
             ctx.setLineWidth(1)
@@ -187,9 +190,27 @@ enum ChartRenderer {
             ctx.addLine(to: CGPoint(x: x, y: plot.maxY))
             ctx.strokePath()
             ctx.restoreGState()
-            drawText(ctx: ctx, text: "Measured differently", at: CGPoint(x: x + 4, y: plot.minY + 8),
-                     fontSize: Style.noteFont, color: muted)
+            guard labelled.contains(index) else { continue }
+            // Right of the line, or left of it where the plot ends first.
+            let fitsRight = x + 4 + width <= plot.maxX
+            drawText(ctx: ctx, text: text,
+                     at: CGPoint(x: fitsRight ? x + 4 : x - 4, y: plot.minY + 8),
+                     fontSize: Style.noteFont, color: muted,
+                     alignment: fitsRight ? .left : .right)
         }
+    }
+
+    /// Which of the markers at sorted positions `xs` carry a label: the first, then each one at
+    /// least `labelWidth` past the last labelled, so markers close together share one label
+    /// instead of printing over each other.
+    nonisolated static func labelledMarkers(_ xs: [CGFloat], labelWidth: CGFloat) -> Set<Int> {
+        var labelled: Set<Int> = []
+        var lastX: CGFloat?
+        for (index, x) in xs.enumerated() where lastX.map({ x - $0 >= labelWidth }) ?? true {
+            labelled.insert(index)
+            lastX = x
+        }
+        return labelled
     }
 
     /// "Patch % measured differently from 3 Nov 2026", one clause per series that changed.

@@ -32,8 +32,9 @@ extension MobileSummary {
                     : L("\($0.met) of \($0.of) devices with a listed version")
             },
             Self.shareTile(L("Passcode compliant"), passcode, format: format) {
-                $0.of == 1 ? L("\($0.met) of \($0.of) device reporting")
-                    : L("\($0.met) of \($0.of) devices reporting")
+                // "0 of 1 device reporting" read as nothing reporting; the count is compliant.
+                $0.of == 1 ? L("\($0.met) of \($0.of) reporting device")
+                    : L("\($0.met) of \($0.of) reporting devices")
             },
         ]
         if let attention = needsAttentionTile { tiles.append(attention) }

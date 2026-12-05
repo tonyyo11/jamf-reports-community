@@ -107,7 +107,7 @@ struct SecurityFleetCounts: Sendable, Equatable {
 
     /// FileVault-off Macs in no bucket and not unreported: the ones the hardware rule dropped
     /// at `ignore`.
-    private var fileVaultNotCountedByHardware: Int {
+    var fileVaultNotCountedByHardware: Int {
         guard let counts = controls[.fileVault], counts.level != .ignore else { return 0 }
         return max(totalDevices - counts.on, 0) - counts.notReported - counts.fail
             - counts.warning

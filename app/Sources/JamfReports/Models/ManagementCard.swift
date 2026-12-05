@@ -109,10 +109,16 @@ struct ManagementCard: Sendable, Equatable {
             ? L("External boot level") : L("Enrollment type")
         let format = breakdown == .appleEnrollmentType
             ? ManagementDetail.enrollmentTypeValue : ManagementDetail.displayValue
+        // The Macs with no value are named, as the settings rows do, so "Supervised 1" beside
+        // "Not supervised: 0 of 5" does not read as a contradiction.
+        let unreported = health.managedCount - total
+        let detail = line(values, format: format).map {
+            unreported > 0 ? $0 + " · " + L("not reported: \(unreported)") : $0
+        }
         return Row(
             id: "values.\(breakdown)", title: title,
             value: L("\(total) of \(health.managedCount) Macs"), tone: .neutral,
-            breakdown: line(values, format: format))
+            breakdown: detail)
     }
 
     /// "Value 3 · Other 1", the most common values in `ManagementDetail.displayValue` wording

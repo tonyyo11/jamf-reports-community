@@ -212,6 +212,12 @@ private struct PlatformAdoptionChart: View {
                         Text(label(line.key))
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.fg2)
+                        // The latest share, so versions whose lines coincide still read apart.
+                        if let latest = line.points.last?.percent {
+                            Text(percentFormat.text(latest))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(Theme.Text.tertiary(contrast))
+                        }
                     }
                 }
             }
