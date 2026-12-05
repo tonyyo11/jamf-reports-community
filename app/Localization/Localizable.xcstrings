@@ -43347,6 +43347,46 @@
         }
       }
     },
+    "Choose up to %lld figures to compare" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu %lld Kennzahlen zum Vergleich auswählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija hasta %lld cifras para comparar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez jusqu’à %lld indicateurs à comparer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli fino a %lld valori da confrontare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較する指標を最大 %lld 個まで選択"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha até %lld indicadores para comparar"
+          }
+        }
+      }
+    },
     "Choose whether Jamf Pro is backed up in this folder, which is %@. %@ Scheduled backups that already ran here continue for %lld runs while you decide, then stop. A new workspace asks before its first backup." : {
       "localizations" : {
         "de" : {
@@ -46057,6 +46097,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comparando snapshots…"
+          }
+        }
+      }
+    },
+    "Comparison of %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleich: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparación de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparaison : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の比較"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparação de %@"
           }
         }
       }
@@ -69016,46 +69096,6 @@
         }
       }
     },
-    "FileVault vs. Compliance vs. macOS Current" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault im Vergleich zu Compliance und macOS-Aktualität"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault frente a cumplimiento frente a macOS actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault, conformité et macOS à jour"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault, conformità e macOS aggiornato a confronto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault、コンプライアンス、macOS最新版の比較"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault x conformidade x macOS atual"
-          }
-        }
-      }
-    },
     "FileVault, SIP and Firewall" : {
       "localizations" : {
         "de" : {
@@ -85378,6 +85418,86 @@
         }
       }
     },
+    "Lines" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linee"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas"
+          }
+        }
+      }
+    },
+    "Lines in the comparison chart" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linien im Vergleichsdiagramm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas del gráfico de comparación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbes du graphique de comparaison"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linee del grafico di confronto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較グラフの線"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linhas do gráfico de comparação"
+          }
+        }
+      }
+    },
     "Lines this screen could not read inside the blocks it edits are not kept. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {
@@ -86179,42 +86299,42 @@
         }
       }
     },
-    "Loading security posture comparison" : {
+    "Loading the comparison chart" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vergleich des Sicherheitsstatus wird geladen"
+            "value" : "Vergleichsdiagramm wird geladen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cargando comparación de postura de seguridad"
+            "value" : "Cargando el gráfico de comparación"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chargement de la comparaison de posture de sécurité"
+            "value" : "Chargement du graphique de comparaison"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Caricamento del confronto della postura di sicurezza"
+            "value" : "Caricamento del grafico di confronto"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "セキュリティ状況の比較を読み込み中"
+            "value" : "比較グラフを読み込み中"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carregando comparação da postura de segurança"
+            "value" : "Carregando o gráfico de comparação"
           }
         }
       }
@@ -90580,46 +90700,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move o histórico de um espaço de trabalho da Platform API para %@ e torna o perfil dele o perfil da Platform API deste espaço de trabalho."
-          }
-        }
-      }
-    },
-    "Multi-metric comparison: FileVault, Compliance, macOS currency" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergleich mehrerer Messwerte: FileVault, Compliance, macOS-Aktualität"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparación de varias métricas: FileVault, cumplimiento, actualización de macOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparaison multimétrique : FileVault, conformité, actualité de macOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confronto multimetrica: FileVault, conformità, aggiornamento di macOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複数指標の比較: FileVault、コンプライアンス、macOSの最新度"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparação de várias métricas: FileVault, conformidade, atualização do macOS"
           }
         }
       }
@@ -98173,6 +98253,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem snapshots entre %1$@ e %2$@"
+          }
+        }
+      }
+    },
+    "No snapshots in this range for the chosen lines" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Snapshots in diesem Zeitraum für die gewählten Linien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay instantáneas en este intervalo para las líneas elegidas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun instantané dans cette période pour les courbes choisies"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna istantanea in questo intervallo per le linee scelte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この期間に、選択した線のスナップショットはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum snapshot neste período para as linhas escolhidas"
           }
         }
       }
@@ -151153,6 +151273,46 @@
         }
       }
     },
+    "Use the default lines" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardlinien verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar las líneas predeterminadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les courbes par défaut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa le linee predefinite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定の線を使用"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar as linhas padrão"
+          }
+        }
+      }
+    },
     "Use this folder" : {
       "localizations" : {
         "de" : {
@@ -164397,46 +164557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS %lld"
-          }
-        }
-      }
-    },
-    "macOS Current" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS aktuell"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS à jour"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS aggiornato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS最新"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS atual"
           }
         }
       }
