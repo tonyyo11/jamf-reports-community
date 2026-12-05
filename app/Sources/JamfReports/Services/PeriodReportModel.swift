@@ -120,13 +120,14 @@ struct PeriodReportModel: Sendable {
 
     /// Whether the two summaries recorded `metricID` under different definitions: patch
     /// compliance by `patchPctBasis`, the security score by `securityScoreBasis` (the metrics
-    /// it weighs).
+    /// it weighs), the stale count by the stale rule it was counted under.
     private static func definitionDiffers(
         _ metricID: String, _ start: DailySummary?, _ end: DailySummary?
     ) -> Bool {
         switch metricID {
         case "patchPct": return start?.patchPctBasis != end?.patchPctBasis
         case "securityScore": return start?.securityScoreBasis != end?.securityScoreBasis
+        case "staleCount": return !DailySummary.staleComparable(start, end)
         default: return false
         }
     }

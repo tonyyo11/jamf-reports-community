@@ -957,6 +957,7 @@ struct ReportEngine: Sendable {
         // nil (not 0) when device-compliance was never collected — unknown is
         // not zero, and a 0 here renders as a measured "0 stale devices".
         var staleCount: Int? = nil
+        var staleMeasure: (ages: StaleAgeCounts, rule: StaleRule)? = nil
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         if let compData = cachedData(kind: "device-compliance"),
@@ -970,9 +971,13 @@ struct ReportEngine: Sendable {
                         """)
                 }
             }
-            staleCount = rows.filter {
-                $0.isStale(staleRule, computers: computerDates, now: now)
-            }.count
+            // The ages are what a changed threshold later recounts the day from
+            // (`TrendStore.resolvingStale`); the count is read from them so the two agree.
+            let measure = StaleAgeCounts.measure(
+                rows, rule: staleRule, computers: computerDates, now: now)
+            staleMeasure = measure
+            staleCount = measure.ages.count(atDays: measure.rule.days)
+                ?? rows.filter { $0.isStale(staleRule, computers: computerDates, now: now) }.count
             complianceRows = rows
         }
 
@@ -1176,7 +1181,9 @@ struct ReportEngine: Sendable {
             osMajorCounts: maps.osMajor,
             modelFamilyCounts: maps.modelFamily,
             mobileFormFactorCounts: maps.formFactor,
-            lastSeenBuckets: maps.lastSeen
+            lastSeenBuckets: maps.lastSeen,
+            staleRule: staleMeasure.map { RecordedStaleRule($0.rule) },
+            staleAges: staleMeasure?.ages
         )
     }
 
@@ -1404,8 +1411,9 @@ struct ReportEngine: Sendable {
         // The Trends screen's patch figure: a day recorded under the per-title mean takes the
         // device-weighted figure from that day's snapshot, so the line does not step at the
         // upgrade.
-        let summaries = TrendStore.resolvingPatch(
+        let patched = TrendStore.resolvingPatch(
             SummaryJSONParser.parseDirectory(summariesDir), dataDir: dataDir)
+        let summaries = TrendStore.resolvingStale(patched, rule: config.staleRule, dataDir: dataDir)
             .sorted { $0.parsedDate < $1.parsedDate }
         let baselines = config.compliance?.resolvedBaselines ?? []
 
@@ -4838,8 +4846,11 @@ struct ReportEngine: Sendable {
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // The workspace's daily summaries feed the Trends tab; none leaves it out.
-        let summaries = workspace.flatMap { try? WorkspacePaths.summariesDir(for: $0.name) }
-            .map(SummaryJSONParser.parseDirectory) ?? []
+        // Stale counts under today's threshold; School counts the last check-in alone.
+        let summaries = TrendStore.resolvingStale(
+            workspace.flatMap { try? WorkspacePaths.summariesDir(for: $0.name) }
+                .map(SummaryJSONParser.parseDirectory) ?? [],
+            rule: StaleRule(days: config.staleRule.days), dataDir: nil)
         let core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {

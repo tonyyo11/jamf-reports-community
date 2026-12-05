@@ -401,6 +401,9 @@ enum MetricAlertEvaluator {
         case .securityScore: return current.securityScoreBasis == prior.securityScoreBasis
         case .mobileOSCurrentPct:
             return MobileSummary.osCurrentComparable(current.mobile, prior.mobile)
+        // A stale_count drop across a changed threshold or basis is the rule, not the fleet.
+        case .staleCount: return DailySummary.staleComparable(current, prior)
+        case .mobileStaleCount: return DailySummary.mobileStaleComparable(current, prior)
         default: return true
         }
     }

@@ -27150,6 +27150,52 @@
         }
       }
     },
+    "A Mac is now stale after more than %lld days since its last %@. Before, it was more than %lld days since its last %@, and those days could not be counted again from their snapshots." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Mac gilt jetzt als veraltet nach mehr als %1$lld Tagen seit dem letzten Ereignis: %2$@. Zuvor waren es mehr als %3$lld Tage seit dem letzten Ereignis: %4$@, und diese Tage ließen sich aus ihren Snapshots nicht neu zählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A Mac is now stale after more than %1$lld days since its last %2$@. Before, it was more than %3$lld days since its last %4$@, and those days could not be counted again from their snapshots."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mac pasa a estar obsoleto tras más de %1$lld días desde su último evento: %2$@. Antes eran más de %3$lld días desde su último evento: %4$@, y esos días no se pudieron volver a contar a partir de sus instantáneas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mac est désormais obsolète après plus de %1$lld jours depuis son dernier événement : %2$@. Auparavant, c’était plus de %3$lld jours depuis son dernier événement : %4$@, et ces jours n’ont pas pu être recomptés à partir de leurs instantanés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mac è ora obsoleto dopo più di %1$lld giorni dall’ultimo evento: %2$@. Prima erano più di %3$lld giorni dall’ultimo evento: %4$@, e quei giorni non si sono potuti ricontare dalle loro istantanee."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac は、最後の %2$@ から %1$lld 日を超えると長期未接続と見なされるようになりました。以前は最後の %4$@ から %3$lld 日超でした。これらの日はスナップショットから数え直せませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um Mac agora fica desatualizado após mais de %1$lld dias desde o último evento: %2$@. Antes, eram mais de %3$lld dias desde o último evento: %4$@, e esses dias não puderam ser contados novamente a partir de seus snapshots."
+          }
+        }
+      }
+    },
     "A Mac is stale when any date turned on is more than the stale threshold ago. Last contact counts MDM and declarative device management too; a Mac with none recorded is not judged by it." : {
       "localizations" : {
         "de" : {
@@ -28072,6 +28118,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A mesclagem de %@ neste espaço de trabalho não foi concluída. Retome-a ou recomece antes de mesclar outro espaço de trabalho."
+          }
+        }
+      }
+    },
+    "A mobile device is now stale after more than %lld days since its last inventory. Before, it was more than %lld days, and those days could not be counted again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Mobilgerät gilt jetzt als veraltet nach mehr als %1$lld Tagen seit der letzten Inventarisierung. Zuvor waren es mehr als %2$lld Tage, und diese Tage ließen sich nicht neu zählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A mobile device is now stale after more than %1$lld days since its last inventory. Before, it was more than %2$lld days, and those days could not be counted again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dispositivo móvil pasa a estar obsoleto tras más de %1$lld días desde su último inventario. Antes eran más de %2$lld días, y esos días no se pudieron volver a contar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un appareil mobile est désormais obsolète après plus de %1$lld jours depuis son dernier inventaire. Auparavant, c’était plus de %2$lld jours, et ces jours n’ont pas pu être recomptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dispositivo mobile è ora obsoleto dopo più di %1$lld giorni dall’ultimo inventario. Prima erano più di %2$lld giorni, e quei giorni non si sono potuti ricontare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイスは、最後のインベントリから %1$lld 日を超えると長期未接続と見なされるようになりました。以前は %2$lld 日超でした。これらの日は数え直せませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um dispositivo móvel agora fica desatualizado após mais de %1$lld dias desde o último inventário. Antes, eram mais de %2$lld dias, e esses dias não puderam ser contados novamente."
           }
         }
       }

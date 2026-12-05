@@ -23,6 +23,10 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// judged iOS and iPadOS only. Two shares compare only on equal bases.
     var osCurrentBasis: String?
     var stale: Int?
+    /// The `stale_device_days` `stale` was counted at, and the devices by days since last seen,
+    /// so a changed threshold recounts the day; absent before 2.13.
+    var staleDays: Int?
+    var staleAges: StaleAgeCounts?
     var jailbroken: Int?
     var updateErrors: Int?
 
@@ -91,6 +95,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
             stale: seen.isEmpty ? nil : seen.filter {
                 isStale(lastSeen: $0, staleDays: staleDays, now: now)
             }.count,
+            staleDays: seen.isEmpty ? nil : staleDays,
+            staleAges: seen.isEmpty ? nil : StaleAgeCounts(lastSeen: seen, now: now),
             jailbroken: count(devices.map(\.jailbroken)),
             updateErrors: updateErrors)
     }
@@ -165,7 +171,11 @@ struct MobileSummary: Codable, Sendable, Equatable {
             merged.osCurrent = older.osCurrent
             merged.osCurrentBasis = older.osCurrentBasis
         }
-        merged.stale = stale ?? older.stale
+        if stale == nil {
+            merged.stale = older.stale
+            merged.staleDays = older.staleDays
+            merged.staleAges = older.staleAges
+        }
         merged.jailbroken = jailbroken ?? older.jailbroken
         merged.updateErrors = updateErrors ?? older.updateErrors
         return merged
@@ -173,7 +183,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
 
     var counts: [Int] {
         [managed, unmanaged] + [stale, jailbroken, updateErrors].compactMap { $0 }
-            + shares.flatMap { [$0.met, $0.of] }
+            + shares.flatMap { [$0.met, $0.of] } + (staleAges?.counts ?? [])
     }
 
     /// Every pair has `0 <= met <= of`.

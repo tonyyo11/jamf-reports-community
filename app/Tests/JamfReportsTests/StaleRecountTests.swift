@@ -1,0 +1,266 @@
+import XCTest
+@testable import JamfReports
+
+/// A changed `stale_device_days` or `stale_basis` reaches past days: the summary records the
+/// rule and the Macs by stale age, and `TrendStore.resolvingStale` recounts every day it can.
+final class StaleRecountTests: XCTestCase {
+    private let now = ISO8601DateFormatter().date(from: "2026-03-01T12:00:00Z")!
+    private var roots: [URL] = []
+
+    override func tearDown() {
+        for root in roots { try? FileManager.default.removeItem(at: root) }
+        roots.removeAll()
+        super.tearDown()
+    }
+
+    private func isoDays(_ days: Int) -> String {
+        ISO8601DateFormatter().string(from: now.addingTimeInterval(Double(days) * 86_400))
+    }
+
+    /// Ages 3, 20, 31, 46, 61 and 1500 days, one never inventoried Mac, one with no day count
+    /// that jamf-cli flags stale and one it does not.
+    private var complianceRows: [[String: Any]] {
+        let days = [3, 20, 31, 46, 61, 1500]
+        var rows: [[String: Any]] = days.enumerated().map { index, age in
+            ["name": "Mac-\(index)", "serial": "S\(index)", "id": "\(index + 1)", "managed": true,
+             "stale": false, "days_since_contact": "\(age)", "os_version": "26.0",
+             "last_contact": isoDays(-age)]
+        }
+        rows.append(["name": "Never", "serial": "SN", "managed": true, "stale": false,
+                     "os_version": "", "last_contact": ""])
+        rows.append(["name": "Flagged", "serial": "SF", "managed": true, "stale": true])
+        rows.append(["name": "Unflagged", "serial": "SU", "managed": true, "stale": false])
+        return rows
+    }
+
+    private func computersRows() -> [[String: Any]] {
+        // Inventory lags check-in by 30 days on every Mac.
+        [3, 20, 31, 46, 61, 1500].enumerated().map { index, age in
+            ["id": String(index + 1),
+             "general": ["name": "Mac-\(index)", "lastCheckIn": isoDays(-age),
+                         "reportDate": isoDays(-(age + 30)), "lastContact": isoDays(-age)],
+             "hardware": ["serialNumber": "S\(index)"]]
+        }
+    }
+
+    /// A data folder with one snapshot of each kind, stamped an hour before `now`.
+    private func dataDir(computers: Bool = false) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-stale-recount-\(UUID().uuidString)", isDirectory: true)
+        roots.append(dir)
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyyMMdd'T'HHmmss"
+        let stamp = format.string(from: now.addingTimeInterval(-3_600))
+        func put(_ kind: String, _ payload: Any) throws {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: payload)
+                .write(to: folder.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        try put("security", [["section": "summary", "data": [
+            "total_devices": 9, "filevault_encrypted": 9, "sip_enabled": 9,
+            "firewall_enabled": 9, "gatekeeper_enabled": 9]]])
+        try put("device-compliance", complianceRows)
+        if computers { try put("computers", computersRows()) }
+        return dir
+    }
+
+    private func written(_ yaml: String, dataDir: URL) throws -> DailySummary {
+        let summaries = dataDir.appendingPathComponent("summaries", isDirectory: true)
+        ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: now)
+        return try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
+    }
+
+    /// The summary as a build before 2.13 wrote it: the same count, no rule or ages.
+    private func legacy(_ summary: DailySummary) throws -> DailySummary {
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(summary)) as? [String: Any])
+        object["staleRule"] = nil
+        object["staleAges"] = nil
+        return try JSONDecoder().decode(
+            DailySummary.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    func testAgesCountWhatTheRuleCountsAtEveryThreshold() throws {
+        let rows = try JSONDecoder().decode(
+            [DeviceComplianceRow].self,
+            from: JSONSerialization.data(withJSONObject: complianceRows))
+        let rule = StaleRule(days: 30)
+        let ages = StaleAgeCounts.measure(rows, rule: rule, computers: nil, now: now).ages
+        for days in [0, 3, 19, 20, 30, 31, 45, 60, 61, 999, 1000] {
+            XCTAssertEqual(
+                ages.count(atDays: days),
+                rows.filter { $0.isStale(rule.with(days: days), computers: nil, now: now) }.count,
+                "at \(days) days")
+        }
+        XCTAssertNil(ages.count(atDays: 1001), "past the buckets")
+    }
+
+    func testTheWriterRecordsTheRuleAndAgesBehindItsCount() throws {
+        let summary = try written("", dataDir: try dataDir())
+        XCTAssertEqual(summary.staleCount, 6, "31, 46, 61, 1500, never, flagged")
+        XCTAssertEqual(summary.staleRule, RecordedStaleRule(StaleRule(days: 30)))
+        XCTAssertEqual(summary.staleAges?.count(atDays: 30), summary.staleCount)
+    }
+
+    /// The upgrade must not move anyone's history: a day recounted under the rule it was
+    /// written with reads what the writer recorded.
+    func testRecountUnderTheUnchangedRuleEqualsWhatTheWriterRecorded() throws {
+        for (yaml, computers) in [
+            ("", false),
+            ("thresholds:\n  stale_device_days: 45\n", false),
+            ("thresholds:\n  stale_basis: [check_in, inventory]\n", true),
+        ] {
+            let dir = try dataDir(computers: computers)
+            let summary = try written(yaml, dataDir: dir)
+            let rule = try ConfigLoader.loadFromString(yaml).staleRule
+            let fromAges = TrendStore.resolvingStale([summary], rule: rule, dataDir: nil)
+            let fromSnapshot = TrendStore.snapshotStaleAges(
+                days: [summary.date], rule: rule, dataDir: dir)[summary.date]
+            XCTAssertEqual(fromAges.first?.staleCount, summary.staleCount, yaml)
+            XCTAssertEqual(fromSnapshot?.count(atDays: rule.days), summary.staleCount, yaml)
+            // A day from before 2.13 is left as recorded while the rule has not changed.
+            let unchanged = TrendStore.resolvingStale([try legacy(summary)], rule: rule, dataDir: dir)
+            XCTAssertEqual(unchanged.first?.staleCount, summary.staleCount, yaml)
+            XCTAssertNil(unchanged.first?.staleRule, yaml)
+        }
+    }
+
+    func testAThresholdChangeRecountsTheDayFromItsAges() throws {
+        let summary = try written("", dataDir: try dataDir())
+        let resolved = try XCTUnwrap(
+            TrendStore.resolvingStale([summary], rule: StaleRule(days: 45), dataDir: nil).first)
+        XCTAssertEqual(resolved.staleCount, 5, "46, 61, 1500, never, flagged")
+        XCTAssertEqual(resolved.staleRule, RecordedStaleRule(StaleRule(days: 45)))
+    }
+
+    func testALegacyDayIsMeasuredAgainFromItsOwnSnapshotOnceTheRuleChanges() throws {
+        let dir = try dataDir()
+        let summary = try legacy(try written("", dataDir: dir))
+        XCTAssertNil(summary.staleRule)
+        // A later day records the rule in force at the upgrade, 30 days.
+        let upgraded = day("2026-03-02", stale: 6, rule: StaleRule(days: 30))
+        let resolved = try XCTUnwrap(
+            TrendStore.resolvingStale([summary, upgraded], rule: StaleRule(days: 60), dataDir: dir)
+                .first)
+        XCTAssertEqual(resolved.staleCount, 4, "61, 1500, never, flagged")
+        XCTAssertEqual(resolved.staleRule, RecordedStaleRule(StaleRule(days: 60)))
+    }
+
+    func testADayThatCannotBeCountedAgainKeepsWhatItRecorded() throws {
+        let summary = try written("", dataDir: try dataDir())
+        // Another basis needs the snapshots, which are gone.
+        let basis = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        let resolved = try XCTUnwrap(
+            TrendStore.resolvingStale([summary], rule: basis, dataDir: nil).first)
+        XCTAssertEqual(resolved.staleCount, summary.staleCount)
+        XCTAssertEqual(resolved.staleRule, summary.staleRule)
+        let unknown = try legacy(summary)
+        XCTAssertEqual(
+            TrendStore.resolvingStale([unknown], rule: StaleRule(days: 45), dataDir: nil)
+                .first?.staleCount,
+            summary.staleCount)
+        // Beside a day that records the upgrade rule, it takes that rule and is marked.
+        let upgraded = day("2026-03-02", stale: 6, rule: StaleRule(days: 30))
+        let resolvedPair = TrendStore.resolvingStale(
+            [unknown, upgraded], rule: basis, dataDir: nil)
+        XCTAssertEqual(resolvedPair.first?.staleRule, RecordedStaleRule(StaleRule(days: 30)))
+    }
+
+    func testAnotherBasisIsMeasuredAgainWithTheComputersSnapshot() throws {
+        let dir = try dataDir(computers: true)
+        let summary = try written("", dataDir: dir)
+        let basis = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        let resolved = try XCTUnwrap(
+            TrendStore.resolvingStale([summary], rule: basis, dataDir: dir).first)
+        // Inventory 30 days behind puts every Mac with a date past 30 days, plus never and
+        // flagged.
+        XCTAssertEqual(resolved.staleCount, 8)
+        XCTAssertEqual(resolved.staleRule, RecordedStaleRule(basis))
+    }
+
+    func testMobileStaleRecountsFromItsAges() throws {
+        let seen = [2, 40, 70].map { now.addingTimeInterval(Double(-$0) * 86_400) }
+        let devices = seen.map { date -> MobileSummary.Device in
+            var device = MobileSummary.Device()
+            device.managed = true
+            device.lastSeen = date
+            return device
+        }
+        let mobile = try XCTUnwrap(
+            MobileSummary.build(devices, latestByFeed: [:], staleDays: 30, now: now))
+        XCTAssertEqual(mobile.stale, 2)
+        let summary = DailySummary(
+            date: "2026-03-01", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", mobile: mobile)
+        let resolved = TrendStore.resolvingStale([summary], rule: StaleRule(days: 60), dataDir: nil)
+        XCTAssertEqual(resolved.first?.mobile?.stale, 1)
+        XCTAssertEqual(resolved.first?.mobile?.staleDays, 60)
+    }
+
+    func testTheRuleTravelsWithTheCountWhenADayIsFilled() throws {
+        let earlier = try written("", dataDir: try dataDir())
+        let later = DailySummary(
+            date: earlier.date, totalDevices: 9, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli")
+        let filled = later.filling(from: earlier)
+        XCTAssertEqual(filled.staleCount, earlier.staleCount)
+        XCTAssertEqual(filled.staleRule, earlier.staleRule)
+        XCTAssertEqual(filled.staleAges, earlier.staleAges)
+    }
+
+    func testDamagedAgesCostTheRecountNotTheDay() throws {
+        let summary = try written("", dataDir: try dataDir())
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(summary)) as? [String: Any])
+        object["staleAges"] = ["days": "nonsense", "older": -4]
+        let decoded = try JSONDecoder().decode(
+            DailySummary.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(decoded.staleCount, summary.staleCount)
+        XCTAssertTrue(decoded.numbersAreInRange)
+        XCTAssertEqual(decoded.staleAges?.count(atDays: 30), 0)
+    }
+
+    private func day(_ date: String, stale: Int, rule: StaleRule?) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", staleRule: rule.map(RecordedStaleRule.init))
+    }
+
+    func testAnUnknownRuleIsNeverADefinitionChange() {
+        let days = [day("2026-02-01", stale: 4, rule: nil),
+                    day("2026-02-02", stale: 4, rule: StaleRule(days: 30))]
+        XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: days).isEmpty)
+        XCTAssertTrue(DailySummary.staleComparable(days[0], days[1]))
+    }
+
+    func testDaysCountedUnderDifferentRulesAreMarkedAndExplained() throws {
+        let days = [day("2026-02-01", stale: 4, rule: StaleRule(days: 30)),
+                    day("2026-02-02", stale: 2, rule: StaleRule(days: 45, basis: [.checkIn, .inventory]))]
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .stale, in: days).count, 1)
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .activeDevices, in: days).count, 1)
+        let reason = try XCTUnwrap(TrendStore.definitionChangeReason(of: .stale, in: days))
+        XCTAssertTrue(reason.contains("45 days") && reason.contains("30 days"), reason)
+        XCTAssertTrue(reason.contains("check-in or inventory update"), reason)
+        XCTAssertFalse(DailySummary.staleComparable(days[0], days[1]))
+    }
+
+    func testTheRecordedRuleRoundTripsThroughItsKey() {
+        let rule = RecordedStaleRule(StaleRule(days: 45, basis: [.contact, .checkIn]))
+        XCTAssertEqual(RecordedStaleRule(key: rule.key), rule)
+        XCTAssertNil(RecordedStaleRule(key: "nonsense"))
+    }
+
+    func testNoTimeLeftMeasuresNothingNew() throws {
+        let dir = try dataDir()
+        let ages = TrendStore.snapshotStaleAges(
+            days: ["2026-03-01"], rule: StaleRule(days: 30),
+            dataDir: dir, budget: 0)
+        XCTAssertTrue(ages.isEmpty)
+    }
+}

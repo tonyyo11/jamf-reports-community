@@ -39,13 +39,17 @@ struct FleetRollup: Sendable, Equatable {
     static func compute(
         groupName: String,
         current: [DailySummary],
-        previous: [DailySummary]
+        previous: [DailySummary],
+        staleComparable: Bool = true
     ) -> FleetRollup {
         let metrics: [Metric] = [
             sumMetric("devices", "Macs", current, previous) { Double($0.totalDevices) },
             // Unknown stale counts are skipped, not coerced to 0 — a nil→measured
             // flip between periods must not fabricate a delta from a phantom 0.
-            sumMetric("stale", "Stale Macs", current, previous) { $0.staleCount.map(Double.init) },
+            // A profile whose two days were counted under different stale rules has no prior.
+            sumMetric("stale", "Stale Macs", current, staleComparable ? previous : []) {
+                $0.staleCount.map(Double.init)
+            },
             weightedMetric("fileVault", "FileVault %", current, previous, \.fileVaultPct),
             weightedMetric("sip", "SIP %", current, previous, \.sipPct),
             weightedMetric("firewall", "Firewall %", current, previous, \.firewallPct),
@@ -100,6 +104,11 @@ struct FleetRollup: Sendable, Equatable {
             value: deviceWeighted(current, keyPath),
             previous: deviceWeighted(previous, keyPath)
         )
+    }
+
+    /// Whether each profile's newest day and its prior counted stale under one rule.
+    static func staleComparable(_ pairs: [(current: DailySummary, prior: DailySummary?)]) -> Bool {
+        pairs.allSatisfy { DailySummary.staleComparable($0.current, $0.prior) }
     }
 
     /// Whether every summary with a patch figure recorded it on one basis
