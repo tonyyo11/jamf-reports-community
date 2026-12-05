@@ -23,6 +23,7 @@ struct OverviewView: View {
     /// When enabled, "Generate Report" runs a Health Audit before generating so
     /// audit-derived workbook content is current. Shared with GenerateSheet.
     @AppStorage("includeAuditInGenerate") private var includeAuditInGenerate = false
+    @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
     /// T-13 fingerprints captured from the live generate log so the success
     /// toast can surface the first artifact's 12-char short hash. Cleared
     /// after each run completes. PR-15.
@@ -981,6 +982,17 @@ struct OverviewView: View {
         workspace.demoMode ? DemoData.osDistribution : live.osDistribution
     }
 
+    /// The card's slices: with Settings' grouping on (the default) the small versions become
+    /// one grey "Other" slice. The detail view and the versions count keep every version.
+    private var osCardRows: [OSDistribution] {
+        guard groupsSmallOSVersions else { return osRows }
+        let (shown, rest) = OSVersionName.grouped(osRows, version: \.version, count: \.count)
+        guard !rest.isEmpty else { return shown }
+        return shown + [OSDistribution(
+            version: L("Other (\(rest.count) versions)"), count: rest.reduce(0) { $0 + $1.count },
+            pct: rest.reduce(0) { $0 + $1.pct }, colorHex: ChartPalette.neutralHex, current: false)]
+    }
+
     /// Percent of Macs on their major's newest release; nil when unknown.
     private var osCurrentShare: Double? {
         guard workspace.demoMode else { return live.osCurrentShare }
@@ -1002,6 +1014,26 @@ struct OverviewView: View {
 
     private var failingRuleTotal: Int {
         workspace.demoMode ? DemoData.topFailingRules.count : live.failingRuleCount
+    }
+
+    /// `charts.story: annotated`: how much of every failure the rules shown hold.
+    private var failingRulesConcentration: String? {
+        guard workspace.chartStory.annotates else { return nil }
+        let total = workspace.demoMode
+            ? DemoData.topFailingRules.reduce(0) { $0 + $1.fails } : live.failingRuleFailures
+        return Self.concentrationText(shown: failingRules.prefix(Self.failingRulesShown).map(\.fails),
+                                      ruleCount: failingRuleTotal,
+                                      totalFailures: total, format: percentFormat)
+    }
+
+    /// "The top 5 of 41 failing rules hold 62.0% of all failures."; nil when every rule is
+    /// shown, so the share would be all of them.
+    nonisolated static func concentrationText(
+        shown: [Int], ruleCount: Int, totalFailures: Int, format: PercentFormat
+    ) -> String? {
+        guard !shown.isEmpty, ruleCount > shown.count, totalFailures > 0 else { return nil }
+        let share = Double(shown.reduce(0, +)) / Double(totalFailures) * 100
+        return L("The top \(shown.count) of \(ruleCount) failing rules hold \(format.text(share)) of all failures.")
     }
 
     private var failingRulesLabel: String {
@@ -1353,7 +1385,7 @@ struct OverviewView: View {
                     HStack(alignment: .center, spacing: 18) {
                         donut
                         VStack(alignment: .leading, spacing: 6) {
-                            ForEach(osRows) { o in
+                            ForEach(osCardRows) { o in
                                 HStack(spacing: 8) {
                                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                                         .fill(Color(hex: o.colorHex))
@@ -1402,6 +1434,12 @@ struct OverviewView: View {
                         Pill(text: L("View all \(failingRuleTotal)"), tone: .gold)
                     }
                     .padding(.trailing, Self.drillChevronRoom)
+                    if let concentration = failingRulesConcentration {
+                        Text(concentration)
+                            .font(.callout)
+                            .foregroundStyle(Theme.Colors.fg2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if failingRules.isEmpty {
                         Text("No rule is failing on any Mac that reported results.")
                             .font(.footnote)
@@ -1426,7 +1464,7 @@ struct OverviewView: View {
         let summary = share.map {
             L("macOS distribution donut chart: \(percentFormat.numberText($0)) percent of Macs are on the newest release of their macOS version")
         } ?? L("macOS distribution donut chart: \(osDeviceCount) Macs")
-        return Chart(osRows) { o in
+        return Chart(osCardRows) { o in
             SectorMark(
                 angle: .value("Devices", o.pct),
                 innerRadius: .ratio(0.62),
@@ -1468,8 +1506,11 @@ struct OverviewView: View {
         size.isAccessibilitySize ? 2 : 1
     }
 
+    /// The bars the card draws; the concentration line counts the same rules.
+    private static let failingRulesShown = 6
+
     private var failingRulesBars: some View {
-        let rules = failingRules.prefix(6)
+        let rules = failingRules.prefix(Self.failingRulesShown)
         let maxFails = rules.map(\.fails).max() ?? 1
         return VStack(spacing: 8) {
             ForEach(Array(rules)) { r in

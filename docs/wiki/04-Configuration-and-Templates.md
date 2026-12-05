@@ -477,6 +477,17 @@ The **Customize** screen holds the report options that are not in Config:
 - Two chart switches, saved per profile when you press Apply:
   **Save PNGs alongside xlsx** (`charts.save_png`) and **Per-major macOS charts**
   (`charts.os_adoption.per_major_charts`).
+- **Chart style**, saved with Apply. **Story** (`charts.story`): **Plain** shows the data and a
+  legend; **Guided** (the default) adds a one-line takeaway, shading where a line passes an
+  `alerts:` level and labels at the ends of lines; **Annotated** also labels each line's high,
+  low and largest change, and how much of all failures the Overview's top failing rules hold.
+  A day a figure started being measured differently is marked at every level, with what changed and why, and
+  a break in the line because no snapshots were taken is named as a gap. At Guided and Annotated a
+  percentage axis fits its values instead of running 0 to 100. **Colours**
+  (`charts.palette`): standard, or **Colour-blind safe** (`colour_blind_safe`), six hues that
+  stay apart for red-green and blue-yellow colour blindness, with compliance bands from blue
+  (Pass) to orange (High). The standard bands also stay apart, but mostly by lightness. Both settings apply to the screens and the workbook's charts; the colours also
+  to the HTML report's bars.
 - **Percentages** (`display.percent_decimals`, saved with Apply): `56.7%` (one decimal, the
   default) or `57%` (whole numbers). Every screen, workbook, CSV folder, HTML report, period
   report, alert card and on-device insight follows it. Rounding is to the nearest step, and a

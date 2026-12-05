@@ -76,8 +76,12 @@ final class ChartRendererTests: XCTestCase {
             points: [(day("2026-11-01"), 70), (day("2026-11-02"), 71), (changed, 82)],
             definitionChanges: [changed])]
         XCTAssertEqual(ChartRenderer.definitionChangeNote(series, calendar: cal),
-                       "Patch % definition changed on \(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true))")
+                       "Patch % measured differently from \(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true))")
         XCTAssertNotNil(ChartRenderer.lineChart(series: series, yAxis: .percent))
+        var explained = series[0]
+        explained.definitionChangeReason = "Now weighted by device."
+        XCTAssertEqual(ChartRenderer.definitionChangeNote([explained], calendar: cal),
+                       "Patch % measured differently from \(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)): Now weighted by device.")
         let plain = [ChartSeries(label: "FileVault %", color: medium,
                                  points: [(day("2026-11-01"), 90)])]
         XCTAssertNil(ChartRenderer.definitionChangeNote(plain, calendar: cal))

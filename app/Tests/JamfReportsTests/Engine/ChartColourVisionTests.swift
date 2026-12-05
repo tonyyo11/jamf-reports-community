@@ -75,11 +75,42 @@ final class ChartColourVisionTests: XCTestCase {
     /// Compliance bands sit side by side in every band chart and donut, and each band is named
     /// only by its colour and the legend, so every pair must stay apart.
     func testComplianceBandsStayApart() {
-        let bands = ComplianceBandingService.Band.allCases.filter { $0 != .noData }
-        for (index, a) in bands.enumerated() {
-            for b in bands.dropFirst(index + 1) {
-                assertApart(ChartPalette.hex(forBand: a), ChartPalette.hex(forBand: b),
-                            "\(a) and \(b) bands")
+        // No Data's grey sits in every band legend, so it counts as a band here.
+        let bands = ComplianceBandingService.Band.allCases
+        for set in ChartColourSet.allCases {
+            ChartPalette.$reportColourSet.withValue(set) {
+                for (index, a) in bands.enumerated() {
+                    for b in bands.dropFirst(index + 1) {
+                        assertApart(ChartPalette.hex(forBand: a), ChartPalette.hex(forBand: b),
+                                    "\(set) \(a) and \(b) bands")
+                    }
+                }
+            }
+        }
+        // The colour-blind set is a little further apart than the floor.
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            for (index, a) in bands.enumerated() {
+                for b in bands.dropFirst(index + 1) {
+                    for vision in Vision.allCases {
+                        XCTAssertGreaterThanOrEqual(
+                            delta(ChartPalette.hex(forBand: a), ChartPalette.hex(forBand: b), vision),
+                            14, "colour-blind safe \(a) and \(b) with \(vision)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// `charts.palette: colour_blind_safe`: every pair of its hues, on both schemes.
+    func testColourBlindSafeHuesStayApartOnBothSchemes() {
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            for scheme in [ChartPalette.Scheme.dark, .light] {
+                let hues = (0..<ChartPalette.slotCount).map { ChartPalette.hex(slot: $0, scheme: scheme) }
+                for (index, a) in hues.enumerated() {
+                    for (offset, b) in hues.dropFirst(index + 1).enumerated() {
+                        assertApart(a, b, "\(scheme) slots \(index) and \(index + offset + 1)")
+                    }
+                }
             }
         }
     }

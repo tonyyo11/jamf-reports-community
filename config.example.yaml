@@ -954,6 +954,22 @@ charts:
   # Embed all generated charts into a "Charts" sheet in the workbook.
   embed_in_xlsx: true
 
+  # How much each chart says besides its data, on screen and in the workbook:
+  #   plain     - the data and a legend
+  #   guided    - adds a one-line takeaway, shading past an alert level and
+  #               labels at the ends of lines (default)
+  #   annotated - also labels each line's high, low and largest change, and how
+  #               much of a ranked list its top entries hold
+  # Days a figure started being measured differently, and gaps with no
+  # snapshots, are marked at every level.
+  story: guided
+
+  # Colours of a chart's categories (OS versions, patch titles, metrics):
+  # standard, or colour_blind_safe (six hues that stay apart for red-green and
+  # blue-yellow colour blindness, and compliance bands from blue for Pass to
+  # orange for High).
+  palette: standard
+
   # Folder for chart history: the daily summaries Trends reads live in its
   # summaries/ subfolder. Relative paths resolve from the folder containing
   # config.yaml. Before 2.11 dated CSV exports were also kept here; 2.11 no

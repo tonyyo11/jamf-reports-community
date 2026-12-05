@@ -759,6 +759,8 @@ struct SettingsView: View {
     /// device-compliance). Off by default — the cold tier already paces them
     /// at 24h, so most users want them.
     @AppStorage("skipExpensiveCollections") private var skipExpensiveCollections: Bool = false
+    @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
+    @AppStorage("trendPillMiniCharts") private var showsPillMiniCharts = true
 
     private var dataAndChartsCard: some View {
         Card(padding: 18) {
@@ -780,6 +782,24 @@ struct SettingsView: View {
                             : skipExpensiveCollectionsSubtitle,
                     trailing: PNPToggle(isOn: $skipExpensiveCollections)
                         .disabled(skipExpensiveManaged)
+                )
+                Divider().background(Theme.Hairline.standard)
+                settingsRow(
+                    label: L("Group small macOS versions"),
+                    sub: ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey)
+                        ? ManagedPreference.note
+                        : L("The macOS donuts on Overview and Security Posture show the \(OSVersionName.donutSlices) versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version."),
+                    trailing: PNPToggle(isOn: $groupsSmallOSVersions)
+                        .disabled(ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey))
+                )
+                Divider().background(Theme.Hairline.standard)
+                settingsRow(
+                    label: L("Mini charts in Trends buttons"),
+                    sub: ManagedPreference.isForced("trendPillMiniCharts")
+                        ? ManagedPreference.note
+                        : L("A small line beside each metric's change on Trends. Off shows only the change; the button still opens the full chart."),
+                    trailing: PNPToggle(isOn: $showsPillMiniCharts)
+                        .disabled(ManagedPreference.isForced("trendPillMiniCharts"))
                 )
             }
         }

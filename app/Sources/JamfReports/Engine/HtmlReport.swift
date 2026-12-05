@@ -109,11 +109,14 @@ struct HtmlReport: Sendable {
         profileName: String = "",
         sections: [SectionID]? = nil
     ) async throws -> String {
-        let html = buildTemplatedHTML(
-            outputURL: outputURL,
-            profileName: profileName,
-            sections: sections ?? FullInstanceTemplate().htmlSections
-        )
+        // The report's own `charts.palette`, not the screen's active workspace.
+        let html = ChartPalette.$reportColourSet.withValue(config.chartColourSet) {
+            buildTemplatedHTML(
+                outputURL: outputURL,
+                profileName: profileName,
+                sections: sections ?? FullInstanceTemplate().htmlSections
+            )
+        }
         let fm = FileManager.default
         try fm.createDirectory(
             at: outputURL.deletingLastPathComponent(),

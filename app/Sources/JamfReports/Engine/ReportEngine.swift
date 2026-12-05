@@ -90,10 +90,13 @@ struct ReportEngine: Sendable {
         // A share a caller already bound (one generateAll across formats) is the run's.
         let share = PatchVelocityBuilder.runShare ?? patchHistoryShare
         share.adopt(now: now)
-        return try await PatchVelocityBuilder.$runShare.withValue(share) {
-            try await generateReportBody(
-                outputURL: outputURL, template: template, aiNarrative: aiNarrative,
-                csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+        // The workspace's own `charts.palette`, not the screen's active workspace.
+        return try await ChartPalette.$reportColourSet.withValue(config.chartColourSet) {
+            try await PatchVelocityBuilder.$runShare.withValue(share) {
+                try await generateReportBody(
+                    outputURL: outputURL, template: template, aiNarrative: aiNarrative,
+                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+            }
         }
     }
 
@@ -1443,8 +1446,9 @@ struct ReportEngine: Sendable {
                     color: ChartPalette.cgColor(forMetric: .managedDevices), points: fleetPoints)
                 if let png = ChartRenderer.lineChart(
                     series: [series], yAxis: .count, title: "Fleet Size Trend", yLabel: "Macs",
-                    footnote: ChartRenderer.takeawayNote([series], yAxis: .count,
-                                                         format: config.percentFormat)) {
+                    footnote: ChartRenderer.storyNote([series], yAxis: .count,
+                                                       format: config.percentFormat,
+                                                       story: config.chartStory)) {
                     ws.insertImage(row: embedRow, col: 0, data: png, filename: "fleet_trend.png")
                     embedRow += 20
                     writePNG(png, kind: "fleet-trend", profile: profile, to: pngOutputDir)
@@ -1470,14 +1474,16 @@ struct ReportEngine: Sendable {
                 secSeries.append(ChartSeries(
                     label: "Patch %",
                     color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints,
-                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries)))
+                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries),
+                    definitionChangeReason: TrendStore.definitionChangeReason(of: .patch, in: summaries)))
             }
             if !secSeries.isEmpty {
                 if let png = ChartRenderer.lineChart(
                     series: secSeries, yAxis: .percent, title: "Security Metric Trends",
                     yLabel: "Percent of Macs",
-                    footnote: ChartRenderer.takeawayNote(secSeries, yAxis: .percent,
-                                                         format: config.percentFormat)) {
+                    footnote: ChartRenderer.storyNote(secSeries, yAxis: .percent,
+                                                       format: config.percentFormat,
+                                                       story: config.chartStory)) {
                     ws.insertImage(row: embedRow, col: 0, data: png, filename: "security_trend.png")
                     embedRow += 20
                     writePNG(png, kind: "security-trend", profile: profile, to: pngOutputDir)
@@ -1496,8 +1502,9 @@ struct ReportEngine: Sendable {
                     if let png = ChartRenderer.lineChart(
                         series: [series], yAxis: .count, title: "Stale Device Count Trend",
                         yLabel: "Macs",
-                        footnote: ChartRenderer.takeawayNote([series], yAxis: .count,
-                                                             format: config.percentFormat)) {
+                        footnote: ChartRenderer.storyNote([series], yAxis: .count,
+                                                           format: config.percentFormat,
+                                                           story: config.chartStory)) {
                         ws.insertImage(row: embedRow, col: 0, data: png, filename: "stale_trend.png")
                         embedRow += 20
                         writePNG(png, kind: "stale-trend", profile: profile, to: pngOutputDir)

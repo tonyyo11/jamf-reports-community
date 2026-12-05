@@ -8,6 +8,7 @@ import Charts
 struct SecurityPostureView: View {
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
+    @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
     @Environment(\.colorSchemeContrast) private var contrast
 
     // WCAG 1.4.4: Dynamic Type scaling for KPI numerals
@@ -426,27 +427,43 @@ struct SecurityPostureView: View {
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
-            SecurityPostureOSDonutExport(rows: rows, totalDevices: total)
+            SecurityPostureOSDonutExport(rows: rows, otherLabel: osOtherLabel, totalDevices: total)
         }
         if case .failure(let error) = result {
             workspace.toast = Toast(message: error.userMessage, style: .danger)
         }
     }
 
-    /// Cap legend entries so the trailing legend stays within the card. The
-    /// tail of small OS versions rolls into a single "Other" slice; without
-    /// this, tenants with 15+ point releases get a legend taller than the
-    /// donut and unreadable slivers in the pie.
-    private static let osChartTopCount = 10
+    /// The donut's versions, most Macs first; with Settings' grouping on (the default) the
+    /// small ones roll into one "Other" slice (`OSVersionName.grouped`).
+    private var osVersionGroups: (shown: [SecurityPostureService.Snapshot.OSVersion],
+                                  rest: [SecurityPostureService.Snapshot.OSVersion]) {
+        let sorted = snapshot.osVersions.sorted { $0.count > $1.count }
+        guard groupsSmallOSVersions else { return (sorted, []) }
+        return OSVersionName.grouped(sorted, version: \.osVersion, count: \.count)
+    }
+
+    private var osOtherLabel: String? {
+        let rest = osVersionGroups.rest
+        return rest.isEmpty ? nil : L("Other (\(rest.count) versions)")
+    }
 
     private var osChartRows: [SecurityPostureService.Snapshot.OSVersion] {
-        let sorted = snapshot.osVersions.sorted { $0.count > $1.count }
-        guard sorted.count > Self.osChartTopCount else { return sorted }
-        let top = Array(sorted.prefix(Self.osChartTopCount))
-        let tail = sorted.dropFirst(Self.osChartTopCount)
-        let tailCount = tail.reduce(0) { $0 + $1.count }
-        let tailPct = tail.reduce(0.0) { $0 + $1.pct }
-        return top + [.init(osVersion: L("Other (\(tail.count))"), count: tailCount, pct: tailPct)]
+        let (shown, rest) = osVersionGroups
+        guard let label = osOtherLabel else { return shown }
+        return shown + [.init(osVersion: label, count: rest.reduce(0) { $0 + $1.count },
+                              pct: rest.reduce(0.0) { $0 + $1.pct })]
+    }
+
+    /// Version colours with the grouped slice grey, whatever the language calls it.
+    static func versionColors(_ keys: [String], other: String?,
+                              scheme: ChartPalette.Scheme = .dark) -> [Color] {
+        var colours = Theme.ChartColors.colors(forVersions: keys.filter { $0 != other },
+                                               scheme: scheme).makeIterator()
+        return keys.map { key in
+            key == other ? Color(hex: ChartPalette.neutralHex)
+                : colours.next() ?? Color(hex: ChartPalette.neutralHex)
+        }
     }
 
     private var osChart: some View {
@@ -462,7 +479,7 @@ struct SecurityPostureView: View {
             .accessibilityValue("\(row.count) devices, \(PercentFormat.whole.text(row.pct))")
         }
         .chartForegroundStyleScale(
-            domain: orderedKeys, range: Theme.ChartColors.colors(forVersions: orderedKeys))
+            domain: orderedKeys, range: Self.versionColors(orderedKeys, other: osOtherLabel))
         // ViewThatFits picks the trailing legend when there's room, otherwise
         // falls back to a bottom legend so narrow cards don't truncate.
         .chartLegend(position: .bottom, alignment: .leading, spacing: 8)
@@ -540,10 +557,12 @@ private struct ScoreRing: View {
 /// dark `Theme` context bleeding through.
 private struct SecurityPostureOSDonutExport: View {
     let rows: [SecurityPostureService.Snapshot.OSVersion]
+    let otherLabel: String?
     let totalDevices: Int
 
     var body: some View {
-        let colors = Theme.ChartColors.colors(forVersions: rows.map(\.osVersion), scheme: .light)
+        let colors = SecurityPostureView.versionColors(rows.map(\.osVersion), other: otherLabel,
+                                                       scheme: .light)
         HStack(alignment: .center, spacing: 24) {
             Chart(Array(rows.enumerated()), id: \.offset) { offset, row in
                 SectorMark(

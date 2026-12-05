@@ -43,6 +43,29 @@ enum ChartPalette {
         Slot(dark: [0x88A924, 0x9CC229, 0xB6D94B], light: [0x5E7419, 0x495C13, 0x34410E]),  // lime
     ]
 
+    /// `charts.palette: colour_blind_safe`: six of the Okabe-Ito hues (their yellow cannot hold
+    /// 4.5:1 on white), each lightness chosen so every pair stays apart for red-green and
+    /// blue-yellow colour blindness on both schemes (`ChartColourVisionTests`); the shades step
+    /// as the standard ones do.
+    private static let colourBlindSafeSlots: [Slot] = [
+        Slot(dark: [0xD29200, 0xF2A900, 0xFFC338], light: [0x4C3500, 0x3A2800, 0x291C00]),  // orange
+        Slot(dark: [0xA5D7F3, 0xC8E7F8, 0xE7F4FC], light: [0x156FA1, 0x10577E, 0x0C405E]),  // sky blue
+        Slot(dark: [0x00B383, 0x00CF97, 0x00E6A9], light: [0x005E45, 0x004936, 0x003527]),  // bluish green
+        Slot(dark: [0x03A4FF, 0x52C1FF, 0x89D5FF], light: [0x003C5D, 0x002E47, 0x002133]),  // blue
+        Slot(dark: [0xFFB478, 0xFFCEA8, 0xFFE4CF], light: [0x9A4400, 0x793500, 0x592800]),  // vermillion
+        Slot(dark: [0xD186B0, 0xDDA6C5, 0xE7C1D6], light: [0xAB417C, 0x873362, 0x642649]),  // reddish purple
+    ]
+
+    /// The colour set a report being generated draws with, bound by the engine to that
+    /// workspace's `charts.palette`; unbound, charts follow the app's active workspace.
+    @TaskLocal static var reportColourSet: ChartColourSet?
+
+    static var colourSet: ChartColourSet { reportColourSet ?? ChartColourState.shared.colourSet }
+
+    private static var categorySlots: [Slot] {
+        colourSet == .colourBlindSafe ? colourBlindSafeSlots : slots
+    }
+
     /// Hues no metric uses, so an agent series never shares a colour with a metric on a chart.
     // shortcut: 4 hues x 3 shades hashed alone, so two agents collide about 8% of the time;
     // upgrade if workspaces name many agents.
@@ -53,11 +76,11 @@ enum ChartPalette {
         Slot(dark: [0xA6A212, 0xBFBA15, 0xD7D018], light: [0x726F0D, 0x5A570A, 0x3F3D07]),  // mustard
     ]
 
-    static var slotCount: Int { slots.count }
+    static var slotCount: Int { categorySlots.count }
     static var agentSlotCount: Int { agentSlots.count }
 
     static func hex(slot: Int, shade: Int = 0, scheme: Scheme) -> UInt32 {
-        pick(slots, slot: slot, shade: shade, scheme: scheme)
+        pick(categorySlots, slot: slot, shade: shade, scheme: scheme)
     }
 
     static func hex(agentSlot: Int, shade: Int = 0, scheme: Scheme) -> UInt32 {
@@ -77,7 +100,20 @@ enum ChartPalette {
     /// workbook donut, the Compliance screen and the Trends band chart all read these. Every
     /// pair stays apart for red-green and blue-yellow colour blindness
     /// (`ChartColourVisionTests`), which is why Medium-Low is olive and Medium a strong orange.
+    /// `charts.palette: colour_blind_safe` steps from blue (Pass) through tan to orange (High)
+    /// instead, an order that holds for red-green and blue-yellow colour blindness, with every
+    /// band, No Data's grey included, a little further apart than in the standard set.
     static func hex(forBand band: ComplianceBandingService.Band) -> UInt32 {
+        if colourSet == .colourBlindSafe {
+            switch band {
+            case .pass:   return 0x248AF0
+            case .low:    return 0x788ACC
+            case .medLow: return 0xA88466
+            case .medium: return 0xC6783C
+            case .high:   return 0xD86600
+            case .noData: return neutralHex
+            }
+        }
         switch band {
         case .pass:   return 0x26984C
         case .low:    return 0x2A85EE
@@ -158,7 +194,7 @@ enum ChartPalette {
 
     private static func hashed(_ kind: Kind, _ name: String, scheme: Scheme) -> UInt32 {
         let hash = fnv1a(kind.rawValue + ":" + name)
-        let count = UInt64(slots.count)
+        let count = UInt64(categorySlots.count)
         return hex(slot: Int(hash % count), shade: Int(hash / count % UInt64(shadeCount)),
                    scheme: scheme)
     }
@@ -200,9 +236,11 @@ enum ChartPalette {
 
     /// Band colours for the mSCP/STIG donut and band trend. Order: Pass, Low, Med-Low, Medium,
     /// High (no No-Data: a stacked trend has no area for it).
-    static let complianceBandColors: [CGColor] =
+    /// Read each time: the colour set can change while the app runs.
+    static var complianceBandColors: [CGColor] {
         [ComplianceBandingService.Band.pass, .low, .medLow, .medium, .high]
             .map { cgColor(hex: hex(forBand: $0)) }
+    }
 
     static let noDataColor: CGColor = cgColor(hex: neutralHex)
 
