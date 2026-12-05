@@ -101,6 +101,12 @@ struct TrendsView: View {
         return level.isBelow ? L("Alert below \(value)") : L("Alert above \(value)")
     }
 
+    /// The points Min · Max · Avg reads: the newest run measured one way (all of them when the
+    /// figure's definition did not change in range).
+    private var statsRun: [TrendPoint] {
+        workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
+    }
+
     /// Days in range where the shown figure's definition changed; none in demo mode.
     private var definitionChanges: [Date] {
         workspaceStore.demoMode ? [] : trendStore.definitionChangeDates(metric: metric)
@@ -128,7 +134,8 @@ struct TrendsView: View {
         return m.displayLabel(
             benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
             edrAgentName: workspaceStore.edrAgentName,
-            complianceIsProxy: complianceIsProxy
+            complianceIsProxy: complianceIsProxy,
+            staleDays: workspaceStore.configState.staleRule.days
         )
     }
 
@@ -789,7 +796,9 @@ struct TrendsView: View {
                     if storyHighlights == nil {
                     VStack(alignment: .trailing, spacing: 6) {
                         Kicker(text: L("Min · Max · Avg"))
-                        let stats = Self.valueStats(values)
+                        // Over the days measured as the newest day was, as the takeaway reads.
+                        let run = statsRun
+                        let stats = Self.valueStats(run.map(\.value))
                         HStack(spacing: 14) {
                             Text(Self.metricValueText(stats?.min, unit: metric.unit))
                             Text(Self.metricValueText(stats?.max, unit: metric.unit))
@@ -797,6 +806,11 @@ struct TrendsView: View {
                         }
                         .font(Theme.Fonts.mono(12))
                         .foregroundStyle(Theme.Colors.fg2)
+                        if run.count < trendPoints.count, let first = run.first {
+                            Text("since \(first.date.formatted(.dateTime.month(.abbreviated).day()))")
+                                .font(.caption)
+                                .foregroundStyle(Theme.Text.tertiary(contrast))
+                        }
                     }
                     .fixedSize()
                     }
@@ -1007,6 +1021,7 @@ struct TrendsView: View {
                 trendStore: trendStore,
                 benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
                 edrAgentName: workspaceStore.edrAgentName,
+                staleDays: workspaceStore.configState.staleRule.days,
                 metrics: workspaceStore.availableMetrics)
         }
     }
@@ -1858,7 +1873,7 @@ struct TrendsView: View {
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
-            suggestedFilename: DashboardChartExport.filename(for: m.displayLabel, profile: workspaceStore.profile),
+            suggestedFilename: DashboardChartExport.filename(for: metricLabel(m), profile: workspaceStore.profile),
             percentFormat: percentFormat
         ) { ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label) }
 
@@ -2193,6 +2208,7 @@ private struct TrendsAIInsightCard: View {
     let trendStore: TrendStore
     let benchmarkLabel: String?
     let edrAgentName: String?
+    let staleDays: Int
     let metrics: [TrendSeries.Metric]
 
     var body: some View {
@@ -2209,7 +2225,8 @@ private struct TrendsAIInsightCard: View {
                 points: { trendStore.comparablePoints(metric: $0) },
                 label: { $0.displayLabel(
                     benchmarkLabel: benchmarkLabel, edrAgentName: edrAgentName,
-                    complianceIsProxy: trendStore.latestComplianceIsProxy) }) }
+                    complianceIsProxy: trendStore.latestComplianceIsProxy,
+                    staleDays: staleDays) }) }
         }
     }
 }
