@@ -1,0 +1,271 @@
+import CryptoKit
+import Foundation
+import Synchronization
+
+/// Every day's stale counts under today's `thresholds.stale_device_days` and `stale_basis`, so
+/// a changed rule reaches past days instead of stepping the series. A day's own `staleAges`
+/// answer any threshold on its basis; a day on another basis is measured again from the
+/// `device-compliance` snapshot its summary read, when that snapshot is kept and gives back
+/// the count the day recorded, else it keeps what it recorded, and a recorded rule that
+/// differs is a definition change. Days are counted again from the newest back until one
+/// cannot be, so the series changes definition once. A day written before 2.13 records no
+/// rule: it counts as measured under the first rule a later day records (the rule in force at
+/// the upgrade), so the upgrade alone moves no history.
+extension TrendStore {
+    /// The rule a summary's stale count is read under: the workspace's, on Jamf School the
+    /// threshold alone, since School counts the last check-in only.
+    nonisolated static func staleRule(for config: ReportConfig?, profile: String) -> StaleRule {
+        let rule = config?.staleRule ?? StaleRule(days: 30)
+        let school = ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool
+        return school ? StaleRule(days: rule.days) : rule
+    }
+
+    /// `resolvingStale(_:rule:dataDir:)` for `profile`, with its config and data folder. A
+    /// config.yaml that is there but does not load leaves every day as recorded: its rule is
+    /// unknown, and the defaults would recount history under a rule nobody set.
+    nonisolated static func resolvingStale(
+        _ summaries: [DailySummary], profile: String
+    ) -> [DailySummary] {
+        guard summaries.contains(where: { $0.staleCount != nil || $0.mobile?.stale != nil }),
+              let workspace = ProfileService.workspaceURL(for: profile) else { return summaries }
+        let file = workspace.appendingPathComponent("config.yaml")
+        let config: ReportConfig?
+        do {
+            config = try ConfigLoader.load(from: file)
+        } catch {
+            guard !FileManager.default.fileExists(atPath: file.path) else { return summaries }
+            config = nil
+        }
+        return resolvingStale(
+            summaries, rule: staleRule(for: config, profile: profile),
+            dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report),
+            computersMaxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
+    }
+
+    /// `summaries` with each stale count under `rule`, where the day can be counted again. On
+    /// the main thread only ages already measured are used, so a screen never waits on a
+    /// snapshot; the loads off it measure the rest. Days are counted again from the newest
+    /// back, and the first that cannot be ends it: every older day keeps what it recorded,
+    /// so the series changes definition once, not on every day a snapshot was missing.
+    nonisolated static func resolvingStale(
+        _ summaries: [DailySummary], rule: StaleRule, dataDir: URL?,
+        computersMaxAgeHours: Int = 168, budget: TimeInterval? = nil
+    ) -> [DailySummary] {
+        let oldestFirst = summaries.sorted { $0.date < $1.date }
+        let upgradeRule = oldestFirst.first { $0.staleRule != nil }?.staleRule?.rule
+        // Nothing records a rule yet: every day was counted under the rule in force.
+        let recorded: (DailySummary) -> StaleRule = { $0.staleRule?.rule ?? upgradeRule ?? rule }
+        var expected: [String: (rule: StaleRule, count: Int)] = [:]
+        for summary in summaries {
+            guard let count = summary.staleCount, recorded(summary) != rule,
+                  !sameBasis(summary, rule) else { continue }
+            expected[summary.date] = (recorded(summary), count)
+        }
+        let budget = budget ?? (Thread.isMainThread ? 0 : staleMeasureBudget)
+        let measured = dataDir.map {
+            snapshotStaleAges(
+                days: Set(expected.keys), rule: rule, dataDir: $0, budget: budget,
+                computersMaxAgeHours: computersMaxAgeHours, expected: expected)
+        } ?? [:]
+        var recounted: [String: DailySummary] = [:]
+        for summary in oldestFirst.reversed() {
+            guard summary.staleCount != nil, recorded(summary) != rule else { continue }
+            let ages = sameBasis(summary, rule) ? nil : measured[summary.date]
+            guard sameBasis(summary, rule) || ages != nil,
+                  let day = summary.recountingStale(under: rule, ages: ages) else { break }
+            recounted[summary.date] = day
+        }
+        let mobileDays = upgradeMobileStaleDays(oldestFirst)
+        return summaries.map { summary in
+            var resolved = summary
+            if let day = recounted[summary.date] {
+                resolved = day
+            } else if recorded(summary) != rule, let upgradeRule {
+                // Not counted again: it shows as counted under another rule.
+                resolved = summary.assumingStaleRule(upgradeRule)
+            }
+            if let mobileDays { resolved = resolved.assumingMobileStaleDays(mobileDays) }
+            return resolved.recountingMobileStale(atDays: rule.days) ?? resolved
+        }
+    }
+
+    /// The threshold the first day that records one counted mobile devices under: a mobile
+    /// stale count from before 2.13 records none and is taken to be under it, as the Mac count
+    /// is under `upgradeRule`.
+    private nonisolated static func upgradeMobileStaleDays(_ oldestFirst: [DailySummary]) -> Int? {
+        oldestFirst.lazy.compactMap { $0.mobile?.staleDays }.first
+    }
+
+    /// True when the day's own ages are on `rule`'s basis.
+    private nonisolated static func sameBasis(_ summary: DailySummary, _ rule: StaleRule) -> Bool {
+        summary.staleAges != nil && summary.staleRule?.rule?.basis == rule.basis
+    }
+
+    /// The longest one load spends measuring days again; the rest wait for the next load,
+    /// keeping what they recorded meanwhile.
+    nonisolated static let staleMeasureBudget: TimeInterval = 10
+
+    /// The Macs by stale age under `rule` for each of `days`, from the snapshot the summary
+    /// writer read that day: the newest `device-compliance` snapshot stamped by the end of the
+    /// day and no more than `jamf_cli.max_cache_age_hours` older (`maxCacheAgeHours`; 0 or less
+    /// is no limit), judged as of its stamp. An earlier day's snapshot stands in only while
+    /// both rules count the check-in alone, which a row's own day count answers; a rule that
+    /// counts the inventory or contact date was aged against the summary's write time, so it
+    /// takes a snapshot of that day and a `computers` snapshot no older than the cache age
+    /// before it, else the day is left out, never measured on the check-in alone. A day in
+    /// `expected` takes only a snapshot that, under the rule the day recorded, gives the count
+    /// it recorded, so a snapshot or measurement the writer did not use never recounts it. Each
+    /// pair of files is measured once per Mac (`StaleAgesStore`).
+    nonisolated static func snapshotStaleAges(
+        days: Set<String>, rule: StaleRule, dataDir: URL,
+        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
+        expected: [String: (rule: StaleRule, count: Int)] = [:]
+    ) -> [String: StaleAgeCounts] {
+        guard !days.isEmpty else { return [:] }
+        let snapshots = datedSnapshots(of: "device-compliance", in: dataDir)
+        guard !snapshots.isEmpty else { return [:] }
+        let computers = rule.needsComputers || expected.values.contains { $0.rule.needsComputers }
+            ? datedSnapshots(of: "computers", in: dataDir) : []
+        let store = StaleAgesStore(dataDir: dataDir)
+        store.keepOnly(snapshotNames: Set(snapshots.map(\.url.lastPathComponent)))
+        let started = Date()
+        var outOfTime = false
+        func ages(_ snapshot: (url: URL, date: Date), under rule: StaleRule) -> StaleAgeCounts? {
+            let computersFile = rule.needsComputers
+                ? computers.last { $0.date <= snapshot.date
+                    && within(computersMaxAgeHours, from: $0.date, to: snapshot.date) }
+                : nil
+            if rule.needsComputers, computersFile == nil { return nil }
+            let key = StaleAgesStore.key(
+                snapshot.url, computers: computersFile?.url, basis: rule.basis)
+            if let hit = store.entry(key) { return hit }
+            guard Date().timeIntervalSince(started) < budget else {
+                outOfTime = true
+                return nil
+            }
+            let measured = measure(snapshot, computers: computersFile?.url, rule: rule, dataDir: dataDir)
+            store.record(key, measured)
+            return measured
+        }
+        var measured: [String: StaleAgeCounts] = [:]
+        // Newest days first, so a load that runs out of time has the recent history.
+        for day in days.sorted(by: >) {
+            guard let start = SummaryJSONParser.dateFormatter.date(from: day),
+                  let end = Calendar.current.date(byAdding: .day, value: 1, to: start)
+            else { continue }
+            let check = expected[day]
+            let carries = !rule.needsComputers && check?.rule.needsComputers != true
+            let candidates = snapshots.reversed().filter { snapshot in
+                snapshot.date < end
+                    && (carries ? within(computersMaxAgeHours, from: snapshot.date, to: end)
+                        : snapshot.date >= start)
+            }
+            for snapshot in candidates {
+                guard let found = ages(snapshot, under: rule) else {
+                    if outOfTime { break }
+                    continue
+                }
+                if let check {
+                    let reproduced = check.rule.basis == rule.basis
+                        ? found : ages(snapshot, under: check.rule)
+                    guard reproduced?.count(atDays: check.rule.days) == check.count else {
+                        if outOfTime { break }
+                        continue
+                    }
+                }
+                measured[day] = found
+                break
+            }
+            if outOfTime { break }
+        }
+        store.save()
+        return measured
+    }
+
+    /// True when `earlier` is no more than `hours` before `later`; 0 or less is no limit.
+    private nonisolated static func within(_ hours: Int, from earlier: Date, to later: Date) -> Bool {
+        hours <= 0 || later.timeIntervalSince(earlier) <= Double(hours) * 3_600
+    }
+
+    private nonisolated static func measure(
+        _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule, dataDir: URL
+    ) -> StaleAgeCounts? {
+        guard let data = BoundedFile.readLogged(snapshot.url, inside: dataDir, category: .report),
+              let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+        else { return nil }
+        var index: ComputerDateIndex?
+        if let computers {
+            index = BoundedFile.readLogged(computers, inside: dataDir, category: .report)
+                .flatMap(ComputerDateIndex.init(snapshot:))
+            guard index != nil else { return nil }
+        }
+        return StaleAgeCounts.measure(rows, rule: rule, computers: index, now: snapshot.date).ages
+    }
+}
+
+/// This Mac's memory of each snapshot's ages, in Application Support (never the workspace,
+/// which other Macs may share), one file per data folder. A snapshot never changes once
+/// written, so an entry keyed by its name and size stays right; `nil` records a file that
+/// could not be used, which is not retried. Counts only, never a device.
+private final class StaleAgesStore: @unchecked Sendable {
+    private static let memory = Mutex<[String: [String: StaleAgeCounts?]]>([:])
+    private let file: URL
+    private var entries: [String: StaleAgeCounts?]
+    private var changed = false
+
+    init(dataDir: URL) {
+        let path = dataDir.resolvingSymlinksInPath().standardizedFileURL.path
+        let digest = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }
+        let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
+            .appendingPathComponent(digest.joined() + ".json")
+        self.file = file
+        if let held = Self.memory.withLock({ $0[file.path] }) {
+            entries = held
+        } else {
+            entries = (try? BoundedFile.read(
+                file, limit: BoundedFile.deviceDetailLimit, followSymlinks: false))
+                .flatMap { try? JSONDecoder().decode([String: StaleAgeCounts?].self, from: $0) }
+                ?? [:]
+        }
+    }
+
+    static func key(_ snapshot: URL, computers: URL?, basis: [StaleBasis]) -> String {
+        func part(_ url: URL?) -> String {
+            guard let url else { return "" }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
+            return "\(url.lastPathComponent):\(size)"
+        }
+        return [part(snapshot), part(computers), basis.map(\.rawValue).joined(separator: ",")]
+            .joined(separator: "|")
+    }
+
+    func entry(_ key: String) -> StaleAgeCounts?? { entries[key] }
+
+    /// Forgets the entries of snapshots that are gone (retention moved them), so the file
+    /// holds at most one entry per kept snapshot and basis.
+    func keepOnly(snapshotNames names: Set<String>) {
+        let kept = entries.filter { key, _ in
+            names.contains(String(key.prefix { $0 != ":" }))
+        }
+        if kept.count != entries.count {
+            entries = kept
+            changed = true
+        }
+    }
+
+    func record(_ key: String, _ ages: StaleAgeCounts?) {
+        entries[key] = .some(ages)
+        changed = true
+    }
+
+    /// Writes what this load measured; a failed write only costs measuring again.
+    func save() {
+        Self.memory.withLock { $0[file.path] = entries }
+        guard changed, let data = try? JSONEncoder().encode(entries) else { return }
+        do {
+            try AutomationStateFile.write(data, to: file)
+        } catch {
+            AppLogger.report.notice("stale ages not kept on this Mac: \(error.localizedDescription)")
+        }
+    }
+}

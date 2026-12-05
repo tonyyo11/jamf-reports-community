@@ -39,7 +39,9 @@ extension ReportEngine {
                 mobileDevices.map { MobileSummary.device($0) },
                 latestByFeed: SOFAFeedService.mobileLatestByMajor(sofaRows),
                 staleDays: staleDays, now: now),
-            osMajorCounts: maps.osMajor, lastSeenBuckets: maps.lastSeen)
+            osMajorCounts: maps.osMajor, lastSeenBuckets: maps.lastSeen,
+            staleRule: RecordedStaleRule(StaleRule(days: staleDays)),
+            staleAges: StaleAgeCounts(lastSeen: macDevices.compactMap(\.lastCheckin), now: now))
     }
 
     /// Writes `summary_<day>.json` for a School collect that landed `school-devices`, replacing

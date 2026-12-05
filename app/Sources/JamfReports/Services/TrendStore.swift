@@ -233,7 +233,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// that shows a patch figure: read from the configured
     /// `charts.historical_csv_dir/summaries` (or the workspace fallback if config is
     /// unavailable), with each day's patch figure on the device-weighted definition
-    /// (`resolvingPatch`). `nonisolated static` so it runs off the main actor.
+    /// (`resolvingPatch`) and its stale counts under today's stale rule (`resolvingStale`). `nonisolated static` so it runs off the main actor.
     nonisolated static func readSummaries(profile: String, now: Date = Date()) -> [DailySummary] {
         // Validate at the boundary — string-interpolating an unvalidated profile
         // into a path component is a traversal vector.
@@ -241,7 +241,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             ?? fallbackSummariesDir(for: profile) else {
             return []
         }
-        return resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir, now: now), profile: profile)
+        let patched = resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir, now: now), profile: profile)
+        return resolvingStale(patched, profile: profile)
     }
 
     nonisolated static func fallbackSummariesDir(for profile: String) -> URL? {
@@ -601,6 +602,14 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             return L("Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read that day. Before, it was the benchmark's own results.")
         case .compliance where now == "false":
             return L("Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
+        case .stale, .activeDevices:
+            return staleRuleChangeReason(
+                from: change.1.basis.flatMap(RecordedStaleRule.init(key:))?.rule,
+                to: now.flatMap(RecordedStaleRule.init(key:))?.rule)
+        case .mobileStale:
+            guard let before = change.1.basis.flatMap(Int.init), let after = now.flatMap(Int.init)
+            else { return nil }
+            return L("A mobile device is now stale after more than \(after) days since its last inventory. Before, it was more than \(before) days, and those days could not be counted again.")
         case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis:
             return L("Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
         default:
@@ -625,14 +634,43 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                 let group = deploymentGroup(metric, in: summary)
                 return (group.map { Double($0.atLevel) }, group?.basis)
             }
+        case .stale: read = { ($0.staleCount.map(Double.init), $0.staleRule?.key) }
+        case .activeDevices: read = { ($0.activeDeviceCount.map(Double.init), $0.staleRule?.key) }
+        case .mobileStale:
+            read = { ($0.mobile?.stale.map(Double.init), $0.mobile?.staleDays.map(String.init)) }
         default: return nil
         }
-        return summaries.sorted { $0.date < $1.date }.compactMap { day in
+        let points = summaries.sorted { $0.date < $1.date }.compactMap { day in
             let reading = read(day)
             return reading.value.map {
                 (point: TrendPoint(date: day.parsedDate, value: $0), basis: reading.basis)
             }
         }
+        switch metric {
+        case .stale, .activeDevices, .mobileStale: return withUnknownRulesFilled(points)
+        default: return points
+        }
+    }
+
+    /// A stale count from before 2.13 records no rule: it takes the rule of the day before it
+    /// (or, at the start, the first day that records one), so an unknown rule never reads as a
+    /// definition change.
+    private nonisolated static func withUnknownRulesFilled(
+        _ points: [(point: TrendPoint, basis: String?)]
+    ) -> [(point: TrendPoint, basis: String?)] {
+        var known = points.first { $0.basis != nil }?.basis
+        return points.map { entry in
+            if let basis = entry.basis { known = basis }
+            return (point: entry.point, basis: entry.basis ?? known)
+        }
+    }
+
+    /// The text for a stale rule that changed on a day the old days could not be counted again.
+    private nonisolated static func staleRuleChangeReason(
+        from before: StaleRule?, to after: StaleRule?
+    ) -> String? {
+        guard let before, let after else { return nil }
+        return L("A Mac is now stale after more than \(after.days) days since its last \(after.basisPhrase). Before, it was more than \(before.days) days since its last \(before.basisPhrase), and those days could not be counted again from their snapshots.")
     }
 
     var isEmpty: Bool {
