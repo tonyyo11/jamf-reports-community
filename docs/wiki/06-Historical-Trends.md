@@ -11,11 +11,20 @@ snapshots later. Jamf will not reconstruct past state for you on demand.
 The app's **Trends** screen plots fleet metrics over time — compliance, FileVault, SIP,
 firewall and Gatekeeper rates, patch posture, device counts, and a weighted stability
 index. A metric picker switches the hero chart; comparison charts stack compliance bands
-and overlay multiple series.
+and overlay multiple series. The **Security Posture · Compared** chart draws up to four
+percentage figures side by side, FileVault, Firewall, macOS current and patch compliance by
+default; its **Figures** menu picks others, on this Mac only (reports are not affected). Each
+line has its own colour and point shape, and breaks where its figure started being measured
+differently.
 
 Patch compliance is the share of devices on the latest version. Days recorded before 2.9
 used a per-title average; where the daily patch snapshots exist the app works those days
 out again, so the line does not step at the upgrade.
+
+Stale counts follow the stale rule you have now. Change `thresholds.stale_device_days` or
+`stale_basis` and every past day is counted again: from the summary itself for a new
+threshold, from that day's snapshots for a new set of dates while they are kept. A day that
+cannot be counted again keeps its number, and the chart marks where the rule changed.
 
 The trend range defaults to four weeks and is configurable in **Settings → Data &
 Charts** (up to roughly a year of history, or **All**).

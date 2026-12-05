@@ -114,4 +114,22 @@ final class ChartColourVisionTests: XCTestCase {
             }
         }
     }
+
+    /// The Trends comparison chart's four line colours, in both colour sets and on both schemes.
+    /// Each line also has its own point shape, so colour is not the only cue.
+    func testComparedChartLinesStayApart() {
+        for set in ChartColourSet.allCases {
+            ChartPalette.$reportColourSet.withValue(set) {
+                for scheme in [ChartPalette.Scheme.dark, .light] {
+                    let hues = ComparedChartSelection.slots.map { ChartPalette.hex(slot: $0, scheme: scheme) }
+                    for (index, a) in hues.enumerated() {
+                        for (offset, b) in hues.dropFirst(index + 1).enumerated() {
+                            assertApart(a, b, "\(set) \(scheme) lines \(index) and \(index + offset + 1)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }

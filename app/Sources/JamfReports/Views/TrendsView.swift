@@ -11,6 +11,7 @@ struct TrendsView: View {
     /// The small line in each metric pill (Settings › Data & Charts); off leaves the change,
     /// and the pill still opens the full chart.
     @AppStorage("trendPillMiniCharts") private var showsPillMiniCharts = true
+    @AppStorage(ComparedChartSelection.storageKey) private var comparedStored = ""
 
     // WCAG 1.4.4: Dynamic Type scaling for KPI numerals
     @ScaledMetric(relativeTo: .largeTitle) private var heroMetricSize: CGFloat = 44
@@ -1136,22 +1137,121 @@ struct TrendsView: View {
     private var securityPostureCard: some View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    SectionHeader(title: L("Security Posture · Compared"))
-                    Text("FileVault vs. Compliance vs. macOS Current")
-                        .font(.caption)
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        SectionHeader(title: L("Security Posture · Compared"))
+                        Text(Self.namesList(comparedLines.map(comparedName)))
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                    Spacer()
+                    comparedLinesMenu
                 }
                 multilineComparisonChart
-                HStack(spacing: 14) {
-                    legendDot(color: Theme.ChartColors.color(forMetric: .fileVault),
-                              label: L("FileVault"))
-                    legendDot(color: Theme.ChartColors.color(forMetric: .compliance),
-                              label: complianceSeriesName)
-                    legendDot(color: Theme.ChartColors.color(forMetric: .osCurrent), label: "macOS")
+                FlowLayout(spacing: 14) {
+                    ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
+                        comparedLegendItem(metric, position: index)
+                    }
                 }
             }
         }
+    }
+
+    // MARK: Compared chart lines
+
+    /// The percentage metrics this workspace's Trends offers, for the Compared chart's menu.
+    private var comparedChoices: [TrendSeries.Metric] {
+        availableMetrics.filter { $0.unit == "%" }
+    }
+
+    private var comparedLines: [TrendSeries.Metric] {
+        ComparedChartSelection.lines(stored: comparedStored, offered: comparedChoices)
+    }
+
+    /// The chosen lines that have a point in range; one with none is left out, never drawn at 0.
+    private var drawnComparedLines: [TrendSeries.Metric] {
+        comparedLines.filter { !points(for: $0).isEmpty }
+    }
+
+    private func comparedName(_ metric: TrendSeries.Metric) -> String {
+        metric == .compliance ? complianceSeriesName : metricLabel(metric)
+    }
+
+    /// Each line's colour and point shape go by its place in the chosen list, so any four
+    /// lines differ by both.
+    private func comparedColor(position: Int) -> Color {
+        let slot = ComparedChartSelection.slots[position % ComparedChartSelection.slots.count]
+        return Color(hex: ChartPalette.hex(slot: slot, scheme: .dark))
+    }
+
+    private static let comparedSymbols: [BasicChartSymbolShape] = [.circle, .square, .triangle, .diamond]
+    private static let comparedSymbolNames = ["circle.fill", "square.fill", "triangle.fill", "diamond.fill"]
+
+    private func comparedLegendItem(_ metric: TrendSeries.Metric, position: Int) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: Self.comparedSymbolNames[position % Self.comparedSymbolNames.count])
+                .font(.system(size: 8))
+                .foregroundStyle(comparedColor(position: position))
+                .accessibilityHidden(true)
+            Text(comparedName(metric)).font(.caption).foregroundStyle(Theme.Colors.fg2)
+        }
+    }
+
+    private var comparedLinesMenu: some View {
+        let lines = comparedLines
+        return Menu {
+            ForEach(comparedChoices) { metric in
+                let chosen = lines.contains(metric)
+                Button {
+                    comparedStored = ComparedChartSelection.serialize(
+                        ComparedChartSelection.toggling(metric, in: lines))
+                } label: {
+                    if chosen { Label(comparedName(metric), systemImage: "checkmark") }
+                    else { Text(comparedName(metric)) }
+                }
+                .disabled(chosen ? lines.count == 1 : lines.count >= ComparedChartSelection.limit)
+            }
+            Divider()
+            Button(L("Use the default figures")) { comparedStored = "" }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chart.xyaxis.line").font(.system(size: 10, weight: .semibold))
+                Text("Figures").font(.callout.weight(.medium))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 22)
+            .foregroundStyle(Theme.Colors.fg2)
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Figures in the comparison chart")
+        .help(L("Choose up to \(ComparedChartSelection.limit) figures to compare"))
+    }
+
+    /// A list of names as the reader's language joins them ("A, B and C").
+    nonisolated static func namesList(_ names: [String]) -> String {
+        ListFormatter.localizedString(byJoining: names)
+    }
+
+    /// `points` split where `changes` start a new definition, so no line joins two of them.
+    nonisolated static func segments(_ points: [TrendPoint], at changes: [Date]) -> [[TrendPoint]] {
+        var segments: [[TrendPoint]] = [[]]
+        var pending = changes.sorted()
+        for point in points.sorted(by: { $0.date < $1.date }) {
+            if let next = pending.first, point.date >= next, !(segments.last?.isEmpty ?? true) {
+                segments.append([])
+            }
+            pending.removeAll { point.date >= $0 }
+            segments[segments.count - 1].append(point)
+        }
+        return segments.filter { !$0.isEmpty }
     }
 
     private var complianceBandLegend: some View {
@@ -1505,13 +1605,17 @@ struct TrendsView: View {
         Group {
             if let domain = chartDomain {
                 Chart {
-                    series(L("FileVault"), color: Theme.ChartColors.color(forMetric: .fileVault),
-                           points: points(for: .fileVault))
-                    series(complianceSeriesName,
-                           color: Theme.ChartColors.color(forMetric: .compliance),
-                           points: points(for: .compliance))
-                    series(L("macOS Current"), color: Theme.ChartColors.color(forMetric: .osCurrent),
-                           points: points(for: .osCurrent))
+                    ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
+                        let changes = workspaceStore.demoMode
+                            ? [] : trendStore.definitionChangeDates(metric: metric)
+                        let parts = Self.segments(points(for: metric), at: changes)
+                        ForEach(Array(parts.enumerated()), id: \.offset) { part, segment in
+                            series(comparedName(metric), id: "\(index)-\(part)",
+                                   color: comparedColor(position: index),
+                                   symbol: Self.comparedSymbols[index % Self.comparedSymbols.count],
+                                   points: segment)
+                        }
+                    }
                 }
                 .chartXScale(domain: domain)
                 .chartYScale(domain: 0...100)
@@ -1527,25 +1631,26 @@ struct TrendsView: View {
                 }
                 .chartLegend(.hidden)
                 .frame(height: 200)
-                .accessibilityLabel(Self.multilineComparisonChartLabel)
+                .accessibilityLabel(
+                    Self.comparisonChartLabel(drawnComparedLines.map(comparedName)))
                 .accessibilityChartDescriptor(MultiLineChartDescriptor(
                     title: L("Security Posture Comparison"),
-                    seriesList: [
-                        .init(name: L("FileVault"),
-                              dates: points(for: .fileVault).map(\.date),
-                              values: points(for: .fileVault).map(\.value)),
-                        .init(name: complianceSeriesName,
-                              dates: points(for: .compliance).map(\.date),
-                              values: points(for: .compliance).map(\.value)),
-                        .init(name: L("macOS Current"),
-                              dates: points(for: .osCurrent).map(\.date),
-                              values: points(for: .osCurrent).map(\.value)),
-                    ],
+                    seriesList: drawnComparedLines.map { metric in
+                        .init(name: comparedName(metric),
+                              dates: points(for: metric).map(\.date),
+                              values: points(for: metric).map(\.value))
+                    },
                     percentFormat: percentFormat
                 ))
+                .overlay {
+                    if drawnComparedLines.isEmpty {
+                        Text("No snapshots in this range for the chosen figures")
+                            .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                }
             } else {
                 ProgressView().frame(height: 200)
-                    .accessibilityLabel("Loading security posture comparison")
+                    .accessibilityLabel("Loading the comparison chart")
             }
         }
     }
@@ -1594,18 +1699,21 @@ struct TrendsView: View {
     }
 
     @ChartContentBuilder
-    private func series(_ name: String, color: Color, points: [TrendPoint]) -> some ChartContent {
+    private func series(
+        _ name: String, id: String, color: Color, symbol: BasicChartSymbolShape,
+        points: [TrendPoint]
+    ) -> some ChartContent {
         ForEach(Array(points.enumerated()), id: \.offset) { _, point in
             LineMark(
                 x: .value("Date", point.date),
                 y: .value(name, point.value),
-                series: .value("Series", name)
+                series: .value("Series", id)
             )
             .foregroundStyle(color)
             .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.linear)
-            .symbol(.circle)
-            .symbolSize(24)
+            .symbol(symbol)
+            .symbolSize(28)
         }
     }
 
@@ -1785,10 +1893,9 @@ struct TrendsView: View {
     /// VoiceOver container label for the stacked compliance-band chart.
     nonisolated static var complianceTrendChartLabel: String { L("Compliance trend") }
 
-    /// VoiceOver container label for the multi-metric comparison chart.
-    /// Static — cannot read workspace config; uses generic label.
-    nonisolated static var multilineComparisonChartLabel: String {
-        L("Multi-metric comparison: FileVault, Compliance, macOS currency")
+    /// VoiceOver container label for the comparison chart, naming the lines it draws.
+    nonisolated static func comparisonChartLabel(_ names: [String]) -> String {
+        L("Comparison of \(namesList(names))")
     }
 }
 
