@@ -9,9 +9,13 @@ enum ComparedChartSelection {
 
     /// Colour slot by line position, so any four lines differ, in both colour sets, for
     /// colour-blind readers too (`ChartColourVisionTests`). The first three defaults keep the
-    /// colours their metrics have elsewhere; patch compliance's own slot (3) is too close to
-    /// macOS current's (2) for red-green colour blindness, so the fourth line takes slot 4.
-    static let slots = [6, 11, 2, 4]
+    /// colours their metrics have elsewhere. The fourth line takes slot 4 in the standard set,
+    /// since patch compliance's own slot (3) is too close to macOS current's (2) for red-green
+    /// colour blindness, and slot 3 (blue) in the colour-blind-safe set, where slot 4 is a
+    /// light orange beside the first line's orange.
+    static var slots: [Int] {
+        [6, 11, 2, ChartPalette.colourSet == .colourBlindSafe ? 3 : 4]
+    }
 
     /// The stored choice as written: unknown raw values are skipped, never removed from it.
     static func parse(_ stored: String) -> [TrendSeries.Metric] {
