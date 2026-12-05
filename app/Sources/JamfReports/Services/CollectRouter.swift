@@ -359,7 +359,7 @@ enum CollectRouter {
             let peer = livePeerClaim(profile: profile)
             if let peer {
                 onLine(.init(timestamp: Date(), level: .info, text:
-                    "[info] credential scrub and account-name pass skipped: "
+                    "[info] credential scrub, account-name and stale history passes skipped: "
                     + "\(peer.host.display) holds the shared-workspace claim "
                     + "(\(peer.operation)); they run after a later collect"))
             } else {
@@ -381,6 +381,19 @@ enum CollectRouter {
                             passStart: passStart, now: Date(), budget: budget, runStop: runStop)
                     },
                     savedThisRun: [landed.computerFile?.url].compactMap { $0 },
+                    onLine: onLine)
+            }
+            // Jamf School counts stale Macs from its own device list, which the recount does
+            // not measure again, so its older days keep their counts and are marked instead.
+            if peer == nil, detected.type != .jamfSchool, environment.mdm != nil,
+               let summariesDir = try? workspacePaths.summariesDir(for: workspace.name) {
+                ReportEngine.backfillStaleHistoryOnce(
+                    dataDir: dataDir, summariesDir: summariesDir,
+                    maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
+                    shouldStop: {
+                        ReportEngine.passShouldStop(
+                            passStart: passStart, now: Date(), budget: budget, runStop: runStop)
+                    },
                     onLine: onLine)
             }
         }

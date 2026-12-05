@@ -1,6 +1,42 @@
 import Foundation
 
 /// The stale rule one day's count was measured under, as the daily summary records it.
+/// The `device-compliance` snapshot a day's stale count was measured from, by file name, and
+/// the instant its ages were judged at, so a later change of basis measures the same file at
+/// the same time. The name is peer-written text: it is only ever matched against the files the
+/// data folder lists, never used to build a path.
+struct StaleSource: Codable, Sendable, Equatable {
+    var snapshot: String
+    var measuredAt: Date
+
+    init(snapshot: String, measuredAt: Date) {
+        self.snapshot = snapshot
+        self.measuredAt = measuredAt
+    }
+
+    private enum CodingKeys: String, CodingKey { case snapshot, measuredAt }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let name = try container.decode(String.self, forKey: .snapshot)
+        guard !name.isEmpty, name.count <= 255, !name.contains("/"),
+              let at = ISO8601DateFormatter().date(
+                from: try container.decode(String.self, forKey: .measuredAt))
+        else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .snapshot, in: container, debugDescription: "not a snapshot file name")
+        }
+        snapshot = name
+        measuredAt = at
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(snapshot, forKey: .snapshot)
+        try container.encode(ISO8601DateFormatter().string(from: measuredAt), forKey: .measuredAt)
+    }
+}
+
 struct RecordedStaleRule: Codable, Sendable, Equatable {
     var days: Int
     /// `StaleBasis` raw values in `StaleBasis.allCases` order.

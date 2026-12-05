@@ -328,13 +328,27 @@ list it apart. The daily summary's `stale_count` and jamf-cli's percentages are 
 (`staleAges`, `StaleAgeCounts`; `mobile.staleDays`/`staleAges` for mobile devices), and every
 summary loader (`TrendStore.readSummaries`, the HTML report, the workbook charts, the School
 workbook) runs `TrendStore.resolvingStale`: a changed threshold recounts each day from its ages,
-a changed basis re-measures the day from its own `device-compliance` snapshot (plus a
-`computers` one within `jamf_cli.max_cache_age_hours` before it for inventory or contact), cached
-per Mac in Application Support with a 10-second budget per load and none on the main thread (only
-ages already measured), and a config.yaml that does not load leaves every day as recorded. A day written before 2.13 counts as measured under the
-first rule a later day records, so the upgrade moves no history; a day that cannot be counted
-again keeps its count and reads as "Measured differently" (`DailySummary.staleComparable` for the
-alerts, period report, HTML glance and fleet rollups). Not recounted: the score's `checked_in`
+a changed basis re-measures the day from the `device-compliance` snapshot its summary read
+(`staleSource`: the file name and the instant, recorded since 2.13 and matched only against the
+listed files; without it the newest snapshot by the end of the day within
+`jamf_cli.max_cache_age_hours`, an earlier day's only while both rules count the check-in alone),
+plus a `computers` one within the cache age before that instant for inventory or contact, and
+only when that snapshot gives back the day's recorded count under its recorded rule. Measurements
+are cached per Mac in Application Support with a 10-second budget per load and none on the main
+thread (only ages already measured), and a config.yaml that does not load leaves every day as
+recorded. Days are recounted from the newest back; the first that cannot be keeps every older
+day, so the series changes definition once. A day written before 2.13 counts as measured under
+the first rule a later day records (`TrendStore.upgradeStaleRule`), so the upgrade moves no
+history, and a mobile count from before 2.13 keeps that day's threshold
+(`assumingMobileStaleDays`); a day that cannot be counted again keeps its count and reads as
+"Measured differently" (`DailySummary.staleComparable` for the alerts, period report, HTML glance
+and fleet rollups). Once per Jamf Pro workspace, after a collect (the workspace passes in
+`CollectRouter`, skipped while a peer holds the claim, stopped at the scan budget),
+`ReportEngine.backfillStaleHistoryOnce` adds `staleRule` and `staleAges` to each summary from
+before 2.13 that the same selector and check can recount (marker `state/stale-history-backfill.done`,
+written only when every day was tried and written; the file gains the two keys and nothing else),
+so a threshold change still recounts it after retention removes the snapshot. Jamf School days
+are not backfilled. Not recounted: the score's `checked_in`
 factor, `lastSeenBuckets` and the `changes` stale transitions. jamf-cli's own `stale` flag is a 14-day cut and is
 used only for a row with no day count. The Compliance Posture table shows each Mac's day count
 and lists the longest silence first.

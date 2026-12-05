@@ -52,14 +52,15 @@ extension TrendStore {
         computersMaxAgeHours: Int = 168, budget: TimeInterval? = nil
     ) -> [DailySummary] {
         let oldestFirst = summaries.sorted { $0.date < $1.date }
-        let upgradeRule = oldestFirst.first { $0.staleRule != nil }?.staleRule?.rule
+        let upgradeRule = upgradeStaleRule(summaries)
         // Nothing records a rule yet: every day was counted under the rule in force.
         let recorded: (DailySummary) -> StaleRule = { $0.staleRule?.rule ?? upgradeRule ?? rule }
-        var expected: [String: (rule: StaleRule, count: Int)] = [:]
+        var expected: [String: ExpectedStale] = [:]
         for summary in summaries {
             guard let count = summary.staleCount, recorded(summary) != rule,
                   !sameBasis(summary, rule) else { continue }
-            expected[summary.date] = (recorded(summary), count)
+            expected[summary.date] = ExpectedStale(
+                rule: recorded(summary), count: count, source: summary.staleSource)
         }
         let budget = budget ?? (Thread.isMainThread ? 0 : staleMeasureBudget)
         let measured = dataDir.map {
@@ -105,45 +106,78 @@ extension TrendStore {
     /// keeping what they recorded meanwhile.
     nonisolated static let staleMeasureBudget: TimeInterval = 10
 
+    /// The rule a day written before 2.13 is taken to have been counted under: the one the
+    /// oldest summary that records a rule records, the rule in force at the upgrade. The
+    /// recount reads it and the history backfill stamps it, so the two never disagree.
+    nonisolated static func upgradeStaleRule(_ summaries: [DailySummary]) -> StaleRule? {
+        summaries.filter { $0.staleRule != nil }.min { $0.date < $1.date }?.staleRule?.rule
+    }
+
+    /// What a day recorded: the rule, the count, and the snapshot and instant it was measured
+    /// at when the summary names them.
+    struct ExpectedStale: Sendable {
+        let rule: StaleRule
+        let count: Int
+        var source: StaleSource?
+    }
+
     /// The Macs by stale age under `rule` for each of `days`, from the snapshot the summary
-    /// writer read that day: the newest `device-compliance` snapshot stamped by the end of the
-    /// day and no more than `jamf_cli.max_cache_age_hours` older (`maxCacheAgeHours`; 0 or less
-    /// is no limit), judged as of its stamp. An earlier day's snapshot stands in only while
-    /// both rules count the check-in alone, which a row's own day count answers; a rule that
-    /// counts the inventory or contact date was aged against the summary's write time, so it
-    /// takes a snapshot of that day and a `computers` snapshot no older than the cache age
-    /// before it, else the day is left out, never measured on the check-in alone. A day in
-    /// `expected` takes only a snapshot that, under the rule the day recorded, gives the count
-    /// it recorded, so a snapshot or measurement the writer did not use never recounts it. Each
-    /// pair of files is measured once per Mac (`StaleAgesStore`).
+    /// writer read that day. A day whose summary names its snapshot (`StaleSource`, 2.13) is
+    /// measured from that file at the instant it records; otherwise from the newest
+    /// `device-compliance` snapshot stamped by the end of the day and no more than
+    /// `jamf_cli.max_cache_age_hours` older (`computersMaxAgeHours`; 0 or less is no limit),
+    /// judged as of its stamp. Without a recorded instant, an earlier day's snapshot stands in
+    /// only while both rules count the check-in alone, which a row's own day count answers; a
+    /// rule that counts the inventory or contact date was aged against the summary's write
+    /// time, so it takes a snapshot of that day. A rule that counts those dates also needs a
+    /// `computers` snapshot no older than the cache age before the instant, else the day is
+    /// left out, never measured on the check-in alone. A day in `expected` takes only a
+    /// snapshot that, under the rule the day recorded, gives the count it recorded, so a
+    /// snapshot or measurement the writer did not use never recounts it. Each measurement is
+    /// made once per Mac (`StaleAgesStore`).
     nonisolated static func snapshotStaleAges(
         days: Set<String>, rule: StaleRule, dataDir: URL,
         budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
-        expected: [String: (rule: StaleRule, count: Int)] = [:]
+        expected: [String: ExpectedStale] = [:]
     ) -> [String: StaleAgeCounts] {
-        guard !days.isEmpty else { return [:] }
+        measureStaleDays(
+            days: days, rule: rule, dataDir: dataDir, budget: budget,
+            computersMaxAgeHours: computersMaxAgeHours, expected: expected).ages
+    }
+
+    /// `snapshotStaleAges`, and whether every day was tried: false when the budget ran out or
+    /// `shouldStop` answered first.
+    nonisolated static func measureStaleDays(
+        days: Set<String>, rule: StaleRule, dataDir: URL,
+        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
+        expected: [String: ExpectedStale] = [:], shouldStop: () -> Bool = { false }
+    ) -> (ages: [String: StaleAgeCounts], finished: Bool) {
+        guard !days.isEmpty else { return ([:], true) }
         let snapshots = datedSnapshots(of: "device-compliance", in: dataDir)
-        guard !snapshots.isEmpty else { return [:] }
+        guard !snapshots.isEmpty else { return ([:], true) }
         let computers = rule.needsComputers || expected.values.contains { $0.rule.needsComputers }
             ? datedSnapshots(of: "computers", in: dataDir) : []
         let store = StaleAgesStore(dataDir: dataDir)
         store.keepOnly(snapshotNames: Set(snapshots.map(\.url.lastPathComponent)))
         let started = Date()
         var outOfTime = false
-        func ages(_ snapshot: (url: URL, date: Date), under rule: StaleRule) -> StaleAgeCounts? {
+        func ages(_ snapshot: (url: URL, date: Date), under rule: StaleRule, at instant: Date)
+            -> StaleAgeCounts? {
             let computersFile = rule.needsComputers
-                ? computers.last { $0.date <= snapshot.date
-                    && within(computersMaxAgeHours, from: $0.date, to: snapshot.date) }
+                ? computers.last { $0.date <= instant
+                    && within(computersMaxAgeHours, from: $0.date, to: instant) }
                 : nil
             if rule.needsComputers, computersFile == nil { return nil }
             let key = StaleAgesStore.key(
-                snapshot.url, computers: computersFile?.url, basis: rule.basis)
+                snapshot.url, computers: computersFile?.url, basis: rule.basis,
+                at: instant == snapshot.date ? nil : instant)
             if let hit = store.entry(key) { return hit }
-            guard Date().timeIntervalSince(started) < budget else {
+            guard Date().timeIntervalSince(started) < budget, !shouldStop() else {
                 outOfTime = true
                 return nil
             }
-            let measured = measure(snapshot, computers: computersFile?.url, rule: rule, dataDir: dataDir)
+            let measured = measure(
+                snapshot, computers: computersFile?.url, rule: rule, at: instant, dataDir: dataDir)
             store.record(key, measured)
             return measured
         }
@@ -154,20 +188,27 @@ extension TrendStore {
                   let end = Calendar.current.date(byAdding: .day, value: 1, to: start)
             else { continue }
             let check = expected[day]
-            let carries = !rule.needsComputers && check?.rule.needsComputers != true
-            let candidates = snapshots.reversed().filter { snapshot in
-                snapshot.date < end
-                    && (carries ? within(computersMaxAgeHours, from: snapshot.date, to: end)
-                        : snapshot.date >= start)
+            var candidates: [(url: URL, date: Date, at: Date)]
+            if let source = check?.source,
+               let named = snapshots.last(where: { $0.url.lastPathComponent == source.snapshot }) {
+                candidates = [(named.url, named.date, source.measuredAt)]
+            } else {
+                let carries = !rule.needsComputers && check?.rule.needsComputers != true
+                candidates = snapshots.reversed().filter { snapshot in
+                    snapshot.date < end
+                        && (carries ? within(computersMaxAgeHours, from: snapshot.date, to: end)
+                            : snapshot.date >= start)
+                }.map { ($0.url, $0.date, $0.date) }
             }
-            for snapshot in candidates {
-                guard let found = ages(snapshot, under: rule) else {
+            for candidate in candidates {
+                let snapshot = (url: candidate.url, date: candidate.date)
+                guard let found = ages(snapshot, under: rule, at: candidate.at) else {
                     if outOfTime { break }
                     continue
                 }
                 if let check {
                     let reproduced = check.rule.basis == rule.basis
-                        ? found : ages(snapshot, under: check.rule)
+                        ? found : ages(snapshot, under: check.rule, at: candidate.at)
                     guard reproduced?.count(atDays: check.rule.days) == check.count else {
                         if outOfTime { break }
                         continue
@@ -179,16 +220,19 @@ extension TrendStore {
             if outOfTime { break }
         }
         store.save()
-        return measured
+        return (measured, !outOfTime)
     }
 
     /// True when `earlier` is no more than `hours` before `later`; 0 or less is no limit.
-    private nonisolated static func within(_ hours: Int, from earlier: Date, to later: Date) -> Bool {
+    private nonisolated static func within(
+        _ hours: Int, from earlier: Date, to later: Date
+    ) -> Bool {
         hours <= 0 || later.timeIntervalSince(earlier) <= Double(hours) * 3_600
     }
 
     private nonisolated static func measure(
-        _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule, dataDir: URL
+        _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule, at instant: Date,
+        dataDir: URL
     ) -> StaleAgeCounts? {
         guard let data = BoundedFile.readLogged(snapshot.url, inside: dataDir, category: .report),
               let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
@@ -199,7 +243,7 @@ extension TrendStore {
                 .flatMap(ComputerDateIndex.init(snapshot:))
             guard index != nil else { return nil }
         }
-        return StaleAgeCounts.measure(rows, rule: rule, computers: index, now: snapshot.date).ages
+        return StaleAgeCounts.measure(rows, rule: rule, computers: index, now: instant).ages
     }
 }
 
@@ -229,14 +273,17 @@ private final class StaleAgesStore: @unchecked Sendable {
         }
     }
 
-    static func key(_ snapshot: URL, computers: URL?, basis: [StaleBasis]) -> String {
+    static func key(_ snapshot: URL, computers: URL?, basis: [StaleBasis], at instant: Date? = nil)
+        -> String {
         func part(_ url: URL?) -> String {
             guard let url else { return "" }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
             return "\(url.lastPathComponent):\(size)"
         }
+        // A measurement at another instant than the snapshot's stamp is its own entry.
+        let when = instant.map { "|@\(Int($0.timeIntervalSince1970))" } ?? ""
         return [part(snapshot), part(computers), basis.map(\.rawValue).joined(separator: ",")]
-            .joined(separator: "|")
+            .joined(separator: "|") + when
     }
 
     func entry(_ key: String) -> StaleAgeCounts?? { entries[key] }
