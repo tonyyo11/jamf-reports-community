@@ -711,8 +711,28 @@ extension DemoData {
         fleetCounts: securityFleetCounts,
         scoreFactors: SecurityScoreFactor.nativeDefaults,
         scoreMeasures: securityScoreMeasures,
-        staleDays: 30
+        staleDays: 30,
+        exposure: ExploitedExposure.compute(
+            osDistribution.map { (osVersionNumber($0.version), $0.count) },
+            feed: demoSOFAFeed, now: referenceDate)
     )
+
+    /// A made-up SOFA feed for the demo's versions, with made-up vulnerability IDs: 15.4 is the
+    /// newest Sequoia, 14.7.4 and 13.7.6 are behind fixes for actively exploited
+    /// vulnerabilities, and the feed no longer lists macOS 12.
+    static let demoSOFAFeed: SOFAScoreFeed = {
+        func day(_ ago: Int) -> Date { referenceDate.addingTimeInterval(-Double(ago) * 86_400) }
+        typealias R = SOFAScoreFeed.Release
+        return SOFAScoreFeed(releasesByMajor: [
+            15: [R(version: "15.4", date: day(25)), R(version: "15.3.2", date: day(45))],
+            14: [R(version: "14.7.5", date: day(25), exploitedCVEs: ["CVE-2026-20114"]),
+                 R(version: "14.7.4", date: day(60))],
+            13: [R(version: "13.7.7", date: day(25), exploitedCVEs: ["CVE-2026-20114"]),
+                 R(version: "13.7.6", date: day(90),
+                   exploitedCVEs: ["CVE-2026-20087", "CVE-2026-20091"]),
+                 R(version: "13.7.5", date: day(120))],
+        ], xprotectVersion: nil, xprotectReleased: nil)
+    }()
 
     // MARK: - Compliance Posture
 

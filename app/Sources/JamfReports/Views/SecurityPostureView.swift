@@ -74,6 +74,7 @@ struct SecurityPostureView: View {
             kpiGrid
             aiInsightCard
             actionItemsCard
+            exposureCard
             osDistributionCard
         }
     }
@@ -342,6 +343,104 @@ struct SecurityPostureView: View {
                 openDevicesRow
             }
         }
+    }
+
+    // MARK: - Actively exploited vulnerabilities
+
+    /// Macs behind a fix for a vulnerability Apple says may have been actively exploited.
+    @ViewBuilder
+    private var exposureCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: L("Actively Exploited Vulnerabilities"), trailing: "SOFA")
+                if let exposure = snapshot.exposure {
+                    Text(Self.exposureHeadline(exposure, total: snapshot.totalDevices))
+                        .font(.callout)
+                        .foregroundStyle(exposure.exposedMacs > 0 ? Theme.Colors.fg : Theme.Colors.ok)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !exposure.exposed.isEmpty { exposureRows(exposure) }
+                    Text(Self.exposureFootnote(exposure))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("No SOFA feed is cached for this workspace yet. The next collect fetches it.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                }
+            }
+        }
+    }
+
+    /// The versions behind a fix, at most `exposureRowLimit`, with the vulnerabilities and the
+    /// newest release of their major to update to.
+    private func exposureRows(_ exposure: ExploitedExposure) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(exposure.exposed.prefix(Self.exposureRowLimit), id: \.version) { row in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("macOS \(row.version)")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: 96, alignment: .leading)
+                    Text(row.macs == 1 ? L("\(row.macs) Mac") : L("\(row.macs) Macs"))
+                        .font(Theme.Fonts.mono(11, weight: .semibold))
+                        .frame(minWidth: 64, alignment: .trailing)
+                    Text(Self.cveList(row.cves))
+                        .font(Theme.Fonts.mono(11))
+                        .foregroundStyle(Theme.Colors.danger)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if let fixed = row.fixedIn {
+                        Text(Self.updateAdvice(fixed))
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                }
+            }
+            if exposure.exposed.count > Self.exposureRowLimit {
+                let more = exposure.exposed.count - Self.exposureRowLimit
+                Text(more == 1 ? L("and \(more) more version") : L("and \(more) more versions"))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        }
+    }
+
+    nonisolated static let exposureRowLimit = 6
+
+    /// Always the newest release of the Mac's own major, never the release that fixed the
+    /// vulnerability: an in-between release can carry exploited vulnerabilities of its own.
+    nonisolated static func updateAdvice(_ newest: String) -> String {
+        L("Update to macOS \(newest) or later")
+    }
+
+    /// "CVE-2026-1, CVE-2026-2, CVE-2026-3 and 2 more": the IDs are long, the count is what
+    /// a reader compares.
+    nonisolated static func cveList(_ cves: [String], shown: Int = 3) -> String {
+        let head = cves.prefix(shown).joined(separator: ", ")
+        let more = cves.count - shown
+        return more > 0 ? L("\(head) and \(more) more") : head
+    }
+
+    nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
+        guard e.exposedMacs > 0 else {
+            return L("No Mac is behind a fix for an actively exploited vulnerability.")
+        }
+        let vulns = e.distinctCVEs == 1
+            ? L("\(e.distinctCVEs) actively exploited vulnerability")
+            : L("\(e.distinctCVEs) actively exploited vulnerabilities")
+        return e.exposedMacs == 1
+            ? L("\(e.exposedMacs) of \(total) Macs is on a macOS release with \(vulns) fixed in a later update.")
+            : L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
+    }
+
+    nonisolated static func exposureFootnote(_ e: ExploitedExposure) -> String {
+        let base = L("From the SOFA feed's list of vulnerabilities Apple says may have been actively exploited, matched to each Mac's macOS version. A Mac is counted when a later release of its own macOS version fixed one.")
+        guard e.unlistedMacs > 0 else { return base }
+        let unlisted = e.unlistedMacs == 1
+            ? L("\(e.unlistedMacs) Mac is on a macOS version the feed no longer lists, so it is not judged.")
+            : L("\(e.unlistedMacs) Macs are on a macOS version the feed no longer lists, so they are not judged.")
+        return base + " " + unlisted
     }
 
     /// Takes the reader from the P0 and P1 counts to the Macs with a security gap.

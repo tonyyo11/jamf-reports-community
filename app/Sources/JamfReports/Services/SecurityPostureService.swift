@@ -41,6 +41,9 @@ struct SecurityPostureService: Sendable {
         /// `thresholds.stale_device_days` and `stale_basis`, for the check-in factor's label.
         var staleDays: Int?
         var staleBasis: [StaleBasis] = StaleBasis.default
+        /// Macs behind a fix for an actively exploited vulnerability, from the cached SOFA
+        /// feed; nil when no feed is cached.
+        var exposure: ExploitedExposure?
 
         struct OSVersion: Sendable, Equatable, Identifiable {
             let osVersion: String
@@ -108,6 +111,10 @@ struct SecurityPostureService: Sendable {
                 config: config)
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
             snapshot.staleBasis = config?.thresholds?.resolvedStaleBasis ?? StaleBasis.default
+            snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
+                ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
+                                          feed: feed, now: Date())
+            }
             return snapshot
         } catch let LoadError.decodeFailed(reason) {
             return .failed(L("Couldn't read the latest security snapshot — \(reason)."))

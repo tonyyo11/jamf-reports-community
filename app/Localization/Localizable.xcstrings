@@ -2770,6 +2770,52 @@
         }
       }
     },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ und %2$lld weitere"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$lld more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ y %2$lld más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ et %2$lld autres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ e altri %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ほか %2$lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ e mais %2$lld"
+          }
+        }
+      }
+    },
     "%@ appear on one device each and are healthy" : {
       "localizations" : {
         "de" : {
@@ -12571,6 +12617,46 @@
         }
       }
     },
+    "%lld Mac is on a macOS version the feed no longer lists, so it is not judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac nutzt eine macOS-Version, die der Feed nicht mehr führt, und wird daher nicht bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usa una versión de macOS que el feed ya no incluye, así que no se evalúa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac utilise une version de macOS que le flux ne répertorie plus ; il n'est donc pas évalué."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usa una versione di macOS che il feed non elenca più, quindi non viene valutato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台の Mac はフィードに掲載されなくなった macOS バージョンのため、判定していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac está em uma versão do macOS que o feed não lista mais, então não é avaliado."
+          }
+        }
+      }
+    },
     "%lld Mac · %@" : {
       "localizations" : {
         "de" : {
@@ -12865,6 +12951,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs em %lld departamentos · %@"
+          }
+        }
+      }
+    },
+    "%lld Macs are on a macOS version the feed no longer lists, so they are not judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs nutzen eine macOS-Version, die der Feed nicht mehr führt, und werden daher nicht bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usan una versión de macOS que el feed ya no incluye, así que no se evalúan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac utilisent une version de macOS que le flux ne répertorie plus ; ils ne sont donc pas évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usano una versione di macOS che il feed non elenca più, quindi non vengono valutati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台の Mac はフィードに掲載されなくなった macOS バージョンのため、判定していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs estão em uma versão do macOS que o feed não lista mais, então não são avaliados."
           }
         }
       }
@@ -13283,6 +13409,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ativos"
+          }
+        }
+      }
+    },
+    "%lld actively exploited vulnerabilities" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld aktiv ausgenutzten Schwachstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidades explotadas activamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnérabilités activement exploitées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilità sfruttate attivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidades exploradas ativamente"
+          }
+        }
+      }
+    },
+    "%lld actively exploited vulnerability" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld aktiv ausgenutzten Schwachstelle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidad explotada activamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnérabilité activement exploitée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilità sfruttata attivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidade explorada ativamente"
           }
         }
       }
@@ -18077,6 +18283,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de %lld Macs"
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs are on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs nutzen eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs are on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac usan una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld utilisent une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac su %2$lld usano una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs estão em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs is on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs nutzt eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs is on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac usa una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld utilise une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac su %2$lld usa una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs está em uma versão do macOS em que uma atualização posterior corrige %3$@."
           }
         }
       }
@@ -30421,6 +30719,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espaço de trabalho ativo"
+          }
+        }
+      }
+    },
+    "Actively Exploited Vulnerabilities" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv ausgenutzte Schwachstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerabilidades explotadas activamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnérabilités activement exploitées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerabilità sfruttate attivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerabilidades exploradas ativamente"
           }
         }
       }
@@ -71333,6 +71671,46 @@
         }
       }
     },
+    "From the SOFA feed's list of vulnerabilities Apple says may have been actively exploited, matched to each Mac's macOS version. A Mac is counted when a later release of its own macOS version fixed one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Liste des SOFA-Feeds der Schwachstellen, die laut Apple möglicherweise aktiv ausgenutzt wurden, abgeglichen mit der macOS-Version jedes Macs. Ein Mac wird gezählt, wenn ein späteres Release seiner eigenen macOS-Version eine davon behoben hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según la lista del feed SOFA de vulnerabilidades que Apple indica que pueden haberse explotado activamente, comparada con la versión de macOS de cada Mac. Un Mac se cuenta cuando una versión posterior de su propia versión de macOS corrigió alguna."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D'après la liste du flux SOFA des vulnérabilités qu'Apple dit avoir pu être activement exploitées, comparée à la version de macOS de chaque Mac. Un Mac est compté quand une version ultérieure de sa propre version de macOS en a corrigé une."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dall'elenco del feed SOFA delle vulnerabilità che secondo Apple potrebbero essere state sfruttate attivamente, confrontato con la versione di macOS di ogni Mac. Un Mac viene contato quando una release successiva della sua versione di macOS ne ha corretta una."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple が積極的に悪用された可能性があるとする脆弱性の SOFA フィードの一覧を、各 Mac の macOS バージョンと照合しています。同じ macOS バージョンの以降のリリースでいずれかが修正されている場合に、その Mac を数えます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da lista do feed SOFA de vulnerabilidades que a Apple diz que podem ter sido exploradas ativamente, comparada com a versão do macOS de cada Mac. Um Mac é contado quando uma versão posterior da sua própria versão do macOS corrigiu alguma."
+          }
+        }
+      }
+    },
     "From the summary of %@" : {
       "localizations" : {
         "de" : {
@@ -93009,6 +93387,46 @@
         }
       }
     },
+    "No Mac is behind a fix for an actively exploited vulnerability." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Mac liegt hinter einer Korrektur für eine aktiv ausgenutzte Schwachstelle zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún Mac está pendiente de una corrección para una vulnerabilidad explotada activamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun Mac n'est en retard sur un correctif de vulnérabilité activement exploitée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun Mac è privo della correzione di una vulnerabilità sfruttata attivamente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性の修正が未適用の Mac はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum Mac está sem a correção de uma vulnerabilidade explorada ativamente."
+          }
+        }
+      }
+    },
     "No Mac reports \"%@\" in the collected extension attributes. Check the column name in Config." : {
       "localizations" : {
         "de" : {
@@ -93331,6 +93749,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma entrada SHA256 para %1$@ em %2$@; a instalação foi recusada."
+          }
+        }
+      }
+    },
+    "No SOFA feed is cached for this workspace yet. The next collect fetches it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Arbeitsbereich ist noch kein SOFA-Feed zwischengespeichert. Die nächste Erfassung lädt ihn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay ningún feed SOFA en caché para este espacio de trabajo. La próxima recopilación lo obtiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun flux SOFA n'est encore en cache pour cet espace de travail. La prochaine collecte le récupère."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun feed SOFA è ancora in cache per questo spazio di lavoro. La prossima raccolta lo recupera."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースには SOFA フィードがまだキャッシュされていません。次回の収集で取得します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há feed SOFA em cache para este espaço de trabalho. A próxima coleta o obtém."
           }
         }
       }
@@ -149889,6 +150347,46 @@
         }
       }
     },
+    "Update to macOS %@ or later" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf macOS %@ oder neuer aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar a macOS %@ o posterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour vers macOS %@ ou ultérieur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna a macOS %@ o successivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@ 以降にアップデート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar para o macOS %@ ou posterior"
+          }
+        }
+      }
+    },
     "Updated" : {
       "localizations" : {
         "de" : {
@@ -157118,6 +157616,86 @@
         }
       }
     },
+    "and %lld more version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "und %lld weitere Version"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "y %lld versión más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %lld autre version"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e %lld altra versione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほか %lld バージョン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e mais %lld versão"
+          }
+        }
+      }
+    },
+    "and %lld more versions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "und %lld weitere Versionen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "y %lld versiones más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %lld autres versions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e altre %lld versioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほか %lld バージョン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e mais %lld versões"
+          }
+        }
+      }
+    },
     "and %lld more, in Mobile Devices" : {
       "localizations" : {
         "de" : {
@@ -163693,6 +164271,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS"
+          }
+        }
+      }
+    },
+    "macOS %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
           }
         }
       }
