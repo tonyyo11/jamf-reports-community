@@ -323,9 +323,19 @@ with an inventory is not flagged (the record carries `neverInventoried`, set fro
 item; no grace period for a new Mac, which corrects itself the next day). It is not
 stale and not a contact gap: Computers (own filter and detail section with the three remediations),
 Offline Outreach, the HTML intervention list and Needs attention, and the Check-in Health sheet
-list it apart. The daily summary's `stale_count` and jamf-cli's percentages are unchanged. The
-daily summary records no basis, so a Trends stale series that spans a basis change mixes
-definitions (open finding). jamf-cli's own `stale` flag is a 14-day cut and is
+list it apart. The daily summary's `stale_count` and jamf-cli's percentages are unchanged. Since
+2.13 the summary records the rule it counted under (`staleRule`) and the Macs by stale age
+(`staleAges`, `StaleAgeCounts`; `mobile.staleDays`/`staleAges` for mobile devices), and every
+summary loader (`TrendStore.readSummaries`, the HTML report, the workbook charts, the School
+workbook) runs `TrendStore.resolvingStale`: a changed threshold recounts each day from its ages,
+a changed basis re-measures the day from its own `device-compliance` snapshot (plus a
+`computers` one within `jamf_cli.max_cache_age_hours` before it for inventory or contact), cached
+per Mac in Application Support with a 10-second budget per load and none on the main thread (only
+ages already measured), and a config.yaml that does not load leaves every day as recorded. A day written before 2.13 counts as measured under the
+first rule a later day records, so the upgrade moves no history; a day that cannot be counted
+again keeps its count and reads as "Measured differently" (`DailySummary.staleComparable` for the
+alerts, period report, HTML glance and fleet rollups). Not recounted: the score's `checked_in`
+factor, `lastSeenBuckets` and the `changes` stale transitions. jamf-cli's own `stale` flag is a 14-day cut and is
 used only for a row with no day count. The Compliance Posture table shows each Mac's day count
 and lists the longest silence first.
 

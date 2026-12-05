@@ -80,7 +80,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
              // Deployment health (wave C): rows judged and at a level, with the levels used.
              appInstallersHealth, patchPolicyHealth,
              // Wave B2: what changed since the newest earlier-day snapshot.
-             changes
+             changes,
+             // 2.13: the stale rule `staleCount` was measured under, and the Macs by stale
+             // age, so a changed threshold recounts the day.
+             staleRule, staleAges
     }
 
     var id: String { date }
@@ -96,7 +99,13 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// Omitted when `device-compliance` was never collected — unknown is not
     /// zero. Surfaces render "—" and the stability index drops the stale
     /// component rather than treating an unmeasured fleet as fully fresh.
-    let staleCount: Int?
+    private(set) var staleCount: Int?
+    /// The rule `staleCount` was measured under; nil on a summary written before 2.13, whose
+    /// rule is unknown.
+    private(set) var staleRule: RecordedStaleRule?
+    /// The Macs by stale age under `staleRule`'s basis; `TrendStore.resolvingStale` reads the
+    /// count under today's threshold from it.
+    private(set) var staleAges: StaleAgeCounts?
     /// Omitted when source data is absent or fails to decode; nil propagates to
     /// TrendStore so the chart skips the point rather than emitting a misleading 0%.
     let osCurrentPct: Double?
@@ -209,6 +218,18 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// Value of `patchPctBasis` for the device-weighted definition.
     static let deviceWeightedPatchBasis = "device"
 
+    /// This day's stale count under `rule`, read from its `staleAges` (or from `ages` measured
+    /// again from its snapshot); nil when they cannot answer the rule.
+    func recountingStale(under rule: StaleRule, ages: StaleAgeCounts? = nil) -> DailySummary? {
+        guard staleCount != nil, let ages = ages ?? staleAges,
+              let count = ages.count(atDays: rule.days) else { return nil }
+        var recounted = self
+        recounted.staleCount = count
+        recounted.staleRule = RecordedStaleRule(rule)
+        recounted.staleAges = ages
+        return recounted
+    }
+
     /// This day on the device-weighted patch definition, with `patchPct` replaced by the
     /// figure re-derived from its `patch-status` snapshot (`TrendStore.resolvingPatch`).
     func withDeviceWeightedPatch(_ pct: Double) -> DailySummary {
@@ -249,6 +270,26 @@ struct DailySummary: Codable, Identifiable, Sendable {
 
     /// This day with `mobile` taken from its dated `mobile-devices-list` snapshot
     /// (`TrendStore.resolvingMobile`), for a summary written without it.
+    /// A day from before 2.13 with the rule it is taken to have been counted under.
+    func assumingStaleRule(_ rule: StaleRule) -> DailySummary {
+        guard staleCount != nil, staleRule == nil else { return self }
+        var resolved = self
+        resolved.staleRule = RecordedStaleRule(rule)
+        return resolved
+    }
+
+    /// This day with its mobile stale count at `threshold` days, read from `mobile.staleAges`;
+    /// nil when there is none or it cannot answer.
+    func recountingMobileStale(atDays threshold: Int) -> DailySummary? {
+        guard var figures = mobile, figures.stale != nil, figures.staleDays != threshold,
+              let count = figures.staleAges?.count(atDays: threshold) else { return nil }
+        figures.stale = count
+        figures.staleDays = threshold
+        var resolved = self
+        resolved.mobile = figures
+        return resolved
+    }
+
     func withBackfilledMobile(_ figures: MobileSummary) -> DailySummary {
         var resolved = self
         resolved.mobile = mobile ?? figures
@@ -314,6 +355,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         let olderComplianceWins = older.compliancePct != nil
             && (compliancePct == nil || olderIsReal)
         let patchFromOlder = patchPct == nil
+        let staleFromOlder = staleCount == nil
         let scoreFromOlder = securityScore == nil
         // A breakdown comes with its total, never beside the other day's: the range check
         // rejects counts above the total. A `{met, of}` share stands alone.
@@ -325,7 +367,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             totalDevices: totalDevices,
             fileVaultPct: fileVaultPct ?? older.fileVaultPct,
             compliancePct: olderComplianceWins ? older.compliancePct : compliancePct,
-            staleCount: staleCount ?? older.staleCount,
+            staleCount: staleFromOlder ? older.staleCount : staleCount,
             osCurrentPct: osCurrentPct ?? older.osCurrentPct,
             crowdstrikePct: crowdstrikePct ?? older.crowdstrikePct,
             patchPct: patchFromOlder ? older.patchPct : patchPct,
@@ -380,7 +422,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
             lapsPendingCount: lapsPendingCount ?? older.lapsPendingCount,
             appInstallersHealth: appInstallersHealth ?? older.appInstallersHealth,
             patchPolicyHealth: patchPolicyHealth ?? older.patchPolicyHealth,
-            changes: changes.map { $0.filling(from: older.changes) } ?? older.changes
+            changes: changes.map { $0.filling(from: older.changes) } ?? older.changes,
+            // The rule and ages travel with the count they describe.
+            staleRule: staleFromOlder ? older.staleRule : staleRule,
+            staleAges: staleFromOlder ? older.staleAges : staleAges
         )
     }
 
@@ -460,9 +505,14 @@ struct DailySummary: Codable, Identifiable, Sendable {
         lapsPendingCount: Int? = nil,
         appInstallersHealth: DeploymentSummaryGroup? = nil,
         patchPolicyHealth: DeploymentSummaryGroup? = nil,
-        changes: FleetChangeSummary? = nil
+        changes: FleetChangeSummary? = nil,
+        staleRule: RecordedStaleRule? = nil,
+        staleAges: StaleAgeCounts? = nil
     ) {
         self.changes = changes
+        // A rule or ages without the count they describe say nothing.
+        self.staleRule = staleCount == nil ? nil : staleRule
+        self.staleAges = staleCount == nil ? nil : staleAges
         self.date = date
         parsedDate = Self.day(date)
         self.totalDevices = totalDevices
@@ -600,6 +650,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
         // A malformed part costs that part, never the day.
         changes = (try? container.decodeIfPresent(FleetChangeSummary.self, forKey: .changes))?
             .flatMap { $0.validated() }
+        staleRule = staleCount == nil ? nil
+            : (try? container.decodeIfPresent(RecordedStaleRule.self, forKey: .staleRule)) ?? nil
+        staleAges = staleCount == nil ? nil
+            : (try? container.decodeIfPresent(StaleAgeCounts.self, forKey: .staleAges)) ?? nil
     }
 
     func encode(to encoder: Encoder) throws {
@@ -658,6 +712,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(appInstallersHealth, forKey: .appInstallersHealth)
         try container.encodeIfPresent(patchPolicyHealth, forKey: .patchPolicyHealth)
         try container.encodeIfPresent(changes, forKey: .changes)
+        try container.encodeIfPresent(staleRule, forKey: .staleRule)
+        try container.encodeIfPresent(staleAges, forKey: .staleAges)
     }
 }
 
@@ -675,10 +731,12 @@ extension DailySummary {
         let bands = (mscpBands ?? [:]).values.flatMap {
             [$0.pass, $0.low, $0.medLow, $0.medium, $0.high, $0.noData]
         }
-        let counts = [totalDevices] + bands + [
+        let figures: [Int] = [
             staleCount, actionItemsP0, actionItemsP1, actionItemsP2, noBaselineActive,
             mobileDeviceCount,
-        ].compactMap { $0 } + (mobile?.counts ?? []) + environmentCounts
+        ].compactMap { $0 }
+        let derived: [Int] = (mobile?.counts ?? []) + environmentCounts + (staleAges?.counts ?? [])
+        let counts: [Int] = [totalDevices] + bands + figures + derived
         return percents.allSatisfy { $0.isFinite && (0...100).contains($0) }
             // A count of devices is never negative; a summary with one is damaged.
             && counts.allSatisfy { (0...limit).contains($0) }

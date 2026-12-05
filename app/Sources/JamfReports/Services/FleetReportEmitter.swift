@@ -100,7 +100,12 @@ enum FleetReportEmitter {
         guard !nonEmpty.isEmpty else { return nil }
         let current = nonEmpty.compactMap { $0.last }
         let previous = nonEmpty.compactMap { priorSummary($0, lookbackDays: lookbackDays) }
-        return FleetRollup.compute(groupName: group.name, current: current, previous: previous)
+        let pairs = nonEmpty.compactMap { summaries in
+            summaries.last.map { ($0, priorSummary(summaries, lookbackDays: lookbackDays)) }
+        }
+        return FleetRollup.compute(
+            groupName: group.name, current: current, previous: previous,
+            staleComparable: FleetRollup.staleComparable(pairs))
     }
 
     /// Load a group's summaries, compute the rollup, and write the consolidated
