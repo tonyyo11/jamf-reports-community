@@ -429,7 +429,9 @@ struct SecurityPostureView: View {
         let vulns = e.distinctCVEs == 1
             ? L("\(e.distinctCVEs) actively exploited vulnerability")
             : L("\(e.distinctCVEs) actively exploited vulnerabilities")
-        return L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
+        return e.exposedMacs == 1
+            ? L("\(e.exposedMacs) of \(total) Macs is on a macOS release with \(vulns) fixed in a later update.")
+            : L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
     }
 
     nonisolated static func exposureFootnote(_ e: ExploitedExposure) -> String {
