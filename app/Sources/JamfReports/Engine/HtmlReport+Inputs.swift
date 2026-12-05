@@ -253,7 +253,9 @@ extension HtmlReport {
         let dir = dataDir.deletingLastPathComponent()
             .appendingPathComponent("snapshots/summaries", isDirectory: true)
         let patched = TrendStore.resolvingPatch(SummaryJSONParser.parseDirectory(dir), dataDir: dataDir)
-        return TrendStore.resolvingStale(patched, rule: config.staleRule, dataDir: dataDir)
+        return TrendStore.resolvingStale(
+            patched, rule: config.staleRule, dataDir: dataDir,
+            computersMaxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
     }
 
     /// Object counts for the catalog: software titles, EAs, policies, groups and the rest,

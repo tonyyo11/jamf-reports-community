@@ -329,8 +329,9 @@ list it apart. The daily summary's `stale_count` and jamf-cli's percentages are 
 summary loader (`TrendStore.readSummaries`, the HTML report, the workbook charts, the School
 workbook) runs `TrendStore.resolvingStale`: a changed threshold recounts each day from its ages,
 a changed basis re-measures the day from its own `device-compliance` snapshot (plus a
-`computers` one from the 48 hours before for inventory or contact), cached per Mac in Application
-Support with a 10-second budget per load. A day written before 2.13 counts as measured under the
+`computers` one within `jamf_cli.max_cache_age_hours` before it for inventory or contact), cached
+per Mac in Application Support with a 10-second budget per load and none on the main thread (only
+ages already measured), and a config.yaml that does not load leaves every day as recorded. A day written before 2.13 counts as measured under the
 first rule a later day records, so the upgrade moves no history; a day that cannot be counted
 again keeps its count and reads as "Measured differently" (`DailySummary.staleComparable` for the
 alerts, period report, HTML glance and fleet rollups). Not recounted: the score's `checked_in`

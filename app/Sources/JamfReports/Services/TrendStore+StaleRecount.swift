@@ -18,21 +18,34 @@ extension TrendStore {
         return school ? StaleRule(days: rule.days) : rule
     }
 
-    /// `resolvingStale(_:rule:dataDir:)` for `profile`, with its config and data folder.
+    /// `resolvingStale(_:rule:dataDir:)` for `profile`, with its config and data folder. A
+    /// config.yaml that is there but does not load leaves every day as recorded: its rule is
+    /// unknown, and the defaults would recount history under a rule nobody set.
     nonisolated static func resolvingStale(
         _ summaries: [DailySummary], profile: String
     ) -> [DailySummary] {
         guard summaries.contains(where: { $0.staleCount != nil || $0.mobile?.stale != nil }),
               let workspace = ProfileService.workspaceURL(for: profile) else { return summaries }
-        let config = try? ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        let file = workspace.appendingPathComponent("config.yaml")
+        let config: ReportConfig?
+        do {
+            config = try ConfigLoader.load(from: file)
+        } catch {
+            guard !FileManager.default.fileExists(atPath: file.path) else { return summaries }
+            config = nil
+        }
         return resolvingStale(
             summaries, rule: staleRule(for: config, profile: profile),
-            dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report))
+            dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report),
+            computersMaxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
     }
 
-    /// `summaries` with each stale count under `rule`, where the day can be counted again.
+    /// `summaries` with each stale count under `rule`, where the day can be counted again. On
+    /// the main thread only ages already measured are used, so a screen never waits on a
+    /// snapshot; the loads off it measure the rest.
     nonisolated static func resolvingStale(
-        _ summaries: [DailySummary], rule: StaleRule, dataDir: URL?
+        _ summaries: [DailySummary], rule: StaleRule, dataDir: URL?,
+        computersMaxAgeHours: Int = 168, budget: TimeInterval? = nil
     ) -> [DailySummary] {
         let upgradeRule = summaries.sorted { $0.date < $1.date }
             .first { $0.staleRule != nil }?.staleRule?.rule
@@ -41,8 +54,12 @@ extension TrendStore {
         let needSnapshot = Set(summaries.filter {
             $0.staleCount != nil && recorded($0) != rule && !sameBasis($0, rule)
         }.map(\.date))
-        let measured = dataDir.map { snapshotStaleAges(days: needSnapshot, rule: rule, dataDir: $0) }
-            ?? [:]
+        let budget = budget ?? (Thread.isMainThread ? 0 : staleMeasureBudget)
+        let measured = dataDir.map {
+            snapshotStaleAges(
+                days: needSnapshot, rule: rule, dataDir: $0, budget: budget,
+                computersMaxAgeHours: computersMaxAgeHours)
+        } ?? [:]
         return summaries.map { summary in
             var resolved = summary
             if recorded(summary) != rule, summary.staleCount != nil {
@@ -70,12 +87,13 @@ extension TrendStore {
 
     /// The Macs by stale age under `rule` for each of `days`, from the newest
     /// `device-compliance` snapshot stamped that local day, judged as of its stamp. A rule that
-    /// counts the inventory or contact date also needs a `computers` snapshot from the 48
-    /// hours before it (the kind's cadence); without one the day is left out, never measured
-    /// on the check-in alone. Each pair of files is measured once per Mac (`StaleAgesStore`).
+    /// counts the inventory or contact date also needs a `computers` snapshot no older than
+    /// `jamf_cli.max_cache_age_hours` before it (what the summary writer would have read; 0 or
+    /// less is no limit); without one the day is left out, never measured on the check-in
+    /// alone. Each pair of files is measured once per Mac (`StaleAgesStore`).
     nonisolated static func snapshotStaleAges(
         days: Set<String>, rule: StaleRule, dataDir: URL,
-        budget: TimeInterval = staleMeasureBudget
+        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168
     ) -> [String: StaleAgeCounts] {
         guard !days.isEmpty else { return [:] }
         var newestFirstByDay: [String: [(url: URL, date: Date)]] = [:]
@@ -95,7 +113,9 @@ extension TrendStore {
             for snapshot in newestFirstByDay[day] ?? [] {
                 let computersFile = rule.needsComputers
                     ? computers.last { $0.date <= snapshot.date
-                        && snapshot.date.timeIntervalSince($0.date) <= 48 * 3_600 }
+                        && (computersMaxAgeHours <= 0
+                            || snapshot.date.timeIntervalSince($0.date)
+                                <= Double(computersMaxAgeHours) * 3_600) }
                     : nil
                 if rule.needsComputers, computersFile == nil { break }
                 let key = StaleAgesStore.key(

@@ -43,11 +43,16 @@ struct PeriodReportModel: Sendable {
         + "period (it weighs a different set of inputs at the two ends, such as the EDR agent "
         + "and mSCP compliance); the change is not shown."
 
+    static let staleDefinitionNote = "The stale rule (thresholds.stale_device_days or "
+        + "stale_basis) changed during this period and the days at one end could not be counted "
+        + "again from their snapshots; the change is not shown."
+
     /// The About-sheet note for a metric whose ends were recorded under different definitions.
     static func definitionNote(for metricID: String) -> String? {
         switch metricID {
         case "patchPct": return patchDefinitionNote
         case "securityScore": return securityScoreDefinitionNote
+        case "staleCount": return staleDefinitionNote
         default: return nil
         }
     }

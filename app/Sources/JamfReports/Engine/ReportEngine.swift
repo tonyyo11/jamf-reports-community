@@ -1413,7 +1413,9 @@ struct ReportEngine: Sendable {
         // upgrade.
         let patched = TrendStore.resolvingPatch(
             SummaryJSONParser.parseDirectory(summariesDir), dataDir: dataDir)
-        let summaries = TrendStore.resolvingStale(patched, rule: config.staleRule, dataDir: dataDir)
+        let summaries = TrendStore.resolvingStale(
+            patched, rule: config.staleRule, dataDir: dataDir,
+            computersMaxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
             .sorted { $0.parsedDate < $1.parsedDate }
         let baselines = config.compliance?.resolvedBaselines ?? []
 
