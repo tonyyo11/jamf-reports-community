@@ -18304,19 +18304,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Mac usan una versión de macOS con %3$@ corregidas en una actualización posterior."
+            "value" : "%1$lld de %2$lld Mac usan una versión de macOS en la que una actualización posterior corrige %3$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld Mac sur %2$lld utilisent une version de macOS dont %3$@ ont été corrigées dans une mise à jour ultérieure."
+            "value" : "%1$lld Mac sur %2$lld utilisent une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld Mac su %2$lld usano una versione di macOS con %3$@ corrette in un aggiornamento successivo."
+            "value" : "%1$lld Mac su %2$lld usano una versione di macOS in cui un aggiornamento successivo corregge %3$@."
           }
         },
         "ja" : {
@@ -18328,7 +18328,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Macs estão em uma versão do macOS com %3$@ corrigidas em uma atualização posterior."
+            "value" : "%1$lld de %2$lld Macs estão em uma versão do macOS em que uma atualização posterior corrige %3$@."
           }
         }
       }
