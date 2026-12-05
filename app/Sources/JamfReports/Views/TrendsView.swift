@@ -1212,11 +1212,11 @@ struct TrendsView: View {
                 .disabled(chosen ? lines.count == 1 : lines.count >= ComparedChartSelection.limit)
             }
             Divider()
-            Button(L("Use the default lines")) { comparedStored = "" }
+            Button(L("Use the default figures")) { comparedStored = "" }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "chart.xyaxis.line").font(.system(size: 10, weight: .semibold))
-                Text("Lines").font(.callout.weight(.medium))
+                Text("Figures").font(.callout.weight(.medium))
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
             .padding(.horizontal, 8)
@@ -1231,7 +1231,7 @@ struct TrendsView: View {
         .menuStyle(.borderlessButton)
         .buttonStyle(.plain)
         .fixedSize()
-        .accessibilityLabel("Lines in the comparison chart")
+        .accessibilityLabel("Figures in the comparison chart")
         .help(L("Choose up to \(ComparedChartSelection.limit) figures to compare"))
     }
 
@@ -1644,7 +1644,7 @@ struct TrendsView: View {
                 ))
                 .overlay {
                     if drawnComparedLines.isEmpty {
-                        Text("No snapshots in this range for the chosen lines")
+                        Text("No snapshots in this range for the chosen figures")
                             .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
                     }
                 }

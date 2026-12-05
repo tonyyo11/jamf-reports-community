@@ -13,7 +13,7 @@ firewall and Gatekeeper rates, patch posture, device counts, and a weighted stab
 index. A metric picker switches the hero chart; comparison charts stack compliance bands
 and overlay multiple series. The **Security Posture · Compared** chart draws up to four
 percentage figures side by side, FileVault, Firewall, macOS current and patch compliance by
-default; its **Lines** menu picks others, on this Mac only (reports are not affected). Each
+default; its **Figures** menu picks others, on this Mac only (reports are not affected). Each
 line has its own colour and point shape, and breaks where its figure started being measured
 differently.
 

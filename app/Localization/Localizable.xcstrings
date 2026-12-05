@@ -43358,7 +43358,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija hasta %lld cifras para comparar"
+            "value" : "Elija hasta %lld indicadores para comparar"
           }
         },
         "fr" : {
@@ -43370,7 +43370,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegli fino a %lld valori da confrontare"
+            "value" : "Scegli fino a %lld indicatori da confrontare"
           }
         },
         "ja" : {
@@ -68456,6 +68456,86 @@
         }
       }
     },
+    "Figures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennzahlen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicateurs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicatori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指標"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores"
+          }
+        }
+      }
+    },
+    "Figures in the comparison chart" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennzahlen im Vergleichsdiagramm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores del gráfico de comparación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicateurs du graphique de comparaison"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicatori del grafico di confronto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較グラフの指標"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores do gráfico de comparação"
+          }
+        }
+      }
+    },
     "FileVault" : {
       "localizations" : {
         "de" : {
@@ -85418,86 +85498,6 @@
         }
       }
     },
-    "Lines" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linien"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Courbes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linee"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "線"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linhas"
-          }
-        }
-      }
-    },
-    "Lines in the comparison chart" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linien im Vergleichsdiagramm"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas del gráfico de comparación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Courbes du graphique de comparaison"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linee del grafico di confronto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較グラフの線"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linhas do gráfico de comparação"
-          }
-        }
-      }
-    },
     "Lines this screen could not read inside the blocks it edits are not kept. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {
@@ -98257,42 +98257,42 @@
         }
       }
     },
-    "No snapshots in this range for the chosen lines" : {
+    "No snapshots in this range for the chosen figures" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Snapshots in diesem Zeitraum für die gewählten Linien"
+            "value" : "Keine Snapshots in diesem Zeitraum für die gewählten Kennzahlen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay instantáneas en este intervalo para las líneas elegidas"
+            "value" : "No hay instantáneas en este intervalo para los indicadores elegidos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun instantané dans cette période pour les courbes choisies"
+            "value" : "Aucun instantané dans cette période pour les indicateurs choisis"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuna istantanea in questo intervallo per le linee scelte"
+            "value" : "Nessuna istantanea in questo intervallo per gli indicatori scelti"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この期間に、選択した線のスナップショットはありません"
+            "value" : "この期間に、選択した指標のスナップショットはありません"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum snapshot neste período para as linhas escolhidas"
+            "value" : "Nenhum snapshot neste período para os indicadores escolhidos"
           }
         }
       }
@@ -151313,42 +151313,42 @@
         }
       }
     },
-    "Use the default lines" : {
+    "Use the default figures" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standardlinien verwenden"
+            "value" : "Standardkennzahlen verwenden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar las líneas predeterminadas"
+            "value" : "Usar los indicadores predeterminados"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utiliser les courbes par défaut"
+            "value" : "Utiliser les indicateurs par défaut"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa le linee predefinite"
+            "value" : "Usa gli indicatori predefiniti"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "既定の線を使用"
+            "value" : "既定の指標を使用"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar as linhas padrão"
+            "value" : "Usar os indicadores padrão"
           }
         }
       }
