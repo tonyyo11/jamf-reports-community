@@ -278,6 +278,18 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return resolved
     }
 
+    /// A mobile stale count from before 2.13, which records no threshold, with the threshold
+    /// it is taken to have been counted at.
+    func assumingMobileStaleDays(_ days: Int) -> DailySummary {
+        guard var figures = mobile, figures.stale != nil, figures.staleDays == nil else {
+            return self
+        }
+        figures.staleDays = days
+        var resolved = self
+        resolved.mobile = figures
+        return resolved
+    }
+
     /// This day with its mobile stale count at `threshold` days, read from `mobile.staleAges`;
     /// nil when there is none or it cannot answer.
     func recountingMobileStale(atDays threshold: Int) -> DailySummary? {

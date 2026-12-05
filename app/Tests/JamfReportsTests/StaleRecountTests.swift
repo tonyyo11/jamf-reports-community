@@ -322,4 +322,120 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertEqual(TrendSeries.Metric.stale.displayLabel(benchmarkLabel: nil),
                        "Stale Computers (>30d)")
     }
+
+    // MARK: Days without a snapshot of their own
+
+    /// A data folder with the fixture's `device-compliance` rows stamped at noon on each of
+    /// `days` (yyyy-MM-dd).
+    private func snapshots(on days: [String], computers: Bool = false) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-stale-days-\(UUID().uuidString)", isDirectory: true)
+        roots.append(dir)
+        for kind in ["device-compliance"] + (computers ? ["computers"] : []) {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for day in days {
+                let stamp = day.replacingOccurrences(of: "-", with: "") + "T120000"
+                let rows: Any = kind == "computers" ? computersRows() : complianceRows
+                try JSONSerialization.data(withJSONObject: rows)
+                    .write(to: folder.appendingPathComponent("\(kind)_\(stamp).json"))
+            }
+        }
+        return dir
+    }
+
+    private func legacyDay(_ date: String, stale: Int?) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli")
+    }
+
+    private func resolved(
+        _ days: [DailySummary], rule: StaleRule, dir: URL, cacheHours: Int = 168
+    ) -> [DailySummary] {
+        TrendStore.resolvingStale(
+            days, rule: rule, dataDir: dir, computersMaxAgeHours: cacheHours, budget: 60)
+            .sorted { $0.date < $1.date }
+    }
+
+    /// The fixture counts 6 stale at 30 days and 5 at 45.
+    private let fiveDays = ["2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28"]
+
+    func testADayWithoutItsOwnSnapshotIsCountedFromTheOneItsSummaryRead() throws {
+        // Snapshots every few days, summaries daily: the days between read the last snapshot.
+        let dir = try snapshots(on: ["2026-02-24", "2026-02-27", "2026-02-28"])
+        let days = fiveDays.dropLast().map { legacyDay($0, stale: 6) }
+            + [day("2026-02-28", stale: 6, rule: StaleRule(days: 30))]
+        let out = resolved(days, rule: StaleRule(days: 45), dir: dir)
+        XCTAssertEqual(out.map(\.staleCount), [5, 5, 5, 5, 5])
+        XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: out).isEmpty)
+    }
+
+    func testTheFirstDayThatCannotBeCountedAgainKeepsEveryOlderDay() throws {
+        // 02-25 to 02-27 have nothing inside a 48 h cache age; 02-24 could be counted again
+        // from its own snapshot but stays as recorded, so the definition changes once.
+        let dir = try snapshots(on: ["2026-02-24", "2026-02-28"])
+        let days = fiveDays.map { legacyDay($0, stale: 6) }
+            + [day("2026-03-01", stale: 6, rule: StaleRule(days: 30))]
+        let out = resolved(days, rule: StaleRule(days: 45), dir: dir, cacheHours: 48)
+        XCTAssertEqual(out.map(\.staleCount), [6, 6, 6, 6, 5, 5])
+        XCTAssertEqual(out.prefix(4).map { $0.staleRule?.rule }, Array(repeating: StaleRule(days: 30), count: 4))
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .stale, in: out).count, 1)
+    }
+
+    func testASnapshotThatDoesNotGiveTheRecordedCountIsNotUsed() throws {
+        // 02-27 recorded 9, which the snapshot it would borrow does not give at 30 days: the
+        // summary read something else, so it and every older day stay as recorded.
+        let dir = try snapshots(on: ["2026-02-24", "2026-02-26", "2026-02-28"])
+        let days = [legacyDay("2026-02-24", stale: 6), legacyDay("2026-02-25", stale: 6),
+                    legacyDay("2026-02-26", stale: 6), legacyDay("2026-02-27", stale: 9),
+                    day("2026-02-28", stale: 6, rule: StaleRule(days: 30))]
+        let out = resolved(days, rule: StaleRule(days: 45), dir: dir)
+        XCTAssertEqual(out.map(\.staleCount), [6, 6, 6, 9, 5])
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .stale, in: out).count, 1)
+    }
+
+    func testARuleThatCountsInventoryTakesOnlyTheDaysOwnSnapshot() throws {
+        // The inventory date was aged against the summary's write time, which no summary
+        // records, so 02-27 does not borrow 02-26's snapshot.
+        let dir = try snapshots(on: ["2026-02-26", "2026-02-28"], computers: true)
+        let days = [legacyDay("2026-02-26", stale: 6), legacyDay("2026-02-27", stale: 6),
+                    day("2026-02-28", stale: 6, rule: StaleRule(days: 30))]
+        let rule = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        let out = resolved(days, rule: rule, dir: dir)
+        XCTAssertNotEqual(out[2].staleRule?.rule, StaleRule(days: 30))
+        XCTAssertEqual(out[1].staleRule?.rule, StaleRule(days: 30))
+        XCTAssertEqual(out[0].staleRule?.rule, StaleRule(days: 30), "kept: 02-27 stopped the run")
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .stale, in: out).count, 1)
+    }
+
+    func testADayWithNoStaleCountDoesNotStopTheRun() throws {
+        let dir = try snapshots(on: ["2026-02-26", "2026-02-28"])
+        let days = [legacyDay("2026-02-26", stale: 6), legacyDay("2026-02-27", stale: nil),
+                    day("2026-02-28", stale: 6, rule: StaleRule(days: 30))]
+        let out = resolved(days, rule: StaleRule(days: 45), dir: dir)
+        XCTAssertEqual(out.map(\.staleCount), [5, nil, 5])
+        XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: out).isEmpty)
+    }
+
+    func testAnOlderMobileStaleCountKeepsTheThresholdItWasCountedAt() throws {
+        let rows = try JSONDecoder().decode(
+            [DeviceComplianceRow].self,
+            from: JSONSerialization.data(withJSONObject: complianceRows))
+        var legacyMobile = MobileSummary(managed: 9, unmanaged: 0)
+        legacyMobile.stale = 6
+        var recorded = legacyMobile
+        recorded.staleDays = 30
+        recorded.staleAges = StaleAgeCounts.measure(
+            rows, rule: StaleRule(days: 30), computers: nil, now: now).ages
+        let older = legacyDay("2026-02-27", stale: nil).withBackfilledMobile(legacyMobile)
+        let newer = legacyDay("2026-02-28", stale: nil).withBackfilledMobile(recorded)
+        let out = TrendStore.resolvingStale([older, newer], rule: StaleRule(days: 45), dataDir: nil)
+            .sorted { $0.date < $1.date }
+        XCTAssertEqual(out.map { $0.mobile?.stale }, [6, 5])
+        XCTAssertEqual(out.map { $0.mobile?.staleDays }, [30, 45])
+        XCTAssertFalse(DailySummary.mobileStaleComparable(out[0], out[1]))
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .mobileStale, in: out).count, 1)
+    }
 }
