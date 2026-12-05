@@ -40,8 +40,32 @@ final class TrendsViewYDomainTests: XCTestCase {
             XCTAssertEqual(TrendsView.chartYDomain(metric: metric, values: []), 0...100)
         }
         XCTAssertEqual(TrendsView.chartYDomain(metric: .securityScore, values: [12]), 0...100)
-        XCTAssertEqual(TrendsView.percentAxisTicks, [0, 25, 50, 75, 100])
+        XCTAssertEqual(TrendsView.percentTicks(for: 0...100), [0, 25, 50, 75, 100])
         XCTAssertNotEqual(TrendsView.chartYDomain(metric: .stale, values: [3]), 0...100)
+    }
+
+    /// Guided and annotated fit a percentage's axis: 66% to 71% shows, a two-point wobble does
+    /// not fill the chart, and the axis never leaves 0-100.
+    func testTheFittedPercentAxis() throws {
+        let fitted = try XCTUnwrap(TrendsView.fittedPercentDomain([66, 68, 71]))
+        XCTAssertEqual(fitted, 55...75)
+        XCTAssertEqual(TrendsView.percentTicks(for: fitted), [55, 60, 65, 70, 75])
+        XCTAssertEqual(TrendsView.fittedPercentDomain([97, 97.3]), 80...100)
+        XCTAssertEqual(TrendsView.fittedPercentDomain([1, 2]), 0...20)
+        XCTAssertEqual(TrendsView.fittedPercentDomain([5, 95]), 0...100)
+        XCTAssertNil(TrendsView.fittedPercentDomain([]))
+    }
+
+    /// A long wait between snapshots is a named gap; the line's ordinary cadence is not.
+    func testLineGapsAreTheLongWaits() {
+        let day: TimeInterval = 86_400
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let dates = [0, 7, 14, 42, 49].map { start.addingTimeInterval(Double($0) * day) }
+        let gaps = TrendsView.lineGaps(dates)
+        XCTAssertEqual(gaps.count, 1)
+        XCTAssertEqual(gaps.first?.from, dates[2])
+        XCTAssertEqual(gaps.first?.to, dates[3])
+        XCTAssertTrue(TrendsView.lineGaps(Array(dates.prefix(3))).isEmpty)
     }
 
     func testEveryDeviceCountMetricFollowsTheData() {

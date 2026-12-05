@@ -148,7 +148,40 @@ struct TrendsView: View {
 
     private var chartYDomain: ClosedRange<Double> {
         // An alert level above every value still has to be on the chart.
-        Self.chartYDomain(metric: metric, values: values + alertLevels.map(\.threshold))
+        let shown = values + alertLevels.map(\.threshold)
+        if metric.unit == "%", workspaceStore.chartStory.tellsTakeaway,
+           let fitted = Self.fittedPercentDomain(shown) {
+            return fitted
+        }
+        return Self.chartYDomain(metric: metric, values: shown)
+    }
+
+    /// The percentage axis's ticks: quarters on 0–100, else steps that fit the fitted span.
+    private var percentTicks: [Double] {
+        Self.percentTicks(for: chartYDomain)
+    }
+
+    /// `charts.story` guided and annotated: a percentage's axis fitted to its values so a
+    /// move from 66% to 71% shows, in steps of 5 inside 0–100. At least `minimumFittedSpan`
+    /// tall, so a two-point wobble does not fill the chart. nil with no values.
+    nonisolated static func fittedPercentDomain(_ values: [Double]) -> ClosedRange<Double>? {
+        guard let low = values.min(), let high = values.max() else { return nil }
+        let pad = max(2, (high - low) * 0.1)
+        var lo = max(0, ((low - pad) / 5).rounded(.down) * 5)
+        var hi = min(100, ((high + pad) / 5).rounded(.up) * 5)
+        while hi - lo < minimumFittedSpan, lo > 0 || hi < 100 {
+            if lo > 0 { lo -= 5 }
+            if hi - lo < minimumFittedSpan, hi < 100 { hi += 5 }
+        }
+        return lo...hi
+    }
+
+    nonisolated static let minimumFittedSpan: Double = 20
+
+    nonisolated static func percentTicks(for domain: ClosedRange<Double>) -> [Double] {
+        let span = domain.upperBound - domain.lowerBound
+        let step: Double = span >= 75 ? 25 : span > 30 ? 10 : 5
+        return Array(stride(from: domain.lowerBound, through: domain.upperBound, by: step))
     }
 
     /// Y-axis domain that respects the metric's preferred "good frame" but
@@ -179,7 +212,6 @@ struct TrendsView: View {
     }
 
     nonisolated static let percentAxisDomain: ClosedRange<Double> = 0...100
-    nonisolated static let percentAxisTicks: [Double] = [0, 25, 50, 75, 100]
 
     /// A pill's line: the whole range, as the pill's change and the chart cover it, thinned to
     /// at most `limit` evenly spaced points with the first and last kept.
@@ -270,15 +302,27 @@ struct TrendsView: View {
     nonisolated static func lineSegmentIndices(_ dates: [Date], breaks: [Date] = []) -> [Int] {
         guard dates.count > 1 else { return dates.map { _ in 0 } }
         let intervals = zip(dates.dropFirst(), dates).map { $0.timeIntervalSince($1) }
-        let sorted = intervals.sorted()
-        let typical = sorted[(sorted.count - 1) / 2]
-        let limit = max(typical * lineGapFactor, minimumLineGap)
+        let limit = gapLimit(intervals)
         let breakSet = Set(breaks)
         var segment = 0
         return [0] + zip(intervals, dates.dropFirst()).map { interval, date in
             if interval > limit || breakSet.contains(date) { segment += 1 }
             return segment
         }
+    }
+
+    /// The longest wait between two snapshots that still joins them (see `lineSegmentIndices`).
+    private nonisolated static func gapLimit(_ intervals: [TimeInterval]) -> TimeInterval {
+        let sorted = intervals.sorted()
+        return max(sorted[(sorted.count - 1) / 2] * lineGapFactor, minimumLineGap)
+    }
+
+    /// The stretches with no snapshot that break the line: the last day before each and the
+    /// first day after. A break for a changed measurement is not a gap and is not listed.
+    nonisolated static func lineGaps(_ dates: [Date]) -> [(from: Date, to: Date)] {
+        guard dates.count > 1 else { return [] }
+        let limit = gapLimit(zip(dates.dropFirst(), dates).map { $0.timeIntervalSince($1) })
+        return zip(dates, dates.dropFirst()).filter { $1.timeIntervalSince($0) > limit }
     }
 
     nonisolated static func snapshotCountText(_ count: Int) -> String {
@@ -813,6 +857,9 @@ struct TrendsView: View {
                             highlightMarks(label: label)
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
+                                // A fill down to a fitted floor would read as a share of the
+                                // whole, so only an axis from zero is filled.
+                                if areaFloor == 0 {
                                 AreaMark(x: .value("Date", point.date),
                                          yStart: .value(label, areaFloor),
                                          yEnd: .value(label, point.value),
@@ -823,6 +870,7 @@ struct TrendsView: View {
                                         startPoint: .top, endPoint: .bottom
                                     ))
                                     .interpolationMethod(.linear)
+                                }
                                 LineMark(x: .value("Date", point.date),
                                          y: .value(label, point.value),
                                          series: .value("Segment", segment))
@@ -880,7 +928,7 @@ struct TrendsView: View {
                     }
                     .chartYAxis {
                         if metric.unit == "%" {
-                            AxisMarks(position: .leading, values: Self.percentAxisTicks) {
+                            AxisMarks(position: .leading, values: percentTicks) {
                                 AxisGridLine().foregroundStyle(Theme.Colors.hairline)
                                 AxisValueLabel().font(.caption.monospaced())
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -1202,15 +1250,15 @@ struct TrendsView: View {
     @ChartContentBuilder
     private func definitionChangeMarks(_ changes: [Date], label: String) -> some ChartContent {
         ForEach(changes, id: \.self) { date in
-            RuleMark(x: .value("Definition changed", date))
+            RuleMark(x: .value("Measured differently", date))
                 .foregroundStyle(Theme.Colors.fg2)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .annotation(position: .top, alignment: .leading, spacing: 2) {
-                    Text("Definition changed")
+                    Text("Measured differently")
                         .font(.caption2)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
-                .accessibilityLabel(L("The definition of \(label) changed on \(date.formatted(date: .abbreviated, time: .omitted))"))
+                .accessibilityLabel(L("\(label) is measured differently from \(date.formatted(date: .abbreviated, time: .omitted))"))
         }
     }
 
@@ -1280,6 +1328,9 @@ struct TrendsView: View {
         }
     }
 
+    /// Gaps the facts row names one by one; earlier ones are counted.
+    nonisolated static let maxGapFacts = 2
+
     /// The facts the story adds, in one row above the chart: each alert level (and, from
     /// guided, how many snapshots fell past it), then at annotated the high, low, largest change
     /// and average with their dates.
@@ -1297,6 +1348,16 @@ struct TrendsView: View {
                     : L("above it on \(past) of \(trendPoints.count) snapshots"))
             }
             return TrendStoryFact(shape: .dashedLine, text: text, tone: Theme.Colors.warn)
+        }
+        // An unexplained break in the line reads as a change in the fleet or the measurement.
+        let gaps = Self.lineGaps(trendPoints.map(\.date))
+        for gap in gaps.suffix(Self.maxGapFacts) {
+            facts.append(TrendStoryFact(shape: .gap, text: L("No snapshots between \(day(gap.from)) and \(day(gap.to))")))
+        }
+        if gaps.count > Self.maxGapFacts {
+            let more = gaps.count - Self.maxGapFacts
+            facts.append(TrendStoryFact(shape: nil, text: more == 1
+                ? L("\(more) earlier gap") : L("\(more) earlier gaps")))
         }
         if let h = storyHighlights {
             facts.append(TrendStoryFact(shape: .triangle, text: L("High \(Self.metricValueText(h.high.value, unit: unit)), \(day(h.high.date))")))
@@ -1328,9 +1389,11 @@ struct TrendsView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
-        } else if !definitionChanges.isEmpty {
-            let reason = workspaceStore.demoMode ? nil : trendStore.definitionChangeReason(metric: metric)
-            Text([reason, L("The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way.")]
+        } else if let changed = definitionChanges.last {
+            let day = changed.formatted(.dateTime.month(.abbreviated).day())
+            let reason = (workspaceStore.demoMode ? nil : trendStore.definitionChangeReason(metric: metric))
+                .map { L("From \(day): \($0)") }
+            Text([reason, L("The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way.")]
                 .compactMap { $0 }.joined(separator: " "))
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -2162,7 +2225,7 @@ private struct TrendsArchiveBar: View {
 
 /// One fact the chart story states beside the chart, with the shape that marks it in the plot.
 struct TrendStoryFact: Hashable {
-    enum Shape: Hashable { case dashedLine, triangle, square, segment }
+    enum Shape: Hashable { case dashedLine, triangle, square, segment, gap }
     var shape: Shape?
     var text: String
     var tone: Color = Theme.Colors.fg2
@@ -2195,6 +2258,14 @@ private struct TrendStoryFactsRow: View {
                 .accessibilityHidden(true)
         case .triangle: symbol("triangle.fill")
         case .square: symbol("square.fill")
+        case .gap:
+            HStack(spacing: 5) {
+                Capsule().frame(width: 5, height: 2)
+                Capsule().frame(width: 5, height: 2)
+            }
+            .foregroundStyle(Theme.Colors.fg2)
+            .frame(width: 16, height: 8)
+            .accessibilityHidden(true)
         case .segment:
             Capsule().fill(Theme.Colors.fg.opacity(0.35))
                 .frame(width: 16, height: 6)

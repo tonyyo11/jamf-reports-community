@@ -408,7 +408,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         ]
         let note = try XCTUnwrap(
             TrendStore.securityScoreDefinitionNote(in: days, edrAgentName: "Falcon"))
-        XCTAssertTrue(note.contains("on 2026-10-05"), note)
+        XCTAssertTrue(note.contains("from 2026-10-05"), note)
+        XCTAssertTrue(note.contains("Before, it weighed FileVault, SIP and Firewall"), note)
         XCTAssertTrue(note.contains("Falcon connected"), note)
         XCTAssertTrue(note.contains("mSCP baseline"), note)
 
@@ -416,7 +417,8 @@ final class SecurityScoreInputsTests: XCTestCase {
             "2026-10-07", score: 82, basis: "filevault=15,agent:Nessus=5,os_current=15")]
         let newer = try XCTUnwrap(
             TrendStore.securityScoreDefinitionNote(in: current, edrAgentName: "Falcon"))
-        XCTAssertTrue(newer.contains("on 2026-10-07"), newer)
+        XCTAssertTrue(newer.contains("from 2026-10-07"), newer)
+        XCTAssertTrue(newer.contains("Falcon connected"), newer)
         XCTAssertTrue(newer.contains("FileVault, Nessus connected, macOS current (30-day grace)"),
                       newer)
         // One basis through the visible range: nothing to say.

@@ -960,7 +960,8 @@ charts:
   #               labels at the ends of lines (default)
   #   annotated - also labels each line's high, low and largest change, and how
   #               much of a ranked list its top entries hold
-  # Days a figure's definition changed are marked at every level.
+  # Days a figure started being measured differently, and gaps with no
+  # snapshots, are marked at every level.
   story: guided
 
   # Colours of a chart's categories (OS versions, patch titles, metrics):

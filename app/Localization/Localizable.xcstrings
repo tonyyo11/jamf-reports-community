@@ -5966,6 +5966,52 @@
         }
       }
     },
+    "%@ is measured differently from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird seit %2$@ anders gemessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is measured differently from %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se mide de otra forma desde el %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est mesuré autrement depuis le %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è misurato diversamente dal %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ から %1$@ の測定方法が変わりました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ é medido de outra forma desde %2$@"
+          }
+        }
+      }
+    },
     "%@ is missing. Initialize it to seed config.yaml and helper folders." : {
       "localizations" : {
         "de" : {
@@ -15313,6 +15359,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld arquivos diferentes mantidos no arquivo morto"
+          }
+        }
+      }
+    },
+    "%lld earlier gap" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld frühere Lücke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupción anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruption antérieure"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruzione precedente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それ以前の欠落 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupção anterior"
+          }
+        }
+      }
+    },
+    "%lld earlier gaps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld frühere Lücken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupciones anteriores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruptions antérieures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruzioni precedenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それ以前の欠落 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupções anteriores"
           }
         }
       }
@@ -46071,42 +46197,42 @@
         }
       }
     },
-    "Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read. Before, it was the benchmark's own results." : {
+    "Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read that day. Before, it was the benchmark's own results." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compliance wurde zu einer Schätzung: dem Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper, weil keine Benchmark-Ergebnisse gelesen wurden. Vorher waren es die Ergebnisse des Benchmarks selbst."
+            "value" : "Compliance wurde zu einer Schätzung: dem Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper, weil an diesem Tag keine Benchmark-Ergebnisse gelesen wurden. Vorher waren es die Ergebnisse des Benchmarks selbst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El cumplimiento pasó a ser una estimación, la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados, porque no se leyeron resultados de la referencia de control. Antes eran los resultados de la propia referencia."
+            "value" : "El cumplimiento pasó a ser una estimación, la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados, porque ese día no se leyeron resultados de la referencia de control. Antes eran los resultados de la propia referencia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La conformité est devenue une estimation, la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés, car aucun résultat de référentiel de contrôle n'a été lu. Avant, c'étaient les résultats du référentiel lui-même."
+            "value" : "La conformité est devenue une estimation, la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés, car aucun résultat de référentiel de contrôle n'a été lu ce jour-là. Avant, c'étaient les résultats du référentiel lui-même."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La conformità è diventata una stima, la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi, perché non sono stati letti risultati del benchmark. Prima erano i risultati del benchmark stesso."
+            "value" : "La conformità è diventata una stima, la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi, perché quel giorno non sono stati letti risultati del benchmark. Prima erano i risultati del benchmark stesso."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ベンチマークの結果を読み取れなかったため、コンプライアンスは FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値になりました。以前はベンチマーク自体の結果でした。"
+            "value" : "その日にベンチマークの結果を読み取れなかったため、コンプライアンスは FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値になりました。以前はベンチマーク自体の結果でした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A conformidade passou a ser uma estimativa, a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados, porque nenhum resultado de benchmark foi lido. Antes, eram os resultados do próprio benchmark."
+            "value" : "A conformidade passou a ser uma estimativa, a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados, porque nenhum resultado de benchmark foi lido naquele dia. Antes, eram os resultados do próprio benchmark."
           }
         }
       }
@@ -46311,42 +46437,42 @@
         }
       }
     },
-    "Compliance now reads the benchmark's own results. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on." : {
+    "Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compliance liest jetzt die Ergebnisse des Benchmarks selbst. Vorher war es eine Schätzung: der Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper."
+            "value" : "Compliance liest jetzt die Ergebnisse des Benchmarks selbst, die an diesem Tag zum ersten Mal gelesen wurden. Vorher war es eine Schätzung: der Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El cumplimiento ahora lee los resultados de la propia referencia de control. Antes era una estimación: la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados."
+            "value" : "El cumplimiento ahora lee los resultados de la propia referencia de control, que se leyeron por primera vez ese día. Antes era una estimación: la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La conformité lit désormais les résultats du référentiel de contrôle lui-même. Avant, c'était une estimation : la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés."
+            "value" : "La conformité lit désormais les résultats du référentiel de contrôle lui-même, lus pour la première fois ce jour-là. Avant, c'était une estimation : la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La conformità ora legge i risultati del benchmark stesso. Prima era una stima: la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi."
+            "value" : "La conformità ora legge i risultati del benchmark stesso, letti per la prima volta quel giorno. Prima era una stima: la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンプライアンスはベンチマーク自体の結果を読み取るようになりました。以前は FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値でした。"
+            "value" : "コンプライアンスはベンチマーク自体の結果を読み取るようになりました（その日に初めて読み取り）。以前は FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値でした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A conformidade agora lê os resultados do próprio benchmark. Antes, era uma estimativa: a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados."
+            "value" : "A conformidade agora lê os resultados do próprio benchmark, lidos pela primeira vez naquele dia. Antes, era uma estimativa: a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados."
           }
         }
       }
@@ -57216,46 +57342,6 @@
         }
       }
     },
-    "Definition changed" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definition geändert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definición cambiada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Définition modifiée"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definizione cambiata"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "定義の変更"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Definição alterada"
-          }
-        }
-      }
-    },
     "Definitions not collected" : {
       "localizations" : {
         "de" : {
@@ -63713,46 +63799,6 @@
         }
       }
     },
-    "Every mobile device is now judged against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jedes Mobilgerät wird jetzt an den Versionen seiner eigenen Plattform gemessen, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada dispositivo móvil se compara ahora con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque appareil mobile est désormais comparé aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni dispositivo mobile viene ora valutato rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各モバイルデバイスを、Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada dispositivo móvel agora é avaliado pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
-          }
-        }
-      }
-    },
     "Every mobile device type" : {
       "localizations" : {
         "de" : {
@@ -68626,6 +68672,46 @@
         }
       }
     },
+    "FileVault, SIP and Firewall" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault, SIP und Firewall"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault, SIP y el firewall"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault, SIP et le pare-feu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault, SIP e firewall"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault、SIP、ファイアウォール"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault, SIP e Firewall"
+          }
+        }
+      }
+    },
     "Filename" : {
       "localizations" : {
         "de" : {
@@ -71077,6 +71163,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De"
+          }
+        }
+      }
+    },
+    "From %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab %1$@: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$@: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde el %1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le %1$@ : %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dal %1$@: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ から：%2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde %1$@: %2$@"
           }
         }
       }
@@ -81028,6 +81160,46 @@
         }
       }
     },
+    "Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 misst jedes Mobilgerät an den Versionen seiner eigenen Plattform, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 empezó a comparar cada dispositivo móvil con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 a commencé à comparer chaque appareil mobile aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 ha iniziato a valutare ogni dispositivo mobile rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 から、各モバイルデバイスを Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf Reports 2.13 passou a avaliar cada dispositivo móvel pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
+          }
+        }
+      }
+    },
     "Jamf Reports Help" : {
       "localizations" : {
         "de" : {
@@ -87961,6 +88133,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correspondência por UUID de hardware ou número de série, nunca por nome."
+          }
+        }
+      }
+    },
+    "Measured differently" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anders gemessen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mide de otra forma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesuré autrement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misurato diversamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "測定方法の変更"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medido de outra forma"
           }
         }
       }
@@ -97411,6 +97623,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem snapshots"
+          }
+        }
+      }
+    },
+    "No snapshots between %@ and %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Snapshots zwischen %1$@ und %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No snapshots between %1$@ and %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin instantáneas entre el %1$@ y el %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun instantané entre le %1$@ et le %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno snapshot tra il %1$@ e il %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ から %2$@ までスナップショットなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem snapshots entre %1$@ e %2$@"
           }
         }
       }
@@ -108337,42 +108595,42 @@
         }
       }
     },
-    "Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage." : {
+    "Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Patch-Compliance wird jetzt nach Geräten gewichtet: der Anteil aller Patch-Titel-Installationen auf der neuesten Version, sodass ein Titel auf 500 Macs mehr zählt als einer auf 5. Vorher war es der Durchschnitt der Prozentwerte der einzelnen Titel."
+            "value" : "Die Patch-Compliance wird jetzt nach Geräten gewichtet: der Anteil aller Patch-Titel-Installationen auf der neuesten Version, sodass ein Titel auf 500 Macs mehr zählt als einer auf 5. Vorher war es der Durchschnitt der Prozentwerte der einzelnen Titel. Jamf Reports 2.9 hat die Berechnung geändert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El cumplimiento de parches ahora se pondera por dispositivo: la proporción de todas las instalaciones de títulos de parche en la última versión, así que un título en 500 Mac cuenta más que uno en 5. Antes era la media del porcentaje de cada título."
+            "value" : "El cumplimiento de parches ahora se pondera por dispositivo: la proporción de todas las instalaciones de títulos de parche en la última versión, así que un título en 500 Mac cuenta más que uno en 5. Antes era la media del porcentaje de cada título. Jamf Reports 2.9 cambió el cálculo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La conformité des correctifs est désormais pondérée par appareil : la part de toutes les installations de titres de correctif sur la dernière version, donc un titre présent sur 500 Mac compte plus qu'un titre sur 5. Avant, c'était la moyenne du pourcentage de chaque titre."
+            "value" : "La conformité des correctifs est désormais pondérée par appareil : la part de toutes les installations de titres de correctif sur la dernière version, donc un titre présent sur 500 Mac compte plus qu'un titre sur 5. Avant, c'était la moyenne du pourcentage de chaque titre. Jamf Reports 2.9 a changé le calcul."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La conformità patch è ora ponderata per dispositivo: la quota di tutte le installazioni dei titoli patch all'ultima versione, quindi un titolo su 500 Mac conta più di uno su 5. Prima era la media della percentuale di ciascun titolo."
+            "value" : "La conformità patch è ora ponderata per dispositivo: la quota di tutte le installazioni dei titoli patch all'ultima versione, quindi un titolo su 500 Mac conta più di uno su 5. Prima era la media della percentuale di ciascun titolo. Jamf Reports 2.9 ha cambiato il calcolo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "パッチコンプライアンスはデバイス単位で重み付けするようになりました。全パッチタイトルのインストールのうち最新バージョンの割合なので、500 台の Mac にあるタイトルは 5 台のタイトルより重く数えます。以前は各タイトルの割合の平均でした。"
+            "value" : "パッチコンプライアンスはデバイス単位で重み付けするようになりました。全パッチタイトルのインストールのうち最新バージョンの割合なので、500 台の Mac にあるタイトルは 5 台のタイトルより重く数えます。以前は各タイトルの割合の平均でした。Jamf Reports 2.9 で計算方法が変わりました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A conformidade de patches agora é ponderada por dispositivo: a parcela de todas as instalações de títulos de patch na versão mais recente, então um título em 500 Macs pesa mais que um em 5. Antes, era a média do percentual de cada título."
+            "value" : "A conformidade de patches agora é ponderada por dispositivo: a parcela de todas as instalações de títulos de patch na versão mais recente, então um título em 500 Macs pesa mais que um em 5. Antes, era a média do percentual de cada título. O Jamf Reports 2.9 mudou o cálculo."
           }
         }
       }
@@ -139006,6 +139264,52 @@
         }
       }
     },
+    "The Security Score is measured differently from %@: it now weighs %@. Before, it weighed %@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Security Score wird seit %1$@ anders gemessen: Er gewichtet jetzt %2$@. Vorher gewichtete er %3$@. Seine Faktoren oder deren Gewichte wurden unter Konfiguration › Bewertung geändert; der Sprung dort kommt von dieser Änderung, nicht von der Flotte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Security Score is measured differently from %1$@: it now weighs %2$@. Before, it weighed %3$@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Security Score se mide de otra forma desde el %1$@: ahora pondera %2$@. Antes ponderaba %3$@. Sus factores o sus pesos cambiaron en Configuración › Puntuación, así que el salto ahí se debe al cambio, no a la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Security Score est mesuré autrement depuis le %1$@ : il pondère désormais %2$@. Avant, il pondérait %3$@. Ses facteurs ou leurs poids ont changé dans Config › Scoring ; le saut à cet endroit vient de ce changement, pas de la flotte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Security Score è misurato diversamente dal %1$@: ora pondera %2$@. Prima ponderava %3$@. I suoi fattori o i loro pesi sono cambiati in Config › Punteggio, quindi il salto lì è dovuto al cambiamento, non alla flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ から Security Score の測定方法が変わりました。現在は %2$@ を重み付けしています。以前は %3$@ でした。構成 › スコアリングで要素または重みが変更されたため、その段差は変更によるもので、デバイス群の変化ではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Security Score é medido de outra forma desde %1$@: agora pondera %2$@. Antes, ponderava %3$@. Seus fatores ou pesos mudaram em Config › Pontuação, então o salto ali é a mudança, não a frota."
+          }
+        }
+      }
+    },
     "The Security Score is the weighted share of Macs that pass each factor, on Security Posture, the Overview, Trends, alerts and reports. Weights need not add up to 100: a factor with no data drops out and the rest are rescaled. The list is saved to this workspace's config.yaml (security_policy.score_factors)." : {
       "localizations" : {
         "de" : {
@@ -139686,42 +139990,42 @@
         }
       }
     },
-    "The dashed line marks where this figure's definition changed. The line is not joined across it, and the change shown compares only days measured the same way." : {
+    "The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die gestrichelte Linie markiert, wo sich die Definition dieses Werts geändert hat. Die Kurve wird dort nicht verbunden, und die angezeigte Veränderung vergleicht nur Tage, die gleich gemessen wurden."
+            "value" : "Die gestrichelte Linie markiert, ab wann dieser Wert anders gemessen wird. Die Kurve wird dort nicht verbunden, und Änderungen vergleichen nur Tage, die gleich gemessen wurden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La línea discontinua marca dónde cambió la definición de esta cifra. La línea no se une a través de ella, y el cambio mostrado solo compara días medidos de la misma forma."
+            "value" : "La línea discontinua marca dónde esta cifra empezó a medirse de otra forma. La línea no se une ahí, y los cambios solo comparan días medidos de la misma manera."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ligne en pointillés indique où la définition de ce chiffre a changé. La courbe n'est pas reliée de part et d'autre, et la variation affichée ne compare que des jours mesurés de la même façon."
+            "value" : "La ligne pointillée marque l'endroit où ce chiffre a commencé à être mesuré autrement. La courbe n'est pas reliée à cet endroit, et les variations ne comparent que des jours mesurés de la même façon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La linea tratteggiata indica dove è cambiata la definizione di questo valore. La linea non è unita attraverso di essa e la variazione mostrata confronta solo giorni misurati allo stesso modo."
+            "value" : "La linea tratteggiata indica dove questo valore ha iniziato a essere misurato diversamente. La linea non è unita in quel punto e le variazioni confrontano solo giorni misurati allo stesso modo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "破線は、この数値の定義が変わった位置を示します。線はその前後でつながっておらず、表示される変化は同じ方法で測定された日だけを比較しています。"
+            "value" : "破線は、この値の測定方法が変わった位置を示します。線はそこでつながらず、変化は同じ方法で測定された日どうしでのみ比較します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A linha tracejada marca onde a definição deste valor mudou. A linha não é ligada através dela, e a variação mostrada compara apenas dias medidos da mesma forma."
+            "value" : "A linha tracejada marca onde este valor passou a ser medido de outra forma. A linha não é unida ali, e as variações comparam só dias medidos da mesma maneira."
           }
         }
       }
@@ -139802,52 +140106,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de dados indicada em config.yaml não é usada neste Mac; o Config Doctor explica o motivo"
-          }
-        }
-      }
-    },
-    "The definition of %@ changed on %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Definition von %1$@ hat sich am %2$@ geändert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The definition of %1$@ changed on %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La definición de %1$@ cambió el %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La définition de %1$@ a changé le %2$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La definizione di %1$@ è cambiata il %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@の定義は%2$@に変更されました"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A definição de %1$@ mudou em %2$@"
           }
         }
       }

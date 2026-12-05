@@ -187,17 +187,17 @@ enum ChartRenderer {
             ctx.addLine(to: CGPoint(x: x, y: plot.maxY))
             ctx.strokePath()
             ctx.restoreGState()
-            drawText(ctx: ctx, text: "Definition changed", at: CGPoint(x: x + 4, y: plot.minY + 8),
+            drawText(ctx: ctx, text: "Measured differently", at: CGPoint(x: x + 4, y: plot.minY + 8),
                      fontSize: Style.noteFont, color: muted)
         }
     }
 
-    /// "Patch % definition changed on 3 Nov 2026", one clause per series that changed.
+    /// "Patch % measured differently from 3 Nov 2026", one clause per series that changed.
     static func definitionChangeNote(_ series: [ChartSeries], calendar: Calendar) -> String? {
         let clauses = series.flatMap { s in
             let days = s.definitionChanges.sorted()
             return days.map { day in
-                let clause = "\(s.label) definition changed on \(dayLabel(day, calendar: calendar, withYear: true))"
+                let clause = "\(s.label) measured differently from \(dayLabel(day, calendar: calendar, withYear: true))"
                 guard day == days.last, let reason = s.definitionChangeReason else { return clause }
                 return "\(clause): \(reason)"
             }

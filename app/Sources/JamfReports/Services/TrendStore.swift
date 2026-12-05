@@ -492,9 +492,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }), let basis = scored[index].securityScoreBasis else { return nil }
         let counted = SecurityScoreFactor.labels(inBasis: basis, edrAgentName: edrAgentName)
             .joined(separator: ", ")
-        return "The security score changed definition on \(scored[index].date): it now weighs "
-            + "\(counted). Earlier days keep the score they were recorded with, so the step "
-            + "there is the definition, not the fleet."
+        // A score from before the basis was recorded weighed these three alone.
+        let before = scored[index - 1].securityScoreBasis.map {
+            SecurityScoreFactor.labels(inBasis: $0, edrAgentName: edrAgentName).joined(separator: ", ")
+        } ?? L("FileVault, SIP and Firewall")
+        return L("The Security Score is measured differently from \(scored[index].date): it now weighs \(counted). Before, it weighed \(before). Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet.")
     }
 
     /// A note under a deployment-health chart when the visible days were judged at different
@@ -594,13 +596,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let now = change.0.basis
         switch metric {
         case .patch where now == DailySummary.deviceWeightedPatchBasis:
-            return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage.")
+            return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation.")
         case .compliance where now == "true":
-            return L("Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read. Before, it was the benchmark's own results.")
+            return L("Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read that day. Before, it was the benchmark's own results.")
         case .compliance where now == "false":
-            return L("Compliance now reads the benchmark's own results. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
+            return L("Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
         case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis:
-            return L("Every mobile device is now judged against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
+            return L("Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
         default:
             return nil
         }
