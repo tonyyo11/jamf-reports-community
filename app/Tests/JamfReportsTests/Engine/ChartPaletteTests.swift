@@ -190,8 +190,8 @@ final class ChartPaletteTests: XCTestCase {
     }
 
     func testConsecutiveMajorsAlwaysHaveDistinctHues() {
-        // macOS 10 shares a hue with 27 (and 11 with 29); see the pinned collisions below.
-        let macOS = ["11", "12", "13", "14", "15", "26", "27", "28"]
+        // macOS 11 shares a hue with 29; see the pinned collisions below.
+        let macOS = ["10", "11", "12", "13", "14", "15", "26", "27", "28"]
         let iOS = ["15", "16", "17", "18", "26", "27"]
         for majors in [macOS, iOS] {
             let hexes = majors.map { ChartPalette.hex(forVersion: $0, scheme: .dark) }
@@ -199,11 +199,11 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
-    /// The known collisions of the 6-step shift (27 and 28 swapped): a change to it must be
-    /// deliberate.
+    /// The known collisions of the 6-step shift (27 and 28 swapped, 10 on pink): a change to it
+    /// must be deliberate.
     func testKnownMajorHueCollisionsArePinned() {
         func hex(_ major: String) -> UInt32 { ChartPalette.hex(forVersion: major, scheme: .dark) }
-        XCTAssertEqual(hex("10"), hex("27"))
+        XCTAssertEqual(hex("10"), hex("16"))
         XCTAssertEqual(hex("11"), hex("29"))
     }
 
