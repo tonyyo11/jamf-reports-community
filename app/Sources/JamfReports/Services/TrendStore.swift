@@ -233,7 +233,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// that shows a patch figure: read from the configured
     /// `charts.historical_csv_dir/summaries` (or the workspace fallback if config is
     /// unavailable), with each day's patch figure on the device-weighted definition
-    /// (`resolvingPatch`). `nonisolated static` so it runs off the main actor.
+    /// (`resolvingPatch`) and its stale counts under today's stale rule (`resolvingStale`). `nonisolated static` so it runs off the main actor.
     nonisolated static func readSummaries(profile: String, now: Date = Date()) -> [DailySummary] {
         // Validate at the boundary — string-interpolating an unvalidated profile
         // into a path component is a traversal vector.
@@ -241,7 +241,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             ?? fallbackSummariesDir(for: profile) else {
             return []
         }
-        return resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir, now: now), profile: profile)
+        let patched = resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir, now: now), profile: profile)
+        return resolvingStale(patched, profile: profile)
     }
 
     nonisolated static func fallbackSummariesDir(for profile: String) -> URL? {
@@ -351,7 +352,34 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     private func value(for metric: TrendSeries.Metric, in summary: DailySummary) -> Double? {
+        guard metric == .mscpBandTrend else { return Self.trendValue(metric, in: summary) }
+        // Derive from the SELECTED baseline's points: find the point whose
+        // date matches this summary's date (string-matched), then sum the 5
+        // bands. Falls back to that baseline's summary.mscpBands entry.
+        let dayKey = summary.date
+        if let name = selectedMSCPBaseline ?? mscpBaselineNames.first,
+           let pt = bandPointsByDay[name]?[dayKey] {
+            let total = pt.counts.pass + pt.counts.low + pt.counts.medLow
+                + pt.counts.medium + pt.counts.high
+            return total > 0 ? Double(total) : nil
+        }
+        // Summary-only fallback: read the selected/first baseline's entry
+        // rather than reducing across all baselines (frameworks differ).
+        guard let bands = summary.mscpBands, !bands.isEmpty else { return nil }
+        let key = selectedMSCPBaseline ?? mscpBaselineNames.first
+        let counts = key.flatMap { bands[$0] } ?? (bands.count == 1 ? bands.values.first : nil)
+        guard let counts else { return nil }
+        let withData = counts.total - counts.noData
+        return withData > 0 ? Double(withData) : nil
+    }
+
+    /// A metric's point in one summary; nil for the mSCP band trend, which reads the selected
+    /// baseline's band history.
+    nonisolated static func trendValue(
+        _ metric: TrendSeries.Metric, in summary: DailySummary
+    ) -> Double? {
         switch metric {
+        case .mscpBandTrend: return nil
         case .stability:     return summary.stabilityIndex
         // Redefined 2.6: active = totalDevices - staleCount, not totalDevices
         // (was redundant with .managedDevices). Nil when staleness is
@@ -368,25 +396,6 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .sip:           return summary.sipPct
         case .firewall:      return summary.firewallPct
         case .gatekeeper:    return summary.gatekeeperPct
-        case .mscpBandTrend:
-            // Derive from the SELECTED baseline's points: find the point whose
-            // date matches this summary's date (string-matched), then sum the 5
-            // bands. Falls back to that baseline's summary.mscpBands entry.
-            let dayKey = summary.date
-            if let name = selectedMSCPBaseline ?? mscpBaselineNames.first,
-               let pt = bandPointsByDay[name]?[dayKey] {
-                let total = pt.counts.pass + pt.counts.low + pt.counts.medLow
-                    + pt.counts.medium + pt.counts.high
-                return total > 0 ? Double(total) : nil
-            }
-            // Summary-only fallback: read the selected/first baseline's entry
-            // rather than reducing across all baselines (frameworks differ).
-            guard let bands = summary.mscpBands, !bands.isEmpty else { return nil }
-            let key = selectedMSCPBaseline ?? mscpBaselineNames.first
-            let counts = key.flatMap { bands[$0] } ?? (bands.count == 1 ? bands.values.first : nil)
-            guard let counts else { return nil }
-            let withData = counts.total - counts.noData
-            return withData > 0 ? Double(withData) : nil
         case .managedDevices:
             // The Mac count only; a day with no Macs (a mobile-only fleet) is a gap, never 0.
             return summary.totalDevices > 0 ? Double(summary.totalDevices) : nil
@@ -396,7 +405,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
              .securityCloudHighRisk, .serverCredentialSoonestDays, .jamfProNotifications,
              .lapsPending, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
-            return Self.environmentValue(metric, in: summary)
+            return environmentValue(metric, in: summary)
         }
     }
 
@@ -484,9 +493,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }), let basis = scored[index].securityScoreBasis else { return nil }
         let counted = SecurityScoreFactor.labels(inBasis: basis, edrAgentName: edrAgentName)
             .joined(separator: ", ")
-        return "The security score changed definition on \(scored[index].date): it now weighs "
-            + "\(counted). Earlier days keep the score they were recorded with, so the step "
-            + "there is the definition, not the fleet."
+        // A score from before the basis was recorded weighed these three alone.
+        let before = scored[index - 1].securityScoreBasis.map {
+            SecurityScoreFactor.labels(inBasis: $0, edrAgentName: edrAgentName).joined(separator: ", ")
+        } ?? L("FileVault, SIP and Firewall")
+        return L("The Security Score is measured differently from \(scored[index].date): it now weighs \(counted). Before, it weighed \(before). Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet.")
     }
 
     /// A note under a deployment-health chart when the visible days were judged at different
@@ -550,6 +561,67 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     nonisolated static func comparablePoints(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [TrendPoint]? {
+        guard let measured = basisPoints(of: metric, in: summaries) else { return nil }
+        guard let newest = measured.last else { return [] }
+        return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
+    }
+
+    /// The days in range whose measured value was defined differently from the measured day
+    /// before it, oldest first; the chart breaks its line and marks each one.
+    func definitionChangeDates(metric: TrendSeries.Metric) -> [Date] {
+        Self.definitionChangeDates(of: metric, in: filteredSummaries)
+    }
+
+    nonisolated static func definitionChangeDates(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> [Date] {
+        guard let measured = basisPoints(of: metric, in: summaries) else { return [] }
+        return zip(measured.dropFirst(), measured).compactMap { day, before in
+            day.basis == before.basis ? nil : day.point.date
+        }
+    }
+
+    func definitionChangeReason(metric: TrendSeries.Metric) -> String? {
+        Self.definitionChangeReason(of: metric, in: filteredSummaries)
+    }
+
+    /// What the latest definition change of `metric` in `summaries` changed, for the text
+    /// beside its marker. nil when none is in range, and for the Security Score and the
+    /// deployment counts, whose notes name their own inputs.
+    nonisolated static func definitionChangeReason(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> String? {
+        guard let measured = basisPoints(of: metric, in: summaries),
+              let change = Array(zip(measured.dropFirst(), measured)).last(where: { $0.0.basis != $0.1.basis })
+        else { return nil }
+        let now = change.0.basis
+        switch metric {
+        case .patch where now == DailySummary.deviceWeightedPatchBasis:
+            return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation.")
+        case .compliance where now == "true":
+            return L("Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read that day. Before, it was the benchmark's own results.")
+        case .compliance where now == "false":
+            return L("Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
+        case .stale, .activeDevices:
+            return staleRuleChangeReason(
+                from: change.1.basis.flatMap(RecordedStaleRule.init(key:))?.rule,
+                to: now.flatMap(RecordedStaleRule.init(key:))?.rule)
+        case .mobileStale:
+            guard let before = change.1.basis.flatMap(Int.init), let after = now.flatMap(Int.init)
+            else { return nil }
+            return L("A mobile device is now stale after more than \(after) days since its last inventory. Before, it was more than \(before) days, and those days could not be counted again.")
+        case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis:
+            return L("Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
+        default:
+            return nil
+        }
+    }
+
+    /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
+    /// definition.
+    private nonisolated static func basisPoints(
+        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+    ) -> [(point: TrendPoint, basis: String?)]? {
         let read: (DailySummary) -> (value: Double?, basis: String?)
         switch metric {
         case .securityScore: read = { ($0.securityScore, $0.securityScoreBasis) }
@@ -562,14 +634,43 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                 let group = deploymentGroup(metric, in: summary)
                 return (group.map { Double($0.atLevel) }, group?.basis)
             }
+        case .stale: read = { ($0.staleCount.map(Double.init), $0.staleRule?.key) }
+        case .activeDevices: read = { ($0.activeDeviceCount.map(Double.init), $0.staleRule?.key) }
+        case .mobileStale:
+            read = { ($0.mobile?.stale.map(Double.init), $0.mobile?.staleDays.map(String.init)) }
         default: return nil
         }
-        let measured = summaries.sorted { $0.date < $1.date }.compactMap { day in
-            read(day).value.map { (point: TrendPoint(date: day.parsedDate, value: $0),
-                                   basis: read(day).basis) }
+        let points = summaries.sorted { $0.date < $1.date }.compactMap { day in
+            let reading = read(day)
+            return reading.value.map {
+                (point: TrendPoint(date: day.parsedDate, value: $0), basis: reading.basis)
+            }
         }
-        guard let newest = measured.last else { return [] }
-        return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
+        switch metric {
+        case .stale, .activeDevices, .mobileStale: return withUnknownRulesFilled(points)
+        default: return points
+        }
+    }
+
+    /// A stale count from before 2.13 records no rule: it takes the rule of the day before it
+    /// (or, at the start, the first day that records one), so an unknown rule never reads as a
+    /// definition change.
+    private nonisolated static func withUnknownRulesFilled(
+        _ points: [(point: TrendPoint, basis: String?)]
+    ) -> [(point: TrendPoint, basis: String?)] {
+        var known = points.first { $0.basis != nil }?.basis
+        return points.map { entry in
+            if let basis = entry.basis { known = basis }
+            return (point: entry.point, basis: entry.basis ?? known)
+        }
+    }
+
+    /// The text for a stale rule that changed on a day the old days could not be counted again.
+    private nonisolated static func staleRuleChangeReason(
+        from before: StaleRule?, to after: StaleRule?
+    ) -> String? {
+        guard let before, let after else { return nil }
+        return L("A Mac is now stale after more than \(after.days) days since its last \(after.basisPhrase). Before, it was more than \(before.days) days since its last \(before.basisPhrase), and those days could not be counted again from their snapshots.")
     }
 
     var isEmpty: Bool {

@@ -56,6 +56,40 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
+    /// The colour-blind-safe set keeps the same 4.5:1 on every surface of its scheme.
+    func testColourBlindSafeSlotsKeepFourAndAHalfToOne() {
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            XCTAssertEqual(ChartPalette.slotCount, 6)
+            for slot in 0..<ChartPalette.slotCount {
+                for shade in 0..<ChartPalette.shadeCount {
+                    for surface in darkSurfaces {
+                        XCTAssertGreaterThanOrEqual(
+                            contrast(ChartPalette.hex(slot: slot, shade: shade, scheme: .dark), surface),
+                            4.5, "dark safe \(slot).\(shade)")
+                    }
+                    for surface in lightSurfaces {
+                        XCTAssertGreaterThanOrEqual(
+                            contrast(ChartPalette.hex(slot: slot, shade: shade, scheme: .light), surface),
+                            4.5, "light safe \(slot).\(shade)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// The binding a report makes wins over the app's choice, and only inside it.
+    func testAReportBindsItsOwnColourSet() {
+        let standard = ChartPalette.hex(slot: 0, scheme: .dark)
+        let safe = ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            ChartPalette.hex(slot: 0, scheme: .dark)
+        }
+        XCTAssertNotEqual(standard, safe)
+        XCTAssertEqual(ChartPalette.hex(slot: 0, scheme: .dark), standard)
+        XCTAssertEqual(ChartPalette.$reportColourSet.withValue(.standard) {
+            ChartPalette.hex(slot: 0, scheme: .dark)
+        }, standard)
+    }
+
     /// A band is one colour on both schemes, so it must clear 3:1 (non-text graphics) on all
     /// six surfaces. The supervision pair and the neutral grey are held to the same minimum.
     func testBandsNeutralAndSupervisionKeepThreeToOneOnTheirSurfaces() {
@@ -156,8 +190,8 @@ final class ChartPaletteTests: XCTestCase {
     }
 
     func testConsecutiveMajorsAlwaysHaveDistinctHues() {
-        // macOS 10 would share a hue with 28 (and 11 with 29); neither pair is supported at once.
-        let macOS = ["11", "12", "13", "14", "15", "26", "27", "28"]
+        // macOS 11 shares a hue with 29; see the pinned collisions below.
+        let macOS = ["10", "11", "12", "13", "14", "15", "26", "27", "28"]
         let iOS = ["15", "16", "17", "18", "26", "27"]
         for majors in [macOS, iOS] {
             let hexes = majors.map { ChartPalette.hex(forVersion: $0, scheme: .dark) }
@@ -165,11 +199,20 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
-    /// The known collisions of the 6-step shift: a change to it must be deliberate.
+    /// The known collisions of the 6-step shift (27 and 28 swapped, 10 on pink): a change to it
+    /// must be deliberate.
     func testKnownMajorHueCollisionsArePinned() {
         func hex(_ major: String) -> UInt32 { ChartPalette.hex(forVersion: major, scheme: .dark) }
-        XCTAssertEqual(hex("10"), hex("28"))
+        XCTAssertEqual(hex("10"), hex("16"))
         XCTAssertEqual(hex("11"), hex("29"))
+    }
+
+    /// 27 is tan (slot 10) and 28 indigo (slot 9): indigo beside 15's purple read as one colour.
+    func testMacOS27IsNotBeside15sPurple() {
+        XCTAssertEqual(ChartPalette.hex(forVersion: "27.0", scheme: .dark),
+                       ChartPalette.hex(slot: 10, shade: 0, scheme: .dark))
+        XCTAssertEqual(ChartPalette.hex(forVersion: "28.0", scheme: .dark),
+                       ChartPalette.hex(slot: 9, shade: 0, scheme: .dark))
     }
 
     func testAnAbsurdVersionStringNeitherTrapsNorLeavesThePalette() {
@@ -258,7 +301,7 @@ final class ChartPaletteTests: XCTestCase {
 
     func testBandColoursAreFixedAndEveryReaderAgrees() {
         XCTAssertEqual(Band.allCases.map(ChartPalette.hex(forBand:)),
-                       [0x26984C, 0x2A85EE, 0xA4810D, 0xCF6911, 0xEA5041, ChartPalette.neutralHex])
+                       [0x26984C, 0x2A85EE, 0x979326, 0xF05000, 0xE05C4D, ChartPalette.neutralHex])
         XCTAssertEqual(Band.allCases.map(\.colorHex), Band.allCases.map(ChartPalette.hex(forBand:)))
         XCTAssertEqual(ChartPalette.complianceBandColorsWithNoData,
                        Band.allCases.map { ChartPalette.cgColor(hex: ChartPalette.hex(forBand: $0)) })
@@ -384,5 +427,16 @@ final class ChartPaletteTests: XCTestCase {
                        ChartPalette.hexes(for: .version, keys: ["26.7", "Other"], scheme: .dark))
         XCTAssertEqual(Theme.ChartColors.colors(forTitles: ["Firefox"], scheme: .light).map(hex),
                        ChartPalette.hexes(for: .title, keys: ["Firefox"], scheme: .light))
+    }
+
+    /// The band list every band chart reads follows the colour set at the time it is read.
+    func testBandColoursFollowTheColourSet() {
+        let standard = ChartPalette.complianceBandColors
+        ChartPalette.$reportColourSet.withValue(.colourBlindSafe) {
+            XCTAssertEqual(ChartPalette.complianceBandColors.first,
+                           ChartPalette.cgColor(hex: 0x248AF0))
+            XCTAssertNotEqual(ChartPalette.complianceBandColors, standard)
+        }
+        XCTAssertEqual(ChartPalette.complianceBandColors, standard)
     }
 }

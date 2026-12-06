@@ -397,7 +397,11 @@ notify:
 #   (whole-number counts)
 #   Jamf Pro server health (a Jamf Pro workspace on jamf-cli 1.38.0 or later):
 #   server_credential_days_left   (whole days; one alert per credential, `below` only)
-#   jamf_pro_notification_count   (whole-number count)
+#   jamf_pro_notification_count, laps_pending_count   (whole-number counts)
+#   Deployment health (a Jamf Pro workspace on jamf-cli 1.35.0 or later):
+#   app_installers_at_level_count, patch_policies_at_level_count
+#   (enabled deployments or patch policies at the warning or critical failure level; a
+#   drops_more_than rule is skipped across a change of the levels set under thresholds)
 # when — one of:
 #   below            fires when the value is below threshold
 #   above            fires when the value is above threshold
@@ -953,6 +957,22 @@ charts:
 
   # Embed all generated charts into a "Charts" sheet in the workbook.
   embed_in_xlsx: true
+
+  # How much each chart says besides its data, on screen and in the workbook:
+  #   plain     - the data and a legend
+  #   guided    - adds a one-line takeaway, shading past an alert level and
+  #               labels at the ends of lines (default)
+  #   annotated - also labels each line's high, low and largest change, and how
+  #               much of a ranked list its top entries hold
+  # Days a figure started being measured differently, and gaps with no
+  # snapshots, are marked at every level.
+  story: guided
+
+  # Colours of a chart's categories (OS versions, patch titles, metrics):
+  # standard, or colour_blind_safe (six hues that stay apart for red-green and
+  # blue-yellow colour blindness, and compliance bands from blue for Pass to
+  # orange for High).
+  palette: standard
 
   # Folder for chart history: the daily summaries Trends reads live in its
   # summaries/ subfolder. Relative paths resolve from the folder containing

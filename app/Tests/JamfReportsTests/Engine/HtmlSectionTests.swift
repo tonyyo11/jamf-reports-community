@@ -92,7 +92,7 @@ final class HtmlSectionTests: XCTestCase {
             rows: [["Alice", "5"], ["Bob & Carol", "2"]]
         )
         XCTAssertTrue(html.contains("<table"))
-        XCTAssertTrue(html.contains("<th>Name</th>"))
+        XCTAssertTrue(html.contains("<th scope=\"col\">Name</th>"))
         XCTAssertTrue(html.contains("Bob &amp; Carol"))
         XCTAssertFalse(html.contains("Bob & Carol"))
     }
@@ -528,7 +528,7 @@ final class HtmlSectionTests: XCTestCase {
         XCTAssertTrue(html.contains("<td>Stale check-in (&gt;14 days)</td>"), html)
         XCTAssertTrue(html.contains("<td>compliance</td>"))
         XCTAssertTrue(html.contains("<td>Investigate devices not checking in</td>"))
-        XCTAssertTrue(html.contains("<th>Affected</th>"))
+        XCTAssertTrue(html.contains("<th scope=\"col\">Affected</th>"))
         XCTAssertTrue(html.contains("<td>101</td>"))
     }
 
@@ -827,7 +827,7 @@ final class HtmlSectionTests: XCTestCase {
         XCTAssertFalse(html.contains("Mac-Closed"), "an AutoResolved alert is not listed as open")
         XCTAssertTrue(html.contains("Open Protect alerts (showing 1 of 1); "
             + "1 Resolved or AutoResolved not listed"))
-        XCTAssertTrue(html.contains("<th>Status</th>"))
+        XCTAssertTrue(html.contains("<th scope=\"col\">Status</th>"))
         XCTAssertTrue(html.contains("<td>InProgress</td>"), "each listed alert shows its status")
 
         try JSONSerialization.data(withJSONObject: [alerts[1]]).write(to: file)

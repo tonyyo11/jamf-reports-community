@@ -101,7 +101,7 @@ struct DDMBlueprintService: Sendable {
         }
 
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(snapshotDate: snapshotDate, kind: "ddm-status")
         }
 
         static let empty = Snapshot(

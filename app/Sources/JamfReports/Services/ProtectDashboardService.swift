@@ -38,14 +38,16 @@ struct ProtectDashboardService: Sendable {
         var unreadableKinds: [String] = []
         /// Signatures, agent and connection currency (`ProtectAgentHealth`); nil with no computers.
         var agentHealth: ProtectAgentHealth?
+        /// Sets no plan uses (`ProtectSetAttachment`); nil until a load reads them.
+        var setAttachment: ProtectSetAttachment?
 
         /// Alerts that are not Resolved or AutoResolved; the severity counts are over these.
         var openAlertCount: Int { alerts.filter(\.isOpen).count }
 
-        /// Freshness signal for `StaleDataBanner` consumers. Uses the same 36-hour
-        /// threshold as TrendStore to align with the standard daily-schedule cadence.
+        /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
+        /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(snapshotDate: snapshotDate, kind: "protect-computers")
         }
 
         /// Empty state for when no protect data exists.
@@ -83,7 +85,8 @@ struct ProtectDashboardService: Sendable {
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.unreadableKinds == rhs.unreadableKinds &&
-            lhs.agentHealth == rhs.agentHealth
+            lhs.agentHealth == rhs.agentHealth &&
+            lhs.setAttachment == rhs.setAttachment
         }
     }
 
@@ -110,6 +113,7 @@ struct ProtectDashboardService: Sendable {
             snapshot.agentHealth = result.health
             snapshot.unreadableKinds += result.unreadableKinds
         }
+        snapshot.setAttachment = ProtectSetAttachment.load(dataDir: dir)
         // The picker drops a link at the newest stamp, which would read as "not detected".
         for kind in ["protect-overview", "protect-alerts", "protect-computers", "protect-plans"]
         where !snapshot.unreadableKinds.contains(kind)

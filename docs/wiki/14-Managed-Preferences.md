@@ -19,6 +19,8 @@ in the repository, with example files ready to upload to Jamf Pro.
 | `skipExpensiveCollections` | Boolean | `false` | Leave per-device commands out of collects the app runs while open. |
 | `workspacesRootPath` | String | `~/Jamf-Reports` | The folder that holds every workspace. Absolute path only. |
 | `defaultTrendRange` | String | `W4` | The range Overview and Trends open on. |
+| `groupSmallOSVersions` | Boolean | `true` | Show the six macOS versions with the most Macs, and the newest, on the version donuts, with the rest in one Other slice. |
+| `trendPillMiniCharts` | Boolean | `true` | The small line in each metric button on Trends. |
 | `hiddenTabs` | String | empty | Sidebar tabs to hide. |
 
 A managed value always takes effect. Its control in the app is locked and says "Set by your

@@ -300,7 +300,7 @@ final class StaleDeviceServiceTests: XCTestCase {
     }
 
     func testCacheSourceStaleOutsideWindow() {
-        let old = Date().addingTimeInterval(-37 * 3600) // 37 hours ago — beyond 36h window
+        let old = Date().addingTimeInterval(-7 * 86_400) // past the inventory tier's 6 days
         let snapshot = StaleDeviceService.snapshot(from: [], dataCollectedDate: old)
         if case .stale(let at) = snapshot.cacheSource {
             XCTAssertEqual(at.timeIntervalSince1970, old.timeIntervalSince1970, accuracy: 1)

@@ -81,8 +81,14 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let previous = members.compactMap {
             FleetReportEmitter.priorSummary($0.summaries, lookbackDays: lookbackDays)
         }
+        let pairs = members.compactMap { member in
+            member.summaries.last.map {
+                ($0, FleetReportEmitter.priorSummary(member.summaries, lookbackDays: lookbackDays))
+            }
+        }
         let universal = FleetRollup.compute(
-            groupName: groupName, current: current, previous: previous
+            groupName: groupName, current: current, previous: previous,
+            staleComparable: FleetRollup.staleComparable(pairs)
         ).metrics
 
         return FleetWorkbookModel(

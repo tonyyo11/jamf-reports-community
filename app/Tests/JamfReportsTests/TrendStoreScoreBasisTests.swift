@@ -211,4 +211,52 @@ final class TrendStoreScoreBasisTests: XCTestCase {
         ]).latestComplianceIsProxy)
         XCTAssertFalse(store([]).latestComplianceIsProxy)
     }
+
+    // MARK: - Definition-change dates
+
+    /// Every day whose basis differs from the measured day before it, not only the newest
+    /// change, so the chart can mark each one; days with no score are skipped, not a change.
+    func testDefinitionChangeDatesMarkEveryChange() {
+        let days = [
+            day("2026-10-01", score: 90, basis: old),
+            day("2026-10-02", score: nil, basis: nil),
+            day("2026-10-03", score: 79, basis: new),
+            day("2026-10-04", score: 80, basis: new),
+            day("2026-10-05", score: 88, basis: old),
+        ]
+        let changes = TrendStore.definitionChangeDates(of: .securityScore, in: days)
+        XCTAssertEqual(changes, [days[2].parsedDate, days[4].parsedDate])
+    }
+
+    /// The text beside a marker says what changed, in the direction it changed.
+    func testTheReasonFollowsTheNewestChangesDirection() {
+        let toEstimate = [compliance("2026-04-01", 71, proxy: false),
+                          compliance("2026-04-08", 96, proxy: true)]
+        XCTAssertTrue(TrendStore.definitionChangeReason(of: .compliance, in: toEstimate)?
+            .hasPrefix("Compliance became an estimate") == true)
+        let toBenchmark = [compliance("2026-04-01", 96, proxy: true),
+                           compliance("2026-04-08", 71, proxy: false)]
+        XCTAssertTrue(TrendStore.definitionChangeReason(of: .compliance, in: toBenchmark)?
+            .hasPrefix("Compliance now reads the benchmark") == true)
+        let patch = ["2026-04-01", "2026-04-08"].enumerated().map { index, date in
+            DailySummary(date: date, totalDevices: 100, fileVaultPct: nil, compliancePct: nil,
+                         staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: 80,
+                         source: "jamf-cli",
+                         patchPctBasis: index == 0 ? nil : DailySummary.deviceWeightedPatchBasis)
+        }
+        XCTAssertTrue(TrendStore.definitionChangeReason(of: .patch, in: patch)?
+            .hasPrefix("Patch compliance is now weighted by device") == true)
+        XCTAssertNil(TrendStore.definitionChangeReason(of: .compliance, in: [toBenchmark[1]]))
+        // The Security Score names its own factors elsewhere.
+        XCTAssertNil(TrendStore.definitionChangeReason(of: .securityScore, in: [
+            day("2026-10-01", score: 90, basis: old), day("2026-10-02", score: 80, basis: new)]))
+    }
+
+    func testOneBasisAndOneDefinitionMetricsHaveNoChanges() {
+        let days = [
+            day("2026-10-01", score: 88, basis: new), day("2026-10-02", score: 89, basis: new),
+        ]
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .securityScore, in: days), [])
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: .fileVault, in: days), [])
+    }
 }

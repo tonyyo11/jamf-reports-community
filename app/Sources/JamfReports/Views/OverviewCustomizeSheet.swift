@@ -214,7 +214,8 @@ struct OverviewCustomizeSheet: View {
         let label = metric.displayLabel(
             benchmarkLabel: workspace.complianceBenchmarkLabel,
             edrAgentName: workspace.edrAgentName,
-            complianceIsProxy: complianceIsProxy
+            complianceIsProxy: complianceIsProxy,
+            staleDays: workspace.configState.staleRule.days
         )
         let isOn = Binding<Bool>(
             get: { shown.contains(metric) },

@@ -129,6 +129,9 @@ struct AuditView: View {
     @State private var isRunningHygiene = false
     @State private var lastAuditDate: Date?
     @State private var lastHygieneDate: Date?
+    /// The workspace whose cached audit has been read; until it matches, the screen says it is
+    /// loading rather than "Never" and empty, which read as no audit and offered Collect now.
+    @State private var loadedKey: String?
     @State private var selectedFinding: AuditFinding?
     @State private var selectedCommandFinding: AuditFinding?
     @State private var newFindingKeys: Set<String> = []
@@ -209,9 +212,10 @@ struct AuditView: View {
         PageScaffold {
             header
 
-            if !workspace.demoMode && selectedTab != 2 {
-                let auditCacheSource = CacheSource.from(snapshotDate: lastAuditDate, withinHours: 36)
-                let hygieneCacheSource = CacheSource.from(snapshotDate: lastHygieneDate, withinHours: 36)
+            if !workspace.demoMode && selectedTab != 2 && !isLoading {
+                let auditCacheSource = CacheSource.from(snapshotDate: lastAuditDate, kind: "audit")
+                let hygieneCacheSource = CacheSource.from(
+                    snapshotDate: lastHygieneDate, kind: "group-tools-analyze")
                 // The audit snapshot comes from the refresh tier; group hygiene is only written by
                 // its own Analyze Groups run, which a collect does not repeat.
                 if selectedTab == 0 {
@@ -263,7 +267,7 @@ struct AuditView: View {
             default: configSection
             }
         }
-        .task(id: "\(workspace.demoMode)|\(workspace.profile)") {
+        .task(id: loadKey) {
             await loadCached()
         }
         .task(id: doctorTaskKey) {
@@ -319,7 +323,7 @@ struct AuditView: View {
             VStack(alignment: .trailing, spacing: 6) {
                 if selectedTab != 2 {
                     Mono(
-                        text: selectedTab == 0
+                        text: isLoading ? L("Loading…") : selectedTab == 0
                             ? lastRunLabel(lastAuditDate, empty: L("Last audit: Never"))
                             : lastRunLabel(lastHygieneDate, empty: L("Last analysis: Never")),
                         size: 10.5
@@ -555,7 +559,16 @@ struct AuditView: View {
         )
     }
 
+    @ViewBuilder
     private var auditSection: some View {
+        if isLoading {
+            ScreenLoadingCard(what: L("audit findings"))
+        } else {
+            auditContent
+        }
+    }
+
+    private var auditContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             integrityCard
             if platformChecksNotRead {
@@ -600,7 +613,7 @@ struct AuditView: View {
                                     .frame(width: 3)
                                     .frame(maxHeight: .infinity)
                                 severityIcon(f.severity)
-                                Text(f.label).font(.callout.weight(.semibold))
+                                Text(f.label).font(.callout.weight(.semibold)).help(f.label)
                                 if newFindingKeys.contains(f.driftKey) {
                                     Pill(text: L("New"), tone: .gold, icon: "sparkle")
                                         .transition(.scale.combined(with: .opacity))
@@ -611,7 +624,7 @@ struct AuditView: View {
                         }
                         // The table shares spare width out evenly, so the three middle columns
                         // are capped and the two text columns take what is left.
-                        .width(min: 130, ideal: 150, max: 260)
+                        .width(min: 190, ideal: 190, max: 280)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
@@ -642,7 +655,7 @@ struct AuditView: View {
                                 }
                             }
                         }
-                        .width(min: 180, ideal: 180)
+                        .width(min: 120, ideal: 140)
                     }
                     .pageTableHeight(
                         rows: filteredFindings.count, rowHeight: PageTableMetrics.richRowHeight)
@@ -1012,7 +1025,16 @@ struct AuditView: View {
             : L("Re-run Collect to attach manifests.")
     }
 
+    @ViewBuilder
     private var hygieneSection: some View {
+        if isLoading {
+            ScreenLoadingCard(what: L("group analysis"))
+        } else {
+            hygieneContent
+        }
+    }
+
+    private var hygieneContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             if unusedGroups.isEmpty {
                 EmptyStateView(
@@ -1171,7 +1193,11 @@ struct AuditView: View {
         }
     }
 
+    private var loadKey: String { "\(workspace.demoMode)|\(workspace.profile)" }
+    private var isLoading: Bool { loadedKey != loadKey }
+
     private func loadCached() async {
+        let key = loadKey
         if workspace.demoMode {
             // The demo's own findings, groups and run dates. The dates replace a
             // live run's, which otherwise stayed on the header through the demo.
@@ -1193,9 +1219,11 @@ struct AuditView: View {
             serverHealth = DemoData.serverHealth
             deploymentCard = DemoData.deploymentHealth
             mobileFindingList = DemoData.mobileAuditFindings
+            loadedKey = key
             return
         }
 
+        loadedKey = nil
         findings = []
         unusedGroups = []
         lastAuditDate = nil
@@ -1351,6 +1379,7 @@ struct AuditView: View {
             unusedGroups = UnusedGroup.merging(decoded, withGroupCounts: groupsSnapshots.first?.data)
             lastHygieneDate = latestHygiene.modified
         }
+        loadedKey = key
     }
 
     /// PR-10 / threat-model T-11: scan the workspace's jamf-cli-data/<type>
@@ -1480,9 +1509,8 @@ private struct CompactMetricTile: View {
                     .monospacedDigit()
             }
             Spacer(minLength: 0)
-            Circle()
-                .fill(toneColor(tone))
-                .frame(width: 8, height: 8)
+            // The tile's label names the status ("Warnings", "Errors"); the mark repeats it.
+            StatusMark(tone: tone, diameter: 8)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -1907,15 +1935,7 @@ func auditActionDestination(for finding: AuditFinding) -> (label: String, tab: T
     }
 }
 
-private func toneColor(_ tone: Pill.Tone) -> Color {
-    switch tone {
-    case .muted: Theme.Colors.fgMuted
-    case .gold: Theme.Colors.gold
-    case .teal: Theme.Colors.teal
-    case .warn: Theme.Colors.warn
-    case .danger: Theme.Colors.danger
-    }
-}
+private func toneColor(_ tone: Pill.Tone) -> Color { StatusMark.color(for: tone) }
 
 // MARK: - Config Doctor row (EPIC #182)
 

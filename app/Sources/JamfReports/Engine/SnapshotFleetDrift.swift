@@ -195,7 +195,7 @@ extension CoreDashboard {
             title: "Fleet Drift",
             subtitle: "Collected \(stamp.string(from: pair.current.date)) vs "
                 + "\(stamp.string(from: pair.prior.date)) | \(ruleSubtitle(rule)) | "
-                + "Generated: \(ISO8601Time.string(Date()))",
+                + "Generated: \(ISO8601Time.string(now))",
             ncols: 6)
         ws.setColumnWidth(0, 0, 34)
         ws.setColumnWidth(1, 5, 22)

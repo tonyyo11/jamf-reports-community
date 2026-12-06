@@ -18,6 +18,8 @@ struct CustomizeView: View {
     @State private var chartsLoaded = false
     @State private var htmlWithWorkbook: Bool = false
     @State private var percentDecimals: Int = 1
+    @State private var chartStory: ChartStory = .standard
+    @State private var chartColourSet: ChartColourSet = .standard
 
     @State private var applySaved = false
     @State private var saveError: String?
@@ -86,6 +88,8 @@ struct CustomizeView: View {
             guard profile == workspace.profile, demo == workspace.demoMode else { return }
             chartSavePNGs = charts.savePNGs
             chartPerMajor = charts.perMajorCharts
+            chartStory = charts.story
+            chartColourSet = charts.colourSet
             htmlWithWorkbook = html
             percentDecimals = decimals
         }
@@ -213,6 +217,8 @@ struct CustomizeView: View {
         VStack(spacing: 12) {
             scoreCardsCard
             chartsCard
+            ChartStyleCard(story: $chartStory, colourSet: $chartColourSet,
+                           isDemo: workspace.demoMode)
             HTMLWithWorkbookCard(isOn: $htmlWithWorkbook, isDemo: workspace.demoMode)
             PercentagesCard(decimals: $percentDecimals, isDemo: workspace.demoMode)
         }
@@ -307,7 +313,8 @@ struct CustomizeView: View {
     private func applyAndSave() {
         guard !workspace.demoMode else { return }
         let chartOptions = ChartsOptions(
-            savePNGs: chartSavePNGs, perMajorCharts: chartPerMajor
+            savePNGs: chartSavePNGs, perMajorCharts: chartPerMajor,
+            story: chartStory, colourSet: chartColourSet
         )
         let profile = workspace.profile
         let withWorkbook = htmlWithWorkbook
@@ -321,6 +328,7 @@ struct CustomizeView: View {
                     profile: profile
                 ) { saveNote = $0 }
                 workspace.reloadPercentFormat()
+                workspace.applyChartOptions(chartOptions)
                 applySaved = true
                 try? await Task.sleep(for: .seconds(2))
                 applySaved = false
@@ -387,6 +395,73 @@ private struct HTMLWithWorkbookCard: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+}
+
+/// `charts.story` and `charts.palette`: how much each chart says, and the colours of its
+/// categories. Both apply to the screens and the workbook's charts; the colours also to the
+/// HTML report's bars.
+private struct ChartStyleCard: View {
+    @Binding var story: ChartStory
+    @Binding var colourSet: ChartColourSet
+    let isDemo: Bool
+
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(title: L("Chart style"), style: .body)
+                Picker(L("Story"), selection: $story) {
+                    Text("Plain").tag(ChartStory.plain)
+                    Text("Guided").tag(ChartStory.guided)
+                    Text("Annotated").tag(ChartStory.annotated)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Text(Self.storyDetail(story))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .fixedSize(horizontal: false, vertical: true)
+                Picker(L("Colours"), selection: $colourSet) {
+                    Text("Standard colours").tag(ChartColourSet.standard)
+                    Text("Colour-blind safe").tag(ChartColourSet.colourBlindSafe)
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .padding(.top, 4)
+                swatches
+                Text("Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. It also colours compliance bands from blue (Pass) to orange (High).")
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .disabled(isDemo)
+            .help(isDemo ? DemoData.liveOnlyHelp : "")
+        }
+    }
+
+    /// The first six category colours of the chosen set, as the dark screens draw them.
+    private var swatches: some View {
+        let hexes = ChartPalette.$reportColourSet.withValue(colourSet) {
+            (0..<6).map { ChartPalette.hex(slot: $0, scheme: .dark) }
+        }
+        return HStack(spacing: 4) {
+            ForEach(Array(hexes.enumerated()), id: \.offset) { _, hex in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(hex: hex))
+                    .frame(width: 22, height: 12)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    nonisolated static func storyDetail(_ story: ChartStory) -> String {
+        switch story {
+        case .plain: L("The data and a legend. Definition changes and alert levels are still marked.")
+        case .guided: L("Adds a one-line takeaway, shading past an alert level, and labels at the ends of lines.")
+        case .annotated: L("Also labels each line's high, low and largest change, and how much of a ranked list its top entries hold.")
         }
     }
 }

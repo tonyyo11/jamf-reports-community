@@ -2770,6 +2770,52 @@
         }
       }
     },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ und %2$lld weitere"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$lld more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ y %2$lld más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ et %2$lld autres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ e altri %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ほか %2$lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ e mais %2$lld"
+          }
+        }
+      }
+    },
     "%@ appear on one device each and are healthy" : {
       "localizations" : {
         "de" : {
@@ -4270,6 +4316,52 @@
         }
       }
     },
+    "%@ ended at %@, where it was on %@, after ranging from %@ to %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ endete bei %2$@, dem Wert vom %3$@, nach Schwankungen zwischen %4$@ und %5$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ended at %2$@, where it was on %3$@, after ranging from %4$@ to %5$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ terminó en %2$@, como el %3$@, tras oscilar entre %4$@ y %5$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a fini à %2$@, comme le %3$@, après avoir varié entre %4$@ et %5$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è tornato a %2$@, come il %3$@, dopo aver oscillato tra %4$@ e %5$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%4$@〜%5$@の間で推移し、%3$@と同じ%2$@で終わりました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ terminou em %2$@, como em %3$@, depois de variar entre %4$@ e %5$@."
+          }
+        }
+      }
+    },
     "%@ enrolled but never received the Jamf binary: never checked in, and not managed or never inventoried. Mark each computer as managed in Jamf Pro, deploy the binary another way, or run sudo profiles renew -type enrollment on the Mac." : {
       "localizations" : {
         "de" : {
@@ -4656,6 +4748,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ falhou: o gateway do Jamf Platform rejeitou o ID de ambiente ou de tenant deste perfil. Corrija em Atualizar credenciais, em Fontes de dados; o ID do ambiente está nos detalhes da integração no Jamf Account."
+          }
+        }
+      }
+    },
+    "%@ fell from %@ to %@ since %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sank seit %4$@ von %2$@ auf %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ fell from %2$@ to %3$@ since %4$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bajó de %2$@ a %3$@ desde el %4$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est descendu de %2$@ à %3$@ depuis le %4$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è sceso da %2$@ a %3$@ dal %4$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%4$@以降、%2$@から%3$@に低下しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ caiu de %2$@ para %3$@ desde %4$@."
           }
         }
       }
@@ -5246,6 +5384,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ têm erros de atualização de software."
+          }
+        }
+      }
+    },
+    "%@ held at %@ since %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ blieb seit %3$@ bei %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ held at %2$@ since %3$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se mantuvo en %2$@ desde el %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est resté à %2$@ depuis le %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è rimasto a %2$@ dal %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%3$@以降、%2$@で横ばいです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se manteve em %2$@ desde %3$@."
           }
         }
       }
@@ -5870,6 +6054,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ está oculto; mostre-o em Ajustes › Visibilidade da barra lateral"
+          }
+        }
+      }
+    },
+    "%@ is measured differently from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird seit %2$@ anders gemessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is measured differently from %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se mide de otra forma desde el %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est mesuré autrement depuis le %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è misurato diversamente dal %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ から %1$@ の測定方法が変わりました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ é medido de outra forma desde %2$@"
           }
         }
       }
@@ -6540,6 +6770,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não é um de %@. O app usa %@."
+          }
+        }
+      }
+    },
+    "%@ is not plain, guided or annotated, so charts are guided." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist weder plain, guided noch annotated, daher verwenden Diagramme guided."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no es plain, guided ni annotated, así que los gráficos usan guided."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est ni plain, ni guided, ni annotated : les graphiques sont donc en mode guided."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è plain, guided né annotated, quindi i grafici usano guided."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は plain、guided、annotated のいずれでもないため、グラフは guided になります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é plain, guided nem annotated, então os gráficos usam guided."
+          }
+        }
+      }
+    },
+    "%@ is not standard or colour_blind_safe, so charts use the standard colours." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist weder standard noch colour_blind_safe, daher verwenden Diagramme die Standardfarben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no es standard ni colour_blind_safe, así que los gráficos usan los colores estándar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est ni standard ni colour_blind_safe : les graphiques utilisent les couleurs standard."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è standard né colour_blind_safe, quindi i grafici usano i colori standard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は standard でも colour_blind_safe でもないため、グラフは標準の色を使います。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é standard nem colour_blind_safe, então os gráficos usam as cores padrão."
           }
         }
       }
@@ -8177,6 +8487,52 @@
         }
       }
     },
+    "%@ reached %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat %2$@ erreicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ reached %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alcanzó %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a atteint %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ha raggiunto %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@に到達"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ atingiu %2$@"
+          }
+        }
+      }
+    },
     "%@ reaches %@, not this workspace's Jamf Pro (%@). Nothing was changed." : {
       "localizations" : {
         "de" : {
@@ -8305,6 +8661,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ registrou uma coleta com data no futuro em relação a este Mac. As verificações de atualidade comparam esses carimbos de data e hora, então este Mac pode continuar sem coletar por causa de uma coleta que não aconteceu de fato recentemente."
+          }
+        }
+      }
+    },
+    "%@ rose from %@ to %@ since %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ stieg seit %4$@ von %2$@ auf %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ rose from %2$@ to %3$@ since %4$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ subió de %2$@ a %3$@ desde el %4$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est passé de %2$@ à %3$@ depuis le %4$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è salito da %2$@ a %3$@ dal %4$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%4$@以降、%2$@から%3$@に上昇しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ subiu de %2$@ para %3$@ desde %4$@."
           }
         }
       }
@@ -8895,52 +9297,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ em até %lld d"
-          }
-        }
-      }
-    },
-    "%@ · %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
           }
         }
       }
@@ -12307,6 +12663,46 @@
         }
       }
     },
+    "%lld Mac is on a macOS version the feed no longer lists, so it is not judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac nutzt eine macOS-Version, die der Feed nicht mehr führt, und wird daher nicht bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usa una versión de macOS que el feed ya no incluye, así que no se evalúa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac utilise une version de macOS que le flux ne répertorie plus ; il n'est donc pas évalué."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usa una versione di macOS che il feed non elenca più, quindi non viene valutato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台の Mac はフィードに掲載されなくなった macOS バージョンのため、判定していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac está em uma versão do macOS que o feed não lista mais, então não é avaliado."
+          }
+        }
+      }
+    },
     "%lld Mac · %@" : {
       "localizations" : {
         "de" : {
@@ -12601,6 +12997,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs em %lld departamentos · %@"
+          }
+        }
+      }
+    },
+    "%lld Macs are on a macOS version the feed no longer lists, so they are not judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs nutzen eine macOS-Version, die der Feed nicht mehr führt, und werden daher nicht bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usan una versión de macOS que el feed ya no incluye, así que no se evalúan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac utilisent une version de macOS que le flux ne répertorie plus ; ils ne sont donc pas évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac usano una versione di macOS che il feed non elenca più, quindi non vengono valutati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台の Mac はフィードに掲載されなくなった macOS バージョンのため、判定していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs estão em uma versão do macOS que o feed não lista mais, então não são avaliados."
           }
         }
       }
@@ -13019,6 +13455,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ativos"
+          }
+        }
+      }
+    },
+    "%lld actively exploited vulnerabilities" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld aktiv ausgenutzten Schwachstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidades explotadas activamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnérabilités activement exploitées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilità sfruttate attivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidades exploradas ativamente"
+          }
+        }
+      }
+    },
+    "%lld actively exploited vulnerability" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld aktiv ausgenutzten Schwachstelle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidad explotada activamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnérabilité activement exploitée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilità sfruttata attivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vulnerabilidade explorada ativamente"
           }
         }
       }
@@ -15095,6 +15611,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld arquivos diferentes mantidos no arquivo morto"
+          }
+        }
+      }
+    },
+    "%lld earlier gap" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld frühere Lücke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupción anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruption antérieure"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruzione precedente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それ以前の欠落 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupção anterior"
+          }
+        }
+      }
+    },
+    "%lld earlier gaps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld frühere Lücken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupciones anteriores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruptions antérieures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interruzioni precedenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それ以前の欠落 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupções anteriores"
           }
         }
       }
@@ -17737,6 +18333,98 @@
         }
       }
     },
+    "%lld of %lld Macs are on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs nutzen eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs are on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac usan una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld utilisent une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac su %2$lld usano una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs estão em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs is on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs nutzt eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs is on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac usa una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld utilise une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac su %2$lld usa una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs está em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
     "%lld of %lld Protect computer matches a %@ computer." : {
       "localizations" : {
         "de" : {
@@ -17875,46 +18563,6 @@
         }
       }
     },
-    "%lld of %lld device reporting" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von %lld Gerät, das Daten meldet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivo que informa"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sur %lld appareil qui remonte des données"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld di %lld dispositivo che riporta dati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld台のデバイスが報告"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivo que informa"
-          }
-        }
-      }
-    },
     "%lld of %lld device with a listed version" : {
       "localizations" : {
         "de" : {
@@ -17951,46 +18599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de %lld dispositivo com versão informada"
-          }
-        }
-      }
-    },
-    "%lld of %lld devices reporting" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von %lld Geräten, die Daten melden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivos que informan"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sur %lld appareils qui remontent des données"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld di %lld dispositivi che riportano dati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld台のデバイスが報告"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivos que informam"
           }
         }
       }
@@ -18335,6 +18943,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld motivos mostrados"
+          }
+        }
+      }
+    },
+    "%lld of %lld reporting device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld meldenden Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld dispositivo que informa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur %lld appareil qui communique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld dispositivo che riporta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 台（報告しているデバイス）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld dispositivo que informa"
+          }
+        }
+      }
+    },
+    "%lld of %lld reporting devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld meldenden Geräten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld dispositivos que informan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur %lld appareils qui communiquent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld dispositivi che riportano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 台（報告しているデバイス）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld dispositivos que informam"
           }
         }
       }
@@ -26554,6 +27242,52 @@
         }
       }
     },
+    "A Mac is now stale after more than %lld days since its last %@. Before, it was more than %lld days since its last %@, and those days could not be counted again from their snapshots." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Mac gilt jetzt als veraltet nach mehr als %1$lld Tagen seit dem letzten Ereignis: %2$@. Zuvor waren es mehr als %3$lld Tage seit dem letzten Ereignis: %4$@, und diese Tage ließen sich aus ihren Snapshots nicht neu zählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A Mac is now stale after more than %1$lld days since its last %2$@. Before, it was more than %3$lld days since its last %4$@, and those days could not be counted again from their snapshots."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mac pasa a estar obsoleto tras más de %1$lld días desde su último evento: %2$@. Antes eran más de %3$lld días desde su último evento: %4$@, y esos días no se pudieron volver a contar a partir de sus instantáneas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mac est désormais obsolète après plus de %1$lld jours depuis son dernier événement : %2$@. Auparavant, c’était plus de %3$lld jours depuis son dernier événement : %4$@, et ces jours n’ont pas pu être recomptés à partir de leurs instantanés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Mac è ora obsoleto dopo più di %1$lld giorni dall’ultimo evento: %2$@. Prima erano più di %3$lld giorni dall’ultimo evento: %4$@, e quei giorni non si sono potuti ricontare dalle loro istantanee."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac は、最後の %2$@ から %1$lld 日を超えると長期未接続と見なされるようになりました。以前は最後の %4$@ から %3$lld 日超でした。これらの日はスナップショットから数え直せませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um Mac agora fica desatualizado após mais de %1$lld dias desde o último evento: %2$@. Antes, eram mais de %3$lld dias desde o último evento: %4$@, e esses dias não puderam ser contados novamente a partir de seus snapshots."
+          }
+        }
+      }
+    },
     "A Mac is stale when any date turned on is more than the stale threshold ago. Last contact counts MDM and declarative device management too; a Mac with none recorded is not judged by it." : {
       "localizations" : {
         "de" : {
@@ -27480,6 +28214,52 @@
         }
       }
     },
+    "A mobile device is now stale after more than %lld days since its last inventory. Before, it was more than %lld days, and those days could not be counted again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Mobilgerät gilt jetzt als veraltet nach mehr als %1$lld Tagen seit der letzten Inventarisierung. Zuvor waren es mehr als %2$lld Tage, und diese Tage ließen sich nicht neu zählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A mobile device is now stale after more than %1$lld days since its last inventory. Before, it was more than %2$lld days, and those days could not be counted again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dispositivo móvil pasa a estar obsoleto tras más de %1$lld días desde su último inventario. Antes eran más de %2$lld días, y esos días no se pudieron volver a contar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un appareil mobile est désormais obsolète après plus de %1$lld jours depuis son dernier inventaire. Auparavant, c’était plus de %2$lld jours, et ces jours n’ont pas pu être recomptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dispositivo mobile è ora obsoleto dopo più di %1$lld giorni dall’ultimo inventario. Prima erano più di %2$lld giorni, e quei giorni non si sono potuti ricontare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイスは、最後のインベントリから %1$lld 日を超えると長期未接続と見なされるようになりました。以前は %2$lld 日超でした。これらの日は数え直せませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um dispositivo móvel agora fica desatualizado após mais de %1$lld dias desde o último inventário. Antes, eram mais de %2$lld dias, e esses dias não puderam ser contados novamente."
+          }
+        }
+      }
+    },
     "A name that differs from %@ only by letter case would share its folder. Pick another label." : {
       "localizations" : {
         "de" : {
@@ -27956,6 +28736,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uma execução agendada está em andamento — tente novamente quando ela terminar"
+          }
+        }
+      }
+    },
+    "A small line beside each metric's change on Trends. Off shows only the change; the button still opens the full chart." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine kleine Linie neben der Änderung jeder Kennzahl in Trends. Aus zeigt nur die Änderung; die Schaltfläche öffnet weiterhin das vollständige Diagramm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una pequeña línea junto al cambio de cada métrica en Tendencias. Desactivado, solo se muestra el cambio; el botón sigue abriendo el gráfico completo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une petite courbe à côté de la variation de chaque indicateur dans Tendances. Désactivé, seule la variation s'affiche ; le bouton ouvre toujours le graphique complet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una piccola linea accanto alla variazione di ogni metrica in Tendenze. Disattivato mostra solo la variazione; il pulsante apre comunque il grafico completo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンドで各指標の変化の横に表示する小さな線。オフにすると変化のみを表示します。ボタンを押すと引き続き完全なグラフを開きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma pequena linha ao lado da variação de cada métrica em Tendências. Desligado, mostra só a variação; o botão continua abrindo o gráfico completo."
           }
         }
       }
@@ -30041,6 +30861,46 @@
         }
       }
     },
+    "Actively Exploited Vulnerabilities" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv ausgenutzte Schwachstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerabilidades explotadas activamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnérabilités activement exploitées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerabilità sfruttate attivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vulnerabilidades exploradas ativamente"
+          }
+        }
+      }
+    },
     "Add" : {
       "comment" : "Button. Verb: add a profile or product to this environment.",
       "localizations" : {
@@ -31334,6 +32194,46 @@
         }
       }
     },
+    "Adds a one-line takeaway, shading past an alert level, and labels at the ends of lines." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt eine einzeilige Kernaussage, eine Schattierung jenseits einer Warnschwelle und Beschriftungen am Linienende hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una conclusión de una línea, sombreado más allá de un umbral de alerta y etiquetas al final de las líneas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute une conclusion d'une ligne, un ombrage au-delà d'un seuil d'alerte et des libellés en bout de courbe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunge una sintesi di una riga, l'ombreggiatura oltre una soglia di avviso ed etichette alla fine delle linee."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 行の要点、アラートしきい値を超えた部分の網掛け、線の端のラベルを追加します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adiciona uma conclusão de uma linha, sombreamento além de um limite de alerta e rótulos no fim das linhas."
+          }
+        }
+      }
+    },
     "Add…" : {
       "localizations" : {
         "de" : {
@@ -32174,6 +33074,126 @@
         }
       }
     },
+    "Alert above %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnung über %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta por encima de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerte au-dessus de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avviso sopra %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@超でアラート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta acima de %@"
+          }
+        }
+      }
+    },
+    "Alert below %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnung unter %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta por debajo de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerte en dessous de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avviso sotto %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@未満でアラート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerta abaixo de %@"
+          }
+        }
+      }
+    },
+    "Alert level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnschwelle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbral de alerta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuil d'alerte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soglia di avviso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラートしきい値"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite de alerta"
+          }
+        }
+      }
+    },
     "Alert records are kept on this Mac; Run History is not written until the link is removed" : {
       "localizations" : {
         "de" : {
@@ -32935,6 +33955,46 @@
         }
       }
     },
+    "Also labels each line's high, low and largest change, and how much of a ranked list its top entries hold." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschriftet außerdem Höchst- und Tiefstwert sowie die größte Veränderung jeder Linie und wie viel einer Rangliste auf ihre ersten Einträge entfällt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También marca el máximo, el mínimo y el mayor cambio de cada línea, y cuánto de una lista ordenada acumulan sus primeras entradas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indique aussi le maximum, le minimum et la plus forte variation de chaque courbe, et la part d'une liste classée détenue par ses premières entrées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indica anche il massimo, il minimo e la variazione maggiore di ogni linea, e quanto di una classifica detengono le prime voci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各線の最高値、最低値、最大の変化と、ランキング上位の項目が占める割合も表示します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também rotula o máximo, o mínimo e a maior variação de cada linha, e quanto de uma lista ordenada suas primeiras entradas concentram."
+          }
+        }
+      }
+    },
     "An empty backup cannot be diffed" : {
       "localizations" : {
         "de" : {
@@ -33175,6 +34235,46 @@
         }
       }
     },
+    "Analytic sets used by no plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysesätze, die kein Plan verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de análisis que ningún plan usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensembles d'analyses utilisés par aucun plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set di analisi usati da nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプランでも使われていない分析セット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de análise não usados por nenhum plano"
+          }
+        }
+      }
+    },
     "Analyze Groups" : {
       "localizations" : {
         "de" : {
@@ -33291,6 +34391,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Analisando…"
+          }
+        }
+      }
+    },
+    "Annotated" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anotado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注釈付き"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anotado"
           }
         }
       }
@@ -36551,6 +37691,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponível com um perfil ativo."
+          }
+        }
+      }
+    },
+    "Average %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moyenne %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Média %@"
           }
         }
       }
@@ -40657,6 +41837,46 @@
         }
       }
     },
+    "Chart style" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagrammstil"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilo de gráficos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Style des graphiques"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stile dei grafici"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グラフのスタイル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilo dos gráficos"
+          }
+        }
+      }
+    },
     "Charts" : {
       "localizations" : {
         "de" : {
@@ -42255,6 +43475,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha dois para comparar"
+          }
+        }
+      }
+    },
+    "Choose up to %lld figures to compare" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu %lld Kennzahlen zum Vergleich auswählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elija hasta %lld indicadores para comparar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez jusqu’à %lld indicateurs à comparer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli fino a %lld indicatori da confrontare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較する指標を最大 %lld 個まで選択"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha até %lld indicadores para comparar"
           }
         }
       }
@@ -44401,6 +45661,126 @@
         }
       }
     },
+    "Colour-blind safe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Farbenblinde geeignet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apto para daltonismo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapté au daltonisme"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adatto al daltonismo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色覚多様性に配慮"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguro para daltonismo"
+          }
+        }
+      }
+    },
+    "Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. It also colours compliance bands from blue (Pass) to orange (High)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die farbenblindsichere Palette nutzt sechs Farbtöne, die bei Rot-Grün- und Blau-Gelb-Farbenblindheit unterscheidbar bleiben. Sie färbt auch die Compliance-Stufen von Blau (Bestanden) bis Orange (Hoch)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El juego apto para daltonismo usa seis tonos que se distinguen con daltonismo rojo-verde y azul-amarillo. También colorea las franjas de cumplimiento del azul (Aprobado) al naranja (Alto)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le jeu adapté au daltonisme utilise six teintes qui restent distinctes pour le daltonisme rouge-vert et bleu-jaune. Il colore aussi les tranches de conformité du bleu (Réussite) à l'orange (Élevé)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il set adatto al daltonismo usa sei tonalità che restano distinte con il daltonismo rosso-verde e blu-giallo. Colora anche le fasce di conformità dal blu (Superato) all'arancione (Alto)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色覚多様性対応の配色は、赤緑・青黄の色覚異常でも区別できる 6 色を使います。コンプライアンスの区分も青（合格）からオレンジ（高）で塗り分けます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O conjunto seguro para daltonismo usa seis tons que continuam distintos no daltonismo vermelho-verde e azul-amarelo. Ele também colore as faixas de conformidade do azul (Aprovado) ao laranja (Alto)."
+          }
+        }
+      }
+    },
+    "Colours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleurs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores"
+          }
+        }
+      }
+    },
     "Column parses poorly" : {
       "localizations" : {
         "de" : {
@@ -44849,6 +46229,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comparando snapshots…"
+          }
+        }
+      }
+    },
+    "Comparison of %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleich: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparación de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparaison : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の比較"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparação de %@"
           }
         }
       }
@@ -45373,6 +46793,46 @@
         }
       }
     },
+    "Compliance became an estimate, the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on, because no benchmark results were read that day. Before, it was the benchmark's own results." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compliance wurde zu einer Schätzung: dem Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper, weil an diesem Tag keine Benchmark-Ergebnisse gelesen wurden. Vorher waren es die Ergebnisse des Benchmarks selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cumplimiento pasó a ser una estimación, la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados, porque ese día no se leyeron resultados de la referencia de control. Antes eran los resultados de la propia referencia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformité est devenue une estimation, la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés, car aucun résultat de référentiel de contrôle n'a été lu ce jour-là. Avant, c'étaient les résultats du référentiel lui-même."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformità è diventata una stima, la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi, perché quel giorno non sono stati letti risultati del benchmark. Prima erano i risultati del benchmark stesso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その日にベンチマークの結果を読み取れなかったため、コンプライアンスは FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値になりました。以前はベンチマーク自体の結果でした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conformidade passou a ser uma estimativa, a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados, porque nenhum resultado de benchmark foi lido naquele dia. Antes, eram os resultados do próprio benchmark."
+          }
+        }
+      }
+    },
     "Compliance benchmark" : {
       "localizations" : {
         "de" : {
@@ -45569,6 +47029,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A conformidade está ativada, mas failures_count_column ou failures_list_column está vazio."
+          }
+        }
+      }
+    },
+    "Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compliance liest jetzt die Ergebnisse des Benchmarks selbst, die an diesem Tag zum ersten Mal gelesen wurden. Vorher war es eine Schätzung: der Anteil der Macs mit aktiviertem FileVault, SIP, Firewall und Gatekeeper."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cumplimiento ahora lee los resultados de la propia referencia de control, que se leyeron por primera vez ese día. Antes era una estimación: la proporción de Mac con FileVault, SIP, el firewall y Gatekeeper activados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformité lit désormais les résultats du référentiel de contrôle lui-même, lus pour la première fois ce jour-là. Avant, c'était une estimation : la part des Mac avec FileVault, SIP, le pare-feu et Gatekeeper tous activés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformità ora legge i risultati del benchmark stesso, letti per la prima volta quel giorno. Prima era una stima: la quota di Mac con FileVault, SIP, firewall e Gatekeeper tutti attivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンプライアンスはベンチマーク自体の結果を読み取るようになりました（その日に初めて読み取り）。以前は FileVault、SIP、ファイアウォール、Gatekeeper がすべてオンの Mac の割合という推定値でした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conformidade agora lê os resultados do próprio benchmark, lidos pela primeira vez naquele dia. Antes, era uma estimativa: a parcela de Macs com FileVault, SIP, Firewall e Gatekeeper ativados."
           }
         }
       }
@@ -66087,6 +67587,46 @@
         }
       }
     },
+    "Failed FileVault, SIP and Firewall checks, summed over Macs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagene FileVault-, SIP- und Firewall-Prüfungen, über alle Macs summiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobaciones de FileVault, SIP y Firewall fallidas, sumadas en todos los Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôles FileVault, SIP et pare-feu en échec, additionnés sur tous les Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlli FileVault, SIP e Firewall non superati, sommati su tutti i Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault、SIP、ファイアウォールの不合格チェック数（全Macの合計）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificações de FileVault, SIP e Firewall com falha, somadas em todos os Macs"
+          }
+        }
+      }
+    },
     "Failed MDM commands (commands, all device types)" : {
       "localizations" : {
         "de" : {
@@ -67088,6 +68628,86 @@
         }
       }
     },
+    "Figures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennzahlen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicateurs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicatori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指標"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores"
+          }
+        }
+      }
+    },
+    "Figures in the comparison chart" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennzahlen im Vergleichsdiagramm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores del gráfico de comparación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicateurs du graphique de comparaison"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicatori del grafico di confronto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較グラフの指標"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indicadores do gráfico de comparação"
+          }
+        }
+      }
+    },
     "FileVault" : {
       "localizations" : {
         "de" : {
@@ -67728,42 +69348,42 @@
         }
       }
     },
-    "FileVault vs. Compliance vs. macOS Current" : {
+    "FileVault, SIP and Firewall" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FileVault im Vergleich zu Compliance und macOS-Aktualität"
+            "value" : "FileVault, SIP und Firewall"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FileVault frente a cumplimiento frente a macOS actual"
+            "value" : "FileVault, SIP y el firewall"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FileVault, conformité et macOS à jour"
+            "value" : "FileVault, SIP et le pare-feu"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FileVault, conformità e macOS aggiornato a confronto"
+            "value" : "FileVault, SIP e firewall"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FileVault、コンプライアンス、macOS最新版の比較"
+            "value" : "FileVault、SIP、ファイアウォール"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FileVault x conformidade x macOS atual"
+            "value" : "FileVault, SIP e Firewall"
           }
         }
       }
@@ -70223,6 +71843,52 @@
         }
       }
     },
+    "From %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab %1$@: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$@: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde el %1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le %1$@ : %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dal %1$@: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ から：%2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde %1$@: %2$@"
+          }
+        }
+      }
+    },
     "From Collected Data" : {
       "localizations" : {
         "de" : {
@@ -70339,6 +72005,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Do arquivo"
+          }
+        }
+      }
+    },
+    "From the SOFA feed's list of vulnerabilities Apple says may have been actively exploited, matched to each Mac's macOS version. A Mac is counted when a later release of its own macOS version fixed one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Liste des SOFA-Feeds der Schwachstellen, die laut Apple möglicherweise aktiv ausgenutzt wurden, abgeglichen mit der macOS-Version jedes Macs. Ein Mac wird gezählt, wenn ein späteres Release seiner eigenen macOS-Version eine davon behoben hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según la lista del feed SOFA de vulnerabilidades que Apple indica que pueden haberse explotado activamente, comparada con la versión de macOS de cada Mac. Un Mac se cuenta cuando una versión posterior de su propia versión de macOS corrigió alguna."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D'après la liste du flux SOFA des vulnérabilités qu'Apple dit avoir pu être activement exploitées, comparée à la version de macOS de chaque Mac. Un Mac est compté quand une version ultérieure de sa propre version de macOS en a corrigé une."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dall'elenco del feed SOFA delle vulnerabilità che secondo Apple potrebbero essere state sfruttate attivamente, confrontato con la versione di macOS di ogni Mac. Un Mac viene contato quando una release successiva della sua versione di macOS ne ha corretta una."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple が積極的に悪用された可能性があるとする脆弱性の SOFA フィードの一覧を、各 Mac の macOS バージョンと照合しています。同じ macOS バージョンの以降のリリースでいずれかが修正されている場合に、その Mac を数えます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da lista do feed SOFA de vulnerabilidades que a Apple diz que podem ter sido exploradas ativamente, comparada com a versão do macOS de cada Mac. Um Mac é contado quando uma versão posterior da sua própria versão do macOS corrigiu alguma."
           }
         }
       }
@@ -73529,6 +75235,46 @@
         }
       }
     },
+    "Group small macOS versions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS-Versionen mit wenigen Macs zusammenfassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar las versiones de macOS con pocos Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regrouper les versions de macOS peu représentées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raggruppa le versioni di macOS con pochi Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少数の macOS バージョンをまとめる"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar versões do macOS com poucos Macs"
+          }
+        }
+      }
+    },
     "Groups & Searches" : {
       "localizations" : {
         "de" : {
@@ -73565,6 +75311,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grupos e buscas"
+          }
+        }
+      }
+    },
+    "Guided" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guidé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guidato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ガイド付き"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guiado"
           }
         }
       }
@@ -74253,6 +76039,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alta"
+          }
+        }
+      }
+    },
+    "High %@, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchstwert %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "High %1$@, %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máximo %1$@, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum %1$@, %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Massimo %1$@, %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高 %1$@（%2$@）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máximo %1$@, %2$@"
           }
         }
       }
@@ -80044,6 +81876,46 @@
         }
       }
     },
+    "Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 misst jedes Mobilgerät an den Versionen seiner eigenen Plattform, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 empezó a comparar cada dispositivo móvil con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 a commencé à comparer chaque appareil mobile aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 ha iniziato a valutare ogni dispositivo mobile rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Reports 2.13 から、各モバイルデバイスを Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf Reports 2.13 passou a avaliar cada dispositivo móvel pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
+          }
+        }
+      }
+    },
     "Jamf Reports Help" : {
       "localizations" : {
         "de" : {
@@ -81124,6 +82996,46 @@
         }
       }
     },
+    "Kinds of Mac reported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeldete Mac-Arten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipos de Mac informados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Types de Mac signalés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipi di Mac segnalati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "報告されたMacの種類"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipos de Mac informados"
+          }
+        }
+      }
+    },
     "LAPS rotations need a privilege that can read LAPS passwords" : {
       "localizations" : {
         "de" : {
@@ -81481,6 +83393,92 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mudança grande: %@ da frota entrou ou saiu. Verifique se a última coleta terminou."
+          }
+        }
+      }
+    },
+    "Largest change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größte Änderung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mayor cambio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus forte variation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variazione maggiore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大の変化"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maior variação"
+          }
+        }
+      }
+    },
+    "Largest change %@, %@ to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größte Änderung %1$@, %2$@ bis %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Largest change %1$@, %2$@ to %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mayor cambio %1$@, del %2$@ al %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus forte variation %1$@, du %2$@ au %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variazione maggiore %1$@, dal %2$@ al %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大の変化 %1$@（%2$@〜%3$@）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maior variação %1$@, de %2$@ a %3$@"
           }
         }
       }
@@ -84513,42 +86511,42 @@
         }
       }
     },
-    "Loading security posture comparison" : {
+    "Loading the comparison chart" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vergleich des Sicherheitsstatus wird geladen"
+            "value" : "Vergleichsdiagramm wird geladen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cargando comparación de postura de seguridad"
+            "value" : "Cargando el gráfico de comparación"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chargement de la comparaison de posture de sécurité"
+            "value" : "Chargement du graphique de comparaison"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Caricamento del confronto della postura di sicurezza"
+            "value" : "Caricamento del grafico di confronto"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "セキュリティ状況の比較を読み込み中"
+            "value" : "比較グラフを読み込み中"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carregando comparação da postura de segurança"
+            "value" : "Carregando o gráfico de comparação"
           }
         }
       }
@@ -85196,6 +87194,52 @@
         }
       }
     },
+    "Low %@, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefstwert %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Low %1$@, %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo %1$@, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum %1$@, %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimo %1$@, %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最低 %1$@（%2$@）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo %1$@, %2$@"
+          }
+        }
+      }
+    },
     "MDM approved" : {
       "localizations" : {
         "de" : {
@@ -85752,46 +87796,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Engenheiros de operações de Mac, equipe do NOC"
-          }
-        }
-      }
-    },
-    "MacBook Air, Mac mini and so on" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini usw."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini, etc."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini, etc."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini e così via"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air、Mac mini など"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini etc."
           }
         }
       }
@@ -86849,6 +88853,46 @@
         }
       }
     },
+    "Measured differently" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anders gemessen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mide de otra forma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesuré autrement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misurato diversamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "測定方法の変更"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medido de outra forma"
+          }
+        }
+      }
+    },
     "Medium" : {
       "comment" : "Severity. Adjective.",
       "localizations" : {
@@ -87383,6 +89427,46 @@
         }
       }
     },
+    "Milestone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meilenstein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jalon"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traguardo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイルストーン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marco"
+          }
+        }
+      }
+    },
     "Min · Max · Avg" : {
       "localizations" : {
         "de" : {
@@ -87419,6 +89503,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mín · Máx · Méd"
+          }
+        }
+      }
+    },
+    "Mini charts in Trends buttons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini-Diagramme in den Trends-Schaltflächen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minigráficos en los botones de Tendencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini-graphiques dans les boutons de Tendances"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mini grafici nei pulsanti di Tendenze"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンドのボタン内のミニグラフ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minigráficos nos botões de Tendências"
           }
         }
       }
@@ -88748,46 +90872,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move o histórico de um espaço de trabalho da Platform API para %@ e torna o perfil dele o perfil da Platform API deste espaço de trabalho."
-          }
-        }
-      }
-    },
-    "Multi-metric comparison: FileVault, Compliance, macOS currency" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergleich mehrerer Messwerte: FileVault, Compliance, macOS-Aktualität"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparación de varias métricas: FileVault, cumplimiento, actualización de macOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparaison multimétrique : FileVault, conformité, actualité de macOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confronto multimetrica: FileVault, conformità, aggiornamento di macOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複数指標の比較: FileVault、コンプライアンス、macOSの最新度"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparação de várias métricas: FileVault, conformidade, atualização do macOS"
           }
         }
       }
@@ -91601,6 +93685,46 @@
         }
       }
     },
+    "No Mac is behind a fix for an actively exploited vulnerability." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Mac liegt hinter einer Korrektur für eine aktiv ausgenutzte Schwachstelle zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún Mac está pendiente de una corrección para una vulnerabilidad explotada activamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun Mac n'est en retard sur un correctif de vulnérabilité activement exploitée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun Mac è privo della correzione di una vulnerabilità sfruttata attivamente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "積極的に悪用された脆弱性の修正が未適用の Mac はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum Mac está sem a correção de uma vulnerabilidade explorada ativamente."
+          }
+        }
+      }
+    },
     "No Mac reports \"%@\" in the collected extension attributes. Check the column name in Config." : {
       "localizations" : {
         "de" : {
@@ -91637,6 +93761,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum Mac relata \"%@\" nos atributos de extensão coletados. Verifique o nome da coluna em Config."
+          }
+        }
+      }
+    },
+    "No Mac reports FileVault" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Mac meldet FileVault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún Mac informa de FileVault"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun Mac ne communique FileVault"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun Mac riporta FileVault"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault を報告している Mac はありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum Mac informa o FileVault"
           }
         }
       }
@@ -91923,6 +94087,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma entrada SHA256 para %1$@ em %2$@; a instalação foi recusada."
+          }
+        }
+      }
+    },
+    "No SOFA feed is cached for this workspace yet. The next collect fetches it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Arbeitsbereich ist noch kein SOFA-Feed zwischengespeichert. Die nächste Erfassung lädt ihn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay ningún feed SOFA en caché para este espacio de trabajo. La próxima recopilación lo obtiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun flux SOFA n'est encore en cache pour cet espace de travail. La prochaine collecte le récupère."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun feed SOFA è ancora in cache per questo spazio di lavoro. La prossima raccolta lo recupera."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースには SOFA フィードがまだキャッシュされていません。次回の収集で取得します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há feed SOFA em cache para este espaço de trabalho. A próxima coleta o obtém."
           }
         }
       }
@@ -96215,6 +98419,92 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem snapshots"
+          }
+        }
+      }
+    },
+    "No snapshots between %@ and %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Snapshots zwischen %1$@ und %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No snapshots between %1$@ and %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin instantáneas entre el %1$@ y el %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun instantané entre le %1$@ et le %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno snapshot tra il %1$@ e il %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ から %2$@ までスナップショットなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem snapshots entre %1$@ e %2$@"
+          }
+        }
+      }
+    },
+    "No snapshots in this range for the chosen figures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Snapshots in diesem Zeitraum für die gewählten Kennzahlen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay instantáneas en este intervalo para los indicadores elegidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun instantané dans cette période pour les indicateurs choisis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna istantanea in questo intervallo per gli indicatori scelti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この期間に、選択した指標のスナップショットはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum snapshot neste período para os indicadores escolhidos"
           }
         }
       }
@@ -105245,46 +107535,6 @@
         }
       }
     },
-    "Other (%lld)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere (%lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otros (%lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autres (%lld)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altri (%lld)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他（%lld）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outros (%lld)"
-          }
-        }
-      }
-    },
     "Other (1 version)" : {
       "localizations" : {
         "de" : {
@@ -107181,6 +109431,46 @@
         }
       }
     },
+    "Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Patch-Compliance wird jetzt nach Geräten gewichtet: der Anteil aller Patch-Titel-Installationen auf der neuesten Version, sodass ein Titel auf 500 Macs mehr zählt als einer auf 5. Vorher war es der Durchschnitt der Prozentwerte der einzelnen Titel. Jamf Reports 2.9 hat die Berechnung geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cumplimiento de parches ahora se pondera por dispositivo: la proporción de todas las instalaciones de títulos de parche en la última versión, así que un título en 500 Mac cuenta más que uno en 5. Antes era la media del porcentaje de cada título. Jamf Reports 2.9 cambió el cálculo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformité des correctifs est désormais pondérée par appareil : la part de toutes les installations de titres de correctif sur la dernière version, donc un titre présent sur 500 Mac compte plus qu'un titre sur 5. Avant, c'était la moyenne du pourcentage de chaque titre. Jamf Reports 2.9 a changé le calcul."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conformità patch è ora ponderata per dispositivo: la quota di tutte le installazioni dei titoli patch all'ultima versione, quindi un titolo su 500 Mac conta più di uno su 5. Prima era la media della percentuale di ciascun titolo. Jamf Reports 2.9 ha cambiato il calcolo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチコンプライアンスはデバイス単位で重み付けするようになりました。全パッチタイトルのインストールのうち最新バージョンの割合なので、500 台の Mac にあるタイトルは 5 台のタイトルより重く数えます。以前は各タイトルの割合の平均でした。Jamf Reports 2.9 で計算方法が変わりました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conformidade de patches agora é ponderada por dispositivo: a parcela de todas as instalações de títulos de patch na versão mais recente, então um título em 500 Macs pesa mais que um em 5. Antes, era a média do percentual de cada título. O Jamf Reports 2.9 mudou o cálculo."
+          }
+        }
+      }
+    },
     "Patch data stops updating. Patch screens and report tabs keep showing what was last collected, with its date; the daily summary and the patch part of the Security Score stop using it." : {
       "localizations" : {
         "de" : {
@@ -108708,6 +110998,46 @@
         }
       }
     },
+    "Plain" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sencillo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simple"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semplice"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンプル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simples"
+          }
+        }
+      }
+    },
     "Plan State Distribution" : {
       "localizations" : {
         "de" : {
@@ -110083,6 +112413,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preenchido a partir de um valor de exemplo. Defina como o que esta coluna mostra quando o agente está instalado/conectado — comparado como substring sem distinção de maiúsculas (por exemplo, Installed, Running ou uma versão). Um dispositivo conta como conectado quando seu valor contém este texto."
+          }
+        }
+      }
+    },
+    "Prevent list sets used by no plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperrlisten-Sätze, die kein Plan verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de listas de prevención que ningún plan usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensembles de listes de blocage utilisés par aucun plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set di elenchi di blocco usati da nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプランでも使われていない防止リストセット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de listas de prevenção não usados por nenhum plano"
           }
         }
       }
@@ -115165,6 +117535,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Área de Trabalho Remota"
+          }
+        }
+      }
+    },
+    "Removable storage control sets used by no plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselmedien-Kontrollsätze, die kein Plan verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de control de almacenamiento extraíble que ningún plan usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensembles de contrôle du stockage amovible utilisés par aucun plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set di controllo dell'archiviazione rimovibile usati da nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプランでも使われていないリムーバブルストレージ制御セット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de controle de armazenamento removível não usados por nenhum plano"
           }
         }
       }
@@ -127061,6 +129471,86 @@
         }
       }
     },
+    "Set it to plain, guided or annotated, or choose it under Customize › Chart style." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie plain, guided oder annotated, oder wählen Sie es unter Anpassen › Diagrammstil."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establézcalo en plain, guided o annotated, o elíjalo en Personalizar › Estilo de gráficos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez plain, guided ou annotated, ou choisissez-le dans Personnaliser › Style des graphiques."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostalo su plain, guided o annotated, oppure sceglilo in Personalizza › Stile dei grafici."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plain、guided、annotated のいずれかに設定するか、カスタマイズ › グラフのスタイルで選択してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina como plain, guided ou annotated, ou escolha em Personalizar › Estilo dos gráficos."
+          }
+        }
+      }
+    },
+    "Set it to standard or colour_blind_safe, or choose it under Customize › Chart style." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie standard oder colour_blind_safe, oder wählen Sie es unter Anpassen › Diagrammstil."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establézcalo en standard o colour_blind_safe, o elíjalo en Personalizar › Estilo de gráficos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez standard ou colour_blind_safe, ou choisissez-le dans Personnaliser › Style des graphiques."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostalo su standard o colour_blind_safe, oppure sceglilo in Personalizza › Stile dei grafici."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "standard または colour_blind_safe に設定するか、カスタマイズ › グラフのスタイルで選択してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina como standard ou colour_blind_safe, ou escolha em Personalizar › Estilo dos gráficos."
+          }
+        }
+      }
+    },
     "Set it to the https:// address of an RFC 3161 time-stamp authority in quotes, or remove it." : {
       "localizations" : {
         "de" : {
@@ -132895,6 +135385,46 @@
         }
       }
     },
+    "Stale Computers (>%lldd)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veraltete Computer (>%lld T.)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenadores obsoletos (>%lld d)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordinateurs obsolètes (>%lld j)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer obsoleti (>%lld g)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長期未接続のコンピュータ（%lld日超）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computadores desatualizados (>%lldd)"
+          }
+        }
+      }
+    },
     "Stale Computers (>30d)" : {
       "localizations" : {
         "de" : {
@@ -133371,6 +135901,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pressão de dispositivos desatualizados não medida (sem snapshot de conformidade de dispositivos)."
+          }
+        }
+      }
+    },
+    "Standard colours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardfarben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores estándar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleurs standard"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colori standard"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準の色"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores padrão"
           }
         }
       }
@@ -134512,6 +137082,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Armazenamento: %1$@ (de %2$lld dispositivos que informaram)"
+          }
+        }
+      }
+    },
+    "Story" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relato"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Racconto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストーリー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narrativa"
           }
         }
       }
@@ -137610,6 +140220,52 @@
         }
       }
     },
+    "The Security Score is measured differently from %@: it now weighs %@. Before, it weighed %@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sicherheitswert wird seit %1$@ anders gemessen: Er gewichtet jetzt %2$@. Vorher gewichtete er %3$@. Seine Faktoren oder deren Gewichte wurden unter Konfiguration › Bewertung geändert; der Sprung dort kommt von dieser Änderung, nicht von der Flotte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Security Score is measured differently from %1$@: it now weighs %2$@. Before, it weighed %3$@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La puntuación de seguridad se mide de otra forma desde el %1$@: ahora pondera %2$@. Antes ponderaba %3$@. Sus factores o sus pesos cambiaron en Configuración › Puntuación, así que el salto ahí se debe al cambio, no a la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le score de sécurité est mesuré autrement depuis le %1$@ : il pondère désormais %2$@. Avant, il pondérait %3$@. Ses facteurs ou leurs poids ont changé dans Config › Scoring ; le saut à cet endroit vient de ce changement, pas du parc."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il punteggio di sicurezza è misurato diversamente dal %1$@: ora pondera %2$@. Prima ponderava %3$@. I suoi fattori o i loro pesi sono cambiati in Config › Punteggio, quindi il salto lì è dovuto al cambiamento, non al parco dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ からセキュリティスコアの測定方法が変わりました。現在は %2$@ を重み付けしています。以前は %3$@ でした。構成 › スコアリングで要素または重みが変更されたため、その段差は変更によるもので、フリートの変化ではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pontuação de segurança é medida de outra forma desde %1$@: agora pondera %2$@. Antes, ponderava %3$@. Seus fatores ou pesos mudaram em Config › Pontuação, então o salto ali é a mudança, não a frota."
+          }
+        }
+      }
+    },
     "The Security Score is the weighted share of Macs that pass each factor, on Security Posture, the Overview, Trends, alerts and reports. Weights need not add up to 100: a factor with no data drops out and the rest are rescaled. The list is saved to this workspace's config.yaml (security_policy.score_factors)." : {
       "localizations" : {
         "de" : {
@@ -138286,6 +140942,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O resumo diário guarda esses valores para todos os dispositivos móveis juntos, não por plataforma."
+          }
+        }
+      }
+    },
+    "The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gestrichelte Linie markiert, ab wann dieser Wert anders gemessen wird. Die Kurve wird dort nicht verbunden, und Änderungen vergleichen nur Tage, die gleich gemessen wurden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea discontinua marca dónde esta cifra empezó a medirse de otra forma. La línea no se une ahí, y los cambios solo comparan días medidos de la misma manera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne pointillée marque l'endroit où ce chiffre a commencé à être mesuré autrement. La courbe n'est pas reliée à cet endroit, et les variations ne comparent que des jours mesurés de la même façon."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La linea tratteggiata indica dove questo valore ha iniziato a essere misurato diversamente. La linea non è unita in quel punto e le variazioni confrontano solo giorni misurati allo stesso modo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "破線は、この値の測定方法が変わった位置を示します。線はそこでつながらず、変化は同じ方法で測定された日どうしでのみ比較します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha tracejada marca onde este valor passou a ser medido de outra forma. A linha não é unida ali, e as variações comparam só dias medidos da mesma maneira."
+          }
+        }
+      }
+    },
+    "The data and a legend. Definition changes and alert levels are still marked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten und eine Legende. Definitionsänderungen und Warnschwellen werden weiterhin markiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos y una leyenda. Los cambios de definición y los umbrales de alerta se siguen marcando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données et une légende. Les changements de définition et les seuils d'alerte restent indiqués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dati e una legenda. I cambi di definizione e le soglie di avviso restano indicati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データと凡例のみ。定義の変更とアラートしきい値は引き続き表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados e uma legenda. Mudanças de definição e limites de alerta continuam marcados."
           }
         }
       }
@@ -139583,13 +142319,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les niveaux ont changé le %@ : une ligne est désormais en avertissement à partir de %lld %% d’échecs et en critique à partir de %lld %%, avec au moins %lld Mac dans la portée. Les jours précédents gardent le nombre avec lequel ils ont été évalués : le saut vient de la règle, pas de la flotte."
+            "value" : "Les niveaux ont changé le %@ : une ligne est désormais en avertissement à partir de %lld %% d’échecs et en critique à partir de %lld %%, avec au moins %lld Mac dans la portée. Les jours précédents gardent le nombre avec lequel ils ont été évalués : le saut vient de la règle, pas du parc."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I livelli sono cambiati il %@: ora una riga è in avviso da %lld%% di errori e critica da %lld%%, con almeno %lld Mac nell'ambito. I giorni precedenti mantengono il conteggio con cui sono stati valutati, quindi il salto è dovuto alla regola, non alla flotta."
+            "value" : "I livelli sono cambiati il %@: ora una riga è in avviso da %lld%% di errori e critica da %lld%%, con almeno %lld Mac nell'ambito. I giorni precedenti mantengono il conteggio con cui sono stati valutati, quindi il salto è dovuto alla regola, non al parco dispositivi."
           }
         },
         "ja" : {
@@ -139682,6 +142418,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O chaveiro de login está bloqueado"
+          }
+        }
+      }
+    },
+    "The macOS donuts on Overview and Security Posture show the %lld versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die macOS-Ringdiagramme in Übersicht und Sicherheitsstatus zeigen die %lld Versionen mit den meisten Macs und die neueste Version und fassen den Rest in einem grauen Segment „Andere“ zusammen. Die Details listen jede Version."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los anillos de macOS de Resumen y Postura de seguridad muestran las %lld versiones con más Mac, y la versión más reciente, y agrupan el resto en una porción gris Otras. El detalle muestra todas las versiones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les anneaux macOS de Vue d'ensemble et de Posture de sécurité affichent les %lld versions qui comptent le plus de Mac, et la version la plus récente, et regroupent le reste dans une part grise Autre. Le détail liste toutes les versions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli anelli di macOS in Panoramica e Postura di sicurezza mostrano le %lld versioni con più Mac, e la versione più recente, e raggruppano il resto in una fetta grigia Altro. Il dettaglio elenca tutte le versioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要とセキュリティ状況の macOS ドーナツグラフは、Mac の台数が多い %lld バージョンと最新リリースを表示し、残りを灰色の「その他」1 区分にまとめます。詳細にはすべてのバージョンが表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os anéis do macOS em Visão geral e Postura de segurança mostram as %lld versões com mais Macs, e a versão mais recente, e agrupam o resto em uma fatia cinza Outras. Os detalhes listam todas as versões."
           }
         }
       }
@@ -140448,6 +143224,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de origem é movida para %@ e nunca é excluída."
+          }
+        }
+      }
+    },
+    "The top %lld of %lld failing rules hold %@ of all failures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten %1$lld von %2$lld fehlschlagenden Regeln machen %3$@ aller Fehler aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The top %1$lld of %2$lld failing rules hold %3$@ of all failures."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las %1$lld primeras de %2$lld reglas con fallos acumulan el %3$@ de todos los fallos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les %1$lld premières des %2$lld règles en échec représentent %3$@ de tous les échecs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le prime %1$lld delle %2$lld regole non superate rappresentano il %3$@ di tutti gli errori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗しているルール %2$lld 件のうち上位 %1$lld 件が、全失敗の %3$@ を占めます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As %1$lld primeiras de %2$lld regras com falha concentram %3$@ de todas as falhas."
           }
         }
       }
@@ -148023,6 +150845,46 @@
         }
       }
     },
+    "Update to macOS %@ or later" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf macOS %@ oder neuer aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar a macOS %@ o posterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour vers macOS %@ ou ultérieur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna a macOS %@ o successivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@ 以降にアップデート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar para o macOS %@ ou posterior"
+          }
+        }
+      }
+    },
     "Updated" : {
       "localizations" : {
         "de" : {
@@ -148739,6 +151601,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use apenas letras, dígitos, pontos, hifens e sublinhados, e não comece com hífen. Copie o ID do Jamf Account sem espaços."
+          }
+        }
+      }
+    },
+    "Use the default figures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardkennzahlen verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar los indicadores predeterminados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les indicateurs par défaut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa gli indicatori predefiniti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定の指標を使用"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar os indicadores padrão"
           }
         }
       }
@@ -154926,6 +157828,52 @@
         }
       }
     },
+    "above it on %lld of %lld snapshots" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darüber bei %1$lld von %2$lld Snapshots"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "above it on %1$lld of %2$lld snapshots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por encima en %1$lld de %2$lld instantáneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "au-dessus sur %1$lld des %2$lld instantanés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sopra in %1$lld snapshot su %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件のスナップショットで上回る"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "acima em %1$lld de %2$lld snapshots"
+          }
+        }
+      }
+    },
     "across %lld jamf-cli profile" : {
       "localizations" : {
         "de" : {
@@ -155206,6 +158154,86 @@
         }
       }
     },
+    "and %lld more version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "und %lld weitere Version"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "y %lld versión más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %lld autre version"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e %lld altra versione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほか %lld バージョン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e mais %lld versão"
+          }
+        }
+      }
+    },
+    "and %lld more versions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "und %lld weitere Versionen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "y %lld versiones más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %lld autres versions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e altre %lld versioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほか %lld バージョン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e mais %lld versões"
+          }
+        }
+      }
+    },
     "and %lld more, in Mobile Devices" : {
       "localizations" : {
         "de" : {
@@ -155326,6 +158354,46 @@
         }
       }
     },
+    "audit findings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfungsergebnisse"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hallazgos de auditoría"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "constats d’audit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "risultati del controllo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "監査結果"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "constatações da auditoria"
+          }
+        }
+      }
+    },
     "authentication failed (401) — this profile's credentials are invalid or expired. Re-authenticate it from Data Sources. A Jamf Platform API integration is valid for six months; an expired one needs a replacement in Jamf Account. A gateway URL in a different region (US, EU, APAC) from the integration fails the same way." : {
       "localizations" : {
         "de" : {
@@ -155442,6 +158510,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "backups"
+          }
+        }
+      }
+    },
+    "below it on %lld of %lld snapshots" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "darunter bei %1$lld von %2$lld Snapshots"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "below it on %1$lld of %2$lld snapshots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por debajo en %1$lld de %2$lld instantáneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en dessous sur %1$lld des %2$lld instantanés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sotto in %1$lld snapshot su %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件のスナップショットで下回る"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abaixo em %1$lld de %2$lld snapshots"
           }
         }
       }
@@ -158195,6 +161309,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "grantpt falhou: errno %d"
+          }
+        }
+      }
+    },
+    "group analysis" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppenanalyse"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "análisis de grupos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "analyse des groupes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "analisi dei gruppi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループ分析"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "análise de grupos"
           }
         }
       }
@@ -161739,6 +164893,46 @@
         }
       }
     },
+    "macOS %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS %@"
+          }
+        }
+      }
+    },
     "macOS %lld" : {
       "localizations" : {
         "de" : {
@@ -161775,46 +164969,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS %lld"
-          }
-        }
-      }
-    },
-    "macOS Current" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS aktuell"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS à jour"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS aggiornato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS最新"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS atual"
           }
         }
       }
@@ -166347,6 +169501,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "shared_workspace.enabled está definido como false, então a coordenação está desativada mesmo que esta pasta sincronize."
+          }
+        }
+      }
+    },
+    "since %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "seit %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "depuis %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dal %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 以降"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde %@"
           }
         }
       }

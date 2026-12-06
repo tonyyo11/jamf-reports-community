@@ -47,6 +47,10 @@ enum AlertMetric: String, CaseIterable, Sendable {
     case serverCredentialDaysLeft = "server_credential_days_left"
     case jamfProNotificationCount = "jamf_pro_notification_count"
     case lapsPendingCount = "laps_pending_count"
+    // Deployment health (`DailySummary.appInstallersHealth`, `patchPolicyHealth`): rows at the
+    // warning or critical level, judged at the levels the group records.
+    case appInstallersAtLevelCount = "app_installers_at_level_count"
+    case patchPoliciesAtLevelCount = "patch_policies_at_level_count"
 
     /// Short human label for the alert card (never a percentage sign — the
     /// message string carries units).
@@ -87,6 +91,8 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .serverCredentialDaysLeft: return "Server credential days left"
         case .jamfProNotificationCount: return "Jamf Pro notifications"
         case .lapsPendingCount: return "LAPS rotations pending"
+        case .appInstallersAtLevelCount: return "App Installers deployments at a level"
+        case .patchPoliciesAtLevelCount: return "Patch policies at a level"
         }
     }
 
@@ -104,7 +110,8 @@ enum AlertMetric: String, CaseIterable, Sendable {
              .protectHighAlertCount, .securityCloudDeviceCount,
              .securityCloudHighRiskCount, .serverCredentialDaysLeft,
              .jamfProNotificationCount, .lapsPendingCount,
-                 .protectSignaturesBehindCount,
+             .appInstallersAtLevelCount, .patchPoliciesAtLevelCount,
+             .protectSignaturesBehindCount,
              .protectAgentBehindCount, .protectDisconnectedCount: return false
         default: return true
         }
@@ -157,9 +164,80 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .securityCloudHighRiskCount: return summary.securityCloudHighRiskCount.map(Double.init)
         case .jamfProNotificationCount: return summary.jamfProNotificationCount.map(Double.init)
         case .lapsPendingCount: return summary.lapsPendingCount.map(Double.init)
+        // No group means the kind was not measured that day; a group with nothing at a level is
+        // a measured 0.
+        case .appInstallersAtLevelCount: return summary.appInstallersHealth.map { Double($0.atLevel) }
+        case .patchPoliciesAtLevelCount: return summary.patchPolicyHealth.map { Double($0.atLevel) }
         // One value per credential, read by `evaluateCredentials`.
         case .serverCredentialDaysLeft: return nil
         }
+    }
+}
+
+extension AlertMetric {
+    /// The Trends series that charts the same figure this rule reads; nil when Trends has none.
+    var trendMetric: TrendSeries.Metric? {
+        switch self {
+        case .fileVaultPct: .fileVault
+        case .compliancePct: .compliance
+        case .osCurrentPct: .osCurrent
+        case .patchPct: .patch
+        case .sipPct: .sip
+        case .firewallPct: .firewall
+        case .gatekeeperPct: .gatekeeper
+        case .securityScore: .securityScore
+        case .staleCount: .stale
+        case .totalDevices: .managedDevices
+        case .mobileOSCurrentPct: .mobileOSCurrent
+        case .mobilePasscodePct: .mobilePasscode
+        case .mobileSupervisedPct: .mobileSupervised
+        case .mobileDataProtectionPct: .mobileDataProtection
+        case .mobileStaleCount: .mobileStale
+        case .mobileJailbrokenCount: .mobileJailbroken
+        case .protectComputerCount: .protectComputers
+        case .protectMatchedPct: .protectMatched
+        case .protectOpenAlertCount: .protectOpenAlerts
+        case .protectSignaturesBehindCount: .protectSignaturesBehind
+        case .protectAgentBehindCount: .protectAgentBehind
+        case .protectDisconnectedCount: .protectDisconnected
+        case .securityCloudDeviceCount: .securityCloudDevices
+        case .securityCloudMatchedPct: .securityCloudMatched
+        case .securityCloudHighRiskCount: .securityCloudHighRisk
+        case .jamfProNotificationCount: .jamfProNotifications
+        case .lapsPendingCount: .lapsPending
+        case .appInstallersAtLevelCount: .appInstallersAtLevel
+        case .patchPoliciesAtLevelCount: .patchPoliciesAtLevel
+        case .secureBootPct, .bootstrapPct, .xprotectPct, .cvePct, .mscpScorePct, .actionItemsP0,
+             .protectHighAlertCount, .serverCredentialDaysLeft: nil
+        }
+    }
+}
+
+/// A `below` or `above` alert rule's level, drawn on the Trends chart of the same figure.
+struct AlertLevel: Equatable, Sendable {
+    let metric: TrendSeries.Metric
+    let threshold: Double
+    /// True for `below`: the shortfall is under the line.
+    let isBelow: Bool
+
+    /// The levels of an enabled `alerts:` block. A `drops_more_than` rule has no fixed level.
+    static func levels(in alerts: AlertsConfig?) -> [AlertLevel] {
+        guard let alerts, alerts.isEnabled else { return [] }
+        return alerts.resolvedRules.compactMap { rule in
+            guard let metric = rule.metric.flatMap(AlertMetric.init(rawValue:))?.trendMetric,
+                  let comparison = rule.when.flatMap(AlertRule.Comparison.init(rawValue:)),
+                  comparison != .dropsMoreThan, let threshold = rule.threshold else { return nil }
+            return AlertLevel(metric: metric, threshold: threshold, isBelow: comparison == .below)
+        }
+    }
+
+    /// The workspace's levels; none when config.yaml is missing or does not decode.
+    static func load(profile: String) -> [AlertLevel] {
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return [] }
+        let url = workspace.appendingPathComponent("config.yaml")
+        guard FileManager.default.fileExists(atPath: url.path),
+              let config = try? ConfigLoader.load(from: url) else { return [] }
+        return levels(in: config.alerts)
     }
 }
 
@@ -336,6 +414,15 @@ enum MetricAlertEvaluator {
         case .securityScore: return current.securityScoreBasis == prior.securityScoreBasis
         case .mobileOSCurrentPct:
             return MobileSummary.osCurrentComparable(current.mobile, prior.mobile)
+        // A stale_count drop across a changed threshold or basis is the rule, not the fleet.
+        case .staleCount: return DailySummary.staleComparable(current, prior)
+        case .mobileStaleCount: return DailySummary.mobileStaleComparable(current, prior)
+        // A change of the levels or the floor moves the count without the fleet changing
+        // (`TrendStore.comparablePoints` compares on the same `basis`).
+        case .appInstallersAtLevelCount:
+            return current.appInstallersHealth?.basis == prior.appInstallersHealth?.basis
+        case .patchPoliciesAtLevelCount:
+            return current.patchPolicyHealth?.basis == prior.patchPolicyHealth?.basis
         default: return true
         }
     }

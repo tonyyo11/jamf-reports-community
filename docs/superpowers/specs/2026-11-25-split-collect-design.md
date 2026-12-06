@@ -107,7 +107,7 @@ What is not known: no log yet shows a healthy fleet (every source answering) run
 minutes. The one large-fleet report (5,923 Macs, 2.12 rc1) spent its hours in one source,
 `patch-status`, timing out; 2.12's timeout hold, title-by-title walk and `collect_skip` answered
 that, and the decision log (2026-11-18) records that every other source then collected near
-instantly. The author's production server's slowest source took 24 seconds. So summary provenance,
+instantly. On a real server the slowest source took 24 seconds. So summary provenance,
 report timing on a split day and shared-workspace continuation are only sketched (Future
 Improvements) and wait on the measurement gate.
 

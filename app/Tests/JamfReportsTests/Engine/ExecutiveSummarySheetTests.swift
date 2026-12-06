@@ -256,7 +256,7 @@ final class ExecutiveSummarySheetTests: XCTestCase {
         let fixture = fixturesDir.appendingPathComponent("jamf-cli-data/security/security.json")
         try Data(contentsOf: fixture)
             .write(to: securityDir.appendingPathComponent(
-                "security_\(stamp.string(from: Date().addingTimeInterval(-3600))).json"))
+                "security_\(stamp.string(from: Date.testNoon.addingTimeInterval(-3600))).json"))
         let policy = """
         security_policy:
           controls:
@@ -266,9 +266,10 @@ final class ExecutiveSummarySheetTests: XCTestCase {
             gatekeeper: ignore
         """
         let config = try ConfigLoader.loadFromString(policy)
-        let m = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
+        let m = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir, now: .testNoon)
         let summaries = dataDir.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summaries)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: .testNoon)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
         XCTAssertEqual(m.actionItemsP0, summary.actionItemsP0)
         XCTAssertEqual(m.actionItemsP1, summary.actionItemsP1)

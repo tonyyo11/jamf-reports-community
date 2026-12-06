@@ -130,12 +130,12 @@ extension WorkspaceStore {
 
     // MARK: Heavy-tier staleness (launch prompt)
 
-    /// Age threshold (days) past which heavy-tier data triggers the Overview
-    /// refresh prompt and audit data auto-refreshes on launch.
+    /// Age threshold (days) past which audit data auto-refreshes on launch. The Overview's
+    /// heavy-tier prompt judges each tier by its own cadence (`CollectionTier.staleAfter`).
     nonisolated static let heavyTierStaleDays = 2
 
     /// Populate `staleHeavyTiers` with the .inventory / .scan tiers holding an
-    /// expected kind whose newest snapshot is older than `heavyTierStaleDays`.
+    /// expected kind whose newest snapshot is older than its tier's `staleAfter`.
     ///
     /// Heavy tiers are never auto-collected — per-device queries can stall
     /// on-prem Jamf Pro for minutes. The Overview prompt's button is the only
@@ -148,15 +148,13 @@ extension WorkspaceStore {
         let activeProfile = profile
         let jamfCLIVersion = self.jamfCLIVersion
         let resolveAuth = resolveAuthMethod
-        let threshold = TimeInterval(Self.heavyTierStaleDays) * 86_400
         let (stale, noData) = await Task.detached(priority: .utility) {
             let expected = Self.expectedKinds(
                 profile: activeProfile, jamfCLIVersion: jamfCLIVersion,
                 auth: resolveAuth(activeProfile))
-            let stale = Self.staleTiers(profile: activeProfile, olderThan: threshold,
-                                        expectedKinds: expected)
+            let stale = Self.staleTiers(profile: activeProfile, expectedKinds: expected)
             return (stale, Self.tiersWithNoData(profile: activeProfile, among: stale,
-                                                expectedKinds: expected, olderThan: threshold))
+                                                expectedKinds: expected))
         }.value
         // Profile may have switched while the probe ran off-actor.
         guard profile == activeProfile else { return }
@@ -645,7 +643,7 @@ extension WorkspaceStore {
     }
 
     /// Heavy tiers holding an expected kind whose newest snapshot is older than
-    /// `threshold`, or that never landed (#181: once the workspace directory
+    /// `threshold` (nil: its tier's `staleAfter`), or that never landed (#181: once the workspace directory
     /// exists, the prompt is the only heavy-collect affordance a fresh workspace
     /// has; a missing workspace is the Overview init banner's job). Only
     /// `expectedKinds` count, and not one whose last failure repeats on retry,
@@ -653,7 +651,7 @@ extension WorkspaceStore {
     /// holds the prompt up. A tier with none is never stale.
     nonisolated static func staleTiers(
         profile: String,
-        olderThan threshold: TimeInterval,
+        olderThan threshold: TimeInterval? = nil,
         expectedKinds: [String],
         now: Date = Date()
     ) -> [CollectionTier] {
@@ -672,7 +670,7 @@ extension WorkspaceStore {
     /// the contradictory "missing" right after a successful first collect.
     nonisolated static func tiersWithNoData(
         profile: String, among tiers: [CollectionTier],
-        expectedKinds: [String], olderThan threshold: TimeInterval, now: Date = Date()
+        expectedKinds: [String], olderThan threshold: TimeInterval? = nil, now: Date = Date()
     ) -> Set<CollectionTier> {
         guard workspaceCollectedRecently(profile: profile, now: now) else { return [] }
         return Set(tiers.filter { tier in
@@ -687,7 +685,7 @@ extension WorkspaceStore {
     /// with its cause, and this prompt's button would only force the tier again.
     private nonisolated static func staleKinds(
         profile: String, tier: CollectionTier, expectedKinds: [String],
-        olderThan threshold: TimeInterval, now: Date
+        olderThan threshold: TimeInterval?, now: Date
     ) -> (neverLanded: [String], aged: [String]) {
         let state = (try? WorkspacePaths.stateDir(for: profile)).map(StateFileStore.init)
         var neverLanded: [String] = []
@@ -695,7 +693,7 @@ extension WorkspaceStore {
         for kind in expectedKinds where CollectionTier.tier(forReport: kind) == tier {
             if let state, lastFailureRepeatsOnRetry(kind, in: state) { continue }
             if let age = newestSnapshotAge(profile: profile, kind: kind, now: now) {
-                if age >= threshold { aged.append(kind) }
+                if age >= threshold ?? tier.staleAfter { aged.append(kind) }
             } else {
                 neverLanded.append(kind)
             }

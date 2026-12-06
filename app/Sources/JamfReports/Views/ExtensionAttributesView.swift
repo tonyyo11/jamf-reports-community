@@ -278,22 +278,25 @@ struct ExtensionAttributesView: View {
     }
 
     private var kpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             StatTile(
                 label: L("Defined EAs"),
                 value: snapshot.definedEAs > 0 ? "\(snapshot.definedEAs)" : "--",
-                sub: snapshot.definedEAs > 0 ? L("In Jamf Pro") : L("Definitions not collected")
+                sub: snapshot.definedEAs > 0 ? L("In Jamf Pro") : L("Definitions not collected"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("EAs With Results"),
                 value: "\(snapshot.reportingEAs)",
-                sub: L("In the latest results")
+                sub: L("In the latest results"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Total Computers"),
                 value: "\(snapshot.totalDevices)",
-                sub: L("With EA result data")
+                sub: L("With EA result data"),
+                fillsHeight: true
             )
         }
     }

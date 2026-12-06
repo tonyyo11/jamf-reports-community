@@ -1,12 +1,16 @@
 import Foundation
 
-/// What the score's two currency factors read from the cached macOS SOFA feed
-/// (`jamf-cli-data/sofa/macos_data_feed.json`, written by `SOFAFeedService.refresh`): every
-/// release of each major version with its date, and the newest XProtect.
+/// What the score's two currency factors and the exploited-vulnerability exposure read from
+/// the cached macOS SOFA feed (`jamf-cli-data/sofa/macos_data_feed.json`, written by
+/// `SOFAFeedService.refresh`): every release of each major version with its date and the
+/// vulnerabilities Apple says may have been actively exploited that it fixed, and the newest
+/// XProtect.
 struct SOFAScoreFeed: Sendable, Equatable {
     struct Release: Sendable, Equatable {
         let version: String
         let date: Date
+        /// The feed's `ActivelyExploitedCVEs` for this release; empty when it lists none.
+        var exploitedCVEs: [String] = []
     }
 
     /// Releases by major version, newest version first.
@@ -33,7 +37,8 @@ struct SOFAScoreFeed: Sendable, Equatable {
                 else { continue }
                 var releases = byMajor[major] ?? []
                 if !releases.contains(where: { $0.version == version }) {
-                    releases.append(Release(version: version, date: date))
+                    releases.append(Release(version: version, date: date,
+                                            exploitedCVEs: item.exploitedCVEs))
                 }
                 byMajor[major] = releases
             }
@@ -81,7 +86,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
 
     /// The feed is trusted on TLS alone, so a release dated ahead of now would otherwise stretch
     /// the grace period without bound. A day of allowance covers time zones on release day.
-    private static func isFutureDated(_ date: Date, now: Date) -> Bool {
+    static func isFutureDated(_ date: Date, now: Date) -> Bool {
         date > now.addingTimeInterval(86_400)
     }
 
@@ -155,14 +160,20 @@ struct SOFAScoreFeed: Sendable, Equatable {
     private struct Item: Decodable {
         let productVersion: String?
         let releaseDate: String?
+        let exploitedCVEs: [String]
 
         enum CodingKeys: String, CodingKey {
             case productVersion = "ProductVersion"
             case releaseDate = "ReleaseDate"
+            case exploitedCVEs = "ActivelyExploitedCVEs"
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            // Only text IDs: the feed is trusted on TLS alone and the IDs reach the screen.
+            exploitedCVEs = ((try? c.decodeIfPresent([Lossy<String>].self, forKey: .exploitedCVEs))?
+                .compactMap(\.value) ?? [])
+                .map { ConfigSchema.displayText($0) }.filter { !$0.isEmpty }
             productVersion = try? c.decodeIfPresent(String.self, forKey: .productVersion)
             releaseDate = try? c.decodeIfPresent(String.self, forKey: .releaseDate)
         }

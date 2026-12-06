@@ -1304,13 +1304,16 @@ struct TrendSeries: Identifiable, Sendable {
         }
 
         /// Returns the tenant-specific label when one is configured; otherwise
-        /// the metric's static `displayLabel`. `.compliance` follows
+        /// the metric's static `displayLabel`. `.stale` names `staleDays`. `.compliance` follows
         /// `compliance.baseline_label`, unless the figure is the four-control proxy
         /// (`complianceIsProxy`), which is never named after a benchmark; `.edrAgent` follows
         /// the agent the score counts as EDR (e.g. "CrowdStrike Falcon coverage").
         func displayLabel(
-            benchmarkLabel: String?, edrAgentName: String? = nil, complianceIsProxy: Bool = false
+            benchmarkLabel: String?, edrAgentName: String? = nil, complianceIsProxy: Bool = false,
+            staleDays: Int? = nil
         ) -> String {
+            // The workspace's own `stale_device_days`, never a fixed 30.
+            if case .stale = self, let days = staleDays { return L("Stale Computers (>\(days)d)") }
             if case .compliance = self, complianceIsProxy {
                 return L("Compliance (4-control proxy)")
             }

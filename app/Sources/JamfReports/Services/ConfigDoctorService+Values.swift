@@ -37,6 +37,35 @@ extension ConfigDoctorService {
         rows += alertValueRows(config.alerts, raw: raw)
         rows += productValueRows(config, profile: profile)
         rows += displayValueRows(raw)
+        rows += chartStyleValueRows(raw)
+        return rows
+    }
+
+    /// `charts.story` and `charts.palette` that are not one of their values read as the
+    /// default.
+    static func chartStyleValueRows(_ raw: [String: Any]) -> [DoctorRow] {
+        func typed(_ key: String) -> String? {
+            guard let value = ConfigLoader.rawValue(at: ["charts", key], in: raw),
+                  !(value is NSNull) else { return nil }
+            return (value as? String).map(shown) ?? "\(value)"
+        }
+        var rows: [DoctorRow] = []
+        if let value = typed("story"),
+           (ConfigLoader.rawValue(at: ["charts", "story"], in: raw) as? String)
+            .flatMap(ChartStory.init(typed:)) == nil {
+            rows.append(valueRow(
+                "charts.story",
+                L("\(value) is not plain, guided or annotated, so charts are guided."),
+                L("Set it to plain, guided or annotated, or choose it under Customize › Chart style.")))
+        }
+        if let value = typed("palette"),
+           (ConfigLoader.rawValue(at: ["charts", "palette"], in: raw) as? String)
+            .flatMap(ChartColourSet.init(typed:)) == nil {
+            rows.append(valueRow(
+                "charts.palette",
+                L("\(value) is not standard or colour_blind_safe, so charts use the standard colours."),
+                L("Set it to standard or colour_blind_safe, or choose it under Customize › Chart style.")))
+        }
         return rows
     }
 

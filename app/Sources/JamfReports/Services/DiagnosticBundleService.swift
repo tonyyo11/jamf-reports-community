@@ -279,7 +279,7 @@ final class DiagnosticRedactor {
     /// label and file names. It is often the organisation's name, so it is removed wherever it
     /// appears, file names included.
     func seedWorkspaceNames(_ names: [String]) {
-        // A workspace name is often the organisation's, and short ones ("CBP") are common.
+        // A workspace name is often the organisation's, and short ones ("IT") are common.
         workspaceNameRegex = Self.boundedLiteralRegex(names, minLength: 2)
     }
 

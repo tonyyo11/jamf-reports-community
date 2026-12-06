@@ -3,7 +3,7 @@ import XCTest
 
 /// Per-kind data-freshness health: the twin of `AutomationHealthTests`.
 ///
-/// The field defect these pin: on a production tenant, `Managed Freshness`
+/// The field defect these pin: on a real tenant, `Managed Freshness`
 /// runs recorded OK on consecutive days while `security` sat 35 days stale and
 /// `computers` 99 days stale. `ReportEngine.collect` warns and falls back to
 /// cache when one kind fails, and that warning never reached the run's exit
@@ -106,7 +106,7 @@ final class DataFreshnessHealthTests: XCTestCase {
     // MARK: - Never-collected
 
     func testNeverCollectedKindAlarmsOnAnEstablishedWorkspace() {
-        // prod's `update-device-failures: never` — a real gap, not a new install.
+        // a field report's `update-device-failures: never` — a real gap, not a new install.
         let issues = DataFreshnessHealth.evaluate(
             states: [
                 state("overview", successAgo: 600),
@@ -154,7 +154,7 @@ final class DataFreshnessHealthTests: XCTestCase {
     // MARK: - Protect kinds
 
     func testProtectKindsAreJudgedOnTheRefreshCadence() {
-        XCTAssertEqual(DataFreshnessHealth.protectKinds.count, 6)
+        XCTAssertEqual(DataFreshnessHealth.protectKinds.count, 9)
         XCTAssertNil(CollectionTier.tier(forReport: "protect-alerts"),
                      "the tier map stays Pro-only; freshness maps Protect itself")
         XCTAssertTrue(DataFreshnessHealth.evaluate(

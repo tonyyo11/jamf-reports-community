@@ -3,7 +3,7 @@ import XCTest
 
 /// The automatic collects — hourly self-remediation and catch-up-on-wake — must
 /// never start while another collect is running: not one this process started
-/// (Initialize on a 662-Mac tenant was still collecting when remediation began
+/// (Initialize on a tenant of several hundred Macs was still collecting when remediation began
 /// a second fan-out) and not a `--tick` process holding the tick lock. Standing
 /// down must also leave the hour/day marker unclaimed, so the next pass retries
 /// instead of waiting out the window.

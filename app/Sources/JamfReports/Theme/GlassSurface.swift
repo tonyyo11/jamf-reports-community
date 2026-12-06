@@ -71,6 +71,17 @@ enum GlassShape {
     }
 }
 
+/// What a glass surface is drawn as. Reduce Transparency wins over native glass, on every
+/// macOS version: the user asked for a solid surface.
+enum GlassSurfaceKind: Equatable {
+    case native, material, solid
+
+    static func resolve(reduceTransparency: Bool, nativeGlassAvailable: Bool) -> GlassSurfaceKind {
+        if reduceTransparency { return .solid }
+        return nativeGlassAvailable ? .native : .material
+    }
+}
+
 // MARK: - Implementation
 
 private struct AppGlass: ViewModifier {
@@ -85,7 +96,9 @@ private struct AppGlass: ViewModifier {
         // Reduce Transparency wins even on 26: Apple's guidance is to drop glass
         // for a solid surface when the user asks for it.
         #if compiler(>=6.2)
-        if #available(macOS 26, *), !reduceTransparency {
+        if #available(macOS 26, *),
+           GlassSurfaceKind.resolve(reduceTransparency: reduceTransparency,
+                                    nativeGlassAvailable: true) == .native {
             content.modifier(NativeGlass(shape: shape, tint: tint, interactive: interactive))
         } else {
             fallback(content)
@@ -97,16 +110,18 @@ private struct AppGlass: ViewModifier {
 
     @ViewBuilder
     private func fallback(_ content: Content) -> some View {
-        content
+        let solid = GlassSurfaceKind.resolve(
+            reduceTransparency: reduceTransparency, nativeGlassAvailable: false) == .solid
+        return content
             .background(
-                reduceTransparency
+                solid
                     ? AnyShapeStyle(Theme.Colors.winBG2)
                     : AnyShapeStyle(.regularMaterial),
                 in: shape.anyShape
             )
             .overlay(
                 shape.strokeOverlay(
-                    reduceTransparency ? Theme.Colors.hairlineStrong : border,
+                    solid ? Theme.Colors.hairlineStrong : border,
                     lineWidth: 0.5
                 )
             )

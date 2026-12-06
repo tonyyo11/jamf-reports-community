@@ -648,4 +648,36 @@ final class MetricAlertEvaluatorTests: XCTestCase {
         XCTAssertEqual(hits.count, 1)
         XCTAssertFalse(AlertMetric.jamfProNotificationCount.isPercentage)
     }
+
+    // MARK: - Levels drawn on Trends
+
+    /// Only an enabled block's `below` and `above` rules on a figure Trends charts become a
+    /// level; a drop rule has no fixed level and a figure Trends lacks has no chart.
+    func testChartLevelsComeFromEnabledBelowAndAboveRulesOnly() {
+        let rules = [
+            AlertRule(metric: "filevault_pct", when: "below", threshold: 90),
+            AlertRule(metric: "stale_count", when: "above", threshold: 25),
+            AlertRule(metric: "patch_pct", when: "drops_more_than", threshold: 5),
+            AlertRule(metric: "cve_pct", when: "below", threshold: 80),
+        ]
+        XCTAssertEqual(AlertLevel.levels(in: AlertsConfig(enabled: true, rules: rules)), [
+            AlertLevel(metric: .fileVault, threshold: 90, isBelow: true),
+            AlertLevel(metric: .stale, threshold: 25, isBelow: false),
+        ])
+        XCTAssertEqual(AlertLevel.levels(in: AlertsConfig(enabled: false, rules: rules)), [])
+        XCTAssertEqual(AlertLevel.levels(in: nil), [])
+    }
+
+    /// Each mapped Trends series reads the same figure the rule does.
+    func testEveryMappedTrendMetricReadsTheAlertsFigure() {
+        let summary = DailySummary(
+            date: "2026-11-01", totalDevices: 120, fileVaultPct: 91.5, compliancePct: 80,
+            staleCount: 7, osCurrentPct: 64, crowdstrikePct: nil, patchPct: 77,
+            source: "jamf-cli", securityScore: 83)
+        for metric in AlertMetric.allCases {
+            guard let trend = metric.trendMetric, metric.value(in: summary) != nil else { continue }
+            XCTAssertEqual(TrendStore.trendValue(trend, in: summary), metric.value(in: summary),
+                           "\(metric.rawValue) and \(trend.rawValue) read different figures")
+        }
+    }
 }

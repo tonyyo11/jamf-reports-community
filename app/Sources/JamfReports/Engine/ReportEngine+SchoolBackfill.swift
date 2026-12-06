@@ -10,7 +10,7 @@ extension ReportEngine {
     /// the only cost of a later run. `staleDays` is asked for only when a pass will run. A
     /// refused `state` folder warns and skips the pass, so nothing repeats on every collect.
     static func backfillSchoolHistoryOnce(
-        dataDir: URL, summariesDir: URL, staleDays: () -> Int, now: Date = Date(),
+        dataDir: URL, summariesDir: URL, staleDays: () -> Int, now: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         guard let stateDir = WorkspacePaths.confinedFolderOrWarn(
@@ -47,7 +47,7 @@ extension ReportEngine {
     /// today's, and an old version list judged against it would read as behind. A snapshot
     /// stamped on a day after `now`'s is skipped and counted in one `[warn]`.
     static func backfillSchoolSummaries(
-        dataDir: URL, summariesDir: URL, staleDays: Int, now: Date = Date(),
+        dataDir: URL, summariesDir: URL, staleDays: Int, now: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> (written: Int, writeFailures: Int) {
         let kind = SchoolFleetService.devicesKind

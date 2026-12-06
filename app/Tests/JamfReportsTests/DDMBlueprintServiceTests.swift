@@ -282,7 +282,7 @@ final class DDMBlueprintServiceTests: XCTestCase {
     func testCacheSourceStaleBeyondWindow() throws {
         let blueprintsURL = tempDir.appendingPathComponent("bp.json")
         try Data("[]".utf8).write(to: blueprintsURL)
-        let stale = Date(timeIntervalSinceNow: -48 * 3600)
+        let stale = Date(timeIntervalSinceNow: -7 * 86_400) // past the inventory tier's 6 days
         try FileManager.default.setAttributes([.modificationDate: stale],
                                               ofItemAtPath: blueprintsURL.path)
         let snapshot = DDMBlueprintService.load(

@@ -18,6 +18,9 @@ final class SecurityScoreInputsTests: XCTestCase {
 
     private nonisolated(unsafe) var root: URL!
     private let profile = "scoreinputs"
+    /// One clock for the snapshots and the summary's day, so a run across midnight
+    /// cannot date them apart.
+    private let now = Date()
 
     private static let yaml = """
         security_agents:
@@ -57,7 +60,7 @@ final class SecurityScoreInputsTests: XCTestCase {
     ) throws {
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         try Data(config.utf8).write(to: workspace.appendingPathComponent("config.yaml"))
-        let when = Date().addingTimeInterval(-3600)
+        let when = now.addingTimeInterval(-3600)
         try GoldenFleetWorkspace.writeSnapshot(
             kind: "security", dataDir: dataDir, at: when,
             rows: GoldenFleetWorkspace.securitySummaryPayload(
@@ -77,7 +80,7 @@ final class SecurityScoreInputsTests: XCTestCase {
     /// Four Macs in the `computers` snapshot, a SOFA feed whose releases are all long past
     /// their grace period, patch-status and device-compliance, so every default factor has data.
     private func writeNativeSnapshots() throws {
-        let when = Date().addingTimeInterval(-3600)
+        let when = now.addingTimeInterval(-3600)
         func mac(_ secureBoot: String, _ xprotect: String, _ os: String) -> [String: Any] {
             ["security": ["secureBootLevel": secureBoot, "xprotectVersion": xprotect,
                           "bootstrapTokenEscrowedStatus": "ESCROWED"],
@@ -262,7 +265,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         let config = try load()
 
         let summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summariesDir)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
 
         let posture = SecurityPostureService.load(profile: profile)
@@ -286,7 +290,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         try writeNativeSnapshots()
         let config = try load()
         let summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summariesDir)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
         let screen = SecurityPostureView.score(SecurityPostureService.load(profile: profile))
         let workbook = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
@@ -310,7 +315,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         try writeNativeSnapshots()
         let config = try load()
         let summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summariesDir)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
 
         XCTAssertEqual(summary.securityScoreBasis, "sip=10")
@@ -326,10 +332,10 @@ final class SecurityScoreInputsTests: XCTestCase {
     /// one is current, with `grace_days: 1` it is behind.
     func testTheSummarysXProtectShareUsesTheListedGracePeriod() throws {
         let released = ISO8601DateFormatter().string(
-            from: Date().addingTimeInterval(-3 * 86_400))
+            from: now.addingTimeInterval(-3 * 86_400))
         func summaryShare(listing: String) throws -> Double? {
             try writeWorkspace(config: Self.yaml + listing)
-            let when = Date().addingTimeInterval(-3600)
+            let when = now.addingTimeInterval(-3600)
             func mac(_ xprotect: String) -> [String: Any] {
                 ["security": ["xprotectVersion": xprotect]]
             }
@@ -342,7 +348,7 @@ final class SecurityScoreInputsTests: XCTestCase {
             let summariesDir = root.appendingPathComponent(
                 "summaries-\(UUID().uuidString)", isDirectory: true)
             ReportEngine(config: try load(), dataDir: dataDir)
-                .emitSummaryJSON(summariesDir: summariesDir)
+                .emitSummaryJSON(summariesDir: summariesDir, day: now)
             return try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first).xprotectPct
         }
         XCTAssertEqual(try summaryShare(listing: ""), 100.0)
@@ -364,7 +370,8 @@ final class SecurityScoreInputsTests: XCTestCase {
             """)
         let config = try load()
         let summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summariesDir)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
         XCTAssertNil(summary.mscpScorePct)
         XCTAssertEqual(
@@ -408,7 +415,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         ]
         let note = try XCTUnwrap(
             TrendStore.securityScoreDefinitionNote(in: days, edrAgentName: "Falcon"))
-        XCTAssertTrue(note.contains("on 2026-10-05"), note)
+        XCTAssertTrue(note.contains("from 2026-10-05"), note)
+        XCTAssertTrue(note.contains("Before, it weighed FileVault, SIP and Firewall"), note)
         XCTAssertTrue(note.contains("Falcon connected"), note)
         XCTAssertTrue(note.contains("mSCP baseline"), note)
 
@@ -416,7 +424,8 @@ final class SecurityScoreInputsTests: XCTestCase {
             "2026-10-07", score: 82, basis: "filevault=15,agent:Nessus=5,os_current=15")]
         let newer = try XCTUnwrap(
             TrendStore.securityScoreDefinitionNote(in: current, edrAgentName: "Falcon"))
-        XCTAssertTrue(newer.contains("on 2026-10-07"), newer)
+        XCTAssertTrue(newer.contains("from 2026-10-07"), newer)
+        XCTAssertTrue(newer.contains("Falcon connected"), newer)
         XCTAssertTrue(newer.contains("FileVault, Nessus connected, macOS current (30-day grace)"),
                       newer)
         // One basis through the visible range: nothing to say.

@@ -1,0 +1,4 @@
+[
+  {"description": "Invented description A", "name": "Invented prevent set A", "plans": "Invented plan 1", "preventLists": "Invented list", "preventListsCount": 1, "uuid": "00000000-0000-0000-0000-000000000001"},
+  {"description": "Invented description B", "name": "Invented prevent set B", "plans": "", "preventLists": "Invented list", "preventListsCount": 1, "uuid": "00000000-0000-0000-0000-000000000002"}
+]

@@ -76,6 +76,23 @@
 								<string>W12</string>
 
 								<!--
+									key:     groupSmallOSVersions
+									value:   boolean, default true
+									The macOS donuts show the six versions with the most Macs
+									and the newest; the rest go in one Other slice.
+								-->
+								<key>groupSmallOSVersions</key>
+								<true/>
+
+								<!--
+									key:     trendPillMiniCharts
+									value:   boolean, default true
+									The small line in each metric button on Trends.
+								-->
+								<key>trendPillMiniCharts</key>
+								<false/>
+
+								<!--
 									key:     hiddenTabs
 									value:   string, comma-separated tab names, default empty
 									Sidebar tabs to hide. Overview, Computers, Data Sources and

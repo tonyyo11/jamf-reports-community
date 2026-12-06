@@ -568,7 +568,7 @@ final class CollectHonestyTests: XCTestCase {
 
         let collector = LogTextCollector()
         let outcome = ReportEngine(config: ReportConfig(), dataDir: dataDir)
-            .emitSummaryJSON(summariesDir: summariesDir, onLine: collector.append)
+            .emitSummaryJSON(summariesDir: summariesDir, day: anchor, onLine: collector.append)
 
         XCTAssertEqual(outcome, .writeFailed)
         XCTAssertNil(outcome.partialReason,
@@ -620,12 +620,12 @@ final class CollectHonestyTests: XCTestCase {
                 .appendingPathComponent("security_\(GoldenFleetClock.stamp(anchor)).json"))
 
         let engine = ReportEngine(config: ReportConfig(), dataDir: dataDir)
-        let first = engine.emitSummaryJSON(summariesDir: summariesDir)
+        let first = engine.emitSummaryJSON(summariesDir: summariesDir, day: anchor)
         XCTAssertEqual(first, .wrote)
         XCTAssertNil(first.partialReason)
         // Second call the same day keeps the first run's file — today's point is
         // still on disk, which is the question the outcome answers.
-        let second = engine.emitSummaryJSON(summariesDir: summariesDir)
+        let second = engine.emitSummaryJSON(summariesDir: summariesDir, day: anchor)
         XCTAssertEqual(second, .keptExisting)
         XCTAssertNil(second.partialReason, "a kept summary is not a partial run")
     }

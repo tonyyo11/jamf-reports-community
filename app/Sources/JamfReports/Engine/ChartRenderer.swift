@@ -9,6 +9,10 @@ struct ChartSeries: Sendable {
     let label: String
     let color: CGColor
     let points: [(date: Date, value: Double)]
+    /// Days the series' definition changed: the line chart breaks there and marks the day.
+    var definitionChanges: [Date] = []
+    /// What the latest of those changes changed, appended to its footnote clause.
+    var definitionChangeReason: String? = nil
 }
 
 struct BarChartData: Sendable {
@@ -130,14 +134,20 @@ enum ChartRenderer {
         guard let first = days.min(), let last = days.max() else { return }
         let scale = axisScale(maxValue: byDay.flatMap(\.values).max() ?? 0, kind: yAxis)
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
-        let note = joinedNote(footnote, singleDayNote(first: first, last: last, calendar: calendar))
+        let changes = series.map { Set($0.definitionChanges.map(calendar.startOfDay)) }
+        let note = joinedNote(
+            joinedNote(definitionChangeNote(series, calendar: calendar), footnote),
+            singleDayNote(first: first, last: last, calendar: calendar))
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
 
         drawYAxis(ctx: ctx, plot: lay.plot, scale: scale, labels: ticks)
         drawDateLabels(ctx: ctx, lay: lay, first: first, last: last, calendar: calendar)
-        for (s, values) in zip(series, byDay) {
-            let pts = values.keys.sorted().map { d in
+        drawDefinitionMarkers(ctx: ctx, days: changes.reduce(into: Set<Date>()) { $0.formUnion($1) },
+                              first: first, last: last, plot: lay.plot)
+        for (index, (s, values)) in zip(series, byDay).enumerated() {
+            let days = values.keys.sorted()
+            let pts = days.map { d in
                 CGPoint(x: xPosition(d, first: first, last: last, plot: lay.plot),
                         y: yPosition(values[d] ?? 0, scale: scale, plot: lay.plot))
             }
@@ -146,7 +156,10 @@ enum ChartRenderer {
             ctx.setLineWidth(2.5)
             if pts.count > 1 {
                 ctx.move(to: start)
-                for pt in pts.dropFirst() { ctx.addLine(to: pt) }
+                // A day whose definition changed starts a new stroke, not a join.
+                for (day, pt) in zip(days, pts).dropFirst() {
+                    if changes[index].contains(day) { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+                }
                 ctx.strokePath()
             }
             ctx.setFillColor(s.color)
@@ -158,6 +171,125 @@ enum ChartRenderer {
         drawChrome(ctx: ctx, lay: lay, title: title,
                    legend: series.map { ChartLegendEntry(label: $0.label, color: $0.color) },
                    yLabel: yLabel, footnote: note)
+    }
+
+    /// A dashed vertical line, labelled at the top of the plot, on each day a definition changed.
+    private static func drawDefinitionMarkers(
+        ctx: CGContext, days: Set<Date>, first: Date, last: Date, plot: CGRect
+    ) {
+        let text = "Measured differently"
+        let width = textWidth(text, fontSize: Style.noteFont)
+        let xs = days.sorted().map { xPosition($0, first: first, last: last, plot: plot) }
+        let labelled = labelledMarkers(xs, labelWidth: width + 8)
+        for (index, x) in xs.enumerated() {
+            ctx.saveGState()
+            ctx.setStrokeColor(muted)
+            ctx.setLineWidth(1)
+            ctx.setLineDash(phase: 0, lengths: [5, 4])
+            ctx.move(to: CGPoint(x: x, y: plot.minY))
+            ctx.addLine(to: CGPoint(x: x, y: plot.maxY))
+            ctx.strokePath()
+            ctx.restoreGState()
+            guard labelled.contains(index) else { continue }
+            // Right of the line, or left of it where the plot ends first.
+            let fitsRight = x + 4 + width <= plot.maxX
+            drawText(ctx: ctx, text: text,
+                     at: CGPoint(x: fitsRight ? x + 4 : x - 4, y: plot.minY + 8),
+                     fontSize: Style.noteFont, color: muted,
+                     alignment: fitsRight ? .left : .right)
+        }
+    }
+
+    /// Which of the markers at sorted positions `xs` carry a label: the first, then each one at
+    /// least `labelWidth` past the last labelled, so markers close together share one label
+    /// instead of printing over each other.
+    nonisolated static func labelledMarkers(_ xs: [CGFloat], labelWidth: CGFloat) -> Set<Int> {
+        var labelled: Set<Int> = []
+        var lastX: CGFloat?
+        for (index, x) in xs.enumerated() where lastX.map({ x - $0 >= labelWidth }) ?? true {
+            labelled.insert(index)
+            lastX = x
+        }
+        return labelled
+    }
+
+    /// "Patch % measured differently from 3 Nov 2026", one clause per series that changed.
+    static func definitionChangeNote(_ series: [ChartSeries], calendar: Calendar) -> String? {
+        let clauses = series.flatMap { s in
+            let days = s.definitionChanges.sorted()
+            return days.map { day in
+                let clause = "\(s.label) measured differently from \(dayLabel(day, calendar: calendar, withYear: true))"
+                guard day == days.last, let reason = s.definitionChangeReason else { return clause }
+                return "\(clause): \(reason)"
+            }
+        }
+        return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
+    }
+
+    /// One takeaway per series, over the days since its last definition change, for a chart's
+    /// footnote: "Patch rose from 70.0% to 82.0% since 4 Nov 2026."
+    static func takeawayNote(
+        _ series: [ChartSeries], yAxis: ChartYAxis, format: PercentFormat
+    ) -> String? {
+        let calendar = chartCalendar()
+        let sentences = series.compactMap { s -> String? in
+            let start = s.definitionChanges.max().map(calendar.startOfDay)
+            let points = s.points.sorted { $0.date < $1.date }
+                .filter { p in start.map { calendar.startOfDay(for: p.date) >= $0 } ?? true }
+            guard points.count >= 2, let first = points.first, let last = points.last else {
+                return nil
+            }
+            let label = s.label.hasSuffix(" %") ? String(s.label.dropLast(2)) : s.label
+            return TrendChange.takeaway(
+                label: label, unit: yAxis == .percent ? "%" : "", first: first.value,
+                last: last.value, since: dayLabel(first.date, calendar: calendar, withYear: true),
+                format: format, range: TrendChange.range(of: points.map(\.value)))
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    /// A trend chart's footnote for `charts.story`: nothing at `plain`, the takeaway at
+    /// `guided`, and for a single line at `annotated` its high, low and largest change too.
+    static func storyNote(
+        _ series: [ChartSeries], yAxis: ChartYAxis, format: PercentFormat, story: ChartStory
+    ) -> String? {
+        guard story.tellsTakeaway else { return nil }
+        let takeaway = takeawayNote(series, yAxis: yAxis, format: format)
+        guard story.annotates, series.count == 1, let line = series.first,
+              let highlights = highlightsNote(line, yAxis: yAxis, format: format) else {
+            return takeaway
+        }
+        return [takeaway, highlights].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// "High 82.0% (5 Nov 2026), low 70.0% (3 Nov 2026), largest change +12.0 pp (3 Nov 2026)."
+    /// The largest change never spans a definition change. English: workbooks are not
+    /// translated.
+    static func highlightsNote(
+        _ series: ChartSeries, yAxis: ChartYAxis, format: PercentFormat
+    ) -> String? {
+        let calendar = chartCalendar()
+        let points = series.points.sorted { $0.date < $1.date }
+        let changes = Set(series.definitionChanges.map(calendar.startOfDay))
+        var segment = 0
+        let segments = points.map { point -> Int in
+            if changes.contains(calendar.startOfDay(for: point.date)) { segment += 1 }
+            return segment
+        }
+        guard let highlights = TrendHighlights.compute(
+            points.map { TrendHighlights.Point(date: $0.date, value: $0.value) }, segments: segments)
+        else { return nil }
+        let unit = yAxis == .percent ? "%" : ""
+        func value(_ v: Double) -> String {
+            unit == "%" ? format.text(v) : "\(Int(v.rounded()))"
+        }
+        func day(_ d: Date) -> String { dayLabel(d, calendar: calendar, withYear: true) }
+        let high = "High \(value(highlights.high.value)) (\(day(highlights.high.date)))"
+        let low = "low \(value(highlights.low.value)) (\(day(highlights.low.date)))"
+        guard let change = highlights.largestChange else { return "\(high), \(low)." }
+        let size = TrendChange(unit: unit, polarity: .neutral, first: change.from.value,
+                               last: change.to.value, format: format).pillText
+        return "\(high), \(low), largest change \(size) (\(day(change.to.date)))."
     }
 
     // MARK: - Stacked area chart drawing

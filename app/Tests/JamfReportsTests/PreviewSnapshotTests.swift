@@ -153,7 +153,7 @@ final class PreviewSnapshotTests: XCTestCase {
 
     // MARK: - FreshnessChipRow
 
-    /// `FreshnessChipRow.init(sourceDates:now:withinHours:)` — one fresh
+    /// `FreshnessChipRow.init(sourceDates:now:)` — one fresh
     /// (2h ago), one warn-stale (4d ago), one old (20d ago), pinned to a fixed
     /// `now` for deterministic rendering.
     func testFreshnessChipRowVariants() throws {

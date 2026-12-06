@@ -54,4 +54,54 @@ final class TrendsViewLineSegmentTests: XCTestCase {
         let dates = days([0, 1, 2, 10, 11, 12, 30, 31])
         XCTAssertEqual(TrendsView.lineSegmentIndices(dates), [0, 0, 0, 1, 1, 1, 2, 2])
     }
+
+    /// A day the definition changed starts a new segment even inside a regular history.
+    func testADefinitionChangeBreaksTheLine() {
+        let dates = days([0, 1, 2, 3, 4])
+        XCTAssertEqual(TrendsView.lineSegmentIndices(dates, breaks: [dates[2]]), [0, 0, 1, 1, 1])
+    }
+
+    // MARK: - Shortfall shading
+
+    private func points(_ values: [Double]) -> [TrendPoint] {
+        zip(days(Array(0..<values.count)), values).map { TrendPoint(date: $0, value: $1) }
+    }
+
+    /// A dip under a `below` level is shaded from where the line crosses down to where it
+    /// crosses back, so the shading meets the line.
+    func testADipUnderTheLevelIsShadedBetweenItsCrossings() {
+        let line = points([95, 85, 85, 95])
+        let runs = TrendsView.shortfallRuns(line, segments: [0, 0, 0, 0], threshold: 90, below: true)
+        XCTAssertEqual(runs.count, 1)
+        XCTAssertEqual(runs[0].map(\.value), [90, 85, 85, 90])
+        XCTAssertEqual(runs[0].first?.date, line[0].date.addingTimeInterval(43_200))
+    }
+
+    func testALineThatNeverPassesTheLevelHasNoShading() {
+        XCTAssertEqual(TrendsView.shortfallRuns(points([95, 96, 97]), segments: [0, 0, 0],
+                                                threshold: 90, below: true).count, 0)
+    }
+
+    /// An `above` rule shades over the level; a segment break ends the run, so shading never
+    /// spans a gap or a changed definition.
+    func testAnAboveLevelShadesOverItAndStopsAtABreak() {
+        let runs = TrendsView.shortfallRuns(points([10, 30, 30, 30]), segments: [0, 0, 0, 1],
+                                            threshold: 20, below: false)
+        XCTAssertEqual(runs.map { $0.map(\.value) }, [[20, 30, 30]])
+    }
+
+    func testMarkersCloseTogetherShareOneLabel() {
+        // Breaks after Dec 1 and Dec 3 in a four-week range: one label, not two printed over
+        // each other.
+        let range = days([0])[0]...days([28])[0]
+        XCTAssertEqual(TrendsView.labelledDefinitionChanges(days([25, 27]), domain: range), [0])
+        XCTAssertEqual(TrendsView.labelledDefinitionChanges(days([2, 25, 27]), domain: range),
+                       [0, 1])
+        XCTAssertEqual(TrendsView.labelledDefinitionChanges([], domain: range), [])
+    }
+
+    func testRendererLabelsMarkersALabelWidthApart() {
+        XCTAssertEqual(ChartRenderer.labelledMarkers([10, 50, 130, 200], labelWidth: 100), [0, 2])
+        XCTAssertEqual(ChartRenderer.labelledMarkers([], labelWidth: 100), [])
+    }
 }

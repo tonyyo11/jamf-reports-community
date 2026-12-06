@@ -46,6 +46,37 @@ final class StaleDataBannerTests: XCTestCase {
         }
     }
 
+    // MARK: - Window by the kind's collection tier
+
+    /// Each kind is stale after three missed collects of its own tier: 36 h for a refresh
+    /// kind, 6 days for an inventory kind, 21 days for a weekly scan kind.
+    func testAKindIsJudgedByItsOwnTiersCadence() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func age(_ hours: Double, _ kind: String) -> Bool {
+            CacheSource.from(snapshotDate: now.addingTimeInterval(-hours * 3_600), kind: kind,
+                             now: now) == .fresh
+        }
+        XCTAssertTrue(age(35, "security"))
+        XCTAssertFalse(age(37, "security"))
+        XCTAssertTrue(age(5 * 24, "computers"), "inventory runs every 2 days")
+        XCTAssertFalse(age(7 * 24, "computers"))
+        XCTAssertTrue(age(8 * 24, "ddm-device-status"), "a weekly scan is fresh a day past it")
+        XCTAssertFalse(age(22 * 24, "ddm-device-status"))
+        XCTAssertTrue(age(35, "group-tools-analyze"), "a kind with no tier: the refresh window")
+        XCTAssertFalse(age(37, "group-tools-analyze"))
+        XCTAssertEqual(CacheSource.from(snapshotDate: nil, kind: "computers"), .neverFetchedLive)
+    }
+
+    func testSeveralSourcesAreFreshWhenAnyIs() {
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        let older = old.addingTimeInterval(-86_400)
+        XCTAssertEqual(CacheSource.freshest([.stale(at: old), .fresh]), .fresh)
+        XCTAssertEqual(CacheSource.freshest([.stale(at: older), .stale(at: old),
+                                             .neverFetchedLive]), .stale(at: old))
+        XCTAssertEqual(CacheSource.freshest([.neverFetchedLive, .neverFetchedLive]),
+                       .neverFetchedLive)
+    }
+
     // MARK: - StaleDataBanner rendered copy
 
     func testRendersFreshState() {

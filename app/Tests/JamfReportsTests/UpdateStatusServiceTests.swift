@@ -399,7 +399,7 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertTrue(snapshot.errorDevices.isEmpty)
     }
 
-    /// 2.9 visual pass: jamf-cli prints an empty Go slice as `null`, and prod's scan
+    /// 2.9 visual pass: jamf-cli prints an empty Go slice as `null`, and a real server's scan
     /// has `"error_devices": null` on every run. A strict array made the whole scan
     /// undecodable, the loader fell back to the summary shape, and the screen said
     /// "Failure scan not run" with the chip on "never".
@@ -490,7 +490,7 @@ final class UpdateStatusServiceTests: XCTestCase {
     }
 
     func testCacheSourceWithStaleSnapshotDate() {
-        let stale = Date(timeIntervalSinceNow: -48 * 3600) // 48 hours ago
+        let stale = Date(timeIntervalSinceNow: -7 * 86_400) // past the inventory tier's 6 days
         let snapshot = UpdateStatusService.Snapshot(
             total: 0,
             planTotal: 0,

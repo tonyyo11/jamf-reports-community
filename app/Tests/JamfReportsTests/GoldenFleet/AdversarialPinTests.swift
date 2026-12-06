@@ -10,8 +10,8 @@ import XCTest
 ///
 /// Determinism: all times derive from one local-noon anchor (see
 /// `GoldenFleetClock`) so the suite is timezone-independent. Anything feeding
-/// the digest cache-age gate uses filename stamps near `Date()` because that
-/// gate reads the FILENAME timestamp, not mtime.
+/// the digest cache-age gate uses filename stamps near the anchor, passed as the
+/// summary's day, because that gate reads the FILENAME timestamp, not mtime.
 ///
 /// Sibling of `GoldenFleetTests`; reuses `GoldenFleetWorkspace`/`GoldenFleetClock`
 /// helpers (never edits them).
@@ -99,24 +99,25 @@ final class AdversarialPinTests: XCTestCase {
     /// file is treated as expired.
     func testPin2_FilenameOverMtimePickAndAgeByFilename() throws {
         // --- Part A: which file wins the digest ---
+        let now: Date = anchor
         let root = makeRoot()
         let dataDir = root.appendingPathComponent("data", isDirectory: true)
         let summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
 
         // File A: NEWER filename (10 min ago), total 111, OLDER mtime (5h ago).
-        let newerStamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-600))
+        let newerStamp = GoldenFleetClock.stamp(now.addingTimeInterval(-600))
         let fileA = securityURL(dataDir, stamp: newerStamp)
         try GoldenFleetWorkspace.writeJSON(secPayload(total: 111), to: fileA)
-        try GoldenFleetWorkspace.setModificationDate(fileA, to: Date().addingTimeInterval(-5 * 3600))
+        try GoldenFleetWorkspace.setModificationDate(fileA, to: now.addingTimeInterval(-5 * 3600))
 
         // File B: OLDER filename (2h ago), total 222, NEWER mtime (now).
-        let olderStamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-2 * 3600))
+        let olderStamp = GoldenFleetClock.stamp(now.addingTimeInterval(-2 * 3600))
         let fileB = securityURL(dataDir, stamp: olderStamp)
         try GoldenFleetWorkspace.writeJSON(secPayload(total: 222), to: fileB)
-        try GoldenFleetWorkspace.setModificationDate(fileB, to: Date())
+        try GoldenFleetWorkspace.setModificationDate(fileB, to: now)
 
         ReportEngine(config: ReportConfig(), dataDir: dataDir)
-            .emitSummaryJSON(summariesDir: summariesDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let s = try onlySummary(in: summariesDir)
         // Filename-newest (A, total 111) wins. An mtime picker would return 222.
         XCTAssertEqual(s.totalDevices, 111,
@@ -129,11 +130,11 @@ final class AdversarialPinTests: XCTestCase {
         // Filename stamped 48h ago, but mtime freshly stamped NOW. The margin over the 1h
         // limit keeps the pin about filename-vs-mtime, not about two clock reads agreeing:
         // a CI run at 2h once wrote a summary here and did not reproduce in 75 reruns.
-        let writtenAt = Date().addingTimeInterval(-48 * 3600)
+        let writtenAt = now.addingTimeInterval(-48 * 3600)
         let oldFilename = GoldenFleetClock.stamp(writtenAt)
         let ageFile = securityURL(ageData, stamp: oldFilename)
         try GoldenFleetWorkspace.writeJSON(secPayload(total: 100), to: ageFile)
-        try GoldenFleetWorkspace.setModificationDate(ageFile, to: Date())
+        try GoldenFleetWorkspace.setModificationDate(ageFile, to: now)
         let parsed = try XCTUnwrap(CloudStorage.snapshotTimestamp(of: ageFile),
                                    "stamp \(oldFilename) did not parse, so age falls back to mtime")
         XCTAssertEqual(parsed.timeIntervalSince(writtenAt), 0, accuracy: 1,
@@ -144,10 +145,11 @@ final class AdversarialPinTests: XCTestCase {
         jamf.maxCacheAgeHours = 1          // 48h filename age > 1h limit → expired.
         cfg.jamfCli = jamf
 
-        ReportEngine(config: cfg, dataDir: ageData).emitSummaryJSON(summariesDir: ageSummaries)
+        ReportEngine(config: cfg, dataDir: ageData)
+            .emitSummaryJSON(summariesDir: ageSummaries, day: now)
         XCTAssertTrue(SummaryJSONParser.parseDirectory(ageSummaries).isEmpty,
                       "age-by-filename (48h) exceeds max_cache_age_hours=1 → treated absent → "
-                        + "no summary (parsed \(parsed), now \(Date()))")
+                        + "no summary (parsed \(parsed), now \(now))")
     }
 
     // MARK: - Pin 3 — string counts: "3.0" → 3 (Low), "3.9" → No Data
@@ -202,7 +204,7 @@ final class AdversarialPinTests: XCTestCase {
         try GoldenFleetWorkspace.writePatchStatus(dataDir: dataDir, at: anchor, rows: patchRows)
 
         ReportEngine(config: ReportConfig(), dataDir: dataDir)
-            .emitSummaryJSON(summariesDir: summariesDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: anchor)
         let s = try onlySummary(in: summariesDir)
 
         // Only the total>0 title counts: 80 / 100 = 80.0. A mean that kept the "0%" title
@@ -450,14 +452,15 @@ final class AdversarialPinTests: XCTestCase {
         let dataDir = root.appendingPathComponent("data", isDirectory: true)
         let summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
         // 90 min old → Int(1.5h) = 1 → 1 > 1 is false → NOT expired at limit 1.
-        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-90 * 60))
+        let stamp = GoldenFleetClock.stamp(anchor.addingTimeInterval(-90 * 60))
         try GoldenFleetWorkspace.writeJSON(secPayload(total: 100),
                                            to: securityURL(dataDir, stamp: stamp))
         var cfg = ReportConfig()
         var jamf = JamfCLIConfig()
         jamf.maxCacheAgeHours = 1
         cfg.jamfCli = jamf
-        ReportEngine(config: cfg, dataDir: dataDir).emitSummaryJSON(summariesDir: summariesDir)
+        ReportEngine(config: cfg, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: anchor)
         let s = try onlySummary(in: summariesDir)
         XCTAssertEqual(s.totalDevices, 100, "ageHours == limit is not expired (strict >)")
     }

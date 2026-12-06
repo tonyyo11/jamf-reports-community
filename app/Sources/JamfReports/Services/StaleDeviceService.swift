@@ -80,10 +80,10 @@ struct StaleDeviceService: Sendable {
         /// and not in `totalDevices`: nothing here, a wait or an email, gets the binary on.
         var binaryMissingCount = 0
 
-        /// Freshness signal for `StaleDataBanner`. Uses the 36-hour window shared
-        /// with other dashboard services (aligns with the standard daily cadence).
+        /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
+        /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: dataCollectedDate, withinHours: 36)
+            CacheSource.from(snapshotDate: dataCollectedDate, kind: "computers")
         }
 
         static let empty: Snapshot = {

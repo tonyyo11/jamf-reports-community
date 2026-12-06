@@ -403,7 +403,7 @@ struct DevicesView: View {
                 if !workspace.demoMode {
                     CollectNowBanner(
                         source: CacheSource.from(
-                            snapshotDate: activeSnapshot.generatedDate, withinHours: 36
+                            snapshotDate: activeSnapshot.generatedDate, kind: "computers"
                         ),
                         tiers: [.inventory]
                     )
@@ -446,14 +446,10 @@ struct DevicesView: View {
                                 leading: Theme.Metrics.pagePadH,
                                 bottom: Theme.Metrics.pagePadBottom,
                                 trailing: Theme.Metrics.pagePadH))
-            .background(
-                GeometryReader { geo in
-                    Color.clear
-                        .preference(key: DevicesPageWidthKey.self, value: geo.size.width)
-                }
-            )
         }
-        .onPreferenceChange(DevicesPageWidthKey.self) { width in
+        // The scroll view's own width: the content's width would include a side-by-side
+        // layout's minimums and keep the panel beside the table on a narrow page.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             pageWidth = width
         }
         .onAppear {
@@ -730,6 +726,8 @@ struct DevicesView: View {
     /// count do not look as if they disagree.
     private var fileVaultTileSub: String {
         guard let figures else { return "" }
+        // A dash over a gap count read as FileVault's gaps; say why there is no share.
+        guard figures.fileVaultPercent != nil else { return L("No Mac reports FileVault") }
         let gaps = figures.securityGapCount
         let moved = figures.fileVaultOffHardwareEncryptedCount
         guard moved > 0 else { return L("\(gaps) security gaps") }
@@ -1046,7 +1044,9 @@ struct DevicesView: View {
                     SectionHeader(title: section.title)
                     ForEach(section.items.prefix(8)) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(item.label)
+                            // A zero-width space after each underscore lets
+                            // INSTALLED_APPLICATION_LIST wrap between words, not mid-word.
+                            Text(item.label.replacingOccurrences(of: "_", with: "_\u{200B}"))
                                 .font(.caption)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .frame(width: Self.detailLabelWidth, alignment: .leading)
@@ -1799,15 +1799,6 @@ struct DevicesView: View {
                 .joined(separator: ",")
         }.joined(separator: "\n")
         return header + body
-    }
-}
-
-/// PreferenceKey carrying the Devices page width up to the parent view so the
-/// inventory table can collapse low-priority columns on narrow windows.
-private struct DevicesPageWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 1400
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
     }
 }
 

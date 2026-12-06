@@ -29,6 +29,9 @@ final class TileGridMetricsTests: XCTestCase {
             TileGridMetrics.columns(width: 684, minTileWidth: 200, spacing: 12, count: 5), 3)
         XCTAssertEqual(
             TileGridMetrics.columns(width: 684, minTileWidth: 200, spacing: 12, count: 6), 3)
+        // Policies & Profiles: six 220 pt tiles where five fit sit three and three.
+        XCTAssertEqual(
+            TileGridMetrics.columns(width: 1148, minTileWidth: 220, spacing: 12, count: 6), 3)
     }
 
     func testColumnsSurviveUnusableWidths() {

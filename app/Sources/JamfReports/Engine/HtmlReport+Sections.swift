@@ -1338,9 +1338,14 @@ extension HtmlReport {
             legendX += 130
         }
 
+        // The Daily values table below the chart holds every point; the label says so.
+        let seriesNames = activeSeries.map(\.label).joined(separator: ", ")
+        let summary = "Historical metric trends: \(seriesNames) from "
+            + "\(summaries[0].date.prefix(10)) to \(summaries[n - 1].date.prefix(10)). "
+            + "The values by date are in the Daily values table below."
         return """
         <svg viewBox="0 0 \(Int(svgW)) \(Int(svgH))" class="history-svg"
-          role="img" aria-label="Historical metric trends">
+          role="img" aria-label="\(f.escapeHTML(summary))">
           \(gridLines)
           \(seriesHTML)
           \(xLabels)

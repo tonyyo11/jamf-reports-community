@@ -64,11 +64,15 @@ final class SchoolHistoryBackfillTests: XCTestCase {
             atPath: summariesDir.appendingPathComponent("summary_\(day).json").path)
     }
 
+    /// After every fixture's stamp and inside the 400-day window, whatever the clock says.
+    private let backfillNow = Calendar.current.date(
+        from: DateComponents(year: 2026, month: 11, day: 1, hour: 12)) ?? .testNoon
+
     @discardableResult
     private func backfill(staleDays: Int = 30, lines: Lines = Lines()) -> [String] {
         ReportEngine.backfillSchoolHistoryOnce(
             dataDir: dataDir, summariesDir: summariesDir, staleDays: { staleDays },
-            onLine: lines.add)
+            now: backfillNow, onLine: lines.add)
         return lines.all
     }
 

@@ -83,7 +83,7 @@ struct GroupInventoryService: Sendable {
 
         /// Freshness signal for `StaleDataBanner` consumers.
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(snapshotDate: snapshotDate, kind: "classic-computer-groups")
         }
 
         /// True when at least one source decoded successfully (even to an empty array).

@@ -464,10 +464,10 @@ struct MobileFleetService: Sendable {
             return sorted
         }
 
-        /// Freshness signal for `StaleDataBanner` consumers. Uses the same 36-hour
-        /// threshold as TrendStore to align with the standard daily-schedule cadence.
+        /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
+        /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(snapshotDate: snapshotDate, kind: MobileFleetService.deviceKind)
         }
 
         /// Empty snapshot used when no mobile device data exists.
@@ -699,5 +699,36 @@ struct MobileFleetService: Sendable {
             "MobileFleetService: failed to decode classic-ios-profiles at \(url.lastPathComponent, privacy: .private)"
         )
         return []
+    }
+}
+extension MobileFleetService {
+    /// What Mobile Devices shows from a snapshot, counted once when it loads (off the main
+    /// actor) instead of walking every device on each redraw.
+    struct Figures: Sendable {
+        var iPadCount = 0
+        var iPhoneCount = 0
+        var passcodeCompliantCount: Int?
+        var activationLockEnabledCount: Int?
+        var jailbreakDetectedCount: Int?
+        var supervisionBreakdown: [(label: String, count: Int, role: SupervisionRole)] = []
+        var supervisionSlices: [SupervisionSlice] = []
+        var enrollmentMethodDistribution: [(method: String, count: Int)] = []
+        var osDistribution: [(osVersion: String, count: Int)] = []
+        var lightDevicesByID: [String: MobileDeviceListRow] = [:]
+
+        init() {}
+
+        init(_ snapshot: Snapshot) {
+            iPadCount = snapshot.iPadCount
+            iPhoneCount = snapshot.iPhoneCount
+            passcodeCompliantCount = snapshot.passcodeCompliantCount
+            activationLockEnabledCount = snapshot.activationLockEnabledCount
+            jailbreakDetectedCount = snapshot.jailbreakDetectedCount
+            supervisionBreakdown = snapshot.supervisionBreakdown
+            supervisionSlices = snapshot.supervisionSlices
+            enrollmentMethodDistribution = snapshot.enrollmentMethodDistribution
+            osDistribution = snapshot.osDistribution
+            lightDevicesByID = snapshot.lightDevicesByID
+        }
     }
 }

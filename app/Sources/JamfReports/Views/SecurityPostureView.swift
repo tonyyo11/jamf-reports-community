@@ -8,6 +8,7 @@ import Charts
 struct SecurityPostureView: View {
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
+    @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
     @Environment(\.colorSchemeContrast) private var contrast
 
     // WCAG 1.4.4: Dynamic Type scaling for KPI numerals
@@ -73,6 +74,7 @@ struct SecurityPostureView: View {
             kpiGrid
             aiInsightCard
             actionItemsCard
+            exposureCard
             osDistributionCard
         }
     }
@@ -233,8 +235,10 @@ struct SecurityPostureView: View {
         _ score: SecurityScore, fleet: SecurityFleetCounts, staleDays: Int? = nil,
         staleBasis: [StaleBasis] = StaleBasis.default
     ) -> String {
+        // The hardware reason only when the rule dropped Macs; a FileVault no Mac reported is
+        // "no data", as for any other factor.
         let fileVaultNotCounted = score.missing.contains { $0.kind == .fileVault }
-            && fleet.controls[.fileVault] != nil
+            && fleet.fileVaultNotCountedByHardware > 0
         let names = score.missing
             .filter { !(fileVaultNotCounted && $0.kind == .fileVault) }
             .map { $0.label(staleDays: staleDays, staleBasis: staleBasis) }
@@ -262,8 +266,8 @@ struct SecurityPostureView: View {
     }
 
     private var kpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             kpiTile(label: L("FileVault"), control: .fileVault, count: snapshot.fileVaultEncrypted)
             kpiTile(label: L("SIP"), control: .sip, count: snapshot.sipEnabled)
             kpiTile(label: L("Firewall"), control: .firewall, count: snapshot.firewallEnabled)
@@ -273,6 +277,7 @@ struct SecurityPostureView: View {
                 value: snapshot.hasTotal ? "\(snapshot.totalDevices)" : "—",
                 sub: snapshot.hasTotal ? L("Across active and recently inactive")
                     : L("Not reported"),
+                fillsHeight: true,
                 action: { openComputers(.all) },
                 actionHint: L("Opens Computers, every Mac in the latest inventory")
             )
@@ -290,6 +295,7 @@ struct SecurityPostureView: View {
                 value: percentFormat.text(pct),
                 sub: Self.kpiTileSub(
                     control, on: count, total: total, fleet: snapshot.fleetCounts),
+                fillsHeight: true,
                 // The tile is the share with the control on; the rows are the Macs that read
                 // off, the rest of the Macs that report it. A control the policy ignores has
                 // no gap to list.
@@ -302,7 +308,8 @@ struct SecurityPostureView: View {
             StatTile(
                 label: label,
                 value: "—",
-                sub: L("Not in snapshot")
+                sub: L("Not in snapshot"),
+                fillsHeight: true
             )
         }
     }
@@ -341,6 +348,104 @@ struct SecurityPostureView: View {
                 openDevicesRow
             }
         }
+    }
+
+    // MARK: - Actively exploited vulnerabilities
+
+    /// Macs behind a fix for a vulnerability Apple says may have been actively exploited.
+    @ViewBuilder
+    private var exposureCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: L("Actively Exploited Vulnerabilities"), trailing: "SOFA")
+                if let exposure = snapshot.exposure {
+                    Text(Self.exposureHeadline(exposure, total: snapshot.totalDevices))
+                        .font(.callout)
+                        .foregroundStyle(exposure.exposedMacs > 0 ? Theme.Colors.fg : Theme.Colors.ok)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !exposure.exposed.isEmpty { exposureRows(exposure) }
+                    Text(Self.exposureFootnote(exposure))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("No SOFA feed is cached for this workspace yet. The next collect fetches it.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                }
+            }
+        }
+    }
+
+    /// The versions behind a fix, at most `exposureRowLimit`, with the vulnerabilities and the
+    /// newest release of their major to update to.
+    private func exposureRows(_ exposure: ExploitedExposure) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(exposure.exposed.prefix(Self.exposureRowLimit), id: \.version) { row in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("macOS \(row.version)")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: 96, alignment: .leading)
+                    Text(row.macs == 1 ? L("\(row.macs) Mac") : L("\(row.macs) Macs"))
+                        .font(Theme.Fonts.mono(11, weight: .semibold))
+                        .frame(minWidth: 64, alignment: .trailing)
+                    Text(Self.cveList(row.cves))
+                        .font(Theme.Fonts.mono(11))
+                        .foregroundStyle(Theme.Colors.danger)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if let fixed = row.fixedIn {
+                        Text(Self.updateAdvice(fixed))
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                }
+            }
+            if exposure.exposed.count > Self.exposureRowLimit {
+                let more = exposure.exposed.count - Self.exposureRowLimit
+                Text(more == 1 ? L("and \(more) more version") : L("and \(more) more versions"))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        }
+    }
+
+    nonisolated static let exposureRowLimit = 6
+
+    /// Always the newest release of the Mac's own major, never the release that fixed the
+    /// vulnerability: an in-between release can carry exploited vulnerabilities of its own.
+    nonisolated static func updateAdvice(_ newest: String) -> String {
+        L("Update to macOS \(newest) or later")
+    }
+
+    /// "CVE-2026-1, CVE-2026-2, CVE-2026-3 and 2 more": the IDs are long, the count is what
+    /// a reader compares.
+    nonisolated static func cveList(_ cves: [String], shown: Int = 3) -> String {
+        let head = cves.prefix(shown).joined(separator: ", ")
+        let more = cves.count - shown
+        return more > 0 ? L("\(head) and \(more) more") : head
+    }
+
+    nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
+        guard e.exposedMacs > 0 else {
+            return L("No Mac is behind a fix for an actively exploited vulnerability.")
+        }
+        let vulns = e.distinctCVEs == 1
+            ? L("\(e.distinctCVEs) actively exploited vulnerability")
+            : L("\(e.distinctCVEs) actively exploited vulnerabilities")
+        return e.exposedMacs == 1
+            ? L("\(e.exposedMacs) of \(total) Macs is on a macOS release with \(vulns) fixed in a later update.")
+            : L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
+    }
+
+    nonisolated static func exposureFootnote(_ e: ExploitedExposure) -> String {
+        let base = L("From the SOFA feed's list of vulnerabilities Apple says may have been actively exploited, matched to each Mac's macOS version. A Mac is counted when a later release of its own macOS version fixed one.")
+        guard e.unlistedMacs > 0 else { return base }
+        let unlisted = e.unlistedMacs == 1
+            ? L("\(e.unlistedMacs) Mac is on a macOS version the feed no longer lists, so it is not judged.")
+            : L("\(e.unlistedMacs) Macs are on a macOS version the feed no longer lists, so they are not judged.")
+        return base + " " + unlisted
     }
 
     /// Takes the reader from the P0 and P1 counts to the Macs with a security gap.
@@ -426,27 +531,43 @@ struct SecurityPostureView: View {
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
-            SecurityPostureOSDonutExport(rows: rows, totalDevices: total)
+            SecurityPostureOSDonutExport(rows: rows, otherLabel: osOtherLabel, totalDevices: total)
         }
         if case .failure(let error) = result {
             workspace.toast = Toast(message: error.userMessage, style: .danger)
         }
     }
 
-    /// Cap legend entries so the trailing legend stays within the card. The
-    /// tail of small OS versions rolls into a single "Other" slice; without
-    /// this, tenants with 15+ point releases get a legend taller than the
-    /// donut and unreadable slivers in the pie.
-    private static let osChartTopCount = 10
+    /// The donut's versions, most Macs first; with Settings' grouping on (the default) the
+    /// small ones roll into one "Other" slice (`OSVersionName.grouped`).
+    private var osVersionGroups: (shown: [SecurityPostureService.Snapshot.OSVersion],
+                                  rest: [SecurityPostureService.Snapshot.OSVersion]) {
+        let sorted = snapshot.osVersions.sorted { $0.count > $1.count }
+        guard groupsSmallOSVersions else { return (sorted, []) }
+        return OSVersionName.grouped(sorted, version: \.osVersion, count: \.count)
+    }
+
+    private var osOtherLabel: String? {
+        let rest = osVersionGroups.rest
+        return rest.isEmpty ? nil : L("Other (\(rest.count) versions)")
+    }
 
     private var osChartRows: [SecurityPostureService.Snapshot.OSVersion] {
-        let sorted = snapshot.osVersions.sorted { $0.count > $1.count }
-        guard sorted.count > Self.osChartTopCount else { return sorted }
-        let top = Array(sorted.prefix(Self.osChartTopCount))
-        let tail = sorted.dropFirst(Self.osChartTopCount)
-        let tailCount = tail.reduce(0) { $0 + $1.count }
-        let tailPct = tail.reduce(0.0) { $0 + $1.pct }
-        return top + [.init(osVersion: L("Other (\(tail.count))"), count: tailCount, pct: tailPct)]
+        let (shown, rest) = osVersionGroups
+        guard let label = osOtherLabel else { return shown }
+        return shown + [.init(osVersion: label, count: rest.reduce(0) { $0 + $1.count },
+                              pct: rest.reduce(0.0) { $0 + $1.pct })]
+    }
+
+    /// Version colours with the grouped slice grey, whatever the language calls it.
+    static func versionColors(_ keys: [String], other: String?,
+                              scheme: ChartPalette.Scheme = .dark) -> [Color] {
+        var colours = Theme.ChartColors.colors(forVersions: keys.filter { $0 != other },
+                                               scheme: scheme).makeIterator()
+        return keys.map { key in
+            key == other ? Color(hex: ChartPalette.neutralHex)
+                : colours.next() ?? Color(hex: ChartPalette.neutralHex)
+        }
     }
 
     private var osChart: some View {
@@ -462,7 +583,7 @@ struct SecurityPostureView: View {
             .accessibilityValue("\(row.count) devices, \(PercentFormat.whole.text(row.pct))")
         }
         .chartForegroundStyleScale(
-            domain: orderedKeys, range: Theme.ChartColors.colors(forVersions: orderedKeys))
+            domain: orderedKeys, range: Self.versionColors(orderedKeys, other: osOtherLabel))
         // ViewThatFits picks the trailing legend when there's room, otherwise
         // falls back to a bottom legend so narrow cards don't truncate.
         .chartLegend(position: .bottom, alignment: .leading, spacing: 8)
@@ -540,10 +661,12 @@ private struct ScoreRing: View {
 /// dark `Theme` context bleeding through.
 private struct SecurityPostureOSDonutExport: View {
     let rows: [SecurityPostureService.Snapshot.OSVersion]
+    let otherLabel: String?
     let totalDevices: Int
 
     var body: some View {
-        let colors = Theme.ChartColors.colors(forVersions: rows.map(\.osVersion), scheme: .light)
+        let colors = SecurityPostureView.versionColors(rows.map(\.osVersion), other: otherLabel,
+                                                       scheme: .light)
         HStack(alignment: .center, spacing: 24) {
             Chart(Array(rows.enumerated()), id: \.offset) { offset, row in
                 SectorMark(

@@ -100,7 +100,7 @@ enum HtmlSectionFormatters {
     nonisolated static func renderTable(
         headers: [String], rows: [[String]], rowClasses: [String?]? = nil
     ) -> String {
-        let thCells = headers.map { "<th>\(escapeHTML($0))</th>" }.joined()
+        let thCells = headers.map { "<th scope=\"col\">\(escapeHTML($0))</th>" }.joined()
         let bodyRows = rows.enumerated().map { index, cells -> String in
             let tds = cells.map { "<td>\(escapeHTMLLongWords($0))</td>" }.joined()
             let cls = rowClasses.flatMap { index < $0.count ? $0[index] : nil }
@@ -166,7 +166,7 @@ enum HtmlSectionFormatters {
         expanded: Bool = false
     ) -> String {
         func table(_ rows: ArraySlice<String>) -> String {
-            let th = headers.map { "<th>\(escapeHTML($0))</th>" }.joined()
+            let th = headers.map { "<th scope=\"col\">\(escapeHTML($0))</th>" }.joined()
             return "<table class=\"data-table\"><thead><tr>\(th)</tr></thead>"
                 + "<tbody>\(rows.joined(separator: "\n"))</tbody></table>"
         }
@@ -198,9 +198,18 @@ enum HtmlSectionFormatters {
         """
         <div class="block" id="\(escapeHTML(id))">
           <h3>\(escapeHTML(title))</h3>
-          \(body)
+          \(captioned(body, title: title))
         </div>
         """
+    }
+
+    /// Gives every `data-table` in `html` a `<caption>` (hidden on screen, the block's own
+    /// heading is the visible one), so a screen reader names a table when it lands on it.
+    /// Both table builders end up here through `block`, so no table goes without.
+    nonisolated static func captioned(_ html: String, title: String) -> String {
+        let open = "<table class=\"data-table\">"
+        let caption = "<caption class=\"visually-hidden\">\(escapeHTML(title))</caption>"
+        return html.replacingOccurrences(of: open, with: open + caption)
     }
 
     /// Proportional bars, a label, a track and a count per row. The first `limit` show; the
@@ -424,6 +433,17 @@ enum HtmlSectionFormatters {
     .section-list li { margin-bottom: 0.25rem; }
     .count-sublabel { font-size: 0.75rem; color: var(--subtext); margin-top: 0.15rem; }
     p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-style: italic; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden;
+                       clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+    @media (prefers-contrast: more) {
+      :root[data-theme="light"] { --subtext: #333; --border: #555; --green: #1b5e20;
+                                  --yellow: #8a3200; }
+      :root[data-theme="dark"] { --subtext: #e4e4ee; --border: #9aa8cc; --green: #81c784;
+                                 --yellow: #ffb74d; --red: #ff8a80; }
+      a { text-decoration: underline; }
+      .data-table th, .data-table td { border-bottom: 1px solid var(--border); }
+      .cohort-bar-bg { outline: 1px solid var(--border); }
+    }
     .chart-series { color: var(--c); }
     [data-theme="dark"] .chart-series { color: var(--c-dark); }
     .svg-bar-chart { display: block; width: 100%; max-width: 640px; height: auto; }

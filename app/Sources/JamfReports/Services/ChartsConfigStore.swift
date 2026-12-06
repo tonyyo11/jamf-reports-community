@@ -6,6 +6,10 @@ import Foundation
 struct ChartsOptions: Sendable, Equatable {
     var savePNGs: Bool
     var perMajorCharts: Bool
+    /// `charts.story`: how much each chart says besides its data.
+    var story: ChartStory = .standard
+    /// `charts.palette`: the colours of a chart's categories.
+    var colourSet: ChartColourSet = .standard
 
     /// Matches what `ScaffoldService` writes into a fresh config and what the
     /// engine did before `save_png` was honoured, so a workspace with no
@@ -28,12 +32,14 @@ enum ChartsConfigLoader {
         return ChartsOptions(
             savePNGs: charts.savePng ?? ChartsOptions.defaults.savePNGs,
             perMajorCharts: charts.osAdoption?.perMajorCharts
-                ?? ChartsOptions.defaults.perMajorCharts
+                ?? ChartsOptions.defaults.perMajorCharts,
+            story: charts.resolvedStory,
+            colourSet: charts.resolvedColourSet
         )
     }
 }
 
-/// Scoped write-back for the two chart options, used by the Customize screen.
+/// Scoped write-back for the chart options the Customize screen edits.
 ///
 /// Deliberately NOT routed through `ConfigService.save`/`managedTopLevelKeys`,
 /// for the same reason as `NotifyConfigWriter`: that surface round-trips a fixed
@@ -55,10 +61,12 @@ enum ChartsConfigWriter {
         }
     }
 
-    /// Sets the two options on `root`'s `charts:` block and keeps every other key in it.
+    /// Sets the options on `root`'s `charts:` block and keeps every other key in it.
     static func apply(_ options: ChartsOptions, to root: inout YAMLCodec.YAMLMapping) {
         var charts = root.value(for: "charts")?.mapping ?? .init(entries: [])
         charts.set("save_png", value: .scalar(.bool(options.savePNGs)))
+        charts.set("story", value: .scalar(.string(options.story.rawValue)))
+        charts.set("palette", value: .scalar(.string(options.colourSet.rawValue)))
 
         var osAdoption = charts.value(for: "os_adoption")?.mapping ?? .init(entries: [])
         osAdoption.set("per_major_charts", value: .scalar(.bool(options.perMajorCharts)))

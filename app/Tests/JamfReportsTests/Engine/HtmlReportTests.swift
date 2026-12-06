@@ -445,7 +445,7 @@ final class HtmlReportTests: XCTestCase {
         // Mac-1 has the lowest: it is not among the top ten, so the report omits it.
         XCTAssertFalse(html.contains("<td>Mac-1</td>"), "Mac-1 (lowest count) is not in the top 10")
         // Table should have the 5 required columns
-        XCTAssertTrue(html.contains("<th>Computer</th>"))
+        XCTAssertTrue(html.contains("<th scope=\"col\">Computer</th>"))
         XCTAssertTrue(html.contains("Serial"))
         XCTAssertTrue(html.contains("Days Since Check-in"))
         XCTAssertTrue(html.contains("Failure Count"))

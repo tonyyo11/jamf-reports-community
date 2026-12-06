@@ -90,10 +90,13 @@ struct ReportEngine: Sendable {
         // A share a caller already bound (one generateAll across formats) is the run's.
         let share = PatchVelocityBuilder.runShare ?? patchHistoryShare
         share.adopt(now: now)
-        return try await PatchVelocityBuilder.$runShare.withValue(share) {
-            try await generateReportBody(
-                outputURL: outputURL, template: template, aiNarrative: aiNarrative,
-                csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+        // The workspace's own `charts.palette`, not the screen's active workspace.
+        return try await ChartPalette.$reportColourSet.withValue(config.chartColourSet) {
+            try await PatchVelocityBuilder.$runShare.withValue(share) {
+                try await generateReportBody(
+                    outputURL: outputURL, template: template, aiNarrative: aiNarrative,
+                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+            }
         }
     }
 
@@ -504,7 +507,7 @@ struct ReportEngine: Sendable {
         summariesDir: URL,
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
-        day: Date = Date(),
+        day: Date,
         changes: FleetChangeSummary? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
@@ -954,6 +957,8 @@ struct ReportEngine: Sendable {
         // nil (not 0) when device-compliance was never collected — unknown is
         // not zero, and a 0 here renders as a measured "0 stale devices".
         var staleCount: Int? = nil
+        var staleMeasure: (ages: StaleAgeCounts, rule: StaleRule)? = nil
+        var staleSource: StaleSource? = nil
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         if let compData = cachedData(kind: "device-compliance"),
@@ -967,9 +972,17 @@ struct ReportEngine: Sendable {
                         """)
                 }
             }
-            staleCount = rows.filter {
-                $0.isStale(staleRule, computers: computerDates, now: now)
-            }.count
+            // The ages are what a changed threshold later recounts the day from
+            // (`TrendStore.resolvingStale`); the count is read from them so the two agree.
+            let measure = StaleAgeCounts.measure(
+                rows, rule: staleRule, computers: computerDates, now: now)
+            staleMeasure = measure
+            // The file `cachedData` read, so a later basis change measures it at this instant.
+            staleSource = (try? Self.latestSnapshotURL(
+                kind: "device-compliance", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours,
+                now: now)).map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
+            staleCount = measure.ages.count(atDays: measure.rule.days)
+                ?? rows.filter { $0.isStale(staleRule, computers: computerDates, now: now) }.count
             complianceRows = rows
         }
 
@@ -1173,7 +1186,10 @@ struct ReportEngine: Sendable {
             osMajorCounts: maps.osMajor,
             modelFamilyCounts: maps.modelFamily,
             mobileFormFactorCounts: maps.formFactor,
-            lastSeenBuckets: maps.lastSeen
+            lastSeenBuckets: maps.lastSeen,
+            staleRule: staleMeasure.map { RecordedStaleRule($0.rule) },
+            staleAges: staleMeasure?.ages,
+            staleSource: staleSource
         )
     }
 
@@ -1401,8 +1417,11 @@ struct ReportEngine: Sendable {
         // The Trends screen's patch figure: a day recorded under the per-title mean takes the
         // device-weighted figure from that day's snapshot, so the line does not step at the
         // upgrade.
-        let summaries = TrendStore.resolvingPatch(
+        let patched = TrendStore.resolvingPatch(
             SummaryJSONParser.parseDirectory(summariesDir), dataDir: dataDir)
+        let summaries = TrendStore.resolvingStale(
+            patched, rule: config.staleRule, dataDir: dataDir,
+            computersMaxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
             .sorted { $0.parsedDate < $1.parsedDate }
         let baselines = config.compliance?.resolvedBaselines ?? []
 
@@ -1441,8 +1460,11 @@ struct ReportEngine: Sendable {
                 let series = ChartSeries(
                     label: "Total Computers",
                     color: ChartPalette.cgColor(forMetric: .managedDevices), points: fleetPoints)
-                if let png = ChartRenderer.lineChart(series: [series], yAxis: .count,
-                                                     title: "Fleet Size Trend", yLabel: "Macs") {
+                if let png = ChartRenderer.lineChart(
+                    series: [series], yAxis: .count, title: "Fleet Size Trend", yLabel: "Macs",
+                    footnote: ChartRenderer.storyNote([series], yAxis: .count,
+                                                       format: config.percentFormat,
+                                                       story: config.chartStory)) {
                     ws.insertImage(row: embedRow, col: 0, data: png, filename: "fleet_trend.png")
                     embedRow += 20
                     writePNG(png, kind: "fleet-trend", profile: profile, to: pngOutputDir)
@@ -1467,12 +1489,17 @@ struct ReportEngine: Sendable {
             if !patchPoints.isEmpty {
                 secSeries.append(ChartSeries(
                     label: "Patch %",
-                    color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints))
+                    color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints,
+                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries),
+                    definitionChangeReason: TrendStore.definitionChangeReason(of: .patch, in: summaries)))
             }
             if !secSeries.isEmpty {
-                if let png = ChartRenderer.lineChart(series: secSeries, yAxis: .percent,
-                                                      title: "Security Metric Trends",
-                                                      yLabel: "Percent of Macs") {
+                if let png = ChartRenderer.lineChart(
+                    series: secSeries, yAxis: .percent, title: "Security Metric Trends",
+                    yLabel: "Percent of Macs",
+                    footnote: ChartRenderer.storyNote(secSeries, yAxis: .percent,
+                                                       format: config.percentFormat,
+                                                       story: config.chartStory)) {
                     ws.insertImage(row: embedRow, col: 0, data: png, filename: "security_trend.png")
                     embedRow += 20
                     writePNG(png, kind: "security-trend", profile: profile, to: pngOutputDir)
@@ -1488,9 +1515,12 @@ struct ReportEngine: Sendable {
                     let series = ChartSeries(
                         label: "Stale Devices",
                         color: ChartPalette.cgColor(forMetric: .stale), points: stalePoints)
-                    if let png = ChartRenderer.lineChart(series: [series], yAxis: .count,
-                                                          title: "Stale Device Count Trend",
-                                                          yLabel: "Macs") {
+                    if let png = ChartRenderer.lineChart(
+                        series: [series], yAxis: .count, title: "Stale Device Count Trend",
+                        yLabel: "Macs",
+                        footnote: ChartRenderer.storyNote([series], yAxis: .count,
+                                                           format: config.percentFormat,
+                                                           story: config.chartStory)) {
                         ws.insertImage(row: embedRow, col: 0, data: png, filename: "stale_trend.png")
                         embedRow += 20
                         writePNG(png, kind: "stale-trend", profile: profile, to: pngOutputDir)
@@ -3170,6 +3200,12 @@ struct ReportEngine: Sendable {
              protectSignatureVersionsKind),
             (["-p", profile, "protect", "downloads", "summary", "--output", "json"],
              protectInstallerKind),
+            (["-p", profile, "protect", "analytic-sets", "list", "--output", "json"],
+             protectAnalyticSetsKind),
+            (["-p", profile, "protect", "removable-storage-control-sets", "list", "--output", "json"],
+             protectStorageControlSetsKind),
+            (["-p", profile, "protect", "prevent-list-sets", "list", "--output", "json"],
+             protectPreventListSetsKind),
         ]
     }
 
@@ -4742,7 +4778,7 @@ struct ReportEngine: Sendable {
                 // A reduced kind saves only its keep-list; a payload that cannot be reduced is
                 // not saved on a guess.
                 let saved: Data
-                if reducedProtectKinds[kind] != nil {
+                if reducedProtectKinds[kind] != nil || protectSetKinds.contains(kind) {
                     guard let reduced = reducingProtect(kind: kind, data: payload) else {
                         onLine(.init(timestamp: Date(), level: .warn,
                             text: "[warn] \(kind) not saved: unexpected shape"))
@@ -4824,8 +4860,11 @@ struct ReportEngine: Sendable {
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // The workspace's daily summaries feed the Trends tab; none leaves it out.
-        let summaries = workspace.flatMap { try? WorkspacePaths.summariesDir(for: $0.name) }
-            .map(SummaryJSONParser.parseDirectory) ?? []
+        // Stale counts under today's threshold; School counts the last check-in alone.
+        let summaries = TrendStore.resolvingStale(
+            workspace.flatMap { try? WorkspacePaths.summariesDir(for: $0.name) }
+                .map(SummaryJSONParser.parseDirectory) ?? [],
+            rule: StaleRule(days: config.staleRule.days), dataDir: nil)
         let core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {

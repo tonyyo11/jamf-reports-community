@@ -107,7 +107,7 @@ enum DeviceScanBuilders {
     }
 
     /// `true`/`false` (the `active` field) or the observed word form
-    /// `valid`/`invalid` (the `valid` field on prod) — one parser for both,
+    /// `valid`/`invalid` (the `valid` field on a real server) — one parser for both,
     /// since neither field's vocabulary overlaps the other's.
     private static func flag(_ s: String) -> Bool? {
         switch s.lowercased() {

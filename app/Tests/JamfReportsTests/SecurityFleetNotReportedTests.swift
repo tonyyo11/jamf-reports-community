@@ -12,6 +12,9 @@ final class SecurityFleetNotReportedTests: XCTestCase {
     private typealias Control = SecurityFleetCounts.Control
 
     nonisolated(unsafe) private var testRoot: URL!
+    /// One clock for the snapshots and the summary's day, so a run across midnight
+    /// cannot date them apart.
+    private let now = Date()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -273,7 +276,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         let dataDir = testRoot.appendingPathComponent(name, isDirectory: true)
             .appendingPathComponent("jamf-cli-data", isDirectory: true)
         let url = try GoldenFleetWorkspace.writeSnapshot(
-            kind: "security", dataDir: dataDir, at: Date(), rows: items)
+            kind: "security", dataDir: dataDir, at: now, rows: items)
         return (dataDir, url)
     }
 
@@ -350,7 +353,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
 
         let summariesDir = testRoot.appendingPathComponent("summaries", isDirectory: true)
         ReportEngine(config: config, dataDir: fleet.dataDir)
-            .emitSummaryJSON(summariesDir: summariesDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let written = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
         XCTAssertEqual(written.actionItemsP0, 0)
         XCTAssertEqual(written.actionItemsP1, 0)

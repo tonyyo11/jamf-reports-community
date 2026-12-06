@@ -12,8 +12,8 @@ final class ProductSetupChecksTests: XCTestCase {
     func testTheCheckIsOneReadTheCollectAlsoMakesOnTheSavedProfile() {
         XCTAssertEqual(ProductSetupChecks.credentialArguments(.protect, profile: "-p2"),
                        ["-p", "-p2", "--no-input", "protect", "plans", "list", "--output", "json"])
-        XCTAssertEqual(ProductSetupChecks.credentialArguments(.school, profile: "Albion"),
-                       ["-p", "Albion", "--no-input", "school", "locations", "list",
+        XCTAssertEqual(ProductSetupChecks.credentialArguments(.school, profile: "ExampleSchool"),
+                       ["-p", "ExampleSchool", "--no-input", "school", "locations", "list",
                         "--output", "json"])
     }
 

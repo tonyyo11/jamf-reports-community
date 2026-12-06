@@ -151,38 +151,44 @@ struct PolicyProfileView: View {
     }
 
     private var policyKpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             if let summary = snapshot.summary {
                 StatTile(
                     label: L("Total Policies"),
                     value: "\(summary.totalPolicies)",
-                    sub: L("Tracked in Jamf Pro")
+                    sub: L("Tracked in Jamf Pro"),
+                    fillsHeight: true
                 )
                 StatTile(
                     label: L("Enabled"),
                     value: "\(summary.enabled)",
-                    sub: L("Active policies")
+                    sub: L("Active policies"),
+                    fillsHeight: true
                 )
                 StatTile(
                     label: L("Disabled"),
                     value: "\(summary.disabled)",
-                    sub: L("Inactive policies")
+                    sub: L("Inactive policies"),
+                    fillsHeight: true
                 )
                 StatTile(
                     label: L("Config Findings"),
                     value: "\(summary.configFindings)",
-                    sub: L("Requiring attention")
+                    sub: L("Requiring attention"),
+                    fillsHeight: true
                 )
                 StatTile(
                     label: L("Warnings"),
                     value: "\(summary.warnings)",
-                    sub: L("Configuration warnings")
+                    sub: L("Configuration warnings"),
+                    fillsHeight: true
                 )
                 StatTile(
                     label: L("Info"),
                     value: "\(summary.info)",
-                    sub: L("Informational notices")
+                    sub: L("Informational notices"),
+                    fillsHeight: true
                 )
             }
         }
@@ -300,27 +306,31 @@ struct PolicyProfileView: View {
     }
 
     private var profileKpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             StatTile(
                 label: L("Total Errors"),
                 value: "\(snapshot.profileTotalErrors)",
-                sub: L("Profile installation errors")
+                sub: L("Profile installation errors"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Profiles with Failures"),
                 value: "\(snapshot.profilesWithFailures)",
-                sub: L("Requiring attention")
+                sub: L("Requiring attention"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Devices Affected"),
                 value: snapshot.profileDevicesAffected.map { "\($0)" } ?? "—",
-                sub: L("Unique devices with errors")
+                sub: L("Unique devices with errors"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Lookback"),
                 value: snapshot.profileLookbackDays.map { "\($0)d" } ?? "—",
-                sub: L("Report window")
+                sub: L("Report window"),
+                fillsHeight: true
             )
         }
     }

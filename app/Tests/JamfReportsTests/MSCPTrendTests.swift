@@ -208,7 +208,7 @@ final class MSCPTrendTests: XCTestCase {
 
     /// `hasMSCPBandHistory` must become true as soon as dated ea-results snapshots
     /// carry band data — even when no summary.json mscpBands exist yet.
-    /// This verifies the fix for the prod symptom where the stackplot showed
+    /// This verifies the fix for the field symptom where the stackplot showed
     /// "unavailable" despite ea-results existing.
     func testHasMSCPBandHistoryTrueWhenOnlyEAResultsPresent() throws {
         let tmp = try makeTempDataDir()

@@ -247,11 +247,15 @@ extension HtmlReport {
     }
 
     /// The daily summaries beside the data directory, oldest first, each patch figure on the
-    /// device-weighted definition (`TrendStore.resolvingPatch`), as every other surface reads it.
+    /// device-weighted definition (`TrendStore.resolvingPatch`) and each stale count under
+    /// today's rule (`TrendStore.resolvingStale`), as every other surface reads them.
     func loadDailySummaries() -> [DailySummary] {
         let dir = dataDir.deletingLastPathComponent()
             .appendingPathComponent("snapshots/summaries", isDirectory: true)
-        return TrendStore.resolvingPatch(SummaryJSONParser.parseDirectory(dir), dataDir: dataDir)
+        let patched = TrendStore.resolvingPatch(SummaryJSONParser.parseDirectory(dir), dataDir: dataDir)
+        return TrendStore.resolvingStale(
+            patched, rule: config.staleRule, dataDir: dataDir,
+            computersMaxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
     }
 
     /// Object counts for the catalog: software titles, EAs, policies, groups and the rest,

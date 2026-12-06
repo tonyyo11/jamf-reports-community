@@ -8,6 +8,10 @@ struct TrendsView: View {
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
+    /// The small line in each metric pill (Settings › Data & Charts); off leaves the change,
+    /// and the pill still opens the full chart.
+    @AppStorage("trendPillMiniCharts") private var showsPillMiniCharts = true
+    @AppStorage(ComparedChartSelection.storageKey) private var comparedStored = ""
 
     // WCAG 1.4.4: Dynamic Type scaling for KPI numerals
     @ScaledMetric(relativeTo: .largeTitle) private var heroMetricSize: CGFloat = 44
@@ -36,6 +40,79 @@ struct TrendsView: View {
         trendPoints.map(\.date)
     }
 
+    /// The workspace's `alerts:` levels on the shown figure; none in demo mode.
+    private var alertLevels: [AlertLevel] {
+        workspaceStore.demoMode ? [] : workspaceStore.alertLevels.filter { $0.metric == metric }
+    }
+
+    /// Stretches of the line past an alert level, each with the points where it crosses the
+    /// level, so the shading meets the line. A stretch never crosses a segment break, which
+    /// marks a gap in the history or a changed definition.
+    nonisolated static func shortfallRuns(
+        _ points: [TrendPoint], segments: [Int], threshold: Double, below: Bool
+    ) -> [[TrendPoint]] {
+        func past(_ value: Double) -> Bool { below ? value < threshold : value > threshold }
+        func crossing(_ a: TrendPoint, _ b: TrendPoint) -> TrendPoint {
+            let t = (threshold - a.value) / (b.value - a.value)
+            let seconds = b.date.timeIntervalSince(a.date) * t
+            return TrendPoint(date: a.date.addingTimeInterval(seconds), value: threshold)
+        }
+        var runs: [[TrendPoint]] = []
+        var current: [TrendPoint] = []
+        func flush() {
+            if current.count > 1 { runs.append(current) }
+            current = []
+        }
+        for (index, point) in points.enumerated() {
+            let joined = index > 0 && segments[safe: index] == segments[safe: index - 1]
+            if !joined {
+                flush()
+            } else {
+                let previous = points[index - 1]
+                if past(previous.value) != past(point.value) {
+                    let edge = crossing(previous, point)
+                    if past(previous.value) { current.append(edge); flush() } else { current = [edge] }
+                }
+            }
+            if past(point.value) { current.append(point) }
+        }
+        flush()
+        return runs
+    }
+
+    /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
+    /// two, and for the band chart, which has no one figure.
+    private var takeawayText: String? {
+        guard metric != .mscpBandTrend, workspaceStore.chartStory.tellsTakeaway else { return nil }
+        let run = workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
+        guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
+        return TrendChange.takeaway(
+            label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
+            since: first.date.formatted(.dateTime.month(.abbreviated).day()),
+            // Whole, as the hero number and Min · Max · Avg print it beside this line.
+            format: .whole, range: TrendChange.range(of: run.map(\.value)))
+    }
+
+    /// "Alert below 90%", the rule as the chart labels its line.
+    nonisolated static func alertLevelText(_ level: AlertLevel, unit: String) -> String {
+        // A fractional level keeps its decimal: "Alert below 90.5%", never a rounded 91%.
+        let t = level.threshold
+        let value = unit == "%" && t != t.rounded() ? PercentFormat.standard.text(t)
+            : metricValueText(t, unit: unit)
+        return level.isBelow ? L("Alert below \(value)") : L("Alert above \(value)")
+    }
+
+    /// The points Min · Max · Avg reads: the newest run measured one way (all of them when the
+    /// figure's definition did not change in range).
+    private var statsRun: [TrendPoint] {
+        workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
+    }
+
+    /// Days in range where the shown figure's definition changed; none in demo mode.
+    private var definitionChanges: [Date] {
+        workspaceStore.demoMode ? [] : trendStore.definitionChangeDates(metric: metric)
+    }
+
     private var chartDomain: ClosedRange<Date>? {
         if workspaceStore.demoMode {
             return TrendDemoSeries.chartDomain(
@@ -58,7 +135,8 @@ struct TrendsView: View {
         return m.displayLabel(
             benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
             edrAgentName: workspaceStore.edrAgentName,
-            complianceIsProxy: complianceIsProxy
+            complianceIsProxy: complianceIsProxy,
+            staleDays: workspaceStore.configState.staleRule.days
         )
     }
 
@@ -78,7 +156,41 @@ struct TrendsView: View {
     }
 
     private var chartYDomain: ClosedRange<Double> {
-        Self.chartYDomain(metric: metric, values: values)
+        // An alert level above every value still has to be on the chart.
+        let shown = values + alertLevels.map(\.threshold)
+        if metric.unit == "%", workspaceStore.chartStory.tellsTakeaway,
+           let fitted = Self.fittedPercentDomain(shown) {
+            return fitted
+        }
+        return Self.chartYDomain(metric: metric, values: shown)
+    }
+
+    /// The percentage axis's ticks: quarters on 0–100, else steps that fit the fitted span.
+    private var percentTicks: [Double] {
+        Self.percentTicks(for: chartYDomain)
+    }
+
+    /// `charts.story` guided and annotated: a percentage's axis fitted to its values so a
+    /// move from 66% to 71% shows, in steps of 5 inside 0–100. At least `minimumFittedSpan`
+    /// tall, so a two-point wobble does not fill the chart. nil with no values.
+    nonisolated static func fittedPercentDomain(_ values: [Double]) -> ClosedRange<Double>? {
+        guard let low = values.min(), let high = values.max() else { return nil }
+        let pad = max(2, (high - low) * 0.1)
+        var lo = max(0, ((low - pad) / 5).rounded(.down) * 5)
+        var hi = min(100, ((high + pad) / 5).rounded(.up) * 5)
+        while hi - lo < minimumFittedSpan, lo > 0 || hi < 100 {
+            if lo > 0 { lo -= 5 }
+            if hi - lo < minimumFittedSpan, hi < 100 { hi += 5 }
+        }
+        return lo...hi
+    }
+
+    nonisolated static let minimumFittedSpan: Double = 20
+
+    nonisolated static func percentTicks(for domain: ClosedRange<Double>) -> [Double] {
+        let span = domain.upperBound - domain.lowerBound
+        let step: Double = span >= 75 ? 25 : span > 30 ? 10 : 5
+        return Array(stride(from: domain.lowerBound, through: domain.upperBound, by: step))
     }
 
     /// Y-axis domain that respects the metric's preferred "good frame" but
@@ -109,7 +221,6 @@ struct TrendsView: View {
     }
 
     nonisolated static let percentAxisDomain: ClosedRange<Double> = 0...100
-    nonisolated static let percentAxisTicks: [Double] = [0, 25, 50, 75, 100]
 
     /// A pill's line: the whole range, as the pill's change and the chart cover it, thinned to
     /// at most `limit` evenly spaced points with the first and last kept.
@@ -194,18 +305,33 @@ struct TrendsView: View {
     /// The line segment each point belongs to, from 0. The cadence is the lower median interval
     /// between points, so daily and weekly histories each break only at their own gaps; the
     /// lower one because a gap is always a high outlier and must not set the cadence itself.
-    /// `dates` must be ascending, as the trend points are.
-    nonisolated static func lineSegmentIndices(_ dates: [Date]) -> [Int] {
+    /// `dates` must be ascending, as the trend points are. A point dated in `breaks` (a day the
+    /// figure's definition changed) also starts a new segment, so the line does not join two
+    /// definitions.
+    nonisolated static func lineSegmentIndices(_ dates: [Date], breaks: [Date] = []) -> [Int] {
         guard dates.count > 1 else { return dates.map { _ in 0 } }
         let intervals = zip(dates.dropFirst(), dates).map { $0.timeIntervalSince($1) }
-        let sorted = intervals.sorted()
-        let typical = sorted[(sorted.count - 1) / 2]
-        let limit = max(typical * lineGapFactor, minimumLineGap)
+        let limit = gapLimit(intervals)
+        let breakSet = Set(breaks)
         var segment = 0
-        return [0] + intervals.map { interval in
-            if interval > limit { segment += 1 }
+        return [0] + zip(intervals, dates.dropFirst()).map { interval, date in
+            if interval > limit || breakSet.contains(date) { segment += 1 }
             return segment
         }
+    }
+
+    /// The longest wait between two snapshots that still joins them (see `lineSegmentIndices`).
+    private nonisolated static func gapLimit(_ intervals: [TimeInterval]) -> TimeInterval {
+        let sorted = intervals.sorted()
+        return max(sorted[(sorted.count - 1) / 2] * lineGapFactor, minimumLineGap)
+    }
+
+    /// The stretches with no snapshot that break the line: the last day before each and the
+    /// first day after. A break for a changed measurement is not a gap and is not listed.
+    nonisolated static func lineGaps(_ dates: [Date]) -> [(from: Date, to: Date)] {
+        guard dates.count > 1 else { return [] }
+        let limit = gapLimit(zip(dates.dropFirst(), dates).map { $0.timeIntervalSince($1) })
+        return zip(dates, dates.dropFirst()).filter { $1.timeIntervalSince($0) > limit }
     }
 
     nonisolated static func snapshotCountText(_ count: Int) -> String {
@@ -533,7 +659,7 @@ struct TrendsView: View {
                     metric: m, series: changeSeries(for: m, series), format: percentFormat))
                     .font(Theme.Fonts.mono(10.5, weight: .semibold))
                     .foregroundStyle(verdictColor(verdict))
-                if sparkValues.count >= 2 {
+                if showsPillMiniCharts, sparkValues.count >= 2 {
                     Sparkline(
                         values: sparkValues,
                         color: verdict == .neutral ? Theme.Colors.gold : verdictColor(verdict),
@@ -667,9 +793,13 @@ struct TrendsView: View {
                     // number is the only child in it that can give ground.
                     .layoutPriority(1)
                     Spacer()
+                    // At annotated the facts row gives the high, low and average with dates.
+                    if storyHighlights == nil {
                     VStack(alignment: .trailing, spacing: 6) {
                         Kicker(text: L("Min · Max · Avg"))
-                        let stats = Self.valueStats(values)
+                        // Over the days measured as the newest day was, as the takeaway reads.
+                        let run = statsRun
+                        let stats = Self.valueStats(run.map(\.value))
                         HStack(spacing: 14) {
                             Text(Self.metricValueText(stats?.min, unit: metric.unit))
                             Text(Self.metricValueText(stats?.max, unit: metric.unit))
@@ -677,8 +807,14 @@ struct TrendsView: View {
                         }
                         .font(Theme.Fonts.mono(12))
                         .foregroundStyle(Theme.Colors.fg2)
+                        if run.count < trendPoints.count, let first = run.first {
+                            Text("since \(first.date.formatted(.dateTime.month(.abbreviated).day()))")
+                                .font(.caption)
+                                .foregroundStyle(Theme.Text.tertiary(contrast))
+                        }
                     }
                     .fixedSize()
+                    }
                 }
 
                 if metric == .mscpBandTrend, !workspaceStore.demoMode, trendStore.mscpBaselineNames.count > 1 {
@@ -686,6 +822,18 @@ struct TrendsView: View {
                         Spacer()
                         mscpBaselinePicker
                     }
+                }
+
+                if let takeawayText {
+                    Text(takeawayText)
+                        .font(.callout)
+                        .foregroundStyle(Theme.Colors.fg2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                let facts = storyFacts
+                if !facts.isEmpty {
+                    TrendStoryFactsRow(facts: facts)
                 }
 
                 scoreDefinitionCaption
@@ -717,9 +865,23 @@ struct TrendsView: View {
                             let areaFloor = chartYDomain.lowerBound
                             // Each segment is its own series, so a gap in the history breaks the
                             // line instead of a curve being drawn through weeks with no data.
-                            let segments = Self.lineSegmentIndices(trendPoints.map(\.date))
+                            let changes = definitionChanges
+                            let segments = Self.lineSegmentIndices(trendPoints.map(\.date),
+                                                                   breaks: changes)
+                            TrendStoryMarks(
+                                points: trendPoints, segments: segments, changes: changes,
+                                labelled: Self.labelledDefinitionChanges(
+                                    changes, domain: chartDomain),
+                                alertLevels: alertLevels, unit: metric.unit,
+                                shadesAlerts: workspaceStore.chartStory.tellsTakeaway, label: label,
+                                ruleColour: Theme.Colors.fg2,
+                                textColour: Theme.Text.tertiary(contrast))
+                            highlightMarks(label: label)
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
+                                // A fill down to a fitted floor would read as a share of the
+                                // whole, so only an axis from zero is filled.
+                                if areaFloor == 0 {
                                 AreaMark(x: .value("Date", point.date),
                                          yStart: .value(label, areaFloor),
                                          yEnd: .value(label, point.value),
@@ -730,6 +892,7 @@ struct TrendsView: View {
                                         startPoint: .top, endPoint: .bottom
                                     ))
                                     .interpolationMethod(.linear)
+                                }
                                 LineMark(x: .value("Date", point.date),
                                          y: .value(label, point.value),
                                          series: .value("Segment", segment))
@@ -738,8 +901,8 @@ struct TrendsView: View {
                                     .interpolationMethod(.linear)
                                     // Always-visible dots; a one-day segment has no line
                                     // but keeps its dot.
-                                    .symbol(.circle)
-                                    .symbolSize(36)
+                                    .filledSymbol(.circle, color: Color(hex: metric.colorHex),
+                                                  area: 36)
                             }
                         }
 
@@ -787,7 +950,7 @@ struct TrendsView: View {
                     }
                     .chartYAxis {
                         if metric.unit == "%" {
-                            AxisMarks(position: .leading, values: Self.percentAxisTicks) {
+                            AxisMarks(position: .leading, values: percentTicks) {
                                 AxisGridLine().foregroundStyle(Theme.Colors.hairline)
                                 AxisValueLabel().font(.caption.monospaced())
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -865,6 +1028,7 @@ struct TrendsView: View {
                 trendStore: trendStore,
                 benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
                 edrAgentName: workspaceStore.edrAgentName,
+                staleDays: workspaceStore.configState.staleRule.days,
                 metrics: workspaceStore.availableMetrics)
         }
     }
@@ -980,22 +1144,135 @@ struct TrendsView: View {
     private var securityPostureCard: some View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    SectionHeader(title: L("Security Posture · Compared"))
-                    Text("FileVault vs. Compliance vs. macOS Current")
-                        .font(.caption)
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        SectionHeader(title: L("Security Posture · Compared"))
+                        Text(Self.namesList(comparedLines.map(comparedName)))
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                    Spacer()
+                    comparedLinesMenu
                 }
                 multilineComparisonChart
-                HStack(spacing: 14) {
-                    legendDot(color: Theme.ChartColors.color(forMetric: .fileVault),
-                              label: L("FileVault"))
-                    legendDot(color: Theme.ChartColors.color(forMetric: .compliance),
-                              label: complianceSeriesName)
-                    legendDot(color: Theme.ChartColors.color(forMetric: .osCurrent), label: "macOS")
+                FlowLayout(spacing: 14) {
+                    ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
+                        comparedLegendItem(metric, position: index)
+                    }
                 }
             }
         }
+    }
+
+    // MARK: Compared chart lines
+
+    /// The percentage metrics this workspace's Trends offers, for the Compared chart's menu.
+    private var comparedChoices: [TrendSeries.Metric] {
+        availableMetrics.filter { $0.unit == "%" }
+    }
+
+    private var comparedLines: [TrendSeries.Metric] {
+        ComparedChartSelection.lines(stored: comparedStored, offered: comparedChoices)
+    }
+
+    /// The chosen lines that have a point in range; one with none is left out, never drawn at 0.
+    private var drawnComparedLines: [TrendSeries.Metric] {
+        comparedLines.filter { !points(for: $0).isEmpty }
+    }
+
+    private func comparedName(_ metric: TrendSeries.Metric) -> String {
+        metric == .compliance ? complianceSeriesName : metricLabel(metric)
+    }
+
+    /// Each line's colour and point shape go by its place in the chosen list, so any four
+    /// lines differ by both.
+    private func comparedColor(position: Int) -> Color {
+        let slot = ComparedChartSelection.slots[position % ComparedChartSelection.slots.count]
+        return Color(hex: ChartPalette.hex(slot: slot, scheme: .dark))
+    }
+
+    /// Whether `date` falls on the same day as the newest of `dates`.
+    nonisolated static func isOnNewestDay(_ date: Date, of dates: [Date]) -> Bool {
+        guard let newest = dates.max() else { return true }
+        return Calendar.current.isDate(date, inSameDayAs: newest)
+    }
+
+    private static let comparedSymbols: [BasicChartSymbolShape] = [.circle, .square, .triangle, .diamond]
+    private static let comparedSymbolNames = ["circle.fill", "square.fill", "triangle.fill", "diamond.fill"]
+
+    private func comparedLegendItem(_ metric: TrendSeries.Metric, position: Int) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: Self.comparedSymbolNames[position % Self.comparedSymbolNames.count])
+                .font(.system(size: 8))
+                .foregroundStyle(comparedColor(position: position))
+                .accessibilityHidden(true)
+            Text(comparedName(metric)).font(.caption).foregroundStyle(Theme.Colors.fg2)
+            // The latest figure, so lines drawn on top of each other still read apart; a line
+            // that stopped before the chart's newest day has none, never its old figure.
+            if let last = points(for: metric).last {
+                let newest = comparedLines.compactMap { points(for: $0).last?.date }
+                Text(Self.isOnNewestDay(last.date, of: newest) ? percentFormat.text(last.value) : "—")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        }
+    }
+
+    private var comparedLinesMenu: some View {
+        let lines = comparedLines
+        return Menu {
+            ForEach(comparedChoices) { metric in
+                let chosen = lines.contains(metric)
+                Button {
+                    comparedStored = ComparedChartSelection.serialize(
+                        ComparedChartSelection.toggling(metric, in: lines))
+                } label: {
+                    if chosen { Label(comparedName(metric), systemImage: "checkmark") }
+                    else { Text(comparedName(metric)) }
+                }
+                .disabled(chosen ? lines.count == 1 : lines.count >= ComparedChartSelection.limit)
+            }
+            Divider()
+            Button(L("Use the default figures")) { comparedStored = "" }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chart.xyaxis.line").font(.system(size: 10, weight: .semibold))
+                Text("Figures").font(.callout.weight(.medium))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: 22)
+            .foregroundStyle(Theme.Colors.fg2)
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Figures in the comparison chart")
+        .help(L("Choose up to \(ComparedChartSelection.limit) figures to compare"))
+    }
+
+    /// A list of names as the reader's language joins them ("A, B and C").
+    nonisolated static func namesList(_ names: [String]) -> String {
+        ListFormatter.localizedString(byJoining: names)
+    }
+
+    /// `points` split where `changes` start a new definition, so no line joins two of them.
+    nonisolated static func segments(_ points: [TrendPoint], at changes: [Date]) -> [[TrendPoint]] {
+        var segments: [[TrendPoint]] = [[]]
+        var pending = changes.sorted()
+        for point in points.sorted(by: { $0.date < $1.date }) {
+            if let next = pending.first, point.date >= next, !(segments.last?.isEmpty ?? true) {
+                segments.append([])
+            }
+            pending.removeAll { point.date >= $0 }
+            segments[segments.count - 1].append(point)
+        }
+        return segments.filter { !$0.isEmpty }
     }
 
     private var complianceBandLegend: some View {
@@ -1105,6 +1382,102 @@ struct TrendsView: View {
         return (series.map(\.label), series.map { Color(cgColor: $0.color) })
     }
 
+    /// The markers that carry a label: markers within a fifth of the shown range of the last
+    /// labelled one share its label, about the label's width at the narrowest page.
+    nonisolated static func labelledDefinitionChanges(
+        _ changes: [Date], domain: ClosedRange<Date>?
+    ) -> Set<Int> {
+        guard let domain, domain.upperBound > domain.lowerBound else {
+            return changes.isEmpty ? [] : [0]
+        }
+        let span = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        return ChartRenderer.labelledMarkers(
+            changes.map { CGFloat($0.timeIntervalSince(domain.lowerBound) / span) },
+            labelWidth: 0.2)
+    }
+
+    /// `charts.story: annotated`: the line's high and low and its largest move between two
+    /// joined points. nil below that level, for the band chart and for a flat line.
+    private var storyHighlights: TrendHighlights? {
+        guard workspaceStore.chartStory.annotates, metric != .mscpBandTrend else { return nil }
+        let segments = Self.lineSegmentIndices(trendPoints.map(\.date), breaks: definitionChanges)
+        return TrendHighlights.compute(
+            trendPoints.map { TrendHighlights.Point(date: $0.date, value: $0.value) },
+            segments: segments)
+    }
+
+    /// Shapes only: the words are in the facts row above the chart (`storyFacts`), where they
+    /// cannot collide on a flat line. Each shape matches its fact's swatch.
+    @ChartContentBuilder
+    private func highlightMarks(label: String) -> some ChartContent {
+        if let highlights = storyHighlights {
+            // The line's own colour would hide them on its dots.
+            let colour = Theme.Colors.fg
+            PointMark(x: .value("Date", highlights.high.date), y: .value(label, highlights.high.value))
+                .symbol(.triangle).symbolSize(110).foregroundStyle(colour)
+                .accessibilityLabel(L("High"))
+            PointMark(x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
+                .symbol(.square).symbolSize(90).foregroundStyle(colour)
+                .accessibilityLabel(L("Low"))
+            // A move, so the stretch of line it ran along, not a point that could cover the high.
+            if let change = highlights.largestChange {
+                ForEach([change.from, change.to], id: \.date) { point in
+                    LineMark(x: .value("Date", point.date), y: .value(label, point.value),
+                             series: .value("Segment", 90_000))
+                        .foregroundStyle(colour.opacity(0.35))
+                        .lineStyle(StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .accessibilityLabel(L("Largest change"))
+                }
+            }
+        }
+    }
+
+    /// Gaps the facts row names one by one; earlier ones are counted.
+    nonisolated static let maxGapFacts = 2
+
+    /// The facts the story adds, in one row above the chart: each alert level (and, from
+    /// guided, how many snapshots fell past it), then at annotated the high, low, largest change
+    /// and average with their dates.
+    private var storyFacts: [TrendStoryFact] {
+        guard metric != .mscpBandTrend else { return [] }
+        let unit = metric.unit
+        func day(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
+        var facts = alertLevels.map { level in
+            var text = Self.alertLevelText(level, unit: unit)
+            if workspaceStore.chartStory.tellsTakeaway, !trendPoints.isEmpty {
+                let past = TrendHighlights.countPast(trendPoints.map(\.value),
+                                                     threshold: level.threshold, below: level.isBelow)
+                text += " · " + (level.isBelow
+                    ? L("below it on \(past) of \(trendPoints.count) snapshots")
+                    : L("above it on \(past) of \(trendPoints.count) snapshots"))
+            }
+            return TrendStoryFact(shape: .dashedLine, text: text, tone: Theme.Colors.warn)
+        }
+        // An unexplained break in the line reads as a change in the fleet or the measurement.
+        let gaps = Self.lineGaps(trendPoints.map(\.date))
+        for gap in gaps.suffix(Self.maxGapFacts) {
+            facts.append(TrendStoryFact(shape: .gap, text: L("No snapshots between \(day(gap.from)) and \(day(gap.to))")))
+        }
+        if gaps.count > Self.maxGapFacts {
+            let more = gaps.count - Self.maxGapFacts
+            facts.append(TrendStoryFact(shape: nil, text: more == 1
+                ? L("\(more) earlier gap") : L("\(more) earlier gaps")))
+        }
+        if let h = storyHighlights {
+            facts.append(TrendStoryFact(shape: .triangle, text: L("High \(Self.metricValueText(h.high.value, unit: unit)), \(day(h.high.date))")))
+            facts.append(TrendStoryFact(shape: .square, text: L("Low \(Self.metricValueText(h.low.value, unit: unit)), \(day(h.low.date))")))
+            if let change = h.largestChange {
+                let size = TrendChange(metric: metric, first: change.from.value, last: change.to.value,
+                                       format: percentFormat).pillText
+                facts.append(TrendStoryFact(shape: .segment, text: L("Largest change \(size), \(day(change.from.date)) to \(day(change.to.date))")))
+            }
+            if let avg = Self.valueStats(values)?.avg {
+                facts.append(TrendStoryFact(shape: nil, text: L("Average \(Self.metricValueText(avg, unit: unit))")))
+            }
+        }
+        return facts
+    }
+
     /// Under the Security Score chart when its inputs changed inside the visible range.
     @ViewBuilder
     private var scoreDefinitionCaption: some View {
@@ -1117,6 +1490,15 @@ struct TrendsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if metric.isDeployment, let note = trendStore.deploymentLevelsNote(metric: metric) {
             Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let changed = definitionChanges.last {
+            let day = changed.formatted(.dateTime.month(.abbreviated).day())
+            let reason = (workspaceStore.demoMode ? nil : trendStore.definitionChangeReason(metric: metric))
+                .map { L("From \(day): \($0)") }
+            Text([reason, L("The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way.")]
+                .compactMap { $0 }.joined(separator: " "))
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
@@ -1212,13 +1594,17 @@ struct TrendsView: View {
         Group {
             if let domain = chartDomain {
                 Chart {
-                    series(L("FileVault"), color: Theme.ChartColors.color(forMetric: .fileVault),
-                           points: points(for: .fileVault))
-                    series(complianceSeriesName,
-                           color: Theme.ChartColors.color(forMetric: .compliance),
-                           points: points(for: .compliance))
-                    series(L("macOS Current"), color: Theme.ChartColors.color(forMetric: .osCurrent),
-                           points: points(for: .osCurrent))
+                    ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
+                        let changes = workspaceStore.demoMode
+                            ? [] : trendStore.definitionChangeDates(metric: metric)
+                        let parts = Self.segments(points(for: metric), at: changes)
+                        ForEach(Array(parts.enumerated()), id: \.offset) { part, segment in
+                            series(comparedName(metric), id: "\(index)-\(part)",
+                                   color: comparedColor(position: index),
+                                   symbol: Self.comparedSymbols[index % Self.comparedSymbols.count],
+                                   points: segment)
+                        }
+                    }
                 }
                 .chartXScale(domain: domain)
                 .chartYScale(domain: 0...100)
@@ -1234,25 +1620,26 @@ struct TrendsView: View {
                 }
                 .chartLegend(.hidden)
                 .frame(height: 200)
-                .accessibilityLabel(Self.multilineComparisonChartLabel)
+                .accessibilityLabel(
+                    Self.comparisonChartLabel(drawnComparedLines.map(comparedName)))
                 .accessibilityChartDescriptor(MultiLineChartDescriptor(
                     title: L("Security Posture Comparison"),
-                    seriesList: [
-                        .init(name: L("FileVault"),
-                              dates: points(for: .fileVault).map(\.date),
-                              values: points(for: .fileVault).map(\.value)),
-                        .init(name: complianceSeriesName,
-                              dates: points(for: .compliance).map(\.date),
-                              values: points(for: .compliance).map(\.value)),
-                        .init(name: L("macOS Current"),
-                              dates: points(for: .osCurrent).map(\.date),
-                              values: points(for: .osCurrent).map(\.value)),
-                    ],
+                    seriesList: drawnComparedLines.map { metric in
+                        .init(name: comparedName(metric),
+                              dates: points(for: metric).map(\.date),
+                              values: points(for: metric).map(\.value))
+                    },
                     percentFormat: percentFormat
                 ))
+                .overlay {
+                    if drawnComparedLines.isEmpty {
+                        Text("No snapshots in this range for the chosen figures")
+                            .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                }
             } else {
                 ProgressView().frame(height: 200)
-                    .accessibilityLabel("Loading security posture comparison")
+                    .accessibilityLabel("Loading the comparison chart")
             }
         }
     }
@@ -1301,18 +1688,20 @@ struct TrendsView: View {
     }
 
     @ChartContentBuilder
-    private func series(_ name: String, color: Color, points: [TrendPoint]) -> some ChartContent {
+    private func series(
+        _ name: String, id: String, color: Color, symbol: BasicChartSymbolShape,
+        points: [TrendPoint]
+    ) -> some ChartContent {
         ForEach(Array(points.enumerated()), id: \.offset) { _, point in
             LineMark(
                 x: .value("Date", point.date),
                 y: .value(name, point.value),
-                series: .value("Series", name)
+                series: .value("Series", id)
             )
             .foregroundStyle(color)
             .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.linear)
-            .symbol(.circle)
-            .symbolSize(24)
+            .filledSymbol(symbol, color: color, area: 28)
         }
     }
 
@@ -1454,6 +1843,8 @@ struct TrendsView: View {
         let pts = trendPoints
         let m = metric
         let dom = chartDomain
+        let changes = definitionChanges
+        let levels = alertLevels
 
         var subtitle: String?
         if let first = pts.first, let last = pts.last {
@@ -1463,13 +1854,22 @@ struct TrendsView: View {
                 : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
         }
 
+        // The image leads with the same takeaway the hero shows.
+        if m == metric, let takeawayText, let range = subtitle {
+            subtitle = "\(takeawayText) \(range)"
+        }
+
         let label = metricLabel(m)
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
-            suggestedFilename: DashboardChartExport.filename(for: m.displayLabel, profile: workspaceStore.profile),
+            suggestedFilename: DashboardChartExport.filename(for: metricLabel(m), profile: workspaceStore.profile),
             percentFormat: percentFormat
-        ) { ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label) }
+        ) {
+            ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
+                            definitionChanges: changes, alertLevels: levels,
+                            shadesAlerts: workspaceStore.chartStory.tellsTakeaway)
+        }
 
         if case .failure(let error) = exportResult {
             workspaceStore.toast = Toast(message: error.userMessage, style: .danger)
@@ -1487,10 +1887,9 @@ struct TrendsView: View {
     /// VoiceOver container label for the stacked compliance-band chart.
     nonisolated static var complianceTrendChartLabel: String { L("Compliance trend") }
 
-    /// VoiceOver container label for the multi-metric comparison chart.
-    /// Static — cannot read workspace config; uses generic label.
-    nonisolated static var multilineComparisonChartLabel: String {
-        L("Multi-metric comparison: FileVault, Compliance, macOS currency")
+    /// VoiceOver container label for the comparison chart, naming the lines it draws.
+    nonisolated static func comparisonChartLabel(_ names: [String]) -> String {
+        L("Comparison of \(namesList(names))")
     }
 }
 
@@ -1648,13 +2047,81 @@ struct FlowLayout: Layout {
 
 /// Chart-only content view used as the body of DashboardChartExport.run.
 /// DashboardExportCanvas owns the outer frame, background, title, and footnote.
-private struct ChartExportView: View {
+/// The marks the hero chart and its PNG export share: a dashed "Measured differently" rule on
+/// each day the figure's definition changed, and each alert level with the stretches of the
+/// line past it shaded. Colours come from the caller, since the export draws on white.
+private struct TrendStoryMarks: ChartContent {
+    let points: [TrendPoint]
+    /// `TrendsView.lineSegmentIndices` of `points`, so shading never crosses a break.
+    let segments: [Int]
+    let changes: [Date]
+    /// Indexes of `changes` that carry the label (`TrendsView.labelledDefinitionChanges`).
+    let labelled: Set<Int>
+    let alertLevels: [AlertLevel]
+    let unit: String
+    /// `charts.story` guided and above: shade past each level; plain keeps only the level.
+    let shadesAlerts: Bool
+    let label: String
+    let ruleColour: Color
+    let textColour: Color
+    /// The label above the plot on screen; inside it, beside the rule's top, in the export,
+    /// whose plot is clipped to its rounded frame.
+    var labelsInsidePlot = false
+
+    var body: some ChartContent {
+        ForEach(Array(changes.enumerated()), id: \.element) { index, date in
+            RuleMark(x: .value("Measured differently", date))
+                .foregroundStyle(ruleColour)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .annotation(position: labelsInsidePlot ? .trailing : .top,
+                            alignment: labelsInsidePlot ? .top : .leading, spacing: 2,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    if labelled.contains(index) {
+                        Text("Measured differently")
+                            .font(.caption2)
+                            .foregroundStyle(textColour)
+                    }
+                }
+                .accessibilityLabel(L(
+                    "\(label) is measured differently from \(date.formatted(date: .abbreviated, time: .omitted))"))
+        }
+        // The organization's own alert levels. No `alerts:` rule, no line.
+        ForEach(Array(alertLevels.enumerated()), id: \.offset) { levelIndex, level in
+            RuleMark(y: .value("Alert level", level.threshold))
+                .foregroundStyle(Theme.Colors.warn)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                // Named in the facts row above the chart, where it cannot sit on the line.
+                .accessibilityLabel(TrendsView.alertLevelText(level, unit: unit))
+            let runs = shadesAlerts
+                ? TrendsView.shortfallRuns(points, segments: segments,
+                                           threshold: level.threshold, below: level.isBelow)
+                : []
+            ForEach(Array(runs.enumerated()), id: \.offset) { runIndex, run in
+                ForEach(run, id: \.date) { point in
+                    AreaMark(x: .value("Date", point.date),
+                             yStart: .value(label, level.threshold),
+                             yEnd: .value(label, point.value),
+                             series: .value("Segment",
+                                            10_000 + levelIndex * 1_000 + runIndex))
+                        .foregroundStyle(Theme.Colors.warn.opacity(0.2))
+                        .interpolationMethod(.linear)
+                }
+            }
+        }
+    }
+}
+
+struct ChartExportView: View {
     @Environment(\.percentFormat) private var percentFormat
     let trendPoints: [TrendPoint]
     let metric: TrendSeries.Metric
     let domain: ClosedRange<Date>?
     /// The metric's name as the screen shows it (configured benchmark, agent).
     let axisLabel: String
+    /// The hero's definition changes and alert levels, drawn the same way.
+    let definitionChanges: [Date]
+    let alertLevels: [AlertLevel]
+    let shadesAlerts: Bool
 
     private struct ExportPoint: Identifiable {
         let index: Int
@@ -1679,7 +2146,20 @@ private struct ChartExportView: View {
     private var yValueDomain: ClosedRange<Double> {
         guard !values.isEmpty else { return 0...100 }
         if isPercentMetric { return TrendsView.percentAxisDomain }
-        return 0...niceCeiling(max(maxValue * 1.18, 1))
+        return 0...countScale.top
+    }
+
+    /// A count's axis in whole-number steps, as the workbook's charts draw it; automatic ticks
+    /// put halves on a short axis and printed them rounded (2, 2, 1, 1, 0).
+    private var countScale: ChartRenderer.AxisScale {
+        // An alert level above every value still has to be on the chart.
+        let top = max(maxValue, alertLevels.map(\.threshold).max() ?? 0)
+        return ChartRenderer.axisScale(maxValue: top, kind: .count)
+    }
+
+    private var yTicks: [Double] {
+        isPercentMetric ? TrendsView.percentTicks(for: TrendsView.percentAxisDomain)
+            : countScale.ticks
     }
 
     private var tickDates: [Date] {
@@ -1692,11 +2172,21 @@ private struct ChartExportView: View {
     }
 
     var body: some View {
+        // Each segment is its own series, so the line breaks at a gap or a changed definition.
+        let segments = TrendsView.lineSegmentIndices(points.map(\.date), breaks: definitionChanges)
         Chart {
+            TrendStoryMarks(
+                points: trendPoints, segments: segments, changes: definitionChanges,
+                labelled: TrendsView.labelledDefinitionChanges(definitionChanges, domain: domain),
+                alertLevels: alertLevels, unit: metric.unit, shadesAlerts: shadesAlerts,
+                label: axisLabel, ruleColour: Theme.Chart.textSecondary,
+                textColour: Theme.Chart.textSecondary, labelsInsidePlot: true)
             ForEach(points) { point in
+                let segment = segments[safe: point.index] ?? 0
                 AreaMark(
                     x: .value("Date", point.date),
-                    y: .value(axisLabel, point.value)
+                    y: .value(axisLabel, point.value),
+                    series: .value("Segment", segment)
                 )
                 .foregroundStyle(LinearGradient(
                     colors: [Color(hex: metric.colorHex).opacity(0.12),
@@ -1707,13 +2197,14 @@ private struct ChartExportView: View {
 
                 LineMark(
                     x: .value("Date", point.date),
-                    y: .value(axisLabel, point.value)
+                    y: .value(axisLabel, point.value),
+                    series: .value("Segment", segment)
                 )
                 .foregroundStyle(Color(hex: metric.colorHex))
                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.linear)
-                .symbol(.circle)
-                .symbolSize(point.index == points.indices.last ? 82 : 46)
+                .filledSymbol(.circle, color: Color(hex: metric.colorHex),
+                              area: point.index == points.indices.last ? 82 : 46)
             }
 
             if let lastPoint {
@@ -1727,7 +2218,9 @@ private struct ChartExportView: View {
                 )
                 .foregroundStyle(Color(hex: metric.colorHex))
                 .symbolSize(130)
-                .annotation(position: .top, alignment: .trailing, spacing: 8) {
+                // Fitted to the plot, which is clipped to its rounded frame.
+                .annotation(position: .top, alignment: .trailing, spacing: 8,
+                            overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) {
                     Text(formatValue(lastPoint.value))
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(Theme.Chart.textPrimary)
@@ -1739,7 +2232,8 @@ private struct ChartExportView: View {
                 }
             }
         }
-        .chartXScale(domain: yDomain)
+        // Inset so the first and last points are not cut in half by the clipped plot.
+        .chartXScale(domain: yDomain, range: .plotDimension(padding: 12))
         .chartYScale(domain: yValueDomain)
         .chartXAxis {
             AxisMarks(values: tickDates) { value in
@@ -1755,7 +2249,7 @@ private struct ChartExportView: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading) { value in
+            AxisMarks(position: .leading, values: yTicks) { value in
                 AxisGridLine().foregroundStyle(Theme.Chart.borders)
                 AxisTick().foregroundStyle(Theme.Chart.gridLines)
                 AxisValueLabel {
@@ -1784,15 +2278,6 @@ private struct ChartExportView: View {
     private func formatAxisValue(_ value: Double) -> String {
         isPercentMetric ? "\(Int(value.rounded()))%" : "\(Int(value.rounded()))"
     }
-
-    private func niceCeiling(_ value: Double) -> Double {
-        guard value > 0 else { return 10 }
-        let magnitude = pow(10, floor(log10(value)))
-        let normalized = value / magnitude
-        if normalized <= 2 { return 2 * magnitude }
-        if normalized <= 5 { return 5 * magnitude }
-        return 10 * magnitude
-    }
 }
 
 /// The Trends screen's AI card, in a view of its own: a chart hover redraws the screen, and
@@ -1803,6 +2288,7 @@ private struct TrendsAIInsightCard: View {
     let trendStore: TrendStore
     let benchmarkLabel: String?
     let edrAgentName: String?
+    let staleDays: Int
     let metrics: [TrendSeries.Metric]
 
     var body: some View {
@@ -1819,7 +2305,8 @@ private struct TrendsAIInsightCard: View {
                 points: { trendStore.comparablePoints(metric: $0) },
                 label: { $0.displayLabel(
                     benchmarkLabel: benchmarkLabel, edrAgentName: edrAgentName,
-                    complianceIsProxy: trendStore.latestComplianceIsProxy) }) }
+                    complianceIsProxy: trendStore.latestComplianceIsProxy,
+                    staleDays: staleDays) }) }
         }
     }
 }
@@ -1939,3 +2426,62 @@ private struct TrendsArchiveBar: View {
             : "\(dateStr): \(valueStr)"
     }
 }
+
+/// One fact the chart story states beside the chart, with the shape that marks it in the plot.
+struct TrendStoryFact: Hashable {
+    enum Shape: Hashable { case dashedLine, triangle, square, segment, gap }
+    var shape: Shape?
+    var text: String
+    var tone: Color = Theme.Colors.fg2
+}
+
+/// The story's facts as a wrapping row of small labelled shapes.
+private struct TrendStoryFactsRow: View {
+    let facts: [TrendStoryFact]
+
+    var body: some View {
+        FlowLayout(spacing: 14) {
+            ForEach(facts, id: \.self) { fact in
+                HStack(spacing: 6) {
+                    if let shape = fact.shape { swatch(shape, tone: fact.tone) }
+                    Text(fact.text)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(fact.tone)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func swatch(_ shape: TrendStoryFact.Shape, tone: Color) -> some View {
+        switch shape {
+        case .dashedLine:
+            Path { $0.move(to: CGPoint(x: 0, y: 4)); $0.addLine(to: CGPoint(x: 16, y: 4)) }
+                .stroke(tone, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .frame(width: 16, height: 8)
+                .accessibilityHidden(true)
+        case .triangle: symbol("triangle.fill")
+        case .square: symbol("square.fill")
+        case .gap:
+            HStack(spacing: 5) {
+                Capsule().frame(width: 5, height: 2)
+                Capsule().frame(width: 5, height: 2)
+            }
+            .foregroundStyle(Theme.Colors.fg2)
+            .frame(width: 16, height: 8)
+            .accessibilityHidden(true)
+        case .segment:
+            Capsule().fill(Theme.Colors.fg.opacity(0.35))
+                .frame(width: 16, height: 6)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 8))
+            .foregroundStyle(Theme.Colors.fg)
+            .accessibilityHidden(true)
+    }
+}
+
