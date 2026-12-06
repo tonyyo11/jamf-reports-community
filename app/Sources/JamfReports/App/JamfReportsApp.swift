@@ -43,25 +43,19 @@ struct JamfReportsApp: App {
             // ⌘0 cycles the sidebar — a HIG-shaped affordance the prototype calls out.
             CommandGroup(after: .sidebar) {
                 Divider()
-                Button("Cycle Sidebar") {
-                    NotificationCenter.default.post(name: .cycleSidebar, object: nil)
-                }
-                .keyboardShortcut("0", modifiers: .command)
+                Button("Cycle Sidebar") { AppShortcut.cycleSidebar.post() }
+                    .keyboardShortcut(AppShortcut.cycleSidebar.shortcut)
             }
 
             // Cmd-[ / Cmd-] navigate to the previous/next visible sidebar tab.
             // Destination is computed in ContentView (which owns `tab` and reads
             // `@AppStorage("hiddenTabs")`); these buttons just fire notifications.
             CommandGroup(after: .sidebar) {
-                Button("Previous Tab") {
-                    NotificationCenter.default.post(name: .navigateToPreviousTab, object: nil)
-                }
-                .keyboardShortcut("[", modifiers: .command)
+                Button("Previous Tab") { AppShortcut.previousTab.post() }
+                    .keyboardShortcut(AppShortcut.previousTab.shortcut)
 
-                Button("Next Tab") {
-                    NotificationCenter.default.post(name: .navigateToNextTab, object: nil)
-                }
-                .keyboardShortcut("]", modifiers: .command)
+                Button("Next Tab") { AppShortcut.nextTab.post() }
+                    .keyboardShortcut(AppShortcut.nextTab.shortcut)
             }
 
             // Cmd-1..9 switch to the corresponding workspace by index.
@@ -75,27 +69,23 @@ struct JamfReportsApp: App {
                             workspace.setProfile(p.name)
                         }
                     }
-                    .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command)
+                    .keyboardShortcut(AppShortcut.profileSwitchers[n - 1])
                 }
             }
 
             CommandGroup(after: .newItem) {
-                Button("Refresh") {
-                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
-                }
-                .keyboardShortcut("r", modifiers: .command)
+                Button("Refresh") { AppShortcut.refresh.post() }
+                    .keyboardShortcut(AppShortcut.refresh.shortcut)
 
-                Button("Find...") {
-                    NotificationCenter.default.post(name: .focusSearch, object: nil)
-                }
-                .keyboardShortcut("f", modifiers: .command)
+                Button("Find...") { AppShortcut.find.post() }
+                    .keyboardShortcut(AppShortcut.find.shortcut)
             }
 
             CommandGroup(after: .appInfo) {
                 Button(workspace.demoMode ? "Disable Demo Mode" : "Enable Demo Mode") {
                     workspace.setDemoMode(!workspace.demoMode)
                 }
-                .keyboardShortcut("d", modifiers: .command)
+                .keyboardShortcut(AppShortcut.demoMode.shortcut)
 
                 Divider()
 

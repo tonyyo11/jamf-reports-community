@@ -139,10 +139,9 @@ struct AIInsightCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(insight.bullets.enumerated()), id: \.offset) { _, bullet in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Circle()
-                        .fill(severityColor(bullet.severity))
-                        .frame(width: 6, height: 6)
-                        .accessibilityHidden(true)
+                    StatusMark(
+                        tone: Self.statusTone(for: bullet.severity),
+                        word: Self.statusWord(for: bullet.severity))
                     Text(bullet.text)
                         .font(.footnote)
                         .foregroundStyle(Theme.Colors.fg2)
@@ -166,11 +165,20 @@ struct AIInsightCard: View {
         .disabled(model.input == nil || isStale)
     }
 
-    private func severityColor(_ severity: InsightBullet.Severity) -> Color {
+    static func statusTone(for severity: InsightBullet.Severity) -> Pill.Tone {
         switch severity {
-        case .info: Theme.Colors.teal
-        case .warning: Theme.Colors.warn
-        case .critical: Theme.Colors.danger
+        case .info: .teal
+        case .warning: .warn
+        case .critical: .danger
+        }
+    }
+
+    /// What VoiceOver says for the dot before a bullet; the colour alone said it before.
+    static func statusWord(for severity: InsightBullet.Severity) -> String {
+        switch severity {
+        case .info: L("Info")
+        case .warning: L("Warning")
+        case .critical: L("Critical")
         }
     }
 }

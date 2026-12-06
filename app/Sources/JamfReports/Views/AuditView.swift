@@ -1480,9 +1480,8 @@ private struct CompactMetricTile: View {
                     .monospacedDigit()
             }
             Spacer(minLength: 0)
-            Circle()
-                .fill(toneColor(tone))
-                .frame(width: 8, height: 8)
+            // The tile's label names the status ("Warnings", "Errors"); the mark repeats it.
+            StatusMark(tone: tone, diameter: 8)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -1907,15 +1906,7 @@ func auditActionDestination(for finding: AuditFinding) -> (label: String, tab: T
     }
 }
 
-private func toneColor(_ tone: Pill.Tone) -> Color {
-    switch tone {
-    case .muted: Theme.Colors.fgMuted
-    case .gold: Theme.Colors.gold
-    case .teal: Theme.Colors.teal
-    case .warn: Theme.Colors.warn
-    case .danger: Theme.Colors.danger
-    }
-}
+private func toneColor(_ tone: Pill.Tone) -> Color { StatusMark.color(for: tone) }
 
 // MARK: - Config Doctor row (EPIC #182)
 

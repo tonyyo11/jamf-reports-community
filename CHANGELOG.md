@@ -71,6 +71,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 
+- VoiceOver no longer speaks the symbol name of some decorative icons (a clock, a tag, a terminal, a checkmark in the workspace menu and others on Schedules, Data Sources, Backups and the sidebar), and says the severity of each AI insight bullet and the state of a connection, where only a colour showed it. With Differentiate Without Color on, status dots become shapes and pills carry a shape beside their text.
 - Moving the pointer over the Trends archive bars redraws only the bar under it, and a refresh's progress lines redraw only the status bar, not the whole window around the screen.
 - Computers no longer rebuilds its whole list a second time on opening when no security agent is configured, or when a refresh brings the same agent data.
 - A daily summary with a percentage below 0 or above 100 is set aside as damaged, like one with a negative device count, instead of showing a figure such as "72000.0%" in Overview's Since last collect. The app never writes such a value; a hand-edited file or a peer's copy could.

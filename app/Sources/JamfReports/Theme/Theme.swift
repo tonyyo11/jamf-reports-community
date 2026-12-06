@@ -58,7 +58,7 @@ enum Theme {
 
         /// Maps a pinned point size to the Dynamic Type text style with the
         /// closest base size, so `mono(_:)` scales on an appropriate curve.
-        private static func monoTextStyle(for size: CGFloat) -> Font.TextStyle {
+        static func monoTextStyle(for size: CGFloat) -> Font.TextStyle {
             switch size {
             case ..<10.5: .caption2
             case ..<12:   .caption

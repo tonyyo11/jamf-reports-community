@@ -308,9 +308,8 @@ struct Sidebar: View {
                     .frame(width: 36, height: 22)
                     .overlay(alignment: .topTrailing) {
                         if activeProfile?.status == .error {
-                            Circle()
-                                .fill(Theme.Colors.danger)
-                                .frame(width: 6, height: 6)
+                            // The chip's own label names the error state.
+                            StatusMark(tone: .danger)
                                 .offset(x: 2, y: -2)
                         }
                     }
@@ -393,7 +392,9 @@ struct Sidebar: View {
             HStack {
                 Text(title)
                 if let count, count > 0 { Text("· \(count) devices").foregroundStyle(.secondary) }
-                if p.name == workspace.profile { Image(systemName: "checkmark") }
+                if p.name == workspace.profile {
+                    Image(systemName: "checkmark").accessibilityHidden(true)
+                }
             }
         }
     }

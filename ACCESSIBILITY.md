@@ -27,10 +27,12 @@ behaviour is there but nothing checks it automatically.
 | VoiceOver chart navigation: trend, multi-series, donut, bar and stacked-bar charts carry an `AXChartDescriptor` with a spoken summary | Tested for the descriptors; the wiring on each chart is in code |
 | Stat tiles say the direction of a change and whether it is better or worse, not only by color | Tested |
 | Reduce Motion: animations routed through the motion helper turn off | Tested |
-| Keyboard: menu shortcuts, ⌘[ and ⌘] to move between screens | In code |
-| Larger text: text uses the semantic styles in `Theme.Fonts`; the Overview was checked at the largest size | In code |
-| Increase Contrast: secondary text and borders use stronger colors | In code |
-| Reduce Transparency: glass surfaces fall back to solid backgrounds | In code |
+| Differentiate Without Color: status dots (AI insight bullets, Health Audit tiles, connections, the workspace chip) become different shapes, and pills gain a shape beside their text; the AI insight and connection dots are also spoken | Tested (`AccessibilityModesTests`) |
+| Keyboard: menu shortcuts, ⌘[ and ⌘] to move between screens; no two shortcuts share a key, and each posts the notification its menu item names | Tested (`AppShortcut`) |
+| Larger text: text uses the semantic styles in `Theme.Fonts`; the Overview was checked at the largest size | The mapping from size to text style is tested; that text grows is in code (see below) |
+| Increase Contrast: secondary text, borders and pill fills use stronger colors | Tested (`ThemeContrastAccessorTests`, `Pill.backgroundOpacity`) |
+| Reduce Transparency: glass surfaces fall back to solid backgrounds, also on macOS 26 | Tested (`GlassSurfaceKind`) |
+| Icons beside text or inside a labelled control are hidden from VoiceOver | Tested against the views' source (`IconAccessibilityTests`), for the screens it lists |
 | Text contrast: the ratio of each text color against the dark surfaces is recorded in `ThemeSemanticTokens.swift` | In code |
 
 ### HTML report and PDF
@@ -49,11 +51,15 @@ Each is an item in the Accessibility section of epic
 [#421](https://github.com/tonyyo11/jamf-reports-community/issues/421). If one blocks you, say
 so there or open an issue.
 
-- **App:** the Differentiate Without Color setting is not read. Status is spoken in words
-  where the tests above cover it, but not every colored mark has a text label.
+- **App:** a colored bar that shows a level (the Health Audit's "Affected" bar, compliance and
+  policy bars) is colored by severity and carries its number, not a status word. Chart series
+  are told apart by color.
 - **App:** the app is dark only and does not follow a light system appearance.
-- **App:** most of the support above has no automated check, and the icon decision table in
-  `IconAccessibilityTests` documents choices rather than inspecting the views.
+- **App:** SwiftUI views hosted in a unit test expose no labels to the accessibility API, so
+  nothing checks a screen's spoken output end to end. `IconAccessibilityTests` reads the source of
+  the screens it lists; an icon on another screen is not checked until someone adds a row.
+- **App:** that text grows with a larger text size is not tested: a hosted label did not change
+  height under a larger Dynamic Type size on macOS 27.
 - **HTML report:** table header cells have no `scope` and tables have no `<caption>`.
 - **HTML report:** the history chart is one image labelled "Historical metric trends"; its
   values are not readable point by point.

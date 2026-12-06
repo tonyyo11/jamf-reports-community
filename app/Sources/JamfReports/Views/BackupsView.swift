@@ -217,6 +217,7 @@ struct BackupsView: View {
             Image(systemName: "tag")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.Text.tertiary(contrast))
+                .accessibilityHidden(true)
             TextField("Label", text: $backupLabel)
                 .textFieldStyle(.plain)
                 .font(.callout)
@@ -537,6 +538,7 @@ struct BackupsView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "terminal")
                         .foregroundStyle(Theme.Colors.gold)
+                        .accessibilityHidden(true)
                     Mono(text: isRunningBackup ? L("Backup running") : L("Backup output"), color: Theme.Text.secondary)
                     if !shouldShowBackupLogBody {
                         Mono(text: L("No output yet."), size: 10.5)
