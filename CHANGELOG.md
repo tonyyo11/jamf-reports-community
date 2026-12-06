@@ -97,7 +97,7 @@ versions in this repository map to git tags.
 - Jamf Pro notifications are named in words ("Patch extension attribute", "DEP instance expired") instead of Jamf's raw keys; a type the app does not know is shown as Jamf sends it.
 - The Overview's mobile Passcode compliant line reads "0 of 1 reporting device", not "0 of 1 device reporting", which read as none reporting. Management health's per-value rows add how many Macs did not report the field.
 - The Trends takeaway no longer says a figure "held" when it moved and came back: it says it ended where it began and the range it covered.
-- The Compared chart and the platform version-adoption legends show a dash for a line with no figure on the newest day, instead of its last figure from weeks before.
+- The Trends Compared chart legend shows a dash for a line with no figure on the newest day, instead of its last figure from weeks before.
 - Fleet Overview's macOS card says what its Model families and Security gaps figures count: kinds of Mac reported, and failed FileVault, SIP and Firewall checks summed over Macs (not a number of Macs).
 - On a narrow window, Computers puts the detail panel under the device table instead of beside it, where it left the table two columns wide.
 - The Health Audit's Finding column keeps room for the finding's name on a narrow window, and shows the whole name on hover.
