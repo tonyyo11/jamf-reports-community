@@ -133,8 +133,8 @@ struct DDMBlueprintView: View {
         platformPath && hasPlatformData
     }
 
-    /// Fresh when either source is — an on-prem profile with a fresh per-device
-    /// scan must not read "never fetched live" just because the (empty,
+    /// Fresh when either source is — a profile without the Platform API that has a
+    /// fresh per-device scan must not read "never fetched live" just because the (empty,
     /// Platform-only) blueprint snapshot has no date. Each is judged by its own
     /// tier: the weekly scan is not stale two days after it ran.
     private var bannerSource: CacheSource {
