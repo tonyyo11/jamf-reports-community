@@ -190,7 +190,7 @@ final class ChartPaletteTests: XCTestCase {
     }
 
     func testConsecutiveMajorsAlwaysHaveDistinctHues() {
-        // macOS 10 would share a hue with 28 (and 11 with 29); neither pair is supported at once.
+        // macOS 10 shares a hue with 27 (and 11 with 29); see the pinned collisions below.
         let macOS = ["11", "12", "13", "14", "15", "26", "27", "28"]
         let iOS = ["15", "16", "17", "18", "26", "27"]
         for majors in [macOS, iOS] {

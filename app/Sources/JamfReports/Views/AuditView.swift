@@ -623,7 +623,7 @@ struct AuditView: View {
                         }
                         // The table shares spare width out evenly, so the three middle columns
                         // are capped and the two text columns take what is left.
-                        .width(min: 190, ideal: 200, max: 280)
+                        .width(min: 190, ideal: 190, max: 280)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
@@ -654,7 +654,7 @@ struct AuditView: View {
                                 }
                             }
                         }
-                        .width(min: 140, ideal: 180)
+                        .width(min: 120, ideal: 140)
                     }
                     .pageTableHeight(
                         rows: filteredFindings.count, rowHeight: PageTableMetrics.richRowHeight)
