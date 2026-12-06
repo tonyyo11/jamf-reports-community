@@ -715,59 +715,19 @@ struct ProtectView: View {
     @ViewBuilder
     private func computerRow(_ computer: ProtectComputerRow, isLast: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(computer.hostName ?? L("Unknown"))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Theme.Colors.fg)
-                        .lineLimit(1)
-
-                    Text(computer.osString ?? L("Unknown OS"))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
+            // Every column has a fixed width, about 830 pt in all. Where the page is narrower the
+            // agent columns move to a second line under the plan, instead of the row pushing the
+            // whole page wider than the window.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    computerIdentityColumns(computer)
+                    computerAgentColumns(computer)
                 }
-                .frame(width: 140, alignment: .leading)
-
-                Text(computer.planName ?? "—")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .frame(width: 80, alignment: .leading)
-
-                // INACTIVE fits the 92 pt column. UNKNOWN, which both columns can show, is wider
-                // than the 56 pt Full Disk Access column and overhangs it; `Pill` is fixed-size,
-                // so nothing truncates.
-                booleanPill(computer.webProtectionActive, trueLabel: L("Active"), falseLabel: L("Inactive"))
-                    .frame(width: 92, alignment: .center)
-                    .accessibilityLabel("Web Protection " + Self.spokenState(
-                        computer.webProtectionActive, trueWord: "active", falseWord: "inactive"))
-
-                booleanPill(computer.fullDiskAccess, trueLabel: L("Yes"), falseLabel: L("No"))
-                    .frame(width: 56, alignment: .center)
-                    .accessibilityLabel("Full Disk Access " + Self.spokenState(
-                        computer.fullDiskAccess, trueWord: "granted", falseWord: "denied"))
-
-                connectionPill(computer.connectionStatus)
-                    .frame(width: 88, alignment: .center)
-
-                // A missing value keeps its column, so the columns after it stay in line.
-                Text(computer.lastConnection.map(formatCreatedDate) ?? "—")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .frame(width: 80, alignment: .trailing)
-
-                Text(computer.signaturesVersionText ?? "—")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .frame(width: 56, alignment: .trailing)
-                    .accessibilityLabel(L("Signatures version"))
-
-                Text(computer.lastDisconnectionReason.map(ManagementDetail.disconnectReasonValue) ?? "—")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(width: 150, alignment: .leading)
-                    .accessibilityLabel(L("Last disconnection reason"))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 12) { computerIdentityColumns(computer) }
+                    HStack(spacing: 12) { computerAgentColumns(computer) }
+                        .padding(.leading, 152)
+                }
             }
             // Every column is a fixed width, so on a wide card the row was centred and
             // started with empty space left of the name.
@@ -779,6 +739,67 @@ struct ProtectView: View {
                     .background(Theme.Colors.hairline)
             }
         }
+    }
+
+    /// Name and OS, plan, Web Protection, Full Disk Access and connection: 504 pt.
+    @ViewBuilder
+    private func computerIdentityColumns(_ computer: ProtectComputerRow) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(computer.hostName ?? L("Unknown"))
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.Colors.fg)
+                .lineLimit(1)
+
+            Text(computer.osString ?? L("Unknown OS"))
+                .font(.caption.monospaced())
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+        }
+        .frame(width: 140, alignment: .leading)
+
+        Text(computer.planName ?? "—")
+            .font(.caption.monospaced())
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .frame(width: 80, alignment: .leading)
+
+        // INACTIVE fits the 92 pt column. UNKNOWN, which both columns can show, is wider
+        // than the 56 pt Full Disk Access column and overhangs it; `Pill` is fixed-size,
+        // so nothing truncates.
+        booleanPill(computer.webProtectionActive, trueLabel: L("Active"), falseLabel: L("Inactive"))
+            .frame(width: 92, alignment: .center)
+            .accessibilityLabel("Web Protection " + Self.spokenState(
+                computer.webProtectionActive, trueWord: "active", falseWord: "inactive"))
+
+        booleanPill(computer.fullDiskAccess, trueLabel: L("Yes"), falseLabel: L("No"))
+            .frame(width: 56, alignment: .center)
+            .accessibilityLabel("Full Disk Access " + Self.spokenState(
+                computer.fullDiskAccess, trueWord: "granted", falseWord: "denied"))
+
+        connectionPill(computer.connectionStatus)
+            .frame(width: 88, alignment: .center)
+    }
+
+    /// Last connection, signatures version and last disconnection reason: 310 pt.
+    @ViewBuilder
+    private func computerAgentColumns(_ computer: ProtectComputerRow) -> some View {
+        // A missing value keeps its column, so the columns after it stay in line.
+        Text(computer.lastConnection.map(formatCreatedDate) ?? "—")
+            .font(.caption2.monospaced())
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .frame(width: 80, alignment: .trailing)
+
+        Text(computer.signaturesVersionText ?? "—")
+            .font(.caption.monospaced())
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .frame(width: 56, alignment: .trailing)
+            .accessibilityLabel(L("Signatures version"))
+
+        Text(computer.lastDisconnectionReason.map(ManagementDetail.disconnectReasonValue) ?? "—")
+            .font(.caption2.monospaced())
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(width: 150, alignment: .leading)
+            .accessibilityLabel(L("Last disconnection reason"))
     }
 
     // MARK: - Jamf Pro (or Jamf School) match

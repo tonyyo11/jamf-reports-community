@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -5,55 +6,61 @@ import XCTest
 final class SidebarModeTests: XCTestCase {
 
     func testExpandedShowsCompactWhenNarrow() {
-        XCTAssertEqual(SidebarMode.effective(stored: .expanded, isNarrow: true, overridden: false),
-                       .compact)
-    }
-
-    func testOverrideKeepsExpandedWhenNarrow() {
-        XCTAssertEqual(SidebarMode.effective(stored: .expanded, isNarrow: true, overridden: true),
-                       .expanded)
+        XCTAssertEqual(SidebarMode.effective(stored: .expanded, isNarrow: true), .compact)
     }
 
     func testWideWindowShowsStoredMode() {
         for mode in SidebarMode.allCases {
-            XCTAssertEqual(SidebarMode.effective(stored: mode, isNarrow: false, overridden: false),
-                           mode)
+            XCTAssertEqual(SidebarMode.effective(stored: mode, isNarrow: false), mode)
         }
     }
 
     func testCompactAndHiddenAreNeverChangedByWidth() {
         for mode in [SidebarMode.compact, .hidden] {
-            for overridden in [false, true] {
-                XCTAssertEqual(
-                    SidebarMode.effective(stored: mode, isNarrow: true, overridden: overridden),
-                    mode)
-            }
+            XCTAssertEqual(SidebarMode.effective(stored: mode, isNarrow: true), mode)
         }
     }
 
-    /// The third press while narrow lands on a visible expanded sidebar, which cycling from the
-    /// stored mode would skip.
-    func testCyclingWhileNarrowReachesExpanded() {
-        var state = (stored: SidebarMode.expanded, overridden: false)
+    /// A narrow window offers compact and hidden only, from any stored mode.
+    func testCyclingWhileNarrowNeverShowsExpanded() {
+        for start in SidebarMode.allCases {
+            var stored = start
+            var shown: [SidebarMode] = []
+            for _ in 0..<4 {
+                stored = SidebarMode.cycled(stored: stored, isNarrow: true)
+                shown.append(SidebarMode.effective(stored: stored, isNarrow: true))
+            }
+            XCTAssertFalse(shown.contains(.expanded), "from \(start): \(shown)")
+            XCTAssertEqual(Set(shown), [.compact, .hidden], "from \(start)")
+        }
+    }
+
+    /// The first press while auto-compacted hides the sidebar, the mode on screen moving on.
+    func testFirstPressWhileAutoCompactedHides() {
+        XCTAssertEqual(SidebarMode.cycled(stored: .expanded, isNarrow: true), .hidden)
+    }
+
+    func testCyclingWhileWideCyclesAllThree() {
+        var stored = SidebarMode.expanded
         var shown: [SidebarMode] = []
         for _ in 0..<3 {
-            state = SidebarMode.cycled(stored: state.stored, isNarrow: true,
-                                       overridden: state.overridden)
-            shown.append(SidebarMode.effective(stored: state.stored, isNarrow: true,
-                                               overridden: state.overridden))
+            stored = SidebarMode.cycled(stored: stored, isNarrow: false)
+            shown.append(stored)
         }
-        XCTAssertEqual(shown, [.hidden, .expanded, .compact])
-    }
-
-    func testCyclingWhileWideCyclesStoredModeWithoutOverride() {
-        let result = SidebarMode.cycled(stored: .expanded, isNarrow: false, overridden: false)
-        XCTAssertEqual(result.stored, .compact)
-        XCTAssertFalse(result.overridden)
+        XCTAssertEqual(shown, [.compact, .hidden, .expanded])
     }
 
     /// At or below the minimum window the rule could never apply.
     func testThresholdIsAboveMinimumWindowWidth() {
         XCTAssertGreaterThan(Theme.Metrics.sidebarAutoCompactBelow,
                              JamfReportsApp.minSupportedWidth)
+    }
+
+    /// Below the threshold the expanded sidebar is never offered, so the page there is at least
+    /// the window minus the compact sidebar, which must hold the minimum page width.
+    func testCompactSidebarLeavesTheMinimumPageWidth() {
+        XCTAssertGreaterThanOrEqual(
+            JamfReportsApp.minSupportedWidth - Theme.Metrics.sidebarWidthCompact,
+            PageScaffold<EmptyView>.minSupportedWidth)
     }
 }
