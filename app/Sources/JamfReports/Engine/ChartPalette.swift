@@ -7,7 +7,7 @@ import Foundation
 /// A key's colour depends on the key alone, never on what else is charted:
 /// - Metrics and bands have a fixed colour each. A metric never uses a status colour
 ///   (`Theme.Colors.ok`, `warn`, `danger`); a band is the one fixed colour on both schemes.
-/// - A version's hue is its release (majors 11 to 15 and 26 to 28 never share one) and its
+/// - A version's hue is its release (macOS majors 10 to 15 and 26 to 28 never share one) and its
 ///   shade steps with the minor and patch number, so 26.6 and 26.7 are two shades of one hue.
 ///   "macOS 26.7" and "iOS 26.7" are one key on purpose: the numbers are one release train and
 ///   no chart draws both.
@@ -173,8 +173,16 @@ enum ChartPalette {
             return hashed(.version, name, scheme: scheme)
         }
         // Apple jumped from 15 to 26 (iOS from 18), so later majors close up on the gap;
-        // macOS 11 to 15 and 26 to 28 (iOS 15 to 18 and 26 to 27) never share a hue.
-        let release = major >= 20 ? major - 6 : major
+        // macOS 11 to 15 and 26 to 28 (iOS 15 to 18 and 26 to 27) never share a hue. 27 and 28
+        // swap slots: 27 on indigo sat beside 15's purple, the two majors most fleets ran
+        // together in 2026; 28 meets 15 only after Apple drops it. That put 27 on 10's tan, so
+        // 10 takes pink, which only iOS 16 uses (no chart mixes macOS and iOS versions).
+        let release = switch major {
+        case 10: 4
+        case 27: 22
+        case 28: 21
+        default: major >= 20 ? major - 6 : major
+        }
         // Snapshot text can hold any digits; the cap keeps the sum from overflowing. Under
         // minor + patch mod 3, 15.6 and 15.7.2 (and 26.6.2 and 26.7.1) share a shade.
         let steps = parts.dropFirst().prefix(2).reduce(0) { $0 + min($1 ?? 0, 1_000) }

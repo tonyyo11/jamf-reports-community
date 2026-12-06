@@ -4316,6 +4316,52 @@
         }
       }
     },
+    "%@ ended at %@, where it was on %@, after ranging from %@ to %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ endete bei %2$@, dem Wert vom %3$@, nach Schwankungen zwischen %4$@ und %5$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ended at %2$@, where it was on %3$@, after ranging from %4$@ to %5$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ terminó en %2$@, como el %3$@, tras oscilar entre %4$@ y %5$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a fini à %2$@, comme le %3$@, après avoir varié entre %4$@ et %5$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è tornato a %2$@, come il %3$@, dopo aver oscillato tra %4$@ e %5$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は%4$@〜%5$@の間で推移し、%3$@と同じ%2$@で終わりました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ terminou em %2$@, como em %3$@, depois de variar entre %4$@ e %5$@."
+          }
+        }
+      }
+    },
     "%@ enrolled but never received the Jamf binary: never checked in, and not managed or never inventoried. Mark each computer as managed in Jamf Pro, deploy the binary another way, or run sudo profiles renew -type enrollment on the Mac." : {
       "localizations" : {
         "de" : {
@@ -67501,6 +67547,46 @@
         }
       }
     },
+    "Failed FileVault, SIP and Firewall checks, summed over Macs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagene FileVault-, SIP- und Firewall-Prüfungen, über alle Macs summiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobaciones de FileVault, SIP y Firewall fallidas, sumadas en todos los Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôles FileVault, SIP et pare-feu en échec, additionnés sur tous les Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlli FileVault, SIP e Firewall non superati, sommati su tutti i Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FileVault、SIP、ファイアウォールの不合格チェック数（全Macの合計）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificações de FileVault, SIP e Firewall com falha, somadas em todos os Macs"
+          }
+        }
+      }
+    },
     "Failed MDM commands (commands, all device types)" : {
       "localizations" : {
         "de" : {
@@ -82870,6 +82956,46 @@
         }
       }
     },
+    "Kinds of Mac reported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeldete Mac-Arten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipos de Mac informados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Types de Mac signalés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipi di Mac segnalati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "報告されたMacの種類"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipos de Mac informados"
+          }
+        }
+      }
+    },
     "LAPS rotations need a privilege that can read LAPS passwords" : {
       "localizations" : {
         "de" : {
@@ -87630,46 +87756,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Engenheiros de operações de Mac, equipe do NOC"
-          }
-        }
-      }
-    },
-    "MacBook Air, Mac mini and so on" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini usw."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini, etc."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini, etc."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini e così via"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air、Mac mini など"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MacBook Air, Mac mini etc."
           }
         }
       }

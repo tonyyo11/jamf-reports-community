@@ -190,8 +190,8 @@ final class ChartPaletteTests: XCTestCase {
     }
 
     func testConsecutiveMajorsAlwaysHaveDistinctHues() {
-        // macOS 10 would share a hue with 28 (and 11 with 29); neither pair is supported at once.
-        let macOS = ["11", "12", "13", "14", "15", "26", "27", "28"]
+        // macOS 11 shares a hue with 29; see the pinned collisions below.
+        let macOS = ["10", "11", "12", "13", "14", "15", "26", "27", "28"]
         let iOS = ["15", "16", "17", "18", "26", "27"]
         for majors in [macOS, iOS] {
             let hexes = majors.map { ChartPalette.hex(forVersion: $0, scheme: .dark) }
@@ -199,11 +199,20 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
-    /// The known collisions of the 6-step shift: a change to it must be deliberate.
+    /// The known collisions of the 6-step shift (27 and 28 swapped, 10 on pink): a change to it
+    /// must be deliberate.
     func testKnownMajorHueCollisionsArePinned() {
         func hex(_ major: String) -> UInt32 { ChartPalette.hex(forVersion: major, scheme: .dark) }
-        XCTAssertEqual(hex("10"), hex("28"))
+        XCTAssertEqual(hex("10"), hex("16"))
         XCTAssertEqual(hex("11"), hex("29"))
+    }
+
+    /// 27 is tan (slot 10) and 28 indigo (slot 9): indigo beside 15's purple read as one colour.
+    func testMacOS27IsNotBeside15sPurple() {
+        XCTAssertEqual(ChartPalette.hex(forVersion: "27.0", scheme: .dark),
+                       ChartPalette.hex(slot: 10, shade: 0, scheme: .dark))
+        XCTAssertEqual(ChartPalette.hex(forVersion: "28.0", scheme: .dark),
+                       ChartPalette.hex(slot: 9, shade: 0, scheme: .dark))
     }
 
     func testAnAbsurdVersionStringNeitherTrapsNorLeavesThePalette() {

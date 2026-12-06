@@ -90,7 +90,7 @@ struct TrendsView: View {
             label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
             since: first.date.formatted(.dateTime.month(.abbreviated).day()),
             // Whole, as the hero number and Min · Max · Avg print it beside this line.
-            format: .whole)
+            format: .whole, range: TrendChange.range(of: run.map(\.value)))
     }
 
     /// "Alert below 90%", the rule as the chart labels its line.
@@ -895,8 +895,8 @@ struct TrendsView: View {
                                     .interpolationMethod(.linear)
                                     // Always-visible dots; a one-day segment has no line
                                     // but keeps its dot.
-                                    .symbol(.circle)
-                                    .symbolSize(36)
+                                    .filledSymbol(.circle, color: Color(hex: metric.colorHex),
+                                                  area: 36)
                             }
                         }
 
@@ -1185,6 +1185,12 @@ struct TrendsView: View {
         return Color(hex: ChartPalette.hex(slot: slot, scheme: .dark))
     }
 
+    /// Whether `date` falls on the same day as the newest of `dates`.
+    nonisolated static func isOnNewestDay(_ date: Date, of dates: [Date]) -> Bool {
+        guard let newest = dates.max() else { return true }
+        return Calendar.current.isDate(date, inSameDayAs: newest)
+    }
+
     private static let comparedSymbols: [BasicChartSymbolShape] = [.circle, .square, .triangle, .diamond]
     private static let comparedSymbolNames = ["circle.fill", "square.fill", "triangle.fill", "diamond.fill"]
 
@@ -1195,9 +1201,11 @@ struct TrendsView: View {
                 .foregroundStyle(comparedColor(position: position))
                 .accessibilityHidden(true)
             Text(comparedName(metric)).font(.caption).foregroundStyle(Theme.Colors.fg2)
-            // The latest figure, so lines drawn on top of each other still read apart.
-            if let latest = points(for: metric).last?.value {
-                Text(percentFormat.text(latest))
+            // The latest figure, so lines drawn on top of each other still read apart; a line
+            // that stopped before the chart's newest day has none, never its old figure.
+            if let last = points(for: metric).last {
+                let newest = comparedLines.compactMap { points(for: $0).last?.date }
+                Text(Self.isOnNewestDay(last.date, of: newest) ? percentFormat.text(last.value) : "—")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
@@ -1737,8 +1745,7 @@ struct TrendsView: View {
             .foregroundStyle(color)
             .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.linear)
-            .symbol(symbol)
-            .symbolSize(28)
+            .filledSymbol(symbol, color: color, area: 28)
         }
     }
 
@@ -2142,8 +2149,8 @@ private struct ChartExportView: View {
                 .foregroundStyle(Color(hex: metric.colorHex))
                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.linear)
-                .symbol(.circle)
-                .symbolSize(point.index == points.indices.last ? 82 : 46)
+                .filledSymbol(.circle, color: Color(hex: metric.colorHex),
+                              area: point.index == points.indices.last ? 82 : 46)
             }
 
             if let lastPoint {

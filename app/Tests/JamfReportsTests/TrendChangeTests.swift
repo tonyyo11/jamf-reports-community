@@ -107,4 +107,16 @@ final class TrendChangeTests: XCTestCase {
                                             since: "Nov 4", format: .standard),
                        "SIP held at 99.9% since Nov 4.")
     }
+
+    /// A line that moved and came back ends where it began; it did not hold.
+    func testALineThatMovedAndCameBackDoesNotHold() {
+        XCTAssertEqual(TrendChange.takeaway(label: "Stale", unit: "", first: 0, last: 0,
+                                            since: "Nov 10", format: .standard,
+                                            range: TrendChange.range(of: [0, 1, 1, 0])),
+                       "Stale ended at 0, where it was on Nov 10, after ranging from 0 to 1.")
+        XCTAssertEqual(TrendChange.takeaway(label: "Stale", unit: "", first: 0, last: 0,
+                                            since: "Nov 10", format: .standard,
+                                            range: TrendChange.range(of: [0, 0.2, 0])),
+                       "Stale held at 0 since Nov 10.")
+    }
 }
