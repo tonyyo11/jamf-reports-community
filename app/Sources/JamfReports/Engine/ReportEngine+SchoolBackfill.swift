@@ -47,7 +47,7 @@ extension ReportEngine {
     /// today's, and an old version list judged against it would read as behind. A snapshot
     /// stamped on a day after `now`'s is skipped and counted in one `[warn]`.
     static func backfillSchoolSummaries(
-        dataDir: URL, summariesDir: URL, staleDays: Int, now: Date = Date(),
+        dataDir: URL, summariesDir: URL, staleDays: Int, now: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> (written: Int, writeFailures: Int) {
         let kind = SchoolFleetService.devicesKind
