@@ -180,22 +180,25 @@ struct PatchView: View {
     }
 
     private var kpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             StatTile(
                 label: L("Total Titles"),
                 value: "\(snapshot.totalTitles)",
-                sub: L("Patch titles tracked")
+                sub: L("Patch titles tracked"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Fleet Compliance"),
                 value: percentFormat.text(snapshot.fleetCompliancePct),
-                sub: L("Weighted across all devices")
+                sub: L("Weighted across all devices"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Compliant Titles"),
                 value: "\(snapshot.compliantTitleCount)",
                 sub: L("≥90% compliance rate"),
+                fillsHeight: true,
                 action: titleFilterAction(.compliant, count: snapshot.compliantTitleCount),
                 actionHint: L("Filters the patch titles table to compliant titles")
             )
@@ -203,13 +206,15 @@ struct PatchView: View {
                 label: L("Failing Titles"),
                 value: "\(snapshot.failingTitleCount)",
                 sub: L("<50% compliance rate"),
+                fillsHeight: true,
                 action: titleFilterAction(.failing, count: snapshot.failingTitleCount),
                 actionHint: L("Filters the patch titles table to failing titles")
             )
             StatTile(
                 label: L("Devices With Failures"),
                 value: "\(snapshot.devicesWithFailures)",
-                sub: L("Requiring attention")
+                sub: L("Requiring attention"),
+                fillsHeight: true
             )
         }
     }

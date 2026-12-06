@@ -63,10 +63,12 @@ struct UpdateStatusService: Sendable {
             var id: String { label }
         }
 
-        /// Freshness signal for `StaleDataBanner` consumers. Uses the same 36-hour
-        /// threshold as TrendStore to align with the standard daily-schedule cadence.
+        /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
+        /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(
+                snapshotDate: snapshotDate,
+                kind: scanFailuresAvailable ? "update-device-failures" : "update-status")
         }
 
         /// Empty snapshot used when no data file exists for the active profile.

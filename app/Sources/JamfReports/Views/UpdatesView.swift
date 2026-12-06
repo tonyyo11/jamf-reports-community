@@ -156,34 +156,39 @@ struct UpdatesView: View {
     }
 
     private var kpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             StatTile(
                 label: L("Update Statuses"),
                 value: "\(snapshot.total)",
-                sub: L("One per device and update")
+                sub: L("One per device and update"),
+                fillsHeight: true
             )
             // plan_total is every plan, completed and failed ones included (the
             // donut's percentages divide by it); "Plans Active" misnamed it.
             StatTile(
                 label: L("Total Plans"),
                 value: "\(snapshot.planTotal)",
-                sub: L("Update plans tracked")
+                sub: L("Update plans tracked"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Failing Plans"),
                 value: "\(failingPlansCount)",
-                sub: L("Failed or exception state")
+                sub: L("Failed or exception state"),
+                fillsHeight: true
             )
             StatTile(
                 label: L("Error Devices"),
                 value: errorDevicesValue,
-                sub: errorDevicesSubtitle
+                sub: errorDevicesSubtitle,
+                fillsHeight: true
             )
             StatTile(
                 label: L("Plans Completed"),
                 value: "\(plansCompleted)",
-                sub: L("Successfully finished")
+                sub: L("Successfully finished"),
+                fillsHeight: true
             )
         }
     }

@@ -23,7 +23,7 @@ final class SecurityFleetCountsTests: XCTestCase {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyyMMdd'T'HHmmss"
-        let name = stamp.string(from: Date().addingTimeInterval(-3600))
+        let name = stamp.string(from: Date.testNoon.addingTimeInterval(-3600))
         let securityDir = dataDir.appendingPathComponent("security", isDirectory: true)
         try FileManager.default.createDirectory(at: securityDir, withIntermediateDirectories: true)
         try (security ?? Data(contentsOf: securityFixture))
@@ -42,7 +42,8 @@ final class SecurityFleetCountsTests: XCTestCase {
                 to: dir.appendingPathComponent("inventory-summary_\(name).json"))
         }
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summaries)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: .testNoon)
         return try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
     }
 

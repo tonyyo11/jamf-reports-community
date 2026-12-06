@@ -133,12 +133,15 @@ struct DDMBlueprintView: View {
         platformPath && hasPlatformData
     }
 
-    /// The freshest of the two snapshot sources — an on-prem profile with a
-    /// fresh per-device scan must not read "never fetched live" just because
-    /// the (empty, Platform-only) blueprint snapshot has no date.
+    /// Fresh when either source is — a profile without the Platform API that has a
+    /// fresh per-device scan must not read "never fetched live" just because the (empty,
+    /// Platform-only) blueprint snapshot has no date. Each is judged by its own
+    /// tier: the weekly scan is not stale two days after it ran.
     private var bannerSource: CacheSource {
-        let newest = [snapshot.snapshotDate, deviceSnapshot.snapshotDate].compactMap { $0 }.max()
-        return CacheSource.from(snapshotDate: newest, withinHours: 36)
+        CacheSource.freshest([
+            CacheSource.from(snapshotDate: snapshot.snapshotDate, kind: "ddm-status"),
+            CacheSource.from(snapshotDate: deviceSnapshot.snapshotDate, kind: "ddm-device-status"),
+        ])
     }
 
     private static func header(kicker: String) -> some View {

@@ -60,10 +60,12 @@ struct PolicyHealthService: Sendable {
             profileSummary?.days
         }
 
-        /// Freshness signal for `StaleDataBanner` consumers. Uses the same 36-hour
-        /// threshold as TrendStore to align with the standard daily-schedule cadence.
+        /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
+        /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            // The date is policy-status's when it was read, else profile-status's.
+            CacheSource.from(
+                snapshotDate: snapshotDate, kind: summary != nil ? "policy-status" : "profile-status")
         }
 
         static let empty = Snapshot(

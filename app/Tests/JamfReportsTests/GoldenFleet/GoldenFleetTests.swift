@@ -60,7 +60,7 @@ final class GoldenFleetTests: XCTestCase {
         ])
 
         let engine = ReportEngine(config: ReportConfig(), dataDir: dataDir)
-        engine.emitSummaryJSON(summariesDir: summariesDir)
+        engine.emitSummaryJSON(summariesDir: summariesDir, day: anchor)
 
         let s = try onlySummary(in: summariesDir)
 
@@ -334,7 +334,7 @@ final class GoldenFleetTests: XCTestCase {
         let expiredRoot = makeRoot()
         let expiredData = expiredRoot.appendingPathComponent("data", isDirectory: true)
         let expiredSummaries = expiredRoot.appendingPathComponent("summaries", isDirectory: true)
-        let expiredStamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-2 * 3600))
+        let expiredStamp = GoldenFleetClock.stamp(anchor.addingTimeInterval(-2 * 3600))
         let expiredFile = expiredData.appendingPathComponent("security", isDirectory: true)
             .appendingPathComponent("security_\(expiredStamp).json")
         try GoldenFleetWorkspace.writeJSON(
@@ -347,7 +347,8 @@ final class GoldenFleetTests: XCTestCase {
         jamf.maxCacheAgeHours = 1
         cfg.jamfCli = jamf
 
-        ReportEngine(config: cfg, dataDir: expiredData).emitSummaryJSON(summariesDir: expiredSummaries)
+        ReportEngine(config: cfg, dataDir: expiredData)
+            .emitSummaryJSON(summariesDir: expiredSummaries, day: anchor)
         XCTAssertTrue(SummaryJSONParser.parseDirectory(expiredSummaries).isEmpty,
                       "over-age cache must yield no summary")
 
@@ -355,7 +356,7 @@ final class GoldenFleetTests: XCTestCase {
         let freshRoot = makeRoot()
         let freshData = freshRoot.appendingPathComponent("data", isDirectory: true)
         let freshSummaries = freshRoot.appendingPathComponent("summaries", isDirectory: true)
-        let freshStamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-600))
+        let freshStamp = GoldenFleetClock.stamp(anchor.addingTimeInterval(-600))
         let freshFile = freshData.appendingPathComponent("security", isDirectory: true)
             .appendingPathComponent("security_\(freshStamp).json")
         try GoldenFleetWorkspace.writeJSON(
@@ -363,7 +364,8 @@ final class GoldenFleetTests: XCTestCase {
                 total: 100, filevault: 100, sip: 100, firewall: 100, gatekeeper: 100),
             to: freshFile)
 
-        ReportEngine(config: cfg, dataDir: freshData).emitSummaryJSON(summariesDir: freshSummaries)
+        ReportEngine(config: cfg, dataDir: freshData)
+            .emitSummaryJSON(summariesDir: freshSummaries, day: anchor)
         let s = try onlySummary(in: freshSummaries)
         XCTAssertEqual(s.totalDevices, 100, "fresh cache within the age limit yields a summary")
     }

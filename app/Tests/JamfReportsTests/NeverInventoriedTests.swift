@@ -154,7 +154,7 @@ final class NeverInventoriedTests: XCTestCase {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyyMMdd'T'HHmmss"
-        let name = stamp.string(from: Date().addingTimeInterval(-3600))
+        let name = stamp.string(from: Date.testNoon.addingTimeInterval(-3600))
         let snapshots: [(String, Any)] = [
             ("security", [summaryBothDead, deadRow("A"), deadRow("B")]),
             ("device-compliance", [
@@ -184,7 +184,7 @@ final class NeverInventoriedTests: XCTestCase {
         }
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)
         ReportEngine(config: ReportConfig(), dataDir: dataDir).emitSummaryJSON(
-            summariesDir: summaries)
+            summariesDir: summaries, day: .testNoon)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
         XCTAssertEqual(summary.totalDevices, 2, "they are still Macs")
         XCTAssertNil(summary.fileVaultPct)

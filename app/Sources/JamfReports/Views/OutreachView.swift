@@ -129,13 +129,14 @@ struct OutreachView: View {
     }
 
     private var tierKPIGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             ForEach(StaleDeviceService.Tier.allCases, id: \.rawValue) { tier in
                 StatTile(
                     label: tier.label,
                     value: "\(snapshot.tierCounts[tier] ?? 0)",
                     sub: tierSubtitle(for: tier),
+                    fillsHeight: true,
                     // The table lists the Offline, Inactive and Dormant tiers; Recent is not
                     // stale and has no list here.
                     action: tier == .recent ? nil : { selectedTier = tier },

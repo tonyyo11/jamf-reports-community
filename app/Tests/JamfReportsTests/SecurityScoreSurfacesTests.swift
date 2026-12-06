@@ -9,11 +9,15 @@ import XCTest
 @MainActor
 final class SecurityScoreSurfacesTests: XCTestCase {
 
+    /// One clock for the snapshots and the summary's day, so a run across midnight
+    /// cannot date them apart.
+    private let now = Date()
+
     private func securityData(_ yaml: String) throws -> (config: ReportConfig, dataDir: URL) {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-surfaces-\(UUID().uuidString)", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-3600))
+        let stamp = GoldenFleetClock.stamp(now.addingTimeInterval(-3600))
         try GoldenFleetWorkspace.writeJSON(
             GoldenFleetWorkspace.securitySummaryPayload(
                 total: 250, filevault: 240, sip: 250, firewall: 245, gatekeeper: 248),
@@ -24,7 +28,7 @@ final class SecurityScoreSurfacesTests: XCTestCase {
     private func summaryScore(_ data: (config: ReportConfig, dataDir: URL)) throws -> Double {
         let summaries = data.dataDir.appendingPathComponent("summaries", isDirectory: true)
         ReportEngine(config: data.config, dataDir: data.dataDir)
-            .emitSummaryJSON(summariesDir: summaries)
+            .emitSummaryJSON(summariesDir: summaries, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
         return try XCTUnwrap(summary.securityScore)
     }
@@ -116,7 +120,7 @@ final class SecurityScoreSurfacesTests: XCTestCase {
             """)
         let summaries = data.dataDir.appendingPathComponent("summaries", isDirectory: true)
         ReportEngine(config: data.config, dataDir: data.dataDir)
-            .emitSummaryJSON(summariesDir: summaries)
+            .emitSummaryJSON(summariesDir: summaries, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
         let score = try screen(data)
         XCTAssertEqual(summary.securityScoreBasis, "filevault=30,sip=15",

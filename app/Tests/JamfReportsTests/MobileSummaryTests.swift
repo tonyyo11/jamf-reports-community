@@ -104,9 +104,10 @@ final class MobileSummaryTests: XCTestCase {
             JSONSerialization.jsonObject(with: fixtureData) as? [[String: Any]])
         try GoldenFleetWorkspace.writeSnapshot(
             kind: MobileFleetService.deviceKind, dataDir: dataDir,
-            at: Date().addingTimeInterval(-3_600), rows: rows)
+            at: now.addingTimeInterval(-3_600), rows: rows)
         let engine = ReportEngine(config: ReportConfig(), dataDir: dataDir)
-        XCTAssertEqual(engine.emitSummaryJSON(summariesDir: summariesDir, liveKinds: nil), .wrote)
+        XCTAssertEqual(
+            engine.emitSummaryJSON(summariesDir: summariesDir, liveKinds: nil, day: now), .wrote)
         let written = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
         XCTAssertEqual(written.totalDevices, 0, "mobile-only: `mobileOnlySummary`")
         XCTAssertEqual(written.mobileDeviceCount, 6)

@@ -239,7 +239,7 @@ final class SnapshotPickerParityTests: XCTestCase {
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)
 
         let outcome = ReportEngine(config: ReportConfig(), dataDir: dataDir)
-            .emitSummaryJSON(summariesDir: summaries)
+            .emitSummaryJSON(summariesDir: summaries, day: .testNoon)
         XCTAssertEqual(outcome, .wrote)
 
         let written = try FileManager.default.contentsOfDirectory(
@@ -252,13 +252,12 @@ final class SnapshotPickerParityTests: XCTestCase {
     /// The same three-file trap in the shape of a security snapshot, so the
     /// device total names which file the digest actually read.
     ///
-    /// Stamps are relative to now, not the fixed 2026 pair above: this reader
-    /// applies `max_cache_age_hours` (default 168), so a hard-coded stamp would
-    /// expire the test a week after it was written.
+    /// Stamps are relative to the summary's day, `Date.testNoon`: this reader applies
+    /// `max_cache_age_hours` (default 168) against that day.
     private func seedSecurityTrap() throws {
         let dir = dataDir.appendingPathComponent("security", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let now = Date()
+        let now = Date.testNoon
         let newest = stamp(now.addingTimeInterval(-3600))
         let older = stamp(now.addingTimeInterval(-90_000))
         try write(securityJSON(total: 100),

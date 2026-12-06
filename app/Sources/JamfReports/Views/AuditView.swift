@@ -213,8 +213,9 @@ struct AuditView: View {
             header
 
             if !workspace.demoMode && selectedTab != 2 && !isLoading {
-                let auditCacheSource = CacheSource.from(snapshotDate: lastAuditDate, withinHours: 36)
-                let hygieneCacheSource = CacheSource.from(snapshotDate: lastHygieneDate, withinHours: 36)
+                let auditCacheSource = CacheSource.from(snapshotDate: lastAuditDate, kind: "audit")
+                let hygieneCacheSource = CacheSource.from(
+                    snapshotDate: lastHygieneDate, kind: "group-tools-analyze")
                 // The audit snapshot comes from the refresh tier; group hygiene is only written by
                 // its own Analyze Groups run, which a collect does not repeat.
                 if selectedTab == 0 {

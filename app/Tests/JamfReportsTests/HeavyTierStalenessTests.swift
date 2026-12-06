@@ -99,6 +99,24 @@ final class HeavyTierStalenessTests: XCTestCase {
         XCTAssertEqual(stale, [])
     }
 
+    /// With no threshold each tier is judged by its own cadence: a weekly scan two days
+    /// after it ran is not stale (it was, at the old two-day threshold), nor is inventory
+    /// collected three days ago.
+    func testEachTierIsJudgedByItsOwnCadence() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir, age: 3 * 86_400)
+        for kind in scanKinds { try snapshot(kind, in: dataDir, age: 8 * 86_400) }
+        let expected = ["computers"] + scanKinds
+        func stale(daysLater: Double) -> [CollectionTier] {
+            WorkspaceStore.staleTiers(profile: profile, expectedKinds: expected,
+                                      now: now.addingTimeInterval(daysLater * 86_400))
+        }
+
+        XCTAssertEqual(stale(daysLater: 0), [])
+        XCTAssertEqual(stale(daysLater: 4), [.inventory], "computers is 7 days old, over 6")
+        XCTAssertEqual(stale(daysLater: 14), [.inventory, .scan], "the scan is 22 days old")
+    }
+
     /// "Couldn't be collected" is said of a tier only when what makes it stale is kinds
     /// that never landed; a kind that merely aged out reads as old data.
     func testNoDataOnlyWhenEveryStaleKindNeverLanded() throws {

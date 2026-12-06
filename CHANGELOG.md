@@ -87,6 +87,7 @@ versions in this repository map to git tags.
 - The Patch Summary Dashboard's Total Patch Titles row adds "N with devices" beside the count, since the bands below it count only titles that have devices.
 - The OS Currency tab counts Apple TV devices against its tvOS row and Vision Pro devices against its visionOS row (they were counted against iOS), and adds an out-of-support row for each when devices are on a major older than every release SOFA lists.
 - The Trends charts and the Trends chart export draw each data point as a filled dot in the line's colour instead of a white dot with a coloured ring, and the Patch velocity and platform adoption charts draw their dots as part of the line. Long histories open and switch range faster.
+- Stale-data warnings now go by how often each source is collected: a warning shows after three missed collects of that source. That is 36 hours for data refreshed every 12 hours (as before), 6 days for inventory data collected every 2 days, and 21 days for the weekly per-device scan. Screen banners and freshness chips used 36 hours for everything, and the Overview's inventory and scan prompt used 2 days, so weekly scan data read as stale days before its next run. This changes when the banner shows on Computers, Mobile Devices, Extension Attributes, Groups & Searches, Offline Outreach, Compliance Benchmarks, OS Updates, DDM and the Profiles part of Policies & Profiles.
 
 ### Fixed
 
@@ -104,6 +105,10 @@ versions in this repository map to git tags.
 - The Health Audit's Finding column keeps room for the finding's name on a narrow window, and shows the whole name on hover.
 - MDM command names in the Computers detail panel wrap between words ("INSTALLED_APPLICATION_LIST") instead of breaking mid-word.
 - Patch Compliance no longer colours Days Behind as late for a title every device already has at its latest version, and Patch Velocity's line labels have room for a longer title.
+- The Fleet Drift tab's "Generated" time and the HTML report's history entry use the time the report run started, like the other tabs, not the moment each was written, so a run that crosses midnight shows one date.
+- Policies & Profiles no longer puts one tile alone on a second row. Patch, Extension Attributes, OS Updates, Security Posture and Offline Outreach fill their tile rows evenly too, and tiles in a row are the same height.
+- Jamf Protect's Computers rows start at the left edge of the card, with no empty space before the computer name.
+- Mobile Devices counts its figures (iPads, iPhones, passcode, Activation Lock, jailbreak, supervision, enrollment and OS versions) once when it loads, not each time the screen redraws.
 - Moving the pointer over the Trends archive bars redraws only the bar under it, and a refresh's progress lines redraw only the status bar, not the whole window around the screen.
 - Computers no longer rebuilds its whole list a second time on opening when no security agent is configured, or when a refresh brings the same agent data.
 - A daily summary with a percentage below 0 or above 100 is set aside as damaged, like one with a negative device count, instead of showing a figure such as "72000.0%" in Overview's Since last collect. The app never writes such a value; a hand-edited file or a peer's copy could.

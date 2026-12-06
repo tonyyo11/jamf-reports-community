@@ -266,8 +266,8 @@ struct SecurityPostureView: View {
     }
 
     private var kpiGrid: some View {
-        let columns = [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)]
-        return LazyVGrid(columns: columns, spacing: 12) {
+        // Rows are filled evenly, so a tile is never left alone on a row of its own.
+        return EqualHeightTileGrid(minTileWidth: 220) {
             kpiTile(label: L("FileVault"), control: .fileVault, count: snapshot.fileVaultEncrypted)
             kpiTile(label: L("SIP"), control: .sip, count: snapshot.sipEnabled)
             kpiTile(label: L("Firewall"), control: .firewall, count: snapshot.firewallEnabled)
@@ -277,6 +277,7 @@ struct SecurityPostureView: View {
                 value: snapshot.hasTotal ? "\(snapshot.totalDevices)" : "—",
                 sub: snapshot.hasTotal ? L("Across active and recently inactive")
                     : L("Not reported"),
+                fillsHeight: true,
                 action: { openComputers(.all) },
                 actionHint: L("Opens Computers, every Mac in the latest inventory")
             )
@@ -294,6 +295,7 @@ struct SecurityPostureView: View {
                 value: percentFormat.text(pct),
                 sub: Self.kpiTileSub(
                     control, on: count, total: total, fleet: snapshot.fleetCounts),
+                fillsHeight: true,
                 // The tile is the share with the control on; the rows are the Macs that read
                 // off, the rest of the Macs that report it. A control the policy ignores has
                 // no gap to list.
@@ -306,7 +308,8 @@ struct SecurityPostureView: View {
             StatTile(
                 label: label,
                 value: "—",
-                sub: L("Not in snapshot")
+                sub: L("Not in snapshot"),
+                fillsHeight: true
             )
         }
     }

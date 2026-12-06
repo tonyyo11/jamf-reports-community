@@ -129,7 +129,7 @@ final class PatchComplianceDefinitionTests: XCTestCase {
 
         var engine = ReportEngine(config: ReportConfig(), dataDir: dataDir)
         engine.turnedOffKinds = turnedOff
-        engine.emitSummaryJSON(summariesDir: summariesDir)
+        engine.emitSummaryJSON(summariesDir: summariesDir, day: anchor)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summariesDir).first)
         return (summary, summariesDir)
     }

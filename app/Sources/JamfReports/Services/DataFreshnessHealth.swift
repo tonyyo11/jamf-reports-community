@@ -133,8 +133,7 @@ enum DataFreshnessHealth {
                 )
             }
 
-            let budget = Double(tier.intervalSeconds) * staleCadenceMultiple
-            guard now.timeIntervalSince(lastSuccess) >= budget else { return nil }
+            guard now.timeIntervalSince(lastSuccess) >= tier.staleAfter else { return nil }
             return DataFreshnessIssue(
                 snapshotKind: state.kind, tier: tier, kind: .stale,
                 lastSuccess: lastSuccess,
@@ -157,6 +156,13 @@ enum DataFreshnessHealth {
 }
 
 extension CollectionTier {
+    /// How old this tier's data may get before it reads as stale: three missed collects. The
+    /// one rule behind the health banner, every screen's stale banner and freshness chips
+    /// (`CacheSource.from(snapshotDate:kind:)`) and the Overview's heavy-tier prompt.
+    var staleAfter: TimeInterval {
+        Double(intervalSeconds) * DataFreshnessHealth.staleCadenceMultiple
+    }
+
     /// Human cadence for issue copy ("every 12h"), derived from the one
     /// source of truth so a tier retune can never desync the message.
     var cadenceLabel: String {

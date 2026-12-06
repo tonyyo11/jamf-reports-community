@@ -226,7 +226,7 @@ final class ComplianceBenchmarksServiceTests: XCTestCase {
     func testCacheSourceStaleBeyondWindow() throws {
         let rulesURL = tempDir.appendingPathComponent("rules.json")
         try Data("[]".utf8).write(to: rulesURL)
-        let stale = Date(timeIntervalSinceNow: -48 * 3600)
+        let stale = Date(timeIntervalSinceNow: -7 * 86_400) // past the inventory tier's 6 days
         try FileManager.default.setAttributes([.modificationDate: stale],
                                               ofItemAtPath: rulesURL.path)
         let snapshot = ComplianceBenchmarksService.load(rulesURL: rulesURL, devicesURL: nil)

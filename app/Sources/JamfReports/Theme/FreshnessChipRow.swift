@@ -7,9 +7,9 @@ import SwiftUI
 /// a screen that merges kinds surfaces per-kind staleness honestly instead of
 /// collapsing to one date.
 ///
-/// Coloring reuses `CacheSource.from` (the 36h freshness convention) so the
-/// fresh/stale decision stays single-sourced: muted when fresh, warn-colored
-/// when older than the window. A kind named in `expectedKinds` but absent from
+/// Coloring reuses `CacheSource.from(snapshotDate:kind:)`, each chip judged by
+/// its own kind's collection tier, so the fresh/stale decision stays
+/// single-sourced: muted when fresh, warn-colored when older than the window. A kind named in `expectedKinds` but absent from
 /// `sourceDates` renders a danger-toned "never" chip instead of silently
 /// vanishing — a kind that stops being collected is worse than a stale one.
 struct FreshnessChipRow: View {
@@ -21,8 +21,6 @@ struct FreshnessChipRow: View {
     var expectedKinds: [String] = []
     /// Injected for deterministic tests; defaults to now.
     var now: Date = Date()
-    /// Freshness window in hours — matches the per-service 36h convention.
-    var withinHours: Double = 36
 
     var body: some View {
         // The Settings "Skip expensive collections" toggle makes the four
@@ -47,7 +45,7 @@ struct FreshnessChipRow: View {
     }
 
     private func chip(for model: ChipModel) -> some View {
-        let display = Self.displayInfo(for: model, now: now, withinHours: withinHours)
+        let display = Self.displayInfo(for: model, now: now)
         return HStack(spacing: 4) {
             Image(systemName: display.icon)
                 .font(.system(size: 9, weight: .semibold))
@@ -103,12 +101,12 @@ struct FreshnessChipRow: View {
     /// Pure per-chip presentation, `nonisolated` for the same reason as
     /// `chipModels`.
     nonisolated private static func displayInfo(
-        for model: ChipModel, now: Date, withinHours: Double
+        for model: ChipModel, now: Date
     ) -> ChipDisplay {
         switch model.state {
         case .present(let date):
             let stale = CacheSource
-                .from(snapshotDate: date, withinHours: withinHours, now: now)
+                .from(snapshotDate: date, kind: model.kind, now: now)
                 .shouldDisplayBanner
             let relative = relativeLabel(for: date, now: now)
             return ChipDisplay(
