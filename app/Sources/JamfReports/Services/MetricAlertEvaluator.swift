@@ -205,6 +205,8 @@ extension AlertMetric {
         case .securityCloudHighRiskCount: .securityCloudHighRisk
         case .jamfProNotificationCount: .jamfProNotifications
         case .lapsPendingCount: .lapsPending
+        case .appInstallersAtLevelCount: .appInstallersAtLevel
+        case .patchPoliciesAtLevelCount: .patchPoliciesAtLevel
         case .secureBootPct, .bootstrapPct, .xprotectPct, .cvePct, .mscpScorePct, .actionItemsP0,
              .protectHighAlertCount, .serverCredentialDaysLeft: nil
         }
