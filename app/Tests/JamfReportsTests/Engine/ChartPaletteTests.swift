@@ -199,11 +199,20 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
-    /// The known collisions of the 6-step shift: a change to it must be deliberate.
+    /// The known collisions of the 6-step shift (27 and 28 swapped): a change to it must be
+    /// deliberate.
     func testKnownMajorHueCollisionsArePinned() {
         func hex(_ major: String) -> UInt32 { ChartPalette.hex(forVersion: major, scheme: .dark) }
-        XCTAssertEqual(hex("10"), hex("28"))
+        XCTAssertEqual(hex("10"), hex("27"))
         XCTAssertEqual(hex("11"), hex("29"))
+    }
+
+    /// 27 is tan (slot 10) and 28 indigo (slot 9): indigo beside 15's purple read as one colour.
+    func testMacOS27IsNotBeside15sPurple() {
+        XCTAssertEqual(ChartPalette.hex(forVersion: "27.0", scheme: .dark),
+                       ChartPalette.hex(slot: 10, shade: 0, scheme: .dark))
+        XCTAssertEqual(ChartPalette.hex(forVersion: "28.0", scheme: .dark),
+                       ChartPalette.hex(slot: 9, shade: 0, scheme: .dark))
     }
 
     func testAnAbsurdVersionStringNeitherTrapsNorLeavesThePalette() {

@@ -173,8 +173,14 @@ enum ChartPalette {
             return hashed(.version, name, scheme: scheme)
         }
         // Apple jumped from 15 to 26 (iOS from 18), so later majors close up on the gap;
-        // macOS 11 to 15 and 26 to 28 (iOS 15 to 18 and 26 to 27) never share a hue.
-        let release = major >= 20 ? major - 6 : major
+        // macOS 11 to 15 and 26 to 28 (iOS 15 to 18 and 26 to 27) never share a hue. 27 and 28
+        // swap slots: 27 on indigo sat beside 15's purple, the two majors most fleets ran
+        // together in 2026; 28 meets 15 only after Apple drops it.
+        let release = switch major {
+        case 27: 22
+        case 28: 21
+        default: major >= 20 ? major - 6 : major
+        }
         // Snapshot text can hold any digits; the cap keeps the sum from overflowing. Under
         // minor + patch mod 3, 15.6 and 15.7.2 (and 26.6.2 and 26.7.1) share a shade.
         let steps = parts.dropFirst().prefix(2).reduce(0) { $0 + min($1 ?? 0, 1_000) }

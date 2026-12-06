@@ -50,6 +50,7 @@ versions in this repository map to git tags.
 - The legends of the Trends "Security Posture · Compared" chart and the cross-platform version adoption charts show each line's latest figure, so lines drawn over each other still read apart.
 - The Security Posture macOS donut groups versions past the six largest (and the newest) into Other, where it grouped past ten. Overview's macOS donut, which listed every version, groups the same way.
 - The compliance bands' Medium-Low is now olive (#979326), Medium a stronger orange (#F05000) and High a softer red (#E05C4D), on the Compliance screen, Trends, the workbook and the HTML report. The old gold and orange looked alike to readers with red-green colour blindness; every pair of bands now stays apart for red-green and blue-yellow colour blindness.
+- macOS and iOS 27 are drawn in tan instead of indigo, which sat beside macOS 15's purple in the version charts and donuts. macOS 28 takes indigo.
 - Trends marks a day the shown figure's definition changed (security score inputs, compliance proxy or benchmark, patch compliance basis, mobile OS current basis, deployment levels) with a dashed "Measured differently" line, and no longer joins the line across it. The workbook's Security Metric Trends chart does the same for Patch %, and names the day in its footnote.
 - The workbook's Fleet Size Trend, Security Metric Trends and Stale Device Count Trend charts have a footnote saying what each line did ("Patch rose from 70.0% to 82.0% since 4 Nov 2026."), starting after the last definition change. Charts with one day of history keep their existing note.
 - The Patch velocity chart names each line at its end instead of in a colour legend.
@@ -95,7 +96,6 @@ versions in this repository map to git tags.
 - The Computers FileVault tile reads "No Mac reports FileVault" under its dash, instead of the gap count of every control.
 - Jamf Pro notifications are named in words ("Patch extension attribute", "DEP instance expired") instead of Jamf's raw keys; a type the app does not know is shown as Jamf sends it.
 - The Overview's mobile Passcode compliant line reads "0 of 1 reporting device", not "0 of 1 device reporting", which read as none reporting. Management health's per-value rows add how many Macs did not report the field.
-- Trends chart points are filled dots in the line's colour, on the large chart, the Compared chart and the exported image; they drew as rings, with only the newest point filled.
 - The Trends takeaway no longer says a figure "held" when it moved and came back: it says it ended where it began and the range it covered.
 - The Compared chart and the platform version-adoption legends show a dash for a line with no figure on the newest day, instead of its last figure from weeks before.
 - Fleet Overview's macOS card says what its Model families and Security gaps figures count: kinds of Mac reported, and failed FileVault, SIP and Firewall checks summed over Macs (not a number of Macs).
