@@ -45,6 +45,14 @@ behaviour is there but nothing checks it automatically.
 | Animations stop under `prefers-reduced-motion` | In code |
 | Printing or saving to PDF opens every section first | In code |
 
+## Appearance
+
+The app is dark only and does not follow a light system appearance. This is a decision
+(2026-12-06), not an oversight: every color in the app is a fixed dark value, and a light
+appearance would need adaptive color tokens and a visual pass over every screen in both
+schemes. The HTML report has a light and a dark theme. If you need a light app, say so in an
+issue.
+
 ## Known limitations
 
 Each is an item in the Accessibility section of epic
@@ -54,7 +62,6 @@ so there or open an issue.
 - **App:** a colored bar that shows a level (the Health Audit's "Affected" bar, compliance and
   policy bars) is colored by severity and carries its number, not a status word. Chart series
   are told apart by color.
-- **App:** the app is dark only and does not follow a light system appearance.
 - **App:** SwiftUI views hosted in a unit test expose no labels to the accessibility API, so
   nothing checks a screen's spoken output end to end. `IconAccessibilityTests` reads the source of
   the screens it lists; an icon on another screen is not checked until someone adds a row.
