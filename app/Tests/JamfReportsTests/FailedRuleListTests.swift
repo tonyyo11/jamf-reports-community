@@ -5,7 +5,7 @@ final class FailedRuleListTests: XCTestCase {
 
     private func rules(_ cell: String?) -> [String]? { FailedRuleList.rules(in: cell) }
 
-    /// mSCP's audit script writes one rule ID per line; prod's lists have no other
+    /// mSCP's audit script writes one rule ID per line; real lists have no other
     /// separator. A pipe-only split read a whole 20-rule list as one rule.
     func testNewlineSeparatedListSplitsIntoRules() {
         XCTAssertEqual(rules("os_a\nos_b\naudit_c"), ["os_a", "os_b", "audit_c"])

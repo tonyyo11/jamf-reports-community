@@ -2305,7 +2305,7 @@ shorter and carries jamf-cli's fleet dashboard, and patch compliance is one figu
   first, and the Device Compliance sheet fills its days column. The Health Audit's own stale
   finding still comes from jamf-cli, which counts by calendar date.
 - Two Macs with the same computer name are two Macs. Devices and Offline Outreach merged them
-  into one (663 Macs where Jamf had 664), because inventory rows were joined by name when a
+  into one (one Mac fewer than Jamf had), because inventory rows were joined by name when a
   serial was not yet known. Rows now join on the Jamf ID, management ID, UDID or
   serial number, and never by name alone; a row that names more than one Mac and carries no
   identifier is left out and counted in a Devices warning. The CSV import also reads the
@@ -2469,10 +2469,10 @@ shorter and carries jamf-cli's fleet dashboard, and patch compliance is one figu
 - Extension Attributes counts match their labels. The "Total EAs" tile counted the attributes
   that had results (89) under a caption about definitions, next to a definitions table listing
   147. It is now two tiles, "Defined EAs" and "EAs With Results", and the header gives both.
-- The Overview says what each device count is. The Top Failing Rules card read "across 664 active
-  devices" next to an Active tile of 537; that 664 is the Macs whose compliance results the card
-  read, and it now says "across 664 Macs with results". The security agent detail says "of 665
-  managed Macs".
+- The Overview says what each device count is. The Top Failing Rules card read "across N active
+  devices" next to a smaller Active tile; N is the Macs whose compliance results the card read,
+  and it now says "across N Macs with results". The security agent detail says "of N managed
+  Macs".
 - The Overview's security agent detail no longer says "Trend: Flat" for every agent. The first
   configured agent shows its real direction against the previous snapshot, and the other agents,
   which have no daily history, show no Trend tile.
@@ -3420,7 +3420,7 @@ compliance rows in their place. Output that is genuinely broken or truncated is
 still rejected rather than half-read, so a renamed command cannot masquerade as
 a clean zero.
 
-Three crashes found in production testing on a shared workspace.
+Three crashes found in testing on a shared workspace.
 
 A tenant with two extension attributes sharing a display name crashed the app
 outright. Extension-attribute names come from the server and are not unique, and

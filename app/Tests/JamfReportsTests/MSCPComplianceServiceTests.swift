@@ -352,7 +352,7 @@ final class MSCPComplianceServiceTests: XCTestCase {
 
     // MARK: - Improvement 2: column-mismatch is detectable from BaselineResult
 
-    /// When `failures_count_column` doesn't match any EA row — the prod symptom
+    /// When `failures_count_column` doesn't match any EA row — the field symptom
     /// of an all-No-Data donut — `devicesWithData` must be 0 and
     /// `failuresCountColumn` must surface the configured column name so the UI
     /// can show a diagnostic caption.

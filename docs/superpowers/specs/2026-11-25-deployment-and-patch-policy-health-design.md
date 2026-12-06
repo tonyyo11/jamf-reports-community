@@ -31,7 +31,7 @@ What the app adds is the record. Every day's reduced snapshot is kept, so each d
 Two facts shape the design:
 
 *   **App Installers exists only on Jamf Cloud.** On an on-premises Jamf Pro server the command answers exit 4 with the error name `not_found` (captured during design). The app must treat that as "not on this server" and stay quiet: no Partial run, no retry, no stale-data banner.
-*   **Patch policies are in real use, and most are quiet.** On a production server checked during design, most patch policies were disabled, some enabled ones had failures, and every failure was under 10% of its policy's scope; some policies had nothing in scope. At the default levels such a server shows no finding. What an admin reads is the counts, and the history of them.
+*   **Patch policies are in real use, and most are quiet.** On a real server checked during design, most patch policies were disabled, some enabled ones had failures, and every failure was under 10% of its policy's scope; some policies had nothing in scope. At the default levels such a server shows no finding. What an admin reads is the counts, and the history of them.
 
 Terms used below: a kind **lands** when a run saves its snapshot. A kind is **advisory** when its last failure is recorded but is not a fault to fix: no Partial run, no retry, and Data Freshness does not expect it. An advisory kind has a **7-day hold**: no unforced re-probe for a week.
 
@@ -336,8 +336,8 @@ Enabled rows first, by level then share; disabled rows after, under a "Disabled"
 ### Alternative N: Hold patch-policy findings until a failing fixture exists (wave B's rule)
 
 *   **Pros**: No judgement shipped on an unseen shape.
-*   **Cons**: Delays a source that production servers already use.
-*   **Reason for Rejection**: A production server returned patch policies with exactly the captured keys and types, some with failures, so failing rows of this shape have been seen. Wave B's hold stays as it is: it covers wave B's own per-device patch parts, not this source.
+*   **Cons**: Delays a source that real servers already use.
+*   **Reason for Rejection**: A real server returned patch policies with exactly the captured keys and types, some with failures, so failing rows of this shape have been seen. Wave B's hold stays as it is: it covers wave B's own per-device patch parts, not this source.
 
 ### Alternative O: Patch-policy results on the Patch screen
 
@@ -420,7 +420,7 @@ Caller: the collect path and Data Sources. Checkpoint suites: `DeploymentSourceR
 *   `patch-policies-list.json`: synthetic rows with the 11 captured keys and types, including failing, disabled and nothing-in-scope rows.
 *   `app-installers-not-found.json`: the exit-4 error envelope with the error name `not_found`.
 *   `README.md`: which file mirrors a capture and which is synthetic, and the jamf-cli versions seen.
-*   No value from a production server appears in any fixture, test, doc or commit: production checks return aggregates only and stay off the repo. Test servers (the NFR server, Jamf's public test server) supply the shapes, with names and IDs replaced.
+*   No value from a real server appears in any fixture, test, doc or commit: checks on real servers return aggregates only and stay off the repo. Test servers (the NFR server, Jamf's public test server) supply the shapes, with names and IDs replaced.
 
 #### 13. Phase 1 tests
 

@@ -254,7 +254,7 @@ struct ExtensionAttributeService: Sendable {
         // First definition wins, NOT uniqueKeysWithValues: EA display names come
         // from the server and are not unique — a tenant with two extension
         // attributes sharing a name traps and takes the whole process down. That
-        // crashed a scheduled run on an 88-EA production tenant. Same defect
+        // crashed a scheduled run on a tenant with many EAs. Same defect
         // class as PatchReleaseDateService.releaseDateLookup (duplicate
         // title_id). The collision is named in the log because the dropped
         // definition's id silently changes which EA a coverage row links to.

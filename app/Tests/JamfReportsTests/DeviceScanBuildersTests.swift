@@ -24,7 +24,7 @@ final class DeviceScanBuildersTests: XCTestCase {
         XCTAssertFalse(encoded.contains("content-cache"))
         XCTAssertTrue(rec.ddmReported)
         XCTAssertEqual(rec.osVersion?.isEmpty, false)
-        // Both allow-listed declaration keys are populated on prod, each
+        // Both allow-listed declaration keys are populated on a real server, each
         // carrying one group with a distinct identifier (ruling 2).
         XCTAssertEqual(rec.declarations.count, 2)
         XCTAssertEqual(Set(rec.declarations.map(\.identifier)).count, 2,

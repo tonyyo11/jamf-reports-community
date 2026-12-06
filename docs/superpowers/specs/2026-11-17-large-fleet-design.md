@@ -38,7 +38,7 @@ it, and jamf-cli owns the paging, so nothing the app does per device can reach i
 ### Measured (synthetic fleets, release build, Apple silicon, 32 GB)
 
 Row shapes cloned from a small test tenant, 68 extension attribute rows per Mac, which is about
-eight times the density of the one production export on hand.
+eight times the density of the one real export on hand.
 
 | Macs | Workbook | Workbook peak memory | HTML report | HTML peak memory | Two days of snapshots |
 |---|---|---|---|---|---|
@@ -52,7 +52,7 @@ about 0.5 GB per 1,000 Macs at this density. On an 8 or 16 GB Mac the 12,000 wor
 
 ### Measured at production extension attribute density
 
-The table above used 68 results per Mac. One production server returns 93 per Mac (152
+The table above used 68 results per Mac. One real server returns 93 per Mac (152
 defined), about 20 KB per Mac, with a few very long values (the longest about 147,000
 characters). Fleets below copy that shape from a numbers-only profile, at that density and at
 twice it, with 12 sites. The same build as above; other work was running on the Mac, so
@@ -270,7 +270,7 @@ collecting every source: a cadence skip there would land nothing and read as a d
    are inventory kinds. Checked on the 12,000-Mac fleet at twice production density. The owner
    accepts losing those tabs at that size, as long as it is said. Not built: the rest of this
    item. Not covered yet: the app's own screens that read the same snapshot. An inventory snapshot
-   over 256 MB (`BoundedFile.inventoryLimit`) is refused as unreadable. One production server
+   over 256 MB (`BoundedFile.inventoryLimit`) is refused as unreadable. One real server
    holds about 20 KB of extension attribute results per Mac (93 results each, a few very long
    values), so `ea-results` reaches the limit near 12,800 Macs, and near 6,400 at twice that
    density. The limit exists because a workspace can be a shared folder and a planted file must
@@ -308,8 +308,8 @@ such an organization reads its fleet, so the app should let it read by site.
 - The `computers` snapshot carries each Mac's site as `general.site` (`id` and `name`, both
   text; a Mac in no site has id `-1`). Mobile devices carry `general.siteId`. The `sites`
   snapshot lists the sites (`id`, `name`). Nothing reads any of them.
-- Seen on a test tenant (4 Macs, 2 sites) and on one production export (no sites defined, every
-  Mac at `-1`). Not seen: a production server that uses sites.
+- Seen on a test tenant (4 Macs, 2 sites) and on one real export (no sites defined, every
+  Mac at `-1`). Not seen: a real server that uses sites.
 - The computer list cannot be filtered by site: jamf-cli's `--filter` for `pro computers list`
   accepts about 60 fields and site is not among them. Lists are paged by jamf-cli already, and
   the source that fails on the reported fleet has no device or site in it. So collecting one

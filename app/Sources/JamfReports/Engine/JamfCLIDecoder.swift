@@ -242,7 +242,7 @@ struct PatchFailureRow: Decodable, Sendable, Identifiable, Equatable {
 extension PatchFailureRow {
     /// jamf-cli writes `attempt` as text ("3") on 1.28 and 1.29; the numeric
     /// form the fixtures were written from is accepted too. A strict `Int`
-    /// made the whole failures array undecodable on prod (2.8.0 field pass).
+    /// made the whole failures array undecodable on a real server (2.8.0 field pass).
     /// Every other field is read as leniently: one row with a numeric id or no
     /// username must cost that field, not the whole array.
     init(from decoder: Decoder) throws {
@@ -335,7 +335,7 @@ struct UpdateFailuresReport: Decodable, Sendable {
         case failedPlans = "failed_plans"
     }
 
-    /// jamf-cli marshals an empty Go slice as `null`, and prod's scan has printed
+    /// jamf-cli marshals an empty Go slice as `null`, and a real server's scan has printed
     /// `"error_devices": null` on every run (a strict array made the whole scan
     /// undecodable and the screen read it as a summary: "Failure scan not run").
     /// At least one of the two failure keys must be present, null or not — that

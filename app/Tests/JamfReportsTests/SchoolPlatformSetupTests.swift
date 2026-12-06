@@ -111,20 +111,20 @@ final class SchoolPlatformSetupTests: XCTestCase {
     func testUpdateRerunsSchoolSetupForTheSameProfileAndStoredURL() {
         let flow = OnboardingFlow()
         ReauthenticateSheet.prefillSchool(
-            flow, profile: "Albion", url: "https://albion.jamfcloud.com",
+            flow, profile: "ExampleSchool", url: "https://exampleschool.jamfcloud.com",
             platform: .notConfigured, opensPlatform: true)
         XCTAssertTrue(flow.schoolPlatformEnabled)
         XCTAssertEqual(
             OnboardingFlow.schoolArguments(profile: flow.schoolProfileName, url: flow.schoolURL),
-            ["school", "setup", "--profile-name", "Albion",
-             "--url", "https://albion.jamfcloud.com", "--no-color"])
+            ["school", "setup", "--profile-name", "ExampleSchool",
+             "--url", "https://exampleschool.jamfcloud.com", "--no-color"])
     }
 
     func testReauthOfAProfileWithPlatformFieldsNeverAnswersNo() {
         let row = SchoolPlatformRow.state(resolved: resolved(tenant: true), lastCheck: nil)
         let flow = OnboardingFlow()
         ReauthenticateSheet.prefillSchool(
-            flow, profile: "Albion", url: "https://albion.jamfcloud.com",
+            flow, profile: "ExampleSchool", url: "https://exampleschool.jamfcloud.com",
             platform: row, opensPlatform: false)
         flow.schoolNetworkID = "net"
         flow.schoolAPIKey = Data("key".utf8)
@@ -168,8 +168,8 @@ final class SchoolPlatformSetupTests: XCTestCase {
     // MARK: - SchoolPlatformCheck
 
     func testCheckArguments() {
-        XCTAssertEqual(SchoolPlatformCheck.arguments(profile: "Albion"),
-                       ["-p", "Albion", "--no-input", "school", "blueprints", "list",
+        XCTAssertEqual(SchoolPlatformCheck.arguments(profile: "ExampleSchool"),
+                       ["-p", "ExampleSchool", "--no-input", "school", "blueprints", "list",
                         "--output", "json"])
     }
 
@@ -210,7 +210,7 @@ final class SchoolPlatformSetupTests: XCTestCase {
         let noisy = "dial tcp 10.20.30.40:443 to acme.api.jamfcloud.com for admin@example.org "
             + String(repeating: "x", count: 300)
         guard case .undecided(let reason) = SchoolPlatformCheck.verdict(
-            failure(1, noisy), profile: "Albion") else { return XCTFail("not undecided") }
+            failure(1, noisy), profile: "ExampleSchool") else { return XCTFail("not undecided") }
         for leak in ["10.20.30.40", "jamfcloud", "acme", "admin@example.org"] {
             XCTAssertFalse(reason.contains(leak), "\(leak) in: \(reason)")
         }
@@ -220,13 +220,13 @@ final class SchoolPlatformSetupTests: XCTestCase {
 
     func testRunPassesTheArgumentsToTheRunner() async {
         let seen = SeenArguments()
-        let verdict = await SchoolPlatformCheck.run(profile: "Albion") { arguments in
+        let verdict = await SchoolPlatformCheck.run(profile: "ExampleSchool") { arguments in
             await seen.record(arguments)
             return (exitCode: 0, stdout: Data("[{}]".utf8))
         }
         XCTAssertEqual(verdict, .accepted(blueprints: 1))
         let recorded = await seen.arguments
-        XCTAssertEqual(recorded, [SchoolPlatformCheck.arguments(profile: "Albion")])
+        XCTAssertEqual(recorded, [SchoolPlatformCheck.arguments(profile: "ExampleSchool")])
     }
 }
 

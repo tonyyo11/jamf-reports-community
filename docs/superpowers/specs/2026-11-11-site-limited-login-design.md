@@ -38,7 +38,7 @@ Americas and the Auditor privilege set.
 So `pro overview`'s Fleet counts are server-wide while everything else is filtered. That is the
 signal. A `sites` 403 alone is not one: an admin API client without Read Sites gets the same 403.
 
-On a production fleet with an API client, overview's Managed Computers equalled the managed rows
+On a real fleet with an API client, overview's Managed Computers equalled the managed rows
 in the same run's `computers` snapshot on 4 of 4 runs. Every row carried the managed key, and
 the two calls were about 2 minutes apart. Mobile parity is unproven: that fleet has no mobile
 devices.

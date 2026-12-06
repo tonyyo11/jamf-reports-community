@@ -1070,11 +1070,11 @@ final class DiagnosticBundleServiceTests: XCTestCase {
             signed_off_by: Sam Roe
             control_id: AC-2
         thresholds:
-          stale_device_days: 30  # CBP policy
+          stale_device_days: 30  # Org policy
         """)
 
         for leaked in ["Harbor tenant", "Jane", "prod for", "secret", "Pat Doe", "INC-4411",
-                       "CBP policy"] {
+                       "Org policy"] {
             XCTAssertFalse(config.contains(leaked), "\(leaked) leaked into: \(config)")
         }
         XCTAssertFalse(config.contains(" # ") || config.contains("\n#"), config)

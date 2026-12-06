@@ -172,7 +172,7 @@ cannot be reduced is not saved):
   names and their management IDs); `mdmCapable.capable` stays.
 - `general.lastLoggedInUsernameBinary`, `lastLoggedInUsernameMdm`, `lastLoggedInUsernameSelfService`
   (the three timestamps stay).
-- `diskEncryption.fileVault2EnabledUserNames` (a list of account names on every production Mac;
+- `diskEncryption.fileVault2EnabledUserNames` (a list of account names on every real Mac checked;
   no reader).
 - In `mobile-devices-list`, in the pass that removes the lost-mode text:
   `general.lastLoggedInUsernameSelfService`.
