@@ -868,8 +868,14 @@ struct TrendsView: View {
                             let changes = definitionChanges
                             let segments = Self.lineSegmentIndices(trendPoints.map(\.date),
                                                                    breaks: changes)
-                            definitionChangeMarks(changes, label: label)
-                            alertLevelMarks(segments: segments, label: label)
+                            TrendStoryMarks(
+                                points: trendPoints, segments: segments, changes: changes,
+                                labelled: Self.labelledDefinitionChanges(
+                                    changes, domain: chartDomain),
+                                alertLevels: alertLevels, unit: metric.unit,
+                                shadesAlerts: workspaceStore.chartStory.tellsTakeaway, label: label,
+                                ruleColour: Theme.Colors.fg2,
+                                textColour: Theme.Text.tertiary(contrast))
                             highlightMarks(label: label)
                             ForEach(Array(trendPoints.enumerated()), id: \.offset) { idx, point in
                                 let segment = segments[safe: idx] ?? 0
@@ -1376,26 +1382,6 @@ struct TrendsView: View {
         return (series.map(\.label), series.map { Color(cgColor: $0.color) })
     }
 
-    /// A dashed rule on each day the shown figure's definition changed.
-    @ChartContentBuilder
-    private func definitionChangeMarks(_ changes: [Date], label: String) -> some ChartContent {
-        let labelled = Self.labelledDefinitionChanges(changes, domain: chartDomain)
-        ForEach(Array(changes.enumerated()), id: \.element) { index, date in
-            RuleMark(x: .value("Measured differently", date))
-                .foregroundStyle(Theme.Colors.fg2)
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .annotation(position: .top, alignment: .leading, spacing: 2,
-                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                    if labelled.contains(index) {
-                        Text("Measured differently")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    }
-                }
-                .accessibilityLabel(L("\(label) is measured differently from \(date.formatted(date: .abbreviated, time: .omitted))"))
-        }
-    }
-
     /// The markers that carry a label: markers within a fifth of the shown range of the last
     /// labelled one share its label, about the label's width at the narrowest page.
     nonisolated static func labelledDefinitionChanges(
@@ -1408,36 +1394,6 @@ struct TrendsView: View {
         return ChartRenderer.labelledMarkers(
             changes.map { CGFloat($0.timeIntervalSince(domain.lowerBound) / span) },
             labelWidth: 0.2)
-    }
-
-    @ChartContentBuilder
-    private func alertLevelMarks(segments: [Int], label: String) -> some ChartContent {
-        // The organization's own alert levels, with the stretches past them
-        // shaded under the line. No `alerts:` rule, no line.
-        ForEach(Array(alertLevels.enumerated()), id: \.offset) { levelIndex, level in
-            let levelText = Self.alertLevelText(level, unit: metric.unit)
-            RuleMark(y: .value("Alert level", level.threshold))
-                .foregroundStyle(Theme.Colors.warn)
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                // Named in the facts row above the chart, where it cannot sit on the line.
-                .accessibilityLabel(levelText)
-            // `charts.story: plain` keeps the level and leaves out the shading.
-            let runs = workspaceStore.chartStory.tellsTakeaway
-                ? Self.shortfallRuns(trendPoints, segments: segments,
-                                     threshold: level.threshold, below: level.isBelow)
-                : []
-            ForEach(Array(runs.enumerated()), id: \.offset) { runIndex, run in
-                ForEach(run, id: \.date) { point in
-                    AreaMark(x: .value("Date", point.date),
-                             yStart: .value(label, level.threshold),
-                             yEnd: .value(label, point.value),
-                             series: .value("Segment",
-                                            10_000 + levelIndex * 1_000 + runIndex))
-                        .foregroundStyle(Theme.Colors.warn.opacity(0.2))
-                        .interpolationMethod(.linear)
-                }
-            }
-        }
     }
 
     /// `charts.story: annotated`: the line's high and low and its largest move between two
@@ -1887,6 +1843,8 @@ struct TrendsView: View {
         let pts = trendPoints
         let m = metric
         let dom = chartDomain
+        let changes = definitionChanges
+        let levels = alertLevels
 
         var subtitle: String?
         if let first = pts.first, let last = pts.last {
@@ -1907,7 +1865,11 @@ struct TrendsView: View {
             subtitle: subtitle,
             suggestedFilename: DashboardChartExport.filename(for: metricLabel(m), profile: workspaceStore.profile),
             percentFormat: percentFormat
-        ) { ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label) }
+        ) {
+            ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
+                            definitionChanges: changes, alertLevels: levels,
+                            shadesAlerts: workspaceStore.chartStory.tellsTakeaway)
+        }
 
         if case .failure(let error) = exportResult {
             workspaceStore.toast = Toast(message: error.userMessage, style: .danger)
@@ -2085,13 +2047,81 @@ struct FlowLayout: Layout {
 
 /// Chart-only content view used as the body of DashboardChartExport.run.
 /// DashboardExportCanvas owns the outer frame, background, title, and footnote.
-private struct ChartExportView: View {
+/// The marks the hero chart and its PNG export share: a dashed "Measured differently" rule on
+/// each day the figure's definition changed, and each alert level with the stretches of the
+/// line past it shaded. Colours come from the caller, since the export draws on white.
+private struct TrendStoryMarks: ChartContent {
+    let points: [TrendPoint]
+    /// `TrendsView.lineSegmentIndices` of `points`, so shading never crosses a break.
+    let segments: [Int]
+    let changes: [Date]
+    /// Indexes of `changes` that carry the label (`TrendsView.labelledDefinitionChanges`).
+    let labelled: Set<Int>
+    let alertLevels: [AlertLevel]
+    let unit: String
+    /// `charts.story` guided and above: shade past each level; plain keeps only the level.
+    let shadesAlerts: Bool
+    let label: String
+    let ruleColour: Color
+    let textColour: Color
+    /// The label above the plot on screen; inside it, beside the rule's top, in the export,
+    /// whose plot is clipped to its rounded frame.
+    var labelsInsidePlot = false
+
+    var body: some ChartContent {
+        ForEach(Array(changes.enumerated()), id: \.element) { index, date in
+            RuleMark(x: .value("Measured differently", date))
+                .foregroundStyle(ruleColour)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .annotation(position: labelsInsidePlot ? .trailing : .top,
+                            alignment: labelsInsidePlot ? .top : .leading, spacing: 2,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    if labelled.contains(index) {
+                        Text("Measured differently")
+                            .font(.caption2)
+                            .foregroundStyle(textColour)
+                    }
+                }
+                .accessibilityLabel(L(
+                    "\(label) is measured differently from \(date.formatted(date: .abbreviated, time: .omitted))"))
+        }
+        // The organization's own alert levels. No `alerts:` rule, no line.
+        ForEach(Array(alertLevels.enumerated()), id: \.offset) { levelIndex, level in
+            RuleMark(y: .value("Alert level", level.threshold))
+                .foregroundStyle(Theme.Colors.warn)
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                // Named in the facts row above the chart, where it cannot sit on the line.
+                .accessibilityLabel(TrendsView.alertLevelText(level, unit: unit))
+            let runs = shadesAlerts
+                ? TrendsView.shortfallRuns(points, segments: segments,
+                                           threshold: level.threshold, below: level.isBelow)
+                : []
+            ForEach(Array(runs.enumerated()), id: \.offset) { runIndex, run in
+                ForEach(run, id: \.date) { point in
+                    AreaMark(x: .value("Date", point.date),
+                             yStart: .value(label, level.threshold),
+                             yEnd: .value(label, point.value),
+                             series: .value("Segment",
+                                            10_000 + levelIndex * 1_000 + runIndex))
+                        .foregroundStyle(Theme.Colors.warn.opacity(0.2))
+                        .interpolationMethod(.linear)
+                }
+            }
+        }
+    }
+}
+
+struct ChartExportView: View {
     @Environment(\.percentFormat) private var percentFormat
     let trendPoints: [TrendPoint]
     let metric: TrendSeries.Metric
     let domain: ClosedRange<Date>?
     /// The metric's name as the screen shows it (configured benchmark, agent).
     let axisLabel: String
+    /// The hero's definition changes and alert levels, drawn the same way.
+    let definitionChanges: [Date]
+    let alertLevels: [AlertLevel]
+    let shadesAlerts: Bool
 
     private struct ExportPoint: Identifiable {
         let index: Int
@@ -2116,7 +2146,9 @@ private struct ChartExportView: View {
     private var yValueDomain: ClosedRange<Double> {
         guard !values.isEmpty else { return 0...100 }
         if isPercentMetric { return TrendsView.percentAxisDomain }
-        return 0...niceCeiling(max(maxValue * 1.18, 1))
+        // An alert level above every value still has to be on the chart.
+        let top = max(maxValue, alertLevels.map(\.threshold).max() ?? 0)
+        return 0...niceCeiling(max(top * 1.18, 1))
     }
 
     private var tickDates: [Date] {
@@ -2129,11 +2161,21 @@ private struct ChartExportView: View {
     }
 
     var body: some View {
+        // Each segment is its own series, so the line breaks at a gap or a changed definition.
+        let segments = TrendsView.lineSegmentIndices(points.map(\.date), breaks: definitionChanges)
         Chart {
+            TrendStoryMarks(
+                points: trendPoints, segments: segments, changes: definitionChanges,
+                labelled: TrendsView.labelledDefinitionChanges(definitionChanges, domain: domain),
+                alertLevels: alertLevels, unit: metric.unit, shadesAlerts: shadesAlerts,
+                label: axisLabel, ruleColour: Theme.Chart.textSecondary,
+                textColour: Theme.Chart.textSecondary, labelsInsidePlot: true)
             ForEach(points) { point in
+                let segment = segments[safe: point.index] ?? 0
                 AreaMark(
                     x: .value("Date", point.date),
-                    y: .value(axisLabel, point.value)
+                    y: .value(axisLabel, point.value),
+                    series: .value("Segment", segment)
                 )
                 .foregroundStyle(LinearGradient(
                     colors: [Color(hex: metric.colorHex).opacity(0.12),
@@ -2144,7 +2186,8 @@ private struct ChartExportView: View {
 
                 LineMark(
                     x: .value("Date", point.date),
-                    y: .value(axisLabel, point.value)
+                    y: .value(axisLabel, point.value),
+                    series: .value("Segment", segment)
                 )
                 .foregroundStyle(Color(hex: metric.colorHex))
                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
