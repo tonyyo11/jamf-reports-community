@@ -51,10 +51,6 @@ struct ServerHealth: Sendable, Equatable {
         struct TypeCount: Sendable, Equatable {
             let name: String
             let count: Int
-            /// The plain-language name where the Jamf Pro reference lists the type, else the
-            /// code as Jamf names it. `name` stays the code (the workbook keys on it).
-            var label: String { JamfNotificationTypeNames.plain(name) ?? name }
-            var hasPlainName: Bool { JamfNotificationTypeNames.plain(name) != nil }
         }
         let total: Int
         /// Every type, most common first, then by name; names pass `ConfigSchema.displayText`
@@ -361,7 +357,7 @@ extension ServerHealth {
     /// "3 (A: 2, B: 1)", the five most common types with "5 of M types" when there are more.
     static func notificationsText(_ figure: Notifications) -> String {
         guard figure.total > 0 else { return L("None visible to this login") }
-        let list = figure.shown.map { "\($0.label): \($0.count)" }.joined(separator: ", ")
+        let list = figure.shown.map { "\($0.name): \($0.count)" }.joined(separator: ", ")
         let more = figure.types.count > figure.shown.count
             ? " · " + L("\(figure.shown.count) of \(figure.types.count) types") : ""
         return "\(figure.total) (\(list))" + more

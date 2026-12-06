@@ -37,7 +37,6 @@ versions in this repository map to git tags.
 
 ### Changed
 
-- Jamf Pro notifications read in plain words ("Built-in CA expiring", "Automated Device Enrollment token expired") on the Health Audit card and in the HTML report's Needs attention line, for the types the Jamf Pro API reference lists; a type it does not list keeps Jamf's code. The "Server and Admin Health" tab keeps its Type and Count columns as they were and adds a Description column after them.
 - The Overview's "Managed Devices" card is now "Devices", the Trends and score card metric "Managed Computers" is now "Computers", and the period report's "Managed Macs" row is now "Macs". They count every computer and mobile device record in Jamf Pro, managed or not; a server with unmanaged records showed them all as managed. The figures and their history are unchanged. Counts that are Jamf's managed figures keep their names: Trends' "Managed mobile devices" and the workbook's Executive Summary.
 - Fleet Overview's Mac models, Operating systems and Mobile device types tiles are replaced by the per-platform sections. The Mac section shows how many model families there are, not the count for each family. The two last-seen tiles stay.
 - The status bar names the workspace without `profile=` ("refreshing data · Example").

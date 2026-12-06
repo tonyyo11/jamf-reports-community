@@ -122,9 +122,7 @@ extension CoreDashboard {
                 format: .yellow)
             row += 1
         }
-        // "Description" is appended after the existing columns, so a reader keyed on Type and
-        // Count is unchanged.
-        for (col, header) in ["Type", "Count", "Description"].enumerated() {
+        for (col, header) in ["Type", "Count"].enumerated() {
             ws.write(header, row: row, col: col, format: .header)
         }
         row += 1
@@ -135,9 +133,6 @@ extension CoreDashboard {
         for entry in figure.shown {
             ws.write(entry.name, row: row, col: 0, format: .cell)
             ws.write(entry.count, row: row, col: 1, format: .cell)
-            if entry.hasPlainName {
-                ws.write(entry.label, row: row, col: 2, format: .cell)
-            }
             row += 1
         }
         if figure.types.count > figure.shown.count {

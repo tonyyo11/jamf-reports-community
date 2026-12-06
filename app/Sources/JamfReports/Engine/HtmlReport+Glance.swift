@@ -316,9 +316,9 @@ extension HtmlReport {
         return "\(subject) expires in \(left) day\(left == 1 ? "" : "s")."
     }
 
-    /// The notifications the login sees, by plain name (the code for a type with none; English, like the report).
+    /// The notifications the login sees, by type as Jamf names it (English, like the report).
     static func notificationsSentence(_ figure: ServerHealth.Notifications) -> String {
-        let list = figure.shown.map { "\($0.label) (\($0.count))" }.joined(separator: ", ")
+        let list = figure.shown.map { "\($0.name) (\($0.count))" }.joined(separator: ", ")
         let more = figure.types.count > figure.shown.count
             ? "; \(figure.shown.count) of \(figure.types.count) types shown" : ""
         return "Jamf Pro has \(figure.total) notification\(figure.total == 1 ? "" : "s") "
