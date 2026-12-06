@@ -397,7 +397,11 @@ notify:
 #   (whole-number counts)
 #   Jamf Pro server health (a Jamf Pro workspace on jamf-cli 1.38.0 or later):
 #   server_credential_days_left   (whole days; one alert per credential, `below` only)
-#   jamf_pro_notification_count   (whole-number count)
+#   jamf_pro_notification_count, laps_pending_count   (whole-number counts)
+#   Deployment health (a Jamf Pro workspace on jamf-cli 1.35.0 or later):
+#   app_installers_at_level_count, patch_policies_at_level_count
+#   (enabled deployments or patch policies at the warning or critical failure level; a
+#   drops_more_than rule is skipped across a change of the levels set under thresholds)
 # when — one of:
 #   below            fires when the value is below threshold
 #   above            fires when the value is above threshold

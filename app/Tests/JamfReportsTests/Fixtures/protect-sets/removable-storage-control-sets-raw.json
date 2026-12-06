@@ -1,0 +1,4 @@
+[
+  {"defaultMountAction": "ReadOnly", "name": "Invented storage set A", "plans": "Invented plan 1", "rulesCount": 1},
+  {"defaultMountAction": "ReadOnly", "name": "Invented storage set B", "rulesCount": 0}
+]

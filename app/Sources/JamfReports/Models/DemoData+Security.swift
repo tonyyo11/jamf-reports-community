@@ -669,7 +669,10 @@ extension DemoData {
                 installer: .value(.init(
                     version: demoProtectInstaller,
                     firstSeen: referenceDate.addingTimeInterval(-4 * 86_400))),
-                now: referenceDate))
+                now: referenceDate),
+            setAttachment: ProtectSetAttachment(
+                analytic: .counts(met: 1, of: 4), storageControl: .counts(met: 1, of: 2),
+                preventList: .counts(met: 0, of: 2)))
     }
 
     // MARK: - Security Posture

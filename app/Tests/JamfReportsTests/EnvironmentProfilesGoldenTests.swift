@@ -92,7 +92,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 log [info] running protect collect for ws-golden
                 protect ws-golden-protect
                 """,
-            sha256: "7984214db8c455f458d32e0e559ee6f81d6ae7accd5fec917e700f5c76b06a33"),
+            sha256: "301665fde7b239cd13d65dd5cb52585e03fe89ac79da146eecea3d2187da053c"),
         "pro-protect-blank": (
             transcript: """
                 pro ws-golden
@@ -124,7 +124,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 log [info] running protect collect for ws-golden
                 protect ws-golden-protect
                 """,
-            sha256: "7984214db8c455f458d32e0e559ee6f81d6ae7accd5fec917e700f5c76b06a33"),
+            sha256: "301665fde7b239cd13d65dd5cb52585e03fe89ac79da146eecea3d2187da053c"),
         "school-protect": (
             transcript: """
                 log [info] routing ws-golden → Jamf School collect
@@ -133,7 +133,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 protect ws-golden-protect
                 log [skip] school-device-detail: school-devices did not land this run
                 """,
-            sha256: "3906bd7618fef3d97cf8dbc87ccc32eb85051de6193bf4f237cb97eff054ee8e"),
+            sha256: "6c75da2e88cf9ad6e38c52f09d5e8a22be8c3b42109c1e8bf1384089d0654f1a"),
         "jamf-cli-profile-equal": (
             transcript: """
                 pro ws-golden

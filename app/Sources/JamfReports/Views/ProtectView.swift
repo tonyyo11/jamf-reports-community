@@ -979,9 +979,32 @@ struct ProtectView: View {
             configurationRow(L("Plans with no prevent list"),
                              configuration.noPreventList.map(Self.shareText)
                                 ?? L("Not reported by this jamf-cli (needs 1.37 or later)"))
+            ForEach(ProtectSetAttachment.Kind.allCases, id: \.self) { kind in
+                if let value = setAttachmentText(kind) {
+                    configurationRow(setAttachmentLabel(kind), value)
+                }
+            }
             Text(L("Counts only; whether a plan needs these is your organization's call."))
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
+        }
+    }
+
+    /// The text for one set list, or nil when it was never collected (no row, as for a workspace
+    /// that does not run the source).
+    private func setAttachmentText(_ kind: ProtectSetAttachment.Kind) -> String? {
+        switch snapshot.setAttachment?.reading(kind) {
+        case nil, .notCollected: nil
+        case .unreadable: L("Could not be read")
+        case .counts(let met, let of)?: Self.shareText(.init(met: met, of: of))
+        }
+    }
+
+    private func setAttachmentLabel(_ kind: ProtectSetAttachment.Kind) -> String {
+        switch kind {
+        case .analytic: L("Analytic sets used by no plan")
+        case .storageControl: L("Removable storage control sets used by no plan")
+        case .preventList: L("Prevent list sets used by no plan")
         }
     }
 

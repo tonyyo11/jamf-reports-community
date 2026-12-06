@@ -47,6 +47,10 @@ enum AlertMetric: String, CaseIterable, Sendable {
     case serverCredentialDaysLeft = "server_credential_days_left"
     case jamfProNotificationCount = "jamf_pro_notification_count"
     case lapsPendingCount = "laps_pending_count"
+    // Deployment health (`DailySummary.appInstallersHealth`, `patchPolicyHealth`): rows at the
+    // warning or critical level, judged at the levels the group records.
+    case appInstallersAtLevelCount = "app_installers_at_level_count"
+    case patchPoliciesAtLevelCount = "patch_policies_at_level_count"
 
     /// Short human label for the alert card (never a percentage sign — the
     /// message string carries units).
@@ -87,6 +91,8 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .serverCredentialDaysLeft: return "Server credential days left"
         case .jamfProNotificationCount: return "Jamf Pro notifications"
         case .lapsPendingCount: return "LAPS rotations pending"
+        case .appInstallersAtLevelCount: return "App Installers deployments at a level"
+        case .patchPoliciesAtLevelCount: return "Patch policies at a level"
         }
     }
 
@@ -104,7 +110,8 @@ enum AlertMetric: String, CaseIterable, Sendable {
              .protectHighAlertCount, .securityCloudDeviceCount,
              .securityCloudHighRiskCount, .serverCredentialDaysLeft,
              .jamfProNotificationCount, .lapsPendingCount,
-                 .protectSignaturesBehindCount,
+             .appInstallersAtLevelCount, .patchPoliciesAtLevelCount,
+             .protectSignaturesBehindCount,
              .protectAgentBehindCount, .protectDisconnectedCount: return false
         default: return true
         }
@@ -157,6 +164,10 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .securityCloudHighRiskCount: return summary.securityCloudHighRiskCount.map(Double.init)
         case .jamfProNotificationCount: return summary.jamfProNotificationCount.map(Double.init)
         case .lapsPendingCount: return summary.lapsPendingCount.map(Double.init)
+        // No group means the kind was not measured that day; a group with nothing at a level is
+        // a measured 0.
+        case .appInstallersAtLevelCount: return summary.appInstallersHealth.map { Double($0.atLevel) }
+        case .patchPoliciesAtLevelCount: return summary.patchPolicyHealth.map { Double($0.atLevel) }
         // One value per credential, read by `evaluateCredentials`.
         case .serverCredentialDaysLeft: return nil
         }
@@ -404,6 +415,12 @@ enum MetricAlertEvaluator {
         // A stale_count drop across a changed threshold or basis is the rule, not the fleet.
         case .staleCount: return DailySummary.staleComparable(current, prior)
         case .mobileStaleCount: return DailySummary.mobileStaleComparable(current, prior)
+        // A change of the levels or the floor moves the count without the fleet changing
+        // (`TrendStore.comparablePoints` compares on the same `basis`).
+        case .appInstallersAtLevelCount:
+            return current.appInstallersHealth?.basis == prior.appInstallersHealth?.basis
+        case .patchPoliciesAtLevelCount:
+            return current.patchPolicyHealth?.basis == prior.patchPolicyHealth?.basis
         default: return true
         }
     }

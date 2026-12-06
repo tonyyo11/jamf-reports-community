@@ -1271,6 +1271,18 @@ row carries `preventListSets` that count is nil, "not reported", never N of N; t
 `usbControlSet` when no plan carries the key (nil, shown "Not reported by this jamf-cli", apart from "Could not be read" for a field that is there but not text, `reportsUSBControl`); `ProtectPlanRow`
 decodes both). The Protect screen's Plans card ends with them and the Protect Plans tab appends
 them as rows after a blank row; no summary, alert or Trends figure.
+**Sets used by no plan (2.13).** `protect analytic-sets list`, `removable-storage-control-sets list`
+and `prevent-list-sets list` are three more optional Protect kinds (`protect-analytic-sets`,
+`protect-storage-control-sets`, `protect-prevent-list-sets`; `ReportEngine.protectSetKinds`), gated
+at jamf-cli 1.38.0 in `minimumJamfCLI` (where the `plans` column on a set row was captured) and
+reduced before disk by `reducingProtectSets` to one `{attached: Bool}` row per set (`plans` is a
+comma-joined list of plan names, left out or `""` for a set no plan uses; no set or plan name
+reaches disk, and any other shape is not saved, as for the other reduced kinds).
+`ProtectSetAttachment` (`Models/ProtectSetAttachment.swift`) reads the three newest snapshots into
+`{met, of}` per list (`notCollected`, `unreadable` and a measured `of: 0` stay apart) for
+`ProtectDashboardService.Snapshot.setAttachment`, the Plans card's neutral rows (a list never
+collected has no row) and rows appended to the Protect Plans tab after the plan counts. No summary
+field, alert or Trends metric yet.
 
 ### notify config (v2.2.0 — opt-in webhook digest)
 

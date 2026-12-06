@@ -84,12 +84,32 @@ final class ProtectConfigurationTests: XCTestCase {
         XCTAssertNil(ProtectConfiguration.counts(plans: []))
     }
 
-    private func planGrid(_ rows: [[String: Any]]) throws -> [Int: [Int: String]] {
+    func testTheWorkbookAppendsTheSetsUsedByNoPlanAfterTheCounts() throws {
+        let grid = try planGrid(
+            [["name": "Lab", "usbControlSet": "Block", "preventListSets": "Dev"]],
+            sets: [ReportEngine.protectAnalyticSetsKind: [["attached": false], ["attached": true]],
+                   ReportEngine.protectPreventListSetsKind: [["attached": true]]])
+        XCTAssertEqual(grid[6]?[0], "Plans with no USB control set")
+        XCTAssertEqual(grid[7]?[0], "Plans with no prevent list")
+        XCTAssertEqual(grid[8]?[0], "Analytic sets used by no plan")
+        XCTAssertEqual(grid[8]?[1], "1 of 2")
+        XCTAssertEqual(grid[9]?[0], "Prevent list sets used by no plan")
+        XCTAssertEqual(grid[9]?[1], "0 of 1")
+        XCTAssertNil(grid[10], "the storage control list was never collected: no row")
+    }
+
+    private func planGrid(
+        _ rows: [[String: Any]], sets: [String: [[String: Any]]] = [:]
+    ) throws -> [Int: [Int: String]] {
         let root = GoldenFleetWorkspace.freshRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let dataDir = root.appendingPathComponent("data", isDirectory: true)
         _ = try GoldenFleetWorkspace.writeSnapshot(
             kind: "protect-plans", dataDir: dataDir, at: GoldenFleetClock.anchorNoon(), rows: rows)
+        for (kind, setRows) in sets {
+            _ = try GoldenFleetWorkspace.writeSnapshot(
+                kind: kind, dataDir: dataDir, at: GoldenFleetClock.anchorNoon(), rows: setRows)
+        }
         let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: Workbook())
         try dash.writeProtectPlans()
         var grid: [Int: [Int: String]] = [:]
