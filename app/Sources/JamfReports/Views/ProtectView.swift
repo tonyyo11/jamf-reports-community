@@ -770,6 +770,9 @@ struct ProtectView: View {
                     .frame(width: 150, alignment: .leading)
                     .accessibilityLabel(L("Last disconnection reason"))
             }
+            // Every column is a fixed width, so on a wide card the row was centred and
+            // started with empty space left of the name.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 8)
 
             if !isLast {
