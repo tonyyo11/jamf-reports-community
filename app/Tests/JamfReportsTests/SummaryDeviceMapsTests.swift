@@ -15,7 +15,7 @@ final class SummaryDeviceMapsTests: XCTestCase {
         let url = TestFixtures.dir("jamf-cli-data/computers-v4/computers-v4.json")
         let parsed = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
         return try XCTUnwrap(parsed as? [[String: Any]]).map {
-            DeviceInventoryService.recordFromComputer($0, source: "computers-v4.json")
+            DeviceInventoryService.recordFromComputer($0, source: "computers-v4.json", now: now)
         }
     }
 

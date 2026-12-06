@@ -28,7 +28,7 @@ final class ManagementHealthTests: XCTestCase {
          "operatingSystem": {"version": \(inventoried ? "\"26.0\"" : "null")}, "security": {"x": 1\(security)},
          "hardware": {"x": 1\(hardware)}}
         """)
-        return DeviceInventoryService.recordFromComputer(row, source: "test")
+        return DeviceInventoryService.recordFromComputer(row, source: "test", now: now)
     }
 
     private func health(_ records: [DeviceInventoryRecord], window: Int = 90) -> ManagementHealth {
