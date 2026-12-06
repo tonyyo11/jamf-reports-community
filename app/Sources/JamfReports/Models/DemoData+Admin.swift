@@ -201,6 +201,8 @@ extension DemoData {
         "update-device-failures": 21_406, "protect-overview": 2_140, "protect-alerts": 36_518,
         "protect-computers": 128_774, "protect-plans": 6_912,
         "protect-signature-versions": 812, "protect-installer": 38,
+        "protect-analytic-sets": 96, "protect-storage-control-sets": 48,
+        "protect-prevent-list-sets": 48,
         "school-overview": 1_204, "school-devices": 612_480, "school-users": 488_116,
         "app-installers-deployments": 14_208, "patch-policies": 6_344,
     ]

@@ -38,6 +38,8 @@ struct ProtectDashboardService: Sendable {
         var unreadableKinds: [String] = []
         /// Signatures, agent and connection currency (`ProtectAgentHealth`); nil with no computers.
         var agentHealth: ProtectAgentHealth?
+        /// Sets no plan uses (`ProtectSetAttachment`); nil until a load reads them.
+        var setAttachment: ProtectSetAttachment?
 
         /// Alerts that are not Resolved or AutoResolved; the severity counts are over these.
         var openAlertCount: Int { alerts.filter(\.isOpen).count }
@@ -83,7 +85,8 @@ struct ProtectDashboardService: Sendable {
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.unreadableKinds == rhs.unreadableKinds &&
-            lhs.agentHealth == rhs.agentHealth
+            lhs.agentHealth == rhs.agentHealth &&
+            lhs.setAttachment == rhs.setAttachment
         }
     }
 
@@ -110,6 +113,7 @@ struct ProtectDashboardService: Sendable {
             snapshot.agentHealth = result.health
             snapshot.unreadableKinds += result.unreadableKinds
         }
+        snapshot.setAttachment = ProtectSetAttachment.load(dataDir: dir)
         // The picker drops a link at the newest stamp, which would read as "not detected".
         for kind in ["protect-overview", "protect-alerts", "protect-computers", "protect-plans"]
         where !snapshot.unreadableKinds.contains(kind)

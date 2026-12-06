@@ -33175,6 +33175,46 @@
         }
       }
     },
+    "Analytic sets used by no plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysesätze, die kein Plan verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de análisis que ningún plan usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensembles d'analyses utilisés par aucun plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set di analisi usati da nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプランでも使われていない分析セット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de análise não usados por nenhum plano"
+          }
+        }
+      }
+    },
     "Analyze Groups" : {
       "localizations" : {
         "de" : {
@@ -110087,6 +110127,46 @@
         }
       }
     },
+    "Prevent list sets used by no plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperrlisten-Sätze, die kein Plan verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de listas de prevención que ningún plan usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensembles de listes de blocage utilisés par aucun plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set di elenchi di blocco usati da nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプランでも使われていない防止リストセット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de listas de prevenção não usados por nenhum plano"
+          }
+        }
+      }
+    },
     "Preview" : {
       "localizations" : {
         "de" : {
@@ -115165,6 +115245,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Área de Trabalho Remota"
+          }
+        }
+      }
+    },
+    "Removable storage control sets used by no plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechselmedien-Kontrollsätze, die kein Plan verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de control de almacenamiento extraíble que ningún plan usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensembles de contrôle du stockage amovible utilisés par aucun plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set di controllo dell'archiviazione rimovibile usati da nessun piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのプランでも使われていないリムーバブルストレージ制御セット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conjuntos de controle de armazenamento removível não usados por nenhum plano"
           }
         }
       }

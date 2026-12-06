@@ -6,6 +6,15 @@ extension ReportEngine {
 
     static let protectSignatureVersionsKind = "protect-signature-versions"
     static let protectInstallerKind = "protect-installer"
+    static let protectAnalyticSetsKind = "protect-analytic-sets"
+    static let protectStorageControlSetsKind = "protect-storage-control-sets"
+    static let protectPreventListSetsKind = "protect-prevent-list-sets"
+
+    /// The set lists whose rows are saved as one boolean each: whether the set is attached to a
+    /// plan. The set and plan names never reach disk.
+    static let protectSetKinds: Set<String> = [
+        protectAnalyticSetsKind, protectStorageControlSetsKind, protectPreventListSetsKind,
+    ]
 
     /// The four Protect sources the dashboard and reports were built on; the "every Protect
     /// source off" rule reads these, so turning off a newer source never drops Protect.
@@ -22,6 +31,10 @@ extension ReportEngine {
         dashboardKind: "1.31.0",
         protectSignatureVersionsKind: "1.38.0",
         protectInstallerKind: "1.35.0",
+        // The `plans` column on a set row was seen on 1.38.0; earlier versions are unchecked.
+        protectAnalyticSetsKind: "1.38.0",
+        protectStorageControlSetsKind: "1.38.0",
+        protectPreventListSetsKind: "1.38.0",
         "certificate-authority": "1.38.0",
         "jamf-pro-notifications": "1.38.0",
         "laps-pending-rotations": "1.38.0",
@@ -57,6 +70,7 @@ extension ReportEngine {
     /// with no keep-list, any other payload, a row that is not an object or a row left with no
     /// kept key: a wrong shape must not land as a measured empty list.
     static func reducingProtect(kind: String, data: Data) -> Data? {
+        if protectSetKinds.contains(kind) { return reducingProtectSets(data) }
         guard let keys = reducedProtectKinds[kind],
               let object = try? JSONSerialization.jsonObject(
                   with: data, options: [.fragmentsAllowed]) else { return nil }
@@ -78,6 +92,25 @@ extension ReportEngine {
             }
             guard !reduced.isEmpty else { return nil }
             kept.append(reduced)
+        }
+        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+
+    /// A set list as `[{"attached": Bool}]`, one row per set. jamf-cli leaves `plans` out, or
+    /// blank, for a set no plan uses and joins the plan names with commas otherwise, so the
+    /// value is read only as "has any text". A top-level `null` is an empty list; any other
+    /// shape, or a row that is not an object, is nil and nothing is saved.
+    static func reducingProtectSets(_ data: Data) -> Data? {
+        guard let object = try? JSONSerialization.jsonObject(
+            with: data, options: [.fragmentsAllowed]) else { return nil }
+        let rows: [Any]
+        if object is NSNull { rows = [] } else if let array = object as? [Any] { rows = array
+        } else { return nil }
+        var kept: [[String: Bool]] = []
+        for row in rows {
+            guard let row = row as? [String: Any] else { return nil }
+            let plans = (row["plans"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            kept.append(["attached": !(plans ?? "").isEmpty])
         }
         return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
     }

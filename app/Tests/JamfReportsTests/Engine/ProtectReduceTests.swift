@@ -44,9 +44,9 @@ final class ProtectReduceTests: XCTestCase {
         XCTAssertNil(reduce(ReportEngine.protectSignatureVersionsKind, #"[{"id":["1"]}]"#))
     }
 
-    func testTheProtectMatrixRunsTheTwoNewCommandsLast() {
+    func testTheProtectMatrixRunsTheTwoNewCommandsAfterTheFour() {
         let matrix = ReportEngine.protectCommandMatrix(profile: "p")
-        XCTAssertEqual(matrix.map(\.kind), ReportEngine.protectReportKinds
+        XCTAssertEqual(Array(matrix.map(\.kind).prefix(6)), ReportEngine.protectReportKinds
             + [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind])
         XCTAssertEqual(Array(matrix[4].args.dropFirst(3)),
                        ["threat-prevention-versions", "list", "--output", "json"])

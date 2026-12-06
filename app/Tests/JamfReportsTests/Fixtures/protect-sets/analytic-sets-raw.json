@@ -1,0 +1,5 @@
+[
+  {"analyticsCount": 1, "description": "Invented description A", "managed": false, "name": "Invented set A", "types": "Report"},
+  {"analyticsCount": 156, "description": "Invented description B", "managed": false, "name": "Invented set B", "plans": "Invented plan 1, Invented plan 2", "types": "Report"},
+  {"analyticsCount": 0, "description": "Invented description C", "managed": true, "name": "Invented set C", "plans": "Invented plan 1", "types": "Prevent"}
+]

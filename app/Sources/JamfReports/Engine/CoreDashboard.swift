@@ -2523,7 +2523,9 @@ struct CoreDashboard: Sendable {
         }
         guard let configuration = ProtectConfiguration.counts(plans: plans) else { return }
         row += 1
-        for (label, value) in configuration.reportRows {
+        // Sets no plan uses follow the plan counts; none are written for a list never collected.
+        for (label, value) in configuration.reportRows
+            + ProtectSetAttachment.load(dataDir: dataDir).reportRows {
             ws.write(label, row: row, col: 0, format: .cell)
             ws.write(value, row: row, col: 1, format: .cell)
             row += 1
