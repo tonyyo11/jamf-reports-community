@@ -282,7 +282,10 @@ struct OverviewView: View {
         if !tiers.isEmpty, workspace.heavyTiersWithNoData.isSuperset(of: tiers) {
             return L("\(names) data couldn't be collected in the last run — the tenant may not return it (e.g. no update plans). Retry, or check Run History.")
         }
-        return L("\(names) data is missing or more than \(WorkspaceStore.heavyTierStaleDays) days old — Patch, Updates, and EA dashboards show stale values.")
+        // The shortest window among the stale tiers holds for every one of them.
+        let window = tiers.map(\.staleAfter).min() ?? CollectionTier.inventory.staleAfter
+        let days = Int(window / 86_400)
+        return L("\(names) data is missing or more than \(days) days old — Patch, Updates, and EA dashboards show stale values.")
     }
 
     /// 2.6 dead-man switch banner — one summary of overdue/failing scheduled

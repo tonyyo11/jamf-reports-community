@@ -107,7 +107,7 @@ struct ComplianceBenchmarksService: Sendable {
         }
 
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(snapshotDate: snapshotDate, kind: "compliance-rules")
         }
 
         static let empty = Snapshot(

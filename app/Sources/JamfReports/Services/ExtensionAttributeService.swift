@@ -34,7 +34,7 @@ struct ExtensionAttributeService: Sendable {
         var sourceDates: [String: Date] = [:]
 
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, withinHours: 36)
+            CacheSource.from(snapshotDate: snapshotDate, kind: "ea-results")
         }
 
         /// Extension attributes defined in Jamf Pro (the definitions table's rows).

@@ -43,3 +43,23 @@ extension CacheSource {
         return ageSeconds <= windowSeconds ? .fresh : .stale(at: snapshotDate)
     }
 }
+
+extension CacheSource {
+    /// Judged by the cadence of the tier that collects `kind`, so weekly scan data does not
+    /// read as stale between weekly runs. A kind with no tier gets the refresh tier's window.
+    static func from(snapshotDate: Date?, kind: String, now: Date = Date()) -> CacheSource {
+        let tier = DataFreshnessHealth.tier(forKind: kind) ?? .refresh
+        return from(snapshotDate: snapshotDate, withinHours: tier.staleAfter / 3600, now: now)
+    }
+
+    /// A screen fed by several sources: fresh when any is, else stale at the newest date,
+    /// else never fetched.
+    static func freshest(_ sources: [CacheSource]) -> CacheSource {
+        if sources.contains(.fresh) { return .fresh }
+        let dates = sources.compactMap { source -> Date? in
+            if case .stale(let date) = source { return date }
+            return nil
+        }
+        return dates.max().map { .stale(at: $0) } ?? .neverFetchedLive
+    }
+}

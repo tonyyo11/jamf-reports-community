@@ -403,7 +403,7 @@ struct DevicesView: View {
                 if !workspace.demoMode {
                     CollectNowBanner(
                         source: CacheSource.from(
-                            snapshotDate: activeSnapshot.generatedDate, withinHours: 36
+                            snapshotDate: activeSnapshot.generatedDate, kind: "computers"
                         ),
                         tiers: [.inventory]
                     )

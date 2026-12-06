@@ -44,7 +44,7 @@ final class WorkspaceStore {
     /// notification would arrive before the Overview exists to hear it.
     var overviewCustomizeRequested = false
     /// Heavy collection tiers (.inventory / .scan) holding an expected kind
-    /// whose newest snapshot is older than `heavyTierStaleDays`. Drives the
+    /// whose newest snapshot is older than its tier's `staleAfter`. Drives the
     /// Overview "data is stale — refresh now?" prompt. Heavy tiers are never
     /// collected automatically (per-device queries can stall on-prem Jamf Pro);
     /// the prompt's button is the only trigger.
