@@ -749,12 +749,11 @@ struct ProtectView: View {
                 connectionPill(computer.connectionStatus)
                     .frame(width: 88, alignment: .center)
 
-                if let lastConnection = computer.lastConnection {
-                    Text(formatCreatedDate(lastConnection))
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
-                        .frame(width: 80, alignment: .trailing)
-                }
+                // A missing value keeps its column, so the columns after it stay in line.
+                Text(computer.lastConnection.map(formatCreatedDate) ?? "—")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .frame(width: 80, alignment: .trailing)
 
                 Text(computer.signaturesVersionText ?? "—")
                     .font(.caption.monospaced())
