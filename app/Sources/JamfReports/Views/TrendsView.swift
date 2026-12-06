@@ -2146,9 +2146,20 @@ struct ChartExportView: View {
     private var yValueDomain: ClosedRange<Double> {
         guard !values.isEmpty else { return 0...100 }
         if isPercentMetric { return TrendsView.percentAxisDomain }
+        return 0...countScale.top
+    }
+
+    /// A count's axis in whole-number steps, as the workbook's charts draw it; automatic ticks
+    /// put halves on a short axis and printed them rounded (2, 2, 1, 1, 0).
+    private var countScale: ChartRenderer.AxisScale {
         // An alert level above every value still has to be on the chart.
         let top = max(maxValue, alertLevels.map(\.threshold).max() ?? 0)
-        return 0...niceCeiling(max(top * 1.18, 1))
+        return ChartRenderer.axisScale(maxValue: top, kind: .count)
+    }
+
+    private var yTicks: [Double] {
+        isPercentMetric ? TrendsView.percentTicks(for: TrendsView.percentAxisDomain)
+            : countScale.ticks
     }
 
     private var tickDates: [Date] {
@@ -2207,7 +2218,9 @@ struct ChartExportView: View {
                 )
                 .foregroundStyle(Color(hex: metric.colorHex))
                 .symbolSize(130)
-                .annotation(position: .top, alignment: .trailing, spacing: 8) {
+                // Fitted to the plot, which is clipped to its rounded frame.
+                .annotation(position: .top, alignment: .trailing, spacing: 8,
+                            overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) {
                     Text(formatValue(lastPoint.value))
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(Theme.Chart.textPrimary)
@@ -2219,7 +2232,8 @@ struct ChartExportView: View {
                 }
             }
         }
-        .chartXScale(domain: yDomain)
+        // Inset so the first and last points are not cut in half by the clipped plot.
+        .chartXScale(domain: yDomain, range: .plotDimension(padding: 12))
         .chartYScale(domain: yValueDomain)
         .chartXAxis {
             AxisMarks(values: tickDates) { value in
@@ -2235,7 +2249,7 @@ struct ChartExportView: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading) { value in
+            AxisMarks(position: .leading, values: yTicks) { value in
                 AxisGridLine().foregroundStyle(Theme.Chart.borders)
                 AxisTick().foregroundStyle(Theme.Chart.gridLines)
                 AxisValueLabel {
@@ -2263,15 +2277,6 @@ struct ChartExportView: View {
 
     private func formatAxisValue(_ value: Double) -> String {
         isPercentMetric ? "\(Int(value.rounded()))%" : "\(Int(value.rounded()))"
-    }
-
-    private func niceCeiling(_ value: Double) -> Double {
-        guard value > 0 else { return 10 }
-        let magnitude = pow(10, floor(log10(value)))
-        let normalized = value / magnitude
-        if normalized <= 2 { return 2 * magnitude }
-        if normalized <= 5 { return 5 * magnitude }
-        return 10 * magnitude
     }
 }
 
