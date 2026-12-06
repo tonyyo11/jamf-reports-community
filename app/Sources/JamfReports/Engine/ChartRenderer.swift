@@ -243,7 +243,7 @@ enum ChartRenderer {
             return TrendChange.takeaway(
                 label: label, unit: yAxis == .percent ? "%" : "", first: first.value,
                 last: last.value, since: dayLabel(first.date, calendar: calendar, withYear: true),
-                format: format)
+                format: format, range: TrendChange.range(of: points.map(\.value)))
         }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }

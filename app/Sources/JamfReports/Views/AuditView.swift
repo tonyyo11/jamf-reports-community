@@ -612,7 +612,7 @@ struct AuditView: View {
                                     .frame(width: 3)
                                     .frame(maxHeight: .infinity)
                                 severityIcon(f.severity)
-                                Text(f.label).font(.callout.weight(.semibold))
+                                Text(f.label).font(.callout.weight(.semibold)).help(f.label)
                                 if newFindingKeys.contains(f.driftKey) {
                                     Pill(text: L("New"), tone: .gold, icon: "sparkle")
                                         .transition(.scale.combined(with: .opacity))
@@ -623,7 +623,7 @@ struct AuditView: View {
                         }
                         // The table shares spare width out evenly, so the three middle columns
                         // are capped and the two text columns take what is left.
-                        .width(min: 130, ideal: 150, max: 260)
+                        .width(min: 190, ideal: 200, max: 280)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
@@ -654,7 +654,7 @@ struct AuditView: View {
                                 }
                             }
                         }
-                        .width(min: 180, ideal: 180)
+                        .width(min: 140, ideal: 180)
                     }
                     .pageTableHeight(
                         rows: filteredFindings.count, rowHeight: PageTableMetrics.richRowHeight)

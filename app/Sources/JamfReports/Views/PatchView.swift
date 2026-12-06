@@ -304,10 +304,14 @@ struct PatchView: View {
                         let days = PatchReleaseDateService.daysBehind(
                             releaseDate: dateStr, referenceDate: daysBehindReferenceDate)
                         // >30 days behind the latest release is the warn threshold —
-                        // matches the failure-count warn styling in the Failures column.
+                        // matches the failure-count warn styling in the Failures column. A title
+                        // every device has at its latest version is behind nothing.
+                        let allLatest =
+                            PatchStatusService.parseCompliancePct(title.compliancePct) == 100
                         Text(days.map { "\($0)d" } ?? "—")
                             .font(Theme.Fonts.mono(11))
-                            .foregroundStyle((days ?? 0) > 30 ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
+                            .foregroundStyle((days ?? 0) > 30 && !allLatest
+                                             ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
                             .monospacedDigit()
                             .accessibilityLabel(days.map { L("\($0) days behind the latest release") } ?? L("Days behind unavailable"))
                     }
@@ -513,7 +517,7 @@ struct PatchView: View {
         .accessibilityLabel("Adoption velocity for the \(titles.count) slowest-adopting patch titles")
     }
 
-    nonisolated static let velocityLabelWidth: CGFloat = 110
+    nonisolated static let velocityLabelWidth: CGFloat = 140
 
     /// Faint 50% and 90% guides, and a diamond where each title first reached one: the
     /// crossings the rows below count in days.

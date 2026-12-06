@@ -95,6 +95,14 @@ versions in this repository map to git tags.
 - The Computers FileVault tile reads "No Mac reports FileVault" under its dash, instead of the gap count of every control.
 - Jamf Pro notifications are named in words ("Patch extension attribute", "DEP instance expired") instead of Jamf's raw keys; a type the app does not know is shown as Jamf sends it.
 - The Overview's mobile Passcode compliant line reads "0 of 1 reporting device", not "0 of 1 device reporting", which read as none reporting. Management health's per-value rows add how many Macs did not report the field.
+- Trends chart points are filled dots in the line's colour, on the large chart, the Compared chart and the exported image; they drew as rings, with only the newest point filled.
+- The Trends takeaway no longer says a figure "held" when it moved and came back: it says it ended where it began and the range it covered.
+- The Compared chart and the platform version-adoption legends show a dash for a line with no figure on the newest day, instead of its last figure from weeks before.
+- Fleet Overview's macOS card says what its Model families and Security gaps figures count: kinds of Mac reported, and failed FileVault, SIP and Firewall checks summed over Macs (not a number of Macs).
+- On a narrow window, Computers puts the detail panel under the device table instead of beside it, where it left the table two columns wide.
+- The Health Audit's Finding column keeps room for the finding's name on a narrow window, and shows the whole name on hover.
+- MDM command names in the Computers detail panel wrap between words ("INSTALLED_APPLICATION_LIST") instead of breaking mid-word.
+- Patch Compliance no longer colours Days Behind as late for a title every device already has at its latest version, and Patch Velocity's line labels have room for a longer title.
 - Moving the pointer over the Trends archive bars redraws only the bar under it, and a refresh's progress lines redraw only the status bar, not the whole window around the screen.
 - Computers no longer rebuilds its whole list a second time on opening when no security agent is configured, or when a refresh brings the same agent data.
 - A daily summary with a percentage below 0 or above 100 is set aside as damaged, like one with a negative device count, instead of showing a figure such as "72000.0%" in Overview's Since last collect. The app never writes such a value; a hand-edited file or a peer's copy could.

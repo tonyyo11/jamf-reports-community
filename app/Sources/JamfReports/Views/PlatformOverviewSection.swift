@@ -79,7 +79,7 @@ private struct PlatformOverviewCard: View {
                      sub: L("Reporting an OS version"), fillsHeight: true, labelLineLimit: 2)
             if let families = platform.modelFamilies {
                 StatTile(label: L("Model families"), value: "\(families)",
-                         sub: L("MacBook Air, Mac mini and so on"), fillsHeight: true, labelLineLimit: 2)
+                         sub: L("Kinds of Mac reported"), fillsHeight: true, labelLineLimit: 2)
             }
             if let current = platform.onCurrentRelease {
                 StatTile(label: L("Current release"), value: percentFormat.text(current),
@@ -87,7 +87,7 @@ private struct PlatformOverviewCard: View {
             }
             if let gaps = platform.securityGaps {
                 StatTile(label: L("Security gaps"), value: "\(gaps)",
-                         sub: L("FileVault / SIP / Firewall gaps"),
+                         sub: L("Failed FileVault, SIP and Firewall checks, summed over Macs"),
                          fillsHeight: true, labelLineLimit: 2)
             }
         }
@@ -212,9 +212,12 @@ private struct PlatformAdoptionChart: View {
                         Text(label(line.key))
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.fg2)
-                        // The latest share, so versions whose lines coincide still read apart.
-                        if let latest = line.points.last?.percent {
-                            Text(percentFormat.text(latest))
+                        // The latest share, so versions whose lines coincide still read apart;
+                        // a version gone before the newest day shows none, not its old share.
+                        if let last = line.points.last {
+                            Text(TrendsView.isOnNewestDay(
+                                    last.date, of: series.compactMap { $0.points.last?.date })
+                                 ? percentFormat.text(last.percent) : "—")
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
