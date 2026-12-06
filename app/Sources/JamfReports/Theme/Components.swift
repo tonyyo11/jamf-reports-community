@@ -249,10 +249,17 @@ struct Pill: View {
     var icon: String? = nil
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon).font(.system(size: 9, weight: .semibold)) }
+            if let icon {
+                Image(systemName: icon).font(.system(size: 9, weight: .semibold))
+            } else if let glyph = StatusMark.glyph(for: tone, differentiateWithoutColor: differentiate) {
+                // The text names the pill; the shape only stands in for its colour.
+                Image(systemName: glyph).font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
             Text(LShown(text).localizedUppercase)
         }
         .font(Theme.Fonts.mono(10.5, weight: .semibold))
@@ -266,8 +273,7 @@ struct Pill: View {
     }
 
     private var bg: Color {
-        let opacityScale = bgOpacityScale
-        let opacity = contrast == .increased ? opacityScale.increased : opacityScale.base
+        let opacity = Self.backgroundOpacity(tone: tone, contrast: contrast)
         switch tone {
         case .muted:  return Color.white.opacity(opacity)
         case .gold:   return Theme.Colors.gold.opacity(opacity)
@@ -277,14 +283,16 @@ struct Pill: View {
         }
     }
 
-    private var bgOpacityScale: (base: Double, increased: Double) {
-        switch tone {
+    /// The fill's strength: stronger under Increase Contrast, so the pill's edge shows.
+    static func backgroundOpacity(tone: Tone, contrast: ColorSchemeContrast) -> Double {
+        let scale: (base: Double, increased: Double) = switch tone {
         case .muted:  (0.07, 0.12)
         case .gold:   (0.18, 0.30)
         case .teal:   (0.30, 0.46)
         case .warn:   (0.20, 0.34)
         case .danger: (0.20, 0.34)
         }
+        return contrast == .increased ? scale.increased : scale.base
     }
 
     private var fg: Color {
@@ -845,7 +853,10 @@ struct StatusBar: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 24)
-        .background(reduceTransparency ? AnyShapeStyle(Theme.Colors.winBG2) : AnyShapeStyle(.ultraThinMaterial))
+        .background(
+            GlassSurfaceKind.resolve(
+                reduceTransparency: reduceTransparency, nativeGlassAvailable: false) == .solid
+                ? AnyShapeStyle(Theme.Colors.winBG2) : AnyShapeStyle(.ultraThinMaterial))
         .overlay(alignment: .top) {
             Divider().background(Theme.Colors.hairline)
         }

@@ -284,6 +284,7 @@ struct SchedulesView: View {
                     Image(systemName: "clock")
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Theme.Colors.goldBright)
+                        .accessibilityHidden(true)
                 }
                 .frame(width: 56, height: 56)
 
@@ -563,6 +564,7 @@ struct SchedulesView: View {
                                 Image(systemName: icon)
                                     .font(.system(size: 14))
                                     .foregroundStyle(color)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(mode.displayTitle)
                                         .font(.caption.weight(.semibold))

@@ -407,9 +407,9 @@ struct SettingsView: View {
                     ForEach(Array(workspace.profiles.enumerated()), id: \.element.id) { idx, c in
                         let isUnsupported = c.status == .error
                         HStack(spacing: 10) {
-                            Circle()
-                                .fill(dotColor(for: c))
-                                .frame(width: 8, height: 8)
+                            StatusMark(
+                                tone: dotTone(for: c), word: dotWord(for: c), diameter: 8,
+                                color: dotColor(for: c))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(c.name).font(.footnote.weight(.medium))
                                     .foregroundStyle(isUnsupported ? Theme.Text.disabled(contrast) : Theme.Text.primary)
@@ -724,6 +724,17 @@ struct SettingsView: View {
         let product = profile.product.displayName
         if profile.authMethod.isEmpty { return L("\(product) profile") }
         return "\(product) · \(profile.authMethod)"
+    }
+
+    private func dotTone(for profile: JamfCLIProfile) -> Pill.Tone {
+        if profile.status == .error { return .warn }
+        return profile.name == workspace.profile ? .teal : .muted
+    }
+
+    /// Spoken for the two states a colour carries; an idle connection has nothing to say.
+    private func dotWord(for profile: JamfCLIProfile) -> String? {
+        if profile.status == .error { return L("Warning") }
+        return profile.name == workspace.profile ? L("Active") : nil
     }
 
     private func dotColor(for profile: JamfCLIProfile) -> Color {

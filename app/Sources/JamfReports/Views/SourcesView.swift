@@ -55,6 +55,7 @@ struct SourcesView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.Colors.danger)
+                        .accessibilityLabel(L("Error"))
                     Text(error)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.Colors.danger)
@@ -163,6 +164,7 @@ struct SourcesView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "bolt.fill").foregroundStyle(Theme.Colors.gold)
                         .font(.system(size: 16))
+                        .accessibilityHidden(true)
                     SectionHeader(title: L("jamf-cli · live"))
                     Spacer()
                     Pill(
@@ -781,6 +783,7 @@ struct SourcesView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "externaldrive").foregroundStyle(Theme.Text.tertiary(contrast))
                         .font(.system(size: 16))
+                        .accessibilityHidden(true)
                     SectionHeader(title: L("Snapshot Archive Families"))
                     Spacer()
                     PNPButton(title: L("Open in Finder"), icon: "folder", size: .sm) {
