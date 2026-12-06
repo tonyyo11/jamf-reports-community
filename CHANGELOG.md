@@ -74,7 +74,7 @@ versions in this repository map to git tags.
 
 - The Fleet Drift tab's "Generated" time and the HTML report's history entry use the time the report run started, like the other tabs, not the moment each was written, so a run that crosses midnight shows one date.
 - Policies & Profiles no longer puts one tile alone on a second row. Patch, Extension Attributes, OS Updates, Security Posture and Offline Outreach fill their tile rows evenly too, and tiles in a row are the same height.
-- Jamf Protect's Computers rows start at the left edge of the card, with no empty space before the computer name.
+- Jamf Protect's Computers rows start at the left edge of the card, with no empty space before the computer name. A computer with no last connection time shows a dash there, so its later columns line up with the other rows.
 - Mobile Devices counts its figures (iPads, iPhones, passcode, Activation Lock, jailbreak, supervision, enrollment and OS versions) once when it loads, not each time the screen redraws.
 - Moving the pointer over the Trends archive bars redraws only the bar under it, and a refresh's progress lines redraw only the status bar, not the whole window around the screen.
 - Computers no longer rebuilds its whole list a second time on opening when no security agent is configured, or when a refresh brings the same agent data.
