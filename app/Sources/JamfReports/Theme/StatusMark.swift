@@ -29,7 +29,7 @@ struct StatusMark: View {
 
     /// The shape that stands in for the colour under Differentiate Without Color. Neutral
     /// tones (muted, gold) say nothing a shape would add, so they stay a dot.
-    static func glyph(for tone: Pill.Tone, differentiateWithoutColor: Bool) -> String? {
+    nonisolated static func glyph(for tone: Pill.Tone, differentiateWithoutColor: Bool) -> String? {
         guard differentiateWithoutColor else { return nil }
         switch tone {
         case .teal: return "checkmark.circle.fill"
@@ -39,7 +39,7 @@ struct StatusMark: View {
         }
     }
 
-    static func color(for tone: Pill.Tone) -> Color {
+    nonisolated static func color(for tone: Pill.Tone) -> Color {
         switch tone {
         case .muted: Theme.Colors.fgMuted
         case .gold: Theme.Colors.gold
@@ -50,7 +50,7 @@ struct StatusMark: View {
     }
 
     /// What VoiceOver says for a tone when the caller has no better word.
-    static func word(for tone: Pill.Tone) -> String? {
+    nonisolated static func word(for tone: Pill.Tone) -> String? {
         switch tone {
         case .teal: L("OK")
         case .warn: L("Warning")
