@@ -146,6 +146,20 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.richDevices.count, 2)
         XCTAssertEqual(snapshot.lightDevices.count, 0)
 
+        // The screen reads these once per load; they must be the snapshot's own figures.
+        let figures = MobileFleetService.Figures(snapshot)
+        XCTAssertEqual(figures.iPadCount, 1)
+        XCTAssertEqual(figures.iPhoneCount, 1)
+        XCTAssertEqual(figures.passcodeCompliantCount, 1)
+        XCTAssertEqual(figures.activationLockEnabledCount, 1)
+        XCTAssertEqual(figures.jailbreakDetectedCount, 1)
+        XCTAssertEqual(figures.supervisionBreakdown.map(\.count),
+                       snapshot.supervisionBreakdown.map(\.count))
+        XCTAssertEqual(figures.supervisionSlices.map(\.count), [1, 1])
+        XCTAssertEqual(figures.enrollmentMethodDistribution.map(\.count), [1, 1])
+        XCTAssertEqual(figures.osDistribution.map(\.osVersion), ["18.2.1", "18.1.1"])
+        XCTAssertTrue(figures.lightDevicesByID.isEmpty)
+
         // Clean up
         try? FileManager.default.removeItem(at: tempURL)
     }
@@ -311,7 +325,8 @@ final class MobileFleetServiceTests: XCTestCase {
     }
 
     func testCacheSourceWithStaleSnapshotDate() {
-        let stale = Date(timeIntervalSinceNow: -48 * 3600) // 48 hours ago
+        // Inventory tier: stale after three missed 2-day collects.
+        let stale = Date(timeIntervalSinceNow: -7 * 86_400)
         let snapshot = MobileFleetService.Snapshot(
             isDetected: true,
             lightDevices: [],

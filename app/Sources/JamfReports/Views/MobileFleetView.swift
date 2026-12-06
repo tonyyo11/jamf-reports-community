@@ -24,6 +24,8 @@ struct MobileFleetView: View {
     /// row click does not judge the fleet again; a finding no device reports is absent.
     @State private var findingMembers: [MobileFinding: [Int]] = [:]
     private var findingCounts: [MobileFinding: Int] { findingMembers.mapValues(\.count) }
+    /// The snapshot's counts, taken when it loads rather than on every redraw.
+    @State private var figures = MobileFleetService.Figures()
 
     var body: some View {
         PageScaffold {
@@ -99,12 +101,13 @@ struct MobileFleetView: View {
             loadedSource = nil
             snapshot = .empty
             findingMembers = [:]
+            figures = MobileFleetService.Figures()
             findingFilter = nil
         }
         guard !workspace.demoMode else {
             let context = DemoData.mobileFindingContext
-            apply(Self.demoSnapshot,
-                  members: Self.demoSnapshot.findingMembers(context), source: source)
+            apply(Self.demoSnapshot, members: Self.demoSnapshot.findingMembers(context),
+                  figures: MobileFleetService.Figures(Self.demoSnapshot), source: source)
             return
         }
         let profile = workspace.profile
@@ -114,17 +117,19 @@ struct MobileFleetView: View {
             read: {
                 let loaded = MobileFleetService.load(profile: profile)
                 let context = loaded.findingContext(staleDays: staleDays, now: Date())
-                return (loaded, loaded.findingMembers(context))
+                return (loaded, loaded.findingMembers(context), MobileFleetService.Figures(loaded))
             }
         ) else { return }
-        apply(loaded.0, members: loaded.1, source: source)
+        apply(loaded.0, members: loaded.1, figures: loaded.2, source: source)
     }
 
     private func apply(
-        _ loaded: MobileFleetService.Snapshot, members: [MobileFinding: [Int]], source: String
+        _ loaded: MobileFleetService.Snapshot, members: [MobileFinding: [Int]],
+        figures: MobileFleetService.Figures, source: String
     ) {
         snapshot = loaded
         findingMembers = members
+        self.figures = figures
         // A reload whose data no longer reports the finding must not leave its chip over an
         // empty table.
         if let active = findingFilter, members[active] == nil { findingFilter = nil }
@@ -303,14 +308,14 @@ struct MobileFleetView: View {
             )
             StatTile(
                 label: "iPads",
-                value: "\(snapshot.iPadCount)",
-                sub: pctString(count: snapshot.iPadCount, total: snapshot.totalDevices),
+                value: "\(figures.iPadCount)",
+                sub: pctString(count: figures.iPadCount, total: snapshot.totalDevices),
                 fillsHeight: true
             )
             StatTile(
                 label: "iPhones",
-                value: "\(snapshot.iPhoneCount)",
-                sub: pctString(count: snapshot.iPhoneCount, total: snapshot.totalDevices),
+                value: "\(figures.iPhoneCount)",
+                sub: pctString(count: figures.iPhoneCount, total: snapshot.totalDevices),
                 fillsHeight: true
             )
         }
@@ -322,14 +327,14 @@ struct MobileFleetView: View {
             EqualHeightTileGrid(minTileWidth: 220) {
                 StatTile(
                     label: L("Passcode Compliant"),
-                    value: fleetPercentText(snapshot.passcodeCompliantCount),
-                    sub: fleetCountCaption(snapshot.passcodeCompliantCount),
+                    value: fleetPercentText(figures.passcodeCompliantCount),
+                    sub: fleetCountCaption(figures.passcodeCompliantCount),
                     fillsHeight: true
                 )
                 StatTile(
                     label: L("Activation Lock"),
-                    value: fleetPercentText(snapshot.activationLockEnabledCount),
-                    sub: fleetCountCaption(snapshot.activationLockEnabledCount),
+                    value: fleetPercentText(figures.activationLockEnabledCount),
+                    sub: fleetCountCaption(figures.activationLockEnabledCount),
                     fillsHeight: true
                 )
                 jailbreakTile
@@ -355,7 +360,7 @@ struct MobileFleetView: View {
 
     /// "Clean" only when some device actually reported a jailbreak status.
     private var jailbreakTile: StatTile {
-        guard let detected = snapshot.jailbreakDetectedCount else {
+        guard let detected = figures.jailbreakDetectedCount else {
             return StatTile(label: L("Jailbreak Status"), value: "—", sub: Self.notCollectedCaption,
                             fillsHeight: true)
         }
@@ -409,7 +414,7 @@ struct MobileFleetView: View {
     /// shrink toward the hole, so the selected one reads as selected even when
     /// its colour is darker than theirs.
     private var supervisionDonut: some View {
-        let slices = snapshot.supervisionSlices
+        let slices = figures.supervisionSlices
         return Chart(slices, id: \.role) { slice in
             SectorMark(
                 angle: .value("Count", Double(slice.count)),
@@ -450,7 +455,7 @@ struct MobileFleetView: View {
     /// a click on the chart does not offer.
     private var supervisionLegend: some View {
         let total = snapshot.totalDevices
-        let breakdown = snapshot.supervisionBreakdown
+        let breakdown = figures.supervisionBreakdown
         // Rows carry 3 pt of padding for the selected row's highlight, so
         // spacing 2 keeps the 8 pt rhythm between their text.
         return VStack(alignment: .leading, spacing: 2) {
@@ -596,12 +601,12 @@ struct MobileFleetView: View {
                         commands: [collectInventoryCommand],
                         primaryAction: workspace.collectEmptyAction(tiers: [.inventory])
                     )
-                } else if snapshot.enrollmentMethodDistribution.isEmpty {
+                } else if figures.enrollmentMethodDistribution.isEmpty {
                     Text("No enrollment method values reported by Jamf Pro for this fleet.")
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 } else {
-                    ForEach(snapshot.enrollmentMethodDistribution, id: \.method) { entry in
+                    ForEach(figures.enrollmentMethodDistribution, id: \.method) { entry in
                         enrollmentMethodRow(method: entry.method, count: entry.count)
                     }
                 }
@@ -645,7 +650,7 @@ struct MobileFleetView: View {
     /// Reads `osDistribution` (a pass over every device) once per redraw.
     @ViewBuilder
     private var osDistributionCard: some View {
-        let all = snapshot.osDistribution
+        let all = figures.osDistribution
         if !all.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
@@ -682,7 +687,7 @@ struct MobileFleetView: View {
     private static let osVersionsShown = 10
 
     private func exportOSDistribution() {
-        let rows = snapshot.osDistribution
+        let rows = figures.osDistribution
         let total = snapshot.totalDevices
         let cap = MobileFleetOSDistributionExport.displayCap
         let capped = rows.count > cap ? " · \(cap) of \(rows.count) versions shown" : ""
@@ -741,7 +746,7 @@ struct MobileFleetView: View {
     }
 
     private var devicesTable: some View {
-        let listRowsByID = snapshot.lightDevicesByID
+        let listRowsByID = figures.lightDevicesByID
         let rows = tableRows
         return Card {
             VStack(alignment: .leading, spacing: 12) {
@@ -869,7 +874,7 @@ struct MobileFleetView: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         SectionHeader(title: device.general?.displayName ?? L("Untitled Device"))
-                        let listRows = snapshot.lightDevicesByID
+                        let listRows = figures.lightDevicesByID
                         Mono(
                             text: MobileFleetService.serialNumber(
                                 of: device,

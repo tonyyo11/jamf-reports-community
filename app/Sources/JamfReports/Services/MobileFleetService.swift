@@ -701,3 +701,34 @@ struct MobileFleetService: Sendable {
         return []
     }
 }
+extension MobileFleetService {
+    /// What Mobile Devices shows from a snapshot, counted once when it loads (off the main
+    /// actor) instead of walking every device on each redraw.
+    struct Figures: Sendable {
+        var iPadCount = 0
+        var iPhoneCount = 0
+        var passcodeCompliantCount: Int?
+        var activationLockEnabledCount: Int?
+        var jailbreakDetectedCount: Int?
+        var supervisionBreakdown: [(label: String, count: Int, role: SupervisionRole)] = []
+        var supervisionSlices: [SupervisionSlice] = []
+        var enrollmentMethodDistribution: [(method: String, count: Int)] = []
+        var osDistribution: [(osVersion: String, count: Int)] = []
+        var lightDevicesByID: [String: MobileDeviceListRow] = [:]
+
+        init() {}
+
+        init(_ snapshot: Snapshot) {
+            iPadCount = snapshot.iPadCount
+            iPhoneCount = snapshot.iPhoneCount
+            passcodeCompliantCount = snapshot.passcodeCompliantCount
+            activationLockEnabledCount = snapshot.activationLockEnabledCount
+            jailbreakDetectedCount = snapshot.jailbreakDetectedCount
+            supervisionBreakdown = snapshot.supervisionBreakdown
+            supervisionSlices = snapshot.supervisionSlices
+            enrollmentMethodDistribution = snapshot.enrollmentMethodDistribution
+            osDistribution = snapshot.osDistribution
+            lightDevicesByID = snapshot.lightDevicesByID
+        }
+    }
+}
