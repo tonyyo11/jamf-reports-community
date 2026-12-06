@@ -440,7 +440,7 @@ final class ExtensionAttributeServiceTests: XCTestCase {
     }
 
     func testCacheSourceStale() throws {
-        let staleDate = Date().addingTimeInterval(-2 * 24 * 3600) // 2 days ago
+        let staleDate = Date().addingTimeInterval(-7 * 86_400) // past the inventory tier's 6 days
         let snapshot = ExtensionAttributeService.Snapshot(
             definitions: [],
             coverage: [],

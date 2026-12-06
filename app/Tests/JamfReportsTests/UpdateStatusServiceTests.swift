@@ -490,7 +490,7 @@ final class UpdateStatusServiceTests: XCTestCase {
     }
 
     func testCacheSourceWithStaleSnapshotDate() {
-        let stale = Date(timeIntervalSinceNow: -48 * 3600) // 48 hours ago
+        let stale = Date(timeIntervalSinceNow: -7 * 86_400) // past the inventory tier's 6 days
         let snapshot = UpdateStatusService.Snapshot(
             total: 0,
             planTotal: 0,
