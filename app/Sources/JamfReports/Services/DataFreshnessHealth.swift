@@ -105,7 +105,7 @@ enum DataFreshnessHealth {
     /// `hasCollectedBefore` guards the never-collected case. On a fresh
     /// workspace every kind is nil and the honest answer is "nothing has run
     /// yet", not thirty alarms; once any kind has landed, a known kind that
-    /// still has no success is a real gap (prod's `update-device-failures`).
+    /// still has no success is a real gap (a field report's `update-device-failures`).
     static func evaluate(
         states: [KindCollectionState],
         hasCollectedBefore: Bool,

@@ -2,7 +2,7 @@ import XCTest
 @testable import JamfReports
 
 /// What the PDF prints: one table per list, cell text that wraps inside the page, and groups
-/// that start on a new page (prod's beta 4 PDF cut the follow-up table's last three columns,
+/// that start on a new page (a field beta 4 PDF cut the follow-up table's last three columns,
 /// split capped lists into two tables under a dead "Show all" label, and left group and block
 /// headings at the foot of a page).
 final class HtmlPrintLayoutTests: XCTestCase {
@@ -30,8 +30,8 @@ final class HtmlPrintLayoutTests: XCTestCase {
 
     func testOnlyLongWordsInATableCellGetBreakPoints() {
         XCTAssertEqual(
-            F.escapeHTMLLongWords("JESSICA.JIMENEZ@cbp.example.gov"),
-            "JESSICA.<wbr>JIMENEZ@<wbr>cbp.<wbr>example.<wbr>gov")
+            F.escapeHTMLLongWords("ALEXANDRA.LONGNAME@agency.example.gov"),
+            "ALEXANDRA.<wbr>LONGNAME@<wbr>agency.<wbr>example.<wbr>gov")
         XCTAssertEqual(F.escapeHTMLLongWords("75.0%"), "75.0%")
         XCTAssertEqual(F.escapeHTMLLongWords("LATEST_MAJOR"), "LATEST_MAJOR")
         XCTAssertEqual(F.escapeHTMLLongWords("C02CM96LMD6M"), "C02CM96LMD6M")

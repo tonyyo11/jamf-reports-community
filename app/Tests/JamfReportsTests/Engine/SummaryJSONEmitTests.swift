@@ -597,8 +597,8 @@ final class SummaryJSONEmitTests: XCTestCase {
     }
 
     func testFreshSummaryIsBetter_degradedStaleZeroToReal_returnsTrue() {
-        // The prod symptom: a transient-auth run wrote staleCount 0 on a 659-Mac
-        // fleet; a later healthy same-day collect computes the real ~166 and must
+        // The field symptom: a transient-auth run wrote staleCount 0 on a
+        // fleet; a later healthy same-day collect computes the real count and must
         // be allowed to correct it.
         let existing = makeSummary(complianceIsProxy: false, hasBands: true,
                                    totalDevices: 659, staleCount: 0)
@@ -693,7 +693,7 @@ final class SummaryJSONEmitTests: XCTestCase {
 
     // MARK: - freshSummaryIsBetter EDR upgrade rules
 
-    /// The prod symptom: the day's first summary came from a build that did not record the
+    /// The field symptom: the day's first summary came from a build that did not record the
     /// EDR figure, every later collect that day was told "already exists", and the Overview's
     /// EDR card read "No value" beside an agents card showing 95.6%.
     func testFreshSummaryIsBetter_edrNilToMeasured_returnsTrue() {

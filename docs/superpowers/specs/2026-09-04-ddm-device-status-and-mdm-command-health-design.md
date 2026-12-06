@@ -96,7 +96,7 @@ Verified production shapes (2026-09-04, macOS 27 device, Jamf Pro on-prem):
   pending: "" | {command: …}}}`. **Each of the three buckets is an empty string
   when it holds nothing and an object otherwise**, and inside a bucket `command`
   is a single OBJECT for one entry and an ARRAY for several — the Classic API's
-  XML-to-JSON single-element collapse. Both variants were observed on prod
+  XML-to-JSON single-element collapse. Both variants were observed on a real server
   (2026-09-04, four devices: three clean, one with exactly one failed command as
   a bare object). The decoder therefore takes string-or-object at the bucket and
   object-or-array at `command`; the same tolerant-scalar class the repo already

@@ -57,7 +57,7 @@ final class OverviewLiveDataTests: XCTestCase {
         XCTAssertEqual(Set(built.rules.map(\.baseline)), ["CIS Level 1"])
     }
 
-    /// Prod's list EA is newline-separated, and Macs with no scored baseline carry a status
+    /// A real list EA is newline-separated, and Macs with no scored baseline carry a status
     /// in place of a list. Both were ranked as rules: two IDs read as one rule, and "No
     /// Baseline Set" as the most-failed rule.
     func testFailingRulesSplitNewlinesAndIgnoreStatusValues() throws {

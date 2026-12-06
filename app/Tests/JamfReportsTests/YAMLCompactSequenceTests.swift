@@ -99,7 +99,7 @@ final class YAMLCompactSequenceTests: XCTestCase {
 /// after it, and (b) heal the file on the next save.
 final class YAMLCorruptConfigRecoveryTests: XCTestCase {
 
-    /// The exact corruption pattern observed in a production config.
+    /// The exact corruption pattern observed in a real config.
     /// Values here are synthetic — never copy real tenant data into fixtures.
     private let corruptYAML = """
     columns:

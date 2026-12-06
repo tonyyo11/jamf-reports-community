@@ -118,7 +118,7 @@ final class RiskScoringServiceTests: XCTestCase {
         ).isConnected, true)
     }
 
-    /// 2.9 visual pass: prod's Nessus column holds "Not Installed" for four Macs, and a
+    /// 2.9 visual pass: a real fleet's Nessus column holds "Not Installed" for four Macs, and a
     /// substring match on "Installed" counted them connected (665 of 665).
     func testSecurityAgentCheckRefusesAValueThatSaysTheAgentIsAbsentOrOff() {
         func connected(_ value: String, _ expected: String) -> Bool? {

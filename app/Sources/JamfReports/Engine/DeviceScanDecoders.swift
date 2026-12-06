@@ -1,7 +1,7 @@
 import Foundation
 
 // MARK: - `jamf-cli pro declarative-device-management status-items <managementId> --output json`
-// Verified on prod 2026-09-04. `value` is JSON null for unset items.
+// Verified on a real server 2026-09-04. `value` is JSON null for unset items.
 
 struct DDMStatusItemsPayload: Decodable, Sendable {
     let statusItems: [DDMStatusItem]
@@ -16,7 +16,7 @@ struct DDMStatusItem: Decodable, Sendable, Equatable {
 // MARK: - `jamf-cli pro classic-computer-history get <id> --subset commands --output json`
 // Classic API, XML→JSON: a bucket holding nothing is the STRING "", and a
 // bucket holding exactly one command has `command` as an OBJECT, not an array.
-// Verified on prod 2026-09-04 across four devices.
+// Verified on a real server 2026-09-04 across four devices.
 
 struct ComputerHistoryCommands: Decodable, Sendable {
     let commands: Buckets

@@ -7,7 +7,7 @@ import XCTest
 /// dead (surface as non-success, write no summary) vs a partial/flaky failure
 /// that falls back to cache.
 ///
-/// Exit-code semantics confirmed against production logs:
+/// Exit-code semantics confirmed against real run logs:
 /// - exit 3 = HTTP 401 (auth-required core endpoint, credentials expired/revoked)
 /// - exit 1 = general / Platform-API 404 (chronic on on-prem, NOT auth)
 /// - exit 0 + non-empty data = success

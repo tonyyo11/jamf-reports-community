@@ -42,7 +42,7 @@ final class SchoolURLNormalizationTests: XCTestCase {
 
     func testTheSetupArgumentsCarryTheNormalizedURL() throws {
         let url = try XCTUnwrap(normalized("https://school.jamfcloud.com/api"))
-        let args = OnboardingFlow.schoolArguments(profile: "Albion", url: url)
+        let args = OnboardingFlow.schoolArguments(profile: "ExampleSchool", url: url)
         let index = try XCTUnwrap(args.firstIndex(of: "--url"))
         XCTAssertEqual(args[index + 1], "https://school.jamfcloud.com")
     }

@@ -31,7 +31,7 @@ final class SecurityAgentCoverageTests: XCTestCase {
     }
 
     /// The Overview card and the summary's EDR figure read "Not Installed" as connected
-    /// when `connected_value` was "Installed": 665 of 665 on prod, which had four Macs without it.
+    /// when `connected_value` was "Installed": every Mac on a real fleet, which had four Macs without it.
     func testANegatedValueIsNotConnected() throws {
         let nessus = SecurityAgentConfig(
             name: "Nessus", column: "Nessus Status", connectedValue: "Installed")

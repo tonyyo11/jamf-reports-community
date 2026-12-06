@@ -59,7 +59,7 @@ final class TrendAxisTests: XCTestCase {
         XCTAssertNil(TrendAxis.dateFormat(for: .all))
     }
 
-    /// The W26 axis of the production screenshot: 28-day steps from the window's start put
+    /// The W26 axis of a field screenshot: 28-day steps from the window's start put
     /// two ticks in June.
     func testW26OverFiveMonthsLabelsEachMonthOnce() {
         XCTAssertEqual(

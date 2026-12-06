@@ -30,7 +30,7 @@ is cross-process, not launchd-vs-launchd). Three Monocle "fix" proposals are rej
 analysis: R1's bare flock (no give-up step, breaks takeover; #207 K1's design is right), R5's
 pid check (fork-and-exec bypass), and moving shared keys out of config.yaml (breaks the
 documented every-Mac-agrees contract; pin locally instead). Two things Monocle did not find
-matter more: two 2.9.0 specs in docs/superpowers carry production fleet figures and the
+matter more: two 2.9.0 specs in docs/superpowers carry real fleet figures and the
 vendor stack (Section C), and a latent notary-profile variable mismatch in `release.sh`
 (Section G).
 
@@ -108,7 +108,7 @@ the files in place. Reasons: stale "Status:" lines are the misreading risk; dele
 unbuilt halves and rejected alternatives; archiving breaks the two test-comment paths.
 
 **Scrub before they stay public (content edits, do first):**
-- `specs/2026-10-05-security-score-factors-design.md` lines 11-30: production fleet size with
+- `specs/2026-10-05-security-score-factors-design.md` lines 11-30: real fleet size with
   per-control counts, the named EDR/monitoring vendor stack, "beta 1592".
 - `specs/2026-10-05-stale-basis-and-contact-gap-design.md` lines 17-30, 142: production
   counts, an internal KB article ID, the owner's workspace setting.

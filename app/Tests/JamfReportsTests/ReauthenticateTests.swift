@@ -44,8 +44,8 @@ final class ReauthenticateTests: XCTestCase {
     /// The URL jamf-cli stored for Keith's profile had no scheme and ended in /api; the School
     /// form reads it as valid and saves it without /api.
     func testAStoredSchoolURLWithoutSchemeOrWithAPIIsUsable() {
-        XCTAssertEqual(OnboardingFlow.normalizedSchoolURL("albion.jamfcloud.com/api"),
-                       "https://albion.jamfcloud.com")
+        XCTAssertEqual(OnboardingFlow.normalizedSchoolURL("exampleschool.jamfcloud.com/api"),
+                       "https://exampleschool.jamfcloud.com")
     }
 
     func testPrefersPlatformGatewayForPlatformAuthMethod() {
