@@ -305,6 +305,26 @@ final class CoreDashboardTests: XCTestCase {
         XCTAssertTrue(csv.contains("B,1"), csv)
     }
 
+    func testNotificationsKeepTheCodeAndAddADescriptionColumn() throws {
+        let dataDir = try tempDataDir(copying: [])
+        let dir = dataDir.appendingPathComponent("jamf-pro-notifications", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try #"[{"type":"BUILT_IN_CA_EXPIRING"},{"type":"SOMETHING_NEW"}]"#.write(
+            to: dir.appendingPathComponent("jamf-pro-notifications_20260921T120000.json"),
+            atomically: true, encoding: .utf8)
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            .writeServerAdminHealth()
+        let csv = try XCTUnwrap(
+            workbook.sheet(named: "Server and Admin Health")?.csvText(percentFormat: .standard))
+        XCTAssertTrue(csv.contains("Type,Count,Description"), csv)
+        XCTAssertTrue(csv.contains("BUILT_IN_CA_EXPIRING,1,Built-in CA expiring"), csv)
+        let unknown = try XCTUnwrap(
+            csv.split(whereSeparator: \.isNewline).first { $0.hasPrefix("SOMETHING_NEW,") }, csv)
+        XCTAssertEqual(unknown.split(separator: ",", omittingEmptySubsequences: false)
+            .dropFirst(2).joined(), "", "no description for a type Jamf does not list: \(unknown)")
+    }
+
     func testServerAdminHealthIsSkippedWithNoLandedKind() throws {
         let dataDir = try tempDataDir(copying: [])
         let dash = makeDashboard(dataDir: dataDir)
