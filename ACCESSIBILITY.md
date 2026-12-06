@@ -37,10 +37,12 @@ behaviour is there but nothing checks it automatically.
 
 | Feature | Status |
 |---|---|
-| Page language set, "Skip to main content" link, theme switch that reports its state (`aria-pressed`) | In code |
+| Page language set, "Skip to main content" link, theme switch that reports its state (`aria-pressed`) | Tested (`HtmlReportAccessibilityTests`) |
+| Table header cells carry `scope="col"` and every table has a `<caption>` (hidden on screen) | Tested |
+| The two history charts have a label naming their series and dates, and their values as a table | Tested |
+| Animations stop under `prefers-reduced-motion`; a `prefers-contrast` style darkens secondary text and borders | Tested |
 | Section groups are `<details>`/`<summary>`, so they open and close from the keyboard | In code |
 | Bar charts are HTML with a spoken label per bar; no chart needs a canvas or a script | In code |
-| Animations stop under `prefers-reduced-motion` | In code |
 | Printing or saving to PDF opens every section first | In code |
 
 ## Known limitations
@@ -54,13 +56,14 @@ so there or open an issue.
 - **App:** the app is dark only and does not follow a light system appearance.
 - **App:** most of the support above has no automated check, and the icon decision table in
   `IconAccessibilityTests` documents choices rather than inspecting the views.
-- **HTML report:** table header cells have no `scope` and tables have no `<caption>`.
-- **HTML report:** the history chart is one image labelled "Historical metric trends"; its
-  values are not readable point by point.
 - **HTML report:** the embedded jamf-cli dashboard is jamf-cli's own page, shown in a frame;
   this project does not control its markup.
-- **HTML report:** there is no high-contrast style (`prefers-contrast`).
-- **PDF:** WebKit prints the report as an untagged PDF.
+- **PDF:** WebKit prints the report as an untagged PDF: no structure tree, no language and no
+  title. Checked on macOS 27.2 through `PDFExporter`. WebKit's print path has no option to tag,
+  and the tagging API Apple added in macOS 27 (`CGPDFStructureElement`) has the caller add
+  structure elements to a drawing context one by one, so using it would mean laying the report
+  out ourselves, and the app runs on macOS 15. The HTML report is
+  the accessible format; the PDF is a print copy.
 - **Workbook:** chart images in the Excel workbook have no alternative text.
 
 ## Report a barrier

@@ -756,15 +756,25 @@ struct HtmlReport: Sendable {
             """
         }.joined()
 
+        // The values by date, for a reader of the page who cannot see the line.
+        let values = HtmlSectionFormatters.disclosure(
+            label: "Values by date (\(totals.count))",
+            body: HtmlSectionFormatters.renderTable(
+                headers: ["Date", "Macs"],
+                rows: zip(labels, totals).map { [$0, String($1)] }),
+            expanded: false)
+        let summary = "Mac count history from \(labels[0]) to \(labels[labels.count - 1]); "
+            + "the values by date follow the chart."
         return """
         <svg viewBox="0 0 \(Int(svgWidth)) \(Int(svgHeight))" class="history-svg" \
-        role="img" aria-label="Mac count history">
+        role="img" aria-label="\(HtmlSectionFormatters.escapeHTML(summary))">
           \(gridLines)
           <polyline fill="none" stroke="var(--accent)" stroke-width="2" \
           stroke-linejoin="round" points="\(polylinePoints)"/>
           \(dots)
           \(xLabels)
         </svg>
+        \(values)
         """
     }
 
