@@ -88,6 +88,21 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
                       "history_file is read from the profile's workspace and resolved against it")
     }
 
+    /// The entry is stamped with the run's one `now`, not the moment it is appended.
+    func testAHistoryEntryCarriesTheRunsNow() throws {
+        try writeConfig("html:\n  track_history: true\n  history_file: h.json\n")
+        var report = HtmlReport(config: try config(),
+                                dataDir: workspace.appendingPathComponent("jamf-cli-data"))
+        report.workspace = WorkspaceID(profile)
+        let now = ISO8601DateFormatter().date(from: "2026-03-01T12:00:00Z")!
+        report.now = now
+        _ = report.buildHistorySection(
+            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+        let text = try String(contentsOf: workspace.appendingPathComponent("h.json"),
+                              encoding: .utf8)
+        XCTAssertTrue(text.contains(ISO8601Time.string(now)), text)
+    }
+
     /// A history file inside the workspace is written owner-only.
     func testAHistoryFileInsideTheWorkspaceIsOwnerOnly() throws {
         try writeConfig("html:\n  track_history: true\n  history_file: h.json\n")

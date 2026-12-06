@@ -616,7 +616,7 @@ struct HtmlReport: Sendable {
             versions.append((ver, count))
         }
 
-        let ts = ISO8601Time.string(Date())
+        let ts = ISO8601Time.string(now)
         let entry: [String: Any] = [
             "ts": ts,
             "versions": versions.map { ["v": $0.0, "c": $0.1] },

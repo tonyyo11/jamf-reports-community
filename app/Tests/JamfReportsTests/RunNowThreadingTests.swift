@@ -81,6 +81,29 @@ final class RunNowThreadingTests: XCTestCase {
         }, "the header carries the run's now")
     }
 
+    func testFleetDriftHeaderFollowsTheRunsNow() throws {
+        let root = GoldenFleetWorkspace.freshRoot()
+        roots.append(root)
+        let dataDir = root.appendingPathComponent("data", isDirectory: true)
+        for days in [-1, 0] {
+            let general: [String: Any] = ["name": "Mac-1", "lastCheckIn": isoDays(days - 1),
+                                          "reportDate": isoDays(days - 1)]
+            let row: [String: Any] = ["id": "1", "general": general,
+                                      "hardware": ["serialNumber": "SER1"],
+                                      "operatingSystem": ["version": "26.0"]]
+            try GoldenFleetWorkspace.writeSnapshot(
+                kind: "computers", dataDir: dataDir,
+                at: now.addingTimeInterval(Double(days) * 86_400), rows: [row])
+        }
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir,
+            workbook: Workbook(), now: now)
+        try dash.writeFleetDrift()
+        let stamp = "Generated: \(ISO8601Time.string(now))"
+        XCTAssertTrue(try cellStrings(dash.workbook.sheet(named: "Fleet Drift"))
+            .contains { $0.contains(stamp) }, "the header carries the run's now")
+    }
+
     // MARK: - Contact detail, Package Lifecycle, summary
 
     private func cellStrings(_ sheet: Worksheet?) throws -> [String] {
