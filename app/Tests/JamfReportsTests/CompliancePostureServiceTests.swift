@@ -433,11 +433,12 @@ final class CompliancePostureServiceTests: XCTestCase {
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyyMMdd'T'HHmmss"
         let file = securityDir.appendingPathComponent(
-            "security_\(stamp.string(from: Date().addingTimeInterval(-3600))).json")
+            "security_\(stamp.string(from: Date.testNoon.addingTimeInterval(-3600))).json")
         try JSONSerialization.data(withJSONObject: [summary] + rows).write(to: file)
 
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summaries)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: .testNoon)
         let written = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
         XCTAssertEqual(written.complianceIsProxy, true)
         return written.compliancePct

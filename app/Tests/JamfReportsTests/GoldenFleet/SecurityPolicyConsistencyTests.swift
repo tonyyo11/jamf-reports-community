@@ -11,6 +11,9 @@ final class SecurityPolicyConsistencyTests: XCTestCase {
 
     nonisolated(unsafe) private var testRoot: URL!
     nonisolated(unsafe) private var savedOverride: String?
+    /// One clock for the snapshots and the summary's day, so a run across midnight
+    /// cannot date them apart.
+    private let now = Date()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -79,7 +82,6 @@ final class SecurityPolicyConsistencyTests: XCTestCase {
     private func writeFleet() throws -> URL {
         let dataDir = testRoot.appendingPathComponent("fleet", isDirectory: true)
             .appendingPathComponent("jamf-cli-data", isDirectory: true)
-        let now = Date()
         var report = GoldenFleetWorkspace.securitySummaryPayload(
             total: 6, filevault: 2, sip: 5, firewall: 4, gatekeeper: 5)
         report += Self.fleet.map {
@@ -129,7 +131,8 @@ final class SecurityPolicyConsistencyTests: XCTestCase {
 
         let summariesDir = testRoot.appendingPathComponent(
             "summaries-\(UUID().uuidString)", isDirectory: true)
-        ReportEngine(config: config, dataDir: dataDir).emitSummaryJSON(summariesDir: summariesDir)
+        ReportEngine(config: config, dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summariesDir, day: now)
         let summary = try XCTUnwrap(
             SummaryJSONParser.parseDirectory(summariesDir).first, "no summary.json written")
 

@@ -260,7 +260,7 @@ final class FleetSidesTests: XCTestCase {
             kind: MobileFleetService.deviceKind, dataDir: dataDir, at: now, rows: mobile)
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)
         ReportEngine(config: ReportConfig(), dataDir: dataDir).emitSummaryJSON(
-            summariesDir: summaries)
+            summariesDir: summaries, day: now)
         let summary = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
         XCTAssertEqual(summary.totalDevices, 0)
         XCTAssertEqual(summary.mobileDeviceCount, 3)

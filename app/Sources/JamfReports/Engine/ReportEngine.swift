@@ -504,7 +504,7 @@ struct ReportEngine: Sendable {
         summariesDir: URL,
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
-        day: Date = Date(),
+        day: Date,
         changes: FleetChangeSummary? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {

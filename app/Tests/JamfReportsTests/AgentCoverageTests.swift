@@ -96,11 +96,12 @@ final class AgentCoverageTests: XCTestCase {
 
     private func emit(_ yaml: String = AgentCoverageTests.agentsYAML) throws -> DailySummary {
         try writeConfig(yaml)
-        let when = Date().addingTimeInterval(-3600)
+        let when = anchor.addingTimeInterval(-3600)
         try writeSecurity(at: when)
         _ = try GoldenFleetWorkspace.writeEAResults(dataDir: dataDir, at: when, rows: eaRows())
         let outDir = root.appendingPathComponent("out-\(UUID().uuidString)", isDirectory: true)
-        ReportEngine(config: try config(), dataDir: dataDir).emitSummaryJSON(summariesDir: outDir)
+        ReportEngine(config: try config(), dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: outDir, day: anchor)
         return try XCTUnwrap(SummaryJSONParser.parseDirectory(outDir).first)
     }
 
