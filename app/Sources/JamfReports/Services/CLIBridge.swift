@@ -997,6 +997,13 @@ try await ReportEngine.schoolGenerateReport(
             AppLogger.auth.warning("\(msg, privacy: .private)")
             onLine(.init(timestamp: Date(), level: .warn, text: msg))
             return true
+        case .serverUnreachable:
+            let msg = "[warn] auth check could not reach the server for profile '\(profile)' "
+                + "(network, VPN or DNS); the credentials were not checked. Continuing; the "
+                + "command reports the connection error itself."
+            AppLogger.auth.warning("\(msg, privacy: .private)")
+            onLine(.init(timestamp: Date(), level: .warn, text: msg))
+            return true
         case .keychainLocked:
             let msg = "[error] auth check failed for profile '\(profile)': "
                 + Localization.english { Self.keychainLockedDetail }
@@ -1141,6 +1148,8 @@ try await ReportEngine.schoolGenerateReport(
         case timedOut
         /// jamf-cli could not read the profile's credentials from a locked keychain.
         case keychainLocked
+        /// jamf-cli could not reach the server (DNS, connection or TLS); credentials unchecked.
+        case serverUnreachable
     }
 
     /// Fetch the token status for `profile` using `jamf-cli pro auth token --output json`.
@@ -1159,7 +1168,8 @@ try await ReportEngine.schoolGenerateReport(
         guard !ProfileAuthMethod.skipsProAuthProbe(profile: profile) else { return nil }
         switch await probeToken(for: profile, executable: nil, timeout: Self.tokenProbeTimeout) {
         case .status(let status): return status
-        case .timedOut: return TokenStatus.make(profile: profile, token: nil, expiresAt: nil)
+        case .timedOut, .serverUnreachable:
+            return TokenStatus.make(profile: profile, token: nil, expiresAt: nil)
         case .keychainLocked: return TokenStatus.keychainLocked(profile: profile)
         }
     }
@@ -1204,6 +1214,7 @@ try await ReportEngine.schoolGenerateReport(
                 exitCode: exitCode, stdout: data,
                 sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked)
             if cause.kind == .keychainLocked { return .keychainLocked }
+            if cause.kind == .serverUnreachable { return .serverUnreachable }
             return .status(TokenStatus.make(profile: profile, token: nil, expiresAt: nil))
         }
         return .status(parseTokenStatus(profile: profile, data: data))

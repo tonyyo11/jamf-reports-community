@@ -773,7 +773,7 @@ extension WorkspaceStore {
     /// Drop issues whose last failure makes retry pointless until someone changes the
     /// credential: `exitCodeUsage` (2, a usage or credentials gate), `exitCodeUnauthorized`
     /// (3, credentials the server rejected — an hourly retry only repeats the 401 until someone
-    /// re-authenticates), `exitCodeRefusedByPolicy` (8, outside the profile's API), or a
+    /// re-authenticates; not when its cause is an unreachable server), `exitCodeRefusedByPolicy` (8, outside the profile's API), or a
     /// permanent `FailureCause` — a rejected scope ID or unknown environment ID, an endpoint
     /// this connection does not serve, or a missing permission (spec §9.5). Only
     /// `tiersToRemediate`'s input narrows; the banner still shows every issue, and Collect now
@@ -816,7 +816,8 @@ extension WorkspaceStore {
             return true
         }
         return code == CLIBridge.exitCodeUsage
-            || (countingUnauthorized && code == CLIBridge.exitCodeUnauthorized)
+            || (countingUnauthorized && code == CLIBridge.exitCodeUnauthorized
+                && store.cause(for: kind)?.kind != .serverUnreachable)
             || code == CLIBridge.exitCodeRefusedByPolicy
             || store.cause(for: kind)?.isPermanent == true
     }

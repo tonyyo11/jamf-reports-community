@@ -53,6 +53,10 @@ struct FailureCause: Codable, Equatable, Sendable {
         /// jamf-cli exited 0 with output this app cannot read (not JSON, or not the shape it
         /// reduces). Recorded by collect, never classified; a retry gets the same output.
         case unexpectedOutput
+        /// jamf-cli could not reach the server: a DNS, connection or TLS error before any HTTP
+        /// answer. jamf-cli exits 3 when that happens during the token exchange, so it is told
+        /// apart from a rejected credential by its text.
+        case serverUnreachable
         /// Rule 8: anything else; the exit-code handling that existed before applies.
         case other
     }
@@ -125,6 +129,18 @@ struct FailureCause: Codable, Equatable, Sendable {
         L("This command accepts a different scope level than this profile's integration; the error names both. An environment-level integration is the level Jamf recommends, and a tenant-level one cannot reach every command.")
     }
 
+    /// Go's network error text, which jamf-cli passes through when no HTTP answer came back
+    /// ("dial tcp: lookup <host>: no such host").
+    static let unreachableServerMarkers = [
+        "dial tcp", "no such host", "connection refused", "network is unreachable",
+        "no route to host", "TLS handshake timeout",
+    ]
+
+    /// True for jamf-cli text that says the server could not be reached at all.
+    static func mentionsUnreachableServer(_ text: String) -> Bool {
+        unreachableServerMarkers.contains { text.contains($0) }
+    }
+
     /// jamf-cli reports an unreadable `keychain:` credential as
     /// "reading keychain item <service>/<account>: <error>".
     /// errSecInteractionNotAllowed, which a locked keychain gives when nothing can prompt: the
@@ -153,7 +169,7 @@ struct FailureCause: Codable, Equatable, Sendable {
         case .scopeRejected, .unknownEnvironment, .notServed, .missingPermission,
              .noDeclarationData, .softwareUpdatePlansOff, .noConfiguredBenchmark,
              .retiredGateway, .notConfiguredOnServer, .unexpectedOutput: true
-        case .edgeBlocked, .keychainLocked, .other: false
+        case .edgeBlocked, .keychainLocked, .serverUnreachable, .other: false
         }
     }
 
@@ -172,6 +188,7 @@ struct FailureCause: Codable, Equatable, Sendable {
                 ? L("missing permission")
                 : L("missing permission: ") + names.joined(separator: "; ")
         case .notConfiguredOnServer: L("not set up on this Jamf Pro server")
+        case .serverUnreachable: L("could not reach the server (network, VPN or DNS)")
         case .noDeclarationData:
             L("no DDM declaration data: the environment has none, or each device's report was refused (Deployment > Declarations reporting)")
         case .softwareUpdatePlansOff:
@@ -213,6 +230,8 @@ struct FailureCause: Codable, Equatable, Sendable {
             return FailureCause(kind: .keychainLocked, names: [], hint: keychainLockedHint,
                                 exitCode: exitCode)
         }
+        // Also before the exit-code rules: jamf-cli exits 3 when the token exchange cannot connect.
+        if exitCode != 0, mentionsUnreachableServer(message) { return cause(.serverUnreachable) }
         if message.contains(retiredGatewayMarker) {
             return cause(.retiredGateway, hintOverride: retiredGatewayHint)
         }

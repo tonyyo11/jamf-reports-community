@@ -450,6 +450,7 @@ extension ReportEngine {
             return .launchFailed
         }
         if result.exit == CLIBridge.exitCodeUnauthorized,
+           !FailureCause.mentionsUnreachableServer(String(decoding: result.data, as: UTF8.self)),
            await gate.credentialsConfirmed(onLine: onLine) {
             guard let retry = await run(bridge, bin, args, timeout: timeout) else {
                 await gate.noteLaunchFailure(type, onLine: onLine)
@@ -599,10 +600,15 @@ extension ReportEngine {
                 // the OTHER call type must not clobber that earlier record.
                 if stopped[.history] == nil { stopped[.history] = exit }
                 if stopped[.statusItems] == nil { stopped[.statusItems] = exit }
+                let unreachable = FailureCause.classify(exitCode: exit, stdout: stdout).kind
+                    == .serverUnreachable
                 onLine(.init(
                     timestamp: Date(), level: .warn,
-                    text: "[warn] device scan: credentials rejected (exit 3) "
-                        + "part-way through; stopping both call types"
+                    text: unreachable
+                        ? "[warn] device scan: could not reach the server (network, VPN or DNS) "
+                            + "part-way through; stopping both call types"
+                        : "[warn] device scan: credentials rejected (exit 3) "
+                            + "part-way through; stopping both call types"
                 ))
             default: break
             }
