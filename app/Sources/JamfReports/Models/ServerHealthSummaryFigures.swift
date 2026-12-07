@@ -1,8 +1,8 @@
 import Foundation
 
 /// One credential's expiry as the daily summary stores it: text, so Macs in other time zones
-/// write the same value. `expires` is an ISO 8601 instant (the built-in CA) or a `yyyy-MM-dd`
-/// day (an ADE token); `asOf` is the snapshot's date.
+/// write the same value. `expires` is an ISO 8601 instant (the built-in CA, a volume purchasing
+/// token) or a `yyyy-MM-dd` day (an ADE token); `asOf` is the snapshot's date.
 struct CredentialExpiryEntry: Codable, Equatable, Sendable {
     let expires: String
     let asOf: String
@@ -11,10 +11,12 @@ struct CredentialExpiryEntry: Codable, Equatable, Sendable {
 /// What the server-health kinds add to a daily summary. Each group is nil when this run did not
 /// measure it, so an earlier value stands (`DailySummary.withEnvironment`).
 struct ServerHealthSummaryFigures: Equatable, Sendable {
-    /// By credential key: `ca`, `ade:<id>`.
+    /// By credential key: `ca`, `ade:<id>`, `vpp:<id>`.
     var expiries: [String: CredentialExpiryEntry]?
     /// True when the ADE snapshot was read this run, so an instance no longer in it is gone.
     var adeMeasured = false
+    /// True when the volume purchasing list was read this run, so a location no longer in it is gone.
+    var vppMeasured = false
     /// Notifications the login sees, set only when the kind landed this run.
     var notificationCount: Int?
     /// LAPS rotations pending, set only when that opt-in kind landed this run.

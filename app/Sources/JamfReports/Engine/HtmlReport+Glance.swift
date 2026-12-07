@@ -308,7 +308,10 @@ extension HtmlReport {
     /// One Needs attention sentence for an expired or expiring server credential (English: the
     /// report is never translated).
     static func credentialSentence(_ credential: CredentialExpiry) -> String {
-        let subject = credential.key == "ca" ? "The Jamf Pro built-in CA" : credential.label
+        let subject = credential.key == "ca" ? "The Jamf Pro built-in CA"
+            : ServerHealth.isVolumePurchasingKey(credential.key)
+                ? "A volume purchasing token (\(credential.name ?? "Unknown location"))"
+                : credential.label
         let left = credential.daysLeft ?? 0
         if credential.state == .expired {
             return left >= 0 ? "\(subject) has expired."

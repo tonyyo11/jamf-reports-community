@@ -206,7 +206,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
     private(set) var modelFamilyCounts: [String: Int]?
     private(set) var mobileFormFactorCounts: [String: Int]?
     private(set) var lastSeenBuckets: LastSeenBuckets?
-    /// The Jamf Pro server's credential expiries by key (`ca`, `ade:<id>`); nil until measured.
+    /// The Jamf Pro server's credential expiries by key (`ca`, `ade:<id>`, `vpp:<id>`); nil until
+    /// measured.
     private(set) var serverCredentialExpiries: [String: CredentialExpiryEntry]?
     /// Jamf Pro notifications this login sees; nil unless the kind landed that day.
     private(set) var jamfProNotificationCount: Int?
@@ -353,9 +354,11 @@ struct DailySummary: Codable, Identifiable, Sendable {
             resolved.securityCloudRiskCounts = securityCloud.riskCounts
         }
         if let health = serverHealth, let expiries = health.expiries {
-            // A measured ADE list replaces every earlier `ade:` key; `ca` stands unless re-measured.
+            // A measured ADE or volume purchasing list replaces every earlier key of its prefix;
+            // `ca` stands unless re-measured.
             let earlier = (resolved.serverCredentialExpiries ?? [:])
                 .filter { !(health.adeMeasured && $0.key.hasPrefix("ade:")) }
+                .filter { !(health.vppMeasured && $0.key.hasPrefix(ServerHealth.vppKeyPrefix)) }
             let merged = earlier.merging(expiries) { $1 }
             resolved.serverCredentialExpiries = merged.isEmpty ? nil : merged
         }

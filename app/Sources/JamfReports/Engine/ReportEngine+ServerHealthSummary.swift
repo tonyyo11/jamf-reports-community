@@ -42,14 +42,32 @@ extension ReportEngine {
                 expiries["ade:\(id)"] = .init(expires: expires, asOf: day)
             }
         }
+        // Volume purchasing tokens: measured when the newest list is recent and readable, so a
+        // location no longer in it is gone.
+        var vppMeasured = false
+        if let day = asOf(ServerHealth.vppKind),
+           case .value(.licences, _) = health.volumePurchasing {
+            vppMeasured = true
+            let tokens = health.credentials.compactMap { row -> CredentialExpiry? in
+                guard row.key.hasPrefix(ServerHealth.vppKeyPrefix),
+                      case .value(.credential(let credential), _) = row.fact else { return nil }
+                return credential
+            }
+            for token in capped(tokens, daysLeft: \.daysLeft) {
+                guard let text = token.expiresText else { continue }
+                expiries[token.key] = .init(expires: text, asOf: day)
+            }
+        }
         let count = landed.contains(ServerHealth.notificationsKind)
             ? health.notificationFigure?.value.total : nil
         // Only a kind that landed this run: an opted-out or failed source leaves the earlier value.
         let laps = landed.contains(ServerHealth.lapsKind) ? health.lapsPendingFigure : nil
-        guard !expiries.isEmpty || adeMeasured || count != nil || laps != nil else { return nil }
+        let measured = adeMeasured || vppMeasured
+        guard !expiries.isEmpty || measured || count != nil || laps != nil else { return nil }
         return .init(
-            expiries: expiries.isEmpty && !adeMeasured ? nil : expiries,
-            adeMeasured: adeMeasured, notificationCount: count, lapsPendingCount: laps)
+            expiries: expiries.isEmpty && !measured ? nil : expiries,
+            adeMeasured: adeMeasured, vppMeasured: vppMeasured, notificationCount: count,
+            lapsPendingCount: laps)
     }
 
     static let maxADEInstances = 20
@@ -58,7 +76,13 @@ extension ReportEngine {
     /// most recently expired first (any past the ledger's retention window left out), so the
     /// cap never drops the token about to expire. A token with no readable day is not kept.
     static func cappedTokens(_ tokens: [EnrollmentToken]) -> [EnrollmentToken] {
-        let dated = tokens.compactMap { token in token.daysLeft.map { (token, $0) } }
+        capped(tokens, daysLeft: \.daysLeft)
+    }
+
+    /// The `cappedTokens` rule for any credential list, `maxADEInstances` of them; the summary
+    /// keeps as many volume purchasing tokens as ADE tokens.
+    static func capped<T>(_ items: [T], daysLeft: (T) -> Int?) -> [T] {
+        let dated = items.compactMap { item in daysLeft(item).map { (item, $0) } }
             .filter { $0.1 >= -MetricAlertLedger.credentialRetentionDays }
         let live = dated.filter { $0.1 >= 0 }.sorted { $0.1 < $1.1 }
         let expired = dated.filter { $0.1 < 0 }.sorted { $0.1 > $1.1 }

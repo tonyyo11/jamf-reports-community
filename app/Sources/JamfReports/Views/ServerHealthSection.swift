@@ -14,8 +14,13 @@ struct ServerHealthSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader(title: L("Server and admin health")).padding(16)
                     Divider().background(Theme.Colors.hairline)
-                    ForEach(health.credentials.filter { $0.fact != .notCollected }, id: \.key) {
-                        rowView(title: Self.title($0), fact: $0.fact)
+                    // By position: a peer-written snapshot can repeat a location id.
+                    let credentials = health.credentials.filter { $0.fact != .notCollected }
+                    ForEach(Array(credentials.enumerated()), id: \.offset) {
+                        rowView(title: Self.title($0.element), fact: $0.element.fact)
+                    }
+                    if health.volumePurchasing != .notCollected {
+                        rowView(title: L("Volume purchasing licences"), fact: health.volumePurchasing)
                     }
                     if health.notifications != .notCollected {
                         rowView(title: L("Jamf Pro notifications"), fact: health.notifications)
@@ -56,7 +61,11 @@ struct ServerHealthSection: View {
     }
 
     static func title(_ row: ServerHealth.CredentialRow) -> String {
-        row.key == "ca" ? L("Built-in CA") : row.label
+        if row.key == "ca" { return L("Built-in CA") }
+        if ServerHealth.isVolumePurchasingKey(row.key) {
+            return L("Volume purchasing token") + ": " + (row.name ?? L("Unknown location"))
+        }
+        return row.label
     }
 
     private static func state(_ fact: ServerHealth.FactState) -> CredentialExpiry.State? {

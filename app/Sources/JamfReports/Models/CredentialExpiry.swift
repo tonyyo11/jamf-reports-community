@@ -14,6 +14,9 @@ struct CredentialExpiry: Sendable, Equatable {
 
     let key: String
     let label: String
+    /// The admin-chosen name of what holds it (a volume purchasing location), already through
+    /// `ConfigSchema.displayText`; nil for a credential with no name of its own.
+    var name: String? = nil
     let source: Source?
     /// A `yyyy-MM-dd` day, or an ISO 8601 instant, so Macs in other zones store the same text.
     let expiresText: String?
@@ -26,11 +29,12 @@ struct CredentialExpiry: Sendable, Equatable {
     }
 
     init(
-        key: String, label: String, raw: Any?, warningDays: Int, now: Date,
+        key: String, label: String, name: String? = nil, raw: Any?, warningDays: Int, now: Date,
         calendar: Calendar = .current
     ) {
         self.key = key
         self.label = label
+        self.name = name
         let start = calendar.startOfDay(for: now)
         let source = Self.parse(raw, calendar: calendar)
         self.source = source

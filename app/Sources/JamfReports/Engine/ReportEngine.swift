@@ -1964,6 +1964,8 @@ struct ReportEngine: Sendable {
         "certificate-authority",
         // Server-health: Jamf Pro's own notifications, by type.
         "jamf-pro-notifications",
+        // Server-health: volume purchasing token expiry and licence counts.
+        "volume-purchasing-locations",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -2018,7 +2020,7 @@ struct ReportEngine: Sendable {
 
     /// The server-health sources: credentials and server-side processes that fail quietly.
     static let serverHealthKinds: Set<String> = Set([
-        "certificate-authority", "jamf-pro-notifications",
+        "certificate-authority", "jamf-pro-notifications", "volume-purchasing-locations",
     ]).union(serverHealthOptInKinds)
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
@@ -2702,7 +2704,7 @@ struct ReportEngine: Sendable {
                 result = walked
             } else {
                 // The log names the profile the command ran as (its argv carries it).
-                result = try await Self.collectOneKind(
+                guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
                     arguments: args,
@@ -2711,7 +2713,12 @@ struct ReportEngine: Sendable {
                     keepAccountNames: keepAccountNames,
                     useCachedData: useCachedData, stateStore: stateStore,
                     collectStart: collectStart, kindTimeout: kindTimeout, onLine: onLine
-                )
+                ) else {
+                    // Stopped between a source's own calls: nothing saved or recorded.
+                    stoppedEarly = Self.stopsRun(left: left(from: index), onLine: onLine)
+                    break
+                }
+                result = collected
                 if kind == "patch-status" {
                     if result.saved {
                         stateStore?.clearPatchByTitle()
@@ -3325,6 +3332,8 @@ struct ReportEngine: Sendable {
              "certificate-authority"),
             (["-p", profile, "pro", "jamf-pro-notifications", "list", "--output", "json"],
              "jamf-pro-notifications"),
+            (["-p", profile, "pro", "volume-purchasing-locations", "list", "--output", "json"],
+             volumePurchasingKind),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),
@@ -3385,7 +3394,7 @@ struct ReportEngine: Sendable {
         collectStart: Date,
         kindTimeout: TimeInterval,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
-    ) async throws -> KindCollectResult {
+    ) async throws -> KindCollectResult? {
         AppLogger.collect.debug("collect kind=\(kind, privacy: .public)")
         onLine(.init(
             timestamp: Date(), level: .info,
@@ -3460,8 +3469,24 @@ struct ReportEngine: Sendable {
                 onLine: onLine
             )
         }
+        var saving = payload
+        if kind == Self.volumePurchasingKind {
+            let detail = try await Self.fillingVolumePurchasingDetails(
+                payload: payload, profile: profile, supportsQuietFlags: supportsQuietFlags,
+                bin: bin, bridge: bridge, kindTimeout: kindTimeout, useCachedData: useCachedData,
+                dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
+                onLine: onLine)
+            // The `get` calls are part of this source's time.
+            stateStore?.recordDuration(
+                report: kind, seconds: Int(Date().timeIntervalSince(attemptStart).rounded()))
+            switch detail {
+            case .payload(let filled): saving = filled
+            case .unlanded(let result): return result
+            case .stopped: return nil
+            }
+        }
         return try Self.saveCollectedPayload(
-            kind: kind, data: payload, outcome: outcome,
+            kind: kind, data: saving, outcome: outcome,
             isPartialFailure: isPartialFailure, dataDir: dataDir,
             recordManifest: recordManifest, keepAccountNames: keepAccountNames,
             stateStore: stateStore, collectStart: collectStart, onLine: onLine

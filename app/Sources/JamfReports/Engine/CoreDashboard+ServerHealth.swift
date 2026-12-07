@@ -23,6 +23,7 @@ extension CoreDashboard {
         ws.setColumnWidth(2, 2, 12)
         ws.setColumnWidth(3, 3, 44)
         ws.setColumnWidth(4, 4, 22)
+        ws.setColumnWidth(5, 5, 20)
 
         ws.write("Credentials", row: row, col: 0, format: .header)
         row += 1
@@ -31,13 +32,19 @@ extension CoreDashboard {
             ws.write(header, row: row, col: col, format: .header)
         }
         row += 1
-        for credential in health.credentials where credential.fact != .notCollected {
+        // Volume purchasing tokens have their own section, beside their licences.
+        for credential in health.credentials
+        where credential.fact != .notCollected && !Self.isVolumePurchasing(credential) {
             writeCredentialRow(ws, credential, row: row)
             row += 1
         }
         if health.notifications != .notCollected {
             row += 1
             row = writeNotifications(ws, health, row: row)
+        }
+        if health.volumePurchasing != .notCollected {
+            row += 1
+            row = writeVolumePurchasing(ws, health, row: row)
         }
         let hygiene = health.adminHygiene.filter { $0.fact != .notCollected }
         if !hygiene.isEmpty {
@@ -50,7 +57,8 @@ extension CoreDashboard {
     /// saying which of three things happened.
     private func requireServerHealthData(_ health: ServerHealth) throws {
         let facts = health.credentials.map { ($0.key == "ca" ? ServerHealth.caKind : $0.key, $0.fact) }
-            + [(ServerHealth.notificationsKind, health.notifications)]
+            + [(ServerHealth.notificationsKind, health.notifications),
+               (ServerHealth.vppKind, health.volumePurchasing)]
             + health.adminHygiene.map { ($0.kind, $0.fact) }
         let attempted = facts.filter { $0.1 != .notCollected }
         if attempted.contains(where: { if case .value = $0.1 { return true } else { return false } }) {
@@ -144,17 +152,71 @@ extension CoreDashboard {
         return row
     }
 
+    private static func isVolumePurchasing(_ row: ServerHealth.CredentialRow) -> Bool {
+        ServerHealth.isVolumePurchasingKey(row.key)
+    }
+
+    /// One row per location: its token's expiry beside its licences (used of purchased). A
+    /// count Jamf did not report stays blank, never 0.
+    private func writeVolumePurchasing(
+        _ ws: Worksheet, _ health: ServerHealth, row start: Int
+    ) -> Int {
+        var row = start
+        ws.write("Volume purchasing licences", row: row, col: 0, format: .header)
+        if let asOf = health.volumePurchasingAsOf {
+            ws.write("As of \(ISO8601Time.string(asOf))", row: row, col: 1, format: .cell)
+        }
+        row += 1
+        guard case .value(.licences(let figures), let stale) = health.volumePurchasing else {
+            ws.write(ServerHealth.text(for: health.volumePurchasing), row: row, col: 0,
+                     format: .yellow)
+            return row + 1
+        }
+        if let stale {
+            ws.write("As of \(ServerHealth.day(stale)), no longer measured", row: row, col: 0,
+                     format: .yellow)
+            row += 1
+        }
+        let headers = ["Location", "Token expires", "Days left", "State", "Licences used",
+                       "Licences purchased"]
+        for (col, header) in headers.enumerated() {
+            ws.write(header, row: row, col: col, format: .header)
+        }
+        row += 1
+        guard !figures.isEmpty else {
+            ws.write("No volume purchasing locations", row: row, col: 0, format: .cell)
+            return row + 1
+        }
+        let tokens = health.credentials.filter(Self.isVolumePurchasing)
+        for (index, figure) in figures.enumerated() {
+            ws.write(figure.name ?? "Unknown location", row: row, col: 0, format: .cell)
+            if index < tokens.count, case .value(.credential(let credential), _) = tokens[index].fact {
+                let format: CellFormat = credential.state == .expired ? .red
+                    : credential.state == .expiring ? .yellow : .cell
+                ws.write(ServerHealth.expiryDay(credential) ?? "", row: row, col: 1, format: format)
+                if let left = credential.daysLeft { ws.write(left, row: row, col: 2, format: format) }
+                ws.write(ManagementReport.stateText(credential.state), row: row, col: 3, format: format)
+            }
+            if let used = figure.used { ws.write(used, row: row, col: 4, format: .cell) }
+            if let purchased = figure.purchased {
+                ws.write(purchased, row: row, col: 5, format: .cell)
+            }
+            row += 1
+        }
+        return row
+    }
+
     private func writeCredentialRow(
         _ ws: Worksheet, _ row: ServerHealth.CredentialRow, row line: Int
     ) {
         guard case .value(.credential(let credential), let stale) = row.fact else {
-            ws.write(row.label, row: line, col: 0, format: .cell)
+            ws.write(row.reportTitle, row: line, col: 0, format: .cell)
             ws.write(ServerHealth.text(for: row.fact), row: line, col: 3, format: .yellow)
             return
         }
         let format: CellFormat = credential.state == .expired ? .red
             : credential.state == .expiring ? .yellow : .cell
-        ws.write(row.label, row: line, col: 0, format: format)
+        ws.write(row.reportTitle, row: line, col: 0, format: format)
         ws.write(ServerHealth.expiryDay(credential) ?? "", row: line, col: 1, format: format)
         if let left = credential.daysLeft { ws.write(left, row: line, col: 2, format: format) }
         let state = ManagementReport.stateText(credential.state)

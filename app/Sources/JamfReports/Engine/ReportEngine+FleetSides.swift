@@ -126,6 +126,7 @@ extension ReportEngine {
         "classic-computer-groups": .mac, "duplicate-serials": .mac,
         "certificate-authority": .both,
         "jamf-pro-notifications": .both,
+        "volume-purchasing-locations": .both,
         "laps-pending-rotations": .both, "admin-accounts": .both, "api-integrations": .both,
         "app-installers-deployments": .mac, "patch-policies": .mac,
         ddmDeviceStatusKind: .mac, mdmCommandHealthKind: .mac,

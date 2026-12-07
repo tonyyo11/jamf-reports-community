@@ -87,6 +87,71 @@ final class ServerHealthSummaryTests: XCTestCase {
         XCTAssertNil(s.jamfProNotificationCount, "the kind did not land")
     }
 
+    /// Volume purchasing rows as the reduction saves them, each token `days` after the test noon.
+    private func vpp(_ locations: [(id: String, days: Double)]) throws {
+        let rows = locations.map { location -> [String: Any] in
+            ["id": location.id, "locationName": "l\(location.id)",
+             "tokenExpiration": ISO8601Time.string(
+                Date.testNoon.addingTimeInterval(location.days * 86_400)),
+             "totalPurchasedLicenses": 10, "totalUsedLicenses": 4]
+        }
+        let data = try JSONSerialization.data(withJSONObject: rows)
+        try save(String(decoding: data, as: UTF8.self), ReportEngine.volumePurchasingKind)
+    }
+
+    func testVolumePurchasingTokensAreStoredByLocation() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try vpp([("1", 30), ("2", 300)])
+        try finalize(landed: [.jamfPro: ["computers"]])
+        let s = try summary()
+        let entry = try XCTUnwrap(s.serverCredentialExpiries?["vpp:1"])
+        XCTAssertTrue(entry.expires.hasSuffix("Z"), "an ISO instant: \(entry.expires)")
+        XCTAssertNotNil(s.serverCredentialExpiries?["vpp:2"])
+        XCTAssertEqual(s.serverCredentialSoonestDays, 30)
+    }
+
+    func testAMeasuredVolumePurchasingListDropsAGoneLocationAndAnEmptyOneDropsAll() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try vpp([("1", 30), ("2", 300)])
+        try finalize(landed: [.jamfPro: ["computers"]])
+        let folder = try dataDir().appendingPathComponent(ReportEngine.volumePurchasingKind)
+        try FileManager.default.removeItem(at: folder)
+        try vpp([("2", 300)])
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertEqual(try summary().serverCredentialExpiries.map { Set($0.keys) }, ["vpp:2"])
+        try FileManager.default.removeItem(at: folder)
+        try save("[]", ReportEngine.volumePurchasingKind)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertFalse(try summary().serverCredentialExpiries?.keys
+            .contains { $0.hasPrefix("vpp:") } ?? false, "an empty list is measured: none left")
+    }
+
+    func testAnUnreadableVolumePurchasingListKeepsTheEarlierKeys() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try vpp([("1", 30)])
+        try finalize(landed: [.jamfPro: ["computers"]])
+        let folder = try dataDir().appendingPathComponent(ReportEngine.volumePurchasingKind)
+        try FileManager.default.removeItem(at: folder)
+        try save("not json", ReportEngine.volumePurchasingKind)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertNotNil(try summary().serverCredentialExpiries?["vpp:1"])
+    }
+
+    func testTwentyFiveLocationsWriteTheTwentySoonest() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try vpp((1...25).map { ("\($0)", Double(26 - $0) * 10) })
+        try finalize(landed: [.jamfPro: ["computers"]])
+        let keys = Set(try summary().serverCredentialExpiries?.keys.filter {
+            $0.hasPrefix("vpp:") } ?? [])
+        XCTAssertEqual(keys.count, ReportEngine.maxADEInstances)
+        XCTAssertTrue(keys.contains("vpp:25"), "the soonest, 10 days")
+        XCTAssertFalse(keys.contains("vpp:1"), "the latest, 250 days, is past the cap")
+    }
+
     func testExpiriesCarryOnADayTheirKindDidNotLandAndStopBeyondTheCacheAge() throws {
         try makeRoot()
         try writeMDMSummary()

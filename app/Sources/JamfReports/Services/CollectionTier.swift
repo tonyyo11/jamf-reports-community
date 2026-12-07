@@ -144,6 +144,7 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         "certificate-authority":          .inventory,
         // Notifications change as the server raises them; one small call.
         "jamf-pro-notifications":         .refresh,
+        "volume-purchasing-locations":    .inventory,
         // Opt-in admin hygiene counts: a small call each, daily-safe.
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,

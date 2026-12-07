@@ -253,7 +253,7 @@ struct MetricAlertHit: Sendable, Equatable {
     let prior: Double?
     /// One-line message suitable for a webhook fact value.
     let message: String
-    /// For a server-credential hit: which credential (`ca`, `ade:<id>`), its `expires` text and
+    /// For a server-credential hit: which credential (`ca`, `ade:<id>`, `vpp:<id>`), its `expires` text and
     /// `hit` or `expired`. Together with the rule they are the dedup identity.
     var credentialKey: String? = nil
     var expires: String? = nil
@@ -290,9 +290,13 @@ enum MetricAlertEvaluator {
     ) -> [MetricAlertHit] {
         // The map comes from a summary another Mac can write: only the keys the writer makes,
         // and no more of them than it makes.
-        let entries = (current.serverCredentialExpiries ?? [:])
-            .filter { isWrittenCredentialKey($0.key) }
-            .sorted { $0.key < $1.key }.prefix(ReportEngine.maxADEInstances + 1)
+        // Capped per prefix as the writer caps them, so ADE tokens never crowd out the others.
+        let written = (current.serverCredentialExpiries ?? [:])
+            .filter { isWrittenCredentialKey($0.key) }.sorted { $0.key < $1.key }
+        let entries = ["ca", "ade:", ServerHealth.vppKeyPrefix].flatMap { prefix in
+            written.filter { prefix == "ca" ? $0.key == "ca" : $0.key.hasPrefix(prefix) }
+                .prefix(prefix == "ca" ? 1 : ReportEngine.maxADEInstances)
+        }
         var hits: [MetricAlertHit] = []
         // An expired credential is one line however many rules cover it.
         var expiredSeen: Set<String> = []
@@ -324,7 +328,9 @@ enum MetricAlertEvaluator {
     }
 
     private static func isWrittenCredentialKey(_ key: String) -> Bool {
-        key == "ca" || (key.hasPrefix("ade:") && ReportEngine.isSafeKeyPart(String(key.dropFirst(4))))
+        key == "ca" || ["ade:", ServerHealth.vppKeyPrefix].contains { prefix in
+            key.hasPrefix(prefix) && ReportEngine.isSafeKeyPart(String(key.dropFirst(prefix.count)))
+        }
     }
 
     /// The credential's kind, never an ID or a name.
@@ -332,6 +338,7 @@ enum MetricAlertEvaluator {
         switch key.split(separator: ":").first.map(String.init) ?? key {
         case "ca": return "Built-in CA"
         case "ade": return "ADE token"
+        case "vpp": return "Volume purchasing token"
         default: return "Server credential"
         }
     }

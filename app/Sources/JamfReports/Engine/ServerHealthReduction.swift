@@ -12,6 +12,7 @@ enum ServerHealthReduction {
         switch kind {
         case "certificate-authority": return certificateAuthority(object)
         case "jamf-pro-notifications": return notifications(object)
+        case ReportEngine.volumePurchasingKind: return volumePurchasing(object)
         case "laps-pending-rotations": return lapsPending(object)
         case "admin-accounts": return accounts(object, now: now)
         case "api-integrations": return apiClients(object)
@@ -33,6 +34,26 @@ enum ServerHealthReduction {
         } else if let text = row["notAfter"] as? String,
                   CredentialExpiry.parse(text) != nil {
             kept["notAfter"] = text
+        }
+        return try? JSONSerialization.data(withJSONObject: kept)
+    }
+
+    /// One `{id, locationName, tokenExpiration, totalPurchasedLicenses, totalUsedLicenses}` per
+    /// location; a field missing or of another type is left out, never 0. The Apple ID, email,
+    /// organization name and the app `content` never reach disk.
+    private static func volumePurchasing(_ object: Any) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        let kept: [[String: Any]] = rows.map { row in
+            guard let row = row as? [String: Any] else { return [:] }
+            var location: [String: Any] = [:]
+            location["id"] = ReportEngine.volumePurchasingID(row["id"])
+            location["locationName"] = row["locationName"] as? String
+            if let expiry = row["tokenExpiration"] as? String, CredentialExpiry.parse(expiry) != nil {
+                location["tokenExpiration"] = expiry
+            }
+            location["totalPurchasedLicenses"] = wholeCount(row["totalPurchasedLicenses"])
+            location["totalUsedLicenses"] = wholeCount(row["totalUsedLicenses"])
+            return location
         }
         return try? JSONSerialization.data(withJSONObject: kept)
     }
