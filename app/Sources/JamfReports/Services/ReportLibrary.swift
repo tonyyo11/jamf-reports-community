@@ -331,8 +331,9 @@ struct ReportLibrary {
         return countWorksheetEntries(in: centralDirectory)
     }
 
-    /// The device count from the daily summary of the date in the file name, for a workbook.
-    /// Nil when there is no such summary, the name carries no date, `totalDevices` is
+    /// The device count (Macs plus mobile devices) from the daily summary of the date in the
+    /// file name, for a workbook. Nil when there is no such summary, the name carries no date,
+    /// `totalDevices` is
     /// non-numeric, or the summary has been rewritten since the workbook was (see
     /// `deviceCount(forReportURL:summariesDir:reportModified:)`). Other formats are nil.
     private func deviceCount(from url: URL, profile: String, modified: Date) -> Int? {
@@ -350,9 +351,9 @@ struct ReportLibrary {
     /// Testable core: looks up the device count given the report URL and summaries directory.
     ///
     /// Extracts the `YYYY-MM-DD` date from `reportURL`'s filename, finds the matching
-    /// `summary_<date>.json` in `summariesDir`, and returns `totalDevices`.
-    /// Returns nil when the filename has no date, the summary is absent, or
-    /// `totalDevices` is missing / non-numeric.
+    /// `summary_<date>.json` in `summariesDir`, and returns `totalDevices` (Macs) plus
+    /// `mobileDeviceCount`, as `SummaryJSONParser.newestDeviceCount` does. Returns nil when the
+    /// filename has no date, the summary is absent, or `totalDevices` is missing / non-numeric.
     ///
     /// The summary is one file per day and a later collect the same day rewrites it, so its
     /// count describes the workbook only while it is unchanged. With `reportModified`, a
@@ -392,10 +393,16 @@ struct ReportLibrary {
 
         // JSON numbers may deserialize as Int or Double depending on the serializer. A Double
         // outside Int's range gives no count; `Int(_:)` would trap.
-        let count = (json["totalDevices"] as? Int)
-            ?? (json["totalDevices"] as? Double).flatMap { Int(exactly: $0.rounded(.towardZero)) }
-        // A day with no Macs (a mobile-only fleet) has no Mac count to show, not "0 devices".
-        return count == 0 ? nil : count
+        func whole(_ key: String) -> Int? {
+            (json[key] as? Int)
+                ?? (json[key] as? Double).flatMap { Int(exactly: $0.rounded(.towardZero)) }
+        }
+        // A School or mixed fleet keeps its iPads and iPhones in `mobileDeviceCount`, not in
+        // `totalDevices`; a negative or unreadable mobile count adds nothing.
+        guard let macs = whole("totalDevices") else { return nil }
+        let (count, overflow) = macs.addingReportingOverflow(max(whole("mobileDeviceCount") ?? 0, 0))
+        // A fleet with no devices at all has nothing to show, not "0 devices".
+        return overflow || count <= 0 ? nil : count
     }
 
     private func hasZipMagic(_ url: URL) -> Bool {

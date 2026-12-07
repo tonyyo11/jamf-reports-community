@@ -99,6 +99,7 @@ versions in this repository map to git tags.
 - The Overview's banner for data that could not be collected no longer guesses that the tenant does not return it; it points to Run History for the reason.
 - The OS version adoption chart's caption no longer suggests 12 weeks of history when the daily summaries record versions for fewer.
 - The Jamf Protect page no longer runs wider than the window at narrow widths. A computer row that doesn't fit moves its last connection, signatures and disconnection reason onto a second line.
+- The Reports list counts a workbook's mobile devices as well as its Macs. A Jamf School workbook, or one for a Jamf Pro fleet with iPads and iPhones, showed only the Macs, so a School workspace with 2 Macs and 13 iPads listed 2 devices.
 
 - The Health Audit no longer shows "Last audit: Never", "No audit findings yet" and a Collect now banner for a moment while it reads the saved audit; it says it is loading.
 - Where a Trends chart's figure was measured differently on days close together, the "Measured differently" lines share one label instead of printing over each other, and a label near the right edge stays inside the chart. The workbook's chart images follow the same rule.
