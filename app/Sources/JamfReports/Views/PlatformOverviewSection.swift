@@ -95,7 +95,7 @@ private struct PlatformOverviewCard: View {
 
     private var caption: String {
         let weeks = PlatformOverview.windowWeeks
-        let base = L("Shares of the devices reporting an OS version, over the last \(weeks) weeks of daily summaries.")
+        let base = L("Shares of the devices reporting an OS version, from the daily summaries of the last \(weeks) weeks that record versions.")
         guard platform.versionsPooled > 0 else { return base }
         let drawn = platform.versionsSeen - platform.versionsPooled
         return base + " " + L("\(drawn) of \(platform.versionsSeen) versions are drawn; the older ones are pooled as Other.")

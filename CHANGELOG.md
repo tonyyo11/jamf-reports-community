@@ -93,6 +93,11 @@ versions in this repository map to git tags.
 - Stale-data warnings now go by how often each source is collected: a warning shows after three missed collects of that source. That is 36 hours for data refreshed every 12 hours (as before), 6 days for inventory data collected every 2 days, and 21 days for the weekly per-device scan. Screen banners and freshness chips used 36 hours for everything, and the Overview's inventory and scan prompt used 2 days, so weekly scan data read as stale days before its next run. This changes when the banner shows on Computers, Mobile Devices, Extension Attributes, Groups & Searches, Offline Outreach, Compliance Benchmarks, OS Updates, DDM and the Profiles part of Policies & Profiles.
 
 ### Fixed
+- When the Mac cannot reach the Jamf Pro server (no network, VPN or DNS), a collect now fails as an outage and says the server could not be reached. Before, it reported expired credentials and asked you to re-authenticate, because jamf-cli exits 3 for both.
+- A day with no connection to Jamf Pro no longer adds a point to Trends. jamf-cli's overview answers even when the server is unreachable (Health Status offline, every figure N/A), and the app counted that as collected data, so it wrote that day's summary from older snapshots. Summaries written this way before this fix stay on disk.
+- The Health Audit no longer records "no findings" when its checks could not run. jamf-cli ends with "All checks passed" even when every check failed to reach the server; the audit now counts as not collected.
+- The Overview's banner for data that could not be collected no longer guesses that the tenant does not return it; it points to Run History for the reason.
+- The OS version adoption chart's caption no longer suggests 12 weeks of history when the daily summaries record versions for fewer.
 - The Jamf Protect page no longer runs wider than the window at narrow widths. A computer row that doesn't fit moves its last connection, signatures and disconnection reason onto a second line.
 
 - The Health Audit no longer shows "Last audit: Never", "No audit findings yet" and a Collect now banner for a moment while it reads the saved audit; it says it is loading.

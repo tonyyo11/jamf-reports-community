@@ -2054,7 +2054,13 @@ struct ReportEngine: Sendable {
     /// own, the caller passes the Jamf Pro group (`jamfProGroup`).
     static func isCollectAuthDead(_ outcomes: [CollectOutcome], savedKinds: Set<String>) -> Bool {
         guard !outcomes.isEmpty, savedKinds.isEmpty else { return false }
-        return outcomes.contains { $0.exitCode == CLIBridge.exitCodeUnauthorized }
+        return outcomes.contains(where: isCredentialRejection)
+    }
+
+    /// Exit 3 that is not a network failure: jamf-cli exits 3 when the token exchange cannot
+    /// reach the server at all, which says nothing about the credentials.
+    static func isCredentialRejection(_ outcome: CollectOutcome) -> Bool {
+        outcome.exitCode == CLIBridge.exitCodeUnauthorized && outcome.cause != .serverUnreachable
     }
 
     /// Whether a collect's per-command outcomes represent a total outage where live
@@ -2207,7 +2213,7 @@ struct ReportEngine: Sendable {
     static func authConfirmationProbe(timeout: TimeInterval) -> AuthConfirmationProbe {
         { profile, bin in
             let probeBridge = CLIBridge()
-            guard let (exitCode, _) = try? await probeBridge.runAndCapture(
+            guard let (exitCode, stdout) = try? await probeBridge.runAndCapture(
                 executable: bin,
                 arguments: authRefreshArguments(profile: profile),
                 environment: CLIBridge.environmentForJamfCLI(),
@@ -2217,6 +2223,8 @@ struct ReportEngine: Sendable {
                 return .rejected
             }
             if exitCode == CLIBridge.exitCodeTimedOut { return .unconfirmed }
+            if exitCode != 0, FailureCause.mentionsUnreachableServer(
+                String(decoding: stdout, as: UTF8.self)) { return .unconfirmed }
             return exitCode == 0 ? .alive : .rejected
         }
     }
@@ -2247,9 +2255,7 @@ struct ReportEngine: Sendable {
         probe: AuthConfirmationProbe
     ) async -> AuthDeadDecision? {
         guard Self.isCollectAuthDead(outcomes, savedKinds: savedKinds) else { return nil }
-        let authFailedKinds = outcomes
-            .filter { $0.exitCode == CLIBridge.exitCodeUnauthorized }
-            .map(\.kind)
+        let authFailedKinds = outcomes.filter(isCredentialRejection).map(\.kind)
         switch await probe(profile, bin) {
         case .alive: return .confirmedAlive(warnedKinds: authFailedKinds)
         case .rejected: return .confirmedDead(failedCount: authFailedKinds.count)
@@ -3448,6 +3454,7 @@ struct ReportEngine: Sendable {
                 sawNoDeclarationData: stderrWatcher.sawNoDeclarationData,
                 sawSoftwareUpdatePlansOff: stderrWatcher.sawSoftwareUpdatePlansOff,
                 sawKeychainLocked: stderrWatcher.sawKeychainLocked,
+                sawUnreachable: stderrWatcher.sawUnreachableServer,
                 useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine
@@ -3503,6 +3510,7 @@ struct ReportEngine: Sendable {
         sawNoDeclarationData: Bool = false,
         sawSoftwareUpdatePlansOff: Bool = false,
         sawKeychainLocked: Bool = false,
+        sawUnreachable: Bool = false,
         useCachedData: Bool,
         dataDir: URL,
         stateStore: StateFileStore?,
@@ -3521,7 +3529,8 @@ struct ReportEngine: Sendable {
                 exitCode: exitCode, stdout: data, sawForbiddenOnStderr: sawForbidden,
                 sawNoDeclarationDataOnStderr: sawNoDeclarationData,
                 sawSoftwareUpdatePlansOffOnStderr: sawSoftwareUpdatePlansOff,
-                sawKeychainLockedOnStderr: sawKeychainLocked)
+                sawKeychainLockedOnStderr: sawKeychainLocked,
+                sawUnreachableOnStderr: sawUnreachable)
         var outcome = CollectOutcome(kind: kind, exitCode: exitCode, cause: cause.kind)
         stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
                            cause: cause)
@@ -3623,6 +3632,22 @@ struct ReportEngine: Sendable {
     /// Split out of `collectOneKind` only for length; the two together are the
     /// original loop body verbatim, in the original order. Not `async` — every
     /// step here is synchronous file work.
+    /// `pro overview` exits 0 when the server cannot be reached, printing Health Status
+    /// `offline` and `N/A` for every figure; saving it would count as a landed source.
+    static func isOfflineOverview(_ payload: Data) -> Bool {
+        guard let rows = try? JSONSerialization.jsonObject(with: payload) as? [Any] else {
+            return false
+        }
+        let offline = rows.contains {
+            guard let row = $0 as? [String: Any] else { return false }
+            return row["resource"] as? String == "Health Status"
+                && (row["value"] as? String)?.lowercased() == "offline"
+        }
+        return offline
+            && SiteScope.fleetTotal(rows, resource: "Managed Computers") == nil
+            && SiteScope.fleetTotal(rows, resource: "Managed Devices") == nil
+    }
+
     static func saveCollectedPayload(
         kind: String,
         data: Data,
@@ -3698,6 +3723,18 @@ struct ReportEngine: Sendable {
             stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
                 cause: .unexpectedOutput)
             return KindCollectResult(outcome: outcome, saved: false)
+        }
+        if kind == "overview", isOfflineOverview(payload) {
+            onLine(.init(timestamp: Date(), level: .warn,
+                text: "[warn] overview: jamf-cli could not reach the server (Health Status "
+                    + "offline, no fleet counts) — snapshot not saved"))
+            let cause = FailureCause(
+                kind: .serverUnreachable, names: [], hint: nil, exitCode: outcome.exitCode)
+            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                cause: cause)
+            var failed = outcome
+            failed.cause = .serverUnreachable
+            return KindCollectResult(outcome: failed, saved: false)
         }
         if payload.count != data.count {
             let note = sectionedCollectKinds.contains(kind)

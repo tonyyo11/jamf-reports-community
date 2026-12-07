@@ -3806,42 +3806,42 @@
         }
       }
     },
-    "%@ data couldn't be collected in the last run — the tenant may not return it (e.g. no update plans). Retry, or check Run History." : {
+    "%@ data couldn't be collected in the last run. Run History shows why; Retry collects it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@-Daten konnten beim letzten Lauf nicht erfasst werden – der Mandant liefert sie möglicherweise nicht (z. B. keine Update-Pläne). Wiederholen Sie den Vorgang oder prüfen Sie den Laufverlauf."
+            "value" : "%@-Daten konnten beim letzten Lauf nicht erfasst werden. Der Laufverlauf zeigt den Grund; „Erneut versuchen“ erfasst sie noch einmal."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido recopilar los datos de %@ en la última ejecución: puede que el tenant no los devuelva (p. ej., si no hay planes de actualización). Reintente o consulte el Historial de ejecuciones."
+            "value" : "No se han podido recopilar los datos de %@ en la última ejecución. El Historial de ejecuciones muestra el motivo; Reintentar los vuelve a recopilar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les données %@ n’ont pas pu être collectées lors de la dernière exécution — le tenant ne les renvoie peut-être pas (par ex. aucun plan de mise à jour). Réessayez ou consultez l’Historique des exécutions."
+            "value" : "Les données %@ n’ont pas pu être collectées lors de la dernière exécution. L’Historique des exécutions en donne la raison ; Réessayer les collecte à nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile raccogliere i dati %@ nell’ultima esecuzione: il tenant potrebbe non restituirli (ad es. nessun piano di aggiornamento). Riprovare oppure controllare Cronologia esecuzioni."
+            "value" : "Non è stato possibile raccogliere i dati %@ nell’ultima esecuzione. Cronologia esecuzioni mostra il motivo; Riprova li raccoglie di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前回の実行で%@のデータを収集できませんでした — テナントがデータを返さない可能性があります（例: アップデートプランなし）。再試行するか、実行履歴を確認してください。"
+            "value" : "前回の実行で%@のデータを収集できませんでした。理由は実行履歴で確認できます。再試行すると、もう一度収集します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível coletar os dados de %@ na última execução — o tenant pode não retorná-los (por exemplo, sem planos de atualização). Tente novamente ou consulte o Histórico de execuções."
+            "value" : "Não foi possível coletar os dados de %@ na última execução. O Histórico de execuções mostra o motivo; Tentar novamente os coleta de novo."
           }
         }
       }
@@ -131591,42 +131591,42 @@
         }
       }
     },
-    "Shares of the devices reporting an OS version, over the last %lld weeks of daily summaries." : {
+    "Shares of the devices reporting an OS version, from the daily summaries of the last %lld weeks that record versions." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anteile der Geräte mit gemeldeter Betriebssystemversion in den letzten %lld Wochen der Tageszusammenfassungen."
+            "value" : "Anteile der Geräte mit gemeldeter Betriebssystemversion, aus den Tageszusammenfassungen der letzten %lld Wochen, die Versionen enthalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proporción de los dispositivos que indican una versión del sistema, en las últimas %lld semanas de resúmenes diarios."
+            "value" : "Proporción de los dispositivos que indican una versión del sistema, según los resúmenes diarios de las últimas %lld semanas que registran versiones."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parts des appareils indiquant une version du système, sur les %lld dernières semaines de résumés quotidiens."
+            "value" : "Parts des appareils indiquant une version du système, d’après les résumés quotidiens des %lld dernières semaines qui enregistrent les versions."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quote dei dispositivi che riportano una versione del sistema, nelle ultime %lld settimane di riepiloghi giornalieri."
+            "value" : "Quote dei dispositivi che riportano una versione del sistema, dai riepiloghi giornalieri delle ultime %lld settimane che registrano le versioni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OS バージョンを報告しているデバイスに占める割合（日次サマリーの直近 %lld 週間）。"
+            "value" : "OS バージョンを報告しているデバイスに占める割合（直近 %lld 週間の日次サマリーのうち、バージョンを記録しているもの）。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Proporção dos dispositivos que informam uma versão do sistema, nas últimas %lld semanas de resumos diários."
+            "value" : "Proporção dos dispositivos que informam uma versão do sistema, pelos resumos diários das últimas %lld semanas que registram versões."
           }
         }
       }
@@ -160100,6 +160100,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não foi possível ler"
+          }
+        }
+      }
+    },
+    "could not reach the server (network, VPN or DNS)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server nicht erreichbar (Netzwerk, VPN oder DNS)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se ha podido conectar con el servidor (red, VPN o DNS)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "serveur injoignable (réseau, VPN ou DNS)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossibile raggiungere il server (rete, VPN o DNS)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバに接続できませんでした（ネットワーク、VPN、または DNS）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não foi possível acessar o servidor (rede, VPN ou DNS)"
           }
         }
       }
