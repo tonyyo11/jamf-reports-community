@@ -27,8 +27,6 @@ struct ContentView: View {
     @State private var isRefreshingAll = false
     /// Nil until the first measurement, so a window launched narrow compacts without animating.
     @State private var isNarrowWindow: Bool?
-    /// A sidebar cycle while narrow; cleared when the window widens past the threshold.
-    @State private var sidebarOverriddenWhileNarrow = false
     /// The open Add sheet (`.showAddSheet`).
     @State private var addRequest: AddSheetRequest?
     /// Bumped when the Add sheet starts onboarding, so the tab builds a new flow that takes
@@ -40,8 +38,7 @@ struct ContentView: View {
     private var sidebarMode: SidebarMode {
         SidebarMode.effective(
             stored: SidebarMode(rawValue: sidebarModeRaw) ?? .expanded,
-            isNarrow: isNarrowWindow ?? false,
-            overridden: sidebarOverriddenWhileNarrow
+            isNarrow: isNarrowWindow ?? false
         )
     }
 
@@ -334,17 +331,13 @@ struct ContentView: View {
     }
 
     private func cycleSidebar() {
-        let result = SidebarMode.cycled(
+        sidebarModeRaw = SidebarMode.cycled(
             stored: SidebarMode(rawValue: sidebarModeRaw) ?? .expanded,
-            isNarrow: isNarrowWindow ?? false,
-            overridden: sidebarOverriddenWhileNarrow
-        )
-        sidebarOverriddenWhileNarrow = result.overridden
-        sidebarModeRaw = result.stored.rawValue
+            isNarrow: isNarrowWindow ?? false
+        ).rawValue
     }
 
     private func applyWindowWidth(narrow: Bool) {
-        if !narrow { sidebarOverriddenWhileNarrow = false }
         guard isNarrowWindow != nil else {
             var launch = Transaction()
             launch.disablesAnimations = true
@@ -419,19 +412,17 @@ struct ContentView: View {
 }
 
 extension SidebarMode {
-    /// Expanded shows compact in a narrow window unless the user cycled the sidebar since it
-    /// narrowed. Compact and hidden are never changed.
-    static func effective(stored: SidebarMode, isNarrow: Bool, overridden: Bool) -> SidebarMode {
-        stored == .expanded && isNarrow && !overridden ? .compact : stored
+    /// A narrow window offers only the compact and hidden sidebars: the expanded one would leave
+    /// the page too little width. Expanded shows compact there; compact and hidden are kept.
+    static func effective(stored: SidebarMode, isNarrow: Bool) -> SidebarMode {
+        stored == .expanded && isNarrow ? .compact : stored
     }
 
-    /// Cycles from the mode on screen, so the first press while auto-compacted changes what the
-    /// user sees, and a press while narrow overrides the rule until the window widens.
-    static func cycled(
-        stored: SidebarMode, isNarrow: Bool, overridden: Bool
-    ) -> (stored: SidebarMode, overridden: Bool) {
-        let shown = effective(stored: stored, isNarrow: isNarrow, overridden: overridden)
-        return (shown.next(), overridden || isNarrow)
+    /// Cycles from the mode on screen. While narrow it alternates compact and hidden, never
+    /// reaching expanded; the window has to widen past the threshold for that.
+    static func cycled(stored: SidebarMode, isNarrow: Bool) -> SidebarMode {
+        let next = effective(stored: stored, isNarrow: isNarrow).next()
+        return isNarrow && next == .expanded ? .compact : next
     }
 }
 

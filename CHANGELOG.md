@@ -48,6 +48,7 @@ versions in this repository map to git tags.
 - Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
 
 ### Changed
+- In a window narrower than 1,100 pt the sidebar shows its icons or nothing: View › Cycle Sidebar switches between those two there, and the sidebar with names comes back once the window is wider. Hovering over an icon shows its name.
 
 - The legends of the Trends "Security Posture · Compared" chart and the cross-platform version adoption charts show each line's latest figure, so lines drawn over each other still read apart.
 - The Security Posture macOS donut groups versions past the six largest (and the newest) into Other, where it grouped past ten. Overview's macOS donut, which listed every version, groups the same way.
@@ -92,6 +93,7 @@ versions in this repository map to git tags.
 - Stale-data warnings now go by how often each source is collected: a warning shows after three missed collects of that source. That is 36 hours for data refreshed every 12 hours (as before), 6 days for inventory data collected every 2 days, and 21 days for the weekly per-device scan. Screen banners and freshness chips used 36 hours for everything, and the Overview's inventory and scan prompt used 2 days, so weekly scan data read as stale days before its next run. This changes when the banner shows on Computers, Mobile Devices, Extension Attributes, Groups & Searches, Offline Outreach, Compliance Benchmarks, OS Updates, DDM and the Profiles part of Policies & Profiles.
 
 ### Fixed
+- The Jamf Protect page no longer runs wider than the window at narrow widths. A computer row that doesn't fit moves its last connection, signatures and disconnection reason onto a second line.
 
 - The Health Audit no longer shows "Last audit: Never", "No audit findings yet" and a Collect now banner for a moment while it reads the saved audit; it says it is loading.
 - Where a Trends chart's figure was measured differently on days close together, the "Measured differently" lines share one label instead of printing over each other, and a label near the right edge stays inside the chart. The workbook's chart images follow the same rule.
