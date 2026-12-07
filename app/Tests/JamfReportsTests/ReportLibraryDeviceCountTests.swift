@@ -103,6 +103,40 @@ final class ReportLibraryDeviceCountTests: XCTestCase {
         XCTAssertNil(result)
     }
 
+    // MARK: - Mobile devices are counted with the Macs
+
+    func testDeviceCountAddsMobileDevicesToMacs() throws {
+        // A Jamf School summary: 2 Macs in totalDevices, 13 iPads in mobileDeviceCount.
+        try writeSummary(date: "2024-09-01", json: ["totalDevices": 2, "mobileDeviceCount": 13])
+
+        let reportURL = URL(fileURLWithPath: "jamf_school_report_main_2024-09-01_090000.xlsx")
+        XCTAssertEqual(library.deviceCount(forReportURL: reportURL, summariesDir: summariesDir), 15)
+    }
+
+    func testDeviceCountForAMobileOnlyFleetIsItsMobileDevices() throws {
+        try writeSummary(date: "2024-09-02", json: ["totalDevices": 0, "mobileDeviceCount": 40])
+
+        let reportURL = URL(fileURLWithPath: "report_main_2024-09-02_090000.xlsx")
+        XCTAssertEqual(library.deviceCount(forReportURL: reportURL, summariesDir: summariesDir), 40)
+    }
+
+    func testDeviceCountIsNilForAFleetWithNoDevices() throws {
+        try writeSummary(date: "2024-09-03", json: ["totalDevices": 0])
+
+        let reportURL = URL(fileURLWithPath: "report_main_2024-09-03_090000.xlsx")
+        XCTAssertNil(library.deviceCount(forReportURL: reportURL, summariesDir: summariesDir))
+    }
+
+    func testAnUnusableMobileCountAddsNothing() throws {
+        try writeSummary(date: "2024-09-04", json: ["totalDevices": 7, "mobileDeviceCount": -3])
+        try writeSummary(date: "2024-09-05", json: ["totalDevices": Int.max, "mobileDeviceCount": 1])
+
+        let negative = URL(fileURLWithPath: "report_main_2024-09-04_090000.xlsx")
+        let overflow = URL(fileURLWithPath: "report_main_2024-09-05_090000.xlsx")
+        XCTAssertEqual(library.deviceCount(forReportURL: negative, summariesDir: summariesDir), 7)
+        XCTAssertNil(library.deviceCount(forReportURL: overflow, summariesDir: summariesDir))
+    }
+
     // MARK: - Report.devices field is Int?
 
     func testReportDevicesFieldIsOptional() {
