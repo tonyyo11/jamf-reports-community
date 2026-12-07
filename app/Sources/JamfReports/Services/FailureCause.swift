@@ -106,6 +106,8 @@ struct FailureCause: Codable, Equatable, Sendable {
     /// `pro audit` prints this ("All checks passed — no findings.") and exits 0 with nothing on
     /// stdout when no check found anything.
     static let noAuditFindingsStderrMarker = "All checks passed"
+    /// `pro audit` prints this per check it could not run, and still ends "All checks passed".
+    static let auditCheckFailedStderrPrefix = "WARNING: check "
     /// `pro report update-status` prints this and exits 0 when Jamf Pro returned no update
     /// statuses and no plans: a real empty answer unless a fetch warning came first.
     static let noUpdateDataStderrMarker = "No managed software update data found."
@@ -209,7 +211,7 @@ struct FailureCause: Codable, Equatable, Sendable {
     static func classify(
         exitCode: Int32, stdout: Data, sawForbiddenOnStderr: Bool = false,
         sawNoDeclarationDataOnStderr: Bool = false, sawSoftwareUpdatePlansOffOnStderr: Bool = false,
-        sawKeychainLockedOnStderr: Bool = false
+        sawKeychainLockedOnStderr: Bool = false, sawUnreachableOnStderr: Bool = false
     ) -> FailureCause {
         let envelope = JamfCLIErrorEnvelope.parse(stdout)
         let message = envelope?.message ?? ""
@@ -231,7 +233,9 @@ struct FailureCause: Codable, Equatable, Sendable {
                                 exitCode: exitCode)
         }
         // Also before the exit-code rules: jamf-cli exits 3 when the token exchange cannot connect.
-        if exitCode != 0, mentionsUnreachableServer(message) { return cause(.serverUnreachable) }
+        if (exitCode != 0 && mentionsUnreachableServer(message)) || sawUnreachableOnStderr {
+            return cause(.serverUnreachable)
+        }
         if message.contains(retiredGatewayMarker) {
             return cause(.retiredGateway, hintOverride: retiredGatewayHint)
         }
@@ -319,13 +323,17 @@ final class StderrSignalWatcher: Sendable {
         var noUpdateData = false
         var updateFetchWarning = false
         var keychainLocked = false
+        var auditCheckFailed = false
+        var unreachableServer = false
     }
     private let flags = Mutex(Flags())
 
     var sawKeychainLocked: Bool { flags.withLock { $0.keychainLocked } }
     var sawForbidden: Bool { flags.withLock { $0.forbidden } }
     var sawNoBlueprints: Bool { flags.withLock { $0.noBlueprints } }
-    var sawNoAuditFindings: Bool { flags.withLock { $0.noAuditFindings } }
+    /// "All checks passed" with no check that failed to run.
+    var sawNoAuditFindings: Bool { flags.withLock { $0.noAuditFindings && !$0.auditCheckFailed } }
+    var sawUnreachableServer: Bool { flags.withLock { $0.unreachableServer } }
     var sawNoDeclarationData: Bool { flags.withLock { $0.noDeclarationData } }
     var sawSoftwareUpdatePlansOff: Bool { flags.withLock { $0.softwareUpdatePlansOff } }
     /// jamf-cli's "no update data" line with no fetch warning before or after it.
@@ -362,6 +370,9 @@ final class StderrSignalWatcher: Sendable {
                     flags.updateFetchWarning = true
                 }
                 if FailureCause.mentionsLockedKeychain(text) { flags.keychainLocked = true }
+                if text.hasPrefix(FailureCause.auditCheckFailedStderrPrefix),
+                   text.contains("failed:") { flags.auditCheckFailed = true }
+                if FailureCause.mentionsUnreachableServer(text) { flags.unreachableServer = true }
             }
             onLine(line)
         }

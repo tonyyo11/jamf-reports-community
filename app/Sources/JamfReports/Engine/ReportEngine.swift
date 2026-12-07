@@ -3454,6 +3454,7 @@ struct ReportEngine: Sendable {
                 sawNoDeclarationData: stderrWatcher.sawNoDeclarationData,
                 sawSoftwareUpdatePlansOff: stderrWatcher.sawSoftwareUpdatePlansOff,
                 sawKeychainLocked: stderrWatcher.sawKeychainLocked,
+                sawUnreachable: stderrWatcher.sawUnreachableServer,
                 useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine
@@ -3509,6 +3510,7 @@ struct ReportEngine: Sendable {
         sawNoDeclarationData: Bool = false,
         sawSoftwareUpdatePlansOff: Bool = false,
         sawKeychainLocked: Bool = false,
+        sawUnreachable: Bool = false,
         useCachedData: Bool,
         dataDir: URL,
         stateStore: StateFileStore?,
@@ -3527,7 +3529,8 @@ struct ReportEngine: Sendable {
                 exitCode: exitCode, stdout: data, sawForbiddenOnStderr: sawForbidden,
                 sawNoDeclarationDataOnStderr: sawNoDeclarationData,
                 sawSoftwareUpdatePlansOffOnStderr: sawSoftwareUpdatePlansOff,
-                sawKeychainLockedOnStderr: sawKeychainLocked)
+                sawKeychainLockedOnStderr: sawKeychainLocked,
+                sawUnreachableOnStderr: sawUnreachable)
         var outcome = CollectOutcome(kind: kind, exitCode: exitCode, cause: cause.kind)
         stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
                            cause: cause)

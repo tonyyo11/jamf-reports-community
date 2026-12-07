@@ -57,6 +57,10 @@ final class CollectOfflineServerTests: XCTestCase {
         \(Self.offlineOverview)
         JSON
             exit 0 ;;
+          *" audit "*)
+            echo 'WARNING: check "Stale check-in" failed: getting auth token: dial tcp: lookup jamf.example.com: no such host' >&2
+            echo 'All checks passed — no findings.' >&2
+            exit 0 ;;
         esac
         cat <<'JSON'
         \(Self.dnsFailure)
@@ -90,6 +94,8 @@ final class CollectOfflineServerTests: XCTestCase {
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
         XCTAssertEqual(store.cause(for: "overview")?.kind, .serverUnreachable)
         XCTAssertEqual(store.cause(for: "security")?.kind, .serverUnreachable)
+        XCTAssertEqual(store.cause(for: "audit")?.kind, .serverUnreachable,
+                       "an audit whose checks could not run found nothing, it did not pass")
         XCTAssertFalse(WorkspaceStore.lastFailureRepeatsOnRetry("security", in: store),
                        "self-repair retries a source the network kept from landing")
     }
