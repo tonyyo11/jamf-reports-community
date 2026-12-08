@@ -97,6 +97,10 @@ Overview, Devices and Trends screens and a workbook of its own; see
   re-enrollment and log retention settings changed in the last 30 days, and when; it judges no
   setting. The workbook's **Management Settings** tab has every saved value. On a fleet with no
   Macs the card leaves out check-in.
+  The **Deployments and patch policies** card lists, first, each enabled patch policy that
+  cannot patch: its target version has no package in its title, so it can never install (and
+  Jamf Pro refuses edits to it). It also counts the patch titles whose patch source is turned
+  off. Neither changes a policy's warning or critical level.
   Data source: `pro audit` (instance-config checks, fetched by the Run Audit button)
   and group lists (tier 1); the Management health card reads the `computers` snapshot.
 - **Generated** — the library of reports already produced, with **Generate…** (a sheet:
@@ -147,6 +151,22 @@ Two more things to know:
   is marked Expiring inside the same window.
 - A field no Mac reports is left out, never shown as 0. If the inventory carries none of these
   fields, there is no card, tab or report line at all.
+
+The card ends with an **Enrollment safety net** section, from jamf-cli 1.38.0, built from the
+devices each Automated Device Enrollment instance assigns and the serials each computer prestage
+holds:
+
+- **Enrolled, in no prestage**: enrolled Macs no computer prestage holds, so a wipe will not
+  bring them back under management. The first 10 serials show, then "N of M"; the count opens
+  Computers with a **No prestage** filter. If the data behind the count has since been replaced,
+  the list says so and shows today's.
+- Counts with no judgement: Macs assigned and never enrolled, enrolled Macs not on this
+  server's Automated Device Enrollment list, and devices that are not Macs.
+
+It judges only when the device list, the prestage scope and the inventory are from the same
+day and could be read, and the login sees every computer; otherwise it says why it did not judge. The workbook's
+Management Health tab ends with the same rows, and the HTML report's Needs attention names the
+Macs in no prestage.
 
 A Jamf School workspace gets a Device health card instead; see
 [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School).

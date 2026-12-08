@@ -190,6 +190,7 @@ struct CommandCatalog: Sendable {
                 (argv: ReportEngine.settingsHistoryArguments(profile: "p", kind: $0),
                  positionals: 0)
             }
+            + [(argv: ReportEngine.adeDevicesArguments(profile: "p", id: "1"), positionals: 1)]
     }
 
     /// The privileges only the server-state sources need: what a full collect already needs is

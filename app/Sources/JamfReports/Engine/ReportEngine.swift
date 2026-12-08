@@ -1975,6 +1975,9 @@ struct ReportEngine: Sendable {
         "client-check-in",
         "re-enrollment",
         "log-flushing",
+        // The enrollment safety net (jamf-cli 1.38.0+): ADE assignments and prestage membership.
+        "ade-devices",
+        "computer-prestage-scope",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -1982,6 +1985,8 @@ struct ReportEngine: Sendable {
         // Deployment health (jamf-cli 1.35.0+): App Installers deployments and patch policies.
         "app-installers-deployments",
         "patch-policies",
+        // Patch titles and their packages (jamf-cli 1.38.0+), read beside patch policies.
+        "patch-title-configurations",
         // jamf-cli's cross-product HTML dashboard (1.31.0+), saved as `.html`.
         "dashboard",
         // SOFA OS currency and patch release dates — post-loop steps, not argv-matrix.
@@ -2036,7 +2041,11 @@ struct ReportEngine: Sendable {
     /// graded, but with every server-health rule (quiet refusal, call limit, reduction).
     static let serverStateKinds: Set<String> = [
         "sso-settings", "client-check-in", "re-enrollment", "log-flushing",
+        patchTitleConfigurationsKind,
+        "ade-devices", "computer-prestage-scope",
     ]
+    /// Patch titles with their packages, read beside `patch-policies` (2.13 amendment, part 2).
+    static let patchTitleConfigurationsKind = "patch-title-configurations"
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
     static let serverHealthOptInKinds: Set<String> = [
@@ -2048,9 +2057,10 @@ struct ReportEngine: Sendable {
     static let deploymentKinds: Set<String> = ["app-installers-deployments", "patch-policies"]
     /// The limit for one kind's call: the small server-health and deployment lists get
     /// `serverHealthTimeout`, everything else the run's kind limit.
+    /// The ADE device list is the size of the fleet, so it keeps the run's kind limit.
     static func callTimeout(for kind: String, kindTimeout: TimeInterval) -> TimeInterval {
-        serverHealthKinds.contains(kind) || deploymentKinds.contains(kind)
-            || kind == jamfProVersionKind
+        (serverHealthKinds.contains(kind) || deploymentKinds.contains(kind)
+            || kind == jamfProVersionKind) && kind != adeDevicesKind
             ? min(kindTimeout, serverHealthTimeout) : kindTimeout
     }
     /// The server's version: one small call the Platform API also serves, so it is not a
@@ -2706,6 +2716,20 @@ struct ReportEngine: Sendable {
                     useCachedData: useCachedData, stateStore: stateStore,
                     collectStart: collectStart, onLine: onLine
                 )
+            } else if kind == Self.adeDevicesKind {
+                let walk = try await Self.collectADEDevices(
+                    profile: profile, supportsQuietFlags: supportsQuietFlags, bin: bin,
+                    bridge: bridge, dataDir: dataDir, recordManifest: recordManifest,
+                    keepAccountNames: keepAccountNames, useCachedData: useCachedData,
+                    stateStore: stateStore, collectStart: collectStart,
+                    kindTimeout: kindTimeout, onLine: onLine)
+                guard case .result(let walked) = walk else {
+                    if case .skipped = walk { continue }
+                    // Stopped between instances: nothing saved or recorded.
+                    stoppedEarly = Self.stopsRun(left: left(from: index), onLine: onLine)
+                    break
+                }
+                result = walked
             } else if kind == "patch-status",
                       let until = stateStore?.patchByTitleUntil(), collectStart < until {
                 // The patch report timed out on this server recently: go straight to titles.
@@ -3365,6 +3389,12 @@ struct ReportEngine: Sendable {
              "client-check-in"),
             (["-p", profile, "pro", "re-enrollment", "get", "--output", "json"], "re-enrollment"),
             (["-p", profile, "pro", "log-flushing", "list", "--output", "json"], "log-flushing"),
+            // jamf-cli 1.38.0+: one call per ADE instance (`collectADEDevices` adds the id), so
+            // it follows `device-enrollments list` in the plan.
+            (["-p", profile, "pro", "device-enrollments", "devices", "--output", "json"],
+             adeDevicesKind),
+            (["-p", profile, "pro", "computer-prestages", "scope", "--output", "json"],
+             "computer-prestage-scope"),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),
@@ -3376,6 +3406,9 @@ struct ReportEngine: Sendable {
              "app-installers-deployments"),
             (["-p", profile, "pro", "patch-policies", "list", "--output", "json"],
              "patch-policies"),
+            // jamf-cli 1.38.0+: whether a policy's target version has a package.
+            (["-p", profile, "pro", "patch-software-title-configurations", "list",
+              "--output", "json"], patchTitleConfigurationsKind),
             // jamf-cli 1.31.0+: one self-contained HTML page of fleet aggregates, which
             // the HTML report embeds. `collectDashboard` adds `--out-file` and any Protect
             // profile; `collect` skips the row on an older binary. `--output json` only
@@ -3578,6 +3611,7 @@ struct ReportEngine: Sendable {
         sawSoftwareUpdatePlansOff: Bool = false,
         sawKeychainLocked: Bool = false,
         sawUnreachable: Bool = false,
+        exit4MayBeNotSetUp: Bool = true,
         useCachedData: Bool,
         dataDir: URL,
         stateStore: StateFileStore?,
@@ -3589,7 +3623,8 @@ struct ReportEngine: Sendable {
         // only until it first lands is classified normally once it has landed.
         let landedBefore = untilFirstLandingKinds.contains(kind)
             && stateStore?.lastRun(report: kind) != nil
-        let cause = notSetUpOnExit4Kinds.contains(kind) && !landedBefore
+        // `exit4MayBeNotSetUp` is false for a per-item call: one item gone is not the feature.
+        let cause = exit4MayBeNotSetUp && notSetUpOnExit4Kinds.contains(kind) && !landedBefore
             && exitCode == CLIBridge.exitCodeNotFound
             ? FailureCause(kind: .notConfiguredOnServer, names: [], hint: nil, exitCode: exitCode)
             : FailureCause.classify(

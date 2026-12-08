@@ -43,12 +43,15 @@ extension ReportEngine {
         "client-check-in": "1.38.0",
         "re-enrollment": "1.38.0",
         "log-flushing": "1.38.0",
+        "ade-devices": "1.38.0",
+        "computer-prestage-scope": "1.38.0",
         "laps-pending-rotations": "1.38.0",
         "admin-accounts": "1.38.0",
         "api-integrations": "1.38.0",
         // The oldest catalog the app ships (1.35.0) lists both; earlier versions are unchecked.
         "app-installers-deployments": "1.35.0",
         "patch-policies": "1.35.0",
+        "patch-title-configurations": "1.38.0",
     ]
 
     /// Whether `installed` can serve `kind`: always for a kind with no entry.

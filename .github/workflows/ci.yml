@@ -1,7 +1,11 @@
 name: Test
 
 on:
+  # A PR branch is tested by its pull_request run; a push run of the same commit only doubled
+  # the macOS jobs, which GitHub cancels when its macOS runners are short.
   push:
+    branches: [main, "dev/[0-9]+-[0-9]+-[0-9]+"]
+    tags: ["**"]
   pull_request:
 
 jobs:

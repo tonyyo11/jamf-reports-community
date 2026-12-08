@@ -77,6 +77,19 @@ runs and each retention policy's name and period. Never saved: the SSO configura
 SAML and OIDC details, the group enrollment access name, and the user, note and details of any
 history entry. A value of an unexpected type is left out, never shown as off or 0.
 
+`patch-title-configurations` saves each patch title's ID and name, whether its patch source is
+on, and the version of each package it holds, so a patch policy's target version can be checked
+against them. Package names, publishers, categories and sites are not saved. A target is
+checked only against title configurations from the same day as the patch policies.
+
+### Enrollment safety net
+
+`ade-devices` saves, for each device an Automated Device Enrollment instance assigns to this
+server, its serial, model, profile status, profile push time, prestage ID and instance ID, plus
+how many instances there are. `computer-prestage-scope` saves the serials each computer prestage
+holds, by prestage ID. Never saved: asset tags, descriptions, colours, assignment dates, sync
+state or record IDs. A value of an unexpected type is left out.
+
 ### Tier 3 — Daily digest
 
 Once per collection run, the app writes one `summary_<date>.json` file of aggregated fleet

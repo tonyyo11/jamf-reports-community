@@ -18,6 +18,9 @@ enum ServerHealthReduction {
         case "admin-accounts": return accounts(object, now: now)
         case "api-integrations": return apiClients(object)
         case "log-flushing": return logRetention(object)
+        case ReportEngine.patchTitleConfigurationsKind: return patchTitles(object)
+        case ReportEngine.adeDevicesKind: return adeDevices(object)
+        case ReportEngine.prestageScopeKind: return prestageScope(object)
         default:
             guard let fields = settingsFields[kind] else { return nil }
             return settings(object, fields: fields)
@@ -296,5 +299,67 @@ extension ServerHealthReduction {
         case .bool: return bool(value)
         case .wholeNumber: return wholeCount(value)
         }
+    }
+}
+
+/// Patch title configurations: whether each title's target versions have a package, and
+/// whether its patch source is on. Names of packages, publishers and categories are dropped.
+extension ServerHealthReduction {
+    /// One `{id, softwareTitleName, patchSourceEnabled, packages: [{version}]}` per title; a
+    /// value of another type is left out. jamf-cli's `null` for no titles saves as `[]`.
+    fileprivate static func patchTitles(_ object: Any) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        var kept: [[String: Any]] = []
+        for case let row as [String: Any] in rows {
+            var title: [String: Any] = [:]
+            if let id = row["id"] as? String { title["id"] = id }
+            if let name = row["softwareTitleName"] as? String { title["softwareTitleName"] = name }
+            if let on = bool(row["patchSourceEnabled"]) { title["patchSourceEnabled"] = on }
+            // One package with no string version leaves the list out, so the title reads
+            // "packages not reported", never "no package".
+            if let packages = row["packages"].flatMap(ReportEngine.listRows(of:)) {
+                let versions = packages.map { ($0 as? [String: Any])?["version"] as? String }
+                if !versions.contains(nil) {
+                    title["packages"] = versions.compactMap { $0 }.map { ["version": $0] }
+                }
+            }
+            kept.append(title)
+        }
+        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+}
+
+/// The enrollment safety net's reductions. ADE rows keep six strings; their asset tag,
+/// description, colour, assignment times, id and sync state never reach disk.
+extension ServerHealthReduction {
+    static let adeDeviceFields = [
+        "serialNumber", "model", "profileStatus", "profilePushTime", "prestageId",
+        "deviceEnrollmentProgramInstanceId",
+    ]
+
+    /// `{instances, rows}` from the walk's merged `{instances, results}`.
+    fileprivate static func adeDevices(_ object: Any) -> Data? {
+        guard let merged = object as? [String: Any],
+              let instances = wholeCount(merged["instances"]),
+              let results = merged["results"] as? [Any] else { return nil }
+        let rows = results.map { result -> [String: Any] in
+            let row = result as? [String: Any] ?? [:]
+            return adeDeviceFields.reduce(into: [:]) { out, key in
+                if let value = row[key] as? String { out[key] = value }
+            }
+        }
+        return try? JSONSerialization.data(
+            withJSONObject: ["instances": instances, "rows": rows], options: [.sortedKeys])
+    }
+
+    /// `{serialsByPrestageId}`: every serial key, with its prestage id as text ("" when the id is
+    /// not text or a number). Only the keys are read, so a dropped key would read as "in no
+    /// prestage".
+    fileprivate static func prestageScope(_ object: Any) -> Data? {
+        guard let map = (object as? [String: Any])?["serialsByPrestageId"] as? [String: Any]
+        else { return nil }
+        let kept = map.mapValues { ($0 as? String) ?? ($0 as? Int).map(String.init) ?? "" }
+        return try? JSONSerialization.data(
+            withJSONObject: ["serialsByPrestageId": kept], options: [.sortedKeys])
     }
 }

@@ -154,6 +154,9 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         "client-check-in":                .inventory,
         "re-enrollment":                  .inventory,
         "log-flushing":                   .inventory,
+        // The enrollment safety net: phased with `computers` (`planCollect`).
+        "ade-devices":                    .inventory,
+        "computer-prestage-scope":        .inventory,
         // Opt-in admin hygiene counts: a small call each, daily-safe.
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,
@@ -161,6 +164,7 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         // Deployment health: daily counts that move as installs land; one list call each.
         "app-installers-deployments":     .refresh,
         "patch-policies":                 .refresh,
+        "patch-title-configurations":     .refresh,
         // jamf-cli's HTML dashboard (1.31.0+): about 22 requests plus one per 500
         // computers, the inventory sweep again with no per-device fan-out.
         "dashboard":                      .inventory,
