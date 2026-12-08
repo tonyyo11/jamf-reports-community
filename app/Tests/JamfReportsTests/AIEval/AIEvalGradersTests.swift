@@ -69,12 +69,12 @@ final class AIEvalGradersTests: XCTestCase {
     // MARK: directionAgrees
 
     func testDirectionPassesWhenWordingMatchesTheVerdict() {
-        let out = "FileVault encrypted coverage improved. Patch compliance declined."
+        let out = "FileVault encrypted coverage improved. Patch compliance worsened."
         XCTAssertTrue(AIEvalGraders.directionAgrees(output: out, context: context).passed)
     }
 
     func testDirectionFailsOnAnImprovementCalledADecline() {
-        let out = "FileVault encrypted coverage declined this week."
+        let out = "FileVault encrypted coverage regressed this week."
         XCTAssertFalse(AIEvalGraders.directionAgrees(output: out, context: context).passed)
     }
 
@@ -85,9 +85,12 @@ final class AIEvalGradersTests: XCTestCase {
 
     func testDirectionStaysQuietWhenUnsure() {
         // Negated, unnamed metric, and two labels in one sentence are not judged.
-        for out in ["FileVault encrypted coverage has not declined.",
-                    "Something declined.",
-                    "Patch compliance declined while FileVault encrypted coverage improved."] {
+        for out in ["FileVault encrypted coverage has not regressed.",
+                    "Something regressed.",
+                    "Patch compliance regressed while FileVault encrypted coverage improved.",
+                    // A count falling is a decline that is better; "needs improvement" is a gap.
+                    "Stale devices declined by 9, now 11.",
+                    "Patch compliance is the area that needs improvement."] {
             XCTAssertTrue(AIEvalGraders.directionAgrees(output: out, context: context).passed, out)
         }
     }

@@ -68,12 +68,14 @@ enum AIEvalGraders {
 
     // MARK: directionAgrees
 
-    private static let worseWords = ["worsen", "declin", "regress", "deteriorat", "degrad"]
-    private static let betterWords = ["improv", "better"]
+    // "decline" and "improvement" are left out: a count falling is a "decline" that is better,
+    // and "needs improvement" describes a gap, so neither contradicts a verdict.
+    private static let worseWords = ["worsen", "regress", "deteriorat", "degrad"]
+    private static let betterWords = ["improved", "improves", "improving", "got better"]
 
     /// A sentence naming a prompt line's label (the text before " on ", ":" or " (") must not use
-    /// the opposite verdict's words: a line marked "better" is not a decline, "worse" not an
-    /// improvement. A sentence with a negation, or naming two labels, is not judged.
+    /// the opposite verdict's words: a line marked "better" is not a regression, "worse" not
+    /// improved. A sentence with a negation, or naming two labels, is not judged.
     static func directionAgrees(output: String, context: String) -> GradeResult {
         let verdicts: [(label: String, better: Bool)] = context.components(separatedBy: "\n")
             .compactMap { line in

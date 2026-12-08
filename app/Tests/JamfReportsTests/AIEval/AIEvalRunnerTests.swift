@@ -30,6 +30,7 @@ final class AIEvalRunnerTests: XCTestCase {
 
         for item in cases {
             for trial in 1...trials {
+                FileHandle.standardError.write(Data("ai-eval \(item.id) trial \(trial)\n".utf8))
                 let (output, results, error) = await run(item, config: config)
                 for result in results {
                     var tally = passes[result.grader] ?? (0, 0)
