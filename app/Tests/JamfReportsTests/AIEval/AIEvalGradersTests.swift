@@ -117,7 +117,9 @@ final class AIEvalGradersTests: XCTestCase {
     }
 
     func testShapeFailsOnBulletCountEmptyHeadlineAndCutOff() {
-        XCTAssertFalse(AIEvalGraders.shape(insight: insight(["Only one."])).passed)
+        XCTAssertFalse(AIEvalGraders.shape(insight: insight([])).passed)
+        XCTAssertTrue(AIEvalGraders.shape(insight: insight(["Only one."])).passed)
+        XCTAssertFalse(AIEvalGraders.shape(insight: insight(Array(repeating: "A.", count: 7))).passed)
         XCTAssertFalse(AIEvalGraders.shape(insight: insight(three, headline: " ")).passed)
         let cut = AIEvalGraders.shape(insight: insight(["A.", "B.", "C and then"]))
         XCTAssertFalse(cut.passed)

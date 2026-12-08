@@ -118,9 +118,9 @@ enum AIEvalGraders {
 
     // MARK: shape
 
-    /// A card insight: a headline, `bullets` within the instructions' 3 to 6, none empty, and the
+    /// A card insight: a headline, `bullets` within the instructions' 1 to 6, none empty, and the
     /// last bullet ends on a full sentence.
-    static func shape(insight: FleetInsight, bullets: ClosedRange<Int> = 3...6) -> GradeResult {
+    static func shape(insight: FleetInsight, bullets: ClosedRange<Int> = 1...6) -> GradeResult {
         var problems: [String] = []
         if insight.headline.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             problems.append("empty headline")

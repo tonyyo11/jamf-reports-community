@@ -37,7 +37,7 @@ passing when they cannot tell.
 | `noIdentifiers` | No email, UUID, IPv4 address, hostname (dotted, last label 2+ letters) or serial-like token (10 to 12 of A-Z and 0-9 with a letter and a digit) unless the prompt holds the same text. The serial rule is deliberately narrow, so a short or lower-case serial passes. |
 | `directionAgrees` | A sentence naming one prompt line's label does not use the opposite verdict's words: a line marked "better" not with worsen, regress, deteriorate, degrade; "worse" not with improved, improves, improving, got better. Skipped for negations and sentences naming two labels. Card insights only. "Decline" and "improvement" are not checked: a count falling is a decline that is better, and "needs improvement" names a gap, so a share marked better but described as "declined" passes. The first real run flagged "Stale devices declined by 57, now 3" and "requires urgent compliance improvement", both correct, which is why the list is this narrow. |
 | `onlyListedMetrics` | None of the phrases the instructions ban: device or hardware age, ageing, warranty, years old, end of life. Not applied to run failures. |
-| `shape` | Card: non-empty headline, 3 to 6 non-empty bullets, last bullet ends on a full sentence (`FleetInsight.endingOnSentence`). Narrative: one paragraph, 3 to 5 sentences, ends on a full stop. Run failure: three parts present, first step a complete sentence. A generation error counts as a failed `shape`. |
+| `shape` | Card: non-empty headline, 1 to 6 non-empty bullets, last bullet ends on a full sentence (`FleetInsight.endingOnSentence`). Narrative: one paragraph, 3 to 5 sentences, ends on a full stop. Run failure: three parts present, first step a complete sentence. A generation error counts as a failed `shape`. |
 
 ## Cases
 
@@ -56,3 +56,4 @@ run. Keep the JSON of a run you want to compare against outside the repo.
 ## Known model findings
 
 - `fleet-sparse-figures` fails 3 of 3 trials with "Too much fleet data (8193-8195/8192 tokens)" on the smallest prompt.
+  Fixed by #554 (bullets 1 to 6): the 3-bullet minimum made the model hunt for a third finding until the window filled. With the fix the sparse case wrote "70", a figure not in its prompt.
