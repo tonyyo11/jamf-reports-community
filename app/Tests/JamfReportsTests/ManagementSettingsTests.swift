@@ -119,10 +119,32 @@ final class ManagementSettingsTests: XCTestCase {
         XCTAssertTrue(lines[0].hasPrefix("SSO changed on "), lines[0])
         XCTAssertEqual(lines[1], "1 group unchanged in 30 days")
         XCTAssertTrue(lines.contains { $0.hasPrefix("Re-enrollment: Not permitted") }, "\(lines)")
-        XCTAssertTrue(lines.contains("Log retention: No change history for this group"))
+        XCTAssertTrue(lines.contains("Log retention: no change history for this group"))
         let mobile = ManagementSettingsSection.lines(
             DemoData.managementSettings, mobileOnly: true, now: DemoData.referenceDate)
         XCTAssertFalse(mobile.contains("1 group unchanged in 30 days"), "check-in is Mac-only")
+    }
+
+    func testAStaleGroupSaysWhenItLastChangedAndAFutureDateShowsAsToday() {
+        let now = DemoData.referenceDate
+        let old = ManagementSettings.Values(
+            rows: [], lastChanged: now.addingTimeInterval(-90 * 86_400), historyRead: true)
+        let future = ManagementSettings.Values(
+            rows: [], lastChanged: now.addingTimeInterval(400 * 86_400), historyRead: true)
+        let settings = ManagementSettings(groups: [
+            .init(group: .checkIn, fact: .value(.settings(old), stale: now)),
+            .init(group: .sso, fact: .value(.settings(future), stale: nil)),
+        ])
+        let lines = ManagementSettingsSection.lines(settings, mobileOnly: false, now: now)
+        let today = now.formatted(date: .abbreviated, time: .omitted)
+        XCTAssertEqual(lines.first, "SSO changed on \(today)")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("Check-in last changed on ") }, "\(lines)")
+        XCTAssertNil(lines.joined().range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression),
+                     "no ISO date on the card")
+    }
+
+    func testOnlyCheckInIsMacOnlyAsTheCollectSays() {
+        XCTAssertEqual(ManagementSettings.Group.allCases.filter { !$0.isServerWide }, [.checkIn])
     }
 
     func testDemoDataIsWithinItsReferenceDate() {

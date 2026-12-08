@@ -268,13 +268,14 @@ extension ServerHealthReduction {
         return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
     }
 
-    /// `{hourOfDay, retentionPolicies: [{displayName, qualifier, retentionPeriod,
-    /// retentionPeriodUnit}]}`; log retention has no change history.
+    /// `{hourOfDay, retentionPolicies: [{displayName, retentionPeriod, retentionPeriodUnit}]}`;
+    /// log retention has no change history. jamf-cli's `null` for no policies is an empty list.
     fileprivate static func logRetention(_ object: Any) -> Data? {
         guard let dict = object as? [String: Any],
-              let policies = dict["retentionPolicies"] as? [Any] else { return nil }
+              let policies = dict["retentionPolicies"].flatMap(ReportEngine.listRows(of:))
+        else { return nil }
         let fields: [String: SettingField] = [
-            "displayName": .string, "qualifier": .string, "retentionPeriod": .wholeNumber,
+            "displayName": .string, "retentionPeriod": .wholeNumber,
             "retentionPeriodUnit": .string,
         ]
         var kept: [String: Any] = [:]

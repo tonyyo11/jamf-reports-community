@@ -1,7 +1,8 @@
 import Foundation
 
 /// The settings kinds with a change history: after `get` lands, one `history` call reads the
-/// newest change. That call never changes the kind's outcome and records nothing in `state/`.
+/// newest change. That call never changes the kind's outcome and records no failure or cause in
+/// `state/`; its time counts in the kind's `<kind>.took`.
 extension ReportEngine {
     static let settingsHistoryKinds: Set<String> = [
         "sso-settings", "client-check-in", "re-enrollment",
@@ -18,29 +19,42 @@ extension ReportEngine {
     }
 
     /// `{get, history, historyError}` for the kind's reducer: `history` is the raw answer, or
-    /// null with the cause in `historyError` when the call did not land.
+    /// null with the cause in `historyError` when the call did not land. Best effort: one call,
+    /// no retry, and a run asked to stop skips it; a failure is one `[info]` line.
     static func fillingSettingsHistory(
         kind: String, getPayload: Data, profile: String, supportsQuietFlags: Bool, bin: URL,
         bridge: CLIBridge, kindTimeout: TimeInterval,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async -> Data {
-        let result = await invokeWithRetry(
-            kind: kind, arguments: settingsHistoryArguments(profile: profile, kind: kind),
-            supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
-            timeout: callTimeout(for: kind, kindTimeout: kindTimeout), onLine: onLine)
         let history: Any?
         let historyError: String?
-        if let (exitCode, data) = result, exitCode == 0,
-           let json = jsonPayload(from: data),
-           let object = try? JSONSerialization.jsonObject(
-               with: json, options: [.fragmentsAllowed]) {
-            history = object
-            historyError = nil
-        } else {
+        if runStop?() != nil {
+            // Not `stopsRun`: that ends the source loop with the stopped-early marker, and
+            // this source already landed its `get`.
             history = nil
-            historyError = result.map {
-                FailureCause.classify(exitCode: $0.0, stdout: $0.1).label
-            } ?? "launch failed"
+            historyError = "the run was asked to stop"
+        } else {
+            let arguments = settingsHistoryArguments(profile: profile, kind: kind)
+                + (supportsQuietFlags ? ["--no-hints", "--no-version-check"] : [])
+            // jamf-cli's own lines stay out of the run log, so a refusal never reads like a
+            // failed `get`.
+            let result = try? await bridge.runAndCapture(
+                executable: bin, arguments: arguments,
+                environment: CLIBridge.environmentForJamfCLI(),
+                timeout: callTimeout(for: kind, kindTimeout: kindTimeout),
+                onLine: CLIBridge.noOpOnLine)
+            if let (exitCode, data) = result, exitCode == 0,
+               let json = jsonPayload(from: data),
+               let object = try? JSONSerialization.jsonObject(
+                   with: json, options: [.fragmentsAllowed]) {
+                history = object
+                historyError = nil
+            } else {
+                history = nil
+                historyError = result.map {
+                    FailureCause.classify(exitCode: $0.0, stdout: $0.1).label
+                } ?? "launch failed"
+            }
         }
         if let historyError {
             onLine(.init(timestamp: Date(), level: .info,

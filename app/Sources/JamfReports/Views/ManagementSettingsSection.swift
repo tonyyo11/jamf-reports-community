@@ -8,8 +8,6 @@ struct ManagementSettingsSection: View {
     let mobileOnly: Bool
     var now = Date()
 
-    @Environment(\.colorSchemeContrast) private var contrast
-
     var body: some View {
         if let settings {
             let lines = Self.lines(settings, mobileOnly: mobileOnly, now: now)
@@ -44,15 +42,26 @@ struct ManagementSettingsSection: View {
             let asOf = state.stale.map {
                 " " + L("(as of \($0.formatted(date: .abbreviated, time: .omitted)))")
             } ?? ""
-            if let values = state.values, values.historyRead,
-               ManagementSettings.changedRecently(values.lastChanged, now: now),
-               let date = values.lastChanged {
-                let day = date.formatted(date: .abbreviated, time: .omitted)
+            // A change a peer stamped after now shows as today.
+            let day = state.values?.lastChanged
+                .map { min($0, now).formatted(date: .abbreviated, time: .omitted) }
+            guard let values = state.values else {
+                other.append(L("\(name): \(ServerHealth.text(for: state.fact))") + asOf)
+                continue
+            }
+            if !state.group.hasHistory {
+                other.append(L("\(name): no change history for this group") + asOf)
+            } else if !values.historyRead {
+                other.append(L("\(name): change history not read") + asOf)
+            } else if let day,
+                      ManagementSettings.changedRecently(values.lastChanged, now: now) {
                 changed.append(L("\(name) changed on \(day)") + asOf)
-            } else if let values = state.values, values.historyRead, state.stale == nil {
+            } else if state.stale == nil {
                 unchanged += 1
+            } else if let day {
+                other.append(L("\(name) last changed on \(day)") + asOf)
             } else {
-                other.append("\(name): \(ManagementSettings.historyText(state))" + asOf)
+                other.append(L("\(name): no change recorded") + asOf)
             }
         }
         if unchanged == 1 {

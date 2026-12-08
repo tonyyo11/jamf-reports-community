@@ -27,7 +27,10 @@ extension CoreDashboard {
             ncols: 3)
         ws.setColumnWidth(0, 0, 40)
         ws.setColumnWidth(1, 2, 28)
-        for state in settings.groups where state.fact != .notCollected {
+        // A mobile-only fleet collects no Mac-only group, so an old one is not shown as current.
+        let mobileOnly = FleetState.load(dataDir: dataDir, now: now).skipped.contains(.mac)
+        for state in settings.groups
+        where state.fact != .notCollected && (!mobileOnly || state.group.isServerWide) {
             row = writeSettingsGroup(ws, state, row: row) + 1
         }
     }

@@ -24,8 +24,8 @@ struct ManagementSettings: Sendable, Equatable {
         /// Log retention has no history command.
         var hasHistory: Bool { self != .logRetention }
 
-        /// Check-in is Mac-only; the others are server-wide, so a mobile-only fleet has them.
-        var isServerWide: Bool { self != .checkIn }
+        /// Server-wide groups show on a mobile-only fleet; the side is the collect's own.
+        var isServerWide: Bool { ReportEngine.sourceSides[rawValue] == .both }
     }
 
     enum Value: Sendable, Equatable {

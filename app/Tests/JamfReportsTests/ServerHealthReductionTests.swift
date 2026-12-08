@@ -372,7 +372,13 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertEqual(Set(object.keys), ["hourOfDay", "retentionPolicies"])
         let policy = try XCTUnwrap((object["retentionPolicies"] as? [[String: Any]])?.first)
         XCTAssertEqual(Set(policy.keys),
-                       ["displayName", "qualifier", "retentionPeriod", "retentionPeriodUnit"])
+                       ["displayName", "retentionPeriod", "retentionPeriodUnit"])
+        let none = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: "log-flushing", payload: Data(#"{"retentionPolicies":null,"hourOfDay":2}"#.utf8)))
+        let empty = try XCTUnwrap(JSONSerialization.jsonObject(with: none) as? [String: Any])
+        XCTAssertEqual((empty["retentionPolicies"] as? [Any])?.count, 0, "null is no policies")
+        XCTAssertNil(ServerHealthReduction.reduce(
+            kind: "log-flushing", payload: Data(#"{"hourOfDay":2}"#.utf8)), "not the shape")
     }
 
     func testAWrongTypeIsLeftOutAndNoSSOSubObjectIsSaved() throws {

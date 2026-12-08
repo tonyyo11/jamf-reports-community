@@ -73,7 +73,7 @@ Feeds these screens:
 switches, the check-in frequency, the SSO configuration type and the MDM queue choice, as Jamf
 names them) plus `lastChanged`, the date of the newest entry in the group's change history, and
 `historyRead`, whether that history could be read. `log-flushing` saves the hour log flushing
-runs and each retention policy's name, qualifier and period. Never saved: the SSO configuration's
+runs and each retention policy's name and period. Never saved: the SSO configuration's
 SAML and OIDC details, the group enrollment access name, and the user, note and details of any
 history entry. A value of an unexpected type is left out, never shown as off or 0.
 
