@@ -44,7 +44,8 @@ struct ManagementHealthSection: View {
     }
 
     /// Macs, not "N of M Macs": some are not in inventory. Finding A opens Computers on the
-    /// No prestage filter with the stamps of the lists it came from.
+    /// No prestage filter with the stamps of the lists it came from; finding B is listed only,
+    /// since those Macs have no Computers record.
     @ViewBuilder
     private func safetyNetGroup(_ net: EnrollmentSafetyNet) -> some View {
         caption(EnrollmentSafetyNet.title)
@@ -66,6 +67,14 @@ struct ManagementHealthSection: View {
             } else {
                 rowContent(row)
             }
+        }
+        if net.section == .judged {
+            let count = net.setupStartedDevices.count
+            rowContent(ManagementCard.Row(
+                id: "safetyNet.setupStarted", title: EnrollmentSafetyNet.setupStartedTitle,
+                value: count == 1 ? L("1 Mac") : L("\(count) Macs"),
+                tone: count > 0 ? .gap : .neutral,
+                breakdown: net.setupStartedSerialsLine, opensComputers: false))
         }
         ForEach(net.factLines, id: \.self) { line in noteText(line) }
     }

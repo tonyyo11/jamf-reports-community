@@ -160,6 +160,10 @@ holds:
   bring them back under management. The first 10 serials show, then "N of M"; the count opens
   Computers with a **No prestage** filter. If the data behind the count has since been replaced,
   the list says so and shows today's.
+- **Setup started in the last 30 days, no Jamf Pro record**: Macs Jamf pushed the enrollment
+  profile to in the last 30 days that have no Jamf Pro record, because enrollment did not finish
+  or the record was deleted. They are listed, not linked, since Computers has no record of them.
+  A Mac is listed only when the inventory was collected after the push.
 - Counts with no judgement: Macs assigned and never enrolled, enrolled Macs not on this
   server's Automated Device Enrollment list, and devices that are not Macs.
 

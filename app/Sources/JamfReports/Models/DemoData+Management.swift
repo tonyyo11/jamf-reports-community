@@ -57,6 +57,10 @@ extension DemoData {
     static let noPrestagePositions = [1, 2]
     /// ADE-assigned devices with no Jamf Pro record: stock not yet handed out.
     static let neverEnrolledDevices = 6
+    /// A Mac whose setup started 5 days before `referenceDate` and has no Jamf Pro record
+    /// (finding B); its serial is in no other demo list.
+    static let setupStartedSerial = "C02DMSETUP5D"
+    static let setupStartedDaysAgo = 5
 
     /// The enrollment safety net over the demo fleet: the Macs Management health reads as not
     /// enrolled through ADE are the ones not on this server's ADE list.
@@ -70,6 +74,11 @@ extension DemoData {
                 model: mac.model, profileStatus: "PUSHED")
         }
         net.neverEnrolled = neverEnrolledDevices
+        net.setupStartedDevices = [EnrollmentSafetyNet.Device(
+            serial: setupStartedSerial, key: HardwareEncryption.serialKey(setupStartedSerial),
+            model: "MacBook Air (13-inch, M3, 2024)", profileStatus: "PUSHED",
+            pushTime: Calendar(identifier: .gregorian)
+                .date(byAdding: .day, value: -setupStartedDaysAgo, to: referenceDate))]
         net.notOnADEList = fleetMacs.indices.filter {
             managementFacts(index: $0).enrolledViaADE == false
         }.count

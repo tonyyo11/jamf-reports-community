@@ -87,5 +87,15 @@ final class DemoDataManagementTests: XCTestCase {
             DemoData.managementFacts(index: $0).enrolledViaADE == false
         }.count)
         XCTAssertEqual(DemoData.managementCard?.safetyNet, net)
+        // Finding B: one Mac of its own, set up 5 days before the reference date, in no list.
+        let setup = try? XCTUnwrap(net.setupStartedDevices.first)
+        XCTAssertEqual(net.setupStartedDevices.count, 1)
+        XCTAssertEqual(setup?.serial, DemoData.setupStartedSerial)
+        XCTAssertFalse(serials.contains(setup?.key ?? ""), "not in Computers")
+        XCTAssertFalse(DemoData.fleetMacs.contains { $0.serial == DemoData.setupStartedSerial })
+        XCTAssertEqual(setup.flatMap(\.pushTime).map {
+            Calendar(identifier: .gregorian).dateComponents(
+                [.day], from: $0, to: DemoData.referenceDate).day
+        }, DemoData.setupStartedDaysAgo)
     }
 }

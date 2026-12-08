@@ -102,24 +102,22 @@ extension CoreDashboard {
             ws.write(note, row: row, col: 0, format: .cell)
             return
         }
+        // Finding B rows carry the push date; finding A rows have none.
+        var findings: [(EnrollmentSafetyNet.Device, String, Date?)] =
+            net.setupStartedDevices.map { ($0, EnrollmentSafetyNet.setupStartedTitle, $0.pushTime) }
         if case .notJudged(let reason) = net.noPrestage {
             ws.write("Enrolled, in no prestage: " + reason, row: row, col: 0, format: .cell)
             row += 1
-        } else if net.noPrestageDevices.isEmpty {
-            ws.write("No enrolled Mac is in no prestage.", row: row, col: 0, format: .cell)
+        } else {
+            findings = net.noPrestageDevices.map { ($0, EnrollmentSafetyNet.noPrestageTitle, nil) }
+                + findings
+        }
+        if findings.isEmpty {
+            ws.write("No Mac shows an enrollment safety net finding.", row: row, col: 0,
+                     format: .cell)
             row += 1
         } else {
-            for (col, header) in ["Serial", "Model", "Profile status", "Finding"].enumerated() {
-                ws.write(header, row: row, col: col, format: .header)
-            }
-            row += 1
-            for device in net.noPrestageDevices {
-                ws.write(device.serial, row: row, col: 0, format: .red)
-                ws.write(device.model, row: row, col: 1, format: .red)
-                ws.write(device.profileStatus, row: row, col: 2, format: .red)
-                ws.write(EnrollmentSafetyNet.noPrestageTitle, row: row, col: 3, format: .red)
-                row += 1
-            }
+            row = writeSafetyNetFindings(ws, findings, row: row)
         }
         let facts: [(String, Int?)] = [
             ("Assigned, never enrolled (Macs)", net.neverEnrolled),
@@ -132,6 +130,28 @@ extension CoreDashboard {
             ws.write(count, row: row, col: 1, format: .cell)
             row += 1
         }
+    }
+
+    /// One row per finding Mac: serial, model, profile status as Jamf names it, the finding,
+    /// and for finding B the push date.
+    private func writeSafetyNetFindings(
+        _ ws: Worksheet, _ findings: [(EnrollmentSafetyNet.Device, String, Date?)], row start: Int
+    ) -> Int {
+        var row = start
+        let headers = ["Serial", "Model", "Profile status", "Finding", "Push date"]
+        for (col, header) in headers.enumerated() {
+            ws.write(header, row: row, col: col, format: .header)
+        }
+        row += 1
+        for (device, finding, push) in findings {
+            ws.write(device.serial, row: row, col: 0, format: .red)
+            ws.write(device.model, row: row, col: 1, format: .red)
+            ws.write(device.profileStatus, row: row, col: 2, format: .red)
+            ws.write(finding, row: row, col: 3, format: .red)
+            if let push { ws.write(ServerHealth.day(push), row: row, col: 4, format: .red) }
+            row += 1
+        }
+        return row
     }
 
     /// Logs one `[warn]` naming the kind and returns the error that skips the sheet.

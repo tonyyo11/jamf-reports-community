@@ -56,8 +56,12 @@ placeholder.
 
 - `ade-devices-list.json` and `ade-devices-empty.json`: `pro device-enrollments devices <instance
   id>`, a `{totalCount, results}` envelope. Dates are `yyyy-MM-ddTHH:mm:ss±hh:mm`; `syncState` is
-  an object. `profilePushTime` was null on the captured row; its format on a `PUSHED` row is
-  assumed to match the other two dates (not yet seen).
+  an object. `profilePushTime` is null on an `ASSIGNED` row and filled on every `PUSHED` row,
+  in the same `yyyy-MM-ddTHH:mm:ss±hh:mm` form as the other two dates.
+- `ade-devices-pushed.json`: the same envelope with two `PUSHED` rows (one push recent, one
+  months older), an `ASSIGNED` row with a null push time and a `REMOVED` row, built from a
+  masked capture of `PUSHED` rows. Jamf's statuses are `EMPTY`, `ASSIGNED`, `PUSHED` and
+  `REMOVED`.
 - `computer-prestage-scope-list.json` and `computer-prestage-scope-empty.json`: `pro
   computer-prestages scope`, `{serialsByPrestageId: {<serial>: "<prestage id>"}}`.
 - `patch-title-configurations-list.json`: `pro patch-software-title-configurations list`, a bare

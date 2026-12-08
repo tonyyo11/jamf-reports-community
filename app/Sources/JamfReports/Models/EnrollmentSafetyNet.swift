@@ -5,8 +5,6 @@ import Foundation
 /// map and the newest `computers` snapshot, and judges only when all three are from the same
 /// local day and the login is known to see every computer. One reader for the Management
 /// health card, the workbook tab, the HTML report and the Computers filter.
-///
-/// Until PR 3b every device-list row not in inventory counts as "assigned, never enrolled".
 struct EnrollmentSafetyNet: Sendable, Equatable {
 
     /// What the two snapshots decode to, through `ServerHealth.loadFact`.
@@ -22,6 +20,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         let key: String?
         let model: String
         let profileStatus: String
+        /// `profilePushTime`, through `ISO8601Time.parse`; nil when absent or unparsed.
+        var pushTime: Date? = nil
 
         var isMac: Bool { model.hasPrefix("Mac") || model.hasPrefix("iMac") }
 
@@ -88,6 +88,9 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
     /// Finding A: enrolled, in no prestage.
     var noPrestage: RuleState = .notJudged("")
     var noPrestageDevices: [Device] = []
+    /// Finding B: setup started in the last `setupWindowDays`, no Jamf Pro record. Judged with
+    /// the section, since its inputs (device list, inventory, site scope) are the section's.
+    var setupStartedDevices: [Device] = []
     /// Facts, nil when not judged.
     var neverEnrolled: Int?
     var notOnADEList: Int?
@@ -104,6 +107,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
 
     /// The card and tab list this many serials, then "N of M".
     static let shownSerials = 10
+    /// Finding B's window: calendar days back from the device list's stamp, inclusive.
+    static let setupWindowDays = 30
 
     // MARK: - Loading
 
@@ -144,7 +149,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
                 key: HardwareEncryption.serialKey(serial),
                 model: (row["model"] as? String).map(ConfigSchema.displayText) ?? "",
                 profileStatus: (row["profileStatus"] as? String)
-                    .map(ConfigSchema.displayText) ?? "")
+                    .map(ConfigSchema.displayText) ?? "",
+                pushTime: (row["profilePushTime"] as? String).flatMap(ISO8601Time.parse))
         })
     }
 
@@ -203,7 +209,18 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         let macs = rows.filter { $0.isMac(inventory: inInventory) }
         net.notMacs = rows.count - macs.count
         // A row with no serial cannot be matched to inventory, so no rule judges it.
-        net.neverEnrolled = macs.filter { $0.key.map { !inInventory.contains($0) } ?? false }.count
+        let notInInventory = macs.filter { $0.key.map { !inInventory.contains($0) } ?? false }
+        var neverEnrolled = 0
+        for device in notInInventory {
+            switch setupStarted(device, listDay: listDay, computersDay: computersDay,
+                                calendar: calendar) {
+            case true?: net.setupStartedDevices.append(device)
+            case false?: neverEnrolled += 1
+            case nil: break
+            }
+        }
+        net.neverEnrolled = neverEnrolled
+        net.setupStartedDevices.sort { $0.serial < $1.serial }
         let listed = Set(rows.compactMap(\.key))
         net.notOnADEList = enrolled.subtracting(listed).count
         net.noPrestage = .judged
@@ -222,6 +239,21 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
             .filter { $0.key.map { enrolled.contains($0) && !held.contains($0) } ?? false }
             .sorted { $0.serial < $1.serial }
         return net
+    }
+
+    /// Finding B for a Mac not in inventory: true when Jamf pushed its enrollment profile within
+    /// `setupWindowDays` calendar days of the device list's stamp; nil (not judged) when the
+    /// inventory was collected before that push, so the Mac may have enrolled since; false
+    /// (assigned, never enrolled) otherwise, an unparsed push time and every other status
+    /// (EMPTY, ASSIGNED, REMOVED) included.
+    static func setupStarted(
+        _ device: Device, listDay: Date, computersDay: Date, calendar: Calendar
+    ) -> Bool? {
+        guard device.profileStatus == "PUSHED", let push = device.pushTime else { return false }
+        if computersDay < push { return nil }
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: push), to: calendar.startOfDay(for: listDay)).day
+        return days.map { (0...setupWindowDays).contains($0) } ?? false
     }
 
     /// Judged only when the login sees every computer: `notApplicable` (an API client has no
@@ -262,6 +294,10 @@ extension EnrollmentSafetyNet {
     static var noPrestageTitle: String {
         L("Enrolled, in no prestage: a wipe will not bring it back under management")
     }
+    static var setupStartedTitle: String {
+        L(
+            "Setup started in the last 30 days, no Jamf Pro record (enrollment did not finish, or the record was deleted)")
+    }
     static var noInstancesText: String {
         L("No Automated Device Enrollment instances on this server")
     }
@@ -294,12 +330,28 @@ extension EnrollmentSafetyNet {
     }
 
     /// "C02X, C02Y, … (10 of 23)": the first `shownSerials` serials of finding A.
-    var noPrestageSerialsLine: String? {
-        guard !noPrestageDevices.isEmpty else { return nil }
-        let shown = noPrestageDevices.prefix(Self.shownSerials).map(\.serial)
+    var noPrestageSerialsLine: String? { Self.serialsLine(noPrestageDevices) }
+
+    /// The same line for finding B.
+    var setupStartedSerialsLine: String? { Self.serialsLine(setupStartedDevices) }
+
+    static func serialsLine(_ devices: [Device]) -> String? {
+        guard !devices.isEmpty else { return nil }
+        let shown = devices.prefix(shownSerials).map(\.serial)
         let list = shown.joined(separator: ", ")
-        return noPrestageDevices.count > shown.count
-            ? list + " " + L("(\(shown.count) of \(noPrestageDevices.count))") : list
+        return devices.count > shown.count
+            ? list + " " + L("(\(shown.count) of \(devices.count))") : list
+    }
+
+    /// The HTML "Needs attention" sentence while finding B is above zero.
+    var setupStartedSentence: String? {
+        let count = setupStartedDevices.count
+        guard section == .judged, count > 0 else { return nil }
+        return count == 1
+            ? "1 Mac started setup in the last 30 days and Jamf Pro has no record of it "
+                + "(enrollment did not finish, or the record was deleted)."
+            : "\(count) Macs started setup in the last 30 days and Jamf Pro has no record of "
+                + "them (enrollment did not finish, or the record was deleted)."
     }
 
     /// The HTML "Needs attention" sentence while finding A is above zero.
