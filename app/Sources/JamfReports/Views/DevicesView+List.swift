@@ -32,6 +32,8 @@ extension DevicesView {
         /// The figures the Management filter read, so its rows rebuild when new ones land.
         /// nil under every other filter, which does not read them.
         var management: FiguresKey? = nil
+        /// Bumped when the No prestage list's Macs land.
+        var noPrestageRevision = 0
     }
 
     /// What `Figures` were built from. `snapshotRevision` moves only when the snapshot is
@@ -202,6 +204,7 @@ extension DevicesView {
         sortOrder: [KeyPathComparator<DeviceSortRow>], policy: SecurityControlPolicy,
         staleRule: StaleRule, contactGapDays: Int, now: Date,
         needsManagementAttention: (DeviceInventoryRecord) -> Bool = { _ in false },
+        inNoPrestage: (DeviceInventoryRecord) -> Bool = { _ in false },
         changeKeep: ((DeviceInventoryRecord) -> Bool)? = nil,
         searchableText: (DeviceInventoryRecord) -> String,
         risk: (DeviceInventoryRecord) -> DeviceRisk
@@ -233,6 +236,8 @@ extension DevicesView {
             case .fileVaultOff, .sipOff, .firewallOff, .gatekeeperOff:
                 guard let control = filter.offControl else { return false }
                 return controlIsOff(device, control, policy: policy)
+            case .noPrestage:
+                return inNoPrestage(device)
             }
         }
         return DeviceSortRow.sorted(

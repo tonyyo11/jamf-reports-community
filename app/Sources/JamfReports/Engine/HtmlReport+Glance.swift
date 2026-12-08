@@ -242,6 +242,7 @@ extension HtmlReport {
         for text in Self.managementSentences(inputs.management) {
             add(.interventionList, .devices, text)
         }
+        if let text = inputs.safetyNet?.attentionSentence { items.append((text, nil)) }
         if let token = ManagementReport.tokenSentence(inputs.enrollmentTokens) {
             items.append((token, nil))
         }
@@ -271,6 +272,7 @@ extension HtmlReport {
         for sentence in Self.deploymentSentences(inputs) {
             add(.deploymentHealth, .patching, sentence)
         }
+        if let sentence = Self.cannotPatchSentence(inputs) { items.append((sentence, nil)) }
         let weak = inputs.patchStatus.filter { (patchTitlePct($0) ?? 100) < 50 }.count
         if weak > 0 {
             add(.patchQueue, .patching, weak == 1

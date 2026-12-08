@@ -127,6 +127,24 @@ final class CollectPlanTests: XCTestCase {
 
     // MARK: - Server health
 
+    /// The title configurations land on each day's first run, as patch policies do, so a
+    /// policy's target package is judged against titles from its own day.
+    func testTheTitleConfigurationsAreCollectedOnEachDaysFirstRun() {
+        let kind = ReportEngine.patchTitleConfigurationsKind
+        let dayStart = Calendar.current.startOfDay(for: now)
+        let early = ReportEngine.CollectPlanInputs(
+            tiers: [.refresh], force: false, skipExpensive: false, nonPlatformAuth: nil,
+            tenantLevel: false, collectSkip: [], installedVersion: "1.38.0",
+            now: dayStart.addingTimeInterval(3_600))
+        func plan(last: Date) -> [ReportEngine.PlannedKind] {
+            ReportEngine.planCollect(commands: matrix, inputs: early, lastRun: { _ in last })
+        }
+        XCTAssertNil(skip(kind, in: plan(last: dayStart.addingTimeInterval(-3_600))),
+                     "an hour after yesterday's run, but the day's first")
+        XCTAssertNotNil(skip(kind, in: plan(last: dayStart.addingTimeInterval(1_800))),
+                        "already collected today and not due")
+    }
+
     /// The management-settings sources follow every server-health rule: the version gate, the
     /// Platform skip and `collect_skip`.
     func testTheSettingsSourcesSkipAsTheServerHealthKindsDo() {
@@ -135,7 +153,7 @@ final class CollectPlanTests: XCTestCase {
                 supported: Bool = true, platform: Bool = false, skipList: Set<String> = []
             ) -> [ReportEngine.PlannedKind] {
                 var planInputs = inputs(
-                    tiers: [.inventory], force: true, collectSkip: skipList,
+                    tiers: [.inventory, .refresh], force: true, collectSkip: skipList,
                     installedVersion: supported ? "1.38.0" : "1.37.0")
                 planInputs.workspaceAuthIsPlatform = platform
                 return ReportEngine.planCollect(
@@ -668,6 +686,59 @@ final class CollectPlanTests: XCTestCase {
         let lines = ReportEngine.collectPlanLines(profile: "ws", plan: plan, deviceScan: .due)
         XCTAssertTrue(
             lines.contains { $0.contains("sources (\(reason))") }, "\(lines)")
+    }
+
+    // MARK: - Enrollment safety net
+
+    /// The ADE list, the prestage scope and the instances it walks run whenever `computers` is
+    /// planned, so all of them land on the same day; only their cadence gives way.
+    func testTheSafetyNetSourcesArePhasedWithComputers() {
+        let recent = now.addingTimeInterval(-3_600)
+        func plan(computersDue: Bool, skipList: Set<String> = []) -> [ReportEngine.PlannedKind] {
+            ReportEngine.planCollect(
+                commands: matrix, inputs: inputs(tiers: [.inventory], collectSkip: skipList),
+                lastRun: { kind in kind == "computers" && computersDue ? nil : recent })
+        }
+        let phased = [ReportEngine.enrollmentInstancesKind, ReportEngine.adeDevicesKind,
+                      ReportEngine.prestageScopeKind]
+        for kind in phased {
+            XCTAssertNil(skip(kind, in: plan(computersDue: true)), kind)
+            XCTAssertEqual(skip(kind, in: plan(computersDue: false))?.isNotDue, true, kind)
+        }
+        XCTAssertEqual(skip(ReportEngine.prestageScopeKind,
+                            in: plan(computersDue: true, skipList: [ReportEngine.prestageScopeKind])),
+                       .collectSkip, "only the cadence gives way")
+        XCTAssertEqual(skip("sso-settings", in: plan(computersDue: true))?.isNotDue, true)
+    }
+
+    /// The walk reads the instances snapshot this run saves, so `slowLast` never puts it first.
+    func testTheADEListStaysAfterTheInstancesWhenEitherIsSlow() {
+        let planned = ReportEngine.planCollect(
+            commands: matrix, inputs: inputs(tiers: [.inventory], force: true),
+            lastRun: { _ in nil })
+        func order(_ durations: [String: Int]) -> [String] {
+            ReportEngine.slowLast(planned, lastDuration: { durations[$0] }).map(\.kind)
+                .filter { [ReportEngine.enrollmentInstancesKind,
+                           ReportEngine.adeDevicesKind].contains($0) }
+        }
+        let expected = [ReportEngine.enrollmentInstancesKind, ReportEngine.adeDevicesKind]
+        XCTAssertEqual(order([:]), expected)
+        XCTAssertEqual(order([ReportEngine.enrollmentInstancesKind: 600]), expected)
+        XCTAssertEqual(order([ReportEngine.enrollmentInstancesKind: 900,
+                              ReportEngine.adeDevicesKind: 300]), expected)
+        XCTAssertEqual(order([ReportEngine.adeDevicesKind: 300]), expected)
+    }
+
+    /// Turning the instances off turns the ADE list off with it.
+    func testTheADEListFollowsTheInstancesInCollectSkip() {
+        XCTAssertTrue(ReportEngine.collectSkipKinds([ReportEngine.enrollmentInstancesKind])
+            .contains(ReportEngine.adeDevicesKind))
+        XCTAssertEqual(ReportEngine.sourceSides[ReportEngine.adeDevicesKind], .mac)
+        XCTAssertEqual(ReportEngine.sourceSides[ReportEngine.prestageScopeKind], .mac)
+        XCTAssertEqual(ReportEngine.callTimeout(for: ReportEngine.adeDevicesKind,
+                                                kindTimeout: 3_600), 3_600)
+        XCTAssertEqual(ReportEngine.callTimeout(for: ReportEngine.prestageScopeKind,
+                                                kindTimeout: 3_600), 180)
     }
 }
 

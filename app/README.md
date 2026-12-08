@@ -10,7 +10,8 @@ This is a SwiftPM project, not a hand-rolled `.xcodeproj`. Open `Package.swift` 
 Xcode for previews and runtime, or build from the command line with `swift build`.
 
 For architecture, services, config keys and conventions, read
-[`CLAUDE.md`](../CLAUDE.md) at the repo root. Operator documentation is in the
+[`CLAUDE.md`](../CLAUDE.md) at the repo root and the reference in
+[`docs/architecture/`](../docs/architecture/). Operator documentation is in the
 [project wiki](https://github.com/tonyyo11/jamf-reports-community/wiki).
 
 ## Requirements

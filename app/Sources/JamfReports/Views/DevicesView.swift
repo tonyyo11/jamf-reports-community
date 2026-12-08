@@ -52,6 +52,12 @@ struct DevicesView: View {
     @State private var changeMatch: ChangeMatch?
     @State private var changeRevision = 0
     @State private var changeNotInList: Int?
+    /// The No prestage filter: the stamps the card counted from, the Macs today's lists name,
+    /// and whether those lists replaced the card's.
+    @State private var noPrestageStamps: EnrollmentSafetyNet.Stamps?
+    @State private var noPrestageKeys: Set<String> = []
+    @State private var noPrestageReplaced = false
+    @State private var noPrestageRevision = 0
     @FocusState private var isSearchFocused: Bool
 
     private enum DeviceDetailState: Equatable {
@@ -69,10 +75,14 @@ struct DevicesView: View {
         case all, stale, contactGap, binaryMissing, management, patch, security, priorityAction
         /// One control reading off, opened from the Security Posture tiles; not a segment.
         case fileVaultOff, sipOff, firewallOff, gatekeeperOff
+        /// Enrolled Macs in no prestage, opened from the Management health card; not a segment.
+        case noPrestage
         var id: String { rawValue }
 
-        /// The filters the segmented bar offers; the per-control ones show as a chip instead.
-        static let segments: [DeviceFilter] = allCases.filter { $0.offControl == nil }
+        /// The filters the segmented bar offers; the others show as a chip instead.
+        static let segments: [DeviceFilter] = allCases.filter {
+            $0.offControl == nil && $0 != .noPrestage
+        }
 
         /// The control a per-control filter keeps the Macs with off.
         var offControl: SecurityControl? {
@@ -109,6 +119,7 @@ struct DevicesView: View {
             case .sipOff:         L("SIP off")
             case .firewallOff:    L("Firewall off")
             case .gatekeeperOff:  L("Gatekeeper off")
+            case .noPrestage:     L("No prestage")
             }
         }
 
@@ -123,6 +134,7 @@ struct DevicesView: View {
             case .security:       "lock.shield"
             case .priorityAction: "exclamationmark.triangle.fill"
             case .fileVaultOff, .sipOff, .firewallOff, .gatekeeperOff: "lock.open"
+            case .noPrestage: "tray"
             }
         }
 
@@ -178,13 +190,18 @@ struct DevicesView: View {
         let key = ListKey(
             data: data, query: query, osFilter: osFilter, filter: filter, sortOrder: sortOrder,
             change: changeFilter, changeRevision: changeRevision,
-            management: Self.managementKey(filter: filter, state: figuresState))
+            management: Self.managementKey(filter: filter, state: figuresState),
+            noPrestageRevision: noPrestageRevision)
         return listCache.list(for: key) {
             Self.buildRows(
                 devices: activeSnapshot.devices, query: query, osFilter: osFilter, filter: filter,
                 sortOrder: sortOrder, policy: activeSnapshot.securityPolicy, staleRule: staleRule,
                 contactGapDays: activeSnapshot.contactGapDays, now: evaluationDate,
                 needsManagementAttention: { management?.needsAttention($0) ?? false },
+                // A Mac with no serial is never in the finding, which keys on serials.
+                inNoPrestage: { [noPrestageKeys] in
+                    HardwareEncryption.serialKey($0.serial).map(noPrestageKeys.contains) ?? false
+                },
                 changeKeep: changeFilter.map { _ in
                     Self.changeKeep(changeResult, match: changeMatch)
                 },
@@ -255,6 +272,9 @@ struct DevicesView: View {
                 filter = requested
                 endChangeFilter()
             }
+            noPrestageStamps = workspace.pendingSafetyNetStamps
+                .flatMap(EnrollmentSafetyNet.Stamps.init(json:))
+            workspace.pendingSafetyNetStamps = nil
         }
         if let raw = workspace.pendingChangeFilter {
             workspace.pendingChangeFilter = nil
@@ -433,6 +453,11 @@ struct DevicesView: View {
                     }
                 } else {
                     controls
+                    if filter == .noPrestage, noPrestageReplaced {
+                        Text(L("The data this list came from has been replaced; showing today's"))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Colors.fg2)
+                    }
                     summary
                     if let changeFilter {
                         DevicesChangeFilterBanner(
@@ -466,6 +491,7 @@ struct DevicesView: View {
         }
         .onChange(of: dataRevision) { updateChangeNotInList() }
         .task(id: changeTaskID) { await resolveChange() }
+        .task(id: noPrestageTaskID) { await resolveNoPrestage() }
         .task(id: figuresKey) { await rebuildFigures(for: figuresKey) }
         .task(id: dataSource) {
             await reload()
@@ -623,6 +649,11 @@ struct DevicesView: View {
             filterChip(label: filter.label, hint: L("Show all computers, not only those with \(control.displayName) off")) {
                 filter = .all
                 endChangeFilter()
+            }
+        }
+        if filter == .noPrestage {
+            filterChip(label: filter.label, hint: L("Show all computers, not only those in no prestage")) {
+                filter = .all
             }
         }
 
@@ -1614,6 +1645,44 @@ struct DevicesView: View {
 
     /// Changes when the profile does, and when demo mode flips under the same profile name.
     private var dataSource: String { "\(workspace.profile)-\(workspace.demoMode)" }
+
+    /// The No prestage list is rebuilt for a new workspace, snapshot or request.
+    private struct NoPrestageTaskID: Hashable {
+        var active: Bool
+        var source: String
+        var revision: Int
+        var stamps: EnrollmentSafetyNet.Stamps?
+    }
+
+    private var noPrestageTaskID: NoPrestageTaskID {
+        NoPrestageTaskID(
+            active: filter == .noPrestage, source: dataSource, revision: dataRevision,
+            stamps: noPrestageStamps)
+    }
+
+    /// Today's safety net, off the main actor, through the one judge the card used.
+    private func resolveNoPrestage() async {
+        guard filter == .noPrestage else { return }
+        let source = dataSource
+        let profile = workspace.profile
+        let demo = workspace.demoMode
+        let devices = activeSnapshot.devices
+        guard let net = await ScreenLoad.paint(
+            stillCurrent: { source == dataSource },
+            read: { () -> EnrollmentSafetyNet? in
+                if demo { return DemoData.safetyNet }
+                guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
+                let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
+                    try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+                }?.jamfCli?.resolvedMaxCacheAgeHours
+                return EnrollmentSafetyNet.load(
+                    dataDir: dataDir, records: devices, maxCacheAgeHours: maxAge)
+            }
+        ) else { return }
+        noPrestageKeys = net?.noPrestageKeys ?? []
+        noPrestageReplaced = noPrestageStamps.map { $0 != net?.stamps } ?? false
+        noPrestageRevision += 1
+    }
 
     /// Each phase goes through `ScreenLoad.paint` and paints only while `source` is still the
     /// screen's: the key task is cancelled on a switch, but a refresh task is not, so a read

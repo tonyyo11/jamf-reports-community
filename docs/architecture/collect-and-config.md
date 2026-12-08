@@ -1,0 +1,1008 @@
+# Collect, environments and core config
+
+Moved out of `CLAUDE.md` verbatim on 2026-12-08 so the always-loaded file holds rules only. Read the section for the area you change; add new notes for this area here, not to `CLAUDE.md`.
+
+### jamf_cli config
+
+```yaml
+jamf_cli:
+  data_dir: "jamf-cli-data"   # where JSON snapshots are stored
+  profile: ""                 # jamf-cli -p/--profile name (for multi-tenant use)
+  use_cached_data: true       # fall back to latest cached JSON on live failures
+  collect_skip: []            # optional sources to turn off (Data Sources switches)
+```
+
+When using multiple Jamf Pro instances, set `data_dir` to a profile-specific path so
+snapshots from different tenants don't overwrite each other.
+
+**Workspace identity (2.12, environment model P2).** A workspace is a `WorkspaceID`
+(`Models/WorkspaceID.swift`): the name its folder encodes under the workspaces root, by the
+`ProfileName` rules, so every workspace made before 2.12 keeps its folder, labels and file names.
+`WorkspacePaths.workspaceURL(for:)` builds the folder from it (`ProfileService.workspaceURL(for:)`
+goes through it). Every folder `ReportEngine` reads or writes comes from the caller's
+`ReportEngine.workspace` (generate, HTML, PDF, the School workbook, `resolveOutputURL`), never
+from config.yaml; an engine with none (tests) resolves no workspace folder. Every `-p` comes from
+`EnvironmentProfiles`: `CollectRouter.run(workspace:)` resolves it once, before the pin
+checkpoint (no pin-aware re-resolve follows: the MDM slot equals the workspace and cannot drift, and the platform and protect slots already skip on drift), and hands
+`ReportEngine.collect(workspace:profile:)` and `schoolCollect` the workspace for folders and the
+slot's profile for `-p`; a backup takes `jamfPro` (`CLIBridge.backupProfile(for:)`), and the
+product check (`CLIBridge.refusesProCommand`) probes that same Jamf Pro slot. `jamf_cli.profile`
+names neither: `ReportEngineError.profileMismatch` and `runProfile` are gone, and a differing
+value is kept as `EnvironmentProfiles.namedOwner` alone, which the copied-folder test
+(`localOnlyWorkspaces`), the binding (`reconcileConfigProfile`), the backup's `[warn]` and Config
+Doctor read. A folder's owner is its own case-preserved name (`workspaceFolderNames`), never
+config.yaml, so a peer cannot make a case variant the owner; the binding, the router and backup
+refuse a workspace whose existing folder is spelled differently
+(`ProfileService.caseVariantWorkspace`), and discovery marks the same names unusable
+(`unusableProfiles`).
+Config Doctor's `config.profile_mismatch` row (`profileOwnerRows`) fails for a `profiles:` MDM
+slot naming another profile (still refused) and warns for any old-key name, a case variant
+included, which is ignored. Schedules (`ScheduleRecord.workspace`, `allWorkspaces`,
+`excludedWorkspaces`), `AutomationPolicy.excludedWorkspaces`, `ReportGroup.workspaces`, the pin file
+(`SharedConfigPin.storeURL(workspace:)`) and schedule labels (`WorkspaceID.labelComponent`) key on
+the workspace with their old JSON keys and names, so a 2.11 file decodes to the same values
+(`WorkspaceKeyedStoresTests`).
+
+`collect_skip` accepts any source the app collects except the core ones (2.12,
+`ReportEngine.optionalKinds`, `isCoreKind`): Jamf Pro's `overview`, `security`,
+`inventory-summary`, `device-compliance` and `computers` (the daily summary's inputs: the Mac
+count, the stale count, the inventory, the site-scope check), `mobile-devices-list` on a
+mobile-only fleet (see **Fleet-aware collecting**),
+Jamf School's `school-devices`, and in a Protect-only environment `protect-computers`; beside an
+MDM every Protect source is optional. Underscores and hyphens are interchangeable; a core name or
+anything that is no source is ignored (Config Doctor's value row names it). The same lenient list read (`StringOrIgnored`, `lenientStrings`) covers `sheets.only`, `sheets.skip`, `sheets.order`, a custom EA's `current_versions` and `platform.compliance_benchmarks`: a non-text item is skipped and the rest kept, a value that is no list reads as unset, and Config Doctor names either (`textListRows`: `.notList`, `.dropped`).
+`ReportEngine.listedSkipKinds` normalizes the list (trimmed, lowercased, narrowed to the
+optional kinds) and `collectSkipKinds` adds the dependents (`patch-status` off also turns off
+`patch-release-dates` and `patch-device-failures`). Code never reads the key directly: the one
+reader is `SharedConfigPin.collectSkip(configured:profile:protectOnly:)` (`collectSkipList` for
+the list, whether it drifted and the pinned text), which on a pinned workspace returns the PINNED
+list (see the `SharedConfigPin` row), also while config.yaml cannot be read (only an unreadable pin
+file turns nothing off), so a peer's edit turns nothing off or on here until Confirm. Every path
+honours it through its planner with the `.collectSkip` reason, the `[plan]` grouping and the
+`[skip] <kind>: listed in jamf_cli.collect_skip` line, recording nothing: the Jamf Pro matrix
+(`planCollect`), the after-matrix sources, the Jamf Pro device scan (`planDeviceScan`, per call
+type: a turned-off type makes no call and writes nothing; both off is `.listedInCollectSkip`),
+the School matrix (`planSchoolCollect`), the School device scan, Protect (`planAddOn` through
+`protectCollect(collectSkip:)`, which `CollectRouter` passes) and Security Cloud;
+`WorkspaceStore.expectedKinds` and `CollectSourcesPlan` read the same set, and so do the launch
+audit sweep (`audit` off: no sweep), the dashboard's Protect (every Protect source off: one `[warn]
+dashboard: Protect left out: …`), and the daily summary, which reads a turned-off kind as absent
+(`ReportEngine.turnedOffKinds`; its figures and score factor drop out, never last week's data as
+today's). A Jamf Pro scan round records the kinds off when it started (`DeviceScanRound.turnedOff`)
+and is not continued across a change, and a pass never reads an off kind's snapshot. The
+Protect-only lock is `isConfirmedProtectOnly` everywhere. Data Sources' "jamf-cli
+· live" card has a switch per source (`CollectSourcesPlan.switchState`: locked for a core
+source, none for one skipped for another reason, off-and-held for a `patch-status` dependent);
+`CollectSkipConfigWriter.setCollecting` writes it (through `saveBlock`, the file's list now, other
+entries as typed, sorted, the key removed when empty; it refuses a core kind, an unknown name, a
+write while the key has drifted, and, inside the write, a file whose list no longer matches the pin,
+so a peer's edit is never confirmed by this one) and confirms only a value it wrote
+(`confirmWritten`). While the list waits for a Confirm the card shows one line with Review. Skipping SOFA leaves the cached feed in use;
+without cache, the OS-current and XProtect-current score factors have no data
+(dropped from the weights, never 0).
+
+**Fleet-aware collecting (2.12).** A Jamf Pro fleet with no mobile devices does not collect the
+mobile sources, and one with no computers does not collect the Mac sources, until `pro overview`
+counts one. `ReportEngine.sourceSides` (`Engine/ReportEngine+FleetSides.swift`) classifies every
+Jamf Pro matrix kind, both device-scan kinds and both after-matrix kinds as Mac, mobile or both
+(a test keeps it total; a source that is not certainly one side is `.both`, since a wrong side would skip it on a fleet that has only the other: `profile-status`, `app-status`, `ddm-status`, `blueprint-status` and the Compliance Benchmark kinds are `.both`). `FleetState.load(dataDir:now:)` reads the newest `overview` snapshot
+when readable and stamped within 48 hours: computers = Fleet › Managed Computers + Unmanaged
+Computers, mobile = Managed Devices + Unmanaged Devices (exact section and resource, whole numbers
+through `SiteScope.fleetTotal`; anything else is unknown, and unknown skips nothing). A side is
+skipped (`FleetState.skipped`) only when its count is 0 AND the newest snapshot of its own list
+(`computers`, `mobile-devices-list`) exists, is readable, holds no rows and is under 7 days old, so
+each side is still collected once a week as a check, and a new workspace collects everything.
+Forced runs follow it. `planCollect` gives the reason `.noDevices(side)` (`[plan] skipping N
+sources (no mobile devices in Jamf Pro)`, `[skip] <kind>: no mobile devices in Jamf Pro
+(overview); checked again weekly`), the device scan is `.noComputers` with the Mac side, and
+`patch-release-dates` follows; nothing is recorded, never `[partial]`, `expectedKinds` leaves the
+side out, and the daily summary reads a skipped side's kinds as absent, so a mobile-only fleet
+writes `mobileOnlySummary`. The core set is dynamic (`ReportEngine.isCoreKind(_:protectOnly:fleet:)`,
+the one answer for the writer, the planner, Data Sources and Config Doctor): `overview` always; the
+Mac core (`security`, `inventory-summary`, `device-compliance`, `computers`) unless the Mac side
+is skipped; `mobile-devices-list` only on a mobile-only fleet (on a mixed or unknown fleet it is
+optional). Data Sources shows "No computers in Jamf Pro" / "No mobile devices in Jamf Pro" on a
+skipped row, with no switch. Jamf School (one device list for every platform), Protect and
+Security Cloud are not affected. Known limit: a login limited to some sites sees a server-wide
+overview, so it may keep collecting a list that is empty for its sites.
+
+Every decoded key has a reader. 2.9 wired two keys that had none and removed six:
+`thresholds.checkin_overdue_days` is the Check-in Health sheet's overdue cut-off (a Mac whose
+last contact is more than that many days ago, through `DeviceComplianceRow.isStale(atDays:)`;
+a row with no day count falls back to jamf-cli's `stale` flag), and
+`charts.compliance_trend.enabled: false` leaves the mSCP/STIG band trend chart out of the Charts
+tab (absent is on; 2.10: it gates that chart, since the band chart it once gated is gone). `jamf_cli.enabled`, `jamf_cli.allow_live_overview`, `charts.os_adoption.enabled`,
+`branding.accent_dark`, `platform.enabled` and `thresholds.profile_error_critical` are gone,
+with the Config screen's Accent dark field, Platform API switch and Profile error critical
+field. A config.yaml that still holds one loads as before. The app wrote five of them itself,
+so each is a retired key (`ConfigSchema.retiredKeys`: key path to the release that stopped
+reading it; add a key there when its reader goes; it also lists the keys earlier builds read
+or wrote and later removed: `collect_cadence` 2.3.0, `output.export_pptx` 2.4.0,
+`ai.lock_on_device` 2.7.0, `protect.data_dir` and
+`school_columns` 2.8.1, `ai.external` 2.9, `charts.compliance_trend.bands` 2.10, `columns` (which held `warranty_expires` from 2.6.1),
+`mobile_columns`, `charts.archive_current_csv` and `exceptions.control_id` 2.11, `html.section_limits.insights_drift_snapshots` 2.12; `school_columns` and `output.export_pptx` were written
+but never read by the engine): Config Doctor words it "No longer read
+since 2.9" as a suggestion, not an unknown-key warning, and the From config.yaml tab lists it
+with the same note. A save that rewrites the block holding one removes it
+(`ConfigService.dropRetiredKeys`): `ConfigService.save` for `thresholds`, `platform`,
+`branding` and `jamf_cli`, `ChartsConfigWriter` through `saveBlock` for `charts`. It copies
+the file to `config.yaml.bak-<date-time>` first and names the keys in
+`ConfigSaveReport.removedRetiredKeys`/`notes`. A retired key in a block no writer rewrites
+stays, and the Doctor hint says to delete the line. Never add a key the app does not
+read. `thresholds.profile_error_warning` is read by the Profile Status sheet: a failing profile's
+errors cell turns yellow at that many errors or more. That sheet and App Status read the
+`{summary, failures}` envelope of the `profile-status` and `app-status` snapshots (one row per
+profile or app that errored); `classic-macos-profiles` is only `{id, name}` and is not a source.
+When adding a key: it joins `ConfigSchema` from its `CodingKeys`; a key read outside
+the decoder must also be added to `ConfigSchema.tree` by hand.
+
+The six `thresholds` counts and `output.keep_latest_runs` decode through `WholeNumberSetting` (2.10.1, `KeyedDecodingContainer.wholeNumber`): a value that is not a whole number reads as unset, so its default applies, Config Doctor names it (`wholeNumberRows`, `.number`), and a Config screen save leaves it as the file has it unless the user typed a new one (`ConfigService.notAWholeNumber(in:file:)`, which refuses a newly typed non-number); a blank field removes the key.
+
+`thresholds.stale_device_days` is the one stale cut-off (2.9): a Mac is stale when its last
+contact is MORE THAN that many days ago, on every screen and report the app computes (the daily
+summary, Overview, Computers, Offline Outreach, the workbook's Active Devices, Compliance Posture,
+Device Compliance and Patch Summary Dashboard, the HTML report, the `checked_in`
+score factor), from the row's day count (`DeviceComplianceRow.isStale(atDays:)` and
+`DeviceInventoryRecord.isStale(atDays:)`, both `>`), so a Mac exactly at the threshold is not
+stale. The Health Audit's stale finding is jamf-cli's (`pro audit --days N`, a calendar-date
+filter) and can include a Mac at exactly N days.
+**Which dates count is the organization's (2.9):** `thresholds.stale_basis` lists `check_in`
+(`general.lastCheckIn`), `inventory` (`general.reportDate`) and `contact` (`general.lastContact`,
+Jamf Pro 11.30: the binary, MDM or DDM); default `[check_in]`, so a workspace that sets nothing
+counts as before. `StaleRule` (`Models/StaleRule.swift`) is the one rule: the stale age is the
+largest whole-day age among the listed dates that are known, stale when it is more than
+`stale_device_days`; a missing check-in or inventory date counts as never only where the source
+dates every Mac (the `computers` snapshot, a blank CSV cell), a missing Last Contact is unknown, and
+all-unknown falls back to jamf-cli's `stale` flag. Device-compliance rows carry only the check-in
+day count, so with `inventory` or `contact` listed the summary joins them to the `computers` dates
+(`ComputerDates`, Jamf ID then serial). Every stale count and age goes through it: the summary,
+Overview, Computers, Offline Outreach tiers and age columns, Fleet Drift, the workbook, the HTML report and the `checked_in` score factor, whose label names the basis.
+**Contact gap (2.9):** `ContactGap` (`Models/ContactGap.swift`) flags a Mac whose Last Contact is
+current (within `stale_device_days`) while its Last Check-in lags Last Contact by more than
+`thresholds.contact_gap_days` (default 14, 1-365: "Jamf binary silent", MDM reaches the Mac but the
+binary does not) or, with check-in current, its Last Inventory does ("Inventory not updating"). A
+Mac with no Last Contact is left out. It shows as an app-computed Health Audit card
+(`ContactGapSection`, hidden when no Mac has a Last Contact), a Computers filter and the three dates
+in the detail panel, a detail table on the workbook's Check-in Health sheet, and Needs attention
+lines in the HTML report, whose intervention list holds those Macs with a Reason column (2.10).
+Config › Thresholds edits both keys (`StaleBasisControls`, in `Views/ConfigStaleBasisControls.swift`).
+**Binary missing (2.10):** `BinaryMissing` (`Models/BinaryMissing.swift`) is a Mac that has never
+checked in and that Jamf lists as unmanaged or has never inventoried (2.12: MDM-managed, no
+`general.reportDate` and no OS version, `NeverInventoried`; the "DEP - <serial>" records: enrolled,
+no Jamf binary), read from the managed flag and the data, never the name; an unknown managed state
+with an inventory is not flagged (the record carries `neverInventoried`, set from the `computers`
+item; no grace period for a new Mac, which corrects itself the next day). It is not
+stale and not a contact gap: Computers (own filter and detail section with the three remediations),
+Offline Outreach, the HTML intervention list and Needs attention, and the Check-in Health sheet
+list it apart. The daily summary's `stale_count` and jamf-cli's percentages are unchanged. Since
+2.13 the summary records the rule it counted under (`staleRule`) and the Macs by stale age
+(`staleAges`, `StaleAgeCounts`; `mobile.staleDays`/`staleAges` for mobile devices), and every
+summary loader (`TrendStore.readSummaries`, the HTML report, the workbook charts, the School
+workbook) runs `TrendStore.resolvingStale`: a changed threshold recounts each day from its ages,
+a changed basis re-measures the day from the `device-compliance` snapshot its summary read
+(`staleSource`: the file name and the instant, recorded since 2.13 and matched only against the
+listed files; without it the newest snapshot by the end of the day within
+`jamf_cli.max_cache_age_hours`, an earlier day's only while both rules count the check-in alone),
+plus a `computers` one within the cache age before that instant for inventory or contact, and
+only when that snapshot gives back the day's recorded count under its recorded rule. Measurements
+are cached per Mac in Application Support with a 10-second budget per load and none on the main
+thread (only ages already measured), and a config.yaml that does not load leaves every day as
+recorded. Days are recounted from the newest back; the first that cannot be keeps every older
+day, so the series changes definition once. A day written before 2.13 counts as measured under
+the first rule a later day records (`TrendStore.upgradeStaleRule`), so the upgrade moves no
+history, and a mobile count from before 2.13 keeps that day's threshold
+(`assumingMobileStaleDays`); a day that cannot be counted again keeps its count and reads as
+"Measured differently" (`DailySummary.staleComparable` for the alerts, period report, HTML glance
+and fleet rollups). Once per Jamf Pro workspace, after a collect (the workspace passes in
+`CollectRouter`, skipped while a peer holds the claim, stopped at the scan budget),
+`ReportEngine.backfillStaleHistoryOnce` adds `staleRule` and `staleAges` to each summary from
+before 2.13 that the same selector and check can recount (marker `state/stale-history-backfill.done`,
+written only when every day was tried and written; the file gains the two keys and nothing else),
+so a threshold change still recounts it after retention removes the snapshot. Jamf School days
+are not backfilled. Not recounted: the score's `checked_in`
+factor, `lastSeenBuckets` and the `changes` stale transitions. jamf-cli's own `stale` flag is a 14-day cut and is
+used only for a row with no day count. The Compliance Posture table shows each Mac's day count
+and lists the longest silence first.
+
+**Site-limited login (2.12).** A Jamf Pro user account limited to some sites reaches jamf-cli only through a `token` profile; its lists and reports then cover those sites alone, exit 0, while `pro overview`'s Fleet counts stay server-wide. `SiteScope.evaluate` (`Models/SiteScope.swift`) compares Fleet › Managed Computers / Managed Devices (exact section and resource, whole numbers; anything else is nil) with the managed rows of the `computers` and `mobile-devices-list` payloads (`DeviceInventoryService.managedFlag(ofComputer:)`, `MobileSummary.device`; a row of unknown state makes that type nil): fewer rows than the total is `limited`, `oauth2`, `platform`, `apikey` and `security` logins are `notApplicable` (an API client has no site), a nil auth method is `unknown`. `collect` judges it once, after `finalizeCollect`, for an API-client, Platform, School or Security Cloud login always (`notApplicable`, whatever was saved), and for any other login only when the run saved `computers` and `overview` was saved this run or is stamped the same local day (overview is the 12 h tier, computers the 48 h one); the mobile half needs `mobile-devices-list` saved this run, and keeps the verdict in `state/site-scope.json` (`SiteScopeRecord`, `AtomicInstall.write` 0600, read through `BoundedFile`; missing, unreadable or a link reads `unknown`). A run that cannot judge, a nil auth method and an `unknown` verdict leave the file and the item as they are; `whole` and `notApplicable` clear the item only after the file is saved. Report-time code reads the file and never re-derives it. `limited` logs one `[warn] this login sees N of M managed computers in Jamf Pro (a site-limited user account); reports cover only what it sees` (never `[partial]`), raises `AttentionCode.siteLimitedLogin` and adds Config Doctor's `accuracy.site_scope` warn row; `whole` and `notApplicable` clear the item. Every consumer reads that file: the HTML report's first Needs attention sentence (also with no daily summary), row 3 of every workbook tab (`Worksheet.siteScopeNote`, set once by `ReportEngine.generate` and written by `writeSheetHeader`; Cover writes row 2; Fleet Drift's large-change note follows the sentence in the same cell; the Charts tab has no header and carries none), a `Scope` fact on the success digest and metric-alert cards (full detail only), a note per limited profile below the metrics on the fleet workbook's summary sheet (the fleet CSV keeps its plain shape), and a line on the period report's About sheet.
+
+### profiles config (2.12, environment model P1)
+
+```yaml
+profiles:
+  jamf_pro: "Example"        # the Jamf Pro profile; always this workspace's own (D17)
+  platform: "Example-API"    # runs the Platform-only kinds (P3)
+  jamf_school: ""            # never with jamf_pro
+  protect: "Example-Protect" # collected after the MDM collect, as protect.profile was
+  security_cloud: ""         # collected after the MDM collect (P12, slice 1)
+```
+
+Decoded by `ProfilesConfig` (`ConfigSchema` from its `CodingKeys`; a slot decodes like
+`jamf_cli.profile`). `EnvironmentProfiles.resolve(config:workspace:)`
+(`Services/EnvironmentProfiles.swift`) is the one answer to which jamf-cli profile serves which
+product; it replaced `ConnectedProducts`, and `ProfileProductType.detect`, `CollectRouter` (run,
+`runRefusal`, `backupRefusal`), the dashboard's `--include-profile`, `ProtectBackup`, the
+Protect workbook tabs and HTML sections (`EnvironmentProfiles.runsProtect`), the Protect Doctor
+rows, `CLIBridge.backupProfile(for:)`, discovery (`connectedProfiles`) and the screens read
+it. Without the block it derives the slots from the old keys, so a workspace collects with the
+same command lines as before (`EnvironmentProfilesGoldenTests`, hashes taken before the block
+existed): `jamf_pro` = the workspace ID (P2; `jamf_cli.profile` only sets `namedOwner`),
+`jamf_school` instead when `school_cli` is primary, `protect` =
+`protect.profile` when `protect.enabled` (blank sets `protectWithoutProfile`, the "protect.profile
+is blank" warning), a foreign `school_cli.profile` in `foreignSchool`. With the block the old keys
+are not read for profiles, a blank slot is a product the environment does not have, and
+`EnvironmentProfiles.refusal(workspace:)` refuses with one `[error]` when both MDM slots are
+set, none of `jamf_pro`, `jamf_school` and `protect` is, or the first filled of them names another
+profile than the workspace; a block with `protect` and neither MDM slot is a Protect-only
+environment (`isProtectOnly`), which collects Protect and, through the environment finalize (see
+**Environment fields in the daily summary**), writes a daily summary, but refuses every Jamf Pro command
+through `proCommandRefusal`, which also refuses a School environment from config.yaml
+(`isConfirmedProtectOnly`, below, is the test where behaviour depends on it) (commands take `-p`
+from the slots since P2; the MDM slots are not pinned because `refusal` requires each to name the
+workspace itself, while `profiles.protect` and `profiles.platform` are, so a peer's edit of an MDM
+slot cannot point this Mac at another tenant). Every Jamf Pro entry point applies it through
+`CLIBridge.refusesProCommand`, before the product check: collect (`CollectRouter.run`, which also
+checks the config it was handed, for School), backup, backup diff, Health audit, group analysis,
+device and mobile device lookup and the CLI `device` command (`CLIBridgeError.wrongProduct`);
+`CollectRouter.runRefusal` and `backupRefusal` apply it again as the check the schedule and
+CLI entry points make before the tick lock and the run record. The shared-config pin's
+`protect.profile` value is `profiles.protect` once the block exists, read as the decoder reads
+it (`ConfigLoader.textValue`: an unquoted number is its digits) (`SharedConfigPin.current`), so a
+peer cannot add it unseen. The School write refuses under a block
+(`ConfigService.saveBlock(profilesSlot:)`, `ConfigError.profilesBlock`, "edit profiles.<slot>");
+the scaffold and the binding's `jamf_cli.profile` still write old keys. Since P2 the only
+read of `jamf_cli.profile` is `EnvironmentProfiles.namedOwner` (see **Workspace identity** above).
+
+**Profiles writer, Doctor rows and Environment card (P4).** `ProfilesConfigWriter`
+(`Services/ProfilesConfigWriter.swift`) is the one writer of the block: `save(_:to:workspace:appSupport:)`
+sets (a name) or clears (nil) one `Slot` through `saveBlock`. The first write on a file without
+`profiles:` seeds the block from the slots `EnvironmentProfiles` derives from the old keys, plus
+`platform: <workspace>` when the workspace's own profile is a Platform one or its auth cannot be
+read (the old shape routes the Platform kinds to it and a block without the slot would not; a
+School workspace gets none), so the next run collects the same kinds, and leaves the old keys in place (they are not read once the block
+exists; `environment.old_keys` suggests deleting them). It refuses with a `WriteError`:
+`invalidProfile`, `invalidSlotProfile`, `mdmIsTheWorkspace` (the Jamf Pro and Jamf School slots
+always name the workspace), `configDoesNotLoad` and `protectHasNoProfile`. The operator's write
+confirms the pin for the value it wrote (`SharedConfigPin.confirmWritten`, matched by the written
+token), so a peer's edit in between is not confirmed. The Protect writers
+(`OnboardingFlow.writeProtectConfig`, `ProtectConnection.disconnect`) write `profiles.protect`
+through it when the raw YAML has a `profiles:` mapping (`ProfilesConfigWriter.hasProfilesBlock`,
+read from the raw YAML, not the decoder, so an old-shape file that does not decode stays editable
+by the old-key writers); otherwise they write `protect.enabled` and `protect.profile` as before.
+Config Doctor (`ConfigDoctorService+Environment`) adds five rows, all silent without a block:
+`environment.two_mdms` (fail: `jamf_pro` and `jamf_school` both set, which collect refuses),
+`environment.old_keys` (suggest: old profile keys left beside the block), `environment.unknown_profile`
+(warn: a `platform` or `protect` profile jamf-cli does not list; no row when jamf-cli cannot be
+asked), `environment.profile_shared` (fail: another local workspace names the same add-on profile,
+so rollups count the tenant twice) and `environment.platform_host` (warn: a separate Platform
+profile reaches another Jamf Pro than `jamf_pro`, with both hosts shown in the Doctor only). The
+unknown-profile and host rows run jamf-cli, so they run only when `includeProbes` is true; the
+headless `recordConfigHealth` passes false, which also leaves out the EA and accuracy rows and the
+folder, product and twin rows. `platform.twin`'s hint (D21, P7) points to the merge
+(see **Workspace merge**). Data Sources
+shows an Environment card under the header (`EnvironmentCard`, `Views/EnvironmentCard.swift`; rows
+from `EnvironmentCardState`, which is pure and reset on a workspace switch): one row per slot the
+environment can hold (Jamf Pro or Jamf School, Platform API, Jamf Protect) with the product,
+profile, auth method and, for a Platform profile, its level (environment, tenant, organization), the
+date of the newest snapshot of the slot's kinds (`EnvironmentCardState.kinds(for:)`) and a pill when
+that slot's pin needs confirming. Check runs `CLIDoctorService` for the row's profile (disabled on an
+organization-level Platform row); Remove (Platform and Protect only, after a confirmation) clears the slot
+through `ProfilesConfigWriter.save` and names the `config.yaml.bak-` copy the save made; Add and Change open today's Add sheet (the Protect connect sheet for Protect); the Add sheet's Platform API add-on can also connect a new profile there, through `PlatformSlotConnectModel`, see the `ExistingCLISetupFlow` row).
+
+**Platform route (P3).** `EnvironmentProfiles.platformRoute(platformPinAllows:)` (`PlatformRoute`) is the
+one answer to who collects `ReportEngine.platformOnlyKinds`: without a block, the workspace's own profile,
+skipped by its auth method as before; under a block, the `platform` slot's profile
+(`collectCommandMatrix(platformProfile:)`, the benchmark listing too), or none, with the reason as the
+`[skip]`/`[plan]` text (`CollectSkipReason.platformUnavailable`): no slot, a slot `SharedConfigPin` holds
+(`profiles.platform` is pinned with `profiles.protect`, held at first sight when it is not the workspace's
+own profile; `platformAllowed(profile:name:)` allows only the name the run will use, and only when it is
+the confirmed pinned value, so a name a peer wrote and reverted after the run loaded its config is held;
+a quoted bool-like value stays a string, `ConfigDecoder.nodeToJSONObject`),
+or a slot whose profile reaches another Jamf Pro than `jamf_pro` (`PlatformHostCheck.lookup` asks the server
+first, `PlatformTwin.learnJamfProURL`, and uses the `Connection` member's stored `jamfProURL` only when the
+probe gives none; a `jamf_pro` that is itself a Platform profile is compared by its learned URL;
+`PlatformTwin.invalidateCache()` runs beside every `ProfileAuthMethod.invalidateCache()`). A mismatch skip
+reason and `[warn]` name the two profiles, never the hosts (`profiles.platform (<p>) reaches a different
+Jamf Pro than profiles.jamf_pro (<j>)`); an unknown answer logs one `[warn]` and collects. The D18 exemption (the workspace's own name needs no
+Confirm) compares the slot with the workspace name, never with the file's `jamf_pro`. Config Doctor's
+host probe (`platformHostRows`) runs only for a name `platformAllowed` confirms.
+`EnvironmentProfiles.platformInputs(route:workspace:workspaceAuth:resolve:)` is the one helper that turns the
+route into the auth and skip reason for `WorkspaceStore.expectedKinds(profile:)` and Data Sources
+(`CollectSourcesPlan.routedAuth`, Jamf Pro only: a Jamf School workspace never reads the `platform` slot;
+`CollectSourcesPlan.Inputs` carries `platformUnavailable`). In `collect`, which takes the
+environment `CollectRouter` resolved and refused or allowed from the task-local `ReportEngine.routedEnvironment`
+(set around the Jamf Pro or School run like `landedSources`; a direct caller falls back to the loaded
+config), a private `resolvePlatformRun` (`PlatformRun`) holds the route, the Platform profile's auth and level, the organization-level refusal and
+the host check, which runs only for a separate platform profile that resolves as usable (Platform auth or
+unresolved, not organization-level). `[plan] Platform API kinds run as <profile>` names a separate profile
+and `collectOneKind`'s `[info] collecting <kind> for <profile>` line names the profile a Platform-only kind
+ran as. The dead verdicts judge only the outcomes that ran as `jamf_pro` (`ReportEngine.jamfProGroup`), so
+a dead Platform credential is Partial and a dead Jamf Pro credential is `authExpired` even when Platform
+kinds landed; the device scan follows that verdict, and today's summary is not written when nothing landed at
+all or when Jamf Pro sources were attempted and none landed (`matrixLandedNothing`, two halves).
+`DiagnosticBundleService.serverHosts` also seeds the host forms of every `ConnectionStore` member's
+`jamfProURL`. `DiagnosticBundleService.scopeIDs(profile:)` seeds the environment and tenant IDs of every login the environment names (`EnvironmentProfiles.connectedProfiles`, the Platform-only reports run as the `profiles.platform` login and jamf-cli echoes its ID in errors) and of the `Connection` members sharing a credential with them; config.yaml is peer-writable, so reading it there only adds redaction. `LogRedactor.profileNameForms` seeds those login names as the other-workspace rule does (4 characters or more, never a `commonLogWords` word), so a peer's `profiles.platform: "partial"` cannot mask `[partial]` in every shared copy; the workspace's own name keeps the bundle's rule.
+
+**Platform audit checks (unreleased).** `pro audit` runs its `platform` checks only as a Platform API login, and an OAuth2 login answers `--checks platform` with exit 0, nothing on stdout and "All checks passed". `audit-platform` (`ReportEngine.platformAuditKind`, refresh tier, in `platformOnlyKinds`) is `pro audit --checks platform` as `profiles.platform`, collected only when the Platform kinds run as another profile than the workspace's (`PlatformRoute.runsSeparately`; the planner's `platformRunsSeparately`, `CollectSkipReason.platformChecksInAudit` otherwise, and the same rule in `expectedKinds` and `CollectSourcesPlan`): a Platform API workspace's own `audit` already holds them. `CLIBridge.audit` with no category (Health Audit, Generate, Overview, the launch sweep) runs it too, through `resolvePlatformRun`, unless `jamf_cli.collect_skip` (the pinned list) turns the source off (`[skip] audit-platform: …`, checked before the host probe), and with `collectKindTimeout`; a failure is one `[warn] Platform audit checks not saved: <exit>, <cause>` and records nothing (screen audits never write collect state). `AuditRows` is the one reader: `includesPlatform` takes the `audit-platform` snapshot only while the route runs separately and the source is not turned off, `merged` appends the rows `audit` lacks (category and name), and `drift` reads a finding as resolved only when neither kind holds it now (a merged Platform API workspace's `audit` snapshots hold the Platform rows) and as new only against an earlier snapshot of its own kind, so the first `audit-platform` one is not read as new. `AuditRows.platformSource` says where the Platform checks come from (`inAudit`, `turnedOff`, `snapshot`) and `platformFindings` maps it for `drift`: turned off, or a `snapshot` source whose file is missing or unreadable, is `platform: nil`, so their rows and the `platform`-category rows of the earlier audit are unknown, never resolved; only the unread case is said, by each reader (`AuditRows.platformNotReadNote`: a banner on the Health Audit, a row under the Audit Summary table, a note in the HTML findings); an empty `audit-platform` (`[]`) is the checks all passing. The Health Audit screen, the workbook's Audit Summary and the HTML report read through it. The screen reads its snapshots through `CLIBridge.cachedJSONSnapshots`, which applies the pickers' rules (`FileManager.isSelectableSnapshot`: no `manifest.json`, sync-conflict copy or `.partial`; newest by the filename stamp) and dates each by that stamp. `pro audit` with no findings (exit 0, empty stdout, `FailureCause.noAuditFindingsStderrMarker` on stderr) lands `[]` for both kinds (`ReportEngine.auditKinds`, `CLIBridge.auditPayload`).
+
+**Workspace merge (unreleased, environment model P7).** The Environment card's "Merge another
+workspace into this one" (Data Sources, the only entry point; no CLI or headless path) folds a
+Platform API workspace into the Jamf Pro workspace for the same server. `WorkspaceMergeCandidates`
+offers only that twin shape (the target's own profile is not a Platform one, the source's is) and
+the merge needs `PlatformHostCheck.verdict` to be `.same`: an unknown answer refuses, unlike the
+slot write, which fails open, because a merge copies one fleet's history into another's folder and
+cannot be undone cleanly. A target whose `platform` slot names another profile is refused.
+`WorkspaceMergePlan.make` lists both workspaces and decides every file before anything is written,
+and refuses (unreadable) when either reports folder is refused, a target path has a link or a
+non-file, or a config.yaml cannot be read. One rule for every copy area (snapshots, chart history,
+SOFA, reports, `automation/logs` and `*_status.json`; backups copy the whole folders the target lacks, only the scheduled ones the target's prune would keep of both folders together, since copying every one would make its next scheduled backup remove its own oldest):
+the target lacks the name, so copy; same name and same SHA-256, so skip; same name with other bytes,
+so keep the target's and copy the source's into the archive. A copied `*_status.json` loses its open attention items (`attention`, `attention_at`), since `AttentionLog` reads the newest file's set and would replace the target's. Of the source's run logs, only those
+among the newest `ScheduledRunRecorder.maxWorkspaceRunLogs` (200) of both folders together (by mtime) are copied,
+since the recorder would prune the rest at the target's next run; the others stay in the moved
+source folder. Snapshots are never renamed (a suffix would fail `CloudStorage.snapshotTimestamp`). A
+day's summary both sides hold is the target's filled from the source's
+(`DailySummary.filling(from:)`, both originals archived). State has its own rule: the side with the
+newer `<kind>.last` supplies every `<kind>.*` file; when the source is newer the target's files of
+that kind go to the archive, and when the target is newer the source's stay in the moved source
+folder. The source's other `profiles` slots and settings are not carried over; the sheet lists the
+top-level config keys that differ and the source's Protect, Security Cloud and Jamf School logins the target
+lacks (`droppedConnections`), and the source folders it reads from outside its own folder (an
+absolute `data_dir`, `output_dir` or `historical_csv_dir`) are copied from, not moved. Coordination
+files (claim, `hosts/`, day markers, the alert ledger) stay with the source.
+`WorkspaceMergeExecutor` runs inside `CLIBridge.holdingTickLock(purpose: .merge)`
+(`CLIBridgeError.mergeInProgress` for a second one) and also takes the shared-workspace claim on
+both workspaces (operation `merge`, renewed every `claimRenewal`, 5 minutes, while it runs), refusing before any write when
+another Mac holds either. The plan is journaled whole in two files (`WorkspaceMergeJournal`):
+`<target>/automation/.merge-plan.json`, written once when a merge starts, compact and read up to
+`BoundedFile.snapshotLimit` (a large workspace plans thousands of steps), and `.merge-journal.json`,
+the step count, the plan file's SHA-256 and the merged folder, saved after every step. Both sit in a
+folder a peer can write, so a merge is this Mac's only when its own `Started` record in Application
+Support (`merge-started-<target>.json`: plan SHA-256, step count, merged folder; written before the plan
+file, removed when the start fails or the journal is retired) names the same plan hash: Resume starts at
+the smaller of the journal's and the record's count. A file that cannot be read, or two that do not
+match, read as unreadable, and a pair with no matching record reads as foreign (`.foreign`; started on
+another Mac, or edited): the card offers only Start over for either, a new merge is refused
+(`RunError.unreadableJournal`, `.foreignJournal`), and nothing is overwritten. Every path a plan names
+must lie inside the workspaces root (`WorkspaceMergePlan.requireConfined`, checked before a step runs, a
+journal is retired or Start over moves files). Steps run in order and
+never re-plan: a quit or a failed step leaves the journal and the Environment card shows a Resume
+banner, and a resume re-reads the journal from disk, refusing (a step error) rather than overwriting
+a target state file or summary that changed after the crash. Copies use
+`AtomicInstall.installExclusive` and never replace a file; a state replace and a summary fill do
+replace, after archiving the target's file. A copy whose destination the target gained after
+planning (a scheduled collect before Merge, or between a crash and Resume) falls back to the rule
+above: the source's file goes to the archive, and a day's summary is filled; a state replace
+archives a target file that appeared. A fresh merge is refused while another merge's journal is
+pending (`RunError.pendingMerge`), and a refusal before the journal is written
+(`RunError.notStarted`) shows as refused, like a held lock or a peer's claim, with no Resume. The
+banner offers Resume and Start over, which runs under the merge hold and the target's claim and
+moves both files into the merged folder this Mac recorded (a folder under `_merged` only, never the
+journal's own copy; otherwise `_merged/<target>-unfinished-<stamp>`; for a foreign plan it moves just
+those two files) as `merge-plan.json` and `merge-journal.json`; a finished
+journal left behind is retired the same way. The target's `platform` slot is set to the source's
+profile through `ProfilesConfigWriter.save(.platform, ...)`; schedules are retargeted keeping their
+labels, the policy's report groups name the target, an exclusion of either workspace is dropped
+unless both were excluded (the target then stays excluded; decided when the plan is made and stored in
+it, so a rerun of the step leaves the same lists), `platform.compliance_benchmarks` is
+copied when the target has none, and the source's pin file is removed last, after the move, so a failed
+move leaves a live source with its pin. Then the source folder moves
+to `<root>/_merged/<source>-<yyyyMMdd-HHmmss>/workspace/`, with everything the merge replaced or
+took out of the target under `.../archive/<area>/<relative path>`; nothing is deleted, except the
+source's per-Mac pin file. The journal is kept as `<merged>/merge-plan.json` and
+`<merged>/merge-journal.json`. Discovery ignores `_merged` (no top-level `config.yaml`, and a
+leading `_` is no canonical profile folder name). A finished merge shows a toast with the merged
+folder. Config Doctor's `platform.twin` hint points to this button.
+
+**Products and the Protect-only environment (2.12, environment model P8).** `EnvironmentProducts`
+(`Models/EnvironmentProducts.swift`) is the set of products an environment holds, from
+`EnvironmentProfiles` (a set slot is a product; the old keys add Platform only for a Platform-auth
+workspace profile), with the device composition. `WorkspaceStore.environmentProducts` feeds the tab
+rules (`TabVisibility.limited(to:)`). A workspace with `profiles: {protect: <name>}` and no MDM slot
+is Protect-only (`EnvironmentProfiles.isProtectOnly`): it collects Protect alone, the environment
+finalize writes its summary (`totalDevices` 0, every other figure nil, then the Protect figures), and Jamf
+Pro commands refuse it (`proCommandRefusal`). `isConfirmedProtectOnly(workspace:)` (Protect-only and
+`protectAllowed` for its name) is the test for anything that changes this Mac's behaviour (tabs, expected
+kinds, backups, `ProfileService.isProtectOnlyWorkspace`); an unconfirmed `profiles.protect` leaves the
+workspace as it was, `WorkspaceStore.environmentProducts` shows Jamf Pro, and `CollectRouter.runRefusal`
+refuses it, like a Protect login that jamf-cli knows is another product, as a refused run (`[skip]`,
+exit 0, no retry, health `.failing` with the reason; the two automatic collectors stand down before a Run
+History record), where `collectProtectOnly` would otherwise throw after the record opened. A config.yaml
+that cannot be read with a Protect login reads as Protect-only. A Protect-only workspace keeps the Trends
+tab with only the Protect metrics, and shows no Jamf Pro export, Generate template or Health audit, deep
+scan, EA card or command matrix (`environmentProducts.has(.jamfPro)`).
+`ProfileService.connectedProfileRefusal(of:)` refuses a run for a profile that has no workspace and
+that another workspace's environment names (a merged-away Platform profile, a Protect login), so a
+stale schedule cannot recreate its folder; `runRefusal` applies it first, so CLI collect and backup,
+`schedules add`, the scheduled run and the health reader (`scheduleRunRefusal`, every mode) share it.
+`CollectRouter` refuses an unconfirmed Protect-only block before the pin checkpoint, the claim and
+retention. Discovery (`droppingPairedProductProfiles`) lists a Protect-only folder that awaits a
+Confirm, so a second Mac on the shared root can open it and confirm; `runnableWorkspaces` still needs
+the Confirm. The redactor seeds no MDM slot name from config.yaml and drops a login name `isValid`
+refuses, and `DiagnosticRedactor.redactText` masks workspace and login names last, after the
+address, serial and seeded-name rules. `CollectRouter` runs the
+once-a-day guard and the shared claim (`ReportEngine.environmentGate`) before any product, Jamf Pro, Jamf School
+and Protect alike (a School `jamf-cli-full` run still forces its collect past the guard). `Product.displayName` is English only: HTML
+reports add a "Products: Jamf Pro (Example), ..." header line with profile names, and success and
+heartbeat webhook cards add a `Products` fact (product names, never profile names) in `full` detail.
+
+**Jamf Security Cloud (2.12, environment model P12, slice 1).** An operator who ran `jamf-cli security setup` in Terminal attaches that login to a Jamf Pro or Jamf School environment: Data Sources' "Profiles not in an environment" card offers **Add to this environment** for a `.securityCloud` login (`UnassignedProfilesCard`, enabled by `EnvironmentCardState.acceptsSecurityCloud`, off in demo mode), which writes `profiles.security_cloud` through `ProfilesConfigWriter.save(.securityCloud, ...)` and confirms it in `SharedConfigPin` (`Key.securityCloudProfile`, `SharedConfigPin.securityCloudAllowed`; held unconfirmed at first sight like `profiles.platform` (D18), also in a pin that predates the key, and a later change is a Config Doctor confirm row; until Confirm the collect is skipped with one `[skip] Jamf Security Cloud not collected` line; attaching from Data Sources confirms it). The login is still never a workspace (`isNeverAWorkspace`; `ExistingCLISetupFlow.securityCloudReason` says where to add it), and the app has no in-app `security setup`. `CollectRouter` runs `ReportEngine.securityCollect` after the MDM collect under Protect's rules (after `.collected` or a collect verdict failure, never after a stand-down or `.alreadyCollected`, never in a Protect-only environment; a failure is a `[partial] … did not land` line or `securityCollectFailedMarker` and never replaces the MDM error): `-p <slot> --no-input security risk list --output json` with `collectKindTimeout`, the only Security Cloud command the app runs (never `risk override`, `device-lifecycle purge`, `stream`, `verification trigger` or any write). A login `securityCloudRefusal` knows to be another product gets one `[warn] Jamf Security Cloud not collected: …`; an unresolved or unknown one runs. The rows are reduced before they reach disk (`reducingSecurityRisk`): only `guid`, `externalId`, `riskCategory`, `status`, `connectorState`, `deploymentState`, `lastDnsTraffic` and `hardwareSpec.osType` are saved, never the user, phone number, location, device name, connector payload or app objects; a kept key holds only a string, number or boolean, and a top-level `null` reads as an empty list; an empty array lands an empty `security-risk` snapshot. `security-risk` is optional in `jamf_cli.collect_skip` (`ReportEngine.optionalKinds`), `DataFreshnessHealth.securityCloudKinds` (refresh tier), `expectedKinds` (only where the collect would run) and `CollectSourcesPlan` ("Jamf Security Cloud" group). Slice 2 (below) adds the device match and the summary fields.
+
+### output config
+
+`output.allow_absolute_paths` (default `false`) gates any output path outside the
+workspace. It is what makes a shared team folder reachable at all:
+`~/Library/CloudStorage/*` is carved out of the `~/Library` deny-list in
+`WorkspacePaths.isSensitiveAbsolutePath` because that is where macOS mounts every
+sync provider. The deny-list (2.9) matches case-insensitively, checks a path that does not
+exist yet by resolving its deepest existing ancestor, and also refuses `/Applications` and
+every dot-entry directly under home (`~/.zshrc`, `~/.netrc`, ...); `workspaceRoot: true`
+(`WorkspaceRootStore`) keeps 2.8.3's rule (only `.ssh`, `.config`, `.aws`, `.gnupg`, `.kube`)
+so a root stored in another dot-folder still resolves.
+`output.output_dir`, `output.archive_dir` and `retention.archive_dir` also refuse `/Users/Shared`
+and `~/Public`, which every local account can read (`WorkspacePaths.isWorldReadableSharedFolder`,
+refused even with the opt-in); the fallback and the `[warn]` ("every account on this Mac can read
+it") are as for any refused folder. A workspace root, `jamf_cli.data_dir`, a save panel and a CLI
+path are not affected, so a workspace with data in one of those folders is not orphaned.
+**Publish and relocate are both supported as of 2.7.0** — publish
+(workspace local, `output_dir` shared) stays the narrowest option, while
+relocating the whole workspace is what `WorkspaceRootStore` + `SharedWorkspace`
+exist to make safe. `ConfigDoctorService.evaluateCloudStorage` reports which
+layout is in effect; `docs/wiki/10-Security-and-Operational-Considerations.md`
+has the operator-facing version.
+
+```yaml
+output:
+  output_dir: "Generated Reports"
+  timestamp_outputs: true        # append date/time to output filenames
+  archive_enabled: true          # move older runs to archive_dir
+  archive_dir: ""                # defaults to "archive" next to output file
+  keep_latest_runs: 10           # how many timestamped runs to keep in output_dir
+  file_prefix: "jamf"            # starts every generated report's name (2.12)
+```
+
+`output.file_prefix` (2.12, default `jamf`, Config › Output) names every generated report:
+`<prefix>_report_`, `<prefix>_school_report_`, `<prefix>_inventory_` (`ExportNaming.reportKind`;
+engine and CLI writers pass `ReportConfig.filePrefix`, screens `ExportNaming.filePrefix(profile:)`).
+`ExportNaming.validFilePrefix` allows 1-24 ASCII letters, digits or hyphens; anything else reads
+as `jamf` and Config Doctor warns. `ExportNaming.reportNameParts` is the one reader of a report
+name: any prefix and the pre-2.12 names with none (`report_`, `school-report_`, `inventory_`), so
+Reports lists them and `archiveOldRuns` rotates runs of a profile whatever prefix wrote them.
+
+Paths are read ONE way (2.9). `WorkspacePaths` reads `output.output_dir`,
+`output.archive_dir`, `jamf_cli.data_dir`, `charts.historical_csv_dir` and
+`output.allow_absolute_paths` through `ConfigLoader.rawMapping`, so a value has the type the
+decoder gives it (a path is a string; a folder setting holding a number, `true` or a quoted
+`null` uses the default folder) and a repeated key reads as its last value.
+`allow_absolute_paths` opts in for `true`, `yes`, `on` or `1` (any case, quoted or not;
+`WorkspacePaths.optIn`), and Config Doctor suggests writing `true`; any other value reads as
+false and is warned. Reports (workbook, HTML, PDF, CSV) are written to
+`WorkspacePaths.reportsDir(for:onLine:)`: `output_dir` with `~` expanded, an absolute folder
+outside the workspace only with the opt-in, system and credentials folders never; a refused
+folder falls back to `Generated Reports` in the workspace with one `[warn]` line naming it
+and why (`refusal(of:)`); that fallback goes through `confinedFolder`, so a link planted at its
+name is refused too (one `[warn]`, `reportsDir` returns nil and nothing is written there), as is a
+link at the default `archive` folder below `output_dir` (`archiveDir` throws
+`symlinkedSubfolder`). `retention.archive_dir` follows the same rule through
+`SnapshotRetentionService.typedArchiveRoot` (falls back to `_archive`); a relative `../`
+path that leaves the workspace is refused. The Reports screen follows the same folder: the
+library lists what is in `WorkspacePaths.readableReportsDir` (`reportsDir` with symlinks
+resolved; a `Generated Reports` fallback that is a symlink lists nothing)
+and its archive, dropping any file that resolves outside the workspace and that folder; the
+header, its Reveal in Finder button, the PDF and CSV save panels and the Generate sheet's
+"Output folder" name it, and `SystemActions` opens it for the profile (see its row). An
+`archive_dir` set outside both is not listed (open finding). `keep_latest_runs` below 1 is
+read as 1. `ReportEngine.archiveOldRuns` counts workbooks as runs; a workbook that moves takes
+its companion HTML (the same name with `.html`, from `html.with_workbook`) and the sidecars of
+both with it. An HTML with no workbook of that name is never moved.
+
+**CSV folder (2.12).** `output.csv_folder` (default false; `OutputConfig.writesCSVFolder`, a value that is not a boolean reads as off and Config Doctor names it through `fileReadBooleanRows`), the Generate sheet's **CSV folder** format (`GenerateOutputType.csvFolder`) and `jamf-reports generate --csv-folder` write one CSV per workbook tab into `<workbook name>_csv` beside the workbook (`ReportEngine.csvFolderURL`), from `ReportEngine.generate` and `schoolGenerate` through `ReportEngine.writeCSVFolder(of:...)`, so a scheduled `jamf-cli-only`/`jamf-cli-full` run follows the key. There is no second renderer: `Workbook.writeCSVFolder` serializes the cells the tabs' writers put on the `Workbook` (`Worksheet.csvText`), after `sheets.only/skip/order` have arranged them, so every tab family (Jamf Pro, EA, Charts excluded as it holds only images, School) is covered by the one step. Cell text was guarded once when written (`CellValue.safe` calls `StaleDeviceService.formulaGuarded`: `=`, `+`, `-`, `@`, tab or CR get a tab prefix, except a whole plain negative number such as `-5` (`isPlainNegativeNumber`), the one guard `csvField` uses too) and the CSV applies only `StaleDeviceService.csvQuoted`; a percentage-format cell reads `83.3%`. Files are named `ProfileName.pathComponent(tab name).csv` (two tabs the volume reads as one name, `ProfileName.folderKey`, get `_2`, `_3`) and staged in a hidden sibling `.<name>.tmp-<uuid>` that `AtomicInstall.install` (`renamex_np` swap, or exclusive rename when nothing is there; renamed aside where the volume has no swap) puts in place whole, replacing a link at the final name instead of writing through it and removing what it swapped out after an `lstat`; `Workbook.write` installs the workbook the same way. So do the other small-file writers, through `AtomicInstall.write` (an exclusive `O_EXCL|O_NOFOLLOW` sibling, the mode set or the replaced file's kept, then `install`): `ScheduledRunRecorder.replaceStatusFile` (0600), `StateFileStore` (0600, its folder 0700), `AutomationStateFile` (0600), the daily summary, the shared-workspace claim and host files, the retention and School backfill markers, the backup host stamp, the device cache's `.meta` sidecar and an `html.history_file` inside the workspace (all 0600; new folders are created owner-only through `WorkspacePaths.createFolder`, 0700 inside the workspace and the default outside it, as for a shared `output_dir` or `retention.archive_dir`; the permission sweep tightens existing ones, and a finished merge tightens `_merged`, which no workspace's sweep reaches), `SnapshotManifest` (0600), the SOFA cache and `ConfigService.replace` (which still refuses a link at config.yaml first). `JamfCLIInstaller.replaceDirectBinary` keeps `replaceItemAt`: its target is the person's own jamf-cli on their PATH, not workspace data, and it `lstat`s the target and refuses a link there ("jamf-cli at <path> is a link; update the file it points to") and removes its staged copy if the replace fails. A `[skip]` sheet line is `SheetRegistry.skipLine` for both the Jamf Pro and Jamf School loops (`SheetSkippable` requires `skipReason`, no default), and the School loop logs it to the run log. Every workbook and CSV folder write first removes staging leftovers older than 24 hours (by status-change time) from its folder (`AtomicInstall.removeStaleStaging`: only hidden `.<name>.xlsx.tmp-<uuid>`, `.<name>.manifest.json.tmp-<uuid>` and `.<name>.tsr.tmp-<uuid>` regular files and `.<name>_csv.tmp-<uuid>` real folders, at most 500 entries read, `lstat`-checked, never a link or another tool's `.tmp-` file). `AtomicInstall.stagedURL` is the one staging name every stager builds and `removeStaleStaging(scope:)` reads back; `AtomicInstall.write` runs the same sweep over its own folder with the `.workspace` scope (any staged regular file, so a crashed `.json`, `.last` or config write is cleaned), while the report writers keep the narrower `.reports` scope; `write` sweeps a folder once per process, and keeps only the permission bits `0o777` of a file it replaces. The workbook is built in memory and written once with an exclusive create, and each CSV is created through the staging folder's descriptor (`openat`, `O_EXCL|O_NOFOLLOW`). Each CSV carries its tab's title rows as the workbook has them, has no UTF-8 BOM (as the existing CSV exports), and the folder has no `.sha256` sidecar of its own; the run manifest lists each CSV. A folder is told by its `_csv` name suffix (`ReportEngine.isCSVFolderName`), never an extension, so a profile such as `acme.example.com` works. A failure is one `[warn] CSV folder not written: …` line (never `[partial]`), as for the companion HTML. `archiveOldRuns` moves the folder with its workbook; a `_csv` folder with no workbook of the same name is never moved. The Reports list shows the folder as one row (`ReportLibrary.isCSVFolder`: a real folder, not a link, kind "CSV folder"), not its files, with no size when it holds more than `ReportLibrary.maxFolderEntriesRead` (500) entries. A scheduled run's status JSON records it as `csv_folder_path` (`ReportEngine.generateReport`/`schoolGenerateReport` return it as `GeneratedReport.csvFolder`). The Generate sheet's "What will be written" adds the folder when `output.csv_folder` is on. Not covered: the HTML, PDF, period and fleet reports, and the standalone CSV exports.
+
+**Run manifest and timestamp (2.12).** Once a generate run's files are on disk, `ReportEngine.sealRun` (`ReportEngine+RunManifest.swift`) writes `<stem>.manifest.json` named after the workbook, else the run's first file (`RunManifest.manifestURL(for:)`). `CLIBridge.generateAll` seals once after its last format over everything the run wrote, gathered in a `RunArtifacts` (the workbook, its companion HTML and CSV folder, and the HTML, PDF and inventory CSV formats; a folder chosen on the Generate sheet now takes the CSV too, so the run's files share one folder); every step called on its own seals what it wrote through `RunArtifacts.record`: `CLIBridge.generate` and `schoolGenerate` (Overview, onboarding, collect-then-generate) after the companion HTML, and `generateHTML`, `generatePDF` and `exportInventoryCSV` (the Reports screen's PDF and CSV save-panel exports) over their one file; `scheduledRunSingle` and the CLI's `generate` and `html` call `sealRun` themselves. A folder chosen on the Generate sheet takes the School workbook too (`schoolGenerate(outputDir:)`). The manifest (`RunManifest`: `format` `jamf-reports-run-manifest`, `version` 1, `generated_at`, `generator`, `artifacts` of `{name, size, sha256}`, names relative to the folder, a CSV folder's files as `<folder>/<file>`) hashes each file through `BoundedFile.fingerprint(_:inside:)` (the one hash reader, the folder as the root, so a link anywhere below it is refused and no manifest is written); a CSV folder is listed through `RunManifest.entries(of:)` (`FileManager.snapshotFolderEntries`, a linked folder refused, at most 500 entries) with one dot-file rule for `build` and `verify`: only Finder's `.DS_Store` is ignored, any other dot-file is listed. The manifest is staged hidden and installed through `AtomicInstall`. With `output.timestamp_authority` set to an https URL (`OutputConfig.timestampAuthorityURL`; anything else is off, and Config Doctor names a non-https value by host and a non-text one) and confirmed on this Mac for the exact value the run loaded (`SharedConfigPin.timestampAuthorityAllowed(_:profile:)`), `TimestampAuthority.stamp` POSTs an RFC 3161 TimeStampReq (`TimestampToken.request`: version 1, the manifest's SHA-256, a random 64-bit nonce, certReq). What leaves the Mac: that request body, the fixed headers in `TimestampAuthority.headers` (`Content-Type`, `Accept`, `User-Agent: JamfReports`, `Accept-Language: *`, replacing CFNetwork's build and language defaults) and the ones CFNetwork adds (Host, Accept-Encoding, Content-Length, Connection), over TLS to that host. 15 s for the whole exchange, a redirect followed only to https on the same host and port, the reply read up to `RunManifest.maxReplyBytes` (1 MB). A reply is saved as `<stem>.tsr` (the full TimeStampResp, as `openssl ts` reads it) only when it is granted, its TSTInfo imprint is the manifest's SHA-256, its nonce is the one sent and its CMS signature verifies (`TimestampToken.inspect`, `CMSDecoder`; Security.framework reports an embedded TSTInfo as needing detached content, so the signature is checked over the content the token carries). When no new `.tsr` is saved, one an earlier run of the same name left is removed, so a fixed-name run (`timestamp_outputs: false`) never leaves a reply beside a manifest it does not sign. Any failure is one `[warn] run manifest not written: …` or `[warn] report timestamp not saved: <step>: <reason>` line naming the host, never the URL (it can carry a token), never `[partial]`; the run's result stands. `jamf-reports verify <manifest>` recomputes every artifact (OK, CHANGED, MISSING, UNREADABLE; a name with `..`, a leading `/` or an empty component is refused), fails a manifest that lists no artifacts, reports anything in a listed folder that the manifest does not name as EXTRA (each file, an empty subfolder as `<name>/`, links not followed, 500 entries at most), and so is a top-level `<stem>.*` or `<stem>_csv` entry it does not list (`RunManifest.runExtras`; the manifest, its `.tsr` and a listed file's `.sha256`/`.manifest.txt` sidecar excepted), shows every field a manifest or token carries through `ConfigSchema.fullDisplayText`, and, with the `.tsr` beside it, checks that its imprint is the manifest's own SHA-256 and its signature verifies, then prints the authority's signing time (TSTInfo `genTime`), the signer certificate's SHA-256 fingerprint (to compare with the one the authority publishes: the subject text of a self-signed certificate can say anything) and whether the chain validates under this Mac's trust at that time (`kSecPolicyAppleTimeStamping`), always followed by `RunManifest.sealScopeNote` (the token shows the manifest existed by that time, never who wrote it), and a `Warning:` line when `genTime` is more than `RunManifest.maxSealGap` (300 s) from the manifest's `generated_at` (exit code unchanged); a self-signed authority such as FreeTSA prints "not trusted" and still passes. With no `.tsr`, or an untrusted chain, one more line (`RunManifest.untimestampedNote`, `untrustedChainNote`) says the match holds only if the manifest, and the signer fingerprint, come from a source the reader trusts; exit codes are unchanged. Every name and field `verify` prints, the manifest's own file name included, goes through `fullDisplayText`; the CLI's tty escape runs as well. Exit 1 when an artifact differs, an extra file is present or the timestamp does not hold; with `--signer-sha256 <hex>` (`RunManifest.normalizedSignerSHA256`: 64 hex digits, colons and spaces dropped) also when there is no `.tsr`, the token carries no signer certificate, or its SHA-256 is another, and a matching signer prints an `OK` line in place of the untrusted-chain note. School workbooks rotate through the same `archiveOldRuns` (`rotateRuns`). `archiveOldRuns` moves, with an old workbook, the top-level entries its manifest lists that this app's formats write (`RunManifest.listedFiles`: an `.html`, `.pdf` or `.csv` regular file or a real `_csv` folder, `lstat`, no hidden name, never another workbook), and never replaces an archive entry for one of them (`moveToArchive(replacing: false)`: one `[warn]`, both left in place), since the manifest is peer-writable; then the manifest and `.tsr` only when every file of the run moved, else one `[warn] Run manifest … left in the report folder` line; manifests and replies are never counted as runs. Retention never takes them (`SnapshotRetentionService.isSnapshotFile` needs a snapshot stamp); the Reports list does not show them (`ReportLibrary` lists `xlsx`, `html`, `pdf` and `csv`). The address is treated as a credential like `notify.url`: the From config.yaml tab shows `(set)`, a config.yaml backup copy replaces it with `timestamp_authority: ""` and a comment naming the host (`ConfigService.scrubbedForBackup`), the diagnostic bundle's redactor masks it, and its host joins the hosts every shared log and bundle masks (`DiagnosticBundleService.serverHosts`, which config.yaml can only add to, and only a dotted host or a bracketed IPv6 literal, `seedableHostForms`; `seedServerHosts` drops any seed that is a `LogRedactor.commonLogWords` word, so no host can mask `[partial]`). FreeTSA (`https://freetsa.org/tsr`) is a free test service, not a qualified authority. LibreSSL 3.3.6 on macOS 15.7.7 and 27 accepts `-sha256` in `openssl ts -query` (not in its usage text) and `openssl ts -verify -data <manifest> -in <stem>.tsr -CAfile <authority CA>` verifies the reply. Not covered: the chart PNGs (not moved by rotation either) and the period and fleet reports. The test fixture is FreeTSA's real reply, captured once (`Tests/JamfReportsTests/Fixtures/timestamp`, see its README).
+
+### shared_workspace config (2.7.0 — multi-machine coordination)
+
+```yaml
+shared_workspace:
+  enabled: true                   # omit for auto (on when the workspace is synced)
+  claim_ttl_minutes: 45           # clamped 5–720
+  min_collect_interval_hours: 12  # 0 disables the freshness check
+```
+
+Lives in the workspace's `config.yaml` **because every machine sharing the folder
+must agree on it**. The workspace root itself does not — that is per-machine, in
+preferences, via `WorkspaceRootStore`. `enabled` is tri-state: absent means decide
+from the storage (`CloudStorage.isSharedStorage`), explicit values force it either way (a share the provider
+detection misses, or a local folder that merely sits under a synced path).
+Consumed by `ReportEngine.coordinationGate` — one decision covering freshness
+AND the claim. A config.yaml that does not decode still coordinates when its raw `enabled` is true (`SharedConfigPin.current`), else by the storage; a raw false is not honoured there. Since 2.12 (environment model P8) the once-per-day guard and that gate run in
+`CollectRouter` (`ReportEngine.environmentGate`, after the pin checkpoint and before any product),
+not inside `collect`, so a stand-down or the guard stops Jamf Pro, Jamf School and Jamf Protect
+alike; "should I collect" still sits ahead of "can I collect", so a peer mid-collect is a reason to
+stand down whether or not this Mac has the binary. It returns `.standDown(reason)` or
+`.proceed(state, notes:)`; the router takes `.stop(disposition)` or `.proceed(holdsClaim:)` from
+`environmentGate` and releases the claim when the run returns or throws, renewing it until then every `SharedWorkspace.claimRenewal` (5 minutes, at most half the TTL; `SharedWorkspace.ClaimHold`, whose `end()` stops the renewal before the release, so none lands after it; a renewal touches only this Mac's own claim and stops, with one log line, on finding another Mac's or none; the scheduled generate holds its claim the same way), as the merge renews its own. `holdsClaim` is false for
+a forced run proceeding alongside a live peer, which is what stops that run releasing someone
+else's lease. The router also stamps this Mac's activity (`SharedWorkspace.recordActivity`) after
+a run on shared storage. `CollectRouter.run(gate:)` is the test seam.
+Also consumed by the Config Doctor's cloud family, and by `HeadlessRun.swift`'s
+scheduled generate (`operation: "generate", checkFreshness: false` — "has someone collected recently" governs collecting, not rendering).
+
+Because every Mac writes this config.yaml, each Mac pins the folder, retention, Protect-profile and webhook values it was set up with (`SharedConfigPin`) and ignores a later change, from a peer or a hand edit on this Mac, in every context (screens, Generate, exports, scheduled runs, the CLI) until its operator confirms that key in Config Doctor; an absolute folder or `retention.mode: delete` already in the file at first sight stays unconfirmed until then, and a peer's `shared_workspace.enabled: false` does not switch pinning off.
+
+`collect` takes a `locateJamfCLI` seam so the whole collect body is reachable
+in tests; a stub must NOT be named `jamf-cli`, since `CLIBridge.codesignGate`
+keys on exactly that filename. `DailySummary.collectedByHost` records which
+machine produced a day's data, written only when the data folder is shared storage
+(`CloudStorage.isSharedStorage`, `ReportEngine.collectingHostLabel`).
+
+**Platform-only kinds (2.7.0).** `ReportEngine.platformOnlyKinds` —
+`compliance-devices`, `compliance-rules`, `ddm-status`, `blueprint-status` — are
+served only by the Jamf Platform API. `collect` resolves the profile's auth
+method once per run (`ProfileAuthMethod.resolve`) and skips them when
+`ReportEngine.nonPlatformAuthMethod` returns a method, logging
+`[skip] <kind>: requires a Platform API profile (auth-method is <method>)`.
+Nothing is recorded for a skipped kind: a command the profile's API cannot serve
+is not a failure, so it must not advance a failure counter, reach
+`degradedKinds`/`[partial]`, or count toward the outage guard. The rule fails
+toward collecting — an unknown auth method (no jamf-cli, probe failed, profile
+absent from its config) skips nothing, because "we could not ask" must never be
+read as "not platform". A tenant-level Platform API profile (`tenant-id` set and no
+`environment-id` in `jamf-cli config list`) also skips
+`ReportEngine.environmentLevelKinds` (`compliance-rules`, `compliance-devices`,
+`blueprint-status`), logging `[skip] <kind>: needs a platform environment integration`,
+because Jamf Account does not offer those permissions at that level. `ddm-status` is
+still collected: the gateway still answered tenant requests to DDM reporting on
+2026-09-04.
+
+**Compliance Benchmarks (2.8.1).** `pro report compliance-rules` and `compliance-devices` take a
+benchmark title. `ReportEngine+ComplianceBenchmarks` lists benchmarks once per run
+(`pro compliance-benchmarks list`), narrows them to `platform.compliance_benchmarks` when set
+(empty collects every benchmark on the tenant; configured titles are trimmed and deduplicated,
+and jamf-cli matches them exactly; a title two benchmarks share is skipped), runs both reports per
+title and saves one snapshot per kind whose rows carry `benchmark`. The workbook's Compliance Rules sheet ends with a Rule ID column (`ruleId`, 2.11; Pass Rate stays text, since a reader set up on one layout breaks when a column's type or place changes), and the Overview's Top failing rules shows the rule title, the ID only for a row with none. A tenant with no benchmarks
+lands empty snapshots. A failed listing fails both kinds with its exit code. Configured titles of
+which none can be collected fail both kinds with the permanent `.noConfiguredBenchmark` cause,
+whose hint lists the tenant's titles, and save nothing, so the last snapshot stays the newest.
+
+**Failure causes (2.8.1).** `recordUnlandedAttempt` classifies a jamf-cli attempt that exits
+non-zero or returns no data with `FailureCause.classify` (the JSON envelope on stdout, or what
+`StderrSignalWatcher` saw on stderr for commands that exit 0 without data: a
+`permission denied (HTTP 403)` line is a missing permission, `ddm-status`'s
+`No DDM declaration data found.` is `.noDeclarationData`, which cannot tell an environment with
+no declarations from refused device reports, and `update-status`'s 503 naming the Managed
+Software Update Plans toggle is `.softwareUpdatePlansOff`), stores it in
+`state/<kind>.cause.json` (removed on landing, outside the manifest), and appends
+` — cause: … — hint: …` (each part only when known) to the Run History warning line.
+`blueprint-status`'s `No blueprints found.` with exit 0 lands an empty snapshot instead,
+because a failed listing exits non-zero. A
+`patch-device-failures` document with a `fetch_error` records `FailureCause.fetchError` (a 403
+is a missing permission). `isCollectDead` asks whether any kind landed, not whether any
+exited 0.
+
+**Collect timeouts (2.10).** Every jamf-cli call `collect` makes has a limit, so a call
+that accepts a request and never answers cannot hold the tick lock until its 6-hour give-up:
+`ReportEngine.collectKindTimeout` (60 minutes; Pro kinds through `invokeWithRetry`, the
+dashboard, each benchmark title, and the School and Protect loops), `deviceCallTimeout` and
+`patchDefinitionTimeout` (180 s), `authProbeTimeout` (60 s). `collect(kindTimeout:)` is the test
+seam. A stopped call returns `CLIBridge.exitCodeTimedOut` and lands as an ordinary failed attempt
+(see the exit-code table); `ReportEngine.exitText` words it "timed out" in the Run History line,
+`FailureCause.label` and `explainExit` say the same, and it is outside `retryableExitCodes`. Each
+kind's duration is logged as `[info] <kind> took Ns`, so the limit can be judged against real
+runs. The auth confirmation probe returns `AuthProbeResult` (`alive`, `rejected`, `unconfirmed`;
+a Bool literal reads as the first two): a probe that timed out is `unconfirmed`, which logs a
+`[warn]` and is not auth-dead, so it never throws `authExpired`. In the device scan,
+`ReportEngine.deviceTimeoutStopThreshold` (3) consecutive timed-out calls of one call type stop
+that call type for the run (`[warn] stopped <kind>: 3 calls in a row timed out after 180 s`) and
+record the kind failed with exit -2 like the exit 5/6/8 stops (the `[partial]` line reads
+"stopped after repeated timeouts"); any other result resets the count, and -2 stays retryable.
+The patch-definition walk (`patch-release-dates`) stops the same way. `DeviceCallLimits`
+(timeout, threshold) is the test seam, passed through `collect(deviceLimits:)` and
+`collect(patchDefinitionLimits:)`. `StateFileStore` keeps the number of consecutive timeouts per
+kind in `<kind>.timeouts` beside the `.fail` file (an older build reads only the two- and
+three-field `.fail` forms, so the count is not in it; a missing file reads as 0), and
+self-remediation and the tick's same-day retry (`lastFailureRepeatsOnRetry(countingRepeatedTimeouts:)`)
+leave a kind alone after `WorkspaceStore.repeatedTimeoutsBeforeBackoff` (2) in a row; Collect now
+and the next day's run still try it. jamf-cli's own give-up on a server that never answers
+(exit 1, message containing `FailureCause.serverTimeoutMarker`, "the server did not answer in
+time") counts toward that streak (`FailureCause.serverTimedOut`, `isTimeout`) and is not retried
+inside the run (`invokeWithRetry`): jamf-cli already waited out its limit at every page size.
+Its cause carries the app's hint (`FailureCause.serverTimeoutHint`), not jamf-cli's, which names
+`--page-size`, `--section` or `--filter`, flags the app chooses (jamf-cli #476).
+The planner holds the same streak: `StateFileStore.timeoutHoldUntil(report:)` is 20 hours
+(`timeoutHold`, under a daily schedule's cycle since the failure is stamped with its run's start)
+after the last failure once two in a row timed out, and `planCollect` and
+`planSchoolCollect` (`timeoutHold:`) skip the kind until then with
+`CollectSkipReason.repeatedTimeouts` unless `force`, because the due check reads the last
+success only and a kind that never landed is otherwise due in every collect of its tier.
+**Slow sources last (2.12).** `collectOneKind` and the School loop record each attempt's
+seconds in `<kind>.took` (`StateFileStore.recordDuration`, `lastDuration(for:)`; best effort,
+outside the manifest). `ReportEngine.slowLast` moves the planned sources whose last attempt took
+over `slowSourceThreshold` (120 s) to the end, shortest first; everything else keeps the matrix
+order, and `slowLastLine` logs `[plan] running last (slow on their last run): …`.
+**Refused for size (2.12).** `BoundedFile.readLogged` records a snapshot over its limit as a
+`SizeRefusal` (kind, MB, limit; `allSizeRefusals`, reset by `resetSizeRefusals` at the start of
+`generate` and `generateHTML`). `CoreDashboardError`/`SchoolDashboardError.noCachedData` word the
+skip line from it ("the ea-results snapshot is 402 MB, over the 256 MB this Mac reads; left
+out"), `ReportEngine.reportSizeRefusals` logs one `[warn]` per kind and raises
+`AttentionCode.snapshotTooLarge` (cleared by a workbook run with none), and the HTML appendix
+lists it under "Not included". The per-device scan kinds are inventory kinds (256 MB).
+**Early summary (2.12).** Before the first slow source and before a due device scan, `collect`
+writes today's summary once (`writeEarlySummary`), only when every source attempted so far
+landed, so the dead-run verdicts at the end still decide a run with a failure; the end of the
+run rebuilds it (`freshSummaryIsBetter`). Config Doctor's `retention.data_folder_size` (probe
+runs only) suggests retention when the data folder passes `dataFolderSuggestionBytes` (20 GB)
+with retention off.
+**Stopping between sources (2.12).** `ReportEngine.runStop` (task-local, set through
+`stoppingBetweenSources(profile:)` by `scheduledRunSingle` and by the app's automatic collects:
+`recordingAutomaticCollect` for self-repair and catch-up, `runBackgroundRefresh`; the budget is
+per workspace, so a multi-profile schedule gets one each) is asked before each source of the Jamf Pro, School, Protect and Security
+Cloud loops, before the device scans and before the after-matrix sources (`stopsRun`).
+`RunStop.evaluate` answers `.manualRefresh` while `ManualRefreshRequest.pending()` is not `.none` (a per-Mac
+file in Application Support the app posts, 35-minute lifetime) and `.budgetUsed` once the run has
+held the lock for `jamf_cli.run_budget_minutes` (default 45, clamped 10-240;
+`scan_budget_minutes`, default 30, is decoded for the scan passes). A stop logs
+`ReportEngine.stoppedEarlyMarker` with what is left, records nothing for those sources, is never
+`[partial]` (a summary it could not write yet is `[info] summary not written yet:`), and `CollectHonestyWatcher` reads the marker as `retryCouldHelp` (Run History and the GUI).
+**Split collect (2.13, spec `2026-11-25-split-collect-design.md`).** The tick reads the stop as
+values, not log text: a scheduled run binds `ReportEngine.runProgress` (`RunProgress`: planned
+names from `collectPlanLines`, left names and the `RunStop` from `stopsRun`), and `runSchedule`
+puts `SplitCollect.continuableStop` (a budget stop, or `manualRefresh(sameWorkspaceFull: false)`;
+never a Protect-only environment or a non-collect mode), `planned`, `left` and
+`failureRetryCouldHelp` (`retryCouldHelp(countingStop: false)`) on the outcome
+(`ProfileOutcome` keys `stop`, `planned`, `left`, `failure_retry_could_help`). `TickLoop.runDue`
+records a per-Mac `TickState.splitDay[label]` (`SplitDay`: the start's local day, per profile,
+`""` for single-profile, planned and left names, and `failed`); a stop with no failure counts no
+retry and stamps no success. `TickScheduler.due` adds one `.continuation` when nothing else is due
+(an open split day today, and no `failed` or the retry backoffs spent), a Run now marker on an
+open split day runs as `.continuation`, and `retryIsDue` is false for a clean open split day, so
+a continuation is never turned into a retry. A continuation stamps `lastStarted` only, runs with
+`isSameDayRetry`, unforced (Jamf School's `jamf-cli-full` included) and only for the split day's
+profiles; a profile the run no longer answers for (`considered`) leaves the split day, and a
+continuation whose profiles are all gone runs nothing (never `profilesToRun`'s run-everything
+fallback). `failed` is the label's verdict over every stored outcome. One run's phases (Jamf Pro,
+Protect, Security Cloud, the scan) add their leftovers to `left`. A run that stops at its budget
+(`stoppedAtBudget`) posts no success card (`SplitCollect.postsDaySignals`), so a split day posts one, at the run
+that finishes it, and none when its later part never runs; metric alerts still go out (the ledger sends each rule once a day); a continuation that stops again also skips its report (`continuesLater`), while the
+day's first part keeps its own. A fire or catch-up clears the label's split day; nothing continues
+past midnight. A run with the scan tier collects `school-devices` regardless of its cadence while the School
+scan is due (`planSchoolCollect`), so a continuation hands the scan its input.
+`ManualRefreshRequest` names its workspace and `full`; an older one-line file reads as a full
+refresh of the run's own workspace. The schedule pill reads In progress while a clean split day
+is open (`WorkspaceStore.withLastRuns`, from `RunHistoryService.newestFinishedRuns`, filled by
+`refreshAutomationHealth`), and `SplitCollectCard` (Automation and Schedules) shows N of M and
+Continue now. `ScheduledRunRecorder` keeps 50 logs per label and 200 per workspace. `WorkspaceStore.manualCollectMayStart` (the
+three GUI collect paths) posts the request when a scheduled run in another process holds the
+lock or an automatic collect runs in this app (`automaticCollectsRunning`), waits up to `manualRefreshWait` (30 minutes; 0 under XCTest) polling the lock, then
+collects; `manualCollectMustWait` still refuses for an in-process collect or a jamf-cli update.
+**Add-on products (2.12).** `planAddOn` plans `protectCommandMatrix` and `security-risk`: unforced
+(`ReportEngine.addOnCollectForced` false, set by `CollectRouter.run` from `force`) a source waits
+the refresh cadence, but only within the local day it last landed (the daily summary takes these
+figures from the run that landed them), and the timeout hold; a Protect-only environment always collects everything.
+**Patch titles one at a time (2.12).** When `pro report patch-status` ends in a timeout (the
+app's limit, or `FailureCause.serverTimedOut`), `collectPatchStatusByTitle`
+(`ReportEngine+PatchByTitle.swift`) runs in the same collect: `pro classic-patch-titles list` for
+the ids (the same ids the report uses), then `pro patch-software-title-configurations
+patch-summary <id>` for each, 4 at a time under `patchDefinitionLimits`, stopping after three
+timeouts in a row (the app's limit or jamf-cli's own "did not answer in time", through
+`FailureCause.exitCountingServerTimeout`, which the device scan and the release-date walk use
+too), on exit 3, 5, 6 or 8, or when `runStop` answers (then nothing is recorded and the run
+logs the stop marker). A walk that fails after the report's own timeout records nothing more,
+so the report's timeout streak and hold stand, unless the walk timed out too (the title list or
+three titles in a row): that is a second timeout in the run, so the hold starts at once. A streak
+of `StateFileStore.chronicTimeouts` (4) holds for `chronicTimeoutHold` (7 days) instead of 20 hours. `patchStatusRow` builds the report's row
+(`compliance_pct` rounded as jamf-cli rounds it, `N/A` with no devices). The snapshot is saved
+only when every title answered; otherwise the kind records a failure and nothing is written. A
+walk that lands after the report timed out writes `state/patch-status.by-title` (a walk inside
+the period does not renew it), and for `patchByTitlePeriod` (7 days,
+`StateFileStore.patchByTitleUntil`) `collect` skips the report and goes straight to titles, forced
+or not; the report landing again clears it. While it is in effect `timeoutHoldUntil` holds
+`patch-device-failures`, which has no per-title form.
+Kinds that start with the same request share one streak and one hold
+(`StateFileStore.sharedRequestKinds`: `patch-status` and `patch-device-failures`, both the
+patch-title list), and `collectSkipKinds` adds `patch-device-failures` when `patch-status` is listed.
+`patch-release-dates` walks the `patch-status` snapshot and records nothing without one, so
+`evaluateFreshness` leaves it out until `patch-status` has landed, and `collectSkipKinds` adds it
+whenever `patch-status` is listed.
+`runAndCapture` and `run` also stop waiting for pipe EOF (one routine, `ProcessCompletion.processExited`)
+`CLIBridge.eofGraceAfterExit` (3 s) after a normal exit, so a process the child left running
+cannot hold the call; it returns what was read.
+
+**Other jamf-cli calls (2.10).** Three more calls that can run under the tick lock have
+limits: the `pro auth token` probe in `CLIBridge.authGuard` (`CLIBridge.tokenProbeTimeout`, 60 s;
+`probeToken` tells a timeout from a rejection, and a timeout logs one `[warn]` and lets the command
+run, as `collect` does for `AuthProbeResult.unconfirmed`, never the re-authenticate error),
+`CLIBridge.backup` (`backupTimeout`, 2 hours; `CLIBridge.run` takes the same `timeout:` as
+`runAndCapture`; a timeout logs one `[error]` naming the limit, removes the staging folder like any
+failed exit, and returns -2, which `backupOutputIsPrunable` refuses), and `DefaultCLIExecutor`
+(`defaultTimeout`, 60 s, `execute(_:timeout:)` per call; a timeout throws
+`CLIExecutorError.nonZeroExit(code: -2, ...)` naming the limit). Left unbounded by decision: the
+group-hygiene run from its screen, backup diff (local only), the multi-profile command,
+onboarding Validate and the two semaphore waits. The Health Audit's `pro audit` and its Platform
+checks (`CLIBridge.audit`) take `collectKindTimeout`, since the launch sweep runs them unattended.
+
+**Jamf Protect in backups (2.11).** A Jamf Pro workspace with `protect.enabled` and a
+`protect.profile` backs up Protect with every `CLIBridge.backup` (the Backups screen, the
+`backup` command and the scheduled `backup` mode): after `pro backup` (2.11: whether it succeeds, exit 0 or 7, or fails; a failed Pro part's files are removed first) and before the staging folder is renamed, `backupProtect` runs `-p <protect profile> --no-input
+protect backup --output <staging>/protect` (`ProtectBackup.arguments`; the file format is
+jamf-cli's default), so one backup folder holds both products. When the Pro part failed and Protect left objects, the folder is kept with `products.pro` failed, stamped with this Mac's host ID, and the run still fails with Pro's exit; `pro diff` refuses it (`CLIBridgeError.backupWithoutPro`), and the Backups screen marks it (`BackupRecord.proFailed`: a list line, a banner for the latest, no Diff); otherwise staging is removed as before. It has its own limit
+(`ProtectBackup.timeout`, equal to `backupTimeout`; `backup(protectTimeout:)`), run through the
+same timed `run`. **Jamf School (2.12):** a School workspace with a Protect profile
+(`EnvironmentProfiles.isSchoolWithProtect`, `protect != nil`; the predicate `backupRefusal`,
+`backupProfile`, the scheduled `backup` guard, `plan` and `syncedStorageChoice` share) backs up
+Protect alone: `backupProfile` returns nil, `pro backup` never runs and `products.pro` is
+skipped with the fixed `BackupProductResult.noJamfProReason` (`isNoJamfPro`), not Partial, with no
+Jamf Pro synced-storage choice. A failed Protect part's exit is the run's, and a partial one
+that exits non-zero reads as exit 7, so the kept folder is stamped and pruned; a skipped Protect part writes no folder and logs a `[partial]` line
+(`CLIBridge.nothingKeptLine`). Retention counts such a backup like any other (a
+`noJamfProReason` record is not `proMissing`), the Backups tab shows for it, the screen drops the
+"Jamf Pro part skipped" line and banner (`BackupRecord.noJamfPro`), and Diff stays off
+(`leavesNoJamfProBackup`; Diff Selected and Diff Latest are disabled for any backup that
+`lacksJamfPro`). A School workspace without Protect is refused as before, and a
+Protect-only environment still is. `ProtectBackup.plan` decides first: not connected (no Protect,
+or a School workspace without a Protect profile) changes nothing, not even the manifest, and evaluates neither check below; a config.yaml
+that exists but does not decode skips Protect with one `[warn]` line naming the decode error (the scheduled
+backup adds none of its own) and a skipped manifest result; with
+Protect connected it skips with one `[warn] Jamf Protect not backed up: <reason>` line when
+`SharedConfigPin.protectAllowed` is false for the environment's Protect name (`protect.profile` drifted, or not the pinned name), when `protect.profile` is
+blank or unusable, when it resolves to a known product other than Jamf Protect (`ProfileAuthMethod.protectRefusal`), or when the workspace is on shared storage (`BackupMaintenance.
+sharedStorageDescription`: a provider path, a folder a File Provider syncs such as iCloud
+Desktop & Documents, a non-local volume, a sync marker or
+`shared_workspace.enabled: true`), because the credential-bearing files jamf-cli writes (HTTP
+action configs' request headers, data forwarding) would sync to every Mac, unless
+`protect.backup_on_synced_storage` is true as this Mac may use it
+(`SharedConfigPin.protectBackupOnSyncedStorage`; a non-boolean reads as false and Config Doctor
+warns), in which case the run logs one `[info] backing up Jamf Protect to synced storage` line
+naming the place and the setting: the organization's storage policy decides, so the skip line
+names the concern and the setting (`ProtectBackup.syncedStorageReason`), the Backups screen shows it beside a "Back up Jamf
+Protect in this folder" switch (`ProtectBackup.syncedStorageChoice`, written by
+`BackupChoiceConfigWriter` through `saveBlock` and confirmed on this Mac), and Config Doctor
+suggests the setting while backups leave Protect out (`protect.backup_synced_storage`). `manifest.json` then carries `products.pro` and `products.protect`
+(`BackupProductResult`: `state` ok, partial, failed or skipped; `exit_code`; `reason`;
+`object_counts` per resource folder; `failures_file`); a manifest without `products` reads as
+before. `ProtectBackup.result` classifies the run: exit 0 with objects and no `_failures.yaml` is ok; a
+non-zero exit (7, or any exit with a `_failures.yaml`) that left files, or exit 0 with a
+`_failures.yaml` or with no objects exported (reason "no objects exported"), is partial; everything else, a timeout included, is failed and its files are
+removed. A part partial only because a clean run exported nothing (`isEmptyExport`) is reported
+as backed up: an `[ok]` line, the attention item cleared, no `[partial]`. A partial or failed
+Protect part never costs the Jamf Pro backup or changes its exit: the run logs a `[warn]` line
+(naming `protect/_failures.yaml` when present) and a `[partial]` line that says how the Jamf Pro
+part ended (`ProtectBackup.proBackupClause`), so `CollectHonestyWatcher.incomplete` is true and Run History reads the run as Partial
+(the scheduled backup's completion line is itself a `[partial]` line, inside the 1 KB log tail
+Run History reads). Backup mode is not a collect mode (`runsAtLoad` false), so Partial triggers no
+same-day retry. `BackupMaintenance.pruneScheduledBackups` leaves a backup whose Protect part is partial or failed out of its candidates (neither counted toward the newest 10 nor removed) until a newer candidate, under the same host scoping, has a complete Protect part; it is then counted and pruned like any other, and a Pro-failed backup is removed rather than counted (only when the folder holds nothing but `protect/`, `manifest.json` and dotfiles, `BackupMaintenance.holdsOnlyProtectPart`; otherwise it is kept, out of the count, with a `[warn]`), so a run of Pro failures cannot push out real Jamf Pro backups. At most `max(keep, BackupMaintenance.maxHeldBackups)` (10) are held, the newest; older held backups are released the same way, so a Protect part that fails every run cannot keep every backup.
+A part that is partial only because a clean run exported nothing (`BackupProductResult.
+isEmptyExport`: exit 0, no `_failures.yaml`, no objects) stays a candidate, so a Protect tenant
+with nothing to export does not keep every scheduled backup (`keepsBackupFromPruning`).
+jamf-cli's 0600 on credential files survives the rename into the final folder, and
+`WorkspacePermissionHardener` only tightens (0600 files, 0700 folders). The Backups screen shows
+the latest backup's Protect result in a banner (`BackupProductResult.protectSummary`); the diff
+(`pro diff`) stays Jamf Pro only and its sheet says Protect is not compared. `protect restore`
+is never offered.
+
+**Jamf Pro on synced storage (2.12).** `pro backup` writes configuration that can hold secrets, so on storage other Macs reach (`BackupMaintenance.sharedStorageDescription`, the test Protect uses) the Jamf Pro part is the operator's per-workspace choice, `backup.pro_on_synced_storage` (`BackupConfig`; absent means not chosen yet, a non-boolean or a non-mapping `backup:` reads as false and Config Doctor names it), pinned per Mac in `SharedConfigPin` (`proBackupOnSyncedStorage`, the Protect rule: a change to false applies at once, a true waits for a Confirm). `ProBackup.plan` decides inside `CLIBridge.backup` before `pro backup` runs (`SharedConfigPin.proBackupSetting`: notChosen, declined, allowed, awaitingConfirmation; shared storage here also counts a workspace this Mac holds a pin for, `sharedStorageDescription(pinnedIsShared:)`): local storage runs as before; true runs with one `[info]` line; false, a config.yaml that does not decode, and a true waiting for a Confirm skip; absent skips for a new workspace, but a workspace where this Mac stamped a scheduled backup with a Jamf Pro part and its own `TickState` records a backup schedule covering the workspace succeeding (`BackupMaintenance.hasScheduledJamfProBackup`, `.jrc-host`; a peer can forge the stamp, not the state) runs `BackupMaintenance.graceRunsBeforeAsking` (3) more scheduled runs (counted per Mac in `ProBackupGrace`, Application Support; an unreadable count reads as used up; a manual backup does not use one; seeing any explicit value exhausts it) with `AttentionCode.proBackupChoiceNeeded` open, then skips. A skip logs one `[warn] Jamf Pro not backed up: <reason>` (never `[error]`, no failure record, backup mode never retries), exits 0, still runs the Protect part. With Protect objects it writes the folder with `products.pro.state: skipped` and a fixed reason; with none it writes no folder at all (the staging folder is discarded and one `no backup written` line, `[warn]` when the run is Partial, replaces the closing line), since an empty folder only held back retention. `CLIBridge.backupRun` returns the folder it finished (`BackupRun.folder`, nil for none) and the scheduled run and the CLI pass it to `BackupMaintenance.performPostSuccessHousekeeping(justFinished:)`, which stamps that folder and nothing else (a nil folder stamps nothing, so a peer's newer folder is never claimed). It also logs one `[partial]` line, so the run reads as Partial, only when nobody has chosen (the item is raised then) or a true waits for a Confirm; an explicit false or an undecodable config.yaml is the operator's decision or unknowable, not Partial. `BackupProductResult.leavesNoJamfProBackup` (failed or skipped) is the one test for a backup with no Jamf Pro files: retention (`holdsOnlyProtectPart`), Diff and `BackupRecord.lacksJamfPro` use it. `BackupChoiceConfigWriter` writes either key through `saveBlock`; the Backups screen shows both switches in one card and Config Doctor suggests the setting while Jamf Pro is skipped (`backup.pro_synced_storage`). A config.yaml that does not decode does not make local storage count as shared for this decision, but its `shared_workspace.enabled: true`, read from the raw file as the pin reads it (`SharedConfigPin.current`), still does.
+
+**Per-device scan phase (2.8.0).** `ReportEngine+DeviceScan.runDeviceScanPhase`
+runs at the end of `collect` — after `enforceCollectVerdicts`, before
+`finalizeCollect` — for the scan tier only, and is skipped by
+`skipExpensive`. It walks the `computers` snapshot (`id` top-level,
+`managementId`/`declarativeDeviceManagementEnabled` under `general`) with at
+most `deviceScanConcurrency` (4) jamf-cli processes and writes
+`ddm-device-status` and `mdm-command-health` through `saveSnapshot`, so
+manifest, retention and freshness counters apply unchanged. Rules: a 404 on
+status items is `ddmReported: false`, never an error; exit 5, 6 or 8 on a
+device stops the affected call type for the rest of the run (one log line
+naming the privilege, the rate limit, or the refusal). Exit 3 first runs one
+`pro auth token --refresh` check (`defaultAuthConfirmationProbe`, shared by
+every device rejected at the same moment) and retries that call once when a
+fresh token is issued; a failed check or a second exit 3 stops both call
+types. A stopped kind records failed WITH the stopping exit code, so a policy
+refusal (exit 8) or a credentials stop (exit 3) picks up the matching
+`DataFreshnessHealth` remediation exclusion exactly like a stopped collect
+kind. Strictly more than
+25% of devices failing a call type records the kind failed and writes
+nothing; otherwise the snapshot lands with `[partial] <kind>: N of M devices
+did not respond`. A kind that is not written, stopped or over that budget,
+logs a `[partial]` line so Run History reads the run as Partial. A fleet with
+zero DDM-enabled Macs still lands an EMPTY `ddm-device-status` snapshot rather
+than none, so "scanned, nobody has DDM on" stays distinguishable from "never
+scanned." A failed attempt still advances the phase's own cadence floor (a
+credentials failure, exit 3, does not) — the `!force` due-check considers the
+newer of a kind's last success and last failure, so self-remediation's hourly
+retry cannot turn a chronically failing kind into an hourly full fan-out; manual
+Collect now (`force: true`) still runs it immediately. A dead run still runs the scan when every failure that counts toward the verdict carries a cause showing Jamf answered (`ReportEngine.causesShowingJamfAnswered`: a missing permission, Managed Software Update Plans off, no configured benchmark; `deadRunAllowsDeviceScan`), because the scan reads the cached `computers` snapshot, not those reports; `enforceCollectVerdicts` returns the dead error instead of throwing and `collect` throws it after the scan (`deadAfterScan`). An outage, an auth-dead run (exit 3) or a mix with another failure still stops before the scan. This is the app's first
+per-device fan-out inside `collect` — the jamf-cli feature request for
+server-side equivalents is what retires it. The DDM screen is no longer
+Platform-only: it unlocks from the per-device snapshot or from inventory
+saying DDM is enabled; the Blueprints sections remain Platform-gated and are
+absent, not locked, on-prem. **Passes (2.12, large-fleet L3):** each row carries an ISO 8601
+`scannedAt` (a row an older build wrote takes its file's snapshot stamp, `DeviceScanPasses.scanDate`;
+the snapshot stays a bare array). An unforced pass takes the Macs not yet attempted this round in
+`DeviceScanPasses.passOrder`: one site's Macs before the next (`general.site.id`, compared as
+numbers; "-1" or absent last), then oldest `scannedAt` first, never scanned first. It stops
+starting Macs after `jamf_cli.scan_budget_minutes` (default 30, 5 to 240) or when
+`ReportEngine.runStop` answers (`passShouldStop`); calls in flight finish. A forced scan (Collect
+now) scans the whole fleet. The saved snapshot is this pass's rows plus the newest earlier row of
+every other current target, a Mac whose call failed included, scanned within
+`DeviceScanPasses.rowAgeLimit` (21 days) (`merged`); a Mac gone from `computers` (or no longer
+DDM-enabled) is dropped. An earlier snapshot that is there but cannot be read skips the pass with
+one `[warn] device scan: <kind> snapshot could not be read; pass skipped` (a forced scan takes the whole fleet and replaces the file instead) and records nothing. The
+round lives in `state/device-scan.round` (`DeviceScanRound`: start, last pass, the ids attempted
+this round, how many are left, attempts and failures per call type; outside the manifest), read as
+untrusted through `DeviceScanPasses.round(in:now:)`: a start or last pass more than
+`SharedWorkspace.clockSkewTolerance` ahead, or a start older than 21 days, reads as no round, and
+`attempted` is intersected with the current targets (a round that covers them all starts afresh).
+While a round is open any unforced run, whatever its tiers, takes one pass a local day
+(`planDeviceScan`), honouring Skip expensive collections. A pass that leaves Macs for later records
+nothing (no `.last`, no failure, failures included) and logs one `[info] device scan: scanned N of
+M Macs this pass; K left for the next pass`, never `[partial]`; a pass that attempts no Mac writes
+nothing and leaves the round as it was. The pass that attempts the last Mac ends the round: a call
+type with more than a quarter of the round's attempts failed records its kind failed with the
+round's totals, otherwise the kind lands (the device-gap `[partial]` line gives the round's
+totals). A stopped call type (exit 3, 5, 6, 8, three timeouts) ends the round and records the
+failure as before. `WorkspaceStore.evaluateFreshness` leaves the two kinds out while
+`DeviceScanPasses.scanInProgress` (an open round whose last pass is within 2 days). The DDM screen
+and the Audit's command-health card show "Scan in progress: N of M Macs scanned this round"
+(`roundProgress`: the round's attempts among the de-duplicated, safe-id targets, the DDM-eligible
+ones on the DDM screen) only while a round is open, and both workbook tabs end with a Scanned
+column. The Jamf School scan takes passes too (see **Jamf School device scan**).
+
+**Collect plan (2.9).** `ReportEngine.collect` decides every skip once, before its first
+jamf-cli command (`ReportEngine+CollectPlan`: `planCollect` over the matrix, `planDeviceScan`
+for the scan phase) and the loop follows that list, so the log says what the run then does. The
+top of every run log (GUI, tick, `--scheduled-run`, the CLI) carries `[plan]` lines:
+`[plan] profile <name> — collecting N sources: a, b, …`, one
+`[plan] skipping N sources (<reason>): …` per reason (Settings' per-device switch,
+`jamf_cli.collect_skip`, Platform-only, tenant level, jamf-cli older than the dashboard,
+`tier <t> not selected`, `not due`; a kind is listed under the first reason that applies, in the
+loop's old order) and `[plan] device scan: due | not due (last attempt: …) | turned off (…) |
+not selected (…)`. SOFA and `patch-release-dates`, fetched after the matrix on the tier set
+alone (`sourcesAfterMatrix`), are in the collecting list. Lists wrap onto `[plan]   ` lines
+under 200 characters. The per-kind `[skip]` lines keep their wording, built from the same
+reasons, and a skipped kind is still recorded nowhere. `schoolCollect` and `protectCollect` log the same collecting line for their fixed lists (School's lists `sofa` when it is fetched); a source of either that does not land logs the Pro loop's `[partial] … did not land` line and records a failure in the state files. A School run where every source fails, a launch failure included (`launchFailureExitCode`, as in the Pro loop), throws `collectDead`. A `state` folder either collect refuses logs one `[warn]` through `confinedFolderOrWarn`. A School devices snapshot that lands empty logs `[warn] Jamf School returned 0 devices`, never `[partial]`. The profile name is written as the
+`[info] collecting <kind> for <profile>` lines write it. Neither
+`ExistingCLISetupFlow.ingest` nor Run History's status reads these lines.
+
+**Collect honesty (2.7.0).** A kind whose jamf-cli process fails to launch at
+all — not a non-zero exit, the process never starting — now records a
+sentinel outcome (`ReportEngine.launchFailureExitCode`, -1) instead of no
+outcome at all, so `isCollectDead` and the `[partial]` summary line can see
+it; before this, a launch failure for every kind in a run produced an empty
+outcome set, which is not dead, so the run fell through to a summary built
+entirely from stale cache and still exited 0. A shared-workspace stand-down
+now emits a `[partial] stood down: …` log line
+(`ReportEngine.standDownMarker`), and `scheduledRunSingle` (`HeadlessRun.swift`)
+suppresses the "Trends updated" claim, the success webhook, and metric alerts
+for that run. When today's summary is not written for any reason,
+`ReportEngine.finalizeCollect` emits `[partial] summary not written: …`
+(`ReportEngine.summaryNotWrittenMarker`) instead of letting the run claim
+Trends advanced. A collect that attempted sources but landed none
+(`nothingLanded`, judged before the device scan adds its kinds) writes no summary
+at all, with the reason "no source landed this run", rather than dating cached
+numbers today. A fleet with mobile devices and no Macs still gets a summary
+(`ReportEngine.mobileOnlySummary`: `totalDevices` 0, `mobileDeviceCount` set, every Mac figure nil),
+so a mobile-only fleet is not Partial; a fleet with neither writes none, and a run that read no Macs
+never replaces a same-day summary that counted them (`freshSummaryIsBetter`). A later same-day collect
+that lands at least one of the digest's input sources (`collectionSources` has a `live`
+entry) rebuilds today's summary from the newest snapshots (`freshSummaryIsBetter`); one that
+lands none leaves the file untouched unless it offers a data upgrade (real mSCP for the proxy,
+bands, a measured stale or mobile count, the EDR figure). The rebuild keeps every value the
+earlier summary had that this run cannot measure (`DailySummary.filling(from:)`: a figure moves
+with its basis, and real mSCP compliance is never replaced by the proxy), and `mergedSources`
+keeps `live` for sources the earlier run collected, and the earlier status for a source this
+run cannot read. `CollectHonestyWatcher.incomplete` is true after any
+`[partial]` line except the freshness stand-down (a peer collected recently; not incomplete, but `retryCouldHelp(profile:)` is true for it while the profile has no summary for today (`freshnessStandDown`, 2.11), so the tick keeps retrying until the peer's data is older than the window or it collects; a stand-down for a peer's live claim, `liveClaimStandDownSuffix`, is incomplete and retryable), a report's sheet-failure marker
+and a device scan that landed with a few devices missing
+(`deviceScanGapsMarkerSuffix`, whose kind landed and whose retry would find the
+scan not due); the same-day retry keys on `ScheduleRunOutcome.retryCouldHelp`, which is `CollectHonestyWatcher.retryCouldHelp(profile:)`: false when the `[partial]` lines only name sources whose last failure a retry repeats (`WorkspaceStore.lastFailureRepeatsOnRetry(_:in:countingUnauthorized: false)`: exit 2, exit 8 or a permanent `FailureCause`; exit 3 still retries once someone re-authenticates). Run History still reads such a run as Partial. `ReportEngine.unlandedSourcesMarker` names the kinds in the `[partial]` line, and `noSourceLandedReason` is the "no source landed this run" text. A Protect or School source that fails records a `FailureCause` as a Pro kind does, so a permanent one (exit 5, 8) is left to the next day; a Protect collect that throws logs `[partial] protect collect failed: …` (`ReportEngine.protectCollectFailedMarker`), names no source, and never makes the retry worthwhile by itself.
+`StateFileStore`'s `.fail` files carry the last exit code as
+a third field (`recordFailure(exitCode:)`); `lastFailureExitCode(for:)` reads
+it back and is what lets self-remediation tell a retryable failure from a
+usage/credentials-gate one (see `DataFreshnessHealth`).
+The GUI collects use the same signal: `WorkspaceStore.collectCompletedToast` turns
+an exit-0 collect that logged any `[partial]` line
+(`CollectHonestyWatcher.incomplete`) into "Refresh finished with warnings — see Run
+History", in the amber `.warning` toast style (`Theme.Colors.warn`; `.danger` stays for
+failures), or "— see Settings › Logging" when the run's record could not be opened.
+Every GUI collect (first collect, tier and heavy-tier refreshes, and the banner's Collect
+now through `runTierRefresh`) goes through `WorkspaceStore.recordingCollect`: its lines feed
+the watcher (`Self.observing(_:then:)`), `LogBuffer` and a `ScheduledRunRecorder` under
+`appCollectRunLabel`, `<prefix>.manual-collect`. That label has no profile part, so no
+schedule label equals it and no schedule's status file, overdue check or retry reads it;
+Run History names it "Manual collect". `keptAppCollectRuns` (20) bounds its logs per
+workspace (the recorder keeps 50 per label and 200 per workspace). A collect the tick lock refuses
+(`manualCollectMustWait` or `CLIBridgeError.tickLockHeld`) records nothing:
+`ScheduledRunRecorder.discard()` removes the log and leaves the last status file alone. The "Report
+generated successfully" toasts on Overview and Reports still read as success when
+the collect step logged `[partial]` (open finding).
+
+**Protect sources added in 2.13 (wave E, E1a).** `protectCommandMatrix` adds
+`protect threat-prevention-versions list` → `protect-signature-versions` and
+`protect downloads summary` → `protect-installer`. Neither is saved raw:
+`ReportEngine.reducingProtect` (`ReportEngine+ProtectReduce.swift`, Security Cloud's rules) keeps
+`id` and `created` of each published version and the `installerVersion` alone (the downloads
+summary's one object becomes a one-row array; its URLs and `has*` flags are dropped); `null` or
+`[]` lands an empty snapshot; any other shape is not saved (`[warn] <kind> not saved: unexpected
+shape`, a failed attempt with the permanent `FailureCause.unexpectedOutput`, which every
+"output is not JSON" site records too, not landed). A Protect-only run is dead, and writes no
+summary, unless one of `protectReportKinds` landed; the Environment card dates the Protect row
+from those four. They are optional Protect kinds like the
+others (`DataFreshnessHealth.protectKinds` derives from the matrix) and are not in
+`knownCollectKinds`. **jamf-cli version gate:** `ReportEngine.minimumJamfCLI` is the one table of
+sources an older jamf-cli cannot serve (`dashboard` 1.31.0, `protect-signature-versions` 1.38.0,
+`protect-installer` 1.35.0, the oldest catalog that lists the command); `jamfCLIAllows`,
+`jamfCLISkip` and `JamfCLIInstaller.supports(_:installed:)` (which replaced `supportsDashboard`)
+read it. Below the version, or with the version unknown, the source is skipped with
+`CollectSkipReason.needsJamfCLI` (`[skip] <kind>: needs jamf-cli <v> or later (installed: …)`),
+also on a forced run, recording nothing; `planCollect`, `planAddOn(installedVersion:)` (order:
+collect_skip, the gate, forced, hold, cadence), `WorkspaceStore.expectedKinds(jamfCLIVersion:)`
+(both its sites) and `CollectSourcesPlan` follow it. `protectCollect` reads the version itself
+(`readVersion`, default `JamfCLIInstaller.installedVersionOffMain` on the binary it located; tests
+inject it), only when a gated kind would run, so `CollectRouter` is unchanged. The dashboard's
+"every Protect source off" rule reads `ReportEngine.protectReportKinds`, the four original
+kinds. **Agent health (E1b).** `ProtectAgentHealth` (`Models/ProtectAgentHealth.swift`) is the one
+calculator: `evaluate(computers:published:installer:now:)` gives one `MacStatus` per computer row
+and three `Finding`s (`{met, of}` or a typed `Unavailable` reason, never 0, with a
+`BaselineLabel`): signatures behind the highest published `id` created at least `grace` (24 h)
+before `now` (a `signaturesVersion` that is not whole is left out; no usable list is not
+evaluated, never a fleet comparison: `signatureLag` is gone); agent behind the installer version
+once it was first seen `grace` ago (`dottedVersion` is strict: every dot-separated part digits;
+an installer that is no version, or a Mac's, is not evaluated); disconnected when not
+`ProtectDashboardService.isConnected` and `lastDisconnection` (now decoded on
+`ProtectComputerRow`) is more than `grace` before `now`, reasons counted over those Macs
+(`ReasonCount`, capped at `ManagementHealth.maxShownValues`), a time that does not parse counted
+in `disconnectedTimeUnknown` (kept in `of`; its own `MacStatus` is not evaluated, so the workbook
+cell is blank). A finding no row reports is `.noMacReports`, never 0 of 0.
+`ProtectAgentHealthLoader.load(dataDir:computers:computersFile:)` takes `now` from the
+`protect-computers` file's filename stamp alone, clamped to this Mac's clock (no stamp: every finding
+`.noCollectionTime`), reads the newest published list and installer through
+`BoundedFile.readSnapshotLogged` (missing is `notCollected`, present but unreadable is
+`unreadable` and joins `unreadableKinds`), and finds the installer's first-seen time as the stamp
+of the oldest stamped snapshot holding that version (stamps after `now` read as `now`, unstamped
+files skipped, at most `maxInstallerFiles` (400) read). `ProtectDashboardService.load(dataDir:)`
+sets `Snapshot.agentHealth` (compared by `==`) and the two kinds' `sourceDates`; the Protect
+screen shows `ProtectAgentsCard`, which words the reasons in the app's language (`englishText`
+is the reports' form); demo data carries a published list and installer. **Reports (E1c).** The
+workbook measures once per report (`CoreDashboard.protectAgentHealth`, a `OnceCache`) on the
+`protect-computers` file its own picker chose (folder or flat `<kind>_*.json`), decoded from the
+same bytes the tab writes; the Protect Computers tab appends Signatures Behind, Agent Behind and
+Disconnected Over 24 h from `macs`, only when they line up with the rows; Protect Overview appends a
+"Protect agents" block (`reportRows`, `reportNotes`, `heldBackNote`, all English) and is written
+for the block alone when there is no overview snapshot. The HTML report's `SectionID.protectAgents`
+(Security and compliance group, after Protect alerts; Full Instance, Security Posture and a Custom
+report with a Protect sheet) reads `Inputs.protectAgents` (`HtmlReport.loadProtectAgents`, its own
+picker, with not configured, not collected, unreadable and no computers apart), and Needs
+attention gets one sentence per finding above zero (`protectAgentSentences`, anchor
+`protect-agents`). **Summary, alerts, Trends (E1d).** `DailySummary` records
+`protectSignaturesBehind`, `protectAgentBehind` and `protectDisconnected` (`{met, of}`).
+`ReportEngine.protectAgentFigures` (in `protectSummaryFigures`) fills
+`ProtectSummaryFigures.agent` from the snapshot's `agentHealth` only when `protect-computers`
+landed this run: disconnected always, signatures and agent only when their own kind also landed
+and is readable; a landed empty computers list measures all three as absent (nil), so the earlier
+day's shares do not stand beside a count of 0. A `Measured` share with `of == 0` is nil, never `{0, 0}`. `withEnvironment` sets
+each finding this run measured (nil included) and keeps the earlier value of one it did not;
+`filling`, `freshSummaryIsBetter` and `numbersAreInRange` (`met <= of`) cover them. Alert keys
+`protect_signatures_behind_count`, `protect_agent_behind_count`, `protect_disconnected_count` read
+`met` (absent never fires); Trends and the Overview's score card picker offer the metrics
+`protectSignaturesBehind`, `protectAgentBehind`, `protectDisconnected` (counts, lower is better)
+through `TrendSeries.Metric.protectMetrics`; the demo history ends on the Protect screen's
+figures (`DemoData.protectFigures`). **Plan configuration (E2).**
+`ProtectConfiguration.counts(plans:)` (`Models/ProtectConfiguration.swift`) counts the plans with no
+USB control set and no prevent list as neutral `{met, of}` (blank or absent is unset; jamf-cli
+leaves `usbControlSet` out when unset and always sends `preventListSets` from 1.37, so when no
+row carries `preventListSets` that count is nil, "not reported", never N of N; the same holds for
+`usbControlSet` when no plan carries the key (nil, shown "Not reported by this jamf-cli", apart from "Could not be read" for a field that is there but not text, `reportsUSBControl`); `ProtectPlanRow`
+decodes both). The Protect screen's Plans card ends with them and the Protect Plans tab appends
+them as rows after a blank row; no summary, alert or Trends figure.
+**Sets used by no plan (2.13).** `protect analytic-sets list`, `removable-storage-control-sets list`
+and `prevent-list-sets list` are three more optional Protect kinds (`protect-analytic-sets`,
+`protect-storage-control-sets`, `protect-prevent-list-sets`; `ReportEngine.protectSetKinds`), gated
+at jamf-cli 1.38.0 in `minimumJamfCLI` (where the `plans` column on a set row was captured) and
+reduced before disk by `reducingProtectSets` to one `{attached: Bool}` row per set (`plans` is a
+comma-joined list of plan names, left out or `""` for a set no plan uses; no set or plan name
+reaches disk, and any other shape is not saved, as for the other reduced kinds).
+`ProtectSetAttachment` (`Models/ProtectSetAttachment.swift`) reads the three newest snapshots into
+`{met, of}` per list (`notCollected`, `unreadable` and a measured `of: 0` stay apart) for
+`ProtectDashboardService.Snapshot.setAttachment`, the Plans card's neutral rows (a list never
+collected has no row) and rows appended to the Protect Plans tab after the plan counts. No summary
+field, alert or Trends metric yet.

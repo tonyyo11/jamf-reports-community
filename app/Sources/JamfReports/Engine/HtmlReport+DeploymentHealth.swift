@@ -23,6 +23,17 @@ extension HtmlReport {
         }
     }
 
+    /// One sentence when a current snapshot has an enabled patch policy that can never install.
+    static func cannotPatchSentence(_ inputs: Inputs) -> String? {
+        guard case .rows(let rows, nil, _) = inputs.deployments[.patchPolicy] ?? .notCollected
+        else { return nil }
+        let count = DeploymentHealth.cannotPatch(rows).count
+        guard count > 0 else { return nil }
+        return count == 1
+            ? "1 enabled patch policy targets a version its title has no package for, so it can never install."
+            : "\(count) enabled patch policies target a version their title has no package for, so they can never install."
+    }
+
     /// The rows at a level for each source, critical first, capped; each source not listed
     /// says why.
     func buildDeploymentHealth(_ inputs: Inputs) -> HtmlBlock {

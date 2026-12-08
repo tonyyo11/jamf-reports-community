@@ -90,6 +90,8 @@ final class WorkspaceStore {
     var pendingMobileFilter: String? = nil
     /// A "Since last collect" count to open in Computers (`ChangeFilter` JSON).
     var pendingChangeFilter: String? = nil
+    /// The lists the No prestage count came from (`EnrollmentSafetyNet.Stamps` JSON).
+    var pendingSafetyNetStamps: String? = nil
     /// The lists behind those counts, per snapshot pair, for the session; emptied on a
     /// profile switch. `changeFilterInFlight` holds one comparison per pair.
     @ObservationIgnored var changeFilterCache: [ChangeFilterCacheKey: [ChangeKind: ChangeFilterResult]] = [:]

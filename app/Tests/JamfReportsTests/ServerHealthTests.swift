@@ -215,6 +215,28 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertEqual(credential.state, .expiring)
     }
 
+    func testTheDemoNotificationsAndAdminRowsFollowTheSharedFacts() {
+        let health = DemoData.serverHealth
+        // One notification per demo credential inside its warning window: the CA (40 days) and
+        // the first ADE token (38 days); the second token (210 days) raises none.
+        let expiring = DemoData.enrollmentTokens.tokens.filter {
+            ($0.daysLeft ?? .max) <= ManagementHealth.defaultWarningDays
+        }
+        XCTAssertEqual(expiring.count, 1)
+        XCTAssertEqual(health.notifications, .value(.notifications(.init(types: [
+            "BUILT_IN_CA_EXPIRING", "DEP_INSTANCE_WILL_EXPIRE"])), stale: nil))
+        XCTAssertEqual(health.notificationFigure?.value.total, 2)
+        // Every 75th of the 524 fleet Macs: indexes 0, 75, ..., 450.
+        XCTAssertEqual(DemoData.fleetMacs.count, 524)
+        XCTAssertEqual(health.adminHygiene.map(\.kind),
+                       [ServerHealth.lapsKind, ServerHealth.accountsKind])
+        XCTAssertEqual(health.adminHygiene.first?.fact, .value(.lapsPending(7), stale: nil))
+        XCTAssertEqual(health.lapsPendingFigure, 7)
+        XCTAssertEqual(health.adminHygiene.last?.fact, .notPermitted(["Read Accounts"]))
+        XCTAssertEqual(ServerHealth.text(for: health.adminHygiene[1].fact),
+                       "Not permitted: Read Accounts")
+    }
+
     func testTheHtmlSentenceNamesTheCredentialAndDays() {
         let soon = CredentialExpiry(
             key: "ca", label: "x", raw: Int(now.timeIntervalSince1970) + 40 * 86_400,
