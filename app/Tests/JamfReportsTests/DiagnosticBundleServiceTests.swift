@@ -251,9 +251,8 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(out.contains("device-"))
     }
 
-    /// The ADE list's `serialNumber` values seed the serials a bundle masks in logs. The
-    /// prestage scope map holds serials only as keys, which seeding does not read; the app logs
-    /// none of them, so a serial in that map alone stays as written (a known gap).
+    /// The ADE list's `serialNumber` values and the prestage scope map's keys both seed the
+    /// serials a bundle masks in logs.
     func testSafetyNetSerialsAreMaskedInLogs() throws {
         let dir = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -270,7 +269,33 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         _ = r.seedFromWorkspace(dir)
         let out = r.redactText("walked C02ADEONLY01 and C02SCOPEONLY1")
         XCTAssertFalse(out.contains("C02ADEONLY01"), out)
-        XCTAssertTrue(out.contains("C02SCOPEONLY1"), "scope-map keys are not seeded: \(out)")
+        XCTAssertFalse(out.contains("C02SCOPEONLY1"), "scope-map keys seed serials: \(out)")
+        XCTAssertEqual(out.components(separatedBy: "serial-").count - 1, 2, out)
+    }
+
+    /// A staged JSON document's identifier-keyed map loses its keys to placeholders, and its
+    /// values are redacted as any value is.
+    func testAnIdentifierKeyedMapHasItsKeysRedactedInJSON() throws {
+        let r = DiagnosticRedactor()
+        let input: [String: Any] = ["serialsByPrestageId": ["C02KEYED00001": "1", "": "2"]]
+        let out = try XCTUnwrap(r.redactJSON(input) as? [String: Any])
+        let map = try XCTUnwrap(out["serialsByPrestageId"] as? [String: Any])
+        XCTAssertNil(map["C02KEYED00001"])
+        XCTAssertEqual(map.count, 2)
+        XCTAssertTrue(map.keys.contains { $0.hasPrefix("serial-") }, "\(map)")
+        XCTAssertEqual(map[""] as? String, "2", "an empty key stays")
+        let off = DiagnosticRedactor(redactSerials: false)
+        let kept = try XCTUnwrap(off.redactJSON(input) as? [String: Any])
+        XCTAssertNotNil((kept["serialsByPrestageId"] as? [String: Any])?["C02KEYED00001"],
+                        "serial redaction off keeps the keys")
+    }
+
+    /// Every snapshot map keyed by an identifier is named in the redactor's table. The reducers
+    /// write `serialsByPrestageId` alone today; a new one joins this list and the table.
+    func testEveryIdentifierKeyedSnapshotMapIsInTheTable() {
+        XCTAssertEqual(Set(DiagnosticRedactor.identifierKeyedJSONKeys.keys),
+                       ["serialsbyprestageid"])
+        XCTAssertEqual(DiagnosticRedactor.identifierKeyedJSONKeys["serialsbyprestageid"], "serial")
     }
 
     func testLastReportedIPKeysBecomeIPPlaceholders() {

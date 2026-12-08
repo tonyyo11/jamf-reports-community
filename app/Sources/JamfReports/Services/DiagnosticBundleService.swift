@@ -104,6 +104,13 @@ final class DiagnosticRedactor {
         "building": "org", "department": "org", "room": "org", "position": "org",
     ]
 
+    /// Exact key match (lowercased) → PII category of the KEYS of the map it holds, for a
+    /// snapshot that keys a map by an identifier (`computer-prestage-scope`'s serial map).
+    /// Seeding and `redactJSON` read these keys as they read `piiJSONKeys` values.
+    static let identifierKeyedJSONKeys: [String: String] = [
+        "serialsbyprestageid": "serial",
+    ]
+
     init(
         redactHostnames: Bool = true,
         redactSerials: Bool = true,
@@ -238,6 +245,11 @@ final class DiagnosticRedactor {
                         continue
                     }
                 }
+                if let category = Self.identifierKeyedJSONKeys[keyLower], piiEnabled(category),
+                   let map = val as? [String: Any] {
+                    out[key] = redactedKeys(of: map, category: category)
+                    continue
+                }
                 out[key] = redactJSON(val)
             }
             return out
@@ -249,6 +261,15 @@ final class DiagnosticRedactor {
             return redactText(str)
         }
         return value
+    }
+
+    /// A map keyed by an identifier: each key becomes its placeholder, each value is redacted.
+    private func redactedKeys(of map: [String: Any], category: String) -> [String: Any] {
+        var out: [String: Any] = [:]
+        for (key, val) in map {
+            out[key.isEmpty ? key : placeholder(category, key)] = redactJSON(val)
+        }
+        return out
     }
 
     /// Registers exact identifiers (a profile's tenant and environment IDs) to remove wherever
@@ -428,6 +449,11 @@ final class DiagnosticRedactor {
                     if !trimmed.isEmpty { sets[category, default: []].insert(trimmed) }
                 }
                 harvestGeneralName(key, val, into: &sets)
+                if let category = Self.identifierKeyedJSONKeys[key.lowercased()],
+                   let map = val as? [String: Any] {
+                    let keys = map.keys.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    sets[category, default: []].formUnion(keys.filter { !$0.isEmpty })
+                }
                 harvest(val, into: &sets)
             }
         } else if let array = value as? [Any] {
