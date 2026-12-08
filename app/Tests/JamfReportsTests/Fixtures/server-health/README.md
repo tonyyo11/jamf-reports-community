@@ -46,3 +46,28 @@ shows it. Only `SUCCESSFUL` and `FAILED` have been seen; any other state counts 
 
 `jamf-pro-version-list.json`: `pro jamf-pro-version list` on Jamf Pro 11.34, one object
 `{version}` whose value carries the `-t<digits>` build suffix. The app compares major.minor only.
+
+The enrollment, patch-title and settings fixtures were captured on 2026-12-07 with jamf-cli 1.38.0
+against Jamf Pro 11.34 test servers. Keys, nesting and JSON types are as captured; every value is
+synthetic, of the same type and format, and no server name, serial, user name or count from a
+capture is in them. Short enum values (`profileStatus`, `syncStatus`, `retentionPeriodUnit`,
+`flushMDMQueue`, `configurationType`) are kept as Jamf sent them, except `syncStatus`, a
+placeholder.
+
+- `ade-devices-list.json` and `ade-devices-empty.json`: `pro device-enrollments devices <instance
+  id>`, a `{totalCount, results}` envelope. Dates are `yyyy-MM-ddTHH:mm:ss±hh:mm`; `syncState` is
+  an object. `profilePushTime` was null on the captured row; its format on a `PUSHED` row is
+  assumed to match the other two dates (not yet seen).
+- `computer-prestage-scope-list.json` and `computer-prestage-scope-empty.json`: `pro
+  computer-prestages scope`, `{serialsByPrestageId: {<serial>: "<prestage id>"}}`.
+- `patch-title-configurations-list.json`: `pro patch-software-title-configurations list`, a bare
+  list, `packages` empty. `patch-title-configurations-with-package.json` is one row whose
+  `packages` holds one `{packageId, version, displayName}` entry, all three strings, captured from
+  a title with a test package attached.
+- `sso-settings-get.json`, `client-check-in-get.json`, `re-enrollment-get.json`: the `get`
+  commands, one object each. The matching `-history.json` files are `history --sort date:desc`,
+  bare lists of `{id, username, date, note, details}` (`id` a string for check-in, a number for
+  the others; `date` ISO 8601 with `Z` and one to three fraction digits).
+- `sso-settings-failover-never-read.json`: `pro sso-settings failover`. The app never runs it;
+  the file exists so a test can show it is not read.
+- `log-flushing-list.json`: `pro log-flushing list`, `{retentionPolicies: [...], hourOfDay}`.
