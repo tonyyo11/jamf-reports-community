@@ -348,6 +348,7 @@ final class DeploymentHealthCardLineTests: XCTestCase {
 
 /// Part 2 of the 2.13 amendment: whether an enabled patch policy's target version has a package,
 /// outside `judge`, and the titles with their patch source off.
+@MainActor
 final class DeploymentTargetPackageTests: XCTestCase {
 
     private func dataDir() throws -> URL {
