@@ -18,13 +18,13 @@ struct DeploymentHealthCard: Equatable, Sendable {
         let config = ProfileService.workspaceURL(for: profile).flatMap {
             try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
         }
+        let loaded = DeploymentHealth.loadWithTitles(
+            dataDir: dataDir, now: now, maxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours)
         return DeploymentHealthCard(
-            states: DeploymentHealth.load(
-                dataDir: dataDir, now: now,
-                maxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours),
+            states: loaded.states,
             levels: config?.thresholds?.resolvedDeploymentLevels ?? .defaults,
             levelsAreDefaults: config == nil,
-            patchTitles: DeploymentHealth.loadPatchTitles(dataDir: dataDir, now: now))
+            patchTitles: loaded.titles)
     }
 }
 
@@ -91,10 +91,7 @@ struct DeploymentHealthSection: View {
                 ForEach(Self.summaryLines(state, levels: card.levels), id: \.self) { line($0) }
             }
             if source == .patchPolicy {
-                if let off = card.patchTitles?.sourceOff.count, off > 0 {
-                    line(off == 1 ? L("Patch source off: 1 title")
-                         : L("Patch source off: \(off) titles"))
-                }
+                if let text = Self.patchSourceOffLine(card) { line(text) }
                 line(L("Devices failing per patch title are on the Patch screen."))
             }
         }
@@ -115,6 +112,12 @@ struct DeploymentHealthSection: View {
                 line(L("\(Self.shownRows) of \(cannot.count) shown"))
             }
         }
+    }
+
+    /// "Patch source off: N titles", or nil when there are none or no current snapshot.
+    static func patchSourceOffLine(_ card: DeploymentHealthCard) -> String? {
+        guard let off = card.patchTitles?.sourceOff.count, off > 0 else { return nil }
+        return off == 1 ? L("Patch source off: 1 title") : L("Patch source off: \(off) titles")
     }
 
     /// "name: target 5.0".

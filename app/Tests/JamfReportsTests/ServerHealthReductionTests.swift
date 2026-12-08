@@ -443,6 +443,16 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertEqual(ServerHealthReduction.reduce(
             kind: ReportEngine.patchTitleConfigurationsKind, payload: Data("null".utf8)),
             Data("[]".utf8))
+        let odd = try JSONSerialization.data(withJSONObject: [[
+            "id": 1, "softwareTitleName": 2, "patchSourceEnabled": "yes",
+            "packages": [["version": "1.0"], ["version": 3]],
+        ] as [String: Any]])
+        let oddData = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.patchTitleConfigurationsKind, payload: odd))
+        let kept = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: oddData) as? [[String: Any]])
+        XCTAssertEqual(kept.first?.isEmpty, true,
+                       "wrong types are left out, and one unreadable package drops the list")
     }
 
 }

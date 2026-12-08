@@ -42,7 +42,7 @@ final class DeploymentHealthSheetTests: XCTestCase {
         XCTAssertEqual(rows[headerRows[1]]?[11], "Target package", "appended, nothing moved")
         XCTAssertEqual(rows[headerRows[0]]?.count, 10, "App Installers columns unchanged")
         XCTAssertEqual(rows[headerRows[1] + 1]?[11],
-                       "Not judged: title configurations not from the same day")
+                       "Not judged: title configurations not collected")
         // App Installers: the 40-of-400 deployment (10%) is at warning, ahead of the 0% one.
         XCTAssertEqual(rows[headerRows[0] + 1]?[0], "Example Browser")
         XCTAssertEqual(rows[headerRows[0] + 1]?[5], "At warning")
@@ -76,6 +76,30 @@ final class DeploymentHealthSheetTests: XCTestCase {
             $0.contains("Deployment Health: the patch-policies snapshot could not be read")
         })
     }
+
+    func testThePatchSourceOffTitlesFollowTheSections() throws {
+        let dir = try dataDir()
+        try land("patch-policies-list.json", kind: "patch-policies", in: dir)
+        let raw = try JSONSerialization.data(withJSONObject: [
+            ["id": "1", "softwareTitleName": "Example Off", "patchSourceEnabled": false],
+            ["id": "2", "softwareTitleName": "Example On", "patchSourceEnabled": true],
+        ])
+        let reduced = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.patchTitleConfigurationsKind, payload: raw))
+        let kindDir = dir.appendingPathComponent(
+            ReportEngine.patchTitleConfigurationsKind, isDirectory: true)
+        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
+        try reduced.write(to: kindDir.appendingPathComponent(
+            "\(ReportEngine.patchTitleConfigurationsKind)_20261125T110000.json"))
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dir, workbook: workbook)
+            .writeDeploymentHealth()
+        let rows = texts(try XCTUnwrap(workbook.sheet(named: "Deployment Health")))
+        let heading = try XCTUnwrap(rows.first { $0.value[0] == "Patch source off" }?.key)
+        XCTAssertEqual(rows[heading + 1]?[0], "Example Off")
+        XCTAssertNil(rows[heading + 2], "only the title whose source is off")
+    }
+
 }
 
 private final class SheetLog: @unchecked Sendable {

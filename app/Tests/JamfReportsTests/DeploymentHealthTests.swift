@@ -387,27 +387,59 @@ final class DeploymentTargetPackageTests: XCTestCase {
     }
 
     func testEachStateAndEveryReason() {
-        let titles = ["7": DeploymentHealth.PatchTitle(
-            name: "T", sourceEnabled: true, versions: ["5.0"])]
-        func state(_ row: DeploymentHealth.Row, _ map: [String: DeploymentHealth.PatchTitle]? = nil)
-            -> DeploymentHealth.TargetPackageState {
-            DeploymentHealth.targetPackage(row, titles: map ?? titles)
+        let titles: [String: DeploymentHealth.PatchTitle?] = [
+            "7": DeploymentHealth.PatchTitle(name: "T", sourceEnabled: true, versions: ["5.0"]),
+            "8": nil,
+            "9": DeploymentHealth.PatchTitle(name: "U", sourceEnabled: true, versions: nil),
+        ]
+        func state(_ row: DeploymentHealth.Row) -> DeploymentHealth.TargetPackageState {
+            DeploymentHealth.targetPackage(row, titles: .titles(titles))
         }
         XCTAssertEqual(state(row()), .hasPackage)
         XCTAssertEqual(state(row(target: " 5.0 ")), .hasPackage, "trimmed")
         XCTAssertEqual(state(row(target: "5.0.1")), .noPackage, "exact")
         XCTAssertEqual(state(row(source: .appInstallers)), .notJudged(.notPatchPolicy))
         XCTAssertEqual(state(row(enabled: false)), .notJudged(.disabled))
-        XCTAssertEqual(DeploymentHealth.targetPackage(row(), titles: nil),
-                       .notJudged(.titlesNotSameDay))
+        XCTAssertEqual(state(row(enabled: nil)), .notJudged(.enabledNotReported))
+        for reason in [DeploymentHealth.TargetPackageState.NotJudgedReason.titlesNotCollected,
+                       .titlesNotRead, .titlesNotSameDay] {
+            XCTAssertEqual(DeploymentHealth.targetPackage(row(), titles: .unavailable(reason)),
+                           .notJudged(reason))
+        }
         XCTAssertEqual(state(row(titleId: nil)), .notJudged(.noTitleConfiguration))
-        XCTAssertEqual(state(row(titleId: "8")), .notJudged(.titleNotFound))
-        let unreported = ["7": DeploymentHealth.PatchTitle(
-            name: "T", sourceEnabled: true, versions: nil)]
-        XCTAssertEqual(state(row(), unreported), .notJudged(.packagesNotReported),
+        XCTAssertEqual(state(row(titleId: "6")), .notJudged(.titleNotFound))
+        XCTAssertEqual(state(row(titleId: "8")), .notJudged(.ambiguousTitle))
+        XCTAssertEqual(state(row(titleId: "9")), .notJudged(.packagesNotReported),
                        "a title with no package list is not one with no package")
         XCTAssertEqual(state(row(target: "  ")), .notJudged(.noTargetVersion))
         XCTAssertEqual(state(row(target: "Latest")), .notJudged(.notAVersion))
+    }
+
+    func testTheTitleLookupSaysWhyItHasNoTitles() throws {
+        let dir = try dataDir()
+        let store = StateFileStore(directory: dir.appendingPathComponent("state"))
+        let kind = ReportEngine.patchTitleConfigurationsKind
+        let day = ISO8601Time.parse("2026-11-25T12:00:00Z")
+        func lookup() -> DeploymentHealth.TitleLookup {
+            DeploymentHealth.titleLookup(
+                DeploymentHealth.patchTitles(dataDir: dir, store: store, now: now),
+                policiesStamp: day)
+        }
+        XCTAssertEqual(lookup(), .unavailable(.titlesNotCollected))
+        store.record(.failed(exitCode: 5), report: kind, at: now)
+        XCTAssertEqual(lookup(), .unavailable(.titlesNotRead), "refused, nothing landed")
+        try land(Data("nope".utf8), kind: kind, in: dir)
+        XCTAssertEqual(lookup(), .unavailable(.titlesNotRead), "unreadable")
+        try land(try titles([["id": "1", "packages": [] as [Any]],
+                             ["id": "1", "packages": [] as [Any]]]),
+                 kind: kind, in: dir, stamp: "20261126T080000")
+        guard case .titles(let byId) = DeploymentHealth.titleLookup(
+            DeploymentHealth.patchTitles(dataDir: dir, store: store, now: now),
+            policiesStamp: ISO8601Time.parse("2026-11-26T12:00:00Z")) else {
+            return XCTFail("same day")
+        }
+        XCTAssertEqual(byId["1"], .some(nil), "a repeated id is ambiguous")
+        XCTAssertEqual(lookup(), .unavailable(.titlesNotSameDay))
     }
 
     func testLoadJudgesAgainstSameDayTitlesAndLeavesTheLevelsAlone() throws {
@@ -417,7 +449,7 @@ final class DeploymentTargetPackageTests: XCTestCase {
         let group = DeploymentSummaryGroup(
             figures: DeploymentHealth.figures(before, levels: .defaults), levels: .defaults)
         XCTAssertTrue(before.filter { $0.enabled == true }.allSatisfy {
-            $0.targetPackage == .notJudged(.titlesNotSameDay)
+            $0.targetPackage == .notJudged(.titlesNotCollected)
         }, "no title configurations yet")
 
         let fixture = try JSONSerialization.jsonObject(with: Data(contentsOf: TestFixtures.dir(
@@ -452,15 +484,42 @@ final class DeploymentTargetPackageTests: XCTestCase {
                        .notJudged(.titlesNotSameDay))
     }
 
-    func testPatchSourceOffCountsOnlyAnExplicitFalse() throws {
+    func testPatchSourceOffCountsOnlyAnExplicitFalseFromACurrentSnapshot() throws {
         let dir = try dataDir()
-        XCTAssertNil(DeploymentHealth.loadPatchTitles(dataDir: dir, now: now))
+        func facts(
+            maxAge: Int? = nil, later: TimeInterval = 0
+        ) -> DeploymentHealth.PatchTitleFacts? {
+            DeploymentHealth.loadWithTitles(
+                dataDir: dir, now: now.addingTimeInterval(later), maxAgeHours: maxAge).titles
+        }
+        XCTAssertNil(facts())
         try land(try titles([
             ["id": "1", "softwareTitleName": "Off", "patchSourceEnabled": false],
             ["id": "2", "softwareTitleName": "On", "patchSourceEnabled": true],
             ["id": "3", "softwareTitleName": "Absent"],
         ]), kind: ReportEngine.patchTitleConfigurationsKind, in: dir)
-        XCTAssertEqual(DeploymentHealth.loadPatchTitles(dataDir: dir, now: now)?.sourceOff,
-                       ["Off"])
+        XCTAssertEqual(facts()?.sourceOff, ["Off"])
+        XCTAssertNil(facts(maxAge: 24, later: 3 * 86_400), "past max_cache_age_hours")
+        StateFileStore(directory: dir.appendingPathComponent("state")).record(
+            .failed(exitCode: 1), report: ReportEngine.patchTitleConfigurationsKind, at: now)
+        XCTAssertNil(facts(), "failed since it landed")
+    }
+
+    func testTheCardAndTabWords() {
+        var target = row(target: "5.0")
+        target.targetPackage = .noPackage
+        XCTAssertEqual(DeploymentHealthSection.cannotPatchText(target), "P: target 5.0")
+        func card(_ off: [String]?) -> DeploymentHealthCard {
+            DeploymentHealthCard(states: [:], levels: .defaults,
+                                 patchTitles: off.map { .init(sourceOff: $0) })
+        }
+        XCTAssertNil(DeploymentHealthSection.patchSourceOffLine(card(nil)))
+        XCTAssertNil(DeploymentHealthSection.patchSourceOffLine(card([])))
+        XCTAssertEqual(DeploymentHealthSection.patchSourceOffLine(card(["A"])),
+                       "Patch source off: 1 title")
+        XCTAssertEqual(DeploymentHealthSection.patchSourceOffLine(card(["A", "B"])),
+                       "Patch source off: 2 titles")
+        XCTAssertEqual(DeploymentHealth.targetPackageText(.notJudged(.ambiguousTitle)),
+                       "Not judged: title ID listed more than once")
     }
 }

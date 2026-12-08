@@ -5,7 +5,7 @@ extension CoreDashboard {
     /// organization's levels: a section per source, every source state in the card's words.
     func writeDeploymentHealth() throws {
         let levels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
-        let states = DeploymentHealth.load(
+        let (states, titles) = DeploymentHealth.loadWithTitles(
             dataDir: dataDir, now: now, maxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours)
         try requireDeploymentData(states)
 
@@ -24,8 +24,7 @@ extension CoreDashboard {
                                          levels: levels, row: row)
             row += 1
         }
-        if let off = DeploymentHealth.loadPatchTitles(dataDir: dataDir, now: now)?.sourceOff,
-           !off.isEmpty {
+        if let off = titles?.sourceOff, !off.isEmpty {
             ws.write("Patch source off", row: row, col: 0, format: .header)
             row += 1
             for name in off {

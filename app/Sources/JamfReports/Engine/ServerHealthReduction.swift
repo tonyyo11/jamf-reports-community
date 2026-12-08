@@ -313,9 +313,12 @@ extension ServerHealthReduction {
             if let id = row["id"] as? String { title["id"] = id }
             if let name = row["softwareTitleName"] as? String { title["softwareTitleName"] = name }
             if let on = bool(row["patchSourceEnabled"]) { title["patchSourceEnabled"] = on }
+            // One package with no string version leaves the list out, so the title reads
+            // "packages not reported", never "no package".
             if let packages = row["packages"].flatMap(ReportEngine.listRows(of:)) {
-                title["packages"] = packages.compactMap { package -> [String: Any]? in
-                    ((package as? [String: Any])?["version"] as? String).map { ["version": $0] }
+                let versions = packages.map { ($0 as? [String: Any])?["version"] as? String }
+                if !versions.contains(nil) {
+                    title["packages"] = versions.compactMap { $0 }.map { ["version": $0] }
                 }
             }
             kept.append(title)

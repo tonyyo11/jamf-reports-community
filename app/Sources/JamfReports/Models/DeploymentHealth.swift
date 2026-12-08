@@ -78,13 +78,15 @@ enum DeploymentHealth {
         case notJudged(NotJudgedReason)
 
         enum NotJudgedReason: Equatable, Sendable {
-            case notPatchPolicy, disabled, titlesNotSameDay, noTitleConfiguration
-            case titleNotFound, packagesNotReported, noTargetVersion, notAVersion
+            case notPatchPolicy, enabledNotReported, disabled
+            case titlesNotCollected, titlesNotRead, titlesNotSameDay
+            case noTitleConfiguration, titleNotFound, ambiguousTitle, packagesNotReported
+            case noTargetVersion, notAVersion
         }
     }
 
-    /// Titles whose patch source is turned off; nil when the title configurations were never
-    /// read. Names pass `ConfigSchema.displayText` (peer data).
+    /// Titles whose patch source is turned off, from a current snapshot; nil when there is
+    /// none. Names pass `ConfigSchema.displayText` (peer data).
     struct PatchTitleFacts: Equatable, Sendable {
         let sourceOff: [String]
     }
@@ -245,15 +247,25 @@ extension DeploymentHealth {
     static func load(
         dataDir: URL, now: Date = Date(), maxAgeHours: Int? = nil
     ) -> [Source: SourceState] {
+        loadWithTitles(dataDir: dataDir, now: now, maxAgeHours: maxAgeHours).states
+    }
+
+    /// The sources and the patch-title facts from one read of the title snapshot.
+    static func loadWithTitles(
+        dataDir: URL, now: Date = Date(), maxAgeHours: Int? = nil
+    ) -> (states: [Source: SourceState], titles: PatchTitleFacts?) {
         let store = StateFileStore(directory: dataDir.appendingPathComponent("state"))
-        return Dictionary(uniqueKeysWithValues: Source.allCases.map { source in
-            (source, state(of: source, dataDir: dataDir, store: store, now: now,
+        let titles = patchTitles(dataDir: dataDir, store: store, now: now)
+        let states = Dictionary(uniqueKeysWithValues: Source.allCases.map { source in
+            (source, state(of: source, dataDir: dataDir, store: store, titles: titles, now: now,
                            maxAgeHours: maxAgeHours))
         })
+        return (states, patchTitleFacts(titles, now: now, maxAgeHours: maxAgeHours))
     }
 
     private static func state(
-        of source: Source, dataDir: URL, store: StateFileStore, now: Date, maxAgeHours: Int?
+        of source: Source, dataDir: URL, store: StateFileStore, titles: PatchTitlesState,
+        now: Date, maxAgeHours: Int?
     ) -> SourceState {
         let failed = store.failures(report: source.kind) != nil
         let cause = failed ? store.cause(for: source.kind) : nil
@@ -278,13 +290,10 @@ extension DeploymentHealth {
         }
         let stamp = FileManager.snapshotDate(of: url, now: now)
         if source == .patchPolicy {
-            let titles = patchTitles(dataDir: dataDir, now: now)
-            let sameDay = titles.flatMap { titles in
-                stamp.map { Calendar.current.isDate($0, inSameDayAs: titles.stamp) }
-            } ?? false
+            let lookup = titleLookup(titles, policiesStamp: stamp)
             rows = rows.map { row in
                 var row = row
-                row.targetPackage = targetPackage(row, titles: sameDay ? titles?.byId : nil)
+                row.targetPackage = targetPackage(row, titles: lookup)
                 return row
             }
         }
@@ -369,45 +378,94 @@ extension DeploymentHealth {
         let versions: Set<String>?
     }
 
-    /// The newest title-configuration snapshot by id, with its date; nil when there is none or
-    /// it cannot be read.
-    static func patchTitles(
-        dataDir: URL, now: Date = Date()
-    ) -> (byId: [String: PatchTitle], all: [PatchTitle], stamp: Date)? {
-        let kindDir = dataDir.appendingPathComponent(
-            ReportEngine.patchTitleConfigurationsKind, isDirectory: true)
-        guard FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") == nil,
-              let url = FileManager.newestJSONFile(in: kindDir),
-              let stamp = FileManager.snapshotDate(of: url, now: now),
-              let data = BoundedFile.readSnapshotLogged(url),
-              let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
-        else { return nil }
-        var byId: [String: PatchTitle] = [:]
-        var all: [PatchTitle] = []
-        for case let row as [String: Any] in list {
-            let versions = (row["packages"] as? [Any]).map { packages in
-                Set(packages.compactMap { ($0 as? [String: Any])?["version"] as? String }
-                    .map { $0.trimmingCharacters(in: .whitespaces) })
-            }
-            let title = PatchTitle(
-                name: row["softwareTitleName"] as? String,
-                sourceEnabled: row["patchSourceEnabled"] as? Bool, versions: versions)
-            all.append(title)
-            if let id = row["id"] as? String { byId[id] = title }
-        }
-        return (byId, all, stamp)
+    /// The newest title-configuration snapshot, read once per load.
+    enum PatchTitlesState: Equatable, Sendable {
+        case notCollected
+        /// Planted, unreadable, or the kind failed with no snapshot (refused included).
+        case unreadable
+        /// `byId` maps an id that appears more than once to nil (ambiguous).
+        case rows(byId: [String: PatchTitle?], all: [PatchTitle], stamp: Date, failed: Bool)
     }
 
-    /// `titles` is nil when the title configurations are not from the patch policies' day.
-    static func targetPackage(_ row: Row, titles: [String: PatchTitle]?) -> TargetPackageState {
+    /// Either a title map from the patch policies' day, or why there is none.
+    enum TitleLookup: Equatable, Sendable {
+        case titles([String: PatchTitle?])
+        case unavailable(TargetPackageState.NotJudgedReason)
+    }
+
+    static func patchTitles(dataDir: URL, store: StateFileStore, now: Date) -> PatchTitlesState {
+        let kind = ReportEngine.patchTitleConfigurationsKind
+        let failed = store.failures(report: kind) != nil
+        let kindDir = dataDir.appendingPathComponent(kind, isDirectory: true)
+        if FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") != nil {
+            return .unreadable
+        }
+        guard let url = FileManager.newestJSONFile(in: kindDir) else {
+            return failed ? .unreadable : .notCollected
+        }
+        guard let stamp = FileManager.snapshotDate(of: url, now: now),
+              let data = BoundedFile.readSnapshotLogged(url),
+              let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
+        else { return .unreadable }
+        var byId: [String: PatchTitle?] = [:]
+        var all: [PatchTitle] = []
+        for case let row as [String: Any] in list {
+            let title = PatchTitle(
+                name: row["softwareTitleName"] as? String,
+                sourceEnabled: flag(row["patchSourceEnabled"]),
+                versions: packageVersions(row["packages"]))
+            all.append(title)
+            guard let id = row["id"] as? String else { continue }
+            byId[id] = byId.keys.contains(id) ? .some(nil) : .some(title)
+        }
+        return .rows(byId: byId, all: all, stamp: stamp, failed: failed)
+    }
+
+    /// The trimmed versions; nil when there is no list or any entry has no string version, so
+    /// a package the reduction could not read never reads as "no package".
+    private static func packageVersions(_ value: Any?) -> Set<String>? {
+        guard let packages = value as? [Any] else { return nil }
+        var versions: Set<String> = []
+        for package in packages {
+            guard let version = (package as? [String: Any])?["version"] as? String else {
+                return nil
+            }
+            versions.insert(version.trimmingCharacters(in: .whitespaces))
+        }
+        return versions
+    }
+
+    private static func flag(_ value: Any?) -> Bool? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID()
+        else { return nil }
+        return number.boolValue
+    }
+
+    static func titleLookup(_ titles: PatchTitlesState, policiesStamp: Date?) -> TitleLookup {
+        switch titles {
+        case .notCollected: return .unavailable(.titlesNotCollected)
+        case .unreadable: return .unavailable(.titlesNotRead)
+        case .rows(let byId, _, let stamp, _):
+            guard let policiesStamp, Calendar.current.isDate(policiesStamp, inSameDayAs: stamp)
+            else { return .unavailable(.titlesNotSameDay) }
+            return .titles(byId)
+        }
+    }
+
+    static func targetPackage(_ row: Row, titles: TitleLookup) -> TargetPackageState {
         guard row.source == .patchPolicy else { return .notJudged(.notPatchPolicy) }
-        // Only an explicit true is enabled: a disabled policy installs nothing either way.
-        guard row.enabled == true else { return .notJudged(.disabled) }
-        guard let titles else { return .notJudged(.titlesNotSameDay) }
+        guard let enabled = row.enabled else { return .notJudged(.enabledNotReported) }
+        guard enabled else { return .notJudged(.disabled) }
+        let map: [String: PatchTitle?]
+        switch titles {
+        case .unavailable(let reason): return .notJudged(reason)
+        case .titles(let byId): map = byId
+        }
         guard let id = row.titleConfigurationId, !id.isEmpty else {
             return .notJudged(.noTitleConfiguration)
         }
-        guard let title = titles[id] else { return .notJudged(.titleNotFound) }
+        guard let entry = map[id] else { return .notJudged(.titleNotFound) }
+        guard let title = entry else { return .notJudged(.ambiguousTitle) }
         guard let versions = title.versions else { return .notJudged(.packagesNotReported) }
         let target = row.targetVersion?.trimmingCharacters(in: .whitespaces) ?? ""
         guard !target.isEmpty else { return .notJudged(.noTargetVersion) }
@@ -416,13 +474,17 @@ extension DeploymentHealth {
         return versions.contains(target) ? .hasPackage : .noPackage
     }
 
-    /// The titles with their patch source off (an absent key is not off).
-    static func loadPatchTitles(dataDir: URL, now: Date = Date()) -> PatchTitleFacts? {
-        patchTitles(dataDir: dataDir, now: now).map { titles in
-            PatchTitleFacts(sourceOff: titles.all.filter { $0.sourceEnabled == false }
-                .map { $0.name.map(ConfigSchema.displayText) ?? L("(no name)") }
-                .sorted())
-        }
+    /// The titles with their patch source off (an absent key is not off), only from a current
+    /// snapshot: one that failed since or is past `max_cache_age_hours` is left out.
+    static func patchTitleFacts(
+        _ titles: PatchTitlesState, now: Date, maxAgeHours: Int?
+    ) -> PatchTitleFacts? {
+        guard case .rows(_, let all, let stamp, let failed) = titles,
+              staleDate(failed: failed, stamp: stamp, now: now, maxAgeHours: maxAgeHours) == nil
+        else { return nil }
+        return PatchTitleFacts(sourceOff: all.filter { $0.sourceEnabled == false }
+            .map { $0.name.map(ConfigSchema.displayText) ?? "(no name)" }
+            .sorted())
     }
 
     /// The enabled policies whose target has no package, in the card's order.
@@ -431,24 +493,28 @@ extension DeploymentHealth {
             .sorted { ($0.name ?? "", $0.id) < ($1.name ?? "", $1.id) }
     }
 
-    /// The tab's "Target package" cell (English in the workbook).
+    /// The tab's "Target package" cell: English, as the workbook is.
     static func targetPackageText(_ state: TargetPackageState) -> String {
         switch state {
-        case .hasPackage: return L("Has package")
-        case .noPackage: return L("No package")
+        case .hasPackage: return "Has package"
+        case .noPackage: return "No package"
         case .notJudged(let reason):
             let why: String
             switch reason {
-            case .notPatchPolicy: why = L("not a patch policy")
-            case .disabled: why = L("policy not enabled")
-            case .titlesNotSameDay: why = L("title configurations not from the same day")
-            case .noTitleConfiguration: why = L("no title configuration")
-            case .titleNotFound: why = L("title not found")
-            case .packagesNotReported: why = L("packages not reported")
-            case .noTargetVersion: why = L("no target version")
-            case .notAVersion: why = L("target is not a version")
+            case .notPatchPolicy: why = "not a patch policy"
+            case .enabledNotReported: why = "enabled not reported"
+            case .disabled: why = "policy not enabled"
+            case .titlesNotCollected: why = "title configurations not collected"
+            case .titlesNotRead: why = "title configurations could not be read"
+            case .titlesNotSameDay: why = "title configurations not from the same day"
+            case .noTitleConfiguration: why = "no title configuration"
+            case .titleNotFound: why = "title not found"
+            case .ambiguousTitle: why = "title ID listed more than once"
+            case .packagesNotReported: why = "packages not reported"
+            case .noTargetVersion: why = "no target version"
+            case .notAVersion: why = "target is not a version"
             }
-            return L("Not judged: \(why)")
+            return "Not judged: \(why)"
         }
     }
 }
