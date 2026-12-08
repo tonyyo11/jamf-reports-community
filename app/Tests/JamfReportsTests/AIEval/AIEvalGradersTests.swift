@@ -2,6 +2,7 @@ import XCTest
 @testable import JamfReports
 
 /// The AI eval graders against canned outputs. No model is involved, so this runs on CI.
+@MainActor
 final class AIEvalGradersTests: XCTestCase {
     private let context = """
     Fleet snapshot for 2026-09-15
@@ -152,7 +153,6 @@ final class AIEvalGradersTests: XCTestCase {
         XCTAssertEqual(results.map(\.grader), AIEvalGraders.names)
     }
 
-    @MainActor
     func testEveryFrozenCaseBuildsAndHasContext() throws {
         let cases = try AIEvalCases.all()
         XCTAssertGreaterThanOrEqual(cases.filter { $0.kind == .insight }.count, 15)

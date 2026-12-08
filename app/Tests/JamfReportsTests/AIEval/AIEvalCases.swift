@@ -33,10 +33,10 @@ struct AIEvalCase: Sendable {
     }
 }
 
+@MainActor
 enum AIEvalCases {
     struct CaseError: Error { let id: String }
 
-    @MainActor
     static func all() throws -> [AIEvalCase] {
         try fleetCases() + trendCases() + auditCases() + postureCases()
             + narrativeCases() + failureCases()
