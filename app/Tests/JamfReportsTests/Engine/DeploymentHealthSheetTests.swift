@@ -39,6 +39,10 @@ final class DeploymentHealthSheetTests: XCTestCase {
         XCTAssertEqual(headerRows.count, 2)
         XCTAssertEqual(rows[headerRows[0]]?[6], "Assigned to another deployment")
         XCTAssertEqual(rows[headerRows[1]]?[10], "Patch title")
+        XCTAssertEqual(rows[headerRows[1]]?[11], "Target package", "appended, nothing moved")
+        XCTAssertEqual(rows[headerRows[0]]?.count, 10, "App Installers columns unchanged")
+        XCTAssertEqual(rows[headerRows[1] + 1]?[11],
+                       "Not judged: title configurations not from the same day")
         // App Installers: the 40-of-400 deployment (10%) is at warning, ahead of the 0% one.
         XCTAssertEqual(rows[headerRows[0] + 1]?[0], "Example Browser")
         XCTAssertEqual(rows[headerRows[0] + 1]?[5], "At warning")

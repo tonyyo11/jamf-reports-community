@@ -7486,16 +7486,16 @@
     },
     "%@ last changed on %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ zuletzt am %2$@ geändert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ last changed on %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ modifié pour la dernière fois le %2$@"
           }
         },
         "es" : {
@@ -7504,16 +7504,10 @@
             "value" : "%1$@ cambiado por última vez el %2$@"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ zuletzt am %2$@ geändert"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ alterado pela última vez em %2$@"
+            "value" : "%1$@ modifié pour la dernière fois le %2$@"
           }
         },
         "it" : {
@@ -7526,6 +7520,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ の最終変更日: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alterado pela última vez em %2$@"
           }
         }
       }
@@ -12027,10 +12027,10 @@
     },
     "%@: change history not read" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : historique des modifications non lu"
+            "value" : "%@: Änderungsverlauf nicht gelesen"
           }
         },
         "es" : {
@@ -12039,16 +12039,10 @@
             "value" : "%@: historial de cambios no leído"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: Änderungsverlauf nicht gelesen"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: histórico de alterações não lido"
+            "value" : "%@ : historique des modifications non lu"
           }
         },
         "it" : {
@@ -12061,6 +12055,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: 変更履歴を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: histórico de alterações não lido"
           }
         }
       }
@@ -12153,10 +12153,10 @@
     },
     "%@: no change history for this group" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : aucun historique des modifications pour ce groupe"
+            "value" : "%@: kein Änderungsverlauf für diese Gruppe"
           }
         },
         "es" : {
@@ -12165,16 +12165,10 @@
             "value" : "%@: no hay historial de cambios para este grupo"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: kein Änderungsverlauf für diese Gruppe"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: nenhum histórico de alterações para este grupo"
+            "value" : "%@ : aucun historique des modifications pour ce groupe"
           }
         },
         "it" : {
@@ -12188,15 +12182,21 @@
             "state" : "translated",
             "value" : "%@: このグループには変更履歴がありません"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: nenhum histórico de alterações para este grupo"
+          }
         }
       }
     },
     "%@: no change recorded" : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : aucune modification enregistrée"
+            "value" : "%@: keine Änderung erfasst"
           }
         },
         "es" : {
@@ -12205,16 +12205,10 @@
             "value" : "%@: no hay cambios registrados"
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: keine Änderung erfasst"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: nenhuma alteração registrada"
+            "value" : "%@ : aucune modification enregistrée"
           }
         },
         "it" : {
@@ -12227,6 +12221,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: 変更の記録はありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: nenhuma alteração registrada"
+          }
+        }
+      }
+    },
+    "%@: target %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Ziel %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: target %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: objetivo %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : cible %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: destinazione %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 対象 %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: destino %2$@"
           }
         }
       }
@@ -41895,6 +41941,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Cannot patch: no package for the target version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patchen nicht möglich: kein Paket für die Zielversion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede aplicar el parche: no hay paquete para la versión objetivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correctif impossible : aucun paquet pour la version cible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile applicare la patch: nessun pacchetto per la versione di destinazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチ適用不可: 対象バージョンのパッケージがありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível aplicar o patch: nenhum pacote para a versão de destino"
           }
         }
       }
@@ -76711,6 +76797,46 @@
         }
       }
     },
+    "Has package" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket vorhanden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene paquete"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet présent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto presente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッケージあり"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tem pacote"
+          }
+        }
+      }
+    },
     "Health & Hygiene" : {
       "localizations" : {
         "de" : {
@@ -98933,6 +99059,46 @@
         }
       }
     },
+    "No package" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Paket"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin paquete"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun paquet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun pacchetto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッケージなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem pacote"
+          }
+        }
+      }
+    },
     "No patch data yet" : {
       "localizations" : {
         "de" : {
@@ -111417,6 +111583,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os resultados das políticas de patch deixam de ser atualizados. As telas e as abas do relatório continuam mostrando a última coleta, com a data; o resumo diário deixa de usá-los."
+          }
+        }
+      }
+    },
+    "Patch source off: %lld titles" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch-Quelle aus: %lld Titel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuente de parches desactivada: %lld títulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source de correctifs désactivée : %lld titres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origine patch disattivata: %lld titoli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチソースがオフ: %lld 件のタイトル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonte de patches desativada: %lld títulos"
+          }
+        }
+      }
+    },
+    "Patch source off: 1 title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch-Quelle aus: 1 Titel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuente de parches desactivada: 1 título"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source de correctifs désactivée : 1 titre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origine patch disattivata: 1 titolo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチソースがオフ: 1 件のタイトル"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonte de patches desativada: 1 título"
+          }
+        }
+      }
+    },
+    "Patch title configurations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch-Titelkonfigurationen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuraciones de títulos de parches"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurations des titres de correctifs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurazioni dei titoli patch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチタイトル構成"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurações de títulos de patch"
           }
         }
       }
@@ -169243,6 +169529,46 @@
         }
       }
     },
+    "no target version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Zielversion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin versión objetivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aucune version cible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nessuna versione di destinazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象バージョンなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem versão de destino"
+          }
+        }
+      }
+    },
     "no threshold set" : {
       "localizations" : {
         "de" : {
@@ -169283,6 +169609,46 @@
         }
       }
     },
+    "no title configuration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Titelkonfiguration"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin configuración de título"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aucune configuration de titre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nessuna configurazione del titolo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトル構成なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem configuração de título"
+          }
+        }
+      }
+    },
     "none resolved" : {
       "localizations" : {
         "de" : {
@@ -169319,6 +169685,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "nenhuma resolvida"
+          }
+        }
+      }
+    },
+    "not a patch policy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Patch-Richtlinie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no es una política de parches"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pas une stratégie de correctifs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è una policy patch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチポリシーではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é uma política de patch"
           }
         }
       }
@@ -170563,6 +170969,46 @@
         }
       }
     },
+    "packages not reported" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "paquets non signalés"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "paquetes no informados"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pakete nicht gemeldet"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pacotes não informados"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pacchetti non segnalati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッケージが報告されていません"
+          }
+        }
+      }
+    },
     "partial failure (exit 7) — some sub-operations failed but partial data was returned and saved. Review this run's log output for the specific failures." : {
       "localizations" : {
         "de" : {
@@ -170759,6 +171205,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "políticas e perfis"
+          }
+        }
+      }
+    },
+    "policy not enabled" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtlinie nicht aktiviert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "política no activada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stratégie non activée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "policy non attivata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポリシーが有効ではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "política não ativada"
           }
         }
       }
@@ -172535,6 +173021,46 @@
         }
       }
     },
+    "target is not a version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das Ziel ist keine Version"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el objetivo no es una versión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la cible n'est pas une version"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la destinazione non è una versione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象がバージョンではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o destino não é uma versão"
+          }
+        }
+      }
+    },
     "text" : {
       "localizations" : {
         "de" : {
@@ -173783,6 +174309,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "endereço da autoridade de carimbo de data/hora"
+          }
+        }
+      }
+    },
+    "title configurations not from the same day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titelkonfigurationen nicht vom selben Tag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "configuraciones de títulos de otro día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "configurations de titres d'un autre jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "configurazioni dei titoli di un altro giorno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトル構成が同じ日のものではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "configurações de títulos de outro dia"
+          }
+        }
+      }
+    },
+    "title not found" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel nicht gefunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "título no encontrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "titre introuvable"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "titolo non trovato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルが見つかりません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "título não encontrado"
           }
         }
       }

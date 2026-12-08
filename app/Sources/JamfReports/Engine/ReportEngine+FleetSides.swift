@@ -133,6 +133,7 @@ extension ReportEngine {
         jamfProVersionKind: .both,
         "laps-pending-rotations": .both, "admin-accounts": .both, "api-integrations": .both,
         "app-installers-deployments": .mac, "patch-policies": .mac,
+        "patch-title-configurations": .mac,
         ddmDeviceStatusKind: .mac, mdmCommandHealthKind: .mac,
     ]
 

@@ -7,6 +7,8 @@ struct DeploymentHealthCard: Equatable, Sendable {
     var levels: DeploymentHealth.Levels
     /// True when config.yaml did not load, so the defaults stand in for the configured levels.
     var levelsAreDefaults = false
+    /// Titles with their patch source off; nil when the title configurations were never read.
+    var patchTitles: DeploymentHealth.PatchTitleFacts? = nil
 
     /// Nothing attempted for either source: the card draws nothing.
     var isEmpty: Bool { states.values.allSatisfy { $0 == .notCollected } }
@@ -21,7 +23,8 @@ struct DeploymentHealthCard: Equatable, Sendable {
                 dataDir: dataDir, now: now,
                 maxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours),
             levels: config?.thresholds?.resolvedDeploymentLevels ?? .defaults,
-            levelsAreDefaults: config == nil)
+            levelsAreDefaults: config == nil,
+            patchTitles: DeploymentHealth.loadPatchTitles(dataDir: dataDir, now: now))
     }
 }
 
@@ -65,6 +68,7 @@ struct DeploymentHealthSection: View {
             if let text = DeploymentHealth.stateText(state) {
                 line(text)
             } else {
+                cannotPatchRows(state.rows)
                 let atLevel = DeploymentHealth.atLevel(state.rows, levels: card.levels)
                 ForEach(Array(atLevel.prefix(Self.shownRows).enumerated()), id: \.offset) { _, entry in
                     HStack(spacing: 10) {
@@ -87,10 +91,36 @@ struct DeploymentHealthSection: View {
                 ForEach(Self.summaryLines(state, levels: card.levels), id: \.self) { line($0) }
             }
             if source == .patchPolicy {
+                if let off = card.patchTitles?.sourceOff.count, off > 0 {
+                    line(off == 1 ? L("Patch source off: 1 title")
+                         : L("Patch source off: \(off) titles"))
+                }
                 line(L("Devices failing per patch title are on the Patch screen."))
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
+    }
+
+    /// Enabled policies whose target version has no package, first in the section.
+    @ViewBuilder
+    private func cannotPatchRows(_ rows: [DeploymentHealth.Row]) -> some View {
+        let cannot = DeploymentHealth.cannotPatch(rows)
+        if !cannot.isEmpty {
+            Text(L("Cannot patch: no package for the target version"))
+                .font(.footnote.weight(.medium)).foregroundStyle(Theme.Colors.fg)
+            ForEach(Array(cannot.prefix(Self.shownRows).enumerated()), id: \.offset) { _, row in
+                line(Self.cannotPatchText(row)).textSelection(.enabled)
+            }
+            if cannot.count > Self.shownRows {
+                line(L("\(Self.shownRows) of \(cannot.count) shown"))
+            }
+        }
+    }
+
+    /// "name: target 5.0".
+    static func cannotPatchText(_ row: DeploymentHealth.Row) -> String {
+        let target = ConfigSchema.displayText(row.targetVersion ?? "")
+        return L("\(row.displayName): target \(target)")
     }
 
     private func line(_ text: String) -> some View {

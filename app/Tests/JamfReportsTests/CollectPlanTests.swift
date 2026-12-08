@@ -127,6 +127,24 @@ final class CollectPlanTests: XCTestCase {
 
     // MARK: - Server health
 
+    /// The title configurations land on each day's first run, as patch policies do, so a
+    /// policy's target package is judged against titles from its own day.
+    func testTheTitleConfigurationsAreCollectedOnEachDaysFirstRun() {
+        let kind = ReportEngine.patchTitleConfigurationsKind
+        let dayStart = Calendar.current.startOfDay(for: now)
+        let early = ReportEngine.CollectPlanInputs(
+            tiers: [.refresh], force: false, skipExpensive: false, nonPlatformAuth: nil,
+            tenantLevel: false, collectSkip: [], installedVersion: "1.38.0",
+            now: dayStart.addingTimeInterval(3_600))
+        func plan(last: Date) -> [ReportEngine.PlannedKind] {
+            ReportEngine.planCollect(commands: matrix, inputs: early, lastRun: { _ in last })
+        }
+        XCTAssertNil(skip(kind, in: plan(last: dayStart.addingTimeInterval(-3_600))),
+                     "an hour after yesterday's run, but the day's first")
+        XCTAssertNotNil(skip(kind, in: plan(last: dayStart.addingTimeInterval(1_800))),
+                        "already collected today and not due")
+    }
+
     /// The management-settings sources follow every server-health rule: the version gate, the
     /// Platform skip and `collect_skip`.
     func testTheSettingsSourcesSkipAsTheServerHealthKindsDo() {
@@ -135,7 +153,7 @@ final class CollectPlanTests: XCTestCase {
                 supported: Bool = true, platform: Bool = false, skipList: Set<String> = []
             ) -> [ReportEngine.PlannedKind] {
                 var planInputs = inputs(
-                    tiers: [.inventory], force: true, collectSkip: skipList,
+                    tiers: [.inventory, .refresh], force: true, collectSkip: skipList,
                     installedVersion: supported ? "1.38.0" : "1.37.0")
                 planInputs.workspaceAuthIsPlatform = platform
                 return ReportEngine.planCollect(
