@@ -82,8 +82,8 @@ struct ManagementCard: Sendable, Equatable {
         _ health: ManagementHealth
     ) -> Row {
         var title = finding.title
-        if finding == .binaryBehind, let newest = health.newestBinary {
-            title = L("Jamf binary behind the newest binary in this fleet (\(newest.label))")
+        if finding == .binaryBehind, let baseline = health.binaryBaseline {
+            title = baseline.title
         }
         let marked = finding.kind != .neutral && figure.count > 0
         let tone: Tone = marked ? (finding.kind == .gap ? .gap : .warning) : .neutral
@@ -196,7 +196,8 @@ struct ManagementCard: Sendable, Equatable {
             ? ManagementHealth(
                 records: inventory.devices,
                 rule: StaleRule(days: inventory.staleDays, basis: inventory.staleBasis),
-                warningDays: warningDays, now: now)
+                warningDays: warningDays, now: now,
+                serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
             : nil
         let tokens = dataDir.map {
             EnrollmentTokenSnapshot.load(dataDir: $0, warningDays: warningDays, now: now)

@@ -104,6 +104,8 @@ final class CommandCatalogTests: XCTestCase {
         "pro certificate-authority active",
         // Jamf filters notifications by the caller, so the catalog lists no privilege.
         "pro jamf-pro-notifications list",
+        // The server's version: ConnectionCheck reads it at setup on every kind of login.
+        "pro jamf-pro-version list",
     ]
 
     func testEverySupplementedCommandIsStillUnlistedAndEveryOtherUnlistedOneIsKnown() throws {

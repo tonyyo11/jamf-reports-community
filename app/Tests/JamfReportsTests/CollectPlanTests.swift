@@ -154,6 +154,15 @@ final class CollectPlanTests: XCTestCase {
                        .needsJamfCLI(required: "1.38.0", installed: "1.37.0"), "the hold is a schedule reason, after the profile's")
         XCTAssertNil(skip("computers", in: plan(supported: false, platform: true)),
                      "only the server-health kinds are affected")
+        XCTAssertNil(skip(ReportEngine.jamfProVersionKind,
+                          in: plan(supported: false, platform: true)),
+                     "the Platform API serves the server version, at any supported jamf-cli")
+    }
+
+    func testTheServerVersionGetsTheShortCallLimit() {
+        XCTAssertEqual(ReportEngine.callTimeout(for: ReportEngine.jamfProVersionKind,
+                                                kindTimeout: 3_600),
+                       ReportEngine.serverHealthTimeout)
     }
 
     func testAnOptInSourceRunsOnlyWhenListedAndEveryOtherSkipComesFirst() {

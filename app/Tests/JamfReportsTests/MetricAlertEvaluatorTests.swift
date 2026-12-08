@@ -578,6 +578,23 @@ final class MetricAlertEvaluatorTests: XCTestCase {
         XCTAssertFalse(hits.contains { $0.credentialKey == "junk" || $0.credentialKey == "ade:bad id" })
     }
 
+    func testAVolumePurchasingTokenHitsWithItsKindAndNoName() {
+        let hits = MetricAlertEvaluator.evaluateCredentials(
+            rules: [below45], current: credentialSummary(["vpp:3": (10, "")]), now: now)
+        XCTAssertEqual(hits.map(\.credentialKey), ["vpp:3"])
+        XCTAssertTrue(hits[0].message.hasPrefix("Volume purchasing token expires in 10 days ("),
+                      hits[0].message)
+    }
+
+    func testTwentyADETokensDoNotCrowdOutAVolumePurchasingToken() {
+        var entries: [String: (Int, String)] = ["vpp:1": (5, "")]
+        for index in 0..<ReportEngine.maxADEInstances { entries["ade:\(index)"] = (5, "") }
+        let hits = MetricAlertEvaluator.evaluateCredentials(
+            rules: [below45], current: credentialSummary(entries), now: now)
+        XCTAssertTrue(hits.contains { $0.credentialKey == "vpp:1" })
+        XCTAssertEqual(hits.count, ReportEngine.maxADEInstances + 1)
+    }
+
     func testACredentialInsideTheThresholdHitsOnceWithItsKeyAndState() {
         let hits = MetricAlertEvaluator.evaluateCredentials(
             rules: [below45], current: credentialSummary(["ca": (40, ""), "ade:1": (90, "")]),

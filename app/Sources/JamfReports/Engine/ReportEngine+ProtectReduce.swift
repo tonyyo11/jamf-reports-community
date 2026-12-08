@@ -37,6 +37,8 @@ extension ReportEngine {
         protectPreventListSetsKind: "1.38.0",
         "certificate-authority": "1.38.0",
         "jamf-pro-notifications": "1.38.0",
+        "volume-purchasing-locations": "1.38.0",
+        "device-enrollment-syncs": "1.38.0",
         "laps-pending-rotations": "1.38.0",
         "admin-accounts": "1.38.0",
         "api-integrations": "1.38.0",

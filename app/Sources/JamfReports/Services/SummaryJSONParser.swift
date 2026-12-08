@@ -77,6 +77,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
              lastSeenBuckets,
              // Server health (wave A): credential expiries as text, and the notification count.
              serverCredentialExpiries, jamfProNotificationCount, lapsPendingCount,
+             adeSyncFailingCount,
              // Deployment health (wave C): rows judged and at a level, with the levels used.
              appInstallersHealth, patchPolicyHealth,
              // Wave B2: what changed since the newest earlier-day snapshot.
@@ -206,12 +207,15 @@ struct DailySummary: Codable, Identifiable, Sendable {
     private(set) var modelFamilyCounts: [String: Int]?
     private(set) var mobileFormFactorCounts: [String: Int]?
     private(set) var lastSeenBuckets: LastSeenBuckets?
-    /// The Jamf Pro server's credential expiries by key (`ca`, `ade:<id>`); nil until measured.
+    /// The Jamf Pro server's credential expiries by key (`ca`, `ade:<id>`, `vpp:<id>`); nil until
+    /// measured.
     private(set) var serverCredentialExpiries: [String: CredentialExpiryEntry]?
     /// Jamf Pro notifications this login sees; nil unless the kind landed that day.
     private(set) var jamfProNotificationCount: Int?
     /// Local admin passwords waiting for rotation (opt-in); nil unless the kind landed that day.
     private(set) var lapsPendingCount: Int?
+    /// ADE instances whose newest sync is failing; set only when that kind landed.
+    private(set) var adeSyncFailingCount: Int?
     /// App Installers deployments as judged on this day; nil unless the kind landed that day.
     private(set) var appInstallersHealth: DeploymentSummaryGroup?
     /// Patch policies as judged on this day; nil unless the kind landed that day.
@@ -353,14 +357,17 @@ struct DailySummary: Codable, Identifiable, Sendable {
             resolved.securityCloudRiskCounts = securityCloud.riskCounts
         }
         if let health = serverHealth, let expiries = health.expiries {
-            // A measured ADE list replaces every earlier `ade:` key; `ca` stands unless re-measured.
+            // A measured ADE or volume purchasing list replaces every earlier key of its prefix;
+            // `ca` stands unless re-measured.
             let earlier = (resolved.serverCredentialExpiries ?? [:])
                 .filter { !(health.adeMeasured && $0.key.hasPrefix("ade:")) }
+                .filter { !(health.vppMeasured && $0.key.hasPrefix(ServerHealth.vppKeyPrefix)) }
             let merged = earlier.merging(expiries) { $1 }
             resolved.serverCredentialExpiries = merged.isEmpty ? nil : merged
         }
         if let count = serverHealth?.notificationCount { resolved.jamfProNotificationCount = count }
         if let count = serverHealth?.lapsPendingCount { resolved.lapsPendingCount = count }
+        if let count = serverHealth?.adeSyncFailingCount { resolved.adeSyncFailingCount = count }
         // Each group this run measured replaces that group only; the other keeps its own.
         if let group = deployments?[.appInstallers] { resolved.appInstallersHealth = group }
         if let group = deployments?[.patchPolicy] { resolved.patchPolicyHealth = group }
@@ -437,6 +444,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             serverCredentialExpiries: serverCredentialExpiries ?? older.serverCredentialExpiries,
             jamfProNotificationCount: jamfProNotificationCount ?? older.jamfProNotificationCount,
             lapsPendingCount: lapsPendingCount ?? older.lapsPendingCount,
+            adeSyncFailingCount: adeSyncFailingCount ?? older.adeSyncFailingCount,
             appInstallersHealth: appInstallersHealth ?? older.appInstallersHealth,
             patchPolicyHealth: patchPolicyHealth ?? older.patchPolicyHealth,
             changes: changes.map { $0.filling(from: older.changes) } ?? older.changes,
@@ -521,6 +529,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         serverCredentialExpiries: [String: CredentialExpiryEntry]? = nil,
         jamfProNotificationCount: Int? = nil,
         lapsPendingCount: Int? = nil,
+        adeSyncFailingCount: Int? = nil,
         appInstallersHealth: DeploymentSummaryGroup? = nil,
         patchPolicyHealth: DeploymentSummaryGroup? = nil,
         changes: FleetChangeSummary? = nil,
@@ -585,6 +594,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         self.serverCredentialExpiries = serverCredentialExpiries
         self.jamfProNotificationCount = jamfProNotificationCount
         self.lapsPendingCount = lapsPendingCount
+        self.adeSyncFailingCount = adeSyncFailingCount
         self.appInstallersHealth = appInstallersHealth
         self.patchPolicyHealth = patchPolicyHealth
     }
@@ -662,6 +672,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         jamfProNotificationCount = try container.decodeIfPresent(
             Int.self, forKey: .jamfProNotificationCount)
         lapsPendingCount = try container.decodeIfPresent(Int.self, forKey: .lapsPendingCount)
+        adeSyncFailingCount = try container.decodeIfPresent(
+            Int.self, forKey: .adeSyncFailingCount)
         // A malformed group reads as absent: it must not hide the rest of the day.
         appInstallersHealth = (try? container.decodeIfPresent(
             DeploymentSummaryGroup.self, forKey: .appInstallersHealth)) ?? nil
@@ -731,6 +743,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(serverCredentialExpiries, forKey: .serverCredentialExpiries)
         try container.encodeIfPresent(jamfProNotificationCount, forKey: .jamfProNotificationCount)
         try container.encodeIfPresent(lapsPendingCount, forKey: .lapsPendingCount)
+        try container.encodeIfPresent(adeSyncFailingCount, forKey: .adeSyncFailingCount)
         try container.encodeIfPresent(appInstallersHealth, forKey: .appInstallersHealth)
         try container.encodeIfPresent(patchPolicyHealth, forKey: .patchPolicyHealth)
         try container.encodeIfPresent(changes, forKey: .changes)
@@ -782,7 +795,7 @@ extension DailySummary {
             .flatMap { [$0.judged, $0.atWarning, $0.atCritical, $0.minimumInScope] }
         // Built in steps: one long `+` chain is too slow for the Swift 6.1 type checker.
         let singles: [Int?] = [protectComputerCount, protectOpenAlerts, securityCloudDeviceCount,
-                               jamfProNotificationCount, lapsPendingCount]
+                               jamfProNotificationCount, lapsPendingCount, adeSyncFailingCount]
         var counts: [Int] = singles.compactMap { $0 }
         counts += maps
         counts += pairs

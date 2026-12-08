@@ -94,8 +94,27 @@ struct ManagementHealth: Sendable {
     let toggles: [Toggle: OnOff]
     /// Managed Macs judged at all; a toggle's "not reported" is this less its evaluated count.
     let managedCount: Int
-    /// The newest major.minor any managed Mac reports; nil below two distinct versions.
-    let newestBinary: BinaryVersion?
+    /// What "Jamf binary behind" compared each Mac with; nil when it has no figure.
+    let binaryBaseline: BinaryBaseline?
+
+    /// The server's version when it is known, else the newest any managed Mac reports.
+    enum BinaryBaseline: Sendable, Hashable {
+        case server(BinaryVersion)
+        case fleet(BinaryVersion)
+
+        var version: BinaryVersion {
+            switch self { case .server(let v), .fleet(let v): v }
+        }
+
+        /// The finding's title, naming what it compared with: the card and the workbook both
+        /// print this, so they cannot disagree.
+        var title: String {
+            switch self {
+            case .server(let v): L("Jamf binary behind the server version (\(v.label))")
+            case .fleet(let v): L("Jamf binary behind the newest binary in this fleet (\(v.label))")
+            }
+        }
+    }
     private let breakdowns: [Breakdown: [String: [DeviceInventoryRecord]]]
     private let attentionIDs: Set<String>
 
@@ -136,7 +155,8 @@ struct ManagementHealth: Sendable {
 
     init(
         records: [DeviceInventoryRecord], rule: StaleRule,
-        warningDays: Int = ManagementHealth.defaultWarningDays, now: Date
+        warningDays: Int = ManagementHealth.defaultWarningDays, now: Date,
+        serverVersion: BinaryVersion? = nil
     ) {
         let managed = records.filter {
             !$0.isBinaryMissing && !BinaryMissing.isUnmanaged($0.managedState)
@@ -145,7 +165,7 @@ struct ManagementHealth: Sendable {
         var figures: [Finding: Figure] = [:]
         var breakdowns: [Breakdown: [String: [DeviceInventoryRecord]]] = [:]
         Self.addProfile(managed, rule, warningDays, now, &figures)
-        newestBinary = Self.addBinary(managed, &figures)
+        binaryBaseline = Self.addBinary(managed, serverVersion, &figures)
         Self.addFlags(managed, &figures)
         Self.addAttestation(managed, &figures, &breakdowns)
         Self.addBattery(managed, &figures, &breakdowns)
@@ -194,16 +214,37 @@ struct ManagementHealth: Sendable {
     }
 
     private static func addBinary(
-        _ managed: [DeviceInventoryRecord], _ figures: inout [Finding: Figure]
-    ) -> BinaryVersion? {
+        _ managed: [DeviceInventoryRecord], _ server: BinaryVersion?,
+        _ figures: inout [Finding: Figure]
+    ) -> BinaryBaseline? {
         let versions = managed.compactMap { record in
             record.management?.binaryVersion.map { (record, $0) }
         }
-        guard Set(versions.map(\.1)).count >= 2, let newest = versions.map(\.1).max()
-        else { return nil }
+        let baseline: BinaryBaseline
+        if let server, !versions.isEmpty {
+            // The server is the fact, so one version across the fleet can still be behind it.
+            baseline = .server(server)
+        } else if Set(versions.map(\.1)).count >= 2, let newest = versions.map(\.1).max() {
+            baseline = .fleet(newest)
+        } else {
+            return nil
+        }
         figures[.binaryBehind] = Figure(
-            records: versions.filter { $0.1 < newest }.map(\.0), evaluated: versions.count)
-        return newest
+            records: versions.filter { $0.1 < baseline.version }.map(\.0),
+            evaluated: versions.count)
+        return baseline
+    }
+
+    /// The server's major.minor from the newest `jamf-pro-version` snapshot, at any age: Jamf
+    /// Pro is not downgraded, so an old snapshot can only undercount until the next collect.
+    /// Missing, unreadable or unparsable is nil, and the fleet comparison applies.
+    static func serverVersion(dataDir: URL?) -> BinaryVersion? {
+        guard let dataDir,
+              let file = FileManager.newestJSONFile(
+                  in: dataDir.appendingPathComponent(ReportEngine.jamfProVersionKind)),
+              let data = BoundedFile.readSnapshotLogged(file),
+              let text = ConnectionCheck.jamfProVersion(in: data) else { return nil }
+        return BinaryVersion(text)
     }
 
     private static func addFlags(

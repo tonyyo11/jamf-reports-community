@@ -44,7 +44,8 @@ final class ManagementHealthReportsTests: XCTestCase {
     }
 
     private func dashboard(
-        computers: [[String: Any]]?, instances: [[String: Any]]? = nil
+        computers: [[String: Any]]?, instances: [[String: Any]]? = nil,
+        serverVersion: String? = nil
     ) throws -> CoreDashboard {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
@@ -58,6 +59,12 @@ final class ManagementHealthReportsTests: XCTestCase {
             try GoldenFleetWorkspace.writeSnapshot(
                 kind: "device-enrollment-instances", dataDir: dataDir, at: anchor,
                 rows: instances)
+        }
+        if let serverVersion {
+            let kind = dataDir.appendingPathComponent(ReportEngine.jamfProVersionKind)
+            try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+            try Data(#"{"version": "\#(serverVersion)"}"#.utf8)
+                .write(to: kind.appendingPathComponent("jamf-pro-version_2026-12-01_080000.json"))
         }
         return CoreDashboard(
             config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
@@ -156,6 +163,28 @@ final class ManagementHealthReportsTests: XCTestCase {
                                    3: day(-5), 4: "-5"])
         XCTAssertEqual(detail[1][3], "No")
         XCTAssertEqual(detail[2][4], "10")
+    }
+
+    func testTheBinaryRowNamesTheServerVersionWhenItWasCollected() throws {
+        func binary(_ id: Int, _ version: String) -> [String: Any] {
+            var row = mac(id)
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["jamfBinaryVersion"] = version
+            row["general"] = general
+            return row
+        }
+        let fleet = [binary(1, "11.33.3-t1"), binary(2, "11.33.0")]
+        let server = try dashboard(computers: fleet, serverVersion: "11.34.1-t1700000000000")
+        try server.writeManagementHealth()
+        let behind = try row(try rows(server), "Jamf binary behind the server version (11.34)")
+        XCTAssertEqual(behind[1], "2")
+        XCTAssertEqual(behind[2], "2")
+
+        let noServer = try dashboard(computers: fleet)
+        try noServer.writeManagementHealth()
+        XCTAssertFalse(
+            try rows(noServer).contains { ($0[0] ?? "").hasPrefix("Jamf binary behind") },
+                       "one fleet version and no server version: no figure, as before")
     }
 
     func testANameThatStartsLikeAFormulaIsEscaped() throws {

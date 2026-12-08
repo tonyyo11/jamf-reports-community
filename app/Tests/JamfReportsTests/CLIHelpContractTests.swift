@@ -56,6 +56,7 @@ final class CLIHelpContractTests: XCTestCase {
         "Services/SchoolPlatformCheck.swift": 1, "Engine/ReportEngine+SchoolDeviceScan.swift": 1,
         "Engine/BackupDiffModel.swift": 1, "Services/ConfigDoctorService.swift": 1,
         "Services/ConfigService.swift": 1, "Services/SharedConfigPin.swift": 2,
+        "Engine/ReportEngine+VolumePurchasing.swift": 1,
     ]
 
     // MARK: - The enumeration
@@ -63,7 +64,8 @@ final class CLIHelpContractTests: XCTestCase {
     @MainActor
     enum AppCommand: CaseIterable {
         case collectMatrix, protectMatrix, securityMatrix, schoolMatrix, dashboard, audit
-        case deviceScan, schoolDeviceScan, patchDefinitions, benchmarks, authRefreshProbe
+        case deviceScan, schoolDeviceScan, patchDefinitions, volumePurchasingDetail, benchmarks
+        case authRefreshProbe
         case cliCommand, connectionCheck, schoolPlatformCheck, productSetupCheck
         case platformTwin, deviceDetail, backupAndDiff, groupAnalysis, configValidate
         case onboarding, rootFlags
@@ -121,6 +123,11 @@ final class CLIHelpContractTests: XCTestCase {
                         argv: ReportEngine.patchSummaryArguments(profile: "p", titleId: "1"),
                         positionals: 1),
                 ]
+            case .volumePurchasingDetail:
+                return [Invocation(
+                    label: "volume purchasing location",
+                    argv: ReportEngine.volumePurchasingGetArguments(profile: "p", id: "1"),
+                    positionals: 1)]
             case .benchmarks:
                 let rows = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
                     .filter { ["compliance-devices", "compliance-rules"].contains($0.kind) }

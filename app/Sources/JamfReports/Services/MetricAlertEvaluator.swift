@@ -47,6 +47,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
     case serverCredentialDaysLeft = "server_credential_days_left"
     case jamfProNotificationCount = "jamf_pro_notification_count"
     case lapsPendingCount = "laps_pending_count"
+    case adeSyncFailingCount = "ade_sync_failing_count"
     // Deployment health (`DailySummary.appInstallersHealth`, `patchPolicyHealth`): rows at the
     // warning or critical level, judged at the levels the group records.
     case appInstallersAtLevelCount = "app_installers_at_level_count"
@@ -91,6 +92,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .serverCredentialDaysLeft: return "Server credential days left"
         case .jamfProNotificationCount: return "Jamf Pro notifications"
         case .lapsPendingCount: return "LAPS rotations pending"
+        case .adeSyncFailingCount: return "ADE syncs failing"
         case .appInstallersAtLevelCount: return "App Installers deployments at a level"
         case .patchPoliciesAtLevelCount: return "Patch policies at a level"
         }
@@ -109,7 +111,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
              .mobileJailbrokenCount, .protectComputerCount, .protectOpenAlertCount,
              .protectHighAlertCount, .securityCloudDeviceCount,
              .securityCloudHighRiskCount, .serverCredentialDaysLeft,
-             .jamfProNotificationCount, .lapsPendingCount,
+             .jamfProNotificationCount, .lapsPendingCount, .adeSyncFailingCount,
              .appInstallersAtLevelCount, .patchPoliciesAtLevelCount,
              .protectSignaturesBehindCount,
              .protectAgentBehindCount, .protectDisconnectedCount: return false
@@ -164,6 +166,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .securityCloudHighRiskCount: return summary.securityCloudHighRiskCount.map(Double.init)
         case .jamfProNotificationCount: return summary.jamfProNotificationCount.map(Double.init)
         case .lapsPendingCount: return summary.lapsPendingCount.map(Double.init)
+        case .adeSyncFailingCount: return summary.adeSyncFailingCount.map(Double.init)
         // No group means the kind was not measured that day; a group with nothing at a level is
         // a measured 0.
         case .appInstallersAtLevelCount: return summary.appInstallersHealth.map { Double($0.atLevel) }
@@ -205,6 +208,7 @@ extension AlertMetric {
         case .securityCloudHighRiskCount: .securityCloudHighRisk
         case .jamfProNotificationCount: .jamfProNotifications
         case .lapsPendingCount: .lapsPending
+        case .adeSyncFailingCount: .adeSyncFailing
         case .appInstallersAtLevelCount: .appInstallersAtLevel
         case .patchPoliciesAtLevelCount: .patchPoliciesAtLevel
         case .secureBootPct, .bootstrapPct, .xprotectPct, .cvePct, .mscpScorePct, .actionItemsP0,
@@ -253,8 +257,8 @@ struct MetricAlertHit: Sendable, Equatable {
     let prior: Double?
     /// One-line message suitable for a webhook fact value.
     let message: String
-    /// For a server-credential hit: which credential (`ca`, `ade:<id>`), its `expires` text and
-    /// `hit` or `expired`. Together with the rule they are the dedup identity.
+    /// For a server-credential hit: which credential (`ca`, `ade:<id>`, `vpp:<id>`), its
+    /// `expires` text and `hit` or `expired`. Together with the rule they are the dedup identity.
     var credentialKey: String? = nil
     var expires: String? = nil
     var credentialState: String? = nil
@@ -290,9 +294,19 @@ enum MetricAlertEvaluator {
     ) -> [MetricAlertHit] {
         // The map comes from a summary another Mac can write: only the keys the writer makes,
         // and no more of them than it makes.
-        let entries = (current.serverCredentialExpiries ?? [:])
-            .filter { isWrittenCredentialKey($0.key) }
-            .sorted { $0.key < $1.key }.prefix(ReportEngine.maxADEInstances + 1)
+        // Capped per prefix as the writer caps them, so ADE tokens never crowd out the others.
+        let written: [(key: String, value: CredentialExpiryEntry)] =
+            (current.serverCredentialExpiries ?? [:])
+                .filter { isWrittenCredentialKey($0.key) }.sorted { $0.key < $1.key }
+        // Spelled out: Swift 6.1 and 6.2 cannot type-check this as one flatMap with ternaries.
+        func keys(withPrefix prefix: String) -> [(key: String, value: CredentialExpiryEntry)] {
+            let isCA = prefix == "ca"
+            let matching = written.filter { isCA ? $0.key == "ca" : $0.key.hasPrefix(prefix) }
+            return Array(matching.prefix(isCA ? 1 : ReportEngine.maxADEInstances))
+        }
+        let prefixes: [String] = ["ca", "ade:", ServerHealth.vppKeyPrefix]
+        var entries: [(key: String, value: CredentialExpiryEntry)] = []
+        for prefix in prefixes { entries += keys(withPrefix: prefix) }
         var hits: [MetricAlertHit] = []
         // An expired credential is one line however many rules cover it.
         var expiredSeen: Set<String> = []
@@ -324,7 +338,9 @@ enum MetricAlertEvaluator {
     }
 
     private static func isWrittenCredentialKey(_ key: String) -> Bool {
-        key == "ca" || (key.hasPrefix("ade:") && ReportEngine.isSafeKeyPart(String(key.dropFirst(4))))
+        key == "ca" || ["ade:", ServerHealth.vppKeyPrefix].contains { prefix in
+            key.hasPrefix(prefix) && ReportEngine.isSafeKeyPart(String(key.dropFirst(prefix.count)))
+        }
     }
 
     /// The credential's kind, never an ID or a name.
@@ -332,6 +348,7 @@ enum MetricAlertEvaluator {
         switch key.split(separator: ":").first.map(String.init) ?? key {
         case "ca": return "Built-in CA"
         case "ade": return "ADE token"
+        case "vpp": return "Volume purchasing token"
         default: return "Server credential"
         }
     }

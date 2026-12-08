@@ -179,7 +179,7 @@ extension HtmlReport {
             ?? ManagementHealth.defaultWarningDays
         inputs.management = ManagementReport.health(
             computers: inputs.computers, rule: config.staleRule, warningDays: warningDays,
-            now: now)
+            now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         let optIn = workspace.map {

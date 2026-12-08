@@ -24,3 +24,25 @@ value is synthetic and the rows are edited to cover each count. Pending rotation
 with milliseconds and `Z`, no password field), values synthetic. The reduction keeps
 `totalCount` alone, so no username reaches disk. The reductions save only counts, and a test
 checks that no username, name, email, client ID or display name reaches the saved document.
+
+`volume-purchasing-locations-list.json` and `volume-purchasing-locations-get.json` are `jamf-cli pro
+volume-purchasing-locations list` and `get <id> --output json`, captured on 2026-12-07 with jamf-cli
+1.38.0 against a Jamf Pro 11.34 test server; every value is synthetic, of the captured type and
+format (`tokenExpiration` ISO 8601 with `Z`, `lastSyncTime` with milliseconds and `Z`, the licence
+counts numbers, `get` adds a `content` list of apps). The list's first row is the captured row. Two
+rows are added: one with a number `id` and no `tokenExpiration` or licence counts, as another
+11.34 server's list returned them on 2026-11-27 (only `get` carried them), and one with the three
+set to `null`, since no capture shows which of the two a short row uses. The reduction keeps
+`{id, locationName, tokenExpiration, totalPurchasedLicenses, totalUsedLicenses}` alone, so the
+Apple ID, email, organization name and app list never reach disk.
+
+`device-enrollment-syncs-list.json` is `jamf-cli pro device-enrollments syncs --output json`,
+captured on 2026-12-07 with jamf-cli 1.38.0 against a Jamf Pro 11.34 test server: a bare list of
+`{syncState, instanceId, timestamp}`, several rows per instance, `instanceId` a string and
+`timestamp` with milliseconds and no time zone (the app reads it as UTC). The first two rows are
+the captured shape with synthetic values. Two are added: an older `SUCCESSFUL` row behind the
+newer `FAILED` ones, and a second instance whose time carries `+0000`, as Jamf's API reference
+shows it. Only `SUCCESSFUL` and `FAILED` have been seen; any other state counts as failing.
+
+`jamf-pro-version-list.json`: `pro jamf-pro-version list` on Jamf Pro 11.34, one object
+`{version}` whose value carries the `-t<digits>` build suffix. The app compares major.minor only.

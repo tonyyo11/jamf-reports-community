@@ -14,8 +14,22 @@ struct ServerHealthSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader(title: L("Server and admin health")).padding(16)
                     Divider().background(Theme.Colors.hairline)
-                    ForEach(health.credentials.filter { $0.fact != .notCollected }, id: \.key) {
-                        rowView(title: Self.title($0), fact: $0.fact)
+                    // By position: a peer-written snapshot can repeat a location id.
+                    let credentials = health.credentials.filter { $0.fact != .notCollected }
+                    ForEach(Array(credentials.enumerated()), id: \.offset) {
+                        rowView(title: Self.title($0.element), fact: $0.element.fact)
+                    }
+                    if health.adeSyncs != .notCollected {
+                        rowView(title: L("ADE syncs"), fact: health.adeSyncs)
+                        if case .value(.adeSyncs(let syncs), _) = health.adeSyncs {
+                            ForEach(Array(syncs.filter(\.isFailing).enumerated()), id: \.offset) {
+                                failingSync($0.element)
+                            }
+                        }
+                    }
+                    if health.volumePurchasing != .notCollected {
+                        rowView(title: L("Volume purchasing licences"),
+                                fact: health.volumePurchasing)
                     }
                     if health.notifications != .notCollected {
                         rowView(title: L("Jamf Pro notifications"), fact: health.notifications)
@@ -55,8 +69,29 @@ struct ServerHealthSection: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// One failing instance under the ADE syncs row: its name, Jamf's state and when.
+    private func failingSync(_ sync: ServerHealth.ADESync) -> some View {
+        HStack(spacing: 10) {
+            Pill(text: L("FAILING"), tone: .danger).frame(width: 86, alignment: .leading)
+            Text(sync.name ?? L("Unknown instance")).font(.footnote)
+                .foregroundStyle(Theme.Colors.fg)
+            Spacer()
+            Text([sync.state, sync.newest.map(ServerHealth.day)].compactMap { $0 }
+                .joined(separator: " · "))
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.Colors.fg2)
+                .textSelection(.enabled)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
     static func title(_ row: ServerHealth.CredentialRow) -> String {
-        row.key == "ca" ? L("Built-in CA") : row.label
+        if row.key == "ca" { return L("Built-in CA") }
+        if ServerHealth.isVolumePurchasingKey(row.key) {
+            return L("Volume purchasing token") + ": " + (row.name ?? L("Unknown location"))
+        }
+        return row.label
     }
 
     private static func state(_ fact: ServerHealth.FactState) -> CredentialExpiry.State? {

@@ -1,16 +1,49 @@
 import Foundation
 
 /// What the server-health snapshots say about the Jamf Pro server's own credentials: one
-/// reader, so the Health Audit card, the workbook tab and the HTML report agree. Only the
-/// built-in CA and Jamf Pro's notifications so far; the other sources join as their kinds land.
+/// reader, so the Health Audit card, the workbook tab and the HTML report agree. The built-in
+/// CA, volume purchasing and Jamf Pro's notifications so far; the others join as their kinds land.
 struct ServerHealth: Sendable, Equatable {
 
     enum Fact: Sendable, Equatable {
         case credential(CredentialExpiry)
         case notifications(Notifications)
+        /// Volume purchasing locations, in the snapshot's order; empty when the server has none.
+        case licences([Licences])
+        /// The newest sync of each ADE instance, newest first; empty when the server has none.
+        case adeSyncs([ADESync])
         case lapsPending(Int)
         case accounts(Accounts)
         case apiClients(APIClients)
+    }
+
+    /// One ADE instance's newest sync, as the reduction saved it.
+    struct ADESync: Sendable, Equatable {
+        let instanceId: String
+        /// From the `device-enrollment-instances` snapshot, through `displayText`.
+        let name: String?
+        /// Jamf's state as given (through `displayText`); nil when not reported.
+        let state: String?
+        let newest: Date?
+
+        /// Anything but `SUCCESSFUL` is failing; a state not reported (absent or blank) is not
+        /// counted.
+        var isFailing: Bool { Self.isFailing(state: state) }
+
+        /// The one failing rule, which the reduction also sorts by.
+        static func isFailing(state: String?) -> Bool {
+            guard let trimmed = state?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmed.isEmpty else { return false }
+            return trimmed.uppercased() != "SUCCESSFUL"
+        }
+    }
+
+    /// One volume purchasing location's licences; a count nil when Jamf did not report it.
+    struct Licences: Sendable, Equatable {
+        /// Through `ConfigSchema.displayText`; nil when the location has no name.
+        let name: String?
+        let used: Int?
+        let purchased: Int?
     }
 
     /// Console accounts as counts, never names (opt-in; the reduction saves nothing else).
@@ -90,21 +123,37 @@ struct ServerHealth: Sendable, Equatable {
 
     struct CredentialRow: Sendable, Equatable {
         let key: String
+        /// English: the report and the workbook use it as written; the card translates.
         let label: String
         let fact: FactState
         /// The newest snapshot's date, when one exists.
         var asOf: Date? = nil
+        /// The location name of a volume purchasing token (through `displayText`).
+        var name: String? = nil
+
+        /// The row's title in the report and the workbook (English).
+        var reportTitle: String {
+            ServerHealth.isVolumePurchasingKey(key)
+                ? "\(label): \(name ?? "Unknown location")" : label
+        }
     }
 
     let credentials: [CredentialRow]
     var notifications: FactState = .notCollected
     var notificationsAsOf: Date? = nil
+    /// Volume purchasing licences; its tokens are in `credentials` once the kind has landed.
+    var volumePurchasing: FactState = .notCollected
+    var volumePurchasingAsOf: Date? = nil
+    /// The newest sync of each ADE instance.
+    var adeSyncs: FactState = .notCollected
+    var adeSyncsAsOf: Date? = nil
     /// The sources turned on in `collect_opt_in`, in card order; empty with none on.
     var adminHygiene: [HygieneRow] = []
 
     /// True once any source has been attempted, so the card has something to say.
     var hasAttempt: Bool {
         credentials.contains { $0.fact != .notCollected } || notifications != .notCollected
+            || volumePurchasing != .notCollected || adeSyncs != .notCollected
             || adminHygiene.contains { $0.fact != .notCollected }
     }
 
@@ -112,6 +161,14 @@ struct ServerHealth: Sendable, Equatable {
     var lapsPendingFigure: Int? {
         for row in adminHygiene {
             if case .value(.lapsPending(let count), _) = row.fact { return count }
+        }
+        return nil
+    }
+
+    /// ADE instances whose newest sync is failing, when that kind has landed.
+    var adeSyncFailingFigure: Int? {
+        if case .value(.adeSyncs(let syncs), _) = adeSyncs {
+            return syncs.filter(\.isFailing).count
         }
         return nil
     }
@@ -136,6 +193,15 @@ struct ServerHealth: Sendable, Equatable {
 
     static let caKind = "certificate-authority"
     static let notificationsKind = "jamf-pro-notifications"
+    static let vppKind = ReportEngine.volumePurchasingKind
+    static let adeSyncsKind = "device-enrollment-syncs"
+    /// A volume purchasing token's credential key: `vpp:<location id>`.
+    static let vppKeyPrefix = "vpp:"
+    static let vppLabel = "Volume purchasing token"
+    /// A volume purchasing token's row: `vpp:<id>`, or `vpp#<row>` for an id no key may hold.
+    static func isVolumePurchasingKey(_ key: String) -> Bool {
+        key.hasPrefix(vppKeyPrefix) || key.hasPrefix("vpp#")
+    }
     static let lapsKind = "laps-pending-rotations"
     static let accountsKind = "admin-accounts"
     static let apiClientsKind = "api-integrations"
@@ -156,6 +222,8 @@ struct ServerHealth: Sendable, Equatable {
         switch kind {
         case caKind: L("the built-in certificate authority")
         case notificationsKind: L("Jamf Pro notifications")
+        case vppKind: L("volume purchasing locations")
+        case adeSyncsKind: L("ADE syncs")
         case lapsKind: L("LAPS rotations pending")
         case accountsKind: L("Admin accounts")
         case apiClientsKind: L("API clients")
@@ -185,8 +253,57 @@ struct ServerHealth: Sendable, Equatable {
             let types = rows.map { ($0 as? [String: Any])?["type"] as? String }
             return .value(.notifications(Notifications(types: types)), stale: landed)
         }
+        var tokens: [CredentialRow] = []
+        let (licences, licencesAsOf) = read(vppKind) { object, landed in
+            guard let rows = ReportEngine.listRows(of: object) else { return nil }
+            var figures: [Licences] = []
+            for (index, row) in rows.enumerated() {
+                let row = row as? [String: Any] ?? [:]
+                let name = (row["locationName"] as? String).map(ConfigSchema.displayText)
+                figures.append(Licences(
+                    name: name, used: wholeCount(row["totalUsedLicenses"]),
+                    purchased: wholeCount(row["totalPurchasedLicenses"])))
+                // A key is a summary key only for a safe id; any other row is still shown.
+                let id = ReportEngine.idText(row["id"])
+                let key = id.flatMap { ReportEngine.isSafeKeyPart($0) ? vppKeyPrefix + $0 : nil }
+                    ?? "vpp#\(index)"
+                let credential = CredentialExpiry(
+                    key: key, label: vppLabel, name: name, raw: row["tokenExpiration"],
+                    warningDays: warningDays, now: now, calendar: calendar)
+                tokens.append(CredentialRow(
+                    key: key, label: vppLabel, fact: .value(.credential(credential), stale: landed),
+                    name: name))
+            }
+            return .value(.licences(figures), stale: landed)
+        }
+        tokens = tokens.map {
+            var row = $0
+            row.asOf = licencesAsOf
+            return row
+        }
         var health = ServerHealth(
-            credentials: [ca], notifications: notices, notificationsAsOf: noticesAsOf)
+            credentials: [ca] + tokens, notifications: notices, notificationsAsOf: noticesAsOf)
+        health.volumePurchasing = licences
+        health.volumePurchasingAsOf = licencesAsOf
+        let (syncs, syncsAsOf) = read(adeSyncsKind) { object, landed in
+            guard let rows = ReportEngine.listRows(of: object) else { return nil }
+            let names = Dictionary(
+                EnrollmentTokenSnapshot.load(
+                    dataDir: dataDir, warningDays: warningDays, now: now, calendar: calendar)
+                    .tokens.compactMap { token in token.id.map { ($0, token.name) } },
+                uniquingKeysWith: { first, _ in first })
+            let figures = rows.compactMap { row -> ADESync? in
+                guard let row = row as? [String: Any],
+                      let id = ReportEngine.idText(row["instanceId"]) else { return nil }
+                return ADESync(
+                    instanceId: id, name: names[id]?.map(ConfigSchema.displayText),
+                    state: (row["syncState"] as? String).map(ConfigSchema.displayText),
+                    newest: (row["timestamp"] as? String).flatMap(ISO8601Time.parse))
+            }
+            return .value(.adeSyncs(figures), stale: landed)
+        }
+        health.adeSyncs = syncs
+        health.adeSyncsAsOf = syncsAsOf
         health.adminHygiene = [lapsKind, accountsKind, apiClientsKind]
             .filter(optIn.contains).map { kind in
                 let (fact, asOf) = read(kind) { object, landed in
@@ -312,6 +429,8 @@ extension ServerHealth {
             switch fact {
             case .credential(let credential): text = credentialText(credential)
             case .notifications(let figure): text = notificationsText(figure)
+            case .licences(let figures): text = licencesText(figures)
+            case .adeSyncs(let syncs): text = adeSyncsText(syncs)
             case .lapsPending(let count): text = count == 0 ? L("None pending") : "\(count)"
             case .accounts, .apiClients: text = figuresText(fact)
             }
@@ -345,13 +464,35 @@ extension ServerHealth {
             }
             return rows
         case .lapsPending(let count): return [(sourceName(lapsKind), count)]
-        case .credential, .notifications: return []
+        case .credential, .notifications, .licences, .adeSyncs: return []
         }
     }
 
     /// "Total: 12 · Full access, local: 3 · ...".
     static func figuresText(_ fact: Fact) -> String {
         figures(of: fact).map { "\($0.label): \($0.count)" }.joined(separator: " · ")
+    }
+
+    /// "1 of 3 failing", "None failing", or "No ADE instances".
+    static func adeSyncsText(_ syncs: [ADESync]) -> String {
+        guard !syncs.isEmpty else { return L("No ADE instances") }
+        let failing = syncs.filter(\.isFailing).count
+        return failing == 0 ? L("None failing") : L("\(failing) of \(syncs.count) failing")
+    }
+
+    /// "Main: 80 of 100 used, Schools: 12 of 50 used", five locations with "5 of M locations".
+    static func licencesText(_ figures: [Licences]) -> String {
+        guard !figures.isEmpty else { return L("No volume purchasing locations") }
+        let shown = figures.prefix(Notifications.maxShownTypes).map { figure in
+            let name = figure.name ?? L("Unknown location")
+            guard let used = figure.used, let purchased = figure.purchased else {
+                return name + ": " + L("licences not reported")
+            }
+            return name + ": " + L("\(used) of \(purchased) used")
+        }
+        let more = figures.count > shown.count
+            ? " · " + L("\(shown.count) of \(figures.count) locations") : ""
+        return shown.joined(separator: ", ") + more
     }
 
     /// "3 (A: 2, B: 1)", the five most common types with "5 of M types" when there are more.

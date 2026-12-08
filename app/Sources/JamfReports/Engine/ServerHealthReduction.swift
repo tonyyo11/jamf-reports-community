@@ -12,6 +12,8 @@ enum ServerHealthReduction {
         switch kind {
         case "certificate-authority": return certificateAuthority(object)
         case "jamf-pro-notifications": return notifications(object)
+        case ReportEngine.volumePurchasingKind: return volumePurchasing(object)
+        case ServerHealth.adeSyncsKind: return adeSyncs(object)
         case "laps-pending-rotations": return lapsPending(object)
         case "admin-accounts": return accounts(object, now: now)
         case "api-integrations": return apiClients(object)
@@ -35,6 +37,63 @@ enum ServerHealthReduction {
             kept["notAfter"] = text
         }
         return try? JSONSerialization.data(withJSONObject: kept)
+    }
+
+    /// One `{id, locationName, tokenExpiration, totalPurchasedLicenses, totalUsedLicenses}` per
+    /// location; a field missing or of another type is left out, never 0. The Apple ID, email,
+    /// organization name and the app `content` never reach disk.
+    private static func volumePurchasing(_ object: Any) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        let kept: [[String: Any]] = rows.map { row in
+            guard let row = row as? [String: Any] else { return [:] }
+            var location: [String: Any] = [:]
+            location["id"] = ReportEngine.idText(row["id"])
+            location["locationName"] = row["locationName"] as? String
+            if let expiry = row["tokenExpiration"] as? String,
+               CredentialExpiry.parse(expiry) != nil {
+                location["tokenExpiration"] = expiry
+            }
+            location["totalPurchasedLicenses"] = wholeCount(row["totalPurchasedLicenses"])
+            location["totalUsedLicenses"] = wholeCount(row["totalUsedLicenses"])
+            return location
+        }
+        return try? JSONSerialization.data(withJSONObject: kept)
+    }
+
+    /// The most ADE instances saved; a server has a handful.
+    static let maxADESyncInstances = 50
+
+    /// The newest row per `instanceId` as `{instanceId, syncState, timestamp}`, the time
+    /// normalised to an ISO instant with `Z`. A row whose time cannot be read never wins
+    /// "newest"; an instance with only such rows keeps its first row with no time.
+    private static func adeSyncs(_ object: Any) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        var newest: [String: (row: [String: Any], date: Date?)] = [:]
+        for case let row as [String: Any] in rows {
+            guard let id = ReportEngine.idText(row["instanceId"]) else { continue }
+            let date = (row["timestamp"] as? String).flatMap(ADESyncTime.parse)
+            var kept: [String: Any] = ["instanceId": id]
+            if let state = row["syncState"] as? String,
+               !state.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                kept["syncState"] = state
+            }
+            if let date { kept["timestamp"] = ISO8601Time.string(date) }
+            guard let current = newest[id] else { newest[id] = (kept, date); continue }
+            if let date, current.date.map({ date > $0 }) ?? true { newest[id] = (kept, date) }
+        }
+        // Failing first, so the cap never drops a failing instance before a successful one.
+        func failing(_ row: [String: Any]) -> Bool {
+            ServerHealth.ADESync.isFailing(state: row["syncState"] as? String)
+        }
+        let kept = newest.values
+            .sorted { lhs, rhs in
+                let (lf, rf) = (failing(lhs.row), failing(rhs.row))
+                if lf != rf { return lf }
+                return (lhs.date ?? .distantPast, "\(rhs.row["instanceId"] ?? "")")
+                    > (rhs.date ?? .distantPast, "\(lhs.row["instanceId"] ?? "")")
+            }
+            .prefix(maxADESyncInstances).map(\.row)
+        return try? JSONSerialization.data(withJSONObject: Array(kept))
     }
 
     /// One `{type}` per notification: `params` names Jamf objects and `id` is the server's, and
@@ -135,5 +194,24 @@ extension ReportEngine {
         if object is NSNull { return [] }
         if let rows = object as? [Any] { return rows }
         return (object as? [String: Any])?["results"] as? [Any]
+    }
+}
+
+/// The time of an ADE sync row. Jamf's API reference shows `+0000`; two 11.34 servers sent no
+/// zone at all, which is read as UTC (the server's own zone is not in the answer), so every Mac
+/// stores the same instant.
+enum ADESyncTime {
+    static func parse(_ text: String) -> Date? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let date = ISO8601Time.parse(trimmed) { return date }
+        // `+0000` with no colon: insert one and read it again.
+        let scalars = Array(trimmed)
+        if scalars.count > 5, ["+", "-"].contains(scalars[scalars.count - 5]),
+           scalars.suffix(4).allSatisfy(\.isNumber) {
+            let colon = String(scalars.dropLast(2)) + ":" + String(scalars.suffix(2))
+            if let date = ISO8601Time.parse(colon) { return date }
+        }
+        return ISO8601Time.parse(trimmed + "Z")
     }
 }

@@ -55,6 +55,8 @@ extension DemoData {
     /// The Audit screen's card over the whole 524-Mac fleet.
     static let managementCard: ManagementCard? = ManagementCard.build(
         health: ManagementHealth(
-            records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate),
+            records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
+            // The newest demo binary, so the server comparison counts what the fleet one did.
+            serverVersion: BinaryVersion("11.33.0")),
         tokens: enrollmentTokens)
 }

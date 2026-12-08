@@ -7,14 +7,16 @@ enum ManagementReport {
 
     /// The health of the Macs in a raw `computers` snapshot; nil with no rows or no field judged.
     static func health(
-        computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date
+        computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
+        serverVersion: BinaryVersion? = nil
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         let records = computers.map {
             DeviceInventoryService.recordFromComputer($0, source: "computers")
         }
         let health = ManagementHealth(
-            records: records, rule: rule, warningDays: warningDays, now: now)
+            records: records, rule: rule, warningDays: warningDays, now: now,
+            serverVersion: serverVersion)
         return health.judgedAnything ? health : nil
     }
 

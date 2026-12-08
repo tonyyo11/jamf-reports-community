@@ -1,0 +1,47 @@
+{
+  "name": "example-name",
+  "totalPurchasedLicenses": 1,
+  "totalUsedLicenses": 1,
+  "id": "1",
+  "appleId": "example-appleId",
+  "email": "example-email",
+  "organizationName": "example-organizationName",
+  "tokenExpiration": "2027-03-14T09:30:00Z",
+  "countryCode": "example-countryCode",
+  "locationName": "example-locationName",
+  "clientContextMismatch": false,
+  "automaticallyPopulatePurchasedContent": true,
+  "sendNotificationWhenNoLongerAssigned": false,
+  "autoRegisterManagedUsers": true,
+  "siteId": "1",
+  "siteName": "example-siteName",
+  "lastSyncTime": "2027-03-14T09:30:00.111Z",
+  "content": [
+    {
+      "name": "example-name",
+      "licenseCountTotal": 1,
+      "licenseCountInUse": 1,
+      "licenseCountReported": 1,
+      "iconUrl": "example-iconUrl",
+      "deviceTypes": [
+        "example-deviceTypes"
+      ],
+      "contentType": "example-contentType",
+      "pricingParam": "example-pricingParam",
+      "adamId": "1"
+    },
+    {
+      "name": "example-name",
+      "licenseCountTotal": 1,
+      "licenseCountInUse": 1,
+      "licenseCountReported": 1,
+      "iconUrl": "example-iconUrl",
+      "deviceTypes": [
+        "example-deviceTypes"
+      ],
+      "contentType": "example-contentType",
+      "pricingParam": "example-pricingParam",
+      "adamId": "1"
+    }
+  ]
+}

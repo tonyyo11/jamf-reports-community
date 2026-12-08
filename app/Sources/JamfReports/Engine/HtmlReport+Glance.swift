@@ -250,6 +250,11 @@ extension HtmlReport {
             items.append((Self.credentialSentence(credential), nil))
         }
         // A figure no longer measured is not a current warning; the tab says "as of".
+        if case .value(.adeSyncs(let syncs), nil)? = inputs.serverHealth?.adeSyncs {
+            for sync in syncs where sync.isFailing {
+                items.append((Self.adeSyncSentence(sync), nil))
+            }
+        }
         if let (figure, stale) = inputs.serverHealth?.notificationFigure, stale == nil,
            figure.total > 0 {
             items.append((Self.notificationsSentence(figure), nil))
@@ -308,13 +313,22 @@ extension HtmlReport {
     /// One Needs attention sentence for an expired or expiring server credential (English: the
     /// report is never translated).
     static func credentialSentence(_ credential: CredentialExpiry) -> String {
-        let subject = credential.key == "ca" ? "The Jamf Pro built-in CA" : credential.label
+        let subject = credential.key == "ca" ? "The Jamf Pro built-in CA"
+            : ServerHealth.isVolumePurchasingKey(credential.key)
+                ? "A volume purchasing token (\(credential.name ?? "Unknown location"))"
+                : credential.label
         let left = credential.daysLeft ?? 0
         if credential.state == .expired {
             return left >= 0 ? "\(subject) has expired."
                 : "\(subject) expired \(-left) day\(left == -1 ? "" : "s") ago."
         }
         return "\(subject) expires in \(left) day\(left == 1 ? "" : "s")."
+    }
+
+    /// One sentence for an ADE instance whose newest sync failed (English, like the report).
+    static func adeSyncSentence(_ sync: ServerHealth.ADESync) -> String {
+        let when = sync.newest.map { " (newest \(ServerHealth.day($0)))" } ?? ""
+        return "ADE sync for \(sync.name ?? "Unknown instance") is \(sync.state ?? "")\(when)."
     }
 
     /// The notifications the login sees, by type as Jamf names it (English, like the report).

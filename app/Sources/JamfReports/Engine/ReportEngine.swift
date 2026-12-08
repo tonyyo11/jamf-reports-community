@@ -1964,6 +1964,12 @@ struct ReportEngine: Sendable {
         "certificate-authority",
         // Server-health: Jamf Pro's own notifications, by type.
         "jamf-pro-notifications",
+        // Server-health: volume purchasing token expiry and licence counts.
+        "volume-purchasing-locations",
+        // Server-health: the newest ADE sync state per instance.
+        "device-enrollment-syncs",
+        // The server's version, which "Jamf binary behind" compares each Mac with.
+        "jamf-pro-version",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -2018,7 +2024,8 @@ struct ReportEngine: Sendable {
 
     /// The server-health sources: credentials and server-side processes that fail quietly.
     static let serverHealthKinds: Set<String> = Set([
-        "certificate-authority", "jamf-pro-notifications",
+        "certificate-authority", "jamf-pro-notifications", "volume-purchasing-locations",
+        "device-enrollment-syncs",
     ]).union(serverHealthOptInKinds)
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
@@ -2033,8 +2040,12 @@ struct ReportEngine: Sendable {
     /// `serverHealthTimeout`, everything else the run's kind limit.
     static func callTimeout(for kind: String, kindTimeout: TimeInterval) -> TimeInterval {
         serverHealthKinds.contains(kind) || deploymentKinds.contains(kind)
+            || kind == jamfProVersionKind
             ? min(kindTimeout, serverHealthTimeout) : kindTimeout
     }
+    /// The server's version: one small call the Platform API also serves, so it is not a
+    /// server-health kind (those are skipped on a Platform login).
+    static let jamfProVersionKind = "jamf-pro-version"
     /// Kinds whose exit 4 means the feature is not set up on this server, not a fault.
     static let notSetUpOnExit4Kinds: Set<String> =
         serverHealthKinds.union(["app-installers-deployments"])
@@ -2702,7 +2713,7 @@ struct ReportEngine: Sendable {
                 result = walked
             } else {
                 // The log names the profile the command ran as (its argv carries it).
-                result = try await Self.collectOneKind(
+                guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
                     arguments: args,
@@ -2711,7 +2722,12 @@ struct ReportEngine: Sendable {
                     keepAccountNames: keepAccountNames,
                     useCachedData: useCachedData, stateStore: stateStore,
                     collectStart: collectStart, kindTimeout: kindTimeout, onLine: onLine
-                )
+                ) else {
+                    // Stopped between a source's own calls: nothing saved or recorded.
+                    stoppedEarly = Self.stopsRun(left: left(from: index), onLine: onLine)
+                    break
+                }
+                result = collected
                 if kind == "patch-status" {
                     if result.saved {
                         stateStore?.clearPatchByTitle()
@@ -3325,6 +3341,12 @@ struct ReportEngine: Sendable {
              "certificate-authority"),
             (["-p", profile, "pro", "jamf-pro-notifications", "list", "--output", "json"],
              "jamf-pro-notifications"),
+            (["-p", profile, "pro", "volume-purchasing-locations", "list", "--output", "json"],
+             volumePurchasingKind),
+            (["-p", profile, "pro", "device-enrollments", "syncs", "--output", "json"],
+             "device-enrollment-syncs"),
+            (["-p", profile, "pro", "jamf-pro-version", "list", "--output", "json"],
+             jamfProVersionKind),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),
@@ -3385,7 +3407,7 @@ struct ReportEngine: Sendable {
         collectStart: Date,
         kindTimeout: TimeInterval,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
-    ) async throws -> KindCollectResult {
+    ) async throws -> KindCollectResult? {
         AppLogger.collect.debug("collect kind=\(kind, privacy: .public)")
         onLine(.init(
             timestamp: Date(), level: .info,
@@ -3460,8 +3482,27 @@ struct ReportEngine: Sendable {
                 onLine: onLine
             )
         }
+        var saving = payload
+        if kind == Self.volumePurchasingKind {
+            let detail = try await Self.fillingVolumePurchasingDetails(
+                payload: payload, profile: profile, supportsQuietFlags: supportsQuietFlags,
+                bin: bin, bridge: bridge, kindTimeout: kindTimeout, useCachedData: useCachedData,
+                dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
+                onLine: onLine)
+            // The `get` calls are part of this source's time; a stopped walk's is cut short, so
+            // it is not recorded.
+            func recordWalk() {
+                stateStore?.recordDuration(
+                    report: kind, seconds: Int(Date().timeIntervalSince(attemptStart).rounded()))
+            }
+            switch detail {
+            case .payload(let filled): recordWalk(); saving = filled
+            case .unlanded(let result): recordWalk(); return result
+            case .stopped: return nil
+            }
+        }
         return try Self.saveCollectedPayload(
-            kind: kind, data: payload, outcome: outcome,
+            kind: kind, data: saving, outcome: outcome,
             isPartialFailure: isPartialFailure, dataDir: dataDir,
             recordManifest: recordManifest, keepAccountNames: keepAccountNames,
             stateStore: stateStore, collectStart: collectStart, onLine: onLine

@@ -87,6 +87,20 @@ final class ManagementCardTests: XCTestCase {
                        "Device properties mismatch 1")
     }
 
+    func testBinaryRowNamesTheServerVersionWhenThereIsOne() {
+        let list = [
+            mac("a") { $0.binaryVersion = BinaryVersion("11.33.1") },
+            mac("b") { $0.binaryVersion = BinaryVersion("11.33.0") },
+        ]
+        let health = ManagementHealth(records: list, rule: StaleRule(days: 30), now: Date(),
+                                      serverVersion: BinaryVersion("11.34.0"))
+        let card = ManagementCard.build(health: health, tokens: .empty)
+        XCTAssertEqual(row(card, "finding.binaryBehind")?.title,
+                       "Jamf binary behind the server version (11.34)")
+        XCTAssertEqual(row(card, "finding.binaryBehind")?.value, "2 of 2 Macs")
+        XCTAssertEqual(row(card, "finding.binaryBehind")?.tone, .neutral)
+    }
+
     func testBreakdownLineShowsAtMostFiveValuesAndSaysHowManyThereAre() {
         let list = (1...8).map { index in
             mac("m\(index)") { $0.attestationStatus = "FAIL_\(index)" }

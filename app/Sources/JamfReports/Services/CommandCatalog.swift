@@ -155,8 +155,8 @@ struct CommandCatalog: Sendable {
     }
 
     /// The argvs a full collect runs: the command matrix (less the opt-in sources, which
-    /// `optionalArguments` holds), the benchmark listing, the per-device scan's two calls and
-    /// the patch-definition walk.
+    /// `optionalArguments` holds), the benchmark listing, the per-device scan's two calls, the
+    /// patch-definition walk and the volume purchasing `get` for a location the list leaves short.
     static func collectArguments() -> [(argv: [String], positionals: Int)] {
         ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
             .filter { !ReportEngine.serverHealthOptInKinds.contains($0.kind) }
@@ -167,6 +167,7 @@ struct CommandCatalog: Sendable {
             (ReportEngine.patchDefinitionArguments(profile: "p", titleId: "1"), 1),
             (ReportEngine.patchTitleListArguments(profile: "p"), 0),
             (ReportEngine.patchSummaryArguments(profile: "p", titleId: "1"), 1),
+            (ReportEngine.volumePurchasingGetArguments(profile: "p", id: "1"), 1),
         ]
     }
 
@@ -208,7 +209,7 @@ struct CommandCatalog: Sendable {
             "Read Device Enrollment Program Instances", "Read Mac Applications",
             "Read Mobile Devices", "Read Packages", "Read Patch Management Software Titles",
             "Read Patch Policies", "Read Scripts", "Read Self Service",
-            "Read Sites", "Read Smart Computer Groups",
+            "Read Sites", "Read Smart Computer Groups", "Read Volume Purchasing Locations",
         ],
         supplemental: supplementalPrivileges.values.flatMap { $0 })
 
