@@ -259,6 +259,7 @@ The kinds are Jamf Pro matrix rows, so a Jamf School workspace and a Protect-onl
 *   **Pros**: one card instead of two; ADE token expiry already lives there.
 *   **Cons**: Management health is per-Mac; mixing server credentials and admin counts into it makes both harder to read.
 *   **Reason for Rejection**: Rejected by author: a per-Mac card mixed with server facts is harder to read; sharing the expiry calculator gets the reuse without merging the cards.
+*   **2026-12-07**: Stands. The amendment's enrollment safety net joins the Management health card as a per-Mac section; its management settings get their own card and tab. See the [2.13 amendment](2026-12-07-enrollment-patch-settings-amendment-design.md).
 
 ### Alternative C: Store days left in the daily summary
 
@@ -277,6 +278,7 @@ The kinds are Jamf Pro matrix rows, so a Jamf School workspace and a Protect-onl
 *   **Pros**: shows whether auto-rotate is on.
 *   **Cons**: reading it needs Update Local Admin Password Settings, a write privilege; it is configuration, not health.
 *   **Reason for Rejection**: Rejected by author: needs a write privilege on a read-only reporting login, and it is configuration, not health.
+*   **2026-12-07**: Reversed for four settings sources (SSO, check-in, re-enrollment, log retention), shown as ungraded facts with their last-changed date. LAPS settings stay out: reading them still needs a write privilege. See the [2.13 amendment](2026-12-07-enrollment-patch-settings-amendment-design.md).
 
 ### Alternative F: Opt-in as a `collect_skip` default list
 
