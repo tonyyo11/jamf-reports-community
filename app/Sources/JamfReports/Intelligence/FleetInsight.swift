@@ -125,9 +125,10 @@ struct FleetInsightInput: Sendable, Equatable {
     fleet metrics, produce a concise plain-language insight for an IT admin.
     Lead with a one-sentence headline on overall fleet health, then 1 to 6
     prioritized findings, no more than the lines support, each one or two
-    short, complete sentences ending in
-    a full stop. Base every statement only on the provided numbers; never
-    invent metrics. Name only metrics that appear in the provided lines, and
+    short, complete sentences ending in a full stop. Base every statement
+    only on the provided numbers; never invent metrics, targets or
+    thresholds: no line gives a target, so never say a figure is above or
+    below one. Name only metrics that appear in the provided lines, and
     never mention device age, hardware age or warranty: none is provided.
     A line that says "on N% of devices" gives the share of devices in that
     state; any other percentage means what its label says. Say which direction

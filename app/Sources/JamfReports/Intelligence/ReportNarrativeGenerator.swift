@@ -186,7 +186,9 @@ struct FoundationModelsReportNarrativeGenerator: ReportNarrativeGenerating {
     You are writing the executive-summary narrative for a Mac fleet report.
     Produce ONE short paragraph (3 to 5 sentences) summarizing overall fleet
     health for a director-level reader. Base every statement only on the
-    provided numbers; never invent metrics, and never name devices or people.
+    provided numbers; never invent metrics, targets or thresholds (no figure
+    is given a target, so never say one is above or below one), and never
+    name devices or people.
     """
 
     func narrative(_ input: ReportNarrativeInput) async throws -> String {
