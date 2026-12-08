@@ -1,9 +1,9 @@
 # Contributing
 
 Thanks for helping. This page covers what you need to send a change: how to build and test,
-where a pull request goes, and the rules a review checks. The code-level detail (every service,
-config key and file format) is in [`CLAUDE.md`](CLAUDE.md), which `AGENTS.md` mirrors for other
-coding agents.
+where a pull request goes, and the rules a review checks. The rules for a change are in [`CLAUDE.md`](CLAUDE.md) (`AGENTS.md` links to it for other
+coding agents); the code-level detail (every service, config key and file format) is in
+[`docs/architecture/`](docs/architecture/).
 
 ## Before you start
 

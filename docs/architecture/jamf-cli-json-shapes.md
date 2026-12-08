@@ -1,0 +1,144 @@
+# jamf-cli JSON shapes
+
+Moved out of `CLAUDE.md` verbatim on 2026-12-08 so the always-loaded file holds rules only. Read the section for the area you change; add new notes for this area here, not to `CLAUDE.md`.
+
+## jamf-cli JSON Shapes (v1.18.0)
+
+The Swift engine parses these exact shapes. Minimum supported jamf-cli is **v1.29.0** (2.10;
+`JamfCLIInstaller.minimumSupportedVersion`); since 2.11 it is also the oldest the app runs (one floor; `minimumRunnableVersion` is gone).
+Older versions are not supported — older fallback branches were removed in W21 (patch-status
+`installed/total` shape). The `update-status` older shape is preserved pending live
+verification against a tenant with active update plans.
+
+The floor was bumped to 1.16.1 (from 1.14.0) on 2026-05-08 to pick up the platform-section
+nil-guard in `pro device <id>` (PR #185). v1.15 added URL normalization at all entry points,
+which complements `WorkspaceStore.consoleURL`'s defensive scheme prepend. JamfCLIInstaller
+surfaces a Settings notice when the detected jamf-cli is below the supported floor, and a scheduled collect or backup below it stops with one `[error]` line (`JamfCLIInstaller.floorLine`); any collect does (see Spec-derived command names). 2.10 raised the supported floor
+to 1.29.0 for environment-scope Platform profiles (1.28), the spec-derived resource names (1.29)
+and `pro report security`, which 1.24–1.27 sent to the Security Cloud gate. 2.11 moved the runnable floor to 1.29.0 and deleted the 1.28 and 1.29 gates (epic #226); the version gates that remain are the
+`ReportEngine.minimumJamfCLI` table (2.13).
+
+**`pro report security --output json`**
+```json
+[
+  {"section": "summary", "data": {"total_devices": N, "filevault_encrypted": N,
+    "gatekeeper_enabled": N, "sip_enabled": N, "firewall_enabled": N}},
+  {"section": "device", ...},
+  {"section": "os_version", "os_version": "15.7.3", "count": N, "pct": "N%"}
+]
+```
+
+**`pro report policy-status --output json`**
+```json
+[{"summary": {"total_policies": N, "enabled": N, "disabled": N,
+              "config_findings": N, "warnings": N, "info": N},
+  "config_findings": [{"severity": "...", "policy": "...", "policy_id": "...",
+                       "check": "...", "detail": "..."}]}]
+```
+
+**`pro report patch-status --output json`**
+```json
+[{"title": "Firefox", "id": "123", "on_latest": 100, "on_other": 20,
+  "total": 120, "latest": "130.0", "compliance_pct": "83%"}]
+```
+
+`on_latest` / `on_other` is the canonical shape on v1.14. The pre-v1.4
+`installed`/`total` legacy shape is no longer supported.
+
+**`pro report patch-status --scan-failures --output json`** (jamf-cli 1.29.0+)
+```json
+[{"section": "title_compliance", "data": [ ...the patch-status rows... ]},
+ {"section": "policy_failures", "data": [ ... ], "fetch_error": ""},
+ {"section": "device_failures", "fetch_error": "",
+  "data": [{"policy": "Firefox 130.0", "policy_id": "42", "device": "MacBook-001",
+            "device_id": "123", "status_date": "2026-04-01", "attempt": 3,
+            "last_action": "Retrying", "serial": "ABC123",
+            "os_version": "15.7.3", "username": "jdoe"}]}]
+```
+
+One document of labelled sections; `fetch_error` is `""` on success and always present.
+jamf-cli 1.24–1.28 printed the same three arrays as a `── heading ──` stream instead.
+`ReportEngine.patchDeviceFailurePayload` reads both and stores only the `device_failures`
+rows (one per failing device × patch policy) as the `patch-device-failures` snapshot; a
+non-empty `fetch_error` is recorded as not landed, never as zero failures, with the error as
+its cause (a 403 is a missing permission). `last_action` is
+fetched from `/v2/patch-policies/{id}/logs/{deviceId}/details` (highest attempt, highest
+action order). Feeds PatchStatusService, the CoreDashboard "Patch Failures" sheet and the
+HTML report.
+
+`attempt` arrives as a string (`"3"`) on jamf-cli 1.28–1.29; `PatchFailureRow` accepts either form.
+
+**`pro report update-status --output json`**
+```json
+[{"total": N,
+  "status_summary": [{"status": "PENDING", "count": N}, ...],
+  "plan_total": N,
+  "plan_state_summary": [{"state": "Activated", "count": N}, ...]}]
+```
+
+`error_devices` and `failed_plans` only appear with `--scan-failures`.
+
+**`pro report update-status --scan-failures --output json`**
+```json
+[{"total": N,
+  "status_summary": [{"status": "...", "count": N}],
+  "error_devices": [{"name": "...", "serial": "...", "device_type": "...",
+                     "os_version": "...", "username": "...", "status": "...",
+                     "product_key": "...", "updated": "..."}],
+  "plan_total": N,
+  "plan_state_summary": [{"state": "...", "count": N}],
+  "failed_plans": [{"name": "...", "serial": "...", "device_type": "...",
+                    "os_version": "...", "username": "...", "state": "...",
+                    "action": "...", "version": "...", "error": "...",
+                    "last_event": "..."}]}]
+```
+
+A list or both lists may be `null` when empty (jamf-cli prints an empty Go slice as `null`).
+Used by `JamfCLIBridge.update_device_failures()` → CoreDashboard "Update Failures" sheet.
+API-expensive: fetches full computer and mobile inventory plus per-plan events in parallel.
+v1.7 server-side now drops devices Jamf considers stale before returning the failure list,
+so totals match the live console rather than including never-checked-in records.
+
+**`pro advanced-mobile-device-searches list --output json`** (v1.18)
+```json
+{"totalCount": N,
+ "results": [{"id": "211", "name": "...",
+              "criteria": [{"name": "...", "priority": 0, "andOr": "and",
+                            "searchType": "...", "value": "...",
+                            "openingParen": false, "closingParen": false}],
+              "displayFields": ["..."], "siteId": "-1"}]}
+```
+
+A `{totalCount, results}` envelope (not a bare array). `id`/`siteId` are strings; `siteId`
+`-1` means "All Sites". Used by `JamfCLIBridge.advanced_mobile_device_searches_list()` →
+CoreDashboard "Advanced Mobile Searches" sheet.
+
+**`pro classic-computer-groups list --output json`** / **`pro classic-mobile-device-groups list --output json`** (v1.18)
+```json
+[{"id": 1, "is_smart": true, "name": "..."}]
+```
+
+Classic API: a flat array with snake_case `is_smart` (absent → treated as static). Returns
+BOTH smart and static groups — the static-group visibility the modern smart-groups API omits.
+Used by `JamfCLIBridge.classic_computer_groups_list()` → CoreDashboard "Computer Group
+Inventory" sheet and `JamfCLIBridge.classic_mobile_device_groups_list()` → "Mobile Device
+Groups" sheet.
+
+**`protect alerts|computers|plans list`** / **`school <resource> list`** (`--output json`)
+
+Not the SDK structs: each prints jamf-cli's own `flatten*` rows, a bare array with lowerCamelCase
+keys, where a nested SDK object arrives as a string and an unset field is absent rather than null.
+Protect: an alert's `computer` is a host name and `analytics` a comma-joined list; a computer's
+`hostname`, `fullDiskAccess` (an enum string) and `plan` (a plan name) are strings, and
+`signaturesVersion` is a number; a plan carries `name`, `logLevel`,
+`autoUpdate` and the names of its `actionConfig`/`telemetry`/`usbControlSet`. A plan has no
+`uuid`. An alert's `severity` is High, Medium, Low or Informational (there is no
+Critical) and its `status` is New, InProgress, Resolved or AutoResolved. School: a device carries `os` ("macOS 14.3"), `isManaged`, `isSupervised`
+and `lastCheckin` ("yyyy-MM-dd HH:mm:ss"); a device group carries `members` and `locationId`.
+The School shapes were captured on 2026-10-28 from jamf-cli 1.33.0 (`school <resource> list
+--output json`, a read-only tenant; keys and JSON types only, no values): ten kinds, each a bare
+array. `school-ibeacons` returned no rows, and `school-blueprints` exits 1 without Platform fields,
+so neither has a captured row shape. `app/Tests/JamfReportsTests/SchoolRows.swift` holds the
+captured keys and types, and School test rows come from it, never from documentation.
+`protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the
+same at 1.18.0 and 1.29.0, except a plan's `unifiedLoggingFilterSets`, which 1.18.0 lacks.
