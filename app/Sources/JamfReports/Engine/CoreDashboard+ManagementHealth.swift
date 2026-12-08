@@ -8,6 +8,44 @@ extension CoreDashboard {
 
     func writeManagementHealth() throws {
         let names = ["computers", "computers-list", "computers_list"]
+        let now = self.now
+        let warningDays = config.thresholds?.resolvedCertWarningDays
+            ?? ManagementHealth.defaultWarningDays
+        var computers: [[String: Any]] = []
+        let health: ManagementHealth?
+        do {
+            computers = try loadManagementComputers(names)
+            health = ManagementReport.health(
+                computers: computers, rule: config.staleRule, warningDays: warningDays, now: now,
+                serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
+            if health == nil { throw CoreDashboardError.noCachedData(names: names) }
+        } catch {
+            // The safety net has rows of its own, so a fleet with no computers still gets them.
+            guard let net = enrollmentSafetyNet(computers: computers) else { throw error }
+            let ws = workbook.addSheet("Management Health")
+            let row = writeManagementHeader(ws, warningDays: warningDays, now: now)
+            writeSafetyNet(ws, net, row: row)
+            return
+        }
+        guard let health else { return }
+
+        let ws = workbook.addSheet("Management Health")
+        var row = writeManagementHeader(ws, warningDays: warningDays, now: now)
+        row = writeManagementSummary(ws, health, row: row)
+        row = writeManagementToggles(ws, health, row: row + 1)
+        row = writeManagementValues(ws, health, row: row + 1)
+        row = writeEnrollmentTokens(ws, dataDir: dataDir, warningDays: warningDays, now: now,
+                                    row: row + 1)
+        row = writeManagementDetail(ws, ManagementReport.detailRows(health, now: now),
+                                    judgedGapsOrWarnings: health.judgedGapsOrWarnings,
+                                    row: row + 1)
+        if let net = enrollmentSafetyNet(computers: computers) {
+            writeSafetyNet(ws, net, row: row + 1)
+        }
+    }
+
+    /// The newest computers list; throws what skips the sheet.
+    private func loadManagementComputers(_ names: [String]) throws -> [[String: Any]] {
         let loaded: Any
         do {
             loaded = try loadLatestJSON(names: names)
@@ -19,16 +57,22 @@ extension CoreDashboard {
         // A snapshot that is not a list of computers is unreadable, not an empty fleet.
         guard let rows = loaded as? [[String: Any]] else { throw warnManagementUnreadable(names) }
         guard !rows.isEmpty else { throw CoreDashboardError.noCachedData(names: names) }
-        let now = self.now
-        let warningDays = config.thresholds?.resolvedCertWarningDays
-            ?? ManagementHealth.defaultWarningDays
-        guard let health = ManagementReport.health(
-            computers: rows, rule: config.staleRule, warningDays: warningDays, now: now,
-            serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
-        else { throw CoreDashboardError.noCachedData(names: names) }
+        return rows
+    }
 
-        let ws = workbook.addSheet("Management Health")
-        var row = ws.writeSheetHeader(
+    /// The safety net over the same computers rows the tab read; nil when the ADE list was
+    /// never attempted.
+    private func enrollmentSafetyNet(computers: [[String: Any]]) -> EnrollmentSafetyNet? {
+        EnrollmentSafetyNet.load(
+            dataDir: dataDir,
+            records: computers.map {
+                DeviceInventoryService.recordFromComputer($0, source: "computers")
+            },
+            maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
+    }
+
+    private func writeManagementHeader(_ ws: Worksheet, warningDays: Int, now: Date) -> Int {
+        let row = ws.writeSheetHeader(
             title: t("Management Health"),
             subtitle: "Profile warning window: \(warningDays) days | "
                 + "Generated: \(ISO8601Time.string(now))",
@@ -38,14 +82,48 @@ extension CoreDashboard {
         ws.setColumnWidth(2, 2, 30)
         ws.setColumnWidth(3, 3, 26)
         ws.setColumnWidth(4, 4, 12)
+        return row
+    }
 
-        row = writeManagementSummary(ws, health, row: row)
-        row = writeManagementToggles(ws, health, row: row + 1)
-        row = writeManagementValues(ws, health, row: row + 1)
-        row = writeEnrollmentTokens(ws, dataDir: dataDir, warningDays: warningDays, now: now,
-                                    row: row + 1)
-        writeManagementDetail(ws, ManagementReport.detailRows(health, now: now),
-                              judgedGapsOrWarnings: health.judgedGapsOrWarnings, row: row + 1)
+    /// The enrollment safety net: finding A's Macs, then the facts as counts.
+    private func writeSafetyNet(_ ws: Worksheet, _ net: EnrollmentSafetyNet, row start: Int) {
+        var row = start
+        ws.write("Enrollment safety net", row: row, col: 0, format: .header)
+        row += 1
+        if let note = net.sectionNote {
+            ws.write(note, row: row, col: 0, format: .cell)
+            return
+        }
+        if case .notJudged(let reason) = net.noPrestage {
+            ws.write("Enrolled, in no prestage: " + reason, row: row, col: 0, format: .cell)
+            row += 1
+        } else if net.noPrestageDevices.isEmpty {
+            ws.write("No enrolled Mac is in no prestage.", row: row, col: 0, format: .cell)
+            row += 1
+        } else {
+            for (col, header) in ["Serial", "Model", "Profile status", "Finding"].enumerated() {
+                ws.write(header, row: row, col: col, format: .header)
+            }
+            row += 1
+            for device in net.noPrestageDevices {
+                ws.write(device.serial, row: row, col: 0, format: .red)
+                ws.write(device.model, row: row, col: 1, format: .red)
+                ws.write(device.profileStatus, row: row, col: 2, format: .red)
+                ws.write(EnrollmentSafetyNet.noPrestageTitle, row: row, col: 3, format: .red)
+                row += 1
+            }
+        }
+        let facts: [(String, Int?)] = [
+            ("Assigned, never enrolled (devices)", net.neverEnrolled),
+            ("Enrolled, not on this server's ADE list (Macs)", net.notOnADEList),
+            ("Not Macs, not judged (devices)", net.notMacs),
+        ]
+        for (label, count) in facts {
+            guard let count else { continue }
+            ws.write(label, row: row, col: 0, format: .cell)
+            ws.write(count, row: row, col: 1, format: .cell)
+            row += 1
+        }
     }
 
     /// Logs one `[warn]` naming the kind and returns the error that skips the sheet.
@@ -177,17 +255,18 @@ extension CoreDashboard {
         return row
     }
 
+    @discardableResult
     private func writeManagementDetail(
         _ ws: Worksheet, _ rows: [ManagementReport.DetailRow], judgedGapsOrWarnings: Bool,
         row start: Int
-    ) {
+    ) -> Int {
         var row = start
-        guard !rows.isEmpty || judgedGapsOrWarnings else { return }
+        guard !rows.isEmpty || judgedGapsOrWarnings else { return row }
         ws.write("Macs with a gap or warning", row: row, col: 0, format: .header)
         row += 1
         guard !rows.isEmpty else {
             ws.write("No Mac has a management gap or warning.", row: row, col: 0, format: .cell)
-            return
+            return row + 1
         }
         for (col, header) in ["Computer", "Serial", "Finding", "Value", "Days"].enumerated() {
             ws.write(header, row: row, col: col, format: .header)
@@ -206,5 +285,6 @@ extension CoreDashboard {
             }
             row += 1
         }
+        return row
     }
 }

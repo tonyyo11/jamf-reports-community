@@ -14,6 +14,7 @@ extension ReportEngine {
     ) {
         var scope = SiteScope.evaluate(
             auth: auth, overview: nil, computers: nil, mobileDevices: nil)
+        var computersCompared: Bool?
         if auth == nil { return }
         if scope == .unknown {
             guard savedKinds.contains("computers"),
@@ -33,18 +34,22 @@ extension ReportEngine {
                         try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: $0)
                     }
                 : nil
+            let (overview, computers) = (
+                rows(overviewURL), rows(newestKindSnapshot("computers", in: dataDir)))
             scope = SiteScope.evaluate(
-                auth: auth, overview: rows(overviewURL),
-                computers: rows(newestKindSnapshot("computers", in: dataDir)),
-                mobileDevices: mobile)
+                auth: auth, overview: overview, computers: computers, mobileDevices: mobile)
             if scope == .unknown { return }
+            computersCompared = SiteScope.comparesComputers(
+                overview: overview, computers: computers)
         }
         var saved = false
         if let stateDir = workspacePaths.confinedFolderOrWarn(
             ["state"], under: dataDir, onLine: onLine) {
             do {
-                try SiteScopeRecord(scope: scope, collectedAt: now, profile: profile)
-                    .save(stateDir: stateDir)
+                try SiteScopeRecord(
+                    scope: scope, collectedAt: now, profile: profile,
+                    computersCompared: computersCompared
+                ).save(stateDir: stateDir)
                 saved = true
             } catch {
                 onLine(.init(timestamp: now, level: .warn,

@@ -213,4 +213,21 @@ final class CommandCatalogTests: XCTestCase {
         })
     }
 
+
+    /// Both safety-net sources need privileges a full collect already requires (`pro audit`
+    /// reads prestages), so neither adds a name to the used-when-granted list.
+    func testTheSafetyNetPrivilegesAreUsedWhenGranted() throws {
+        let catalog = try fixture()
+        let required = Set(catalog.collectPrivileges().map(\.name))
+        XCTAssertEqual(catalog.privileges(forKind: "computer-prestage-scope"),
+                       ["Read Computer PreStage Enrollments"])
+        XCTAssertEqual(catalog.privileges(forKind: "ade-devices"),
+                       ["Read Device Enrollment Program Instances"])
+        XCTAssertTrue(required.contains("Read Device Enrollment Program Instances"))
+        XCTAssertTrue(required.contains("Read Computer PreStage Enrollments"))
+        XCTAssertFalse(CommandCatalog.collectArguments().contains {
+            $0.argv.contains("computer-prestages")
+                || ($0.argv.contains("device-enrollments") && $0.argv.contains("devices"))
+        })
+    }
 }

@@ -20,6 +20,7 @@ struct ManagementHealthSection: View {
                     group(L("Counts"), card.counts)
                     group(L("Settings"), card.settings)
                     tokenGroup(card)
+                    if let net = card.safetyNet { safetyNetGroup(net) }
                 }
             }
         }
@@ -40,6 +41,39 @@ struct ManagementHealthSection: View {
             ForEach(card.tokens) { row in rowView(row) }
             if let note = card.tokenNote { noteText(note) }
         }
+    }
+
+    /// Devices, not "N of M Macs": some are not in inventory. Finding A opens Computers on the
+    /// No prestage filter with the stamps of the lists it came from.
+    @ViewBuilder
+    private func safetyNetGroup(_ net: EnrollmentSafetyNet) -> some View {
+        caption(EnrollmentSafetyNet.title)
+        if let note = net.sectionNote { noteText(note) }
+        if case .notJudged(let reason) = net.noPrestage, net.section == .judged {
+            noteText(EnrollmentSafetyNet.noPrestageTitle + ": " + reason)
+        } else if net.noPrestage == .judged {
+            let count = net.noPrestageDevices.count
+            let row = ManagementCard.Row(
+                id: "safetyNet.noPrestage", title: EnrollmentSafetyNet.noPrestageTitle,
+                value: count == 1 ? L("1 device") : L("\(count) devices"),
+                tone: count > 0 ? .gap : .neutral,
+                breakdown: net.noPrestageSerialsLine, opensComputers: count > 0)
+            if count > 0 {
+                Button { openNoPrestage(net.stamps) } label: { rowContent(row) }
+                    .buttonStyle(.plain)
+                    .help(L("Open Computers on the No prestage filter."))
+                    .accessibilityHint(L("Opens Computers on the No prestage filter."))
+            } else {
+                rowContent(row)
+            }
+        }
+        ForEach(net.factLines, id: \.self) { line in noteText(line) }
+    }
+
+    private func openNoPrestage(_ stamps: EnrollmentSafetyNet.Stamps) {
+        var info = DevicesView.DeviceFilter.noPrestage.navigationUserInfo()
+        info[EnrollmentSafetyNet.Stamps.userInfoKey] = stamps.json
+        NotificationCenter.default.post(name: .navigateToTab, object: nil, userInfo: info)
     }
 
     private func noteText(_ note: String) -> some View {

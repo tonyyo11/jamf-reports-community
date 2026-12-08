@@ -152,6 +152,22 @@ Two more things to know:
 - A field no Mac reports is left out, never shown as 0. If the inventory carries none of these
   fields, there is no card, tab or report line at all.
 
+The card ends with an **Enrollment safety net** section, from jamf-cli 1.38.0, built from the
+devices each Automated Device Enrollment instance assigns and the serials each computer prestage
+holds:
+
+- **Enrolled, in no prestage**: enrolled Macs no computer prestage holds, so a wipe will not
+  bring them back under management. The first 10 serials show, then "N of M"; the count opens
+  Computers with a **No prestage** filter. If the data behind the count has since been replaced,
+  the list says so and shows today's.
+- Counts with no judgement: devices assigned and never enrolled, enrolled Macs not on this
+  server's Automated Device Enrollment list, and devices that are not Macs.
+
+It judges only when the device list, the prestage scope and the inventory are from the same
+day and the login sees every computer; otherwise it says why it did not judge. The workbook's
+Management Health tab ends with the same rows, and the HTML report's Needs attention names the
+Macs in no prestage.
+
 A Jamf School workspace gets a Device health card instead; see
 [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School).
 

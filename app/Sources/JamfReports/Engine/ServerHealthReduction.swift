@@ -19,6 +19,8 @@ enum ServerHealthReduction {
         case "api-integrations": return apiClients(object)
         case "log-flushing": return logRetention(object)
         case ReportEngine.patchTitleConfigurationsKind: return patchTitles(object)
+        case ReportEngine.adeDevicesKind: return adeDevices(object)
+        case ReportEngine.prestageScopeKind: return prestageScope(object)
         default:
             guard let fields = settingsFields[kind] else { return nil }
             return settings(object, fields: fields)
@@ -324,5 +326,38 @@ extension ServerHealthReduction {
             kept.append(title)
         }
         return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+}
+
+/// The enrollment safety net's reductions. ADE rows keep six strings; their asset tag,
+/// description, colour, assignment times, id and sync state never reach disk.
+extension ServerHealthReduction {
+    static let adeDeviceFields = [
+        "serialNumber", "model", "profileStatus", "profilePushTime", "prestageId",
+        "deviceEnrollmentProgramInstanceId",
+    ]
+
+    /// `{instances, rows}` from the walk's merged `{instances, results}`.
+    fileprivate static func adeDevices(_ object: Any) -> Data? {
+        guard let merged = object as? [String: Any],
+              let instances = wholeCount(merged["instances"]),
+              let results = merged["results"] as? [Any] else { return nil }
+        let rows = results.map { result -> [String: Any] in
+            let row = result as? [String: Any] ?? [:]
+            return adeDeviceFields.reduce(into: [:]) { out, key in
+                if let value = row[key] as? String { out[key] = value }
+            }
+        }
+        return try? JSONSerialization.data(
+            withJSONObject: ["instances": instances, "rows": rows], options: [.sortedKeys])
+    }
+
+    /// `{serialsByPrestageId}`: serial to prestage id, both strings; any other entry is left out.
+    fileprivate static func prestageScope(_ object: Any) -> Data? {
+        guard let map = (object as? [String: Any])?["serialsByPrestageId"] as? [String: Any]
+        else { return nil }
+        let kept = map.compactMapValues { $0 as? String }
+        return try? JSONSerialization.data(
+            withJSONObject: ["serialsByPrestageId": kept], options: [.sortedKeys])
     }
 }

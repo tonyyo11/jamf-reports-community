@@ -242,6 +242,7 @@ extension HtmlReport {
         for text in Self.managementSentences(inputs.management) {
             add(.interventionList, .devices, text)
         }
+        if let text = inputs.safetyNet?.attentionSentence { items.append((text, nil)) }
         if let token = ManagementReport.tokenSentence(inputs.enrollmentTokens) {
             items.append((token, nil))
         }

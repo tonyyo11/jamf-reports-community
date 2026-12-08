@@ -43,6 +43,8 @@ extension ReportEngine {
         "client-check-in": "1.38.0",
         "re-enrollment": "1.38.0",
         "log-flushing": "1.38.0",
+        "ade-devices": "1.38.0",
+        "computer-prestage-scope": "1.38.0",
         "laps-pending-rotations": "1.38.0",
         "admin-accounts": "1.38.0",
         "api-integrations": "1.38.0",

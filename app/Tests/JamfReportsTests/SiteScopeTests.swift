@@ -228,6 +228,28 @@ final class SiteScopeTests: XCTestCase {
         XCTAssertEqual(open.map(\.code), [.siteLimitedLogin])
     }
 
+    /// The safety net judges a `whole` only when the computer side was compared.
+    func testTheRecordSaysWhetherTheComputerSideWasCompared() async throws {
+        let stateDir = try WorkspacePaths.stateDir(for: profile)
+        _ = try await collect(auth: "token", computers: "whole-computers", failing: ["mobile"])
+        XCTAssertEqual(SiteScopeRecord.loadRecord(stateDir: stateDir)?.computersCompared, true)
+        _ = try await collect(auth: "oauth2", computers: "whole-computers")
+        XCTAssertNil(SiteScopeRecord.loadRecord(stateDir: stateDir)?.computersCompared,
+                     "an API client compares nothing")
+        XCTAssertFalse(SiteScope.comparesComputers(overview: nil, computers: []))
+    }
+
+    func testARecordWithoutTheFieldDecodesAsNotCompared() throws {
+        let stateDir = try WorkspacePaths.stateDir(for: profile)
+        try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true)
+        try #"{"collectedAt":"2026-12-01T00:00:00Z","profile":"p","scope":{"whole":{}}}"#
+            .write(to: stateDir.appendingPathComponent(SiteScopeRecord.fileName),
+                   atomically: true, encoding: .utf8)
+        let record = try XCTUnwrap(SiteScopeRecord.loadRecord(stateDir: stateDir))
+        XCTAssertEqual(record.scope, .whole)
+        XCTAssertNil(record.computersCompared)
+    }
+
     func testANilAuthMethodTouchesNothing() async throws {
         await raiseItem()
         let stateDir = try WorkspacePaths.stateDir(for: profile)

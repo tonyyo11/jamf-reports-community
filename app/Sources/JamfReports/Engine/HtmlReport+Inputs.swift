@@ -67,6 +67,8 @@ extension HtmlReport {
         var contactGapCounts: [ContactGap: Int] = [:]
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
         var management: ManagementHealth?
+        /// The enrollment safety net; read only for the Needs attention sentence.
+        var safetyNet: EnrollmentSafetyNet?
         /// The newest `device-enrollment-instances` snapshot, with its not-collected and
         /// could-not-be-read states.
         var enrollmentTokens = EnrollmentTokenSnapshot.empty
@@ -182,6 +184,14 @@ extension HtmlReport {
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
+        if sections.contains(.needsAttention) {
+            inputs.safetyNet = EnrollmentSafetyNet.load(
+                dataDir: dataDir,
+                records: inputs.computers.map {
+                    DeviceInventoryService.recordFromComputer($0, source: "computers")
+                },
+                maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
+        }
         let optIn = workspace.map {
             SharedConfigPin.collectOptIn(configured: config.jamfCli?.collectOptIn, profile: $0.name)
         } ?? []

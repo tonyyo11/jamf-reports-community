@@ -284,6 +284,28 @@ final class ManagementCardTests: XCTestCase {
         facts.batteryCapacityPercent = 87.4
         XCTAssertEqual(ManagementDetail.rows(facts, now: now).first?.1, "87%")
     }
+
+    // MARK: - Enrollment safety net
+
+    func testTheSafetyNetAloneKeepsTheCardAndNotCollectedAddsNothing() {
+        let net = EnrollmentSafetyNet(section: .notJudged("Not judged: reason"))
+        XCTAssertEqual(ManagementCard.build(health: nil, tokens: .empty, safetyNet: net)?
+            .safetyNet, net)
+        XCTAssertNil(ManagementCard.build(health: nil, tokens: .empty, safetyNet: nil))
+        XCTAssertEqual(net.sectionNote, "Not judged: reason")
+        XCTAssertEqual(EnrollmentSafetyNet(section: .noInstances).sectionNote,
+                       "No Automated Device Enrollment instances on this server")
+    }
+
+    func testTheFactsAreWordedAsDevicesAndMacs() {
+        var net = EnrollmentSafetyNet(section: .judged)
+        net.neverEnrolled = 1
+        net.notOnADEList = 3
+        net.notMacs = 0
+        XCTAssertEqual(net.factLines, [
+            "Assigned, never enrolled: 1 device", "Enrolled, not on this server's ADE list: 3 Macs",
+        ])
+    }
 }
 
 final class ManagementDisplayValueTests: XCTestCase {

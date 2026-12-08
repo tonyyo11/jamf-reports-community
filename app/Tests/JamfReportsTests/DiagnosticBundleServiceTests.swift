@@ -251,6 +251,28 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(out.contains("device-"))
     }
 
+    /// The ADE list's `serialNumber` values seed the serials a bundle masks in logs. The
+    /// prestage scope map holds serials only as keys, which seeding does not read; the app logs
+    /// none of them, so a serial in that map alone stays as written (a known gap).
+    func testSafetyNetSerialsAreMaskedInLogs() throws {
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let ade = dir.appendingPathComponent(ReportEngine.adeDevicesKind, isDirectory: true)
+        let scope = dir.appendingPathComponent(ReportEngine.prestageScopeKind, isDirectory: true)
+        for folder in [ade, scope] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try #"{"instances":1,"rows":[{"serialNumber":"C02ADEONLY01","model":"Mac mini"}]}"#
+            .write(to: ade.appendingPathComponent("a.json"), atomically: true, encoding: .utf8)
+        try #"{"serialsByPrestageId":{"C02SCOPEONLY1":"1"}}"#
+            .write(to: scope.appendingPathComponent("s.json"), atomically: true, encoding: .utf8)
+        let r = DiagnosticRedactor()
+        _ = r.seedFromWorkspace(dir)
+        let out = r.redactText("walked C02ADEONLY01 and C02SCOPEONLY1")
+        XCTAssertFalse(out.contains("C02ADEONLY01"), out)
+        XCTAssertTrue(out.contains("C02SCOPEONLY1"), "scope-map keys are not seeded: \(out)")
+    }
+
     func testLastReportedIPKeysBecomeIPPlaceholders() {
         let r = DiagnosticRedactor()
         let input: [String: Any] = [

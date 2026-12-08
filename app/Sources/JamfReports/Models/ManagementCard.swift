@@ -26,11 +26,14 @@ struct ManagementCard: Sendable, Equatable {
     var tokenNote: String?
     /// Said when the Computers snapshot could not be read: the card does not hide.
     var inventoryNote: String?
+    /// The enrollment safety net; nil on a workspace with no Jamf Pro or that never collected
+    /// the ADE device list.
+    var safetyNet: EnrollmentSafetyNet?
 
     /// Draws nothing when there is nothing to say about management.
     var isEmpty: Bool {
         gaps.isEmpty && warnings.isEmpty && counts.isEmpty && settings.isEmpty
-            && tokens.isEmpty && tokenNote == nil && inventoryNote == nil
+            && tokens.isEmpty && tokenNote == nil && inventoryNote == nil && safetyNet == nil
     }
 
     /// `health` is nil without a `computers` snapshot; a workspace with neither it nor a token
@@ -39,7 +42,7 @@ struct ManagementCard: Sendable, Equatable {
     /// read (`unreadableInventory`); it says so instead of hiding the card.
     static func build(
         health: ManagementHealth?, tokens snapshot: EnrollmentTokenSnapshot,
-        inventoryUnreadable: Bool = false
+        inventoryUnreadable: Bool = false, safetyNet: EnrollmentSafetyNet? = nil
     ) -> ManagementCard? {
         var card = ManagementCard()
         if inventoryUnreadable {
@@ -48,6 +51,7 @@ struct ManagementCard: Sendable, Equatable {
             card.addHealth(health)
         }
         card.addTokens(snapshot, hasHealth: !card.isEmpty)
+        card.safetyNet = safetyNet
         return card.isEmpty ? nil : card
     }
 
@@ -180,17 +184,21 @@ struct ManagementCard: Sendable, Equatable {
         inventory.devices.isEmpty && !inventory.warnings.isEmpty
     }
 
+    /// `hasJamfPro`: the environment has Jamf Pro, the only product whose ADE list is read.
     nonisolated static func load(
-        profile: String, inventory: DeviceInventorySnapshot, warningDays: Int, now: Date = Date()
+        profile: String, inventory: DeviceInventorySnapshot, warningDays: Int,
+        hasJamfPro: Bool = false, maxCacheAgeHours: Int? = nil, now: Date = Date()
     ) -> ManagementCard? {
         // A data folder that cannot be resolved is a read failure, not "not collected".
         load(dataDir: try? WorkspacePaths.dataDir(for: profile), inventory: inventory,
-             warningDays: warningDays, now: now)
+             warningDays: warningDays, hasJamfPro: hasJamfPro,
+             maxCacheAgeHours: maxCacheAgeHours, now: now)
     }
 
     /// `load(profile:...)` over an explicit data folder; nil is a folder that did not resolve.
     nonisolated static func load(
-        dataDir: URL?, inventory: DeviceInventorySnapshot, warningDays: Int, now: Date = Date()
+        dataDir: URL?, inventory: DeviceInventorySnapshot, warningDays: Int,
+        hasJamfPro: Bool = false, maxCacheAgeHours: Int? = nil, now: Date = Date()
     ) -> ManagementCard? {
         let health = inventory.devices.contains { $0.management != nil }
             ? ManagementHealth(
@@ -202,8 +210,14 @@ struct ManagementCard: Sendable, Equatable {
         let tokens = dataDir.map {
             EnrollmentTokenSnapshot.load(dataDir: $0, warningDays: warningDays, now: now)
         } ?? .unreadable
+        let safetyNet = hasJamfPro ? dataDir.flatMap {
+            EnrollmentSafetyNet.load(
+                dataDir: $0, records: inventory.devices, maxCacheAgeHours: maxCacheAgeHours,
+                now: now)
+        } : nil
         return build(
-            health: health, tokens: tokens, inventoryUnreadable: unreadableInventory(inventory))
+            health: health, tokens: tokens, inventoryUnreadable: unreadableInventory(inventory),
+            safetyNet: safetyNet)
     }
 }
 

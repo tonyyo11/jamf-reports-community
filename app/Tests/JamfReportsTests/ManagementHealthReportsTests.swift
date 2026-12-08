@@ -279,6 +279,61 @@ final class ManagementHealthReportsTests: XCTestCase {
         XCTAssertTrue(lines.all.contains { $0.hasPrefix("[warn] Management Health:")
             && $0.contains("computers") }, "\(lines.all)")
     }
+
+    // MARK: - Enrollment safety net
+
+    /// The two safety-net snapshots and the site scope, beside `dashboard`'s computers.
+    private func addSafetyNet(to dash: CoreDashboard, serials: [String], held: [String]) throws {
+        let stamp = GoldenFleetClock.stamp(GoldenFleetClock.anchorNoon())
+        func save(_ kind: String, _ object: [String: Any]) throws {
+            let dir = dash.dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object)
+                .write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        try save(ReportEngine.adeDevicesKind, ["instances": 1, "rows": serials.map {
+            ["serialNumber": $0, "model": "MacBook Air (M2, 2022)", "profileStatus": "PUSHED"]
+        }])
+        try save(ReportEngine.prestageScopeKind,
+                 ["serialsByPrestageId": Dictionary(uniqueKeysWithValues: held.map { ($0, "1") })])
+        try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
+            .save(stateDir: dash.dataDir.appendingPathComponent("state", isDirectory: true))
+    }
+
+    func testTheSafetyNetRowsFollowTheExistingRows() throws {
+        let plain = try dashboard(computers: fleet)
+        try plain.writeManagementHealth()
+        let before = try rows(plain)
+
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1", "SER2", "NEW9"], held: ["SER1"])
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertEqual(Array(all.prefix(before.count)), before, "existing rows do not move")
+        XCTAssertEqual(all[before.count][0], "Enrollment safety net")
+        XCTAssertEqual(try row(all, "SER2"), [
+            0: "SER2", 1: "MacBook Air (M2, 2022)", 2: "PUSHED",
+            3: "Enrolled, in no prestage: a wipe will not bring it back under management"])
+        XCTAssertNil(all.first { $0[0] == "SER1" }, "held by a prestage")
+        XCTAssertEqual(try row(all, "Assigned, never enrolled (devices)")[1], "1")
+        XCTAssertEqual(try row(all, "Enrolled, not on this server's ADE list (Macs)")[1], "2")
+    }
+
+    func testAFleetWithNoComputersStillGetsTheSafetyNetRows() throws {
+        let dash = try dashboard(computers: [])
+        try addSafetyNet(to: dash, serials: ["NEW9"], held: [])
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertTrue(all.contains { $0[0] == "Enrollment safety net" })
+        XCTAssertEqual(try row(all, "Assigned, never enrolled (devices)")[1], "1")
+        XCTAssertFalse(all.contains { $0[0] == "Finding" }, "no management summary")
+    }
+
+    func testNoADEListLeavesTheTabAsItWas() throws {
+        let dash = try dashboard(computers: [])
+        XCTAssertThrowsError(try dash.writeManagementHealth())
+        XCTAssertNil(dash.workbook.sheet(named: "Management Health"))
+    }
 }
 
 private final class LockedLines: @unchecked Sendable {

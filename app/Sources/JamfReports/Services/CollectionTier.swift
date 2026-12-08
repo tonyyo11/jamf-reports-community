@@ -154,6 +154,9 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         "client-check-in":                .inventory,
         "re-enrollment":                  .inventory,
         "log-flushing":                   .inventory,
+        // The enrollment safety net: phased with `computers` (`planCollect`).
+        "ade-devices":                    .inventory,
+        "computer-prestage-scope":        .inventory,
         // Opt-in admin hygiene counts: a small call each, daily-safe.
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,

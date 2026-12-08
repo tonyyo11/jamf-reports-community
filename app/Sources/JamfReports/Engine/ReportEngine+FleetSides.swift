@@ -130,6 +130,7 @@ extension ReportEngine {
         "device-enrollment-syncs": .both,
         "sso-settings": .both, "re-enrollment": .both, "log-flushing": .both,
         "client-check-in": .mac,
+        "ade-devices": .mac, "computer-prestage-scope": .mac,
         jamfProVersionKind: .both,
         "laps-pending-rotations": .both, "admin-accounts": .both, "api-integrations": .both,
         "app-installers-deployments": .mac, "patch-policies": .mac,
