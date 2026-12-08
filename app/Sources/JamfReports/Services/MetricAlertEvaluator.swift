@@ -295,12 +295,18 @@ enum MetricAlertEvaluator {
         // The map comes from a summary another Mac can write: only the keys the writer makes,
         // and no more of them than it makes.
         // Capped per prefix as the writer caps them, so ADE tokens never crowd out the others.
-        let written = (current.serverCredentialExpiries ?? [:])
-            .filter { isWrittenCredentialKey($0.key) }.sorted { $0.key < $1.key }
-        let entries = ["ca", "ade:", ServerHealth.vppKeyPrefix].flatMap { prefix in
-            written.filter { prefix == "ca" ? $0.key == "ca" : $0.key.hasPrefix(prefix) }
-                .prefix(prefix == "ca" ? 1 : ReportEngine.maxADEInstances)
+        let written: [(key: String, value: CredentialExpiryEntry)] =
+            (current.serverCredentialExpiries ?? [:])
+                .filter { isWrittenCredentialKey($0.key) }.sorted { $0.key < $1.key }
+        // Spelled out: Swift 6.1 and 6.2 cannot type-check this as one flatMap with ternaries.
+        func keys(withPrefix prefix: String) -> [(key: String, value: CredentialExpiryEntry)] {
+            let isCA = prefix == "ca"
+            let matching = written.filter { isCA ? $0.key == "ca" : $0.key.hasPrefix(prefix) }
+            return Array(matching.prefix(isCA ? 1 : ReportEngine.maxADEInstances))
         }
+        let prefixes: [String] = ["ca", "ade:", ServerHealth.vppKeyPrefix]
+        var entries: [(key: String, value: CredentialExpiryEntry)] = []
+        for prefix in prefixes { entries += keys(withPrefix: prefix) }
         var hits: [MetricAlertHit] = []
         // An expired credential is one line however many rules cover it.
         var expiredSeen: Set<String> = []
