@@ -1,0 +1,49 @@
+{
+  "totalCount": 2,
+  "results": [
+    {
+      "id": "10001",
+      "deviceEnrollmentProgramInstanceId": "1",
+      "prestageId": "1",
+      "serialNumber": "C00X00A0BB0C",
+      "description": "MBP 14.2 EXAMPLE GRAY",
+      "model": "MacBook Pro (14-inch, 2023)",
+      "color": "EXAMPLE GRAY",
+      "assetTag": "",
+      "profileStatus": "ASSIGNED",
+      "syncState": {
+        "id": 1,
+        "serialNumber": "C00X00A0BB0C",
+        "profileUUID": "A0BC00000D0E0F0A000B000C00D00E0F",
+        "syncStatus": "EXAMPLE_SUCCESS",
+        "failureCount": 0,
+        "timestamp": 1773174258000
+      },
+      "profileAssignTime": "2027-03-14T09:30:00-05:00",
+      "profilePushTime": null,
+      "deviceAssignedDate": "2027-03-14T09:30:00-05:00"
+    },
+    {
+      "id": "10002",
+      "deviceEnrollmentProgramInstanceId": "1",
+      "prestageId": "1",
+      "serialNumber": "C00X00A0BB0D",
+      "description": "MBP 14.2 EXAMPLE GRAY",
+      "model": "MacBook Pro (14-inch, 2023)",
+      "color": "EXAMPLE GRAY",
+      "assetTag": "",
+      "profileStatus": "PUSHED",
+      "syncState": {
+        "id": 2,
+        "serialNumber": "C00X00A0BB0D",
+        "profileUUID": "A0BC00000D0E0F0A000B000C00D00E0F",
+        "syncStatus": "EXAMPLE_SUCCESS",
+        "failureCount": 0,
+        "timestamp": 1773174258000
+      },
+      "profileAssignTime": "2027-03-14T09:30:00-05:00",
+      "profilePushTime": "2027-03-15T10:00:00-05:00",
+      "deviceAssignedDate": "2027-03-14T09:30:00-05:00"
+    }
+  ]
+}

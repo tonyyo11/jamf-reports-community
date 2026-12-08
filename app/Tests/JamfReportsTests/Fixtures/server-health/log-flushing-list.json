@@ -1,0 +1,23 @@
+{
+  "retentionPolicies": [
+    {
+      "displayName": "example-displayName",
+      "qualifier": "example-qualifier",
+      "retentionPeriod": 1,
+      "retentionPeriodUnit": "MONTH"
+    },
+    {
+      "displayName": "example-displayName",
+      "qualifier": "example-qualifier",
+      "retentionPeriod": 1,
+      "retentionPeriodUnit": "MONTH"
+    },
+    {
+      "displayName": "example-displayName",
+      "qualifier": "example-qualifier",
+      "retentionPeriod": 1,
+      "retentionPeriodUnit": "MONTH"
+    }
+  ],
+  "hourOfDay": 1
+}

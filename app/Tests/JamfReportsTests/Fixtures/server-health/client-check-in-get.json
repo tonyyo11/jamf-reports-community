@@ -1,0 +1,11 @@
+{
+  "checkInFrequency": 1,
+  "createHooks": false,
+  "hookLog": false,
+  "hookPolicies": false,
+  "createStartupScript": false,
+  "startupLog": false,
+  "startupPolicies": false,
+  "startupSsh": false,
+  "enableLocalConfigurationProfiles": false
+}

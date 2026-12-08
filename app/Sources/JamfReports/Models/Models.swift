@@ -1580,6 +1580,7 @@ struct CustomSheetGroup: Sendable {
                 .complianceRules,
                 .serverAdminHealth,
                 .deploymentHealth,
+                .managementSettings,
             ]),
         ]
     }

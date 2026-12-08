@@ -191,4 +191,26 @@ final class CommandCatalogTests: XCTestCase {
             catalog.proPrivileges(forArguments: CommandCatalog.optionalArguments()).missing, [],
             "the opt-in commands are in the catalog")
     }
+
+    // MARK: - Used when granted
+
+    func testTheSettingsPrivilegesAreUsedWhenGrantedNotRequired() throws {
+        let catalog = try fixture()
+        let required = Set(catalog.collectPrivileges().map(\.name))
+        let granted = catalog.usedWhenGrantedPrivileges()
+        XCTAssertEqual(granted.map(\.name), [
+            "Read Computer Check-In", "Read Re-enrollment", "Read Retention Policy",
+            "Read SSO Settings",
+        ])
+        XCTAssertTrue(required.isDisjoint(with: granted.map(\.name)))
+        XCTAssertEqual(CommandCatalog.bundledUsedWhenGrantedPrivileges, granted)
+        XCTAssertEqual(
+            catalog.proPrivileges(forArguments: CommandCatalog.usedWhenGrantedArguments()).missing,
+            [], "the settings commands are in the catalog")
+        XCTAssertEqual(catalog.privileges(forKind: "sso-settings"), ["Read SSO Settings"])
+        XCTAssertFalse(CommandCatalog.collectArguments().contains {
+            $0.argv.contains("sso-settings") || $0.argv.contains("log-flushing")
+        })
+    }
+
 }

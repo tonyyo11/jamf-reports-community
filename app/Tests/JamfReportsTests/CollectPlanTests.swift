@@ -127,6 +127,30 @@ final class CollectPlanTests: XCTestCase {
 
     // MARK: - Server health
 
+    /// The management-settings sources follow every server-health rule: the version gate, the
+    /// Platform skip and `collect_skip`.
+    func testTheSettingsSourcesSkipAsTheServerHealthKindsDo() {
+        for kind in ReportEngine.serverStateKinds {
+            func plan(
+                supported: Bool = true, platform: Bool = false, skipList: Set<String> = []
+            ) -> [ReportEngine.PlannedKind] {
+                var planInputs = inputs(
+                    tiers: [.inventory], force: true, collectSkip: skipList,
+                    installedVersion: supported ? "1.38.0" : "1.37.0")
+                planInputs.workspaceAuthIsPlatform = platform
+                return ReportEngine.planCollect(
+                    commands: matrix, inputs: planInputs, lastRun: { _ in nil })
+            }
+            XCTAssertNil(skip(kind, in: plan()), kind)
+            XCTAssertEqual(skip(kind, in: plan(supported: false)),
+                           .needsJamfCLI(required: "1.38.0", installed: "1.37.0"), kind)
+            XCTAssertEqual(skip(kind, in: plan(platform: true)), .serverHealthNotOnGateway, kind)
+            XCTAssertEqual(skip(kind, in: plan(skipList: [kind])), .collectSkip, kind)
+            XCTAssertTrue(ReportEngine.optionalKinds().contains(kind), kind)
+            XCTAssertTrue(ReportEngine.untilFirstLandingKinds.contains(kind), kind)
+        }
+    }
+
     func testServerHealthSkipsComeInTheirOrder() {
         func plan(
             supported: Bool = true, platform: Bool = false, force: Bool = false,

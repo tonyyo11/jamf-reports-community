@@ -93,6 +93,10 @@ Overview, Devices and Trends screens and a workbook of its own; see
   A **Management health** card shows how well each Mac is managed: MDM profile expiry,
   approval, attestation, battery and when each Automated Device Enrollment token expires. See
   **Management health** below.
+  A **Management settings** card lists which of the server's SSO, client check-in,
+  re-enrollment and log retention settings changed in the last 30 days, and when; it judges no
+  setting. The workbook's **Management Settings** tab has every saved value. On a fleet with no
+  Macs the card leaves out check-in.
   Data source: `pro audit` (instance-config checks, fetched by the Run Audit button)
   and group lists (tier 1); the Management health card reads the `computers` snapshot.
 - **Generated** — the library of reports already produced, with **Generate…** (a sheet:

@@ -57,6 +57,7 @@ final class CLIHelpContractTests: XCTestCase {
         "Engine/BackupDiffModel.swift": 1, "Services/ConfigDoctorService.swift": 1,
         "Services/ConfigService.swift": 1, "Services/SharedConfigPin.swift": 2,
         "Engine/ReportEngine+VolumePurchasing.swift": 1,
+        "Engine/ReportEngine+ManagementSettings.swift": 3,
     ]
 
     // MARK: - The enumeration
@@ -65,6 +66,7 @@ final class CLIHelpContractTests: XCTestCase {
     enum AppCommand: CaseIterable {
         case collectMatrix, protectMatrix, securityMatrix, schoolMatrix, dashboard, audit
         case deviceScan, schoolDeviceScan, patchDefinitions, volumePurchasingDetail, benchmarks
+        case settingsHistory
         case authRefreshProbe
         case cliCommand, connectionCheck, schoolPlatformCheck, productSetupCheck
         case platformTwin, deviceDetail, backupAndDiff, groupAnalysis, configValidate
@@ -128,6 +130,11 @@ final class CLIHelpContractTests: XCTestCase {
                     label: "volume purchasing location",
                     argv: ReportEngine.volumePurchasingGetArguments(profile: "p", id: "1"),
                     positionals: 1)]
+            case .settingsHistory:
+                return ReportEngine.settingsHistoryKinds.sorted().map {
+                    Invocation(label: "\($0) history",
+                               argv: ReportEngine.settingsHistoryArguments(profile: "p", kind: $0))
+                }
             case .benchmarks:
                 let rows = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
                     .filter { ["compliance-devices", "compliance-rules"].contains($0.kind) }

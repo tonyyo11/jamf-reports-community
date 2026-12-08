@@ -252,6 +252,8 @@ final class GenerateSheetStateTests: XCTestCase {
     }
 
     func testCustomSelectedSheetsStartsEmpty() {
+        XCTAssertTrue(CustomSheetGroup.allGroups.flatMap(\.sheets).contains(.managementSettings),
+                      "the Custom picker offers Management Settings")
         // A selection left by an interrupted run would persist into this one.
         UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey)
         let state = GenerateSheetState()

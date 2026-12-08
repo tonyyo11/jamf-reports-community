@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "username": "example-username",
+    "date": "2027-03-14T09:30:00.11Z",
+    "note": "example-note",
+    "details": "example-details"
+  },
+  {
+    "id": 1,
+    "username": "example-username",
+    "date": "2027-03-14T09:30:00.111Z",
+    "note": "example-note",
+    "details": "example-details"
+  }
+]

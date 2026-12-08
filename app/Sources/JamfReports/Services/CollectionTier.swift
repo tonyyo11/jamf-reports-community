@@ -149,6 +149,11 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         "device-enrollment-syncs":        .refresh,
         // The server's version changes only on an upgrade.
         "jamf-pro-version":               .inventory,
+        // Management settings: small calls, changed by hand now and then.
+        "sso-settings":                   .inventory,
+        "client-check-in":                .inventory,
+        "re-enrollment":                  .inventory,
+        "log-flushing":                   .inventory,
         // Opt-in admin hygiene counts: a small call each, daily-safe.
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,

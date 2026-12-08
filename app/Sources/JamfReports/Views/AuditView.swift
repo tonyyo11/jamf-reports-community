@@ -123,6 +123,7 @@ struct AuditView: View {
     @State private var managementCard: ManagementCard?
     @State private var serverHealth: ServerHealth?
     @State private var deploymentCard: DeploymentHealthCard?
+    @State private var managementSettings: ManagementSettings?
     @State private var mobileFindingList: [AuditFinding] = []
 
     @State private var isRunningAudit = false
@@ -675,6 +676,10 @@ struct AuditView: View {
                 if workspace.environmentProducts.composition != .mobileOnly {
                     DeploymentHealthSection(card: deploymentCard)
                 }
+                ManagementSettingsSection(
+                    settings: managementSettings,
+                    mobileOnly: workspace.environmentProducts.composition == .mobileOnly,
+                    now: workspace.demoMode ? DemoData.referenceDate : Date())
             }
             MobileDevicesSection(findings: mobileFindingList)
                 .id(MobileDevicesSection.anchorID)
@@ -1218,6 +1223,7 @@ struct AuditView: View {
             managementCard = DemoData.managementCard
             serverHealth = DemoData.serverHealth
             deploymentCard = DemoData.deploymentHealth
+            managementSettings = DemoData.managementSettings
             mobileFindingList = DemoData.mobileAuditFindings
             loadedKey = key
             return
@@ -1239,6 +1245,7 @@ struct AuditView: View {
         managementCard = nil
         serverHealth = nil
         deploymentCard = nil
+        managementSettings = nil
         mobileFindingList = []
         hasPreviousAudit = false
         let loadProfile = workspace.profile
@@ -1356,6 +1363,16 @@ struct AuditView: View {
             stillCurrent: { profile == workspace.profile && !workspace.demoMode },
             read: { DeploymentHealthCard.load(profile: profile) }
         ) { deploymentCard = card }
+        if let settings = await ScreenLoad.paint(
+            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            read: { () -> ManagementSettings? in
+                guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
+                let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
+                    try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+                }?.jamfCli?.resolvedMaxCacheAgeHours
+                return ManagementSettings.load(dataDir: dataDir, maxCacheAgeHours: maxAge)
+            }
+        ) { managementSettings = settings }
         let staleDays = workspace.configState.staleRule.days
         if let mobile = await ScreenLoad.paint(
             stillCurrent: { profile == workspace.profile && !workspace.demoMode },
