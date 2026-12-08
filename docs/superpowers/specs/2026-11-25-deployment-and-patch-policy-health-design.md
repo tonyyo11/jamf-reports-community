@@ -260,12 +260,14 @@ Enabled rows first, by level then share; disabled rows after, under a "Disabled"
 *   **Pros**: Flags an enabled patch policy that targets a version its title has no package for, or a title whose patch source is turned off.
 *   **Cons**: Needs the patch software title configurations kind, which this wave does not collect. The weaker form, "titles with no packages", flags all 65 titles on the NFR server, since a server that patches through App Installers or only reports has none.
 *   **Reason for Rejection**: Deferred, not rejected: it can be built later on this wave's `softwareTitleConfigurationId`. A patch title alone is information about an app's published versions and release dates, not something that patches.
+*   **2026-12-07**: Built: enabled patch policies whose target version has no package are flagged, on `softwareTitleConfigurationId`. See the [2.13 amendment](2026-12-07-enrollment-patch-settings-amendment-design.md).
 
 ### Alternative B: Enrollment pipeline (prestage scope and inventory preload against inventory)
 
 *   **Pros**: Lists serials assigned to the organization that Jamf Pro has no record of.
 *   **Cons**: Needs a new privilege that reads personal and purchasing data (preload), and no prestage shape has been captured (no ADE token on the test server).
 *   **Reason for Rejection**: A serial assigned but never enrolled is normal (a Mac not built yet, or one decommissioned and still in Apple Business Manager), and neither source carries a date to tell those from a forgotten Mac. Inventory preload had no use left once the pipeline was dropped.
+*   **2026-12-07**: Reversed: the enrollment pipeline is built as an enrollment safety net, judged by state (in no prestage; setup started with no record), not by age. Inventory preload stays out. See the [2.13 amendment](2026-12-07-enrollment-patch-settings-amendment-design.md).
 
 ### Alternative C: A change-request window report in this wave
 
@@ -314,6 +316,7 @@ Enabled rows first, by level then share; disabled rows after, under a "Disabled"
 *   **Pros**: One line in wave C.
 *   **Cons**: The set also switches on wave A's 1.38.0 version gate (an organization on jamf-cli 1.37 would never collect them), its skip on Platform API profiles (both wave C commands are served by the gateway), and the missing-permission quiet path.
 *   **Reason for Rejection**: Those three behaviours are wrong for App Installers; wave C adds named sets and moves three reads to them.
+*   **2026-12-07**: Stands for App Installers. The amendment's sources join `serverHealthKinds` on purpose, with exit 4 narrowed through `untilFirstLandingKinds`. See the [2.13 amendment](2026-12-07-enrollment-patch-settings-amendment-design.md).
 
 ### Alternative K: One per-source behaviour table replacing wave A's sets
 
