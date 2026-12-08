@@ -12,16 +12,18 @@ extension CoreDashboard {
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         var computers: [[String: Any]] = []
+        var unreadable = false
         let health: ManagementHealth?
         do {
-            computers = try loadManagementComputers(names)
+            computers = try loadManagementComputers(names, unreadable: &unreadable)
             health = ManagementReport.health(
                 computers: computers, rule: config.staleRule, warningDays: warningDays, now: now,
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
             if health == nil { throw CoreDashboardError.noCachedData(names: names) }
         } catch {
             // The safety net has rows of its own, so a fleet with no computers still gets them.
-            guard let net = enrollmentSafetyNet(computers: computers) else { throw error }
+            guard let net = enrollmentSafetyNet(computers: unreadable ? nil : computers)
+            else { throw error }
             let ws = workbook.addSheet("Management Health")
             let row = writeManagementHeader(ws, warningDays: warningDays, now: now)
             writeSafetyNet(ws, net, row: row)
@@ -45,28 +47,34 @@ extension CoreDashboard {
     }
 
     /// The newest computers list; throws what skips the sheet.
-    private func loadManagementComputers(_ names: [String]) throws -> [[String: Any]] {
+    private func loadManagementComputers(
+        _ names: [String], unreadable: inout Bool
+    ) throws -> [[String: Any]] {
         let loaded: Any
         do {
             loaded = try loadLatestJSON(names: names)
         } catch let error as CoreDashboardError {
             throw error
         } catch {
+            unreadable = true
             throw warnManagementUnreadable(names)
         }
         // A snapshot that is not a list of computers is unreadable, not an empty fleet.
-        guard let rows = loaded as? [[String: Any]] else { throw warnManagementUnreadable(names) }
+        guard let rows = loaded as? [[String: Any]] else {
+            unreadable = true
+            throw warnManagementUnreadable(names)
+        }
         guard !rows.isEmpty else { throw CoreDashboardError.noCachedData(names: names) }
         return rows
     }
 
-    /// The safety net over the same computers rows the tab read; nil when the ADE list was
-    /// never attempted.
-    private func enrollmentSafetyNet(computers: [[String: Any]]) -> EnrollmentSafetyNet? {
+    /// The safety net over the same computers rows the tab read (nil: they could not be read);
+    /// nil when the ADE list was never attempted.
+    private func enrollmentSafetyNet(computers: [[String: Any]]?) -> EnrollmentSafetyNet? {
         EnrollmentSafetyNet.load(
             dataDir: dataDir,
-            records: computers.map {
-                DeviceInventoryService.recordFromComputer($0, source: "computers")
+            records: computers?.map {
+                DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
             },
             maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
     }
@@ -114,7 +122,7 @@ extension CoreDashboard {
             }
         }
         let facts: [(String, Int?)] = [
-            ("Assigned, never enrolled (devices)", net.neverEnrolled),
+            ("Assigned, never enrolled (Macs)", net.neverEnrolled),
             ("Enrolled, not on this server's ADE list (Macs)", net.notOnADEList),
             ("Not Macs, not judged (devices)", net.notMacs),
         ]

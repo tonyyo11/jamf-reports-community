@@ -496,7 +496,11 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertEqual((empty["serialsByPrestageId"] as? [String: String])?.count, 0)
         let mixed = try XCTUnwrap(try reduced(ReportEngine.prestageScopeKind, Data(
             #"{"serialsByPrestageId":{"A":"1","B":2},"other":"x"}"#.utf8)))
-        XCTAssertEqual(mixed["serialsByPrestageId"] as? [String: String], ["A": "1"])
+        XCTAssertEqual(mixed["serialsByPrestageId"] as? [String: String], ["A": "1", "B": "2"],
+                       "every serial key is kept; only the keys are read")
+        let odd = try XCTUnwrap(try reduced(ReportEngine.prestageScopeKind, Data(
+            #"{"serialsByPrestageId":{"C":null,"D":{"x":1}}}"#.utf8)))
+        XCTAssertEqual(odd["serialsByPrestageId"] as? [String: String], ["C": "", "D": ""])
         XCTAssertNil(mixed["other"])
         XCTAssertNil(ServerHealthReduction.reduce(
             kind: ReportEngine.prestageScopeKind, payload: Data("[]".utf8)))

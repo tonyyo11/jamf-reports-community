@@ -43,9 +43,11 @@ final class ADEDevicesCollectTests: XCTestCase {
     }
 
     /// `devices` maps an instance id to its answer and exit; an id not listed answers `[]`.
+    /// `stopAfterFirstCall` asks the run to stop once one instance has been called.
     @discardableResult
     private func collect(
-        instances: String, devices: [String: (String, Int)], kindTimeout: TimeInterval = 60
+        instances: String, devices: [String: (String, Int)], kindTimeout: TimeInterval = 60,
+        stopAfterFirstCall: Bool = false
     ) async throws -> (log: [String], error: Error?) {
         let a = answers.path
         try instances.write(to: answers.appendingPathComponent("instances"),
@@ -76,11 +78,20 @@ final class ADEDevicesCollectTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         let log = ADECollectLog()
         var thrown: Error?
+        let callsPath = answers.appendingPathComponent("calls").path
+        let stopOnceCalled: @Sendable () -> ReportEngine.RunStop? = {
+            guard FileManager.default.fileExists(atPath: callsPath) else { return nil }
+            return .manualRefresh(sameWorkspaceFull: true)
+        }
+        let stop: (@Sendable () -> ReportEngine.RunStop?)? =
+            stopAfterFirstCall ? stopOnceCalled : nil
         do {
-            _ = try await ReportEngine.collect(
-                workspace: WorkspaceID(validating: profile), profile: profile,
-                workspacePaths: WorkspacePaths.self, tiers: [.inventory], force: true,
-                locateJamfCLI: { stub }, kindTimeout: kindTimeout, onLine: log.append)
+            try await ReportEngine.$runStop.withValue(stop) { () async throws -> Void in
+                _ = try await ReportEngine.collect(
+                    workspace: WorkspaceID(validating: profile), profile: profile,
+                    workspacePaths: WorkspacePaths.self, tiers: [.inventory], force: true,
+                    locateJamfCLI: { stub }, kindTimeout: kindTimeout, onLine: log.append)
+            }
         } catch { thrown = error }
         return (log.texts, thrown)
     }
@@ -145,12 +156,32 @@ final class ADEDevicesCollectTests: XCTestCase {
         XCTAssertEqual(try store.cause(for: kind)?.kind, .unexpectedOutput)
     }
 
-    func testAnIDThatIsNotDigitsIsNeverSent() async throws {
-        try await collect(
-            instances: #"[{"id":"1"},{"id":"1 --help"},{"id":"-2"}]"#,
-            devices: ["1": (try fixture("ade-devices-list.json"), 0)])
-        XCTAssertEqual(calls, ["1"])
-        XCTAssertEqual(try saved()?.object["instances"] as? Int, 1)
+    /// An instance the walk cannot address skips the walk: a list without it would read as
+    /// complete, and none of the ids reaches argv.
+    func testAnInstanceWithNoUsableIDSkipsTheWalk() async throws {
+        for instances in [#"[{"id":"1"},{"id":"1 --help"}]"#, #"[{"id":"1"},{"name":"x"}]"#] {
+            let (log, _) = try await collect(
+                instances: instances, devices: ["1": (try fixture("ade-devices-list.json"), 0)])
+            XCTAssertEqual(calls, [], instances)
+            XCTAssertNil(try saved(), instances)
+            XCTAssertNil(try store.lastRun(report: kind), instances)
+            XCTAssertNil(try store.failures(report: kind), instances)
+            XCTAssertTrue(log.contains { $0.hasPrefix("[skip] \(kind):") && $0.contains("ID") },
+                          "\(log)")
+        }
+    }
+
+    func testAStopBetweenInstancesSavesAndRecordsNothing() async throws {
+        let (log, _) = try await collect(
+            instances: twoInstances,
+            devices: ["1": (try fixture("ade-devices-list.json"), 0),
+                      "2": (try fixture("ade-devices-empty.json"), 0)],
+            stopAfterFirstCall: true)
+        XCTAssertEqual(calls, ["1"], "no instance is started once the run is asked to stop")
+        XCTAssertNil(try saved())
+        XCTAssertNil(try store.lastRun(report: kind))
+        XCTAssertNil(try store.failures(report: kind))
+        XCTAssertTrue(log.contains { $0.hasPrefix(ReportEngine.stoppedEarlyMarker) }, "\(log)")
     }
 
     func testNoInstancesLandsAnEmptyList() async throws {

@@ -40,7 +40,7 @@ final class EnrollmentSafetyNetTests: XCTestCase {
     private func judge(
         devices: (ServerHealth.FactState, asOf: Date?),
         scope: (ServerHealth.FactState, asOf: Date?)? = nil,
-        computersDay: Date? = nil, records: [DeviceInventoryRecord] = [],
+        computersDay: Date? = nil, records: [DeviceInventoryRecord]? = [],
         siteScope: SiteScopeRecord?? = nil
     ) -> Net {
         Net.judge(
@@ -120,6 +120,33 @@ final class EnrollmentSafetyNetTests: XCTestCase {
 
     func testNoInstancesIsItsOwnState() {
         XCTAssertEqual(judge(devices: devices([], instances: 0)).section, .noInstances)
+    }
+
+    /// A site-limited login never reads "no instances": the login may not see them.
+    func testTheSiteScopeIsJudgedBeforeTheInstanceCount() {
+        let limited = SiteScopeRecord(scope: .limited(computers: nil, mobileDevices: nil),
+                                      collectedAt: day, profile: "p", computersCompared: true)
+        XCTAssertEqual(judge(devices: devices([], instances: 0), siteScope: limited).section,
+                       .notJudged("Not judged: this login sees only some sites"))
+    }
+
+    /// An inventory that could not be read is not an empty one: nothing is judged, so every
+    /// ADE Mac never reads as "assigned, never enrolled".
+    func testAnUnreadableInventoryJudgesNothing() {
+        let net = judge(devices: devices([device("AAA")]), scope: scope([]), records: nil)
+        XCTAssertEqual(net.section, .notJudged("Not judged: inventory could not be read"))
+        XCTAssertNil(net.neverEnrolled)
+        XCTAssertTrue(net.noPrestageDevices.isEmpty)
+    }
+
+    /// A row with no model is a Mac when inventory holds its serial, and stays out of the
+    /// Mac rules (counted as not a Mac) when it does not.
+    func testABlankModelInInventoryIsAMac() {
+        let net = judge(devices: devices([device("AAA", model: ""), device("BBB", model: "")]),
+                        scope: scope([]), records: [mac("AAA")])
+        XCTAssertEqual(net.noPrestageDevices.map(\.serial), ["AAA"])
+        XCTAssertEqual(net.notMacs, 1)
+        XCTAssertEqual(net.neverEnrolled, 0)
     }
 
     func testADeviceListNotCurrentJudgesNothing() {

@@ -315,8 +315,26 @@ final class ManagementHealthReportsTests: XCTestCase {
             0: "SER2", 1: "MacBook Air (M2, 2022)", 2: "PUSHED",
             3: "Enrolled, in no prestage: a wipe will not bring it back under management"])
         XCTAssertNil(all.first { $0[0] == "SER1" }, "held by a prestage")
-        XCTAssertEqual(try row(all, "Assigned, never enrolled (devices)")[1], "1")
+        XCTAssertEqual(try row(all, "Assigned, never enrolled (Macs)")[1], "1")
         XCTAssertEqual(try row(all, "Enrolled, not on this server's ADE list (Macs)")[1], "2")
+    }
+
+    /// A computers snapshot that cannot be read leaves the safety net not judged, never judged
+    /// against an empty fleet.
+    func testAnUnreadableComputersSnapshotLeavesTheSafetyNetNotJudged() throws {
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1", "NEW9"], held: [])
+        let folder = dash.dataDir.appendingPathComponent("computers", isDirectory: true)
+        for file in try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+            try Data(#"{"not": "a list"}"#.utf8).write(to: file)
+        }
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertTrue(all.contains { $0[0] == "Not judged: inventory could not be read" },
+                      "\(all)")
+        XCTAssertNil(all.first { $0[0] == "Assigned, never enrolled (Macs)" })
+        XCTAssertNil(all.first { $0[0] == "SER1" })
     }
 
     func testAFleetWithNoComputersStillGetsTheSafetyNetRows() throws {
@@ -325,7 +343,7 @@ final class ManagementHealthReportsTests: XCTestCase {
         try dash.writeManagementHealth()
         let all = try rows(dash)
         XCTAssertTrue(all.contains { $0[0] == "Enrollment safety net" })
-        XCTAssertEqual(try row(all, "Assigned, never enrolled (devices)")[1], "1")
+        XCTAssertEqual(try row(all, "Assigned, never enrolled (Macs)")[1], "1")
         XCTAssertFalse(all.contains { $0[0] == "Finding" }, "no management summary")
     }
 

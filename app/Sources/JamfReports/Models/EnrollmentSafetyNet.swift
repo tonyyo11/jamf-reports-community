@@ -24,6 +24,12 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         let profileStatus: String
 
         var isMac: Bool { model.hasPrefix("Mac") || model.hasPrefix("iMac") }
+
+        /// A row with no model is a Mac when inventory, which lists Macs only, holds its serial.
+        func isMac(inventory: Set<String>) -> Bool {
+            isMac || (model.trimmingCharacters(in: .whitespaces).isEmpty
+                      && key.map(inventory.contains) == true)
+        }
     }
 
     enum Section: Sendable, Equatable {
@@ -101,10 +107,10 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
 
     // MARK: - Loading
 
-    /// Nil when the ADE device list was never attempted. `records` is the inventory; only the
-    /// rows the `computers` snapshot described count as in it.
+    /// Nil when the ADE device list was never attempted. `records` is the inventory (nil: the
+    /// `computers` snapshot could not be read); only the rows it described count as in it.
     static func load(
-        dataDir: URL, records: [DeviceInventoryRecord], maxCacheAgeHours: Int?,
+        dataDir: URL, records: [DeviceInventoryRecord]?, maxCacheAgeHours: Int?,
         now: Date = Date()
     ) -> EnrollmentSafetyNet? {
         let devices = ServerHealth.loadFact(
@@ -155,7 +161,7 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
     static func judge(
         devices: (ServerHealth.FactState, asOf: Date?),
         scope: (ServerHealth.FactState, asOf: Date?),
-        computersDay: Date?, records: [DeviceInventoryRecord], siteScope: SiteScopeRecord?,
+        computersDay: Date?, records: [DeviceInventoryRecord]?, siteScope: SiteScopeRecord?,
         calendar: Calendar = .current
     ) -> EnrollmentSafetyNet {
         var net = EnrollmentSafetyNet(section: .judged)
@@ -167,8 +173,17 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
                 privilege: devicesPrivilege))
             return net
         }
+        // Before the instance count, so a site-limited login never reads "no instances".
+        if let refusal = siteScopeRefusal(siteScope) {
+            net.section = .notJudged(refusal)
+            return net
+        }
         guard instances > 0 else {
             net.section = .noInstances
+            return net
+        }
+        guard let records else {
+            net.section = .notJudged(L("Not judged: inventory could not be read"))
             return net
         }
         guard let computersDay else {
@@ -179,17 +194,13 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
             net.section = .notJudged(L("Not judged: inventory is from \(day(computersDay))"))
             return net
         }
-        if let refusal = siteScopeRefusal(siteScope) {
-            net.section = .notJudged(refusal)
-            return net
-        }
         let inventory = records.filter(\.carriesDates)
         let inInventory = Set(inventory.compactMap { HardwareEncryption.serialKey($0.serial) })
         // Unmanaged and binary-missing Macs are not enrolled, as Management health reads them.
         let enrolled = Set(inventory.filter {
             !$0.isBinaryMissing && !BinaryMissing.isUnmanaged($0.managedState)
         }.compactMap { HardwareEncryption.serialKey($0.serial) })
-        let macs = rows.filter(\.isMac)
+        let macs = rows.filter { $0.isMac(inventory: inInventory) }
         net.notMacs = rows.count - macs.count
         // A row with no serial cannot be matched to inventory, so no rule judges it.
         net.neverEnrolled = macs.filter { $0.key.map { !inInventory.contains($0) } ?? false }.count
@@ -268,8 +279,8 @@ extension EnrollmentSafetyNet {
     var factLines: [String] {
         var lines: [String] = []
         if let count = neverEnrolled {
-            lines.append(count == 1 ? L("Assigned, never enrolled: 1 device")
-                         : L("Assigned, never enrolled: \(count) devices"))
+            lines.append(count == 1 ? L("Assigned, never enrolled: 1 Mac")
+                         : L("Assigned, never enrolled: \(count) Macs"))
         }
         if let count = notOnADEList {
             lines.append(count == 1 ? L("Enrolled, not on this server's ADE list: 1 Mac")

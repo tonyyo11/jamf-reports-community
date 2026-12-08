@@ -45,8 +45,12 @@ extension ReportEngine {
               let rows = listRows(of: object) else {
             return (nil, "the \(kind) snapshot could not be read")
         }
-        let ids = rows.compactMap { ($0 as? [String: Any]).flatMap { idText($0["id"]) } }
-        return (Array(Set(ids.filter(isNumericID))).sorted(), nil)
+        let ids = rows.map { ($0 as? [String: Any]).flatMap { idText($0["id"]) } }
+        // One instance the walk cannot address would leave a list that reads as complete.
+        guard ids.allSatisfy({ $0.map(isNumericID) == true }) else {
+            return (nil, "an instance in the \(kind) snapshot has no usable ID")
+        }
+        return (Array(Set(ids.compactMap { $0 })).sorted(), nil)
     }
 
     static func collectADEDevices(

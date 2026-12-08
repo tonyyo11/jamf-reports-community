@@ -43,7 +43,7 @@ struct ManagementHealthSection: View {
         }
     }
 
-    /// Devices, not "N of M Macs": some are not in inventory. Finding A opens Computers on the
+    /// Macs, not "N of M Macs": some are not in inventory. Finding A opens Computers on the
     /// No prestage filter with the stamps of the lists it came from.
     @ViewBuilder
     private func safetyNetGroup(_ net: EnrollmentSafetyNet) -> some View {
@@ -55,7 +55,7 @@ struct ManagementHealthSection: View {
             let count = net.noPrestageDevices.count
             let row = ManagementCard.Row(
                 id: "safetyNet.noPrestage", title: EnrollmentSafetyNet.noPrestageTitle,
-                value: count == 1 ? L("1 device") : L("\(count) devices"),
+                value: count == 1 ? L("1 Mac") : L("\(count) Macs"),
                 tone: count > 0 ? .gap : .neutral,
                 breakdown: net.noPrestageSerialsLine, opensComputers: count > 0)
             if count > 0 {

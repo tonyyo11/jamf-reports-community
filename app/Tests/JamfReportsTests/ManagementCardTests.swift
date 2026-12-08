@@ -287,6 +287,39 @@ final class ManagementCardTests: XCTestCase {
 
     // MARK: - Enrollment safety net
 
+    /// A Computers inventory that could not be read reaches the safety net as unread, never
+    /// as an empty fleet.
+    func testAnUnreadableInventoryLeavesTheSafetyNetNotJudged() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-card-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        let now = Date()
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        let stamp = formatter.string(from: now.addingTimeInterval(-60))
+        func save(_ kind: String, _ text: String) throws {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try text.write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"),
+                           atomically: true, encoding: .utf8)
+        }
+        try save(ReportEngine.adeDevicesKind,
+                 #"{"instances":1,"rows":[{"serialNumber":"AAA1","model":"MacBook Air"}]}"#)
+        try save(ReportEngine.prestageScopeKind, #"{"serialsByPrestageId":{}}"#)
+        try save("computers", "not json")
+        try SiteScopeRecord(scope: .notApplicable, collectedAt: now, profile: "p")
+            .save(stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
+        let unread = DeviceInventorySnapshot(
+            devices: [], patchTitles: [], sourceFiles: [], warnings: ["could not read"],
+            generatedAt: "", generatedDate: nil, isDemo: false)
+        let card = try XCTUnwrap(ManagementCard.load(
+            dataDir: dataDir, inventory: unread, warningDays: 90, hasJamfPro: true, now: now))
+        let net = try XCTUnwrap(card.safetyNet)
+        XCTAssertEqual(net.section, .notJudged("Not judged: inventory could not be read"))
+        XCTAssertNil(net.neverEnrolled)
+    }
+
     func testTheSafetyNetAloneKeepsTheCardAndNotCollectedAddsNothing() {
         let net = EnrollmentSafetyNet(section: .notJudged("Not judged: reason"))
         XCTAssertEqual(ManagementCard.build(health: nil, tokens: .empty, safetyNet: net)?
@@ -297,13 +330,13 @@ final class ManagementCardTests: XCTestCase {
                        "No Automated Device Enrollment instances on this server")
     }
 
-    func testTheFactsAreWordedAsDevicesAndMacs() {
+    func testTheFactsAreWordedAsMacsAndDevices() {
         var net = EnrollmentSafetyNet(section: .judged)
         net.neverEnrolled = 1
         net.notOnADEList = 3
         net.notMacs = 0
         XCTAssertEqual(net.factLines, [
-            "Assigned, never enrolled: 1 device", "Enrolled, not on this server's ADE list: 3 Macs",
+            "Assigned, never enrolled: 1 Mac", "Enrolled, not on this server's ADE list: 3 Macs",
         ])
     }
 }

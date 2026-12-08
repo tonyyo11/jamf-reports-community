@@ -185,11 +185,19 @@ extension HtmlReport {
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {
+            // A computers snapshot that is there but does not read as a list is not an empty
+            // inventory (`rows` returns [] for both).
+            let computersRead = !inputs.computers.isEmpty
+                || newestSnapshotURL(kind: "computers").map { _ in
+                    (loadJSONData(kind: "computers").flatMap {
+                        try? JSONSerialization.jsonObject(with: $0)
+                    } as? [Any]) != nil
+                } ?? true
             inputs.safetyNet = EnrollmentSafetyNet.load(
                 dataDir: dataDir,
-                records: inputs.computers.map {
-                    DeviceInventoryService.recordFromComputer($0, source: "computers")
-                },
+                records: computersRead ? inputs.computers.map {
+                    DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
+                } : nil,
                 maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
         }
         let optIn = workspace.map {

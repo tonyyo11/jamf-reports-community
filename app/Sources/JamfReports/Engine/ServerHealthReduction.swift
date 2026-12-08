@@ -352,11 +352,13 @@ extension ServerHealthReduction {
             withJSONObject: ["instances": instances, "rows": rows], options: [.sortedKeys])
     }
 
-    /// `{serialsByPrestageId}`: serial to prestage id, both strings; any other entry is left out.
+    /// `{serialsByPrestageId}`: every serial key, with its prestage id as text ("" when the id is
+    /// not text or a number). Only the keys are read, so a dropped key would read as "in no
+    /// prestage".
     fileprivate static func prestageScope(_ object: Any) -> Data? {
         guard let map = (object as? [String: Any])?["serialsByPrestageId"] as? [String: Any]
         else { return nil }
-        let kept = map.compactMapValues { $0 as? String }
+        let kept = map.mapValues { ($0 as? String) ?? ($0 as? Int).map(String.init) ?? "" }
         return try? JSONSerialization.data(
             withJSONObject: ["serialsByPrestageId": kept], options: [.sortedKeys])
     }
