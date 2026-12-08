@@ -365,8 +365,9 @@ extension ReportEngine {
         let cadence = CadenceResolver.cadence(forReport: kind)
         let last = lastRun(kind)
         // The daily summary takes these figures from the run that landed them, so each day's
-        // first run collects them (`planAddOn`'s rule).
-        if deploymentKinds.contains(kind), let last,
+        // first run collects them (`planAddOn`'s rule); the title configurations with them, so
+        // a policy's target package is judged against the same day.
+        if deploymentKinds.contains(kind) || kind == patchTitleConfigurationsKind, let last,
            !Calendar.current.isDate(last, inSameDayAs: inputs.now) {
             return nil
         }

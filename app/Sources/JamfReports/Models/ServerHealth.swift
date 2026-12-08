@@ -233,6 +233,7 @@ struct ServerHealth: Sendable, Equatable {
         case "client-check-in": L("Check-in settings")
         case "re-enrollment": L("Re-enrollment settings")
         case "log-flushing": L("Log retention")
+        case "patch-title-configurations": L("Patch title configurations")
         default: kind
         }
     }

@@ -97,6 +97,10 @@ Overview, Devices and Trends screens and a workbook of its own; see
   re-enrollment and log retention settings changed in the last 30 days, and when; it judges no
   setting. The workbook's **Management Settings** tab has every saved value. On a fleet with no
   Macs the card leaves out check-in.
+  The **Deployments and patch policies** card lists, first, each enabled patch policy that
+  cannot patch: its target version has no package in its title, so it can never install (and
+  Jamf Pro refuses edits to it). It also counts the patch titles whose patch source is turned
+  off. Neither changes a policy's warning or critical level.
   Data source: `pro audit` (instance-config checks, fetched by the Run Audit button)
   and group lists (tier 1); the Management health card reads the `computers` snapshot.
 - **Generated** — the library of reports already produced, with **Generate…** (a sheet:

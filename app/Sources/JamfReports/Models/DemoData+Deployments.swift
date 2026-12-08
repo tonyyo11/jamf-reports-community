@@ -2,7 +2,8 @@ import Foundation
 
 extension DemoData {
     /// Three App Installers deployments and three patch policies on the 524-Mac fleet: one at
-    /// warning, one pinned, one with nothing in scope, one not enabled.
+    /// warning, one pinned, one with nothing in scope, one not enabled. The enabled patch policy
+    /// targets a version its title has no package for, and one title has its patch source off.
     static let deploymentHealth: DeploymentHealthCard = {
         func app(_ id: String, _ name: String, failed: Int, installed: Int, pinned: Bool = false)
             -> DeploymentHealth.Row {
@@ -17,7 +18,8 @@ extension DemoData {
             .init(source: .patchPolicy, id: id, name: name, enabled: enabled, failed: failed,
                   inScope: completed + failed, assignedElsewhere: nil, deployedVersion: nil,
                   latestVersion: nil, updateBehavior: nil, completed: completed, deferred: 0,
-                  pending: 0, targetVersion: "5.0", softwareTitle: name)
+                  pending: 0, targetVersion: "5.0", softwareTitle: name, titleConfigurationId: id,
+                  targetPackage: enabled ? .noPackage : .notJudged(.disabled))
         }
         return DeploymentHealthCard(
             states: [
@@ -32,6 +34,7 @@ extension DemoData {
                     policy("2", "Example Viewer old", enabled: false, completed: 0, failed: 0),
                 ], asOf: nil, leftOut: 0),
             ],
-            levels: .defaults)
+            levels: .defaults,
+            patchTitles: .init(sourceOff: ["Example Viewer"]))
     }()
 }

@@ -18,6 +18,7 @@ enum ServerHealthReduction {
         case "admin-accounts": return accounts(object, now: now)
         case "api-integrations": return apiClients(object)
         case "log-flushing": return logRetention(object)
+        case ReportEngine.patchTitleConfigurationsKind: return patchTitles(object)
         default:
             guard let fields = settingsFields[kind] else { return nil }
             return settings(object, fields: fields)
@@ -296,5 +297,32 @@ extension ServerHealthReduction {
         case .bool: return bool(value)
         case .wholeNumber: return wholeCount(value)
         }
+    }
+}
+
+/// Patch title configurations: whether each title's target versions have a package, and
+/// whether its patch source is on. Names of packages, publishers and categories are dropped.
+extension ServerHealthReduction {
+    /// One `{id, softwareTitleName, patchSourceEnabled, packages: [{version}]}` per title; a
+    /// value of another type is left out. jamf-cli's `null` for no titles saves as `[]`.
+    fileprivate static func patchTitles(_ object: Any) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        var kept: [[String: Any]] = []
+        for case let row as [String: Any] in rows {
+            var title: [String: Any] = [:]
+            if let id = row["id"] as? String { title["id"] = id }
+            if let name = row["softwareTitleName"] as? String { title["softwareTitleName"] = name }
+            if let on = bool(row["patchSourceEnabled"]) { title["patchSourceEnabled"] = on }
+            // One package with no string version leaves the list out, so the title reads
+            // "packages not reported", never "no package".
+            if let packages = row["packages"].flatMap(ReportEngine.listRows(of:)) {
+                let versions = packages.map { ($0 as? [String: Any])?["version"] as? String }
+                if !versions.contains(nil) {
+                    title["packages"] = versions.compactMap { $0 }.map { ["version": $0] }
+                }
+            }
+            kept.append(title)
+        }
+        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
     }
 }

@@ -16,5 +16,9 @@ final class DemoDataDeploymentTests: XCTestCase {
         XCTAssertTrue(apps.contains { DeploymentHealth.judge($0, levels: card.levels)
             == .nothingInScope })
         XCTAssertTrue((card.states[.patchPolicy]?.rows ?? []).contains { $0.enabled == false })
+        let policies = card.states[.patchPolicy]?.rows ?? []
+        XCTAssertEqual(DeploymentHealth.cannotPatch(policies).count, 1)
+        XCTAssertTrue(DeploymentHealth.cannotPatch(policies).allSatisfy { $0.enabled == true })
+        XCTAssertEqual(card.patchTitles?.sourceOff.count, 1)
     }
 }

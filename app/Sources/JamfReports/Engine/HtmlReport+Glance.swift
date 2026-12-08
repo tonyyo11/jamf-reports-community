@@ -271,6 +271,7 @@ extension HtmlReport {
         for sentence in Self.deploymentSentences(inputs) {
             add(.deploymentHealth, .patching, sentence)
         }
+        if let sentence = Self.cannotPatchSentence(inputs) { items.append((sentence, nil)) }
         let weak = inputs.patchStatus.filter { (patchTitlePct($0) ?? 100) < 50 }.count
         if weak > 0 {
             add(.patchQueue, .patching, weak == 1

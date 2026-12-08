@@ -49,6 +49,7 @@ extension ReportEngine {
         // The oldest catalog the app ships (1.35.0) lists both; earlier versions are unchecked.
         "app-installers-deployments": "1.35.0",
         "patch-policies": "1.35.0",
+        "patch-title-configurations": "1.38.0",
     ]
 
     /// Whether `installed` can serve `kind`: always for a kind with no entry.

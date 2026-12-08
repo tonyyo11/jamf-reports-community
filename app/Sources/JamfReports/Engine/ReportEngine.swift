@@ -1982,6 +1982,8 @@ struct ReportEngine: Sendable {
         // Deployment health (jamf-cli 1.35.0+): App Installers deployments and patch policies.
         "app-installers-deployments",
         "patch-policies",
+        // Patch titles and their packages (jamf-cli 1.38.0+), read beside patch policies.
+        "patch-title-configurations",
         // jamf-cli's cross-product HTML dashboard (1.31.0+), saved as `.html`.
         "dashboard",
         // SOFA OS currency and patch release dates — post-loop steps, not argv-matrix.
@@ -2036,7 +2038,10 @@ struct ReportEngine: Sendable {
     /// graded, but with every server-health rule (quiet refusal, call limit, reduction).
     static let serverStateKinds: Set<String> = [
         "sso-settings", "client-check-in", "re-enrollment", "log-flushing",
+        patchTitleConfigurationsKind,
     ]
+    /// Patch titles with their packages, read beside `patch-policies` (2.13 amendment, part 2).
+    static let patchTitleConfigurationsKind = "patch-title-configurations"
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
     static let serverHealthOptInKinds: Set<String> = [
@@ -3376,6 +3381,9 @@ struct ReportEngine: Sendable {
              "app-installers-deployments"),
             (["-p", profile, "pro", "patch-policies", "list", "--output", "json"],
              "patch-policies"),
+            // jamf-cli 1.38.0+: whether a policy's target version has a package.
+            (["-p", profile, "pro", "patch-software-title-configurations", "list",
+              "--output", "json"], patchTitleConfigurationsKind),
             // jamf-cli 1.31.0+: one self-contained HTML page of fleet aggregates, which
             // the HTML report embeds. `collectDashboard` adds `--out-file` and any Protect
             // profile; `collect` skips the row on an older binary. `--output json` only
