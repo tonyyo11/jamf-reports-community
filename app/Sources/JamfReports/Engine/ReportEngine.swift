@@ -1970,6 +1970,11 @@ struct ReportEngine: Sendable {
         "device-enrollment-syncs",
         // The server's version, which "Jamf binary behind" compares each Mac with.
         "jamf-pro-version",
+        // Management settings (jamf-cli 1.38.0+): read as facts, with their last change.
+        "sso-settings",
+        "client-check-in",
+        "re-enrollment",
+        "log-flushing",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -2026,7 +2031,12 @@ struct ReportEngine: Sendable {
     static let serverHealthKinds: Set<String> = Set([
         "certificate-authority", "jamf-pro-notifications", "volume-purchasing-locations",
         "device-enrollment-syncs",
-    ]).union(serverHealthOptInKinds)
+    ]).union(serverHealthOptInKinds).union(serverStateKinds)
+    /// How the server is set up (wave A's reversal, 2.13 amendment): read as facts, never
+    /// graded, but with every server-health rule (quiet refusal, call limit, reduction).
+    static let serverStateKinds: Set<String> = [
+        "sso-settings", "client-check-in", "re-enrollment", "log-flushing",
+    ]
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
     static let serverHealthOptInKinds: Set<String> = [
@@ -2051,7 +2061,8 @@ struct ReportEngine: Sendable {
         serverHealthKinds.union(["app-installers-deployments"])
     /// Of those, the kinds quiet on exit 4 only until they first land: a Jamf Cloud server that
     /// answered once and later says not found has a real fault, not a feature that went away.
-    static let untilFirstLandingKinds: Set<String> = ["app-installers-deployments"]
+    static let untilFirstLandingKinds: Set<String> =
+        Set(["app-installers-deployments"]).union(serverStateKinds)
 
     /// Whether a collect's per-command outcomes mean the profile's credentials are
     /// dead (vs a partial failure that should fall back to cache).
@@ -3347,6 +3358,13 @@ struct ReportEngine: Sendable {
              "device-enrollment-syncs"),
             (["-p", profile, "pro", "jamf-pro-version", "list", "--output", "json"],
              jamfProVersionKind),
+            // jamf-cli 1.38.0+: the three with a history also read their newest change
+            // (`fillingSettingsHistory`).
+            (["-p", profile, "pro", "sso-settings", "get", "--output", "json"], "sso-settings"),
+            (["-p", profile, "pro", "client-check-in", "get", "--output", "json"],
+             "client-check-in"),
+            (["-p", profile, "pro", "re-enrollment", "get", "--output", "json"], "re-enrollment"),
+            (["-p", profile, "pro", "log-flushing", "list", "--output", "json"], "log-flushing"),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),
@@ -3500,6 +3518,14 @@ struct ReportEngine: Sendable {
             case .unlanded(let result): recordWalk(); return result
             case .stopped: return nil
             }
+        }
+        if settingsHistoryKinds.contains(kind) {
+            saving = await Self.fillingSettingsHistory(
+                kind: kind, getPayload: payload, profile: profile,
+                supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
+                kindTimeout: kindTimeout, onLine: onLine)
+            stateStore?.recordDuration(
+                report: kind, seconds: Int(Date().timeIntervalSince(attemptStart).rounded()))
         }
         return try Self.saveCollectedPayload(
             kind: kind, data: saving, outcome: outcome,

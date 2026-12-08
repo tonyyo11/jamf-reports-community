@@ -33,6 +33,7 @@ struct OperationalTemplate: ReportTemplate {
             .appStatus,
             .serverAdminHealth,
             .deploymentHealth,
+            .managementSettings,
         ]
     }
 

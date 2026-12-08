@@ -70,6 +70,8 @@ enum SheetID: String, Sendable, CaseIterable {
     case serverAdminHealth   = "Server and Admin Health"
     // App Installers deployments and patch policies (wave C)
     case deploymentHealth    = "Deployment Health"
+    // SSO, check-in, re-enrollment and log retention settings (2.13 amendment)
+    case managementSettings  = "Management Settings"
 }
 
 /// Logical HTML section identifiers.
