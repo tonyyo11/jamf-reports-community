@@ -128,6 +128,8 @@ extension ReportEngine {
         "jamf-pro-notifications": .both,
         "volume-purchasing-locations": .both,
         "device-enrollment-syncs": .both,
+        "sso-settings": .both, "re-enrollment": .both, "log-flushing": .both,
+        "client-check-in": .mac,
         jamfProVersionKind: .both,
         "laps-pending-rotations": .both, "admin-accounts": .both, "api-integrations": .both,
         "app-installers-deployments": .mac, "patch-policies": .mac,

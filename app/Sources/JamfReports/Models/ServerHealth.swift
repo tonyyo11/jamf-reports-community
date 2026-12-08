@@ -15,6 +15,8 @@ struct ServerHealth: Sendable, Equatable {
         case lapsPending(Int)
         case accounts(Accounts)
         case apiClients(APIClients)
+        /// One management-settings group's saved values (`ManagementSettings`).
+        case settings(ManagementSettings.Values)
     }
 
     /// One ADE instance's newest sync, as the reduction saved it.
@@ -227,6 +229,10 @@ struct ServerHealth: Sendable, Equatable {
         case lapsKind: L("LAPS rotations pending")
         case accountsKind: L("Admin accounts")
         case apiClientsKind: L("API clients")
+        case "sso-settings": L("SSO settings")
+        case "client-check-in": L("Check-in settings")
+        case "re-enrollment": L("Re-enrollment settings")
+        case "log-flushing": L("Log retention")
         default: kind
         }
     }
@@ -342,7 +348,7 @@ struct ServerHealth: Sendable, Equatable {
 
     /// The state of one kind from its newest snapshot and its state files. A server that has
     /// the feature unset wins over an older snapshot; a refusal after a landing keeps the value.
-    private static func loadFact(
+    static func loadFact(
         kind: String, dataDir: URL, now: Date, maxAgeHours: Int?,
         decode: (Any, Date?) -> FactState?
     ) -> (FactState, asOf: Date?) {
@@ -433,6 +439,7 @@ extension ServerHealth {
             case .adeSyncs(let syncs): text = adeSyncsText(syncs)
             case .lapsPending(let count): text = count == 0 ? L("None pending") : "\(count)"
             case .accounts, .apiClients: text = figuresText(fact)
+            case .settings: text = ""
             }
             return stale.map { text + " " + L("(as of \(Self.day($0)), no longer measured)") }
                 ?? text
@@ -464,7 +471,7 @@ extension ServerHealth {
             }
             return rows
         case .lapsPending(let count): return [(sourceName(lapsKind), count)]
-        case .credential, .notifications, .licences, .adeSyncs: return []
+        case .credential, .notifications, .licences, .adeSyncs, .settings: return []
         }
     }
 

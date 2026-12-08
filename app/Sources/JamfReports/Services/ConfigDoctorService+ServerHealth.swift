@@ -3,21 +3,25 @@ import Foundation
 extension ConfigDoctorService {
 
     /// `.suggest`: the API role is refused a server-health source. Not-set-up kinds are no
-    /// finding. Privilege names come from jamf-cli's hint only; without one the row says so.
-    static func serverHealthRows(refused: [String: FailureCause]) -> [DoctorRow] {
+    /// finding. Privilege names come from jamf-cli's hint, else from jamf-cli's command list
+    /// (`catalogPrivileges`); with neither the row says so.
+    static func serverHealthRows(
+        refused: [String: FailureCause], catalogPrivileges: (String) -> [String] = { _ in [] }
+    ) -> [DoctorRow] {
         let missing = refused.filter { $0.value.kind == .missingPermission }
             .sorted { $0.key < $1.key }
         guard !missing.isEmpty else { return [] }
         let lines = missing.map { kind, cause in
             let source = ServerHealth.sourceName(kind)
-            return cause.names.isEmpty
+            let names = cause.names.isEmpty ? catalogPrivileges(kind) : cause.names
+            return names.isEmpty
                 ? L("this login cannot read \(source); check the API role's privileges for it")
-                : L("\(source) needs \(ServerHealth.privilegeText(cause.names))")
+                : L("\(source) needs \(ServerHealth.privilegeText(names))")
         }
         return [DoctorRow(
             id: "server_health.not_permitted",
             severity: .suggest,
-            title: L("Some server health sources are not permitted"),
+            title: L("Some server sources are not permitted"),
             detail: lines.joined(separator: "\n"),
             hint: L("Add the privilege to the API role, then Collect now. Without it the source stays off and is checked again weekly.")
         )]
@@ -33,7 +37,9 @@ extension ConfigDoctorService {
     }
 
     /// Reads the state folder only; a Jamf School or Protect-only workspace runs none of them.
-    static func serverHealthRows(profile: String, config: ReportConfig) -> [DoctorRow] {
+    static func serverHealthRows(
+        profile: String, config: ReportConfig, includeProbes: Bool = false
+    ) -> [DoctorRow] {
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
         guard !environment.isProtectOnly,
               ProfileProductType.detect(from: config, profile: profile).type == .jamfPro
@@ -41,8 +47,12 @@ extension ConfigDoctorService {
         // A refusal recorded while an opt-in source was on says nothing once it is switched off.
         let optedIn = SharedConfigPin.collectOptIn(
             configured: config.jamfCli?.collectOptIn, profile: profile)
-        return serverHealthRows(refused: standingRefusals(
-            StateFileStore.advisoryCauses(profile: profile), optedIn: optedIn))
+        let refused = standingRefusals(
+            StateFileStore.advisoryCauses(profile: profile), optedIn: optedIn)
+        // Reading jamf-cli's command list runs jamf-cli, so only with probes and a refusal.
+        let catalog = includeProbes && !refused.isEmpty ? CommandCatalog.installed() : nil
+        return serverHealthRows(
+            refused: refused, catalogPrivileges: { catalog?.privileges(forKind: $0) ?? [] })
             + optInRows(profile: profile, config: config)
     }
 

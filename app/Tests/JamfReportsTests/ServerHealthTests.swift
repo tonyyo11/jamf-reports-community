@@ -238,6 +238,11 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertTrue(row?.detail.contains("Read X") == true)
         let none = ConfigDoctorService.serverHealthRows(refused: [kind: bare]).first
         XCTAssertTrue(none?.detail.contains("cannot read") == true)
+        XCTAssertEqual(none?.title, "Some server sources are not permitted")
+        let settings = ConfigDoctorService.serverHealthRows(
+            refused: ["sso-settings": bare],
+            catalogPrivileges: { $0 == "sso-settings" ? ["Read SSO Settings"] : [] }).first
+        XCTAssertEqual(settings?.detail, "SSO settings needs Read SSO Settings")
     }
 
     func testALinkedKindFolderIsUnreadableNotNotCollected() throws {

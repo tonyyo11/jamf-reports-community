@@ -120,6 +120,9 @@ final class ServerHealthReductionTests: XCTestCase {
     }
 
     func testEveryServerHealthKindInTheMatrixHasAFixture() throws {
+        for kind in ReportEngine.serverStateKinds {
+            XCTAssertTrue(ReportEngine.serverHealthKinds.contains(kind), kind)
+        }
         let matrixKinds = Set(ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
             .map(\.kind)).intersection(ReportEngine.serverHealthKinds)
         XCTAssertEqual(matrixKinds, ReportEngine.serverHealthKinds, "a kind has no matrix row")
@@ -339,4 +342,70 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertNotNil(store.failures(report: kind), "a failure is recorded")
         XCTAssertTrue(lines.texts.contains { $0.contains("unexpected payload shape") })
     }
+
+    // MARK: - Management settings
+
+    private func settingsReduced(_ kind: String, history: Any?) throws -> [String: Any] {
+        let merged: [String: Any] = [
+            "get": try JSONSerialization.jsonObject(with: fixture("\(kind)-get.json")),
+            "history": history ?? NSNull(), "historyError": NSNull(),
+        ]
+        let data = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: kind, payload: JSONSerialization.data(withJSONObject: merged)))
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("example-"), kind)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    func testEachSettingsReductionKeepsExactlyItsAllowList() throws {
+        for kind in ["sso-settings", "client-check-in", "re-enrollment"] {
+            let history = try JSONSerialization.jsonObject(
+                with: fixture("\(kind)-history.json"))
+            let kept = try settingsReduced(kind, history: history)
+            let fields = try XCTUnwrap(ServerHealthReduction.settingsFields[kind])
+            XCTAssertEqual(Set(kept.keys),
+                           Set(fields.keys).union(["historyRead", "lastChanged"]), kind)
+            XCTAssertEqual(kept["historyRead"] as? Bool, true, kind)
+        }
+        let logs = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: "log-flushing", payload: fixture("log-flushing-list.json")))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: logs) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["hourOfDay", "retentionPolicies"])
+        let policy = try XCTUnwrap((object["retentionPolicies"] as? [[String: Any]])?.first)
+        XCTAssertEqual(Set(policy.keys),
+                       ["displayName", "qualifier", "retentionPeriod", "retentionPeriodUnit"])
+    }
+
+    func testAWrongTypeIsLeftOutAndNoSSOSubObjectIsSaved() throws {
+        var get = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: fixture("sso-settings-get.json")) as? [String: Any])
+        get["ssoBypassAllowed"] = "yes"
+        get["configurationType"] = 3
+        let merged: [String: Any] = ["get": get, "history": NSNull(), "historyError": NSNull()]
+        let data = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: "sso-settings", payload: JSONSerialization.data(withJSONObject: merged)))
+        let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(kept["ssoBypassAllowed"])
+        XCTAssertNil(kept["configurationType"])
+        let text = String(decoding: data, as: UTF8.self)
+        for absent in ["samlSettings", "oidcSettings", "enrollmentSsoConfig",
+                       "groupEnrollmentAccessName", "failoverUrl"] {
+            XCTAssertFalse(text.contains(absent), absent)
+        }
+        XCTAssertEqual(kept["historyRead"] as? Bool, true, "an empty history is read")
+    }
+
+    func testAHistoryRowWithNoReadableDateIsNotRead() throws {
+        let kept = try settingsReduced("client-check-in", history: [["date": "soon"]])
+        XCTAssertEqual(kept["historyRead"] as? Bool, false)
+        XCTAssertNil(kept["lastChanged"])
+    }
+
+    func testTheFailoverAnswerIsNeverRead() {
+        XCTAssertFalse(ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
+            .contains { $0.args.contains("failover") })
+        XCTAssertNil(ServerHealthReduction.reduce(
+            kind: "sso-settings-failover",
+            payload: (try? fixture("sso-settings-failover-never-read.json")) ?? Data()))
+    }
+
 }

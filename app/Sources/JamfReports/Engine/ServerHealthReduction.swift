@@ -17,7 +17,10 @@ enum ServerHealthReduction {
         case "laps-pending-rotations": return lapsPending(object)
         case "admin-accounts": return accounts(object, now: now)
         case "api-integrations": return apiClients(object)
-        default: return nil
+        case "log-flushing": return logRetention(object)
+        default:
+            guard let fields = settingsFields[kind] else { return nil }
+            return settings(object, fields: fields)
         }
     }
 
@@ -213,5 +216,84 @@ enum ADESyncTime {
             if let date = ISO8601Time.parse(colon) { return date }
         }
         return ISO8601Time.parse(trimmed + "Z")
+    }
+}
+
+/// The management-settings reductions: each `get`'s settings with their JSON type, plus the
+/// newest change's date. The SSO sub-objects, the group name and every history row's user,
+/// note and details never reach disk.
+extension ServerHealthReduction {
+    enum SettingField { case string, bool, wholeNumber }
+
+    /// Kept keys per settings kind with a history; every other key is dropped.
+    static let settingsFields: [String: [String: SettingField]] = [
+        "sso-settings": [
+            "configurationType": .string, "ssoEnabled": .bool, "ssoBypassAllowed": .bool,
+            "ssoForEnrollmentEnabled": .bool, "ssoForMacOsSelfServiceEnabled": .bool,
+            "groupEnrollmentAccessEnabled": .bool,
+            "enrollmentSsoForAccountDrivenEnrollmentEnabled": .bool,
+        ],
+        "client-check-in": [
+            "checkInFrequency": .wholeNumber, "createHooks": .bool, "hookLog": .bool,
+            "hookPolicies": .bool, "createStartupScript": .bool, "startupLog": .bool,
+            "startupPolicies": .bool, "startupSsh": .bool,
+            "enableLocalConfigurationProfiles": .bool,
+        ],
+        "re-enrollment": [
+            "flushMDMQueue": .string, "isFlushPolicyHistoryEnabled": .bool,
+            "isFlushLocationInformationEnabled": .bool,
+            "isFlushLocationInformationHistoryEnabled": .bool,
+            "isFlushExtensionAttributesEnabled": .bool,
+            "isFlushSoftwareUpdatePlansEnabled": .bool,
+        ],
+    ]
+
+    /// The merged `{get, history, historyError}` from the collect: the kept settings, plus
+    /// `historyRead` and, when the newest history row has a readable date, `lastChanged`.
+    fileprivate static func settings(_ object: Any, fields: [String: SettingField]) -> Data? {
+        guard let merged = object as? [String: Any],
+              let get = merged["get"] as? [String: Any] else { return nil }
+        var kept: [String: Any] = [:]
+        for (key, field) in fields {
+            if let value = typed(get[key], as: field) { kept[key] = value }
+        }
+        // jamf-cli prints an empty history as `null`: read, with no change.
+        let answered = merged["historyError"] == nil || merged["historyError"] is NSNull
+        let rows = answered ? merged["history"].flatMap(ReportEngine.listRows(of:)) : nil
+        let date = ((rows?.first as? [String: Any])?["date"] as? String)
+            .flatMap { ISO8601Time.parse($0) != nil ? $0 : nil }
+        // A newest row with no readable date says nothing about when: not read.
+        kept["historyRead"] = rows != nil && (rows?.isEmpty == true || date != nil)
+        if let date { kept["lastChanged"] = date }
+        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+
+    /// `{hourOfDay, retentionPolicies: [{displayName, qualifier, retentionPeriod,
+    /// retentionPeriodUnit}]}`; log retention has no change history.
+    fileprivate static func logRetention(_ object: Any) -> Data? {
+        guard let dict = object as? [String: Any],
+              let policies = dict["retentionPolicies"] as? [Any] else { return nil }
+        let fields: [String: SettingField] = [
+            "displayName": .string, "qualifier": .string, "retentionPeriod": .wholeNumber,
+            "retentionPeriodUnit": .string,
+        ]
+        var kept: [String: Any] = [:]
+        if let hour = typed(dict["hourOfDay"], as: .wholeNumber) { kept["hourOfDay"] = hour }
+        kept["retentionPolicies"] = policies.map { policy -> [String: Any] in
+            let row = policy as? [String: Any] ?? [:]
+            return fields.reduce(into: [:]) { out, entry in
+                if let value = typed(row[entry.key], as: entry.value) { out[entry.key] = value }
+            }
+        }
+        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+
+    /// `value` when it is the JSON type asked for; any other type is left out, never coerced.
+    fileprivate static func typed(_ value: Any?, as field: SettingField) -> Any? {
+        switch field {
+        case .string: return value as? String
+        case .bool: return bool(value)
+        case .wholeNumber: return wholeCount(value)
+        }
     }
 }

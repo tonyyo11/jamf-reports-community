@@ -155,11 +155,13 @@ struct CommandCatalog: Sendable {
     }
 
     /// The argvs a full collect runs: the command matrix (less the opt-in sources, which
-    /// `optionalArguments` holds), the benchmark listing, the per-device scan's two calls, the
+    /// `optionalArguments` holds, and the server-state sources, which
+    /// `usedWhenGrantedArguments` holds), the benchmark listing, the per-device scan's two calls, the
     /// patch-definition walk and the volume purchasing `get` for a location the list leaves short.
     static func collectArguments() -> [(argv: [String], positionals: Int)] {
         ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
-            .filter { !ReportEngine.serverHealthOptInKinds.contains($0.kind) }
+            .filter { !ReportEngine.serverHealthOptInKinds.contains($0.kind)
+                && !ReportEngine.serverStateKinds.contains($0.kind) }
             .map { (argv: $0.args, positionals: 0) } + [
             (ReportEngine.benchmarkListArguments(profile: "p"), 0),
             (ReportEngine.historyArguments(profile: "p", id: "1"), 1),
@@ -176,6 +178,35 @@ struct CommandCatalog: Sendable {
         ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
             .filter { ReportEngine.serverHealthOptInKinds.contains($0.kind) }
             .map { (argv: $0.args, positionals: 0) }
+    }
+
+    /// The server-state sources and their history calls: collected by default, and quiet when
+    /// the login lacks the privilege.
+    static func usedWhenGrantedArguments() -> [(argv: [String], positionals: Int)] {
+        ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
+            .filter { ReportEngine.serverStateKinds.contains($0.kind) }
+            .map { (argv: $0.args, positionals: 0) }
+            + ReportEngine.settingsHistoryKinds.sorted().map {
+                (argv: ReportEngine.settingsHistoryArguments(profile: "p", kind: $0),
+                 positionals: 0)
+            }
+    }
+
+    /// The privileges only the server-state sources need: what a full collect already needs is
+    /// left out, so no name shows twice.
+    func usedWhenGrantedPrivileges() -> [Privilege] {
+        let required = Set(collectPrivileges().map(\.name))
+        return Privilege.merged(
+            listed: proPrivileges(forArguments: Self.usedWhenGrantedArguments()).listed
+                .filter { !required.contains($0) },
+            supplemental: [])
+    }
+
+    /// The privileges this catalog lists for a matrix kind's command; empty when it lists none.
+    func privileges(forKind kind: String) -> [String] {
+        guard let argv = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
+            .first(where: { $0.kind == kind })?.args else { return [] }
+        return entry(for: Self.invocation(of: argv, positionals: 0).path)?.privileges ?? []
     }
 
     /// The privileges the opt-in sources need, for the setup text's optional group.
@@ -212,6 +243,15 @@ struct CommandCatalog: Sendable {
             "Read Sites", "Read Smart Computer Groups", "Read Volume Purchasing Locations",
         ],
         supplemental: supplementalPrivileges.values.flatMap { $0 })
+
+    /// `usedWhenGrantedPrivileges` when no catalog can be read; `CommandCatalogTests` keeps it
+    /// equal.
+    static let bundledUsedWhenGrantedPrivileges = Privilege.merged(
+        listed: [
+            "Read Computer Check-In", "Read Re-enrollment", "Read Retention Policy",
+            "Read SSO Settings",
+        ],
+        supplemental: [])
 
     /// `optionalPrivileges` when no catalog can be read; `CommandCatalogTests` keeps it equal.
     static let bundledOptionalPrivileges = Privilege.merged(

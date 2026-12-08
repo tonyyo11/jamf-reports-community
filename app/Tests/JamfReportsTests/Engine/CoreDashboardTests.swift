@@ -439,15 +439,18 @@ final class CoreDashboardTests: XCTestCase {
                        "Every server-health source is not permitted or not set up on this server")
     }
 
-    /// Server and Admin Health is followed only by Deployment Health (wave C), the last core tab.
+    /// Server and Admin Health is followed by Deployment Health (wave C) and Management Settings,
+    /// the last core tab.
     func testTheTabIsLastInTheFullAndOperationalTemplatesAndNotInTheSchoolWorkbook() {
         for sheets in [FullInstanceTemplate().includedSheets, OperationalTemplate().includedSheets] {
-            XCTAssertEqual(Array(sheets.suffix(2)), [.serverAdminHealth, .deploymentHealth])
+            XCTAssertEqual(Array(sheets.suffix(3)),
+                           [.serverAdminHealth, .deploymentHealth, .managementSettings])
         }
         let plan = CoreDashboard(
             config: ReportConfig(), dataDir: FileManager.default.temporaryDirectory,
             workbook: Workbook()).sheetPlan.map(\.name)
-        XCTAssertEqual(Array(plan.suffix(2)), ["Server and Admin Health", "Deployment Health"])
+        XCTAssertEqual(Array(plan.suffix(3)),
+                       ["Server and Admin Health", "Deployment Health", "Management Settings"])
         XCTAssertFalse(SchoolDashboard.sheetNames.contains("Server and Admin Health"))
         XCTAssertFalse(SchoolDashboard.sheetNames.contains("Deployment Health"))
     }
@@ -777,6 +780,7 @@ final class CoreDashboardTests: XCTestCase {
             // Server and admin health
             "Server and Admin Health",
             "Deployment Health",
+            "Management Settings",
         ]
         for name in expected {
             XCTAssertTrue(names.contains(name), "Sheet plan missing: \(name)")

@@ -143,8 +143,10 @@ struct CoreDashboard: Sendable {
             ("Compliance Trend", writeComplianceTrend),
             // --- Server and admin health ---
             (SheetID.serverAdminHealth.rawValue, writeServerAdminHealth),
-            // --- Deployment health (last core tab; EA and Charts tabs follow) ---
+            // --- Deployment health ---
             (SheetID.deploymentHealth.rawValue, writeDeploymentHealth),
+            // --- Management settings (last core tab; EA and Charts tabs follow) ---
+            (SheetID.managementSettings.rawValue, writeManagementSettings),
         ]
         // --- Protect (sheets 35–40, optional) ---
         return leading + protectSheetPlan + trailing
@@ -3506,6 +3508,9 @@ struct CoreDashboard: Sendable {
             "Deployment Health": "App Installers deployments and patch policies with the share "
                 + "of their own Macs that failed, judged against the organization's warning and "
                 + "critical levels; deployed versus latest version, pinned or lagging.",
+            "Management Settings": "The server's SSO, check-in, re-enrollment and log "
+                + "retention settings as Jamf Pro reports them, with when each group last "
+                + "changed; not judged.",
             "Compliance Trend": "Historical band counts per snapshot date for the "
                 + "primary configured baseline.",
             "Fleet Drift": "Macs that joined or left, changed macOS, or became or stopped being "

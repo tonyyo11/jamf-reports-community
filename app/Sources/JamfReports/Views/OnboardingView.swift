@@ -29,6 +29,7 @@ struct OnboardingView: View {
     @State private var privileges = CommandCatalog.bundledCollectPrivileges
     /// The privileges of the opt-in admin-hygiene sources, shown apart.
     @State private var optionalPrivileges = CommandCatalog.bundledOptionalPrivileges
+    @State private var usedWhenGrantedPrivileges = CommandCatalog.bundledUsedWhenGrantedPrivileges
 
     var body: some View {
         ScrollView {
@@ -992,6 +993,20 @@ struct OnboardingView: View {
         return Text("\(name) \(source)")
     }
 
+    /// Privileges for the server settings sources: collected by default, and quietly left out
+    /// when the login lacks them.
+    private var usedWhenGrantedGroup: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Used when granted; the app works without them")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.Colors.fg)
+            Text(usedWhenGrantedPrivileges.map(\.name).joined(separator: ", "))
+                .font(.caption)
+                .foregroundStyle(Theme.Colors.fg2)
+        }
+        .padding(.top, 4)
+    }
+
     /// Privileges only the opt-in admin hygiene counts need; off by default, so none is required.
     private var optionalPrivilegesGroup: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -1026,15 +1041,18 @@ struct OnboardingView: View {
             Text("Names marked jamf-cli come from jamf-cli's command list. It lists none for report and Classic commands, so Jamf Reports adds those from its own permissions page.")
                 .font(.caption2)
                 .foregroundStyle(Theme.Colors.fg2)
+            usedWhenGrantedGroup
             optionalPrivilegesGroup
         }
         .task {
             let read = await Task.detached {
-                (CommandCatalog.installed()?.collectPrivileges(),
-                 CommandCatalog.installed()?.optionalPrivileges())
+                let catalog = CommandCatalog.installed()
+                return (catalog?.collectPrivileges(), catalog?.optionalPrivileges(),
+                        catalog?.usedWhenGrantedPrivileges())
             }.value
             if let collect = read.0, !collect.isEmpty { privileges = collect }
             if let optional = read.1, !optional.isEmpty { optionalPrivileges = optional }
+            if let granted = read.2, !granted.isEmpty { usedWhenGrantedPrivileges = granted }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

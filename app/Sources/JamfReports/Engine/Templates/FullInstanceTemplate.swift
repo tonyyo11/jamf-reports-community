@@ -79,6 +79,7 @@ struct FullInstanceTemplate: ReportTemplate {
             // Server and admin health
             .serverAdminHealth,
             .deploymentHealth,
+            .managementSettings,
         ]
     }
 
