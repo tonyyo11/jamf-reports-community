@@ -45,7 +45,7 @@ final class ManagementHealthReportsTests: XCTestCase {
 
     private func dashboard(
         computers: [[String: Any]]?, instances: [[String: Any]]? = nil,
-        serverVersion: String? = nil
+        serverVersion: String? = nil, now: Date = Date()
     ) throws -> CoreDashboard {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
@@ -67,7 +67,8 @@ final class ManagementHealthReportsTests: XCTestCase {
                 .write(to: kind.appendingPathComponent("jamf-pro-version_2026-12-01_080000.json"))
         }
         return CoreDashboard(
-            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook(),
+            now: now)
     }
 
     private func text(_ value: CellValue) -> String {
@@ -311,11 +312,13 @@ final class ManagementHealthReportsTests: XCTestCase {
     }
 
     func testTheSafetyNetRowsFollowTheExistingRows() throws {
-        let plain = try dashboard(computers: fleet)
+        // One instant for both builds: the header's "Generated:" time is compared too.
+        let now = Date()
+        let plain = try dashboard(computers: fleet, now: now)
         try plain.writeManagementHealth()
         let before = try rows(plain)
 
-        let dash = try dashboard(computers: fleet)
+        let dash = try dashboard(computers: fleet, now: now)
         try addSafetyNet(to: dash, serials: ["SER1", "SER2", "NEW9"], held: ["SER1"])
         try dash.writeManagementHealth()
         let all = try rows(dash)
