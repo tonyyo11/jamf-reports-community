@@ -123,8 +123,9 @@ struct FleetInsightInput: Sendable, Equatable {
     static let instructions = """
     You are a Mac fleet-operations analyst. Given a set of already-collected
     fleet metrics, produce a concise plain-language insight for an IT admin.
-    Lead with a one-sentence headline on overall fleet health, then 3 to 6
-    prioritized findings, each one or two short, complete sentences ending in
+    Lead with a one-sentence headline on overall fleet health, then 1 to 6
+    prioritized findings, no more than the lines support, each one or two
+    short, complete sentences ending in
     a full stop. Base every statement only on the provided numbers; never
     invent metrics. Name only metrics that appear in the provided lines, and
     never mention device age, hardware age or warranty: none is provided.
@@ -380,7 +381,9 @@ extension FleetIntelligence {
     struct GeneratedFleetInsight {
         @Guide(description: "One sentence, plain-language summary of overall fleet health.")
         var headline: String
-        @Guide(description: "Prioritized findings, each with a severity.", .count(3...6))
+        // At least one, not three: a fixed minimum made the model hunt for findings the lines
+        // did not hold until the context window filled.
+        @Guide(description: "Prioritized findings, each with a severity.", .count(1...6))
         var bullets: [GeneratedBullet]
     }
 
