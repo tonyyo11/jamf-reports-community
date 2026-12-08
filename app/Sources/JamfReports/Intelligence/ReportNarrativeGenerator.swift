@@ -44,8 +44,8 @@ struct ReportNarrativeInput: Sendable {
         appendInt(&lines, "Stale devices offline (31-90d)", metrics.offlineCount)
         appendInt(&lines, "Stale devices inactive (91-180d)", metrics.inactiveCount)
         appendInt(&lines, "Stale devices dormant (180d+)", metrics.dormantCount)
-        appendInt(&lines, "P0 action items (FileVault/SIP/Firewall gaps)", metrics.actionItemsP0)
-        appendInt(&lines, "P1 action items (Gatekeeper gaps)", metrics.actionItemsP1)
+        appendInt(&lines, SecurityFleetCounts.p0PromptLabel, metrics.actionItemsP0)
+        appendInt(&lines, SecurityFleetCounts.p1PromptLabel, metrics.actionItemsP1)
         return FleetInsightInput.budget(lines, maxApproxTokens: maxApproxTokens)
     }
 

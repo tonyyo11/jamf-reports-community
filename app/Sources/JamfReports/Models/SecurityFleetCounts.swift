@@ -40,6 +40,12 @@ struct SecurityFleetCounts: Sendable, Equatable {
     static let empty = SecurityFleetCounts(
         totalDevices: 0, controls: [:], fileVaultOffHardwareEncrypted: 0)
 
+    /// How the model prompts name P0 and P1. They count failures, not Macs: a model read "4 P0
+    /// action items" as four devices in 8 of 20 trials until the label said so.
+    static let p0PromptLabel = "P0 action items (FileVault, SIP and Firewall failures, "
+        + "one per failing control on a Mac, not a count of Macs)"
+    static let p1PromptLabel = "P1 action items (Gatekeeper failures, one per Mac failing it)"
+
     /// FileVault, SIP and Firewall failures. Nil without a FileVault count, as it always was.
     var p0: Int? {
         guard controls[.fileVault] != nil else { return nil }

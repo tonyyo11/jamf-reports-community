@@ -88,8 +88,8 @@ final class PostureInsightInputTests: XCTestCase {
             "- Macs failing FileVault: 2",
             "- System Integrity Protection (SIP) enabled on 90.0% of devices; off on 10.0%",
             "- Macs failing SIP: 1",
-            "- P0 action items (FileVault, SIP and Firewall gaps): 6",
-            "- P1 action items (Gatekeeper gaps): 4",
+            "- \(SecurityFleetCounts.p0PromptLabel): 6",
+            "- \(SecurityFleetCounts.p1PromptLabel): 4",
             gapNote,
             noEarlierNote,
             actionNote,
@@ -116,7 +116,7 @@ final class PostureInsightInputTests: XCTestCase {
             "- Macs failing FileVault: 1",
             "- Macs with FileVault off, hardware-encrypted (a warning, not failing): 1",
         ])
-        XCTAssertTrue(context.contains("- P0 action items (FileVault, SIP and Firewall gaps): 1"))
+        XCTAssertTrue(context.contains("- \(SecurityFleetCounts.p0PromptLabel): 1"))
         XCTAssertEqual(SecurityPostureView.p0TileCount(security.fleetCounts), 1)
         XCTAssertFalse(context.contains { $0.contains("not counted by this workspace's policy") })
         let text = context.joined(separator: "\n").lowercased()
@@ -199,7 +199,7 @@ final class PostureInsightInputTests: XCTestCase {
         XCTAssertFalse(text.contains("Macs failing Firewall"))
         XCTAssertFalse(text.contains("Gatekeeper failing"))
         XCTAssertFalse(text.contains("P1 action items"))
-        XCTAssertTrue(text.contains("- P0 action items (FileVault, SIP and Firewall gaps): 3"))
+        XCTAssertTrue(text.contains("- \(SecurityFleetCounts.p0PromptLabel): 3"))
     }
 
     func testSecurityWithNothingToSendIsNil() throws {
