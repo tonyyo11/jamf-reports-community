@@ -191,6 +191,7 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         }.compactMap { HardwareEncryption.serialKey($0.serial) })
         let macs = rows.filter(\.isMac)
         net.notMacs = rows.count - macs.count
+        // A row with no serial cannot be matched to inventory, so no rule judges it.
         net.neverEnrolled = macs.filter { $0.key.map { !inInventory.contains($0) } ?? false }.count
         let listed = Set(rows.compactMap(\.key))
         net.notOnADEList = enrolled.subtracting(listed).count

@@ -198,6 +198,7 @@ struct DevicesView: View {
                 sortOrder: sortOrder, policy: activeSnapshot.securityPolicy, staleRule: staleRule,
                 contactGapDays: activeSnapshot.contactGapDays, now: evaluationDate,
                 needsManagementAttention: { management?.needsAttention($0) ?? false },
+                // A Mac with no serial is never in the finding, which keys on serials.
                 inNoPrestage: { [noPrestageKeys] in
                     HardwareEncryption.serialKey($0.serial).map(noPrestageKeys.contains) ?? false
                 },
