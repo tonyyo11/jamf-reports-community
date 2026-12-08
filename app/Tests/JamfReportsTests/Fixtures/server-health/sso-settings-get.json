@@ -1,0 +1,35 @@
+{
+  "configurationType": "OIDC",
+  "oidcSettings": {
+    "userMapping": "example-userMapping",
+    "usernameAttributeClaimMapping": "example-usernameAttributeClaimMapping",
+    "jamfIdAuthenticationEnabled": true
+  },
+  "ssoForEnrollmentEnabled": false,
+  "ssoBypassAllowed": false,
+  "ssoEnabled": true,
+  "ssoForMacOsSelfServiceEnabled": false,
+  "samlSettings": {
+    "tokenExpirationDisabled": false,
+    "userAttributeEnabled": false,
+    "userAttributeName": "",
+    "userMapping": "example-userMapping",
+    "groupAttributeName": "",
+    "groupRdnKey": "",
+    "idpProviderType": "example-idpProviderType",
+    "idpUrl": "",
+    "entityId": "",
+    "metadataFileName": "",
+    "otherProviderTypeName": "",
+    "federationMetadataFile": "",
+    "metadataSource": "example-metadataSource",
+    "sessionTimeout": 1
+  },
+  "groupEnrollmentAccessEnabled": false,
+  "groupEnrollmentAccessName": "",
+  "enrollmentSsoForAccountDrivenEnrollmentEnabled": false,
+  "enrollmentSsoConfig": {
+    "hosts": [],
+    "managementHint": ""
+  }
+}

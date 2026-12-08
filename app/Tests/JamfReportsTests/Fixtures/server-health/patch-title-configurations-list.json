@@ -1,0 +1,53 @@
+[
+  {
+    "id": "1",
+    "jamfOfficial": true,
+    "displayName": "example-displayName",
+    "categoryId": "1",
+    "siteId": "1",
+    "uiNotifications": false,
+    "emailNotifications": false,
+    "softwareTitleId": "1",
+    "extensionAttributes": [],
+    "softwareTitleName": "example-softwareTitleName",
+    "softwareTitleNameId": "example-softwareTitleNameId",
+    "softwareTitlePublisher": "example-softwareTitlePublisher",
+    "patchSourceName": "example-patchSourceName",
+    "patchSourceEnabled": true,
+    "packages": []
+  },
+  {
+    "id": "1",
+    "jamfOfficial": true,
+    "displayName": "example-displayName",
+    "categoryId": "1",
+    "siteId": "1",
+    "uiNotifications": false,
+    "emailNotifications": false,
+    "softwareTitleId": "1",
+    "extensionAttributes": [],
+    "softwareTitleName": "example-softwareTitleName",
+    "softwareTitleNameId": "1",
+    "softwareTitlePublisher": "example-softwareTitlePublisher",
+    "patchSourceName": "example-patchSourceName",
+    "patchSourceEnabled": true,
+    "packages": []
+  },
+  {
+    "id": "1",
+    "jamfOfficial": true,
+    "displayName": "example-displayName",
+    "categoryId": "1",
+    "siteId": "1",
+    "uiNotifications": false,
+    "emailNotifications": false,
+    "softwareTitleId": "1",
+    "extensionAttributes": [],
+    "softwareTitleName": "example-softwareTitleName",
+    "softwareTitleNameId": "example-softwareTitleNameId",
+    "softwareTitlePublisher": "example-softwareTitlePublisher",
+    "patchSourceName": "example-patchSourceName",
+    "patchSourceEnabled": true,
+    "packages": []
+  }
+]

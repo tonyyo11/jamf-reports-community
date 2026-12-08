@@ -1,0 +1,8 @@
+{
+  "flushMDMQueue": "DELETE_EVERYTHING_EXCEPT_ACKNOWLEDGED",
+  "isFlushPolicyHistoryEnabled": false,
+  "isFlushLocationInformationEnabled": false,
+  "isFlushLocationInformationHistoryEnabled": false,
+  "isFlushExtensionAttributesEnabled": false,
+  "isFlushSoftwareUpdatePlansEnabled": false
+}
