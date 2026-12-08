@@ -414,4 +414,95 @@ final class ServerHealthReductionTests: XCTestCase {
             payload: (try? fixture("sso-settings-failover-never-read.json")) ?? Data()))
     }
 
+
+    // MARK: - Patch title configurations
+
+    func testTheTitleReductionKeepsOnlyItsKeys() throws {
+        for name in ["patch-title-configurations-list.json",
+                     "patch-title-configurations-with-package.json"] {
+            let data = try XCTUnwrap(ServerHealthReduction.reduce(
+                kind: ReportEngine.patchTitleConfigurationsKind, payload: fixture(name)), name)
+            let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+            for row in rows {
+                XCTAssertEqual(Set(row.keys),
+                               ["id", "softwareTitleName", "patchSourceEnabled", "packages"], name)
+                for package in row["packages"] as? [[String: Any]] ?? [] {
+                    XCTAssertEqual(Set(package.keys), ["version"], name)
+                }
+            }
+            let text = String(decoding: data, as: UTF8.self)
+            for absent in ["displayName", "categoryId", "siteId", "softwareTitlePublisher",
+                           "patchSourceName", "packageId", "extensionAttributes"] {
+                XCTAssertFalse(text.contains(absent), "\(name): \(absent)")
+            }
+        }
+        let package = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.patchTitleConfigurationsKind,
+            payload: fixture("patch-title-configurations-with-package.json")))
+        XCTAssertTrue(String(decoding: package, as: UTF8.self).contains(#""version":"1.2.3""#))
+        XCTAssertEqual(ServerHealthReduction.reduce(
+            kind: ReportEngine.patchTitleConfigurationsKind, payload: Data("null".utf8)),
+            Data("[]".utf8))
+        let odd = try JSONSerialization.data(withJSONObject: [[
+            "id": 1, "softwareTitleName": 2, "patchSourceEnabled": "yes",
+            "packages": [["version": "1.0"], ["version": 3]],
+        ] as [String: Any]])
+        let oddData = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.patchTitleConfigurationsKind, payload: odd))
+        let kept = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: oddData) as? [[String: Any]])
+        XCTAssertEqual(kept.first?.isEmpty, true,
+                       "wrong types are left out, and one unreadable package drops the list")
+    }
+
+    // MARK: - Enrollment safety net
+
+    func testTheADEListKeepsSixStringsPerRow() throws {
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: fixture("ade-devices-list.json")) as? [String: Any])
+        let merged = try JSONSerialization.data(
+            withJSONObject: ["instances": 1, "results": answer["results"] ?? []])
+        let out = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.adeDevicesKind, payload: merged))
+        let text = String(decoding: out, as: UTF8.self)
+        for absent in ["syncState", "assetTag", "description", "color", "deviceAssignedDate",
+                       "profileAssignTime", "\"id\"", "EXAMPLE GRAY", "10001"] {
+            XCTAssertFalse(text.contains(absent), absent)
+        }
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: out) as? [String: Any])
+        XCTAssertEqual(object["instances"] as? Int, 1)
+        let rows = try XCTUnwrap(object["rows"] as? [[String: Any]])
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[1]["profilePushTime"] as? String, "2027-03-15T10:00:00-05:00")
+        XCTAssertNil(rows[0]["profilePushTime"], "null is left out, not coerced")
+        XCTAssertEqual(Set(rows[0].keys), ["serialNumber", "model", "profileStatus",
+                                          "prestageId", "deviceEnrollmentProgramInstanceId"])
+    }
+
+    func testAnADEValueOfAnotherTypeIsLeftOut() throws {
+        let merged = Data(#"{"instances":1,"results":[{"serialNumber":7,"model":"Mac"}]}"#.utf8)
+        let object = try XCTUnwrap(try reduced(ReportEngine.adeDevicesKind, merged))
+        XCTAssertEqual(object["rows"] as? [[String: String]], [["model": "Mac"]])
+        XCTAssertNil(ServerHealthReduction.reduce(
+            kind: ReportEngine.adeDevicesKind, payload: Data(#"{"results":[]}"#.utf8)))
+    }
+
+    func testThePrestageScopeKeepsOnlyStringPairs() throws {
+        let list = try XCTUnwrap(try reduced(
+            ReportEngine.prestageScopeKind, fixture("computer-prestage-scope-list.json")))
+        XCTAssertEqual((list["serialsByPrestageId"] as? [String: String])?.count, 2)
+        let empty = try XCTUnwrap(try reduced(
+            ReportEngine.prestageScopeKind, fixture("computer-prestage-scope-empty.json")))
+        XCTAssertEqual((empty["serialsByPrestageId"] as? [String: String])?.count, 0)
+        let mixed = try XCTUnwrap(try reduced(ReportEngine.prestageScopeKind, Data(
+            #"{"serialsByPrestageId":{"A":"1","B":2},"other":"x"}"#.utf8)))
+        XCTAssertEqual(mixed["serialsByPrestageId"] as? [String: String], ["A": "1", "B": "2"],
+                       "every serial key is kept; only the keys are read")
+        let odd = try XCTUnwrap(try reduced(ReportEngine.prestageScopeKind, Data(
+            #"{"serialsByPrestageId":{"C":null,"D":{"x":1}}}"#.utf8)))
+        XCTAssertEqual(odd["serialsByPrestageId"] as? [String: String], ["C": "", "D": ""])
+        XCTAssertNil(mixed["other"])
+        XCTAssertNil(ServerHealthReduction.reduce(
+            kind: ReportEngine.prestageScopeKind, payload: Data("[]".utf8)))
+    }
 }

@@ -44,4 +44,18 @@ final class DeploymentHealthHtmlTests: XCTestCase {
         XCTAssertFalse(report.buildDeploymentHealth(none).isShown,
                        "left out with nothing collected")
     }
+
+    func testTheCannotPatchSentenceCountsOnlyCurrentNoPackageRows() {
+        func cannot(_ id: String) -> DeploymentHealth.Row {
+            var r = row(id, failed: 0); r.targetPackage = .noPackage; return r
+        }
+        XCTAssertNil(HtmlReport.cannotPatchSentence(inputs([row("1", failed: 0)])))
+        XCTAssertEqual(HtmlReport.cannotPatchSentence(inputs([cannot("1")])),
+            "1 enabled patch policy targets a version its title has no package for, so it can never install.")
+        XCTAssertEqual(HtmlReport.cannotPatchSentence(inputs([cannot("1"), cannot("2")])),
+            "2 enabled patch policies target a version their title has no package for, so they can never install.")
+        XCTAssertNil(HtmlReport.cannotPatchSentence(inputs([cannot("1")], asOf: Date())),
+                     "a snapshot no longer current is no current warning")
+    }
+
 }

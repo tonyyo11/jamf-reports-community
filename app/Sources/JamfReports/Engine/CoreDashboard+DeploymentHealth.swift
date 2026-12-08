@@ -5,7 +5,7 @@ extension CoreDashboard {
     /// organization's levels: a section per source, every source state in the card's words.
     func writeDeploymentHealth() throws {
         let levels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
-        let states = DeploymentHealth.load(
+        let (states, titles) = DeploymentHealth.loadWithTitles(
             dataDir: dataDir, now: now, maxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours)
         try requireDeploymentData(states)
 
@@ -15,13 +15,22 @@ extension CoreDashboard {
             subtitle: "Warning at \(levels.warning)% failed, critical at \(levels.critical)% | "
                 + "Judged with at least \(DeploymentHealth.minimumInScope) Macs in scope | "
                 + "Generated: \(ISO8601Time.string(now))",
-            ncols: 11)
+            ncols: 12)
         ws.setColumnWidth(0, 0, 34)
         ws.setColumnWidth(1, 10, 14)
+        ws.setColumnWidth(11, 11, 40)
         for source in DeploymentHealth.Source.allCases {
             row = writeDeploymentSection(ws, source, states[source] ?? .notCollected,
                                          levels: levels, row: row)
             row += 1
+        }
+        if let off = titles?.sourceOff, !off.isEmpty {
+            ws.write("Patch source off", row: row, col: 0, format: .header)
+            row += 1
+            for name in off {
+                ws.write(name, row: row, col: 0, format: .cell)
+                row += 1
+            }
         }
     }
 
@@ -54,7 +63,7 @@ extension CoreDashboard {
             ? ["Name", "Enabled", "Macs in scope", "Failed", "Failed %", "Level",
                "Assigned to another deployment", "Deployed version", "Latest version", "Version"]
             : ["Name", "Enabled", "Macs in scope", "Completed", "Deferred", "Pending", "Failed",
-               "Failed %", "Level", "Target version", "Patch title"]
+               "Failed %", "Level", "Target version", "Patch title", "Target package"]
         for (col, header) in headers.enumerated() {
             ws.write(header, row: row, col: col, format: .header)
         }
@@ -116,6 +125,7 @@ extension CoreDashboard {
         } else {
             put(entry.targetVersion.map(ConfigSchema.displayText))
             put(entry.softwareTitle.map(ConfigSchema.displayText))
+            put(DeploymentHealth.targetPackageText(entry.targetPackage))
         }
     }
 

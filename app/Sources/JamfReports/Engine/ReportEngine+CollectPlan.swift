@@ -151,14 +151,27 @@ extension ReportEngine {
         advisoryHold: (String) -> CollectSkipReason? = { _ in nil },
         lastRun: (String) -> Date?
     ) -> [PlannedKind] {
-        commands.map { command in
+        let planned = commands.map { command in
             PlannedKind(
                 args: command.args, kind: command.kind,
                 skip: skipReason(
                     for: command.kind, inputs: inputs, timeoutHold: timeoutHold,
                     advisoryHold: advisoryHold, lastRun: lastRun))
         }
+        // The enrollment safety net judges these against `computers` of the same day, so a run
+        // that collects inventory collects them too; only their cadence gives way.
+        guard planned.contains(where: { $0.kind == "computers" && $0.skip == nil })
+        else { return planned }
+        return planned.map {
+            guard enrollmentPhaseKinds.contains($0.kind), $0.skip?.isNotDue == true else { return $0 }
+            return PlannedKind(args: $0.args, kind: $0.kind, skip: nil)
+        }
     }
+
+    /// Due whenever `computers` is planned: the ADE list walks today's instances snapshot.
+    static let enrollmentPhaseKinds: Set<String> = [
+        enrollmentInstancesKind, adeDevicesKind, prestageScopeKind,
+    ]
 
     private static func skipReason(
         for kind: String, inputs: CollectPlanInputs, timeoutHold: (String) -> Date?,
@@ -304,8 +317,20 @@ extension ReportEngine {
         }
         guard !slow.isEmpty else { return plan }
         let slowKinds = Set(slow.map(\.2.kind))
-        return plan.filter { !slowKinds.contains($0.kind) }
+        let ordered = plan.filter { !slowKinds.contains($0.kind) }
             + slow.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
+        return keepingADEAfterInstances(ordered)
+    }
+
+    /// The ADE walk reads the instances snapshot this run saves, so it never runs before it.
+    static func keepingADEAfterInstances(_ plan: [PlannedKind]) -> [PlannedKind] {
+        guard let ade = plan.firstIndex(where: { $0.kind == adeDevicesKind }),
+              let instances = plan.firstIndex(where: { $0.kind == enrollmentInstancesKind }),
+              ade < instances else { return plan }
+        var moved = plan
+        let item = moved.remove(at: ade)
+        moved.insert(item, at: instances)
+        return moved
     }
 
     /// `[plan] running last (slow on their last run): a 310s, b 722s`, or nil with none.
@@ -365,8 +390,9 @@ extension ReportEngine {
         let cadence = CadenceResolver.cadence(forReport: kind)
         let last = lastRun(kind)
         // The daily summary takes these figures from the run that landed them, so each day's
-        // first run collects them (`planAddOn`'s rule).
-        if deploymentKinds.contains(kind), let last,
+        // first run collects them (`planAddOn`'s rule); the title configurations with them, so
+        // a policy's target package is judged against the same day.
+        if deploymentKinds.contains(kind) || kind == patchTitleConfigurationsKind, let last,
            !Calendar.current.isDate(last, inSameDayAs: inputs.now) {
             return nil
         }

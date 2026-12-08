@@ -92,4 +92,14 @@ final class ManagementProductGateTests: XCTestCase {
             ManagementCard.load(dataDir: nil, inventory: .empty, warningDays: 90)?.tokenNote,
             "Automated Device Enrollment token: could not be read")
     }
+
+    /// The safety net reads only where the environment has Jamf Pro, whatever is on disk.
+    func testTheSafetyNetLoadsOnlyForJamfPro() throws {
+        let dir = try dataDir(holding: ReportEngine.adeDevicesKind)
+        let inventory = DeviceInventorySnapshot.empty
+        XCTAssertNil(ManagementCard.load(
+            dataDir: dir, inventory: inventory, warningDays: 90, hasJamfPro: false))
+        XCTAssertNotNil(ManagementCard.load(
+            dataDir: dir, inventory: inventory, warningDays: 90, hasJamfPro: true)?.safetyNet)
+    }
 }

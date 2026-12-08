@@ -404,6 +404,7 @@ struct SourcesView: View {
         case .off: L("Turned off in this workspace")
         case .optIn(on: false): L("Off until turned on")
         case .followsPatchStatus: L("Turned off with patch-status")
+        case .followsEnrollmentInstances: L("Turned off with device-enrollment-instances")
         case .noDevices(.mac): L("No computers in Jamf Pro")
         case .noDevices(.mobile): L("No mobile devices in Jamf Pro")
         default: sourceStatus(source, cachedAt: cachedAt)

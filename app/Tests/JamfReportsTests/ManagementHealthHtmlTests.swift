@@ -194,4 +194,38 @@ final class ManagementHealthHtmlTests: XCTestCase {
         XCTAssertEqual(report.buildInterventionList(computersInventory: [], now: Date()).omission,
                        "no computers snapshot")
     }
+
+    // MARK: - Enrollment safety net
+
+    func testFindingAGetsOneSentenceAndTheFactsNone() throws {
+        let root = GoldenFleetWorkspace.freshRoot()
+        roots.append(root)
+        let dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        let anchor = GoldenFleetClock.anchorNoon()
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "computers", dataDir: dataDir, at: anchor, rows: [mac(1), mac(2), mac(3)])
+        let stamp = GoldenFleetClock.stamp(anchor)
+        func save(_ kind: String, _ object: [String: Any]) throws {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: object)
+                .write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        let serials = try [mac(1), mac(2), mac(3)].map {
+            try XCTUnwrap(($0["hardware"] as? [String: Any])?["serialNumber"] as? String)
+        }
+        try save(ReportEngine.adeDevicesKind, ["instances": 1, "rows": (serials + ["NEW9"]).map {
+            ["serialNumber": $0, "model": "MacBook Air (M2, 2022)", "profileStatus": "ASSIGNED"]
+        }])
+        try save(ReportEngine.prestageScopeKind, ["serialsByPrestageId": [serials[0]: "1"]])
+        try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
+            .save(stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        let text = lines((report, report.loadInputs(for: Set(SectionID.allCases))))
+        XCTAssertTrue(text.contains("2 enrolled Macs are in no prestage, so a wipe will not "
+            + "bring them back under management."), "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("never enrolled") || $0.contains("ADE list") })
+        let without = report.loadInputs(for: [.atAGlance])
+        XCTAssertNil(without.safetyNet, "read only for Needs attention")
+    }
 }

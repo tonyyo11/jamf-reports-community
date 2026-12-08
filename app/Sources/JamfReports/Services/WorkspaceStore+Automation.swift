@@ -548,9 +548,13 @@ extension WorkspaceStore {
         let scanInProgress = DeviceScanPasses.scanInProgress(store, now: now)
         let scanKinds: Set<String> = [ReportEngine.ddmDeviceStatusKind,
                                       ReportEngine.mdmCommandHealthKind]
+        // The ADE walk reads today's instances snapshot the same way.
+        let instancesLanded = store.lastRun(report: ReportEngine.enrollmentInstancesKind) != nil
         let states = store.collectionStates(for: kinds).filter {
             ($0.kind != ReportEngine.patchReleaseDatesKind || patchStatusLanded
                 || $0.lastSuccess != nil || $0.consecutiveFailures > 0)
+                && ($0.kind != ReportEngine.adeDevicesKind || instancesLanded
+                    || $0.lastSuccess != nil || $0.consecutiveFailures > 0)
                 && !(scanInProgress && scanKinds.contains($0.kind))
         }
         // "Has this workspace ever collected?" — without it every kind on a

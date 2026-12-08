@@ -191,6 +191,8 @@ struct ContentView: View {
                     from: note.userInfo, destination: newTab)
                 workspace.pendingChangeFilter = ChangeFilter.pending(
                     from: note.userInfo, destination: newTab)
+                workspace.pendingSafetyNetStamps = EnrollmentSafetyNet.Stamps.pending(
+                    from: note.userInfo, destination: newTab)
                 workspace.pendingAuditSection = newTab == .audit
                     ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
                 tab = newTab

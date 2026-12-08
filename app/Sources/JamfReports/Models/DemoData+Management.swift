@@ -52,11 +52,37 @@ extension DemoData {
             isDetected: true, readFailed: false)
     }()
 
+    /// The fleet Macs a prestage no longer holds (positions in `fleetMacs`, both enrolled
+    /// through ADE and in the Computers list).
+    static let noPrestagePositions = [1, 2]
+    /// ADE-assigned devices with no Jamf Pro record: stock not yet handed out.
+    static let neverEnrolledDevices = 6
+
+    /// The enrollment safety net over the demo fleet: the Macs Management health reads as not
+    /// enrolled through ADE are the ones not on this server's ADE list.
+    static let safetyNet: EnrollmentSafetyNet = {
+        var net = EnrollmentSafetyNet(section: .judged)
+        net.noPrestage = .judged
+        net.noPrestageDevices = noPrestagePositions.map { index in
+            let mac = fleetMacs[index]
+            return EnrollmentSafetyNet.Device(
+                serial: mac.serial, key: HardwareEncryption.serialKey(mac.serial),
+                model: mac.model, profileStatus: "PUSHED")
+        }
+        net.neverEnrolled = neverEnrolledDevices
+        net.notOnADEList = fleetMacs.indices.filter {
+            managementFacts(index: $0).enrolledViaADE == false
+        }.count
+        net.notMacs = 0
+        net.stamps = .init(devices: referenceDate, scope: referenceDate, computers: referenceDate)
+        return net
+    }()
+
     /// The Audit screen's card over the whole 524-Mac fleet.
     static let managementCard: ManagementCard? = ManagementCard.build(
         health: ManagementHealth(
             records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
             // The newest demo binary, so the server comparison counts what the fleet one did.
             serverVersion: BinaryVersion("11.33.0")),
-        tokens: enrollmentTokens)
+        tokens: enrollmentTokens, safetyNet: safetyNet)
 }

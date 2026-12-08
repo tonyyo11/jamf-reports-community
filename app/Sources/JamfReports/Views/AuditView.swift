@@ -1341,8 +1341,14 @@ struct AuditView: View {
         contactGapList = contactGapFindings(inventory)
         let warningDays = max(Int(workspace.configState.certWarningDays)
                               ?? ManagementHealth.defaultWarningDays, 1)
+        let hasJamfPro = workspace.environmentProducts.has(.jamfPro)
         let card = await Task.detached(priority: .userInitiated) {
-            ManagementCard.load(profile: profile, inventory: inventory, warningDays: warningDays)
+            let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
+                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+            }?.jamfCli?.resolvedMaxCacheAgeHours
+            return ManagementCard.load(
+                profile: profile, inventory: inventory, warningDays: warningDays,
+                hasJamfPro: hasJamfPro, maxCacheAgeHours: maxAge)
         }.value
         guard !superseded() else { return }
         managementCard = card
