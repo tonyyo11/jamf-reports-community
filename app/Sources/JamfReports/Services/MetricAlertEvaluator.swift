@@ -47,6 +47,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
     case serverCredentialDaysLeft = "server_credential_days_left"
     case jamfProNotificationCount = "jamf_pro_notification_count"
     case lapsPendingCount = "laps_pending_count"
+    case adeSyncFailingCount = "ade_sync_failing_count"
     // Deployment health (`DailySummary.appInstallersHealth`, `patchPolicyHealth`): rows at the
     // warning or critical level, judged at the levels the group records.
     case appInstallersAtLevelCount = "app_installers_at_level_count"
@@ -91,6 +92,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .serverCredentialDaysLeft: return "Server credential days left"
         case .jamfProNotificationCount: return "Jamf Pro notifications"
         case .lapsPendingCount: return "LAPS rotations pending"
+        case .adeSyncFailingCount: return "ADE syncs failing"
         case .appInstallersAtLevelCount: return "App Installers deployments at a level"
         case .patchPoliciesAtLevelCount: return "Patch policies at a level"
         }
@@ -109,7 +111,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
              .mobileJailbrokenCount, .protectComputerCount, .protectOpenAlertCount,
              .protectHighAlertCount, .securityCloudDeviceCount,
              .securityCloudHighRiskCount, .serverCredentialDaysLeft,
-             .jamfProNotificationCount, .lapsPendingCount,
+             .jamfProNotificationCount, .lapsPendingCount, .adeSyncFailingCount,
              .appInstallersAtLevelCount, .patchPoliciesAtLevelCount,
              .protectSignaturesBehindCount,
              .protectAgentBehindCount, .protectDisconnectedCount: return false
@@ -164,6 +166,7 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .securityCloudHighRiskCount: return summary.securityCloudHighRiskCount.map(Double.init)
         case .jamfProNotificationCount: return summary.jamfProNotificationCount.map(Double.init)
         case .lapsPendingCount: return summary.lapsPendingCount.map(Double.init)
+        case .adeSyncFailingCount: return summary.adeSyncFailingCount.map(Double.init)
         // No group means the kind was not measured that day; a group with nothing at a level is
         // a measured 0.
         case .appInstallersAtLevelCount: return summary.appInstallersHealth.map { Double($0.atLevel) }
@@ -205,6 +208,7 @@ extension AlertMetric {
         case .securityCloudHighRiskCount: .securityCloudHighRisk
         case .jamfProNotificationCount: .jamfProNotifications
         case .lapsPendingCount: .lapsPending
+        case .adeSyncFailingCount: .adeSyncFailing
         case .appInstallersAtLevelCount: .appInstallersAtLevel
         case .patchPoliciesAtLevelCount: .patchPoliciesAtLevel
         case .secureBootPct, .bootstrapPct, .xprotectPct, .cvePct, .mscpScorePct, .actionItemsP0,
@@ -253,8 +257,8 @@ struct MetricAlertHit: Sendable, Equatable {
     let prior: Double?
     /// One-line message suitable for a webhook fact value.
     let message: String
-    /// For a server-credential hit: which credential (`ca`, `ade:<id>`, `vpp:<id>`), its `expires` text and
-    /// `hit` or `expired`. Together with the rule they are the dedup identity.
+    /// For a server-credential hit: which credential (`ca`, `ade:<id>`, `vpp:<id>`), its
+    /// `expires` text and `hit` or `expired`. Together with the rule they are the dedup identity.
     var credentialKey: String? = nil
     var expires: String? = nil
     var credentialState: String? = nil

@@ -141,7 +141,7 @@ enum ChartPalette {
         case .patch:                              return hex(slot: 3, scheme: scheme)
         case .securityScore, .mobileJailbroken,
              .securityCloudHighRisk, .jamfProNotifications,
-             .lapsPending, .appInstallersAtLevel,
+             .lapsPending, .adeSyncFailing, .appInstallersAtLevel,
              .patchPoliciesAtLevel, .protectSignaturesBehind: return hex(slot: 4, scheme: scheme)
         case .serverCredentialSoonestDays:        return hex(slot: 0, scheme: scheme)
         case .stale, .mobileStale, .protectOpenAlerts,

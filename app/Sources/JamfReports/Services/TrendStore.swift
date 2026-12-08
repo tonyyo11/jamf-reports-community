@@ -403,7 +403,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
              .mobileDataProtection, .mobileStale, .mobileJailbroken, .protectComputers,
              .protectMatched, .protectOpenAlerts, .securityCloudDevices, .securityCloudMatched,
              .securityCloudHighRisk, .serverCredentialSoonestDays, .jamfProNotifications,
-             .lapsPending, .appInstallersAtLevel, .patchPoliciesAtLevel,
+             .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
             return environmentValue(metric, in: summary)
         }
@@ -434,6 +434,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .serverCredentialSoonestDays: return summary.serverCredentialSoonestDays.map(Double.init)
         case .jamfProNotifications: return summary.jamfProNotificationCount.map(Double.init)
         case .lapsPending: return summary.lapsPendingCount.map(Double.init)
+        case .adeSyncFailing: return summary.adeSyncFailingCount.map(Double.init)
         case .appInstallersAtLevel, .patchPoliciesAtLevel:
             return deploymentGroup(metric, in: summary).map { Double($0.atLevel) }
         default: return nil

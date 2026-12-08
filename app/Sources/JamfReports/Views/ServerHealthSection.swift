@@ -19,8 +19,17 @@ struct ServerHealthSection: View {
                     ForEach(Array(credentials.enumerated()), id: \.offset) {
                         rowView(title: Self.title($0.element), fact: $0.element.fact)
                     }
+                    if health.adeSyncs != .notCollected {
+                        rowView(title: L("ADE syncs"), fact: health.adeSyncs)
+                        if case .value(.adeSyncs(let syncs), _) = health.adeSyncs {
+                            ForEach(Array(syncs.filter(\.isFailing).enumerated()), id: \.offset) {
+                                failingSync($0.element)
+                            }
+                        }
+                    }
                     if health.volumePurchasing != .notCollected {
-                        rowView(title: L("Volume purchasing licences"), fact: health.volumePurchasing)
+                        rowView(title: L("Volume purchasing licences"),
+                                fact: health.volumePurchasing)
                     }
                     if health.notifications != .notCollected {
                         rowView(title: L("Jamf Pro notifications"), fact: health.notifications)
@@ -57,6 +66,23 @@ struct ServerHealthSection: View {
                 .textSelection(.enabled)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One failing instance under the ADE syncs row: its name, Jamf's state and when.
+    private func failingSync(_ sync: ServerHealth.ADESync) -> some View {
+        HStack(spacing: 10) {
+            Pill(text: L("FAILING"), tone: .danger).frame(width: 86, alignment: .leading)
+            Text(sync.name ?? L("Unknown instance")).font(.footnote)
+                .foregroundStyle(Theme.Colors.fg)
+            Spacer()
+            Text([sync.state, sync.newest.map(ServerHealth.day)].compactMap { $0 }
+                .joined(separator: " · "))
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.Colors.fg2)
+                .textSelection(.enabled)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
         .accessibilityElement(children: .combine)
     }
 

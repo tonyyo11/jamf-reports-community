@@ -1966,6 +1966,8 @@ struct ReportEngine: Sendable {
         "jamf-pro-notifications",
         // Server-health: volume purchasing token expiry and licence counts.
         "volume-purchasing-locations",
+        // Server-health: the newest ADE sync state per instance.
+        "device-enrollment-syncs",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -2021,6 +2023,7 @@ struct ReportEngine: Sendable {
     /// The server-health sources: credentials and server-side processes that fail quietly.
     static let serverHealthKinds: Set<String> = Set([
         "certificate-authority", "jamf-pro-notifications", "volume-purchasing-locations",
+        "device-enrollment-syncs",
     ]).union(serverHealthOptInKinds)
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
@@ -3334,6 +3337,8 @@ struct ReportEngine: Sendable {
              "jamf-pro-notifications"),
             (["-p", profile, "pro", "volume-purchasing-locations", "list", "--output", "json"],
              volumePurchasingKind),
+            (["-p", profile, "pro", "device-enrollments", "syncs", "--output", "json"],
+             "device-enrollment-syncs"),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),

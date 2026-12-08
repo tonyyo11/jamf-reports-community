@@ -62,12 +62,15 @@ extension ReportEngine {
             ? health.notificationFigure?.value.total : nil
         // Only a kind that landed this run: an opted-out or failed source leaves the earlier value.
         let laps = landed.contains(ServerHealth.lapsKind) ? health.lapsPendingFigure : nil
+        let adeFailing = landed.contains(ServerHealth.adeSyncsKind)
+            ? health.adeSyncFailingFigure : nil
         let measured = adeMeasured || vppMeasured
-        guard !expiries.isEmpty || measured || count != nil || laps != nil else { return nil }
+        guard !expiries.isEmpty || measured || count != nil || laps != nil || adeFailing != nil
+        else { return nil }
         return .init(
             expiries: expiries.isEmpty && !measured ? nil : expiries,
             adeMeasured: adeMeasured, vppMeasured: vppMeasured, notificationCount: count,
-            lapsPendingCount: laps)
+            lapsPendingCount: laps, adeSyncFailingCount: adeFailing)
     }
 
     static let maxADEInstances = 20

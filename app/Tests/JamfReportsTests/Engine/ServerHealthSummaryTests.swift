@@ -261,6 +261,20 @@ final class ServerHealthSummaryTests: XCTestCase {
         XCTAssertNotNil(try summary().serverCredentialExpiries?["ca"], "the .keptExisting guard")
     }
 
+    func testADESyncFailingCountIsWrittenOnlyWhenItsKindLanded() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try save("""
+            [{"instanceId":"1","syncState":"FAILED"},{"instanceId":"2","syncState":"SUCCESSFUL"}]
+            """, "device-enrollment-syncs")
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertNil(try summary().adeSyncFailingCount)
+        try finalize(landed: [.jamfPro: ["device-enrollment-syncs"]])
+        XCTAssertEqual(try summary().adeSyncFailingCount, 1)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertEqual(try summary().adeSyncFailingCount, 1, "an earlier run's count stands")
+    }
+
     func testNotificationCountIsWrittenOnlyWhenItsKindLanded() throws {
         try makeRoot()
         try writeMDMSummary()

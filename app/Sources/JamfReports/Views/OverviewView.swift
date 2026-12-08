@@ -2037,7 +2037,7 @@ struct OverviewView: View {
             L("Open Jamf Protect to inspect current records.")
         case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
             L("Open Data Sources to see the Jamf Security Cloud collect.")
-        case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending:
+        case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing:
             L("Open Health Audit to see the server and admin health card.")
         case .appInstallersAtLevel, .patchPoliciesAtLevel:
             L("Open Health Audit to see the deployments and patch policies card.")
@@ -2106,7 +2106,7 @@ struct OverviewView: View {
             [.init(.protectDashboard)]
         case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
             [.init(.sources)]
-        case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending,
+        case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
              .appInstallersAtLevel, .patchPoliciesAtLevel:
             [.init(.audit)]
         case .sip:

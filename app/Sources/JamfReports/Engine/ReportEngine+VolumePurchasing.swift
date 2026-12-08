@@ -15,9 +15,9 @@ extension ReportEngine {
         ["-p", profile, "pro", "volume-purchasing-locations", "get", id, "--output", "json"]
     }
 
-    /// A location id as text: a string as given (trimmed) or a whole number. The id match and
-    /// the reduction both read it here, so `2` and `"2"` are one location.
-    static func volumePurchasingID(_ value: Any?) -> String? {
+    /// An id from a jamf-cli row as text: a string as given (trimmed) or a whole number, so `2`
+    /// and `"2"` are one location or instance (the `get` match and the reductions read it here).
+    static func idText(_ value: Any?) -> String? {
         if let text = value as? String {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
@@ -44,7 +44,8 @@ extension ReportEngine {
     ) async throws -> VolumePurchasingDetail {
         let kind = volumePurchasingKind
         guard let json = jsonPayload(from: payload),
-              let object = try? JSONSerialization.jsonObject(with: json, options: [.fragmentsAllowed]),
+              let object = try? JSONSerialization.jsonObject(
+                  with: json, options: [.fragmentsAllowed]),
               var rows = listRows(of: object) else { return .payload(payload) }
         let lacking = rows.indices.filter { index in
             guard let row = rows[index] as? [String: Any] else { return false }
@@ -59,7 +60,7 @@ extension ReportEngine {
         var gone: Set<Int> = []
         for index in lacking.prefix(maxVolumePurchasingDetails) {
             guard var row = rows[index] as? [String: Any],
-                  let id = volumePurchasingID(row["id"]),
+                  let id = idText(row["id"]),
                   // The id is server data in a positional slot: never a flag.
                   isSafeKeyPart(id), CLIBridge.isSafeDeviceIdentifier(id) else { continue }
             if runStop?() != nil { return .stopped }
@@ -85,7 +86,8 @@ extension ReportEngine {
             guard exitCode == 0, !data.isEmpty else {
                 return .unlanded(try recordUnlandedAttempt(
                     kind: kind, exitCode: exitCode, data: data,
-                    sawForbidden: watcher.sawForbidden, sawKeychainLocked: watcher.sawKeychainLocked,
+                    sawForbidden: watcher.sawForbidden,
+                    sawKeychainLocked: watcher.sawKeychainLocked,
                     sawUnreachable: watcher.sawUnreachableServer, useCachedData: useCachedData,
                     dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                     onLine: onLine))
@@ -93,7 +95,7 @@ extension ReportEngine {
             guard let detailJSON = jsonPayload(from: data),
                   let detail = (try? JSONSerialization.jsonObject(
                       with: detailJSON, options: [.fragmentsAllowed])) as? [String: Any],
-                  volumePurchasingID(detail["id"]) == id else {
+                  idText(detail["id"]) == id else {
                 onLine(.init(timestamp: Date(), level: .warn, text:
                     "[warn] \(kind): location \(id) answered with another shape — "
                         + "snapshot not saved"))

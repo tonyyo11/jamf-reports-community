@@ -38,6 +38,10 @@ extension CoreDashboard {
             writeCredentialRow(ws, credential, row: row)
             row += 1
         }
+        if health.adeSyncs != .notCollected {
+            row += 1
+            row = writeADESyncs(ws, health, row: row)
+        }
         if health.notifications != .notCollected {
             row += 1
             row = writeNotifications(ws, health, row: row)
@@ -58,7 +62,8 @@ extension CoreDashboard {
     private func requireServerHealthData(_ health: ServerHealth) throws {
         let facts = health.credentials.map { ($0.key == "ca" ? ServerHealth.caKind : $0.key, $0.fact) }
             + [(ServerHealth.notificationsKind, health.notifications),
-               (ServerHealth.vppKind, health.volumePurchasing)]
+               (ServerHealth.vppKind, health.volumePurchasing),
+               (ServerHealth.adeSyncsKind, health.adeSyncs)]
             + health.adminHygiene.map { ($0.kind, $0.fact) }
         let attempted = facts.filter { $0.1 != .notCollected }
         if attempted.contains(where: { if case .value = $0.1 { return true } else { return false } }) {
@@ -152,6 +157,43 @@ extension CoreDashboard {
         return row
     }
 
+    /// The newest sync of each ADE instance; a failing one is red. Names are the instances'
+    /// own labels from Jamf Pro.
+    private func writeADESyncs(_ ws: Worksheet, _ health: ServerHealth, row start: Int) -> Int {
+        var row = start
+        ws.write("ADE syncs", row: row, col: 0, format: .header)
+        if let asOf = health.adeSyncsAsOf {
+            ws.write("As of \(ISO8601Time.string(asOf))", row: row, col: 1, format: .cell)
+        }
+        row += 1
+        guard case .value(.adeSyncs(let syncs), let stale) = health.adeSyncs else {
+            ws.write(ServerHealth.text(for: health.adeSyncs), row: row, col: 0, format: .yellow)
+            return row + 1
+        }
+        if let stale {
+            ws.write("As of \(ServerHealth.day(stale)), no longer measured", row: row, col: 0,
+                     format: .yellow)
+            row += 1
+        }
+        for (col, header) in ["Instance", "Newest sync", "State"].enumerated() {
+            ws.write(header, row: row, col: col, format: .header)
+        }
+        row += 1
+        guard !syncs.isEmpty else {
+            ws.write("No ADE instances", row: row, col: 0, format: .cell)
+            return row + 1
+        }
+        for sync in syncs {
+            let format: CellFormat = sync.isFailing ? .red : .cell
+            ws.write(sync.name ?? "Unknown instance", row: row, col: 0, format: format)
+            ws.write(sync.newest.map(ISO8601Time.string) ?? "Not reported", row: row, col: 1,
+                     format: format)
+            ws.write(sync.state ?? "Not reported", row: row, col: 2, format: format)
+            row += 1
+        }
+        return row
+    }
+
     private static func isVolumePurchasing(_ row: ServerHealth.CredentialRow) -> Bool {
         ServerHealth.isVolumePurchasingKey(row.key)
     }
@@ -190,12 +232,16 @@ extension CoreDashboard {
         let tokens = health.credentials.filter(Self.isVolumePurchasing)
         for (index, figure) in figures.enumerated() {
             ws.write(figure.name ?? "Unknown location", row: row, col: 0, format: .cell)
-            if index < tokens.count, case .value(.credential(let credential), _) = tokens[index].fact {
+            if index < tokens.count,
+               case .value(.credential(let credential), _) = tokens[index].fact {
                 let format: CellFormat = credential.state == .expired ? .red
                     : credential.state == .expiring ? .yellow : .cell
                 ws.write(ServerHealth.expiryDay(credential) ?? "", row: row, col: 1, format: format)
-                if let left = credential.daysLeft { ws.write(left, row: row, col: 2, format: format) }
-                ws.write(ManagementReport.stateText(credential.state), row: row, col: 3, format: format)
+                if let left = credential.daysLeft {
+                    ws.write(left, row: row, col: 2, format: format)
+                }
+                ws.write(ManagementReport.stateText(credential.state), row: row, col: 3,
+                         format: format)
             }
             if let used = figure.used { ws.write(used, row: row, col: 4, format: .cell) }
             if let purchased = figure.purchased {

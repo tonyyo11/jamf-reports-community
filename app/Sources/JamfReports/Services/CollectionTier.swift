@@ -145,6 +145,8 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         // Notifications change as the server raises them; one small call.
         "jamf-pro-notifications":         .refresh,
         "volume-purchasing-locations":    .inventory,
+        // ADE syncs fail between runs; one small call.
+        "device-enrollment-syncs":        .refresh,
         // Opt-in admin hygiene counts: a small call each, daily-safe.
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,

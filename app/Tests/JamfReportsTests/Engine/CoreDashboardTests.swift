@@ -342,6 +342,46 @@ final class CoreDashboardTests: XCTestCase {
                        "the tokens sit in their own section, not under Credentials: \(csv)")
     }
 
+    func testServerAdminHealthWritesADESyncsBetweenCredentialsAndNotifications() throws {
+        let dataDir = try tempDataDir(copying: [])
+        for (kind, json) in [
+            ("device-enrollment-syncs",
+             #"[{"instanceId":"1","syncState":"FAILED","timestamp":"2027-03-14T09:30:00Z"}]"#),
+            ("jamf-pro-notifications", #"[{"type":"A"}]"#),
+            ("certificate-authority",
+             #"{"notAfter":\#(Int(Date().timeIntervalSince1970) + 400 * 86_400)}"#),
+        ] {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try json.write(to: dir.appendingPathComponent("\(kind)_20260921T120000.json"),
+                           atomically: true, encoding: .utf8)
+        }
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            .writeServerAdminHealth()
+        let csv = try XCTUnwrap(try XCTUnwrap(workbook.sheet(named: "Server and Admin Health"))
+            .csvText(percentFormat: .standard))
+        let credentials = try XCTUnwrap(csv.range(of: "Credentials"))
+        let syncs = try XCTUnwrap(csv.range(of: "ADE syncs"))
+        let notifications = try XCTUnwrap(csv.range(of: "Notifications"))
+        XCTAssertLessThan(credentials.lowerBound, syncs.lowerBound)
+        XCTAssertLessThan(syncs.lowerBound, notifications.lowerBound)
+        XCTAssertTrue(csv.contains("Instance,Newest sync,State"), csv)
+        XCTAssertTrue(csv.contains("Unknown instance,2027-03-14T09:30:00Z,FAILED"), csv)
+    }
+
+    func testAnADESyncsLandingAloneWritesTheTab() throws {
+        let dataDir = try tempDataDir(copying: [])
+        let dir = dataDir.appendingPathComponent("device-enrollment-syncs", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try "[]".write(to: dir.appendingPathComponent(
+            "device-enrollment-syncs_20260921T120000.json"), atomically: true, encoding: .utf8)
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            .writeServerAdminHealth()
+        XCTAssertNotNil(workbook.sheet(named: "Server and Admin Health"))
+    }
+
     func testAnEmptyVolumePurchasingListAloneStillWritesTheTab() throws {
         let dataDir = try vppSnapshot("[]")
         let workbook = Workbook()

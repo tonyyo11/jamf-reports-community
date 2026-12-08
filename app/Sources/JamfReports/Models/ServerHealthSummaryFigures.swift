@@ -15,12 +15,15 @@ struct ServerHealthSummaryFigures: Equatable, Sendable {
     var expiries: [String: CredentialExpiryEntry]?
     /// True when the ADE snapshot was read this run, so an instance no longer in it is gone.
     var adeMeasured = false
-    /// True when the volume purchasing list was read this run, so a location no longer in it is gone.
+    /// True when the volume purchasing list was read this run, so a location no longer in it is
+    /// gone.
     var vppMeasured = false
     /// Notifications the login sees, set only when the kind landed this run.
     var notificationCount: Int?
     /// LAPS rotations pending, set only when that opt-in kind landed this run.
     var lapsPendingCount: Int?
+    /// ADE instances whose newest sync is failing, set only when that kind landed this run.
+    var adeSyncFailingCount: Int?
 }
 
 extension DailySummary {
