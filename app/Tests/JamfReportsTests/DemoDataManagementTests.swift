@@ -70,4 +70,22 @@ final class DemoDataManagementTests: XCTestCase {
         XCTAssertNotEqual(
             real.figures[.profileExpired]?.count, health.figures[.profileExpired]?.count)
     }
+
+    /// The demo safety net's Macs are fleet Macs that Computers lists, enrolled through ADE.
+    func testTheDemoSafetyNetDerivesFromTheFleet() {
+        let net = DemoData.safetyNet
+        let serials = Set(DemoData.deviceSnapshot.devices.compactMap {
+            HardwareEncryption.serialKey($0.serial)
+        })
+        XCTAssertEqual(net.noPrestageDevices.count, DemoData.noPrestagePositions.count)
+        for (device, index) in zip(net.noPrestageDevices, DemoData.noPrestagePositions) {
+            XCTAssertEqual(device.serial, DemoData.fleetMacs[index].serial)
+            XCTAssertTrue(serials.contains(device.key ?? ""), device.serial)
+            XCTAssertEqual(DemoData.managementFacts(index: index).enrolledViaADE, true)
+        }
+        XCTAssertEqual(net.notOnADEList, DemoData.fleetMacs.indices.filter {
+            DemoData.managementFacts(index: $0).enrolledViaADE == false
+        }.count)
+        XCTAssertEqual(DemoData.managementCard?.safetyNet, net)
+    }
 }

@@ -17,6 +17,8 @@ struct ServerHealth: Sendable, Equatable {
         case apiClients(APIClients)
         /// One management-settings group's saved values (`ManagementSettings`).
         case settings(ManagementSettings.Values)
+        /// The enrollment safety net's device list or prestage scope (`EnrollmentSafetyNet`).
+        case enrollment(EnrollmentSafetyNet.Input)
     }
 
     /// One ADE instance's newest sync, as the reduction saved it.
@@ -234,6 +236,8 @@ struct ServerHealth: Sendable, Equatable {
         case "re-enrollment": L("Re-enrollment settings")
         case "log-flushing": L("Log retention")
         case "patch-title-configurations": L("Patch title configurations")
+        case ReportEngine.adeDevicesKind: L("ADE device list")
+        case ReportEngine.prestageScopeKind: L("Computer prestage scope")
         default: kind
         }
     }
@@ -440,7 +444,7 @@ extension ServerHealth {
             case .adeSyncs(let syncs): text = adeSyncsText(syncs)
             case .lapsPending(let count): text = count == 0 ? L("None pending") : "\(count)"
             case .accounts, .apiClients: text = figuresText(fact)
-            case .settings: text = ""
+            case .settings, .enrollment: text = ""
             }
             return stale.map { text + " " + L("(as of \(Self.day($0)), no longer measured)") }
                 ?? text
@@ -472,7 +476,7 @@ extension ServerHealth {
             }
             return rows
         case .lapsPending(let count): return [(sourceName(lapsKind), count)]
-        case .credential, .notifications, .licences, .adeSyncs, .settings: return []
+        case .credential, .notifications, .licences, .adeSyncs, .settings, .enrollment: return []
         }
     }
 

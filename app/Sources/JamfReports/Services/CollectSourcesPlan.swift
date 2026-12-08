@@ -252,6 +252,8 @@ struct CollectSourcesPlan: Equatable, Sendable {
         case off
         /// Off because `patch-status` is: no switch of its own.
         case followsPatchStatus
+        /// `ade-devices`: off because `device-enrollment-instances` is.
+        case followsEnrollmentInstances
         /// Not collected: the fleet has none of this side's devices. No switch.
         case noDevices(FleetSide)
         /// An opt-in admin-hygiene source: off until turned on, so `on` is the opt-in itself.
@@ -292,7 +294,8 @@ struct CollectSourcesPlan: Equatable, Sendable {
         } else if listed.contains(source.kind) {
             control = .off
         } else if source.skipReason != nil {
-            control = .followsPatchStatus
+            control = source.kind == ReportEngine.adeDevicesKind
+                ? .followsEnrollmentInstances : .followsPatchStatus
         } else {
             control = .on
         }

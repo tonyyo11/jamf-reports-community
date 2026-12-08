@@ -216,6 +216,19 @@ final class CollectSkipSwitchTests: XCTestCase {
 
     // MARK: - Row state
 
+    /// The ADE device list walks the instances snapshot, so it follows that source's switch.
+    func testTheADEListFollowsTheInstancesSwitch() throws {
+        try write("[device-enrollment-instances]", shared: false)
+        let read = SharedConfigPin.collectSkipList(configured: try typed(), profile: profile)
+        let plan = CollectSourcesPlan.build(.init(
+            product: .jamfPro, profile: profile, installedVersion: "1.38.0", authMethod: "oauth2",
+            collectSkipList: read.effective))
+        XCTAssertEqual(plan.switchState(for: try source(
+            ReportEngine.enrollmentInstancesKind, in: plan)).control, .off)
+        XCTAssertEqual(plan.switchState(for: try source(
+            ReportEngine.adeDevicesKind, in: plan)).control, .followsEnrollmentInstances)
+    }
+
     func testTheRowStateOfEachKindOfSource() throws {
         try write("[patch-status, sofa]", shared: false)
         let plan = try plan()

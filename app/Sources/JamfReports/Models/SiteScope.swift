@@ -66,6 +66,14 @@ enum SiteScope: Codable, Equatable, Sendable {
             .flatMap { $0 <= SummaryJSONParser.maxSummaryNumber ? $0 : nil }
     }
 
+    /// Whether `evaluate` compared the computer side: it had both the computers list and the
+    /// Fleet total, and every row's managed state was known.
+    static func comparesComputers(overview: [Any]?, computers: [Any]?) -> Bool {
+        seen(computers, total: fleetTotal(overview, resource: "Managed Computers")) {
+            BinaryMissing.managed(DeviceInventoryService.managedFlag(ofComputer: $0))
+        } != nil
+    }
+
     /// Managed rows of `rows` against `total`; nil when either is missing or a row's managed
     /// state is unknown (absent is not zero).
     private static func seen(
@@ -122,17 +130,24 @@ struct SiteScopeRecord: Codable, Equatable, Sendable {
     let scope: SiteScope
     let collectedAt: Date
     let profile: String
+    /// The verdict compared the computer side (not the mobile side alone). Absent in a record
+    /// an older build or a 2.12 peer wrote, which reads as not compared.
+    var computersCompared: Bool? = nil
 
     static let fileName = "site-scope.json"
 
     /// The persisted verdict; missing, unreadable, oversized or a link reads as `.unknown`.
     static func load(stateDir: URL) -> SiteScope {
+        loadRecord(stateDir: stateDir)?.scope ?? .unknown
+    }
+
+    /// The whole record, or nil for the same cases `load` reads as `.unknown`.
+    static func loadRecord(stateDir: URL) -> SiteScopeRecord? {
         guard let data = BoundedFile.readLogged(
                 stateDir.appendingPathComponent(fileName),
-                inside: stateDir.deletingLastPathComponent()),
-              let record = try? ISO8601Coding.decoder.decode(SiteScopeRecord.self, from: data)
-        else { return .unknown }
-        return record.scope
+                inside: stateDir.deletingLastPathComponent())
+        else { return nil }
+        return try? ISO8601Coding.decoder.decode(SiteScopeRecord.self, from: data)
     }
 
     func save(stateDir: URL) throws {

@@ -67,6 +67,8 @@ extension HtmlReport {
         var contactGapCounts: [ContactGap: Int] = [:]
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
         var management: ManagementHealth?
+        /// The enrollment safety net; read only for the Needs attention sentence.
+        var safetyNet: EnrollmentSafetyNet?
         /// The newest `device-enrollment-instances` snapshot, with its not-collected and
         /// could-not-be-read states.
         var enrollmentTokens = EnrollmentTokenSnapshot.empty
@@ -182,6 +184,22 @@ extension HtmlReport {
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
+        if sections.contains(.needsAttention) {
+            // A computers snapshot that is there but does not read as a list is not an empty
+            // inventory (`rows` returns [] for both).
+            let computersRead = !inputs.computers.isEmpty
+                || newestSnapshotURL(kind: "computers").map { _ in
+                    (loadJSONData(kind: "computers").flatMap {
+                        try? JSONSerialization.jsonObject(with: $0)
+                    } as? [Any]) != nil
+                } ?? true
+            inputs.safetyNet = EnrollmentSafetyNet.load(
+                dataDir: dataDir,
+                records: computersRead ? inputs.computers.map {
+                    DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
+                } : nil,
+                maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
+        }
         let optIn = workspace.map {
             SharedConfigPin.collectOptIn(configured: config.jamfCli?.collectOptIn, profile: $0.name)
         } ?? []

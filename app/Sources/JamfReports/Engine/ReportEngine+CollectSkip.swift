@@ -70,6 +70,8 @@ extension ReportEngine {
         // The release-date walk reads the patch-status snapshot and has nothing to walk without
         // it, and the failures scan starts with the same patch-title request.
         if kinds.contains("patch-status") { kinds.formUnion(patchStatusDependents) }
+        // The ADE walk reads the instances snapshot, so it goes quiet with it.
+        if kinds.contains(enrollmentInstancesKind) { kinds.insert(adeDevicesKind) }
         return kinds
     }
 
