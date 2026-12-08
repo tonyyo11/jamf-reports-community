@@ -104,6 +104,7 @@ versions in this repository map to git tags.
 
 ### Fixed
 - When the Mac cannot reach the Jamf Pro server (no network, VPN or DNS), a collect now fails as an outage and says the server could not be reached. Before, it reported expired credentials and asked you to re-authenticate, because jamf-cli exits 3 for both.
+- In demo mode the "Server and admin health" card now shows the Jamf Pro notifications row and the admin hygiene rows (LAPS rotations pending, and admin accounts without the privilege). Before, the demo data left them out, so the card never showed them.
 - A day with no connection to Jamf Pro no longer adds a point to Trends. jamf-cli's overview answers even when the server is unreachable (Health Status offline, every figure N/A), and the app counted that as collected data, so it wrote that day's summary from older snapshots. Summaries written this way before this fix stay on disk.
 - The Health Audit no longer records "no findings" when its checks could not run. jamf-cli ends with "All checks passed" even when every check failed to reach the server; the audit now counts as not collected.
 - The Overview's banner for data that could not be collected no longer guesses that the tenant does not return it; it points to Run History for the reason.
