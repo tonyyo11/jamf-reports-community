@@ -2,7 +2,7 @@
 
 This file provides context for GitHub Copilot and other AI coding assistants working with this project.
 
-`CLAUDE.md` and `AGENTS.md` at the repo root are the canonical architecture and convention references. This file is a summary of them; when the two disagree, they win.
+`CLAUDE.md` (and `AGENTS.md`, a link to it) at the repo root holds the rules, and `docs/architecture/` holds the architecture reference. This file is a summary of them; when the two disagree, they win.
 
 ## Project Overview
 
@@ -44,7 +44,7 @@ Build target: macOS Sequoia 15 or later, Swift 6 strict concurrency.
 | `DiagnosticBundleService` | Stages recent logs, last-N summaries, redacted config, a workspace tree, and version metadata into a zip under `~/Jamf-Reports/<profile>/diagnostics/`. Powers Settings → "Generate diagnostic bundle now". Never executes any external script. |
 | `ScheduleStore` / `TickScheduler` / `TickerRegistrar` | `ScheduleStore` holds hand-built schedules in `~/Library/Application Support/JamfReports/schedules.json`; managed schedules are derived from the Automation policy on every tick. `TickScheduler.due` decides what runs. `TickerRegistrar` wraps `SMAppService` for the one bundled background item. The app writes no plist and no longer touches `~/Library/LaunchAgents`; `LaunchAgentService` only reads a legacy plist once for import. |
 
-The full service and view inventory lives in `CLAUDE.md` / `AGENTS.md` — read those
+The full service and view inventory lives in `docs/architecture/app-architecture.md` — read it
 before touching architecture.
 
 ## Critical Invariants (Do Not Break)
@@ -95,8 +95,8 @@ Use these exact names:
 | `security_agents` | `connected_value` | `installed_value` |
 | `compliance` | `failures_count_column` | `failed_count_column` |
 
-The full key reference and per-type custom-EA fields are in `CLAUDE.md` ("Config System —
-Critical Rules").
+The key-name rules are in `CLAUDE.md` ("Config System — Critical Rules"); the full key reference
+and per-type custom-EA fields are in `docs/architecture/collect-and-config.md` and `config-reference.md`.
 
 ## Custom EA Types
 
@@ -175,7 +175,7 @@ Don't change parsing without verifying against jamf-cli source:
 [{"title": "Firefox", "id": "123", "on_latest": 100, "on_other": 20, ...}]
 ```
 
-The full set of parsed shapes is documented in `CLAUDE.md` ("jamf-cli JSON Shapes").
+The full set of parsed shapes is documented in `docs/architecture/jamf-cli-json-shapes.md`.
 
 ## Schedule modes
 
@@ -191,7 +191,7 @@ A `Schedule.RunMode` is honored identically by the GUI "Run now" path, the bundl
 
 ## Related Documentation
 
-- **CLAUDE.md / AGENTS.md** — Detailed architecture, config system reference, invariants, conventions.
+- **CLAUDE.md / AGENTS.md** — Rules, invariants, conventions; **docs/architecture/** — architecture and config reference.
 - **README.md** (repo root) — End-user setup and usage guide.
 - **app/README.md** — App build, distribution, and security model.
 - **docs/wiki/** — Extended documentation (GitHub Wiki source).

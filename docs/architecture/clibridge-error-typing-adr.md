@@ -135,7 +135,7 @@ The shipped refactor diverged from the proposal above:
   else holds the work. `CLIBridgeError.isCollectRefusal` is the one test for
   them. They throw rather than returning exit `1`, the UI shows them as
   information, and they leave no Run History record. The lock they come from
-  is described in `CLAUDE.md` under "CLIBridge+TickLock".
+  is described in `docs/architecture/app-architecture.md` under "CLIBridge+TickLock".
 
 - **The `Int32` side now has more named values than 1 to 6.** Exit `7`
   (`exitCodePartialFailure`, jamf-cli 1.19+) means some sub-operations failed
@@ -143,7 +143,7 @@ The shipped refactor diverged from the proposal above:
   (`exitCodeRefusedByPolicy`, jamf-cli 1.28+) means the command is outside
   what the profile's API publishes. `-2` (`exitCodeTimedOut`) is a local
   sentinel for a call that hit its timeout and was terminated; it is not a
-  jamf-cli code. `CLAUDE.md` holds the table of what the app does with each.
+  jamf-cli code. `docs/architecture/app-architecture.md` holds the table of what the app does with each.
 
 - **`CLIBridgeError: LocalizedError` with per-case path-safe
   `errorDescription`.** No home directory, workspace path, hostname, or

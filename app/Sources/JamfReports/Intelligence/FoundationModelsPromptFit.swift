@@ -3,15 +3,19 @@
 import Foundation
 import FoundationModels
 
-/// Shared by all three generators: sizes a prompt to the room the 4,096-token window leaves
-/// after the instructions, the `@Generable` schema and the response, which all share it.
+/// Shared by all three generators: sizes a prompt to the room the context window
+/// (`contextSize`) leaves after the instructions, the `@Generable` schema and the response,
+/// which all share it.
 @available(macOS 27, *)
 enum PromptFit {
-    /// Tokens kept free for the model's response.
+    /// Tokens kept free for the model's response, and the most it may write.
     static let responseReserve = 600
 
-    /// Low temperature: every generator restates supplied figures and does not create.
-    static let options = GenerationOptions(temperature: 0.1)
+    /// Low temperature: every generator restates supplied figures and does not create. The
+    /// response cap ends a runaway answer where it is; without it the model may write until the
+    /// window is full, and the framework then throws `contextSizeExceeded`.
+    static let options = GenerationOptions(
+        temperature: 0.1, maximumResponseTokens: responseReserve)
 
     /// Renders the prompt for `render(maxApproxTokens)` so it fits, then runs `body`; on
     /// `contextSizeExceeded` it renders at half the room and runs `body` once more, unless
