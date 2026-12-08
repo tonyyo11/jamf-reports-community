@@ -227,8 +227,8 @@ extension FleetInsightInput {
                      polarity: .higherIsBetter)
             },
             count("Stale devices (no recent check-in)", \.staleCount),
-            count("P0 action items", \.actionItemsP0),
-            count("P1 action items", \.actionItemsP1),
+            count(SecurityFleetCounts.p0PromptLabel, \.actionItemsP0),
+            count(SecurityFleetCounts.p1PromptLabel, \.actionItemsP1),
             count("P2 action items", \.actionItemsP2),
         ]
         let facts = candidates.compactMap { $0 }

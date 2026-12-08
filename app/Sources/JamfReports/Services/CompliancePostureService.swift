@@ -352,11 +352,11 @@ extension FleetInsightInput {
         }
         var facts: [Fact] = []
         if let p0 = fleet.p0, counted([.fileVault, .sip, .firewall]) {
-            facts.append(Fact(label: "P0 action items (FileVault, SIP and Firewall gaps)",
+            facts.append(Fact(label: SecurityFleetCounts.p0PromptLabel,
                               value: .count(p0), prior: nil, polarity: .lowerIsBetter))
         }
         if let p1 = fleet.p1, counted([.gatekeeper]) {
-            facts.append(Fact(label: "P1 action items (Gatekeeper gaps)", value: .count(p1),
+            facts.append(Fact(label: SecurityFleetCounts.p1PromptLabel, value: .count(p1),
                               prior: nil, polarity: .lowerIsBetter))
         }
         return facts
