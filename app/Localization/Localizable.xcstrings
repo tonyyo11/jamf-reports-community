@@ -82694,6 +82694,46 @@
         }
       }
     },
+    "Jamf binary behind the server version (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf-Binary älter als die Serverversion (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binario de Jamf por detrás de la versión del servidor (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binaire Jamf en retard sur la version du serveur (%@)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binario Jamf indietro rispetto alla versione del server (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーのバージョン(%@)より古いJamfバイナリ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binário do Jamf atrás da versão do servidor (%@)"
+          }
+        }
+      }
+    },
     "Jamf binary missing" : {
       "localizations" : {
         "de" : {

@@ -43,3 +43,6 @@ captured on 2026-12-07 with jamf-cli 1.38.0 against a Jamf Pro 11.34 test server
 the captured shape with synthetic values. Two are added: an older `SUCCESSFUL` row behind the
 newer `FAILED` ones, and a second instance whose time carries `+0000`, as Jamf's API reference
 shows it. Only `SUCCESSFUL` and `FAILED` have been seen; any other state counts as failing.
+
+`jamf-pro-version-list.json`: `pro jamf-pro-version list` on Jamf Pro 11.34, one object
+`{version}` whose value carries the `-t<digits>` build suffix. The app compares major.minor only.

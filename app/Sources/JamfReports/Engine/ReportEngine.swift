@@ -1968,6 +1968,8 @@ struct ReportEngine: Sendable {
         "volume-purchasing-locations",
         // Server-health: the newest ADE sync state per instance.
         "device-enrollment-syncs",
+        // The server's version, which "Jamf binary behind" compares each Mac with.
+        "jamf-pro-version",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -2038,8 +2040,12 @@ struct ReportEngine: Sendable {
     /// `serverHealthTimeout`, everything else the run's kind limit.
     static func callTimeout(for kind: String, kindTimeout: TimeInterval) -> TimeInterval {
         serverHealthKinds.contains(kind) || deploymentKinds.contains(kind)
+            || kind == jamfProVersionKind
             ? min(kindTimeout, serverHealthTimeout) : kindTimeout
     }
+    /// The server's version: one small call the Platform API also serves, so it is not a
+    /// server-health kind (those are skipped on a Platform login).
+    static let jamfProVersionKind = "jamf-pro-version"
     /// Kinds whose exit 4 means the feature is not set up on this server, not a fault.
     static let notSetUpOnExit4Kinds: Set<String> =
         serverHealthKinds.union(["app-installers-deployments"])
@@ -3339,6 +3345,8 @@ struct ReportEngine: Sendable {
              volumePurchasingKind),
             (["-p", profile, "pro", "device-enrollments", "syncs", "--output", "json"],
              "device-enrollment-syncs"),
+            (["-p", profile, "pro", "jamf-pro-version", "list", "--output", "json"],
+             jamfProVersionKind),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),

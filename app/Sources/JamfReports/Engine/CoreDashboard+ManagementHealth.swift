@@ -23,7 +23,8 @@ extension CoreDashboard {
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         guard let health = ManagementReport.health(
-            computers: rows, rule: config.staleRule, warningDays: warningDays, now: now)
+            computers: rows, rule: config.staleRule, warningDays: warningDays, now: now,
+            serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
         else { throw CoreDashboardError.noCachedData(names: names) }
 
         let ws = workbook.addSheet("Management Health")
@@ -70,8 +71,8 @@ extension CoreDashboard {
         for finding in ManagementHealth.Finding.allCases {
             guard let figure = health.figures[finding] else { continue }
             var title = finding.title
-            if finding == .binaryBehind, let newest = health.newestBinary {
-                title += " (\(newest.label))"
+            if finding == .binaryBehind, let baseline = health.binaryBaseline {
+                title = baseline.title
             }
             let fmt: CellFormat = figure.count == 0 ? .cell
                 : finding.kind == .gap ? .red : finding.kind == .warning ? .yellow : .cell

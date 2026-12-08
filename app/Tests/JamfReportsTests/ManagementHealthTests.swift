@@ -112,9 +112,64 @@ final class ManagementHealthTests: XCTestCase {
         let result = health(list)
         XCTAssertEqual(result.figures[.binaryBehind]?.count, 1)
         XCTAssertEqual(result.figures[.binaryBehind]?.evaluated, 3)
-        XCTAssertEqual(result.newestBinary?.label, "11.33")
+        XCTAssertEqual(result.binaryBaseline, .fleet(BinaryVersion("11.33.0")!))
         XCTAssertEqual(ManagementHealth.Finding.binaryBehind.kind, .neutral)
         XCTAssertFalse(list.contains(where: result.needsAttention))
+    }
+
+    private func binary(_ id: String, _ version: String) -> DeviceInventoryRecord {
+        record(id, general: #", "jamfBinaryVersion": "\#(version)""#)
+    }
+
+    private func health(
+        _ records: [DeviceInventoryRecord], server: String
+    ) -> ManagementHealth {
+        ManagementHealth(records: records, rule: rule, now: now,
+                         serverVersion: BinaryVersion(server))
+    }
+
+    func testBinaryComparedWithTheServerCountsOnlyMacsBelowIt() {
+        let list = [binary("a", "11.33.3"), binary("b", "11.34.0"), binary("c", "11.35.1")]
+        let result = health(list, server: "11.34.1-t1700000000000")
+        XCTAssertEqual(result.binaryBaseline, .server(BinaryVersion("11.34")!))
+        XCTAssertEqual(result.figures[.binaryBehind]?.records.map(\.id), [list[0].id])
+        XCTAssertEqual(result.figures[.binaryBehind]?.evaluated, 3)
+        XCTAssertFalse(list.contains(where: result.needsAttention))
+    }
+
+    func testOneFleetVersionIsStillJudgedAgainstTheServer() {
+        let behind = health([binary("a", "11.33.1"), binary("b", "11.33.0")], server: "11.34.0")
+        XCTAssertEqual(behind.figures[.binaryBehind]?.count, 2)
+        let current = health([binary("a", "11.34.1"), binary("b", "11.34.0")], server: "11.34.0")
+        XCTAssertEqual(current.figures[.binaryBehind]?.count, 0)
+        XCTAssertEqual(current.figures[.binaryBehind]?.evaluated, 2)
+    }
+
+    func testServerVersionWithNoReportedBinaryHasNoFigure() {
+        let result = health([record("a"), binary("b", "garbage")], server: "11.34.0")
+        XCTAssertNil(result.figures[.binaryBehind])
+        XCTAssertNil(result.binaryBaseline)
+    }
+
+    func testServerVersionReaderUsesTheNewestSnapshotAndFallsBackToNil() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-server-version-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertNil(ManagementHealth.serverVersion(dataDir: nil))
+        XCTAssertNil(ManagementHealth.serverVersion(dataDir: root))
+        let kind = root.appendingPathComponent(ReportEngine.jamfProVersionKind, isDirectory: true)
+        try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+        let fixture = try Data(
+            contentsOf: TestFixtures.dir("server-health/jamf-pro-version-list.json"))
+        try fixture.write(
+            to: kind.appendingPathComponent("jamf-pro-version_2026-12-01_080000.json"))
+        XCTAssertEqual(ManagementHealth.serverVersion(dataDir: root), BinaryVersion("11.34"))
+        try Data(#"{"version": ""}"#.utf8)
+            .write(to: kind.appendingPathComponent("jamf-pro-version_2026-12-02_080000.json"))
+        XCTAssertNil(ManagementHealth.serverVersion(dataDir: root))
+        try Data("not json".utf8)
+            .write(to: kind.appendingPathComponent("jamf-pro-version_2026-12-03_080000.json"))
+        XCTAssertNil(ManagementHealth.serverVersion(dataDir: root))
     }
 
     func testAttestationAndBattery() {
