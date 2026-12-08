@@ -94,6 +94,44 @@ final class ADESyncTests: XCTestCase {
                        ServerHealthReduction.maxADESyncInstances)
     }
 
+    func testTheCapKeepsAFailingInstanceAheadOfNewerSuccessfulOnes() throws {
+        var rows = (1...59).map {
+            #"{"instanceId":"\#($0)","syncState":"SUCCESSFUL","#
+                + #""timestamp":"2027-03-14T09:30:00.000"}"#
+        }
+        rows.append(
+            #"{"instanceId":"old","syncState":"FAILED","timestamp":"2020-01-01T00:00:00.000"}"#)
+        let kept = try XCTUnwrap(try reduced("[\(rows.joined(separator: ","))]"))
+        XCTAssertEqual(kept.count, ServerHealthReduction.maxADESyncInstances)
+        XCTAssertEqual(kept.first?["instanceId"] as? String, "old")
+    }
+
+    func testABlankStateIsNotReportedNeverFailing() throws {
+        let kept = try XCTUnwrap(try reduced("""
+            [{"instanceId":"1","syncState":""},{"instanceId":"2","syncState":"  "}]
+            """))
+        XCTAssertTrue(kept.allSatisfy { $0["syncState"] == nil }, "\(kept)")
+        for state in ["", "  "] {
+            XCTAssertFalse(ServerHealth.ADESync(
+                instanceId: "1", name: nil, state: state, newest: nil).isFailing,
+                "a peer-written blank is not reported")
+        }
+    }
+
+    func testOlderFirstAndEqualTimes() throws {
+        let older = try XCTUnwrap(try reduced("""
+            [{"instanceId":"1","syncState":"FAILED","timestamp":"2027-03-13T09:30:00.000"},
+             {"instanceId":"1","syncState":"SUCCESSFUL","timestamp":"2027-03-14T09:30:00.000"}]
+            """))
+        XCTAssertEqual(older.first?["syncState"] as? String, "SUCCESSFUL", "the newer row wins")
+        let tie = try XCTUnwrap(try reduced("""
+            [{"instanceId":"1","syncState":"FAILED","timestamp":"2027-03-14T09:30:00.000"},
+             {"instanceId":"1","syncState":"SUCCESSFUL","timestamp":"2027-03-14T09:30:00.000"}]
+            """))
+        XCTAssertEqual(tie.first?["syncState"] as? String, "FAILED",
+                       "on a tie the first listed stays")
+    }
+
     // MARK: - Model
 
     func testFailingNotReportedAndSuccessful() {

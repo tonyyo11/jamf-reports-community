@@ -99,6 +99,38 @@ final class VolumePurchasingHealthTests: XCTestCase {
         XCTAssertTrue(refused.hasAttempt, "a refusal of this source alone still shows the card")
     }
 
+    func testMoreThanFiveLocationsSayHowManyThereAre() {
+        let figures = (1...7).map {
+            ServerHealth.Licences(name: "L\($0)", used: $0, purchased: 10)
+        }
+        let text = ServerHealth.licencesText(figures)
+        XCTAssertTrue(text.hasSuffix(" · 5 of 7 locations"), text)
+        XCTAssertFalse(text.contains("L6"), text)
+    }
+
+    func testARepeatedLocationIdKeepsBothRowsInOrder() throws {
+        let expiry = ISO8601Time.string(now.addingTimeInterval(30 * 86_400))
+        try snapshot("""
+            [{"id":"1","locationName":"First","tokenExpiration":"\(expiry)",\
+            "totalPurchasedLicenses":10,"totalUsedLicenses":1},\
+            {"id":"1","locationName":"Second","totalPurchasedLicenses":20,"totalUsedLicenses":2}]
+            """)
+        let health = load()
+        let tokens = health.credentials.filter { ServerHealth.isVolumePurchasingKey($0.key) }
+        guard case .value(.licences(let figures), nil) = health.volumePurchasing else {
+            return XCTFail("\(health.volumePurchasing)")
+        }
+        // The card and the workbook pair the two lists by position.
+        XCTAssertEqual(tokens.count, 2)
+        XCTAssertEqual(figures.map(\.name), ["First", "Second"])
+        XCTAssertEqual(tokens.map(\.name), ["First", "Second"])
+    }
+
+    func testTheSummaryCapLeavesOutATokenWithNoDaysLeft() {
+        let items: [(String, Int?)] = [("a", 10), ("b", nil), ("c", 3)]
+        XCTAssertEqual(ReportEngine.capped(items, daysLeft: \.1).map(\.0), ["c", "a"])
+    }
+
     func testDemoDataIsDerivedFromTheReferenceDate() {
         let tokens = DemoData.serverHealth.credentials.filter {
             ServerHealth.isVolumePurchasingKey($0.key)

@@ -3489,12 +3489,15 @@ struct ReportEngine: Sendable {
                 bin: bin, bridge: bridge, kindTimeout: kindTimeout, useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine)
-            // The `get` calls are part of this source's time.
-            stateStore?.recordDuration(
-                report: kind, seconds: Int(Date().timeIntervalSince(attemptStart).rounded()))
+            // The `get` calls are part of this source's time; a stopped walk's is cut short, so
+            // it is not recorded.
+            func recordWalk() {
+                stateStore?.recordDuration(
+                    report: kind, seconds: Int(Date().timeIntervalSince(attemptStart).rounded()))
+            }
             switch detail {
-            case .payload(let filled): saving = filled
-            case .unlanded(let result): return result
+            case .payload(let filled): recordWalk(); saving = filled
+            case .unlanded(let result): recordWalk(); return result
             case .stopped: return nil
             }
         }

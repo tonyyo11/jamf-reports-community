@@ -73,14 +73,25 @@ enum ServerHealthReduction {
             guard let id = ReportEngine.idText(row["instanceId"]) else { continue }
             let date = (row["timestamp"] as? String).flatMap(ADESyncTime.parse)
             var kept: [String: Any] = ["instanceId": id]
-            if let state = row["syncState"] as? String { kept["syncState"] = state }
+            if let state = row["syncState"] as? String,
+               !state.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                kept["syncState"] = state
+            }
             if let date { kept["timestamp"] = ISO8601Time.string(date) }
             guard let current = newest[id] else { newest[id] = (kept, date); continue }
             if let date, current.date.map({ date > $0 }) ?? true { newest[id] = (kept, date) }
         }
+        // Failing first, so the cap never drops a failing instance before a successful one.
+        func failing(_ row: [String: Any]) -> Bool {
+            ServerHealth.ADESync.isFailing(state: row["syncState"] as? String)
+        }
         let kept = newest.values
-            .sorted { ($0.date ?? .distantPast, "\($1.row["instanceId"] ?? "")")
-                > ($1.date ?? .distantPast, "\($0.row["instanceId"] ?? "")") }
+            .sorted { lhs, rhs in
+                let (lf, rf) = (failing(lhs.row), failing(rhs.row))
+                if lf != rf { return lf }
+                return (lhs.date ?? .distantPast, "\(rhs.row["instanceId"] ?? "")")
+                    > (rhs.date ?? .distantPast, "\(lhs.row["instanceId"] ?? "")")
+            }
             .prefix(maxADESyncInstances).map(\.row)
         return try? JSONSerialization.data(withJSONObject: Array(kept))
     }

@@ -11,6 +11,10 @@ extension ReportEngine {
         "tokenExpiration", "totalPurchasedLicenses", "totalUsedLicenses",
     ]
 
+    /// How long the `get` walk may keep starting calls. `runStop` bounds a scheduled run only;
+    /// this bounds a GUI collect too, which holds the tick lock while it walks.
+    @TaskLocal static var volumePurchasingWalkBudget: TimeInterval = serverHealthTimeout
+
     static func volumePurchasingGetArguments(profile: String, id: String) -> [String] {
         ["-p", profile, "pro", "volume-purchasing-locations", "get", id, "--output", "json"]
     }
@@ -58,7 +62,16 @@ extension ReportEngine {
                     + "locations lacking fields"))
         }
         var gone: Set<Int> = []
-        for index in lacking.prefix(maxVolumePurchasingDetails) {
+        let walkStart = Date()
+        let walked = Array(lacking.prefix(maxVolumePurchasingDetails))
+        for (position, index) in walked.enumerated() {
+            // Past the budget the rest land with their fields left out (not reported).
+            if Date().timeIntervalSince(walkStart) >= volumePurchasingWalkBudget {
+                onLine(.init(timestamp: Date(), level: .info, text:
+                    "[info] \(kind): asked for \(position) of \(walked.count) locations within "
+                        + "\(Int(volumePurchasingWalkBudget)) s; the rest read as not reported"))
+                break
+            }
             guard var row = rows[index] as? [String: Any],
                   let id = idText(row["id"]),
                   // The id is server data in a positional slot: never a flag.

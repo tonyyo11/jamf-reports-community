@@ -65,7 +65,9 @@ final class VolumePurchasingCollectTests: XCTestCase {
 
     @discardableResult
     private func collect(
-        list: String, stop: Bool = false, kindTimeout: TimeInterval = ReportEngine.collectKindTimeout
+        list: String, stop: Bool = false,
+        kindTimeout: TimeInterval = ReportEngine.collectKindTimeout,
+        walkBudget: TimeInterval = ReportEngine.serverHealthTimeout
     ) async throws -> (log: [String], error: Error?) {
         try list.write(to: answers.appendingPathComponent("list"), atomically: true,
                        encoding: .utf8)
@@ -79,6 +81,7 @@ final class VolumePurchasingCollectTests: XCTestCase {
           *"volume-purchasing-locations list"*) cat "\(a)/list"; exit 0 ;;
           *"volume-purchasing-locations get"*)
             id="$6"
+            [ -f "\(a)/slow" ] && sleep 2
             echo "$id" >> "\(a)/gets"
             touch "\(a)/asked"
             cat "\(a)/get-$id" 2>/dev/null
@@ -97,11 +100,13 @@ final class VolumePurchasingCollectTests: XCTestCase {
         }
         var thrown: Error?
         do {
-            try await ReportEngine.$runStop.withValue(runStop) {
-                _ = try await ReportEngine.collect(
-                    workspace: WorkspaceID(validating: profile), profile: profile,
-                    workspacePaths: WorkspacePaths.self, tiers: [.inventory], force: true,
-                    locateJamfCLI: { stub }, kindTimeout: kindTimeout, onLine: log.append)
+            try await ReportEngine.$volumePurchasingWalkBudget.withValue(walkBudget) {
+                try await ReportEngine.$runStop.withValue(runStop) {
+                    _ = try await ReportEngine.collect(
+                        workspace: WorkspaceID(validating: profile), profile: profile,
+                        workspacePaths: WorkspacePaths.self, tiers: [.inventory], force: true,
+                        locateJamfCLI: { stub }, kindTimeout: kindTimeout, onLine: log.append)
+                }
             }
         } catch { thrown = error }
         return (log.texts, thrown)
@@ -229,6 +234,30 @@ final class VolumePurchasingCollectTests: XCTestCase {
         XCTAssertEqual(getCalls.count, ReportEngine.maxVolumePurchasingDetails)
         XCTAssertTrue(log.contains(
             "[info] \(kind): fetched 20 of 25 locations lacking fields"), "\(log)")
+    }
+
+    func testAWalkPastItsBudgetLandsWithTheRestNotReported() async throws {
+        try answer(id: "2", try detail(id: "2"))
+        let (log, error) = try await collect(list: try oneFullRow, walkBudget: 0)
+        XCTAssertNil(error)
+        XCTAssertEqual(getCalls, [], "no call starts past the budget")
+        let rows = try XCTUnwrap(try saved())
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertNil(rows[1]["tokenExpiration"], "left out, never invented")
+        XCTAssertTrue(log.contains {
+            $0.hasPrefix("[info] \(kind): asked for 0 of 2 locations within 0 s")
+        }, "\(log)")
+        XCTAssertTrue(partial(log).isEmpty, "\(log)")
+    }
+
+    func testAStoppedWalkDoesNotRecordItsCutShortDuration() async throws {
+        try answer(id: "2", try detail(id: "2"))
+        try answer(id: "3", try detail(id: "3"))
+        try "".write(to: answers.appendingPathComponent("slow"), atomically: true, encoding: .utf8)
+        _ = try await collect(list: try oneFullRow, stop: true)
+        XCTAssertEqual(getCalls, ["2"])
+        // The list call's own time stays; the 2 s walk is not written over it.
+        XCTAssertLessThan(try XCTUnwrap(try store.lastDuration(for: kind)), 2)
     }
 
     func testAStopMidWalkSavesAndRecordsNothingAndIsNotPartial() async throws {

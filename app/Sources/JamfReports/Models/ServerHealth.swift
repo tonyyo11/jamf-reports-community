@@ -26,10 +26,14 @@ struct ServerHealth: Sendable, Equatable {
         let state: String?
         let newest: Date?
 
-        /// Anything but `SUCCESSFUL` is failing; a state not reported is not counted.
-        var isFailing: Bool {
-            guard let state else { return false }
-            let trimmed = state.trimmingCharacters(in: .whitespacesAndNewlines)
+        /// Anything but `SUCCESSFUL` is failing; a state not reported (absent or blank) is not
+        /// counted.
+        var isFailing: Bool { Self.isFailing(state: state) }
+
+        /// The one failing rule, which the reduction also sorts by.
+        static func isFailing(state: String?) -> Bool {
+            guard let trimmed = state?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmed.isEmpty else { return false }
             return trimmed.uppercased() != "SUCCESSFUL"
         }
     }

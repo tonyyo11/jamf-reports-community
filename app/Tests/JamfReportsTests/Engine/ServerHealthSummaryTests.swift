@@ -275,6 +275,16 @@ final class ServerHealthSummaryTests: XCTestCase {
         XCTAssertEqual(try summary().adeSyncFailingCount, 1, "an earlier run's count stands")
     }
 
+    func testMoreThanTwentyFailingInstancesAreAllCounted() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        let rows = (1...25).map { #"{"instanceId":"\#($0)","syncState":"FAILED"}"# }
+        try save("[\(rows.joined(separator: ","))]", "device-enrollment-syncs")
+        try finalize(landed: [.jamfPro: ["device-enrollment-syncs"]])
+        XCTAssertEqual(try summary().adeSyncFailingCount, 25,
+                       "the 20 token cap is not this count's")
+    }
+
     func testNotificationCountIsWrittenOnlyWhenItsKindLanded() throws {
         try makeRoot()
         try writeMDMSummary()
