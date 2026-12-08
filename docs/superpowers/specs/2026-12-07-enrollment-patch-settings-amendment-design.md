@@ -60,7 +60,7 @@ So the app must join three lists: the ADE device list, the prestage scope map, a
 ## Goals
 
 *   **Evidence first.** Every new command has a fixture captured from a real server before its kind's code merges: real keys, nesting and JSON types, with every value replaced. Two captures are still open (see Open Questions):
-    *   `profilePushTime` on a `PUSHED` row, which blocks PR 3b (finding B);
+    *   `profilePushTime` on a `PUSHED` row, which blocked PR 3b (finding B); resolved 2026-12-08 (see Open Questions);
     *   a non-empty `packages` entry on a title configuration, which blocks PR 2.
 *   **Part 1, Macs only:**
     *   **Finding A:** a serial on this server's ADE device list that is in inventory but absent from the computer prestage scope map.
@@ -96,10 +96,13 @@ So the app must join three lists: the ADE device list, the prestage scope map, a
 
 ## Open Questions
 
-*   **`profilePushTime` on a `PUSHED` row.** It was null on every captured row (fixtures README). Finding B depends on it. A masked capture (the number of `PUSHED` rows and the shape of the push time) is in progress. PR 3b waits for it. If it shows the field is null, finding B moves to Follow-ups.
 *   **A non-empty `packages` entry.** Every captured title configuration had an empty `packages` list. The entry keys (`packageId`, `version`, `displayName`) come from the input notes and Jamf's API reference. PR 2 waits for one real non-empty entry, captured on NFR by adding a package to a title. If `list` never fills `packages` even for a title that has one, part 2 is dropped from 2.13 rather than flagging every enabled policy.
 *   **`syncStatus` values.** One masked value was seen on both servers. It is not saved, so it is not blocking.
 *   **Platform gateway.** Whether these commands are served through a Platform API profile is untested. Skipped there for now.
+
+**Resolved**
+
+*   **`profilePushTime` on a `PUSHED` row** (2026-12-08). A masked capture through jamf-cli 1.38.0 showed the field filled on every `PUSHED` row, as ISO 8601 with a UTC offset (`yyyy-MM-ddTHH:mm:ss±hh:mm`), the same form as the other two ADE dates; the statuses seen were `ASSIGNED`, `PUSHED`, `REMOVED` and `EMPTY`. Finding B is built (PR 3b), with `ade-devices-pushed.json` as its fixture.
 *   **A real "cannot patch" row.** The policies seen in this state during design were deleted, so the 409 answer is the only record. The fixture is built from the captured title-configuration and patch-policy shapes, so it blocks nothing. A row can be reproduced on NFR if a live check is wanted.
 
 ## Critical User Journeys (CUJs)

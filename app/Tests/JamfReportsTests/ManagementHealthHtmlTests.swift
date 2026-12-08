@@ -214,9 +214,11 @@ final class ManagementHealthHtmlTests: XCTestCase {
         let serials = try [mac(1), mac(2), mac(3)].map {
             try XCTUnwrap(($0["hardware"] as? [String: Any])?["serialNumber"] as? String)
         }
+        let pushed = ISO8601Time.string(anchor.addingTimeInterval(-2 * 86_400))
         try save(ReportEngine.adeDevicesKind, ["instances": 1, "rows": (serials + ["NEW9"]).map {
             ["serialNumber": $0, "model": "MacBook Air (M2, 2022)", "profileStatus": "ASSIGNED"]
-        }])
+        } + [["serialNumber": "NEW8", "model": "MacBook Air (M2, 2022)",
+              "profileStatus": "PUSHED", "profilePushTime": pushed]]])
         try save(ReportEngine.prestageScopeKind, ["serialsByPrestageId": [serials[0]: "1"]])
         try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
             .save(stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
@@ -224,6 +226,8 @@ final class ManagementHealthHtmlTests: XCTestCase {
         let text = lines((report, report.loadInputs(for: Set(SectionID.allCases))))
         XCTAssertTrue(text.contains("2 enrolled Macs are in no prestage, so a wipe will not "
             + "bring them back under management."), "\(text)")
+        XCTAssertTrue(text.contains("1 Mac started setup in the last 30 days and Jamf Pro has no "
+            + "record of it (enrollment did not finish, or the record was deleted)."), "\(text)")
         XCTAssertFalse(text.contains { $0.contains("never enrolled") || $0.contains("ADE list") })
         let without = report.loadInputs(for: [.atAGlance])
         XCTAssertNil(without.safetyNet, "read only for Needs attention")

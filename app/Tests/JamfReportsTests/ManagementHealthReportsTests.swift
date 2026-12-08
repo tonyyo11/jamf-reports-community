@@ -45,7 +45,7 @@ final class ManagementHealthReportsTests: XCTestCase {
 
     private func dashboard(
         computers: [[String: Any]]?, instances: [[String: Any]]? = nil,
-        serverVersion: String? = nil
+        serverVersion: String? = nil, now: Date = Date()
     ) throws -> CoreDashboard {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
@@ -67,7 +67,8 @@ final class ManagementHealthReportsTests: XCTestCase {
                 .write(to: kind.appendingPathComponent("jamf-pro-version_2026-12-01_080000.json"))
         }
         return CoreDashboard(
-            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook(),
+            now: now)
     }
 
     private func text(_ value: CellValue) -> String {
@@ -283,17 +284,27 @@ final class ManagementHealthReportsTests: XCTestCase {
     // MARK: - Enrollment safety net
 
     /// The two safety-net snapshots and the site scope, beside `dashboard`'s computers.
-    private func addSafetyNet(to dash: CoreDashboard, serials: [String], held: [String]) throws {
-        let stamp = GoldenFleetClock.stamp(GoldenFleetClock.anchorNoon())
+    /// `setupStarted` serials are pushed a day before the snapshots and not in inventory.
+    private func addSafetyNet(
+        to dash: CoreDashboard, serials: [String], held: [String], setupStarted: [String] = []
+    ) throws {
+        let anchor = GoldenFleetClock.anchorNoon()
+        let stamp = GoldenFleetClock.stamp(anchor)
+        let pushed = ISO8601Time.string(anchor.addingTimeInterval(-86_400))
         func save(_ kind: String, _ object: [String: Any]) throws {
             let dir = dash.dataDir.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: object)
                 .write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
         }
-        try save(ReportEngine.adeDevicesKind, ["instances": 1, "rows": serials.map {
+        let plain: [[String: Any]] = serials.map {
             ["serialNumber": $0, "model": "MacBook Air (M2, 2022)", "profileStatus": "PUSHED"]
-        }])
+        }
+        let setup: [[String: Any]] = setupStarted.map {
+            ["serialNumber": $0, "model": "MacBook Air (M2, 2022)", "profileStatus": "PUSHED",
+             "profilePushTime": pushed]
+        }
+        try save(ReportEngine.adeDevicesKind, ["instances": 1, "rows": plain + setup])
         try save(ReportEngine.prestageScopeKind,
                  ["serialsByPrestageId": Dictionary(uniqueKeysWithValues: held.map { ($0, "1") })])
         try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
@@ -301,11 +312,13 @@ final class ManagementHealthReportsTests: XCTestCase {
     }
 
     func testTheSafetyNetRowsFollowTheExistingRows() throws {
-        let plain = try dashboard(computers: fleet)
+        // One instant for both builds: the header's "Generated:" time is compared too.
+        let now = Date()
+        let plain = try dashboard(computers: fleet, now: now)
         try plain.writeManagementHealth()
         let before = try rows(plain)
 
-        let dash = try dashboard(computers: fleet)
+        let dash = try dashboard(computers: fleet, now: now)
         try addSafetyNet(to: dash, serials: ["SER1", "SER2", "NEW9"], held: ["SER1"])
         try dash.writeManagementHealth()
         let all = try rows(dash)
@@ -335,6 +348,24 @@ final class ManagementHealthReportsTests: XCTestCase {
                       "\(all)")
         XCTAssertNil(all.first { $0[0] == "Assigned, never enrolled (Macs)" })
         XCTAssertNil(all.first { $0[0] == "SER1" })
+    }
+
+    /// Finding B rows follow finding A's under the same headers, with the push date.
+    func testFindingBRowsCarryThePushDate() throws {
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1", "SER2"], held: ["SER1"],
+                         setupStarted: ["SETUP1"])
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        let header = try XCTUnwrap(all.first { $0[0] == "Serial" })
+        XCTAssertEqual(header[4], "Push date")
+        let setup = try row(all, "SETUP1")
+        XCTAssertEqual(setup[3], EnrollmentSafetyNet.setupStartedTitle)
+        XCTAssertEqual(setup[4], ServerHealth.day(
+            GoldenFleetClock.anchorNoon().addingTimeInterval(-86_400)))
+        XCTAssertNil(try row(all, "SER2")[4], "finding A has no push date")
+        XCTAssertLessThan(try XCTUnwrap(all.firstIndex { $0[0] == "SER2" }),
+                          try XCTUnwrap(all.firstIndex { $0[0] == "SETUP1" }))
     }
 
     func testAFleetWithNoComputersStillGetsTheSafetyNetRows() throws {

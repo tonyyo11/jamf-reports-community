@@ -21,9 +21,16 @@ final class EnrollmentSafetyNetTests: XCTestCase {
     }
 
     private func device(_ serial: String, model: String = "MacBook Pro (14-inch, 2023)",
-                        status: String = "ASSIGNED") -> Net.Device {
+                        status: String = "ASSIGNED", pushed: Date? = nil) -> Net.Device {
         Net.Device(serial: serial, key: HardwareEncryption.serialKey(serial), model: model,
-                   profileStatus: status)
+                   profileStatus: status, pushTime: pushed)
+    }
+
+    /// `days` calendar days before `day`, at noon.
+    private func daysBefore(_ days: Int) -> Date {
+        let calendar = Calendar.current
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+        return calendar.date(byAdding: .day, value: -days, to: noon) ?? noon
     }
 
     private func devices(_ rows: [Net.Device], instances: Int = 1,
@@ -65,9 +72,87 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         XCTAssertEqual(net.noPrestageKeys, ["BBB"])
     }
 
-    func testAPushedRowNotInInventoryCountsAsNeverEnrolledUntilFindingB() {
-        let net = judge(devices: devices([device("AAA", status: "PUSHED")]))
+    // MARK: - Finding B
+
+    /// 30 calendar days inclusive: a push 29 or 30 days before the list's day is finding B,
+    /// one 31 days before is assigned, never enrolled.
+    func testFindingBIsAPushWithinThirtyCalendarDays() {
+        let net = judge(devices: devices([
+            device("D29", status: "PUSHED", pushed: daysBefore(29)),
+            device("D30", status: "PUSHED", pushed: daysBefore(30)),
+            device("D31", status: "PUSHED", pushed: daysBefore(31)),
+        ]), computersDay: day.addingTimeInterval(3600))
+        XCTAssertEqual(net.setupStartedDevices.map(\.serial), ["D29", "D30"])
         XCTAssertEqual(net.neverEnrolled, 1)
+        XCTAssertEqual(net.setupStartedSerialsLine, "D29, D30")
+    }
+
+    /// An inventory collected before the push may predate the Mac's enrollment: the row is
+    /// neither finding B nor never enrolled.
+    func testAnInventoryOlderThanThePushLeavesTheRowUnjudged() {
+        let net = judge(devices: devices([device("AAA", status: "PUSHED", pushed: day)]),
+                        computersDay: day.addingTimeInterval(-60))
+        XCTAssertEqual(net.section, .judged)
+        XCTAssertTrue(net.setupStartedDevices.isEmpty)
+        XCTAssertEqual(net.neverEnrolled, 0)
+    }
+
+    func testOnlyAPushedRowWithAPushTimeIsFindingB() {
+        var rows = ["EMPTY", "ASSIGNED", "REMOVED", "pushed"].map {
+            device("S-\($0)", status: $0, pushed: daysBefore(2))
+        }
+        rows.append(device("S-NOTIME", status: "PUSHED", pushed: nil))
+        let net = judge(devices: devices(rows), computersDay: day.addingTimeInterval(3600))
+        XCTAssertTrue(net.setupStartedDevices.isEmpty)
+        XCTAssertEqual(net.neverEnrolled, 5, "every other status and a missing time")
+    }
+
+    func testAPushedMacInInventoryIsNotFindingB() {
+        let net = judge(devices: devices([device("AAA", status: "PUSHED", pushed: daysBefore(1))]),
+                        computersDay: day.addingTimeInterval(3600), records: [mac("AAA")])
+        XCTAssertTrue(net.setupStartedDevices.isEmpty)
+        XCTAssertEqual(net.neverEnrolled, 0)
+    }
+
+    /// The captured shape decodes: a push time with a UTC offset parses, null and a value that
+    /// is not a date read as no push time (counted as assigned, never enrolled).
+    func testThePushedFixtureDecodes() throws {
+        let payload = try Data(contentsOf: TestFixtures.dir("server-health/ade-devices-pushed.json"))
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+        let merged = try JSONSerialization.data(
+            withJSONObject: ["instances": 1, "results": answer["results"] ?? []])
+        let reduced = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.adeDevicesKind, payload: merged))
+        let object = try JSONSerialization.jsonObject(with: reduced)
+        guard case .devices(_, let rows)? = Net.decodeDevices(object) else {
+            return XCTFail("not decoded")
+        }
+        XCTAssertEqual(rows.map(\.profileStatus), ["PUSHED", "PUSHED", "ASSIGNED", "REMOVED"])
+        XCTAssertEqual(rows[0].pushTime, ISO8601Time.parse("2027-03-10T14:45:00-05:00"))
+        XCTAssertNotNil(rows[0].pushTime)
+        XCTAssertNil(rows[2].pushTime, "null")
+        let odd = try JSONSerialization.jsonObject(with: Data(
+            #"{"instances":1,"rows":[{"serialNumber":"X","profileStatus":"PUSHED","profilePushTime":"soon"}]}"#.utf8))
+        guard case .devices(_, let oddRows)? = Net.decodeDevices(odd) else {
+            return XCTFail("not decoded")
+        }
+        XCTAssertNil(oddRows.first?.pushTime)
+    }
+
+    func testFindingBSentence() {
+        var net = Net(section: .judged)
+        net.setupStartedDevices = [device("S01")]
+        XCTAssertEqual(net.setupStartedSentence, "1 Mac started setup in the last 30 days and "
+            + "Jamf Pro has no record of it (enrollment did not finish, or the record was deleted).")
+        net.setupStartedDevices = [device("S01"), device("S02")]
+        XCTAssertEqual(net.setupStartedSentence, "2 Macs started setup in the last 30 days and "
+            + "Jamf Pro has no record of them (enrollment did not finish, or the record was "
+            + "deleted).")
+        net.setupStartedDevices = []
+        XCTAssertNil(net.setupStartedSentence)
+        net.setupStartedDevices = [device("S01")]
+        net.section = .noInstances
+        XCTAssertNil(net.setupStartedSentence)
     }
 
     func testSerialsMatchThroughSerialKeyOnEveryList() {

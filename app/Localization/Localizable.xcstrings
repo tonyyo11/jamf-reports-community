@@ -134445,6 +134445,46 @@
         }
       }
     },
+    "Setup started in the last 30 days, no Jamf Pro record (enrollment did not finish, or the record was deleted)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtung in den letzten 30 Tagen begonnen, kein Jamf Pro-Eintrag (die Registrierung wurde nicht abgeschlossen oder der Eintrag wurde gelöscht)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración iniciada en los últimos 30 días, sin registro en Jamf Pro (la inscripción no terminó o el registro se eliminó)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration commencée au cours des 30 derniers jours, aucun enregistrement Jamf Pro (l’inscription n’a pas abouti ou l’enregistrement a été supprimé)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurazione avviata negli ultimi 30 giorni, nessun record in Jamf Pro (la registrazione non è stata completata o il record è stato eliminato)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日以内にセットアップ開始、Jamf Proに記録なし（登録が完了しなかったか、記録が削除されました）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuração iniciada nos últimos 30 dias, sem registro no Jamf Pro (a inscrição não foi concluída ou o registro foi excluído)"
+          }
+        }
+      }
+    },
     "Several Macs can report against these tenants and build one shared history. %@ Each run is announced with a short claim so two machines do not collect at once." : {
       "localizations" : {
         "de" : {

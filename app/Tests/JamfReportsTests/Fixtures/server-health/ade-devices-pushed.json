@@ -1,0 +1,93 @@
+{
+  "totalCount": 4,
+  "results": [
+    {
+      "id": "10011",
+      "deviceEnrollmentProgramInstanceId": "1",
+      "prestageId": "1",
+      "serialNumber": "C00X00A0BB1A",
+      "description": "MBA 13 EXAMPLE SILVER",
+      "model": "MacBook Air (13-inch, M3, 2024)",
+      "color": "EXAMPLE SILVER",
+      "assetTag": "",
+      "profileStatus": "PUSHED",
+      "syncState": {
+        "id": 11,
+        "serialNumber": "C00X00A0BB1A",
+        "profileUUID": "A0BC00000D0E0F0A000B000C00D00E0F",
+        "syncStatus": "EXAMPLE_SUCCESS",
+        "failureCount": 0,
+        "timestamp": 1773174258000
+      },
+      "profileAssignTime": "2027-03-01T08:15:00-05:00",
+      "profilePushTime": "2027-03-10T14:45:00-05:00",
+      "deviceAssignedDate": "2027-03-01T08:15:00-05:00"
+    },
+    {
+      "id": "10012",
+      "deviceEnrollmentProgramInstanceId": "1",
+      "prestageId": "1",
+      "serialNumber": "C00X00A0BB1B",
+      "description": "MBP 14 EXAMPLE GRAY",
+      "model": "MacBook Pro (14-inch, 2023)",
+      "color": "EXAMPLE GRAY",
+      "assetTag": "",
+      "profileStatus": "PUSHED",
+      "syncState": {
+        "id": 12,
+        "serialNumber": "C00X00A0BB1B",
+        "profileUUID": "A0BC00000D0E0F0A000B000C00D00E0F",
+        "syncStatus": "EXAMPLE_SUCCESS",
+        "failureCount": 0,
+        "timestamp": 1773174258000
+      },
+      "profileAssignTime": "2027-01-04T09:00:00-05:00",
+      "profilePushTime": "2027-01-05T11:20:00-05:00",
+      "deviceAssignedDate": "2027-01-04T09:00:00-05:00"
+    },
+    {
+      "id": "10013",
+      "deviceEnrollmentProgramInstanceId": "1",
+      "prestageId": "1",
+      "serialNumber": "C00X00A0BB1C",
+      "description": "MBA 13 EXAMPLE SILVER",
+      "model": "MacBook Air (13-inch, M3, 2024)",
+      "color": "EXAMPLE SILVER",
+      "assetTag": "",
+      "profileStatus": "ASSIGNED",
+      "syncState": {
+        "id": 13,
+        "serialNumber": "C00X00A0BB1C",
+        "profileUUID": "A0BC00000D0E0F0A000B000C00D00E0F",
+        "syncStatus": "EXAMPLE_SUCCESS",
+        "failureCount": 0,
+        "timestamp": 1773174258000
+      },
+      "profileAssignTime": "2027-03-01T08:15:00-05:00",
+      "profilePushTime": null,
+      "deviceAssignedDate": "2027-03-01T08:15:00-05:00"
+    },
+    {
+      "id": "10014",
+      "deviceEnrollmentProgramInstanceId": "1",
+      "prestageId": "-1",
+      "serialNumber": "C00X00A0BB1D",
+      "description": "MBA 13 EXAMPLE SILVER",
+      "model": "MacBook Air (13-inch, M3, 2024)",
+      "color": "EXAMPLE SILVER",
+      "assetTag": "",
+      "profileStatus": "REMOVED",
+      "syncState": {
+        "id": 14,
+        "serialNumber": "C00X00A0BB1D",
+        "profileUUID": "",
+        "syncStatus": "EXAMPLE_SUCCESS",
+        "failureCount": 0,
+        "timestamp": 1773174258000
+      },
+      "profileAssignTime": "2027-02-01T08:15:00-05:00",
+      "profilePushTime": "2027-02-02T10:00:00-05:00",
+      "deviceAssignedDate": "2027-02-01T08:15:00-05:00"
+    }
+  ]
+}
