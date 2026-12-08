@@ -28,7 +28,8 @@ enum AIEvalGraders {
     /// Every number in `output` must appear in `context`, compared by value so "12.0%" and "12%"
     /// are one number and "1,200" is 1200. Digits inside a word ("macOS26") still count.
     static func noInventedNumbers(output: String, context: String) -> GradeResult {
-        let allowed = numbers(in: context)
+        // 0 and 100 are the bounds of a share ("remains below 100%"), not figures.
+        let allowed = numbers(in: context).union([0, 100])
         let invented = numbers(in: output).subtracting(allowed).sorted()
         return GradeResult(
             grader: "noInventedNumbers", passed: invented.isEmpty,
@@ -74,7 +75,7 @@ enum AIEvalGraders {
     private static let betterWords = ["improved", "improves", "improving", "got better"]
 
     /// A sentence naming a prompt line's label (the text before " on ", ":" or " (") must not use
-    /// the opposite verdict's words: a line marked "better" is not a regression, "worse" not
+    /// the opposite verdict's words, judged in the clause that names the label (split at "but", ";", "while", "whereas"): a line marked "better" is not a regression, "worse" not
     /// improved. A sentence with a negation, or naming two labels, is not judged.
     static func directionAgrees(output: String, context: String) -> GradeResult {
         let verdicts: [(label: String, better: Bool)] = context.components(separatedBy: "\n")
@@ -89,13 +90,18 @@ enum AIEvalGraders {
             }
         var problems: [String] = []
         for sentence in sentences(of: output) {
-            let lower = sentence.lowercased()
-            if lower.contains(" not ") || lower.contains(" no ") || lower.contains("n't") { continue }
-            let hits = verdicts.filter { !$0.label.isEmpty && lower.contains($0.label) }
-            guard hits.count == 1, let hit = hits.first else { continue }
-            let wrong = hit.better ? worseWords : betterWords
-            if wrong.contains(where: lower.contains) {
-                problems.append("\(hit.label) is \(hit.better ? "better" : "worse"): \(sentence)")
+            for clause in sentence.lowercased().split(
+                separator: #/, but | but |; | while | whereas /#) {
+                let lower = String(clause)
+                if lower.contains(" not ") || lower.contains(" no ") || lower.contains("n't") {
+                    continue
+                }
+                let hits = verdicts.filter { !$0.label.isEmpty && lower.contains($0.label) }
+                guard hits.count == 1, let hit = hits.first else { continue }
+                let wrong = hit.better ? worseWords : betterWords
+                if wrong.contains(where: lower.contains) {
+                    problems.append("\(hit.label) is \(hit.better ? "better" : "worse"): \(sentence)")
+                }
             }
         }
         return GradeResult(grader: "directionAgrees", passed: problems.isEmpty,

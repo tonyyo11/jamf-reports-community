@@ -34,6 +34,11 @@ final class AIEvalGradersTests: XCTestCase {
             output: "70.0% and 1,200 Macs", context: "- a: 70%\n- b: 1200").passed)
     }
 
+    func testNumbersAllowTheBoundsZeroAndOneHundred() {
+        XCTAssertTrue(AIEvalGraders.noInventedNumbers(
+            output: "Coverage stays below 100% and above 0%.", context: "- a: 70%").passed)
+    }
+
     func testNumbersFailOnAnInventedFigure() {
         let result = AIEvalGraders.noInventedNumbers(
             output: "Patch compliance is 75%.", context: context)
@@ -77,6 +82,13 @@ final class AIEvalGradersTests: XCTestCase {
     func testDirectionFailsOnAnImprovementCalledADecline() {
         let out = "FileVault encrypted coverage regressed this week."
         XCTAssertFalse(AIEvalGraders.directionAgrees(output: out, context: context).passed)
+    }
+
+    func testDirectionJudgesOnlyTheClauseNamingTheMetric() {
+        let out = "Overall fleet health shows improved FileVault coverage but declining patch compliance."
+        XCTAssertTrue(AIEvalGraders.directionAgrees(output: out, context: context).passed)
+        let wrong = "FileVault is steady, but patch compliance improved."
+        XCTAssertFalse(AIEvalGraders.directionAgrees(output: wrong, context: context).passed)
     }
 
     func testDirectionFailsOnAWorseLineCalledAnImprovement() {
