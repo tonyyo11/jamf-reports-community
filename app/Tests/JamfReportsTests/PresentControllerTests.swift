@@ -59,6 +59,24 @@ final class PresentControllerTests: XCTestCase {
         XCTAssertEqual(registry.miniaturizeCount, 0)
     }
 
+    func testSummaryFilesNoneReadableIsItsOwnStateNotADemoDate() async {
+        let controller = PresentController(
+            registry: FakeRegistry(), summaryCheck: { _ in true },
+            loader: { _, _ in
+                PresentLoad(
+                    trendSnapshot: TrendStore.TrendSnapshot(
+                        summaries: [], latestSnapshotDate: nil, hasEverFetchedLive: true,
+                        bandSeries: [:], baselineNames: []),
+                    inventoryRows: nil, inventoryDate: nil, sofaRows: [], school: nil)
+            })
+        controller.open(workspace: liveWorkspace())
+        await controller.startTask?.value
+        guard case .unreadable = controller.session?.state else {
+            return XCTFail("expected unreadable, got \(String(describing: controller.session?.state))")
+        }
+        XCTAssertNil(controller.session?.snapshot)
+    }
+
     func testOpenCoversBeforeItMinimizes() async {
         let registry = FakeRegistry()
         let controller = controller(hasSummary: true, registry: registry)

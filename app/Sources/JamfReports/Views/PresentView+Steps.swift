@@ -33,7 +33,7 @@ struct PresentStandStep: View {
         case .scoreCards:
             PresentTileGrid(tiles: snapshot.scoreCards)
         case .adoption:
-            if let adoption = snapshot.adoption { PresentAdoptionImage(figures: adoption) }
+            if snapshot.adoption != nil { PresentAdoptionImage(png: snapshot.adoptionImage) }
         case .mobileTiles:
             PresentTileGrid(tiles: snapshot.tiles)
         }
@@ -53,14 +53,13 @@ struct PresentTileGrid: View {
     }
 }
 
-/// The workbook's macOS adoption chart, drawn as its slide image.
+/// The workbook's macOS adoption chart, drawn as its slide image when the snapshot was made.
 struct PresentAdoptionImage: View {
-    let figures: AdoptionFigures
-    @State private var image: NSImage?
+    let png: Data?
 
     var body: some View {
         Card(padding: 18) {
-            if let image {
+            if let image = png.flatMap(NSImage.init(data:)) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
@@ -68,11 +67,10 @@ struct PresentAdoptionImage: View {
                     .frame(maxWidth: .infinity, maxHeight: 420)
                     .accessibilityLabel(L("macOS adoption by major version"))
             } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                Text("The macOS adoption chart couldn't be drawn.")
+                    .foregroundStyle(Theme.Text.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-        }
-        .task(id: figures) {
-            image = SlideImage.render(SlideImage.chart(from: figures)).flatMap(NSImage.init(data:))
         }
     }
 }

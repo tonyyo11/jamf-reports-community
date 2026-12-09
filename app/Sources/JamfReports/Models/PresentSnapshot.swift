@@ -146,6 +146,8 @@ struct PresentSnapshot {
     let standParts: [StandPart]
     let changes: OverviewChanges?
     let adoption: AdoptionFigures?
+    /// The adoption chart's PNG, drawn once; nil with figures means it could not be drawn.
+    let adoptionImage: Data?
     let school: SchoolTileValues?
     let trendMetrics: [TrendSeries.Metric]
     let labels: MetricLabelInputs

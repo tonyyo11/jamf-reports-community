@@ -35,6 +35,8 @@ struct PresentSnapshotBuilder {
         let metrics = trendMetrics()
         let summaryCount = load?.trendSnapshot.summaries.count ?? 2
         let adoption = kind == .jamfPro && composition.allowsMacs ? adoption() : nil
+        // Drawn once here, under "Preparing…"; a step revisited shows the same image.
+        let adoptionImage = adoption.flatMap { SlideImage.render(SlideImage.chart(from: $0)) }
         var left: [LeftOut] = []
         var parts: [StandPart] = []
         var cards: [PresentTile] = []
@@ -60,6 +62,11 @@ struct PresentSnapshotBuilder {
             }
         case .school:
             left = Self.schoolLeftOut
+            if schoolValues(kind) == nil {
+                left.insert(LeftOut(
+                    name: L("Devices"), wording: .cannotShow,
+                    detail: L("No Jamf School device list collected yet.")), at: 0)
+            }
         }
         let changes = changesFigures(kind: kind, composition: composition)
         let twoCollects = L("Needs two collects.")
@@ -74,10 +81,13 @@ struct PresentSnapshotBuilder {
             }
         }
         return PresentSnapshot(
-            asOf: newest?.parsedDate ?? DemoData.referenceDate, demoProfile: demo, store: store,
+            // The controller opens a live snapshot only over a summary it could read.
+            asOf: demo != nil ? DemoData.referenceDate : newest?.parsedDate ?? settings.now,
+            demoProfile: demo, store: store,
             kind: kind, composition: composition, summaryCount: summaryCount,
             devices: kind == .jamfPro ? deviceCounts() : nil, scoreCards: cards, tiles: tiles,
             standParts: parts, changes: changes.figures, adoption: adoption,
+            adoptionImage: adoptionImage,
             school: schoolValues(kind),
             trendMetrics: metrics, labels: labels, story: settings.story, notShown: left,
             changesStep: changesStep, overTimeStep: overTimeStep)
@@ -282,7 +292,9 @@ struct PresentSnapshotBuilder {
             return .make(
                 snapshot: DemoData.schoolSnapshot, staleDays: days, now: DemoData.referenceDate)
         }
-        return load?.school.map { .make(snapshot: $0, staleDays: days, now: settings.now) }
+        // No device file read means no count, never "Devices 0" (SchoolOverviewView does the same).
+        guard let school = load?.school, school.devicesDate != nil else { return nil }
+        return .make(snapshot: school, staleDays: days, now: settings.now)
     }
 
     private static var schoolLeftOut: [LeftOut] {

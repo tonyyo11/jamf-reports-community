@@ -48,6 +48,14 @@ struct PresentSessionView: View {
                     message: L("Present needs at least one collect."))
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .unreadable:
+                EmptyStateView(
+                    systemImage: "exclamationmark.triangle",
+                    title: L("Present couldn't read this workspace's summaries"),
+                    message: L(
+                        "The summary files are there, but none could be read. Collect again, then open Present."))
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready(let snapshot):
                 PresentStepsView(session: session, snapshot: snapshot)
             }

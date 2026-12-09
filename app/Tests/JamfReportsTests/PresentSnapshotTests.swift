@@ -177,6 +177,28 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertEqual(snap.changesStep, .dropped("What changed needs Jamf Pro with Macs."))
     }
 
+    /// A School workspace whose device file was never read shows no count, never "Devices 0".
+    func testSchoolWithNoDeviceFileShowsNoTilesAndSaysWhy() {
+        var noDevices = DemoData.schoolSnapshot
+        noDevices.devicesDate = nil
+        for school in [SchoolFleetService.Snapshot.empty, noDevices] {
+            let snap = make(
+                days.map { summary($0) },
+                products: EnvironmentProducts(products: [.jamfSchool], composition: .macsOnly),
+                candidates: TrendSeries.Metric.schoolMetrics, school: school)
+            XCTAssertNil(snap.school)
+            XCTAssertEqual(snap.notShown.first?.name, "Devices")
+            XCTAssertEqual(snap.notShown.first?.wording, .cannotShow)
+        }
+    }
+
+    func testTheAdoptionChartIsDrawnOnceIntoTheSnapshot() throws {
+        let snap = make(days.map { summary($0) }, products: pro(.macsOnly))
+        XCTAssertNotNil(snap.adoption)
+        let png = try XCTUnwrap(snap.adoptionImage)
+        XCTAssertEqual(png.prefix(4), Data([0x89, 0x50, 0x4E, 0x47]))
+    }
+
     func testSummariesOlderThanTheOpeningRangeStillDateTheSnapshot() {
         let snap = make(
             [summary("2026-01-05", macs: 40), summary("2026-03-02", macs: 42)],

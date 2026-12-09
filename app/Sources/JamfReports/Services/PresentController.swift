@@ -36,6 +36,8 @@ final class AppKitWindowRegistry: MainWindowRegistry {
 final class PresentSession {
     enum State {
         case checking, nothingToPresent, preparing
+        /// Summary files exist but none could be read.
+        case unreadable
         case ready(PresentSnapshot)
     }
 
@@ -163,6 +165,10 @@ final class PresentController {
         session.state = .preparing
         let load = demo ? nil : await loader(session.profile, session.settings.products.isSchool)
         guard self.session === session else { return }
+        if let load, load.trendSnapshot.summaries.isEmpty {
+            session.state = .unreadable
+            return
+        }
         let store = TrendStore()
         if let load {
             let generation = store.beginLoading()
