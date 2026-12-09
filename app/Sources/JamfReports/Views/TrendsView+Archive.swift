@@ -188,3 +188,35 @@ extension TrendsView {
         L("Comparison of \(namesList(names))")
     }
 }
+
+#if DEBUG
+// The exported chart is light by design; DashboardChartExport renders it on a light canvas.
+#Preview("Trends: Exported chart") {
+    let metric = TrendSeries.Metric.stability
+    ChartExportView(
+        trendPoints: TrendDemoSeries.points(for: metric, range: .w26), metric: metric,
+        domain: TrendDemoSeries.chartDomain(for: metric, range: .w26),
+        axisLabel: metric.displayLabel(
+            benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
+        definitionChanges: [], alertLevels: [], shadesAlerts: true)
+        .frame(width: 800, height: 340)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+}
+
+#Preview("Trends: Archive bars") {
+    let metric = TrendSeries.Metric.stability
+    let values = TrendDemoSeries.values(for: metric)
+    let top = max(values.max() ?? 1, 1)
+    HStack(spacing: 4) {
+        ForEach(Array(zip(TrendDemoSeries.dates, values).enumerated()), id: \.offset) { idx, pair in
+            TrendsArchiveBar(date: pair.0, value: pair.1, height: 4 + (pair.1 / top) * 36,
+                             isLatest: idx == values.count - 1, unit: metric.unit)
+        }
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 56)
+    .padding()
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+#endif

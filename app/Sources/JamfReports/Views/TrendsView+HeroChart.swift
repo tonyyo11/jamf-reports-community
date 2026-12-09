@@ -325,3 +325,7 @@ extension TrendsView {
         }
     }
 }
+
+#if DEBUG
+#Preview("Trends: Active devices hero") { trendsPreview(.activeDevices) }
+#endif

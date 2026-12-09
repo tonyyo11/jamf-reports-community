@@ -533,3 +533,18 @@ struct TrendsView: View {
         }
     }
 }
+
+#if DEBUG
+/// The demo Trends screen with `metric` as the hero, dark, at the minimum page width. Its
+/// sections read the screen's own state, so a preview shows the whole page, not one section.
+@MainActor
+func trendsPreview(_ metric: TrendSeries.Metric = .stability) -> some View {
+    TrendsView(metric: metric)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Trends: Stability hero") { trendsPreview() }
+#endif

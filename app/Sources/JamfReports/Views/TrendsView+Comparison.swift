@@ -365,3 +365,8 @@ extension TrendsView {
             labelWidth: 0.2)
     }
 }
+
+// The compliance band card and the Compared lines draw only with the band metric as the hero.
+#if DEBUG
+#Preview("Trends: Compliance bands") { trendsPreview(.mscpBandTrend) }
+#endif
