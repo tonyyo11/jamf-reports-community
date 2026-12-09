@@ -21,4 +21,7 @@ struct LastSeenBuckets: Codable, Equatable, Sendable {
 
     var computers: Counts?
     var mobile: Counts?
+    /// `mobile` split by platform (`MobileSummary.platformKey`); absent before 2.13. A platform
+    /// with no device has no entry.
+    var mobilePlatforms: [String: Counts]?
 }

@@ -654,6 +654,9 @@ struct ReportEngine: Sendable {
             || (existing.modelFamilyCounts == nil && fresh.modelFamilyCounts != nil)
             || (existing.mobileFormFactorCounts == nil && fresh.mobileFormFactorCounts != nil)
             || (existing.lastSeenBuckets == nil && fresh.lastSeenBuckets != nil)
+            || (existing.mobile?.platforms == nil && fresh.mobile?.platforms != nil)
+            || (existing.lastSeenBuckets?.mobilePlatforms == nil
+                && fresh.lastSeenBuckets?.mobilePlatforms != nil)
             || !Set(fresh.products ?? []).isSubset(of: existing.products ?? [])
     }
 

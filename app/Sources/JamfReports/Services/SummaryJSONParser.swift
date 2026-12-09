@@ -299,13 +299,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return resolved
     }
 
-    /// This day with its mobile stale count at `threshold` days, read from `mobile.staleAges`;
-    /// nil when there is none or it cannot answer.
+    /// This day with its mobile stale counts at `threshold` days, the pool's and each
+    /// platform's, read from their `staleAges`; nil when there is none or it cannot answer.
     func recountingMobileStale(atDays threshold: Int) -> DailySummary? {
-        guard var figures = mobile, figures.stale != nil, figures.staleDays != threshold,
-              let count = figures.staleAges?.count(atDays: threshold) else { return nil }
-        figures.stale = count
-        figures.staleDays = threshold
+        guard let figures = mobile?.recountingStale(atDays: threshold) else { return nil }
         var resolved = self
         resolved.mobile = figures
         return resolved
@@ -474,7 +471,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
         guard let current = lastSeenBuckets else { return older }
         return LastSeenBuckets(
             computers: current.computers ?? older?.computers,
-            mobile: current.mobile ?? older?.mobile)
+            mobile: current.mobile ?? older?.mobile,
+            // The platforms travel with the mobile half they split.
+            mobilePlatforms: current.mobile == nil
+                ? older?.mobilePlatforms : current.mobilePlatforms)
     }
 
     init(
@@ -802,6 +802,7 @@ extension DailySummary {
         counts += deployments
         counts += lastSeenBuckets?.computers?.values ?? []
         counts += lastSeenBuckets?.mobile?.values ?? []
+        counts += lastSeenBuckets?.mobilePlatforms?.values.flatMap(\.values) ?? []
         return counts
     }
 

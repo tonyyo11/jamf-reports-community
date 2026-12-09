@@ -53,31 +53,37 @@ enum SummaryDeviceMaps {
 
     static func mobile(
         _ items: [MobileDeviceInventoryItem], now: Date
-    ) -> (osMajor: [String: Int], formFactor: [String: Int], lastSeen: LastSeenBuckets.Counts?) {
+    ) -> (
+        osMajor: [String: Int], formFactor: [String: Int], lastSeen: LastSeenBuckets.Counts?,
+        lastSeenByPlatform: [String: LastSeenBuckets.Counts]?
+    ) {
         let parser = DateParser()
         let forms = items.map {
             MobileFleetService.classifyFormFactor(
                 model: $0.hardware?.model, modelIdentifier: $0.hardware?.modelIdentifier,
                 deviceType: $0.deviceType)
         }
-        let osKeys = zip(items, forms).map { item, form in
-            osMajorKey(
-                platform: mobilePlatform(deviceType: item.deviceType, form: form),
-                version: item.general?.osVersion)
+        let platforms = zip(items, forms).map {
+            mobilePlatform(deviceType: $0.deviceType, form: $1)
         }
-        let days = items.compactMap { item in
+        let osKeys = zip(items, platforms).map { item, platform in
+            osMajorKey(platform: platform, version: item.general?.osVersion)
+        }
+        let ages: [PlatformAge] = zip(items, platforms).compactMap { item, platform in
             item.general?.lastInventoryUpdateDate.flatMap(parser.parse)
-                .map { wholeDays(from: $0, to: now) }
+                .map { (MobileSummary.platformKey(platform), wholeDays(from: $0, to: now)) }
         }
         return (
-            tally(osKeys), tally(forms.map(formFactorKey)), buckets(days, never: 0))
+            tally(osKeys), tally(forms.map(formFactorKey)),
+            buckets(ages.map(\.days), never: 0), bucketsByPlatform(ages))
     }
 
     static func school(
         _ devices: [SchoolFleetService.Device], now: Date
     ) -> (
         osMajor: [String: Int], computersLastSeen: LastSeenBuckets.Counts?,
-        mobileLastSeen: LastSeenBuckets.Counts?
+        mobileLastSeen: LastSeenBuckets.Counts?,
+        mobileLastSeenByPlatform: [String: LastSeenBuckets.Counts]?
     ) {
         func days(_ list: [SchoolFleetService.Device]) -> [Int] {
             list.compactMap { $0.lastCheckin.map { wholeDays(from: $0, to: now) } }
@@ -87,7 +93,14 @@ enum SummaryDeviceMaps {
         let keys = devices.map {
             $0.platform == "Unknown" ? nil : osMajorKey(platform: $0.platform, version: $0.os)
         }
-        return (tally(keys), buckets(days(macs), never: 0), buckets(days(others), never: 0))
+        let ages: [PlatformAge] = others.compactMap { device in
+            device.lastCheckin.map {
+                (MobileSummary.platformKey(device.platform), wholeDays(from: $0, to: now))
+            }
+        }
+        return (
+            tally(keys), buckets(days(macs), never: 0), buckets(days(others), never: 0),
+            bucketsByPlatform(ages))
     }
 
     /// The fields a Jamf Pro summary carries, from the raw `computers` and `mobile-devices-list`
@@ -112,6 +125,7 @@ enum SummaryDeviceMaps {
             os.merge(result.osMajor, uniquingKeysWith: +)
             fields.formFactor = nilIfEmpty(result.formFactor)
             seen.mobile = result.lastSeen
+            seen.mobilePlatforms = result.lastSeenByPlatform
         }
         fields.osMajor = nilIfEmpty(os)
         fields.lastSeen = seen.computers == nil && seen.mobile == nil ? nil : seen
@@ -122,7 +136,8 @@ enum SummaryDeviceMaps {
     static func schoolFields(_ devices: [SchoolFleetService.Device], now: Date) -> Fields {
         let result = school(devices, now: now)
         let seen = LastSeenBuckets(
-            computers: result.computersLastSeen, mobile: result.mobileLastSeen)
+            computers: result.computersLastSeen, mobile: result.mobileLastSeen,
+            mobilePlatforms: result.mobileLastSeenByPlatform)
         return Fields(
             osMajor: nilIfEmpty(result.osMajor),
             lastSeen: seen.computers == nil && seen.mobile == nil ? nil : seen)
@@ -148,6 +163,17 @@ enum SummaryDeviceMaps {
 
     private static func tally(_ keys: [String?]) -> [String: Int] {
         keys.compactMap { $0 }.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+    }
+
+    private typealias PlatformAge = (platform: String, days: Int)
+
+    /// `buckets` over each platform's devices; nil when no device has a known date.
+    private static func bucketsByPlatform(
+        _ ages: [PlatformAge]
+    ) -> [String: LastSeenBuckets.Counts]? {
+        let map = Dictionary(grouping: ages, by: \.platform)
+            .compactMapValues { buckets($0.map(\.days), never: 0) }
+        return map.isEmpty ? nil : map
     }
 
     private static func wholeDays(from date: Date, to now: Date) -> Int {

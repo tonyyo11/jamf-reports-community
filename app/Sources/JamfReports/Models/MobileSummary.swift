@@ -29,9 +29,23 @@ struct MobileSummary: Codable, Sendable, Equatable {
     var staleAges: StaleAgeCounts?
     var jailbroken: Int?
     var updateErrors: Int?
+    /// The devices these figures were counted over; absent before 2.13.
+    var devices: Int?
+    /// The same figures for each platform's devices (`platformKey`), from the same `build`
+    /// over that platform's part of the list; absent before 2.13, and on a platform entry.
+    /// A platform with no device has no entry. `updateErrors` is the pool's only: the scan
+    /// names devices by serial, not by platform.
+    var platforms: [String: MobileSummary]?
 
     /// Each device against its own platform feed (iOS, tvOS, visionOS), 2.13.
     static let perPlatformFeedBasis = "per-platform-feed"
+
+    /// The `platforms` key for a platform word ("iOS", "iPadOS", "tvOS", "visionOS"); a device
+    /// nothing places is "Other", so the platforms always add up to the pool.
+    static func platformKey(_ word: String?) -> String {
+        guard let word, !word.isEmpty else { return "Other" }
+        return word
+    }
 
     /// One device as the summary reads it. nil is "not reported"; School fills only the
     /// fields its rows carry.
@@ -45,6 +59,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
         /// The OS version and the SOFA feed that judges it; nil when neither is known.
         var os: OSReading?
         var lastSeen: Date?
+        /// The platform word (`platformKey`); nil when nothing places the device.
+        var platform: String?
 
         /// Jamf Pro lists the device as unmanaged; an unknown management state is not.
         var isUnmanaged: Bool { managed == false }
@@ -68,6 +84,20 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// its major, is left out of `osCurrent`. A device is stale when `lastSeen` is MORE than
     /// `staleDays` whole days before `now`.
     static func build(
+        _ devices: [Device], latestByFeed: [String: [Int: String]], staleDays: Int, now: Date,
+        updateErrors: Int? = nil
+    ) -> MobileSummary? {
+        guard var pool = figures(
+            devices, latestByFeed: latestByFeed, staleDays: staleDays, now: now,
+            updateErrors: updateErrors) else { return nil }
+        pool.platforms = Dictionary(grouping: devices) { platformKey($0.platform) }
+            .compactMapValues {
+                figures($0, latestByFeed: latestByFeed, staleDays: staleDays, now: now)
+            }
+        return pool
+    }
+
+    private static func figures(
         _ devices: [Device], latestByFeed: [String: [Int: String]], staleDays: Int, now: Date,
         updateErrors: Int? = nil
     ) -> MobileSummary? {
@@ -98,7 +128,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
             staleDays: seen.isEmpty ? nil : staleDays,
             staleAges: seen.isEmpty ? nil : StaleAgeCounts(lastSeen: seen, now: now),
             jailbroken: count(devices.map(\.jailbroken)),
-            updateErrors: updateErrors)
+            updateErrors: updateErrors,
+            devices: devices.count)
     }
 
     /// A jailbreak status other than "none" (`MobileFleetService.jailbreakStatus`): the one test
@@ -114,8 +145,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
         let form = MobileFleetService.classifyFormFactor(
             model: item.hardware?.model, modelIdentifier: item.hardware?.modelIdentifier,
             deviceType: item.deviceType)
-        let feed = SOFAFeedService.mobileFeed(platform: SummaryDeviceMaps.mobilePlatform(
-            deviceType: item.deviceType, form: form)) ?? "ios"
+        let platform = SummaryDeviceMaps.mobilePlatform(deviceType: item.deviceType, form: form)
+        let feed = SOFAFeedService.mobileFeed(platform: platform) ?? "ios"
         return Device(
             managed: item.general?.managed,
             supervised: item.general?.supervised,
@@ -126,7 +157,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
                 .map { isJailbroken(status: $0) },
             os: MobileFleetService.firstNonBlank(item.general?.osVersion)
                 .map { OSReading(feed: feed, version: $0) },
-            lastSeen: item.general?.lastInventoryUpdateDate.flatMap(DateParser().parse))
+            lastSeen: item.general?.lastInventoryUpdateDate.flatMap(DateParser().parse),
+            platform: platform)
     }
 
     /// The Jamf School reading of one device: its rows carry no passcode, data protection,
@@ -140,7 +172,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
             os: feed.flatMap {
                 version.isEmpty ? nil : OSReading(feed: $0, version: String(version))
             },
-            lastSeen: school.lastCheckin)
+            lastSeen: school.lastCheckin, platform: school.platform)
     }
 
     /// The figures from the bytes of a `mobile-devices-list` snapshot, nil when it does not
@@ -159,10 +191,16 @@ struct MobileSummary: Codable, Sendable, Equatable {
     }
 
     /// This day's figures with each one it lacks taken from `older`, the same day's earlier
-    /// summary; the device counts are this run's.
+    /// summary; the device counts and the platforms are this run's, each platform filled from
+    /// the older same platform, so the platforms keep adding up to the pool.
     func filling(from older: MobileSummary?) -> MobileSummary {
         guard let older else { return self }
         var merged = self
+        merged.platforms = platforms.map { current in
+            Dictionary(uniqueKeysWithValues: current.map {
+                ($0.key, $0.value.filling(from: older.platforms?[$0.key]))
+            })
+        }
         merged.supervised = supervised ?? older.supervised
         merged.passcode = passcode ?? older.passcode
         merged.dataProtection = dataProtection ?? older.dataProtection
@@ -181,13 +219,30 @@ struct MobileSummary: Codable, Sendable, Equatable {
         return merged
     }
 
-    var counts: [Int] {
-        [managed, unmanaged] + [stale, jailbroken, updateErrors].compactMap { $0 }
-            + shares.flatMap { [$0.met, $0.of] } + (staleAges?.counts ?? [])
+    /// This day's stale counts at `threshold` days, the pool's and each platform's, read
+    /// from their `staleAges`; nil when the pool has none or cannot answer.
+    func recountingStale(atDays threshold: Int) -> MobileSummary? {
+        guard stale != nil, staleDays != threshold,
+              let count = staleAges?.count(atDays: threshold) else { return nil }
+        var resolved = self
+        resolved.stale = count
+        resolved.staleDays = threshold
+        resolved.platforms = platforms?.mapValues { $0.recountingStale(atDays: threshold) ?? $0 }
+        return resolved
     }
 
-    /// Every pair has `0 <= met <= of`.
-    var sharesAreConsistent: Bool { shares.allSatisfy { 0 <= $0.met && $0.met <= $0.of } }
+    var counts: [Int] {
+        let own = [managed, unmanaged]
+            + [stale, jailbroken, updateErrors, devices].compactMap { $0 }
+            + shares.flatMap { [$0.met, $0.of] } + (staleAges?.counts ?? [])
+        return own + (platforms?.values.flatMap(\.counts) ?? [])
+    }
+
+    /// Every pair has `0 <= met <= of`, the platforms' too.
+    var sharesAreConsistent: Bool {
+        shares.allSatisfy { 0 <= $0.met && $0.met <= $0.of }
+            && (platforms?.values.allSatisfy(\.sharesAreConsistent) ?? true)
+    }
 
     private var shares: [Share] {
         [supervised, passcode, dataProtection, activationLock, osCurrent].compactMap { $0 }
