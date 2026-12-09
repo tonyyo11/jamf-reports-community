@@ -51,6 +51,31 @@ final class AIInsightCardModelTests: XCTestCase {
         return model
     }
 
+    // MARK: - Recheck
+
+    /// A cached `modelNotReady` is read again after `recheck`, with a new generator, so the
+    /// card stops showing a stale state once the model's download finishes.
+    func testRecheckReadsAvailabilityAgain() {
+        let system = SystemModel()
+        let model = AIInsightCardModel { _ in
+            system.reads += 1
+            return .init(config: AIConfig(enabled: true), availability: system.availability,
+                         generator: StubInsightGenerator(availability: system.availability))
+        }
+        XCTAssertEqual(model.setup(for: "p").availability, .modelNotReady)
+        system.availability = .available
+        XCTAssertEqual(model.setup(for: "p").availability, .modelNotReady, "cached until recheck")
+        model.recheck("p")
+        XCTAssertEqual(model.setup(for: "p").availability, .available)
+        XCTAssertEqual(system.reads, 2)
+    }
+
+    /// What the model's availability reads, changed by the test between reads.
+    @MainActor private final class SystemModel {
+        var availability = ModelAvailability.modelNotReady
+        var reads = 0
+    }
+
     // MARK: - Presence
 
     /// Decided while the view body runs, before any task: a card that is not

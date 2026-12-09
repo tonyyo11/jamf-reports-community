@@ -15,7 +15,6 @@ struct RunsView: View {
     @State private var showExportError = false
     @State private var exportError: String? = nil
     @State private var aiConfig = AIConfig()
-    @State private var aiAvailability: ModelAvailability = .requiresMacOS27
     @State private var explanation: RunFailureExplanation? = nil
     @State private var isExplaining = false
     @State private var explainError: String? = nil
@@ -44,7 +43,6 @@ struct RunsView: View {
             // A config.yaml under a demo profile's name is not the demo's.
             aiConfig = workspace.demoMode
                 ? AIConfig() : AIConfigLoader.load(profile: workspace.profile)
-            aiAvailability = ModelAvailability.current(for: aiConfig)
         }
         .onChange(of: AutomationHealthModel.shared.openRunLogRequested) { _, requested in
             // The health banner asks for the run that logged what needs attention.
@@ -290,6 +288,10 @@ struct RunsView: View {
 
     /// Only on a FAILED run whose log is already loaded, and only when the AI
     /// block is enabled and the on-device model is ready.
+    // Read on every draw: `modelNotReady` clears by itself, so a stored value would hide the
+    // button until the profile changed.
+    private var aiAvailability: ModelAvailability { ModelAvailability.current(for: aiConfig) }
+
     private var canExplainSelectedRun: Bool {
         selectedRun?.status == .fail && !logLines.isEmpty
             && aiConfig.isUsable && aiAvailability.isReady

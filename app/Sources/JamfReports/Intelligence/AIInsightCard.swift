@@ -85,7 +85,16 @@ struct AIInsightCard: View {
     @ViewBuilder
     private var content: some View {
         let availability = model.setup(for: workspace.profile).availability
-        if !availability.isReady {
+        if availability == .modelNotReady {
+            // Clears on its own once the model's download finishes, so offer to ask again.
+            VStack(alignment: .leading, spacing: 8) {
+                statusText(availability.message)
+                PNPButton(title: L("Try again"), icon: "arrow.clockwise", size: .sm) {
+                    model.recheck(workspace.profile)
+                    Task { await model.prepare() }
+                }
+            }
+        } else if !availability.isReady {
             statusText(availability.message)
         } else if isStale {
             idle
@@ -202,6 +211,8 @@ final class AIInsightCardModel {
     /// Filled while the view body runs, so it must not be observed.
     @ObservationIgnored private var setups: [String: Setup] = [:]
     @ObservationIgnored private let makeSetup: @MainActor (String) -> Setup
+    /// Bumped by `recheck`; the one observed signal that a cached setup was dropped.
+    private var rechecks = 0
     /// Bumped by every reset, so a stream started before one stops writing.
     @ObservationIgnored private var generation = 0
 
@@ -218,6 +229,8 @@ final class AIInsightCardModel {
     }
 
     func setup(for profile: String) -> Setup {
+        // Read so a body that asked for a setup draws again after `recheck`.
+        _ = rechecks
         if let setup = setups[profile] { return setup }
         let setup = makeSetup(profile)
         setups[profile] = setup
@@ -245,6 +258,13 @@ final class AIInsightCardModel {
         guard isPresent(profile: profile, demoMode: demoMode,
                         platformSupported: platformSupported) else { return (false, nil) }
         return (true, make())
+    }
+
+    /// Drops `profile`'s cached setup so the next read asks the model again: `modelNotReady`
+    /// clears by itself when a download or an OS update's model refresh finishes.
+    func recheck(_ profile: String) {
+        setups[profile] = nil
+        rechecks += 1
     }
 
     /// Switches to `profile`, clearing what was shown for another one.
