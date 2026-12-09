@@ -3,19 +3,40 @@ import SwiftUI
 extension OverviewView {
     // MARK: - Layout
 
+    private var plannedSections: [PlannedSection] {
+        OverviewLayout.plan(
+            layout: workspace.overviewLayout, composition: workspace.environmentComposition,
+            hasJamfPro: workspace.environmentProducts.has(.jamfPro),
+            demoMode: workspace.demoMode, aiSupported: ModelAvailability.platformSupported)
+    }
+
     /// Visible sections that exist in this mode: the AI card needs macOS 27 and
     /// a live profile, and Workspace Status describes a real workspace.
     private var renderedSections: [OverviewSection] {
-        let composition = workspace.environmentComposition
-        return workspace.overviewLayout.visible.filter { section in
-            guard section.availability(
-                in: composition, hasJamfPro: workspace.environmentProducts.has(.jamfPro)
-            ).isShown else { return false }
-            switch section {
-            case .aiInsight: return AIInsightCard.isOffered(demoMode: workspace.demoMode)
-            case .workspaceStatus: return !workspace.demoMode
-            default: return true
+        plannedSections.filter(\.availability.isShown).map(\.section)
+    }
+
+    /// One line per section the Overview does not draw, with the reason.
+    var notShownLines: [String] {
+        plannedSections.compactMap { planned in
+            guard let reason = planned.availability.reason else { return nil }
+            return L("\(planned.section.title): \(reason)")
+        }
+    }
+
+    /// The sections this Overview leaves out, so a missing one reads as left out, not lost.
+    @ViewBuilder
+    var notShownList: some View {
+        let lines = notShownLines
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Not shown here").fontWeight(.semibold)
+                ForEach(lines, id: \.self) { Text($0) }
             }
+            .font(.caption)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 

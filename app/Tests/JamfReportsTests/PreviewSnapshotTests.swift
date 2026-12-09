@@ -90,6 +90,39 @@ final class PreviewSnapshotTests: XCTestCase {
         (wideWidth, "\(Int(wideWidth))"),
     ]
 
+    // MARK: - Overview "Not shown here"
+
+    /// The whole demo Overview at the minimum width and full height, with two sections hidden,
+    /// so the "Not shown here" lines under the last section are in the frame.
+    func testOverviewNotShownHere() throws {
+        let key = WorkspaceStore.overviewLayoutKey
+        let saved = UserDefaults.standard.string(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        let workspace = WorkspaceStore(demoMode: true)
+        workspace.overviewLayout = OverviewLayout(hidden: [.topFailingRules, .recentActivity])
+        // A hosting window, as LocalizationLayoutTests draws tabs: ImageRenderer leaves a
+        // scrolling page blank.
+        let page = OverviewView().environment(workspace)
+            .environment(\.colorScheme, .dark).background(Theme.Colors.winBG)
+        let controller = NSHostingController(rootView: AnyView(page))
+        controller.sizingOptions = []
+        let host = controller.view
+        host.frame = NSRect(x: 0, y: 0, width: Self.narrowWidth, height: 3000)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentViewController = controller
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        host.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let url = Self.outputDir.appendingPathComponent(
+            "overview-not-shown-here-\(Int(Self.narrowWidth)).png")
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+        window.contentViewController = nil
+        print("PreviewSnapshotTests: wrote \(url.path)")
+    }
+
     // MARK: - InlineBanner
 
     /// `InlineBanner<Content>.init(icon:tone:action:content:)` — three tones,

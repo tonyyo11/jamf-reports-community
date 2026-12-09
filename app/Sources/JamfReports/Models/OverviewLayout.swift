@@ -110,12 +110,23 @@ enum OverviewAvailability: Equatable, Sendable {
     case shown
     /// Not drawn on this Overview, and listed in Customize with this reason.
     case leftOut(String)
+    /// Not drawn because the person's saved layout hides it; the environment could show it.
+    case hiddenByLayout
 
     var isShown: Bool { self == .shown }
     var reason: String? {
-        if case .leftOut(let why) = self { return why }
-        return nil
+        switch self {
+        case .shown: nil
+        case .leftOut(let why): why
+        case .hiddenByLayout: L("Your layout turns it off.")
+        }
     }
+}
+
+/// One section of the layout with whether, and why not, the Overview draws it.
+struct PlannedSection: Equatable, Sendable {
+    let section: OverviewSection
+    let availability: OverviewAvailability
 }
 
 /// Which Overview sections show, and in what order. App-wide rather than per
@@ -160,6 +171,27 @@ struct OverviewLayout: Equatable, Sendable {
         var result = order.filter { seen.insert($0).inserted }
         result += OverviewSection.allCases.filter { !seen.contains($0) }
         return result
+    }
+
+    /// Every section the Overview accounts for, in layout order: drawn, or left out with the
+    /// reason. The AI card is absent where it cannot run (the rule Customize uses); in demo mode
+    /// it and Workspace Status are left out, since neither describes a real workspace.
+    static func plan(
+        layout: OverviewLayout, composition: EnvironmentComposition, hasJamfPro: Bool,
+        demoMode: Bool, aiSupported: Bool
+    ) -> [PlannedSection] {
+        layout.order.compactMap { section in
+            if section == .aiInsight, !aiSupported { return nil }
+            if layout.hidden.contains(section) {
+                return PlannedSection(section: section, availability: .hiddenByLayout)
+            }
+            let base = section.availability(in: composition, hasJamfPro: hasJamfPro)
+            if base.isShown, demoMode, section == .aiInsight || section == .workspaceStatus {
+                return PlannedSection(
+                    section: section, availability: .leftOut(L("Not shown in demo mode.")))
+            }
+            return PlannedSection(section: section, availability: base)
+        }
     }
 
     /// Rows to render: two adjacent sections that are both `pairable` share a

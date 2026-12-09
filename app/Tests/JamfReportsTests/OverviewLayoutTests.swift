@@ -184,3 +184,74 @@ final class OverviewLayoutTests: XCTestCase {
         XCTAssertEqual(rows, [[.osDistribution], [.scoreCards], [.topFailingRules]])
     }
 }
+
+// MARK: - Plan ("Not shown here")
+
+@MainActor
+final class OverviewLayoutPlanTests: XCTestCase {
+
+    private let compositions: [EnvironmentComposition] = [.macsOnly, .mobileOnly, .mixed, .unknown]
+
+    func testEverySectionAppearsOnceShownOrWithAReason() {
+        var layout = OverviewLayout.standard
+        layout.setVisible(.recentActivity, false)
+        for composition in compositions {
+            for hasJamfPro in [true, false] {
+                for demoMode in [true, false] {
+                    for aiSupported in [true, false] {
+                        let plan = OverviewLayout.plan(
+                            layout: layout, composition: composition, hasJamfPro: hasJamfPro,
+                            demoMode: demoMode, aiSupported: aiSupported)
+                        let expected = OverviewSection.allCases.filter {
+                            $0 != .aiInsight || aiSupported
+                        }
+                        XCTAssertEqual(plan.map(\.section), expected,
+                                       "\(composition) pro=\(hasJamfPro) demo=\(demoMode) ai=\(aiSupported)")
+                        for entry in plan {
+                            XCTAssertTrue(entry.availability.isShown
+                                          || entry.availability.reason?.isEmpty == false)
+                        }
+                        XCTAssertEqual(plan.first { $0.section == .recentActivity }?.availability,
+                                       .hiddenByLayout)
+                    }
+                }
+            }
+        }
+    }
+
+    func testHiddenSectionReadsYourLayoutTurnsItOff() {
+        XCTAssertEqual(OverviewAvailability.hiddenByLayout.reason, "Your layout turns it off.")
+        XCTAssertFalse(OverviewAvailability.hiddenByLayout.isShown)
+    }
+
+    func testDemoModeLeavesOutTheAICardAndWorkspaceStatus() {
+        let plan = OverviewLayout.plan(
+            layout: .standard, composition: .mixed, hasJamfPro: true,
+            demoMode: true, aiSupported: true)
+        for section in [OverviewSection.aiInsight, .workspaceStatus] {
+            XCTAssertEqual(plan.first { $0.section == section }?.availability,
+                           .leftOut("Not shown in demo mode."))
+        }
+        let live = OverviewLayout.plan(
+            layout: .standard, composition: .mixed, hasJamfPro: true,
+            demoMode: false, aiSupported: true)
+        XCTAssertTrue(live.allSatisfy { $0.availability.isShown })
+    }
+
+    func testEnvironmentReasonStandsForTheMobileSection() {
+        let plan = OverviewLayout.plan(
+            layout: .standard, composition: .macsOnly, hasJamfPro: true,
+            demoMode: false, aiSupported: false)
+        XCTAssertEqual(plan.first { $0.section == .mobileDevices }?.availability.reason,
+                       "No mobile devices in the latest daily summary.")
+    }
+
+    func testHiddenWinsOverEnvironmentReason() {
+        var layout = OverviewLayout.standard
+        layout.setVisible(.mobileDevices, false)
+        let plan = OverviewLayout.plan(
+            layout: layout, composition: .macsOnly, hasJamfPro: true,
+            demoMode: false, aiSupported: true)
+        XCTAssertEqual(plan.first { $0.section == .mobileDevices }?.availability, .hiddenByLayout)
+    }
+}

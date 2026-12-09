@@ -202,6 +202,7 @@ struct OverviewView: View {
                 ForEach(sectionRows, id: \.self) { row in
                     sectionRow(row)
                 }
+                notShownList
             }
             .padding(EdgeInsets(top: Theme.Metrics.pagePadTop,
                                 leading: Theme.Metrics.pagePadH,
