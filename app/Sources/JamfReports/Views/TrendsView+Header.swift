@@ -71,33 +71,13 @@ extension TrendsView {
         }
     }
 
-    /// Filter available metrics based on data availability.
-    /// .mscpBandTrend only appears when mSCP band history exists.
-    /// .securityScore only appears when security score data exists.
-    /// The demo fleet has both series, and they show in demo mode even when
-    /// the shared store holds no live history.
+    /// The metrics this workspace's Trends offers (`TrendMetricOffer`).
     var availableMetrics: [TrendSeries.Metric] {
-        workspaceStore.availableMetrics.filter { metric in
-            // Offered where a day carries the metric: the demo workspace's series, or a live
-            // history by device type.
-            if metric.isMobile || metric.isProtect || metric.isSecurityCloud
-                || metric.isServerHealth || metric.isDeployment {
-                return workspaceStore.demoMode
-                    ? !points(for: metric).isEmpty : trendStore.offers(metric)
-            }
-            guard workspaceStore.demoMode || trendStore.offers(metric) else { return false }
-            switch metric {
-            case .mscpBandTrend:
-                return workspaceStore.demoMode || trendStore.hasMSCPBandHistory
-            case .securityScore:
-                return !points(for: .securityScore).isEmpty
-            case .stale, .osCurrent:
-                // School records these only for Macs, and OS currency only with a feed.
-                return !workspaceStore.isSchoolWorkspace || !points(for: metric).isEmpty
-            default:
-                return true
-            }
-        }
+        TrendMetricOffer.offered(
+            candidates: workspaceStore.availableMetrics, demoMode: workspaceStore.demoMode,
+            isSchool: workspaceStore.isSchoolWorkspace, storeOffers: { trendStore.offers($0) },
+            hasMSCPBandHistory: trendStore.hasMSCPBandHistory,
+            hasPoints: { !points(for: $0).isEmpty })
     }
 
     private func metricPill(_ m: TrendSeries.Metric) -> some View {
