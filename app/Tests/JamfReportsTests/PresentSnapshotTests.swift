@@ -137,7 +137,7 @@ final class PresentSnapshotTests: XCTestCase {
                        "High 2 · Low 1")
         XCTAssertEqual(snap.tiles.first { $0.figure.metric == .protectSignaturesBehind }?.figure.valueText,
                        "--", "an unreported figure shows a dash")
-        XCTAssertEqual(snap.notShown.map(\.wording), [.notWhilePresenting])
+        XCTAssertEqual(snap.notShown.map(\.wording), [.notWhilePresenting, .cannotShow])
         XCTAssertEqual(snap.changesStep, .dropped("What changed needs Jamf Pro with Macs."))
     }
 
@@ -166,7 +166,7 @@ final class PresentSnapshotTests: XCTestCase {
             candidates: TrendSeries.Metric.schoolMetrics, school: DemoData.schoolSnapshot)
         XCTAssertEqual(snap.kind, .school)
         XCTAssertEqual(snap.school?.total, DemoData.schoolSnapshot.devices.count)
-        XCTAssertEqual(snap.notShown.count, 3)
+        XCTAssertEqual(snap.notShown.count, 4, "three School sections and step 2")
         XCTAssertEqual(snap.changesStep, .dropped("What changed needs Jamf Pro with Macs."))
     }
 

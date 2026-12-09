@@ -62,16 +62,24 @@ struct PresentSnapshotBuilder {
             left = Self.schoolLeftOut
         }
         let changes = changesFigures(kind: kind, composition: composition)
+        let twoCollects = L("Needs two collects.")
+        let changesStep: StepOutcome = summaryCount < 2 ? .dropped(twoCollects) : changes.outcome
+        let overTimeStep: StepOutcome = summaryCount < 2
+            ? .dropped(twoCollects)
+            : metrics.isEmpty ? .dropped(L("No figure to chart yet.")) : .shown
+        // A dropped step is one line among the parts left out, with its reason.
+        for (step, outcome) in [(PresentStep.changes, changesStep), (.overTime, overTimeStep)] {
+            if case .dropped(let reason) = outcome {
+                left.append(LeftOut(name: step.title, wording: .cannotShow, detail: reason))
+            }
+        }
         return PresentSnapshot(
             asOf: newest?.parsedDate ?? DemoData.referenceDate, demoProfile: demo, store: store,
             kind: kind, composition: composition, summaryCount: summaryCount,
             devices: kind == .jamfPro ? deviceCounts() : nil, scoreCards: cards, tiles: tiles,
             standParts: parts, changes: changes.figures, adoption: adoption, school: schoolValues(kind),
             trendMetrics: metrics, labels: labels, story: settings.story, notShown: left,
-            changesStep: summaryCount < 2 ? .dropped(L("Needs two collects.")) : changes.outcome,
-            overTimeStep: summaryCount < 2
-                ? .dropped(L("Needs two collects."))
-                : metrics.isEmpty ? .dropped(L("No figure to chart yet.")) : .shown)
+            changesStep: changesStep, overTimeStep: overTimeStep)
     }
 
     // MARK: Step 1, Jamf Pro
