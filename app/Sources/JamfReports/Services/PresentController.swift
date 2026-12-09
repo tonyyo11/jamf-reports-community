@@ -101,9 +101,10 @@ final class PresentController {
     @ObservationIgnored private let summaryCheck: @Sendable (String) async -> Bool
     @ObservationIgnored private let loader: @Sendable (String, Bool) async -> PresentLoad
     @ObservationIgnored private var watched: WorkspaceStore?
-    /// The running open, and the minimize after the cover draws, for tests to await.
+    /// The running open, for tests to await.
     @ObservationIgnored private(set) var startTask: Task<Void, Never>?
-    @ObservationIgnored private(set) var minimizeTask: Task<Void, Never>?
+    /// Set when the cover goes up; the first cover to appear minimizes the main windows.
+    @ObservationIgnored private(set) var minimizePending = false
 
     init(
         registry: MainWindowRegistry = AppKitWindowRegistry(),
@@ -143,6 +144,15 @@ final class PresentController {
     func stopPresenting() {
         session = nil
         windowsCovered = false
+        minimizePending = false
+    }
+
+    /// A main window's cover is in its window. The registry draws each window before it
+    /// minimizes it, so the Dock and Mission Control show the cover, never the screen under it.
+    func coverAppeared() {
+        guard windowsCovered, minimizePending else { return }
+        minimizePending = false
+        registry.miniaturizeAll()
     }
 
     func end(reason: EndReason) {
@@ -181,15 +191,12 @@ final class PresentController {
         session.state = .ready(snapshot)
     }
 
-    /// Covers the main windows, then minimizes them on a later main-actor turn, after the cover
-    /// has drawn. Under a cover still up from an earlier session, nothing more happens.
+    /// Covers the main windows; they minimize once a cover appears (`coverAppeared`). Under a
+    /// cover still up from an earlier session, nothing more happens.
     private func cover() {
         guard !windowsCovered else { return }
         windowsCovered = true
-        minimizeTask = Task {
-            await Task.yield()
-            registry.miniaturizeAll()
-        }
+        minimizePending = true
     }
 
     /// Ends the session when the workspace or demo mode changes, with or without a main window.

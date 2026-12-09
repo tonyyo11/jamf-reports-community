@@ -17,6 +17,26 @@ struct PresentCoverView: View {
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.winBG.ignoresSafeArea())
+        // Minimizing waits for a cover to be in a window, so its Dock thumbnail shows the cover.
+        .onAppear { controller?.coverAppeared() }
+    }
+}
+
+/// `ContentView`'s root: the setup screens before a workspace, or the shell, each under
+/// Present's cover. `attach` adds the launch work to the shell's container, outside the cover.
+struct PresentRoot<BeforeShell: View, Shell: View, Attached: View>: View {
+    let covered: Bool
+    let showsShell: Bool
+    @ViewBuilder let beforeShell: () -> BeforeShell
+    @ViewBuilder let shell: () -> Shell
+    let attach: (PresentCoverContainer<Shell>) -> Attached
+
+    var body: some View {
+        if showsShell {
+            attach(PresentCoverContainer(covered: covered, content: shell))
+        } else {
+            PresentCoverContainer(covered: covered, content: beforeShell)
+        }
     }
 }
 

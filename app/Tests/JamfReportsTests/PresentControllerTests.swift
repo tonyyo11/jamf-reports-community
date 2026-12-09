@@ -72,7 +72,7 @@ final class PresentControllerTests: XCTestCase {
         controller.open(workspace: liveWorkspace())
         await controller.startTask?.value
         guard case .unreadable = controller.session?.state else {
-            return XCTFail("expected unreadable, got \(String(describing: controller.session?.state))")
+            return XCTFail("expected unreadable")
         }
         XCTAssertNil(controller.session?.snapshot)
     }
@@ -88,8 +88,12 @@ final class PresentControllerTests: XCTestCase {
         }
         controller.open(workspace: liveWorkspace())
         await controller.startTask?.value
+        XCTAssertEqual(registry.miniaturizeCount, 0, "nothing minimizes before a cover appears")
+        controller.coverAppeared()
+        controller.coverAppeared()
         await fulfillment(of: [minimized], timeout: 5)
         XCTAssertEqual(coveredAtMinimize, true)
+        XCTAssertEqual(registry.miniaturizeCount, 1, "the second window's cover adds nothing")
         XCTAssertNotNil(controller.session?.snapshot)
         XCTAssertEqual(controller.session?.metric, controller.session?.snapshot?.trendMetrics.first)
     }
@@ -100,7 +104,7 @@ final class PresentControllerTests: XCTestCase {
         let workspace = liveWorkspace()
         controller.open(workspace: workspace)
         await controller.startTask?.value
-        await controller.minimizeTask?.value
+        controller.coverAppeared()
         controller.presentWindowClosed(controller.session)
         XCTAssertNil(controller.session)
         XCTAssertTrue(controller.windowsCovered, "CUJ 4b: the cover stays")
@@ -108,12 +112,110 @@ final class PresentControllerTests: XCTestCase {
         // Reopening under the cover skips the cover step.
         controller.open(workspace: workspace)
         await controller.startTask?.value
+        controller.coverAppeared()
         XCTAssertNotNil(controller.session?.snapshot)
         XCTAssertEqual(registry.miniaturizeCount, 1)
 
         controller.stopPresenting()
         XCTAssertNil(controller.session)
         XCTAssertFalse(controller.windowsCovered)
+    }
+
+    /// Holds the load until released, and counts the loads started.
+    actor Gate {
+        private var released = false
+        private(set) var loads = 0
+        private(set) var schoolFlags: [Bool] = []
+        func wait(isSchool: Bool) async {
+            loads += 1
+            schoolFlags.append(isSchool)
+            while !released { await Task.yield() }
+        }
+        func release() { released = true }
+    }
+
+    private func gated(_ gate: Gate, registry: FakeRegistry = FakeRegistry()) -> PresentController {
+        PresentController(
+            registry: registry, summaryCheck: { _ in true },
+            loader: { _, isSchool in
+                await gate.wait(isSchool: isSchool)
+                return Self.load()
+            })
+    }
+
+    private func preparing(_ controller: PresentController) async {
+        await settle {
+            if case .preparing = controller.session?.state { true } else { false }
+        }
+    }
+
+    func testOpeningTwiceKeepsOneSessionAndOneLoad() async {
+        let gate = Gate()
+        let controller = gated(gate)
+        let workspace = liveWorkspace()
+        controller.open(workspace: workspace)
+        let first = controller.session
+        await preparing(controller)
+        controller.open(workspace: workspace)
+        XCTAssertTrue(controller.session === first)
+        await gate.release()
+        await controller.startTask?.value
+        let loads = await gate.loads
+        XCTAssertEqual(loads, 1)
+        XCTAssertNotNil(controller.session?.snapshot)
+    }
+
+    func testStopDuringLoadingLeavesNoSessionOrCover() async {
+        let gate = Gate()
+        let registry = FakeRegistry()
+        let controller = gated(gate, registry: registry)
+        controller.open(workspace: liveWorkspace())
+        await preparing(controller)
+        XCTAssertTrue(controller.windowsCovered)
+        controller.stopPresenting()
+        await gate.release()
+        await controller.startTask?.value
+        XCTAssertNil(controller.session)
+        XCTAssertFalse(controller.windowsCovered)
+        controller.coverAppeared()
+        XCTAssertEqual(registry.miniaturizeCount, 0)
+    }
+
+    func testAWorkspaceChangeDuringLoadingEndsTheSessionAndDropsTheLoad() async {
+        let gate = Gate()
+        let controller = gated(gate)
+        let workspace = liveWorkspace()
+        controller.open(workspace: workspace)
+        await preparing(controller)
+        workspace.profile = "present-test-other"
+        await settle { controller.session == nil }
+        await gate.release()
+        await controller.startTask?.value
+        XCTAssertNil(controller.session)
+        XCTAssertTrue(controller.windowsCovered)
+    }
+
+    func testASchoolWorkspaceLoadsTheSchoolSnapshot() async {
+        let gate = Gate()
+        let controller = gated(gate)
+        let workspace = liveWorkspace()
+        workspace.profiles = [JamfCLIProfile(
+            name: "present-test", url: "", schedules: 0, status: .idle, authMethod: "apikey",
+            product: .school, platformLevel: nil)]
+        XCTAssertTrue(workspace.environmentProducts.isSchool)
+        controller.open(workspace: workspace)
+        await gate.release()
+        await controller.startTask?.value
+        let flags = await gate.schoolFlags
+        XCTAssertEqual(flags, [true])
+        XCTAssertEqual(controller.session?.snapshot?.kind, .school)
+        // The real loader reads the School snapshot only for School; no file is read here.
+        let load = PresentController.load(profile: "present-test-no-such-workspace", isSchool: true)
+        XCTAssertNotNil(load.school)
+        XCTAssertNil(load.school?.devicesDate)
+        XCTAssertNil(
+            PresentController.load(profile: "present-test-no-such-workspace", isSchool: false)
+                .school)
     }
 
     func testClosingAnEarlierWindowLeavesANewerSession() async {

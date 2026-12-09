@@ -47,10 +47,21 @@ struct ContentView: View {
     var body: some View {
         // Set here, below the store, so a Customize Apply re-renders every screen.
         root.environment(\.percentFormat, workspace.percentFormat)
+            .background(MainWindowRegistrar { present?.registry.register($0) })
+    }
+
+    /// Every branch sits under Present's cover; the launch work attaches to the shell's
+    /// container, so it runs once however often the cover comes and goes (spec §4).
+    private var root: some View {
+        PresentRoot(
+            covered: present?.windowsCovered ?? false,
+            showsShell: !(workspace.profiles.isEmpty && !workspace.demoMode)
+                && !showExistingCLISetup,
+            beforeShell: { beforeShell }, shell: { shell }, attach: { withLaunchWork($0) })
     }
 
     @ViewBuilder
-    private var root: some View {
+    private var beforeShell: some View {
         if workspace.profiles.isEmpty && !workspace.demoMode {
             if userPickedOnboarding {
                 OnboardingView(onStartOver: { userPickedOnboarding = false })
@@ -69,8 +80,6 @@ struct ContentView: View {
             ExistingCLISetupView(profiles: workspace.profiles)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.Colors.winBG.ignoresSafeArea())
-        } else {
-            coveredShell
         }
     }
 
@@ -169,11 +178,9 @@ struct ContentView: View {
         .motionSafeAnimation(.snappy, value: workspace.toast != nil)
     }
 
-    /// The shell, or Present's cover over it. The launch work and the notification receivers sit
-    /// on the container, which keeps its identity while the cover comes and goes (spec §4).
-    private var coveredShell: some View {
-        PresentCoverContainer(covered: present?.windowsCovered ?? false) { shell }
-            .background(MainWindowRegistrar { present?.registry.register($0) })
+    /// The launch work and the notification receivers, on the shell's cover container.
+    private func withLaunchWork(_ container: some View) -> some View {
+        container
             .onReceive(NotificationCenter.default.publisher(for: .cycleSidebar)) { _ in
                 cycleSidebar()
             }
@@ -208,6 +215,10 @@ struct ContentView: View {
                         ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
                     tab = newTab
                 }
+            }
+            // The cover took the Add sheet down; cleared, it does not come back on Stop presenting.
+            .onChange(of: present?.windowsCovered == true) { _, covered in
+                if covered { addRequest = nil }
             }
             // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
             // Protect there removes the Protect tab; do not leave the detail pane on one.
