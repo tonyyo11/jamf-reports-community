@@ -96093,6 +96093,46 @@
         }
       }
     },
+    "No Jamf School device list collected yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Jamf-School-Geräteliste erfasst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se ha recopilado ninguna lista de dispositivos de Jamf School."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune liste d’appareils Jamf School collectée pour l’instant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun elenco di dispositivi Jamf School raccolto finora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School のデバイスリストはまだ収集されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma lista de dispositivos do Jamf School coletada ainda."
+          }
+        }
+      }
+    },
     "No Mac is behind a fix for an actively exploited vulnerability." : {
       "localizations" : {
         "de" : {
@@ -116193,6 +116233,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apresentar"
+          }
+        }
+      }
+    },
+    "Present couldn't read this workspace's summaries" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Präsentationsmodus konnte die Zusammenfassungen dieses Arbeitsbereichs nicht lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo presentación no ha podido leer los resúmenes de este espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode présentation n’a pas pu lire les résumés de cet espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La modalità presentazione non è riuscita a leggere i riepiloghi di questo spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレゼンテーションモードでこのワークスペースのサマリを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modo de apresentação não conseguiu ler os resumos deste espaço de trabalho"
           }
         }
       }
@@ -147008,6 +147088,46 @@
         }
       }
     },
+    "The macOS adoption chart couldn't be drawn." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das macOS-Verbreitungsdiagramm konnte nicht gezeichnet werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido dibujar el gráfico de adopción de macOS."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le graphique d’adoption de macOS n’a pas pu être dessiné."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile disegnare il grafico di adozione di macOS."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS の導入状況グラフを描画できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível desenhar o gráfico de adoção do macOS."
+          }
+        }
+      }
+    },
     "The macOS donuts on Overview and Security Posture show the %lld versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version." : {
       "localizations" : {
         "de" : {
@@ -147810,6 +147930,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de origem é movida para %@ e nunca é excluída."
+          }
+        }
+      }
+    },
+    "The summary files are there, but none could be read. Collect again, then open Present." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zusammenfassungsdateien sind vorhanden, aber keine konnte gelesen werden. Erfassen Sie erneut und öffnen Sie dann den Präsentationsmodus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de resumen están ahí, pero no se ha podido leer ninguno. Vuelva a recopilar y abra el modo presentación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers de résumé sont présents, mais aucun n’a pu être lu. Collectez à nouveau, puis ouvrez le mode présentation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I file di riepilogo sono presenti, ma nessuno è leggibile. Eseguire di nuovo la raccolta, quindi aprire la modalità presentazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サマリファイルはありますが、どれも読み取れませんでした。もう一度収集してから、プレゼンテーションモードを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os arquivos de resumo existem, mas nenhum pôde ser lido. Colete novamente e abra o modo de apresentação."
           }
         }
       }
