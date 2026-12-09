@@ -199,6 +199,28 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertEqual(png.prefix(4), Data([0x89, 0x50, 0x4E, 0x47]))
     }
 
+    /// Map keys another Mac could write: only the app's own words are drawn.
+    func testCaptionsDrawOnlyTheAppsOwnKeys() {
+        XCTAssertEqual(
+            PresentSnapshotBuilder.alertCaption(
+                ["Low": 1, "high": 2, "alex@example.invalid": 9]),
+            "High 2 · Low 1")
+        XCTAssertNil(PresentSnapshotBuilder.alertCaption(["SERIAL-ABC123": 4]))
+        let platforms = MobileSummary(
+            managed: 7, unmanaged: 0,
+            platforms: ["iOS": MobileSummary(managed: 3, unmanaged: 0),
+                        "macbook-of-alex": MobileSummary(managed: 4, unmanaged: 0)])
+        XCTAssertEqual(PresentSnapshotBuilder.platformCaption(platforms), "iOS 3")
+        var school = DemoData.schoolSnapshot
+        school.devices.append(SchoolFleetService.Device(
+            id: "x", name: "n", serial: "s", model: "m", os: "ops-mac-07 1.0", isManaged: true,
+            isSupervised: true, lastCheckin: nil, inTrash: false))
+        let values = SchoolTileValues.make(snapshot: school, staleDays: 30, now: Date())
+        XCTAssertEqual(values.platformCounts.map(\.count).reduce(0, +), school.devices.count)
+        XCTAssertNotNil(values.platformCounts.first { $0.platform == "Unknown" })
+        XCTAssertFalse(values.platformCounts.contains { $0.platform.contains("ops-mac") })
+    }
+
     func testSummariesOlderThanTheOpeningRangeStillDateTheSnapshot() {
         let snap = make(
             [summary("2026-01-05", macs: 40), summary("2026-03-02", macs: 42)],

@@ -209,25 +209,32 @@ struct PresentSnapshotBuilder {
         }
     }
 
-    /// "High 2 · Low 1", in the HTML report's Protect order: high, medium, low, informational,
-    /// then any other by name.
+    /// Jamf Protect's severities, in the HTML report's order.
+    static let protectSeverities = ["high", "medium", "low", "informational"]
+
+    /// "High 2 · Low 1". A key another Mac's summary could hold that is not one of Protect's
+    /// severities is left out of the caption; the tile's figure still counts it.
     static func alertCaption(_ counts: [String: Int]?) -> String? {
-        guard let counts, !counts.isEmpty else { return nil }
-        let order = ["high", "medium", "low", "informational"]
-        let keys = order.filter { counts[$0] != nil }
-            + counts.keys.filter { !order.contains($0.lowercased()) }.sorted()
-        let ordered = keys.isEmpty ? counts.keys.sorted() : keys
-        return ordered.compactMap { key in
-            counts[key].map { "\(ManagementDetail.severityValue(key)) \($0)" }
+        guard let counts else { return nil }
+        let lowered = Dictionary(
+            counts.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: +)
+        let parts = protectSeverities.compactMap { key in
+            lowered[key].map { "\(ManagementDetail.severityValue(key)) \($0)" }
         }
-            .joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// Managed devices per platform, largest first then by name, zero counts left out.
+    /// The `MobileSummary.platforms` keys the app writes (`SummaryDeviceMaps.mobilePlatform`,
+    /// `MobileSummary.platformKey`).
+    static let mobilePlatforms: Set<String> = ["iOS", "iPadOS", "tvOS", "visionOS", "Other"]
+
+    /// Managed devices per platform, largest first then by name, zero counts left out. A key
+    /// not in `mobilePlatforms` is left out of the caption, as the Overview's device types are;
+    /// the tile's figure still counts it.
     static func platformCaption(_ summary: MobileSummary?) -> String? {
         guard let platforms = summary?.platforms else { return nil }
         let rows = platforms.compactMap { key, value in
-            value.managed > 0 ? (key, value.managed) : nil
+            value.managed > 0 && mobilePlatforms.contains(key) ? (key, value.managed) : nil
         }
             .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
         return rows.isEmpty ? nil : rows.map { "\(LShown($0.0)) \($0.1)" }.joined(separator: " · ")

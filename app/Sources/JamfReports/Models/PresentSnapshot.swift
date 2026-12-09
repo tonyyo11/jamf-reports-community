@@ -55,14 +55,23 @@ struct SchoolTileValues: Equatable, Sendable {
     let stale: Int
     let staleDays: Int
 
+    /// The platform words a School device's OS gives (`SchoolFleetService.Device.platform`).
+    static let knownPlatforms: Set<String> = ["iOS", "iPadOS", "macOS", "tvOS", "visionOS"]
+
     static func make(
         snapshot: SchoolFleetService.Snapshot, staleDays: Int, now: Date
     ) -> SchoolTileValues {
-        SchoolTileValues(
+        // A word not on the list joins "Unknown", so the counts still add up to the total.
+        var counts: [String: Int] = [:]
+        for row in snapshot.platformCounts {
+            counts[knownPlatforms.contains(row.platform) ? row.platform : "Unknown",
+                   default: 0] += row.count
+        }
+        return SchoolTileValues(
             total: snapshot.devices.count,
-            platformCounts: snapshot.platformCounts.map {
-                PlatformCount(platform: $0.platform, count: $0.count)
-            },
+            platformCounts: counts
+                .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+                .map { PlatformCount(platform: $0.key, count: $0.value) },
             managed: snapshot.managed, supervised: snapshot.supervised,
             stale: snapshot.staleCount(atDays: staleDays, now: now), staleDays: staleDays)
     }
