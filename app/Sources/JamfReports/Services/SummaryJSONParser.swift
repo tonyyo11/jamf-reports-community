@@ -234,11 +234,13 @@ struct DailySummary: Codable, Identifiable, Sendable {
 
     /// This day for Present: the fields that name a Mac, a person, a tenant or a credential are
     /// cleared (`collectedByHost`, `provenance`) or renamed (`serverCredentialExpiries` keys become
-    /// `credential-1…n` in key order). `DailySummaryPresentingTests` classifies every stored field.
+    /// `credential-1…n` in key order), and `staleSource`, a snapshot file name nothing in Present
+    /// reads, is cleared. `DailySummaryPresentingTests` classifies every stored field.
     func forPresenting() -> DailySummary {
         var presented = self
         presented.collectedByHost = nil
         presented.provenance = nil
+        presented.staleSource = nil
         if let expiries = serverCredentialExpiries {
             let ordered = expiries.sorted { $0.key < $1.key }
             presented.serverCredentialExpiries = Dictionary(

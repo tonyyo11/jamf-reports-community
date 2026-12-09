@@ -182,8 +182,9 @@ final class PresentController {
         let store = TrendStore()
         if let load {
             let generation = store.beginLoading()
+            // A fixed token: nothing reads the private store's profile, so it holds no name.
             store.apply(
-                load.trendSnapshot, profile: session.profile, range: session.range,
+                load.trendSnapshot, profile: "present", range: session.range,
                 generation: generation)
         }
         let snapshot = PresentSnapshot.make(load: load, store: store, settings: session.settings)
