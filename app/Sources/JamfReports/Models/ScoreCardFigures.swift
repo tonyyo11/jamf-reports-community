@@ -97,7 +97,8 @@ enum ScoreCardFigures {
             parts.append(staleRule.checkedInLabel(shortUnit: true))
         }
         if values.count >= 2, let comparisonDate {
-            parts.append(L("vs \(OverviewView.comparisonDateFormatter.string(from: comparisonDate))"))
+            let day = OverviewView.comparisonDateFormatter.string(from: comparisonDate)
+            parts.append(L("vs \(day)"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
