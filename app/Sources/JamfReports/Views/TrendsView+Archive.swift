@@ -4,7 +4,9 @@ extension TrendsView {
     // MARK: Snapshot archive (timeline of weekly bars)
 
     var snapshotArchive: some View {
-        Card(padding: Theme.Metrics.cardPad) {
+        let hero = heroModel
+        let trendDates = hero.dates
+        return Card(padding: Theme.Metrics.cardPad) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -38,7 +40,7 @@ extension TrendsView {
                     }
                 }
 
-                let currentMetricValues = values
+                let currentMetricValues = hero.values
                 let lastIdx = currentMetricValues.indices.last
                 let rangeMax = max(currentMetricValues.max() ?? 1.0, 1.0)
                 HStack(spacing: 4) {
@@ -136,14 +138,17 @@ extension TrendsView {
         isExporting = true
         defer { isExporting = false }
 
-        let pts = trendPoints
+        let hero = heroModel
+        let pts = hero.points
         let m = metric
-        let dom = chartDomain
-        let changes = definitionChanges
-        let levels = alertLevels
+        let dom = hero.domain
+        let changes = hero.definitionChanges
+        let levels = hero.alertLevels
 
+        // The takeaway's model is built inside the English scope, so its words are English.
         let (label, subtitle) = Self.exportTitles(
-            points: pts, label: { metricLabel(m) }, takeaway: { m == metric ? takeawayText : nil })
+            points: pts, label: { metricLabel(m) },
+            takeaway: { m == metric ? heroModel.takeawayText : nil })
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
@@ -153,7 +158,7 @@ extension TrendsView {
         ) {
             ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
                             definitionChanges: changes, alertLevels: levels,
-                            shadesAlerts: workspaceStore.chartStory.tellsTakeaway)
+                            shadesAlerts: hero.shadesAlerts)
         }
 
         if case .failure(let error) = exportResult {

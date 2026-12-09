@@ -13,8 +13,6 @@ struct TrendsView: View {
     @AppStorage("trendPillMiniCharts") var showsPillMiniCharts = true
     @AppStorage(ComparedChartSelection.storageKey) var comparedStored = ""
 
-    // WCAG 1.4.4: Dynamic Type scaling for KPI numerals
-    @ScaledMetric(relativeTo: .largeTitle) var heroMetricSize: CGFloat = 44
     /// Shared, navigation-surviving instance (see WorkspaceStore.trendStore) so
     /// re-entering Trends shows cached charts instantly instead of a cold scan.
     var trendStore: TrendStore { workspaceStore.trendStore }
@@ -25,25 +23,6 @@ struct TrendsView: View {
     @State var range: TrendRange = .w4
     @State var isArchiving = false
     @State var isExporting = false
-
-    var trendPoints: [TrendPoint] {
-        workspaceStore.demoMode
-            ? TrendDemoSeries.points(for: metric, range: range, workspace: workspaceStore.profile)
-            : trendStore.points(metric: metric)
-    }
-
-    var values: [Double] {
-        trendPoints.map(\.value)
-    }
-
-    var trendDates: [Date] {
-        trendPoints.map(\.date)
-    }
-
-    /// The workspace's `alerts:` levels on the shown figure; none in demo mode.
-    var alertLevels: [AlertLevel] {
-        workspaceStore.demoMode ? [] : workspaceStore.alertLevels.filter { $0.metric == metric }
-    }
 
     /// Stretches of the line past an alert level, each with the points where it crosses the
     /// level, so the shading meets the line. A stretch never crosses a segment break, which
@@ -80,8 +59,6 @@ struct TrendsView: View {
         return runs
     }
 
-    /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
-    /// two, and for the band chart, which has no one figure.
     /// The takeaway's "since" day: the Mac's region on screen, English inside
     /// `Localization.english`, where the PNG export builds its subtitle.
     nonisolated static func takeawaySince(
@@ -89,17 +66,6 @@ struct TrendsView: View {
     ) -> String {
         let locale = Localization.isEnglishOnly ? Locale(identifier: "en_US") : region
         return date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
-    }
-
-    var takeawayText: String? {
-        guard metric != .mscpBandTrend, workspaceStore.chartStory.tellsTakeaway else { return nil }
-        let run = workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
-        guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
-        return TrendChange.takeaway(
-            label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
-            since: Self.takeawaySince(first.date),
-            // Whole, as the hero number and Min · Max · Avg print it beside this line.
-            format: .whole, range: TrendChange.range(of: run.map(\.value)))
     }
 
     /// "Alert below 90%", the rule as the chart labels its line.
@@ -111,42 +77,38 @@ struct TrendsView: View {
         return level.isBelow ? L("Alert below \(value)") : L("Alert above \(value)")
     }
 
-    /// The points Min · Max · Avg reads: the newest run measured one way (all of them when the
-    /// figure's definition did not change in range).
-    var statsRun: [TrendPoint] {
-        workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
-    }
-
-    /// Days in range where the shown figure's definition changed; none in demo mode.
-    var definitionChanges: [Date] {
-        workspaceStore.demoMode ? [] : trendStore.definitionChangeDates(metric: metric)
-    }
-
-    var chartDomain: ClosedRange<Date>? {
-        if workspaceStore.demoMode {
-            return TrendDemoSeries.chartDomain(
-                for: metric, range: range, workspace: workspaceStore.profile)
-        }
-        return trendStore.chartDomain
-    }
-
-    /// The mSCP band series the hero chart stacks. In demo mode it is the demo
-    /// fleet's, never the tenant's the shared store may still hold.
-    var mscpStackedSeries: [ChartSeries] {
-        workspaceStore.demoMode
-            ? TrendDemoSeries.mscpStackedSeries(range: range)
-            : trendStore.mscpStackedSeries()
-    }
-
     /// A metric's name as the pills show it: the configured compliance
     /// benchmark and EDR agent in place of the generic names.
     func metricLabel(_ m: TrendSeries.Metric) -> String {
-        return m.displayLabel(
+        m.displayLabel(metricLabelInputs)
+    }
+
+    var metricLabelInputs: MetricLabelInputs {
+        MetricLabelInputs(
             benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
             edrAgentName: workspaceStore.edrAgentName,
             complianceIsProxy: complianceIsProxy,
-            staleDays: workspaceStore.configState.staleRule.days
-        )
+            staleDays: workspaceStore.configState.staleRule.days)
+    }
+
+    /// The hero chart's values for the shown metric and range: the demo workspace's series in
+    /// demo mode, otherwise the shared store's.
+    var heroModel: TrendsHeroModel {
+        TrendsHeroModel.make(
+            store: trendStore, metric: metric, range: range, story: workspaceStore.chartStory,
+            labels: metricLabelInputs, alertLevels: workspaceStore.alertLevels,
+            demoProfile: workspaceStore.demoMode ? workspaceStore.profile : nil,
+            percentFormat: percentFormat)
+    }
+
+    /// Open in Finder and the baseline picker; the picker lists no tenant's baselines in demo.
+    var heroActions: TrendsHeroActions {
+        TrendsHeroActions(
+            opensSummariesFolder: !workspaceStore.demoMode,
+            openSummariesFolder: { openSummariesFolder() },
+            baselineNames: workspaceStore.demoMode ? [] : trendStore.mscpBaselineNames,
+            selectedBaseline: trendStore.primaryMSCPBaseline,
+            selectBaseline: { trendStore.selectMSCPBaseline($0) })
     }
 
     /// The demo history is a benchmark's; a live one names the proxy when its newest figure is.
@@ -162,21 +124,6 @@ struct TrendsView: View {
 
     static func archivedSummaries(_ count: Int) -> String {
         (count == 1 ? L("\(count) archived summary") : L("\(count) archived summaries"))
-    }
-
-    var chartYDomain: ClosedRange<Double> {
-        // An alert level above every value still has to be on the chart.
-        let shown = values + alertLevels.map(\.threshold)
-        if metric.unit == "%", workspaceStore.chartStory.tellsTakeaway,
-           let fitted = Self.fittedPercentDomain(shown) {
-            return fitted
-        }
-        return Self.chartYDomain(metric: metric, values: shown)
-    }
-
-    /// The percentage axis's ticks: quarters on 0–100, else steps that fit the fitted span.
-    var percentTicks: [Double] {
-        Self.percentTicks(for: chartYDomain)
     }
 
     /// `charts.story` guided and annotated: a percentage's axis fitted to its values so a
@@ -246,46 +193,6 @@ struct TrendsView: View {
         let step = pow(10, floor(log10(target))) / 5
         return (target / step).rounded(.up) * step
     }
-
-    func nearestPoint(to date: Date?) -> TrendPoint? {
-        guard let date else { return nil }
-        return trendPoints.min {
-            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-        }
-    }
-
-    /// Nil when the metric has no points in range.
-    func displayVal(_ selected: TrendPoint?) -> Double? {
-        selected?.value ?? currentValue
-    }
-
-    /// The newest summary's figure; nil when that summary did not measure the metric, since
-    /// the line's last point is then an older day (`TrendStore.currentPoints`).
-    var currentValue: Double? {
-        workspaceStore.demoMode
-            ? trendPoints.last?.value
-            : trendStore.currentPoints(metric: metric).last?.value
-    }
-
-    func displayDate(_ selected: TrendPoint?) -> String {
-        let d = selected?.date ?? trendPoints.last?.date ?? Date()
-        return SummaryJSONParser.dateFormatter.string(from: d)
-    }
-
-    private var startVal: Double { changeValues.first ?? 0 }
-    private var endVal: Double { changeValues.last ?? 0 }
-
-    /// The values the hero's change compares: for a metric whose definition can change (the
-    /// Security Score, compliance, patch) only the days since it last changed.
-    private var changeValues: [Double] { changeSeries(for: metric, values) }
-
-    func changeSeries(for m: TrendSeries.Metric, _ series: [Double]) -> [Double] {
-        guard !workspaceStore.demoMode,
-              let run = TrendStore.comparableValues(of: m, in: trendStore.filteredSummaries)
-        else { return series }
-        return run
-    }
-    var delta: Double { endVal - startVal }
 
     /// Below this baseline (in the metric's own units), a relative-change
     /// percentage is not meaningful — a tiny absolute move off a near-zero
@@ -413,39 +320,6 @@ struct TrendsView: View {
         return change.heroText(relativeChange: relative)
     }
 
-    var heroChange: TrendChange? {
-        Self.trendChange(metric: metric, series: changeValues, format: percentFormat)
-    }
-
-    var heroChangeText: String {
-        Self.heroChangeText(metric: metric, series: changeValues, format: percentFormat)
-    }
-
-    func verdictColor(_ verdict: TrendChange.Verdict) -> Color {
-        switch verdict {
-        case .better: Theme.Colors.ok
-        case .worse: Theme.Colors.danger
-        case .neutral: Theme.Text.tertiary(contrast)
-        }
-    }
-
-    /// "Apr 1 → Apr 25 · 12 weeks" — used as the hero header date-range pill.
-    var rangeBadgeText: String {
-        let f = SummaryJSONParser.dateFormatter
-        guard let first = trendDates.first, let last = trendDates.last else {
-            return L("No snapshots")
-        }
-        if first == last {
-            return f.string(from: first)
-        }
-        let weeks = max(
-            1,
-            Int((last.timeIntervalSince(first) / (7 * 24 * 3600)).rounded())
-        )
-        let suffix = weeks == 1 ? L("1 week") : L("\(weeks) weeks")
-        return "\(f.string(from: first)) → \(f.string(from: last)) · \(suffix)"
-    }
-
     var body: some View {
         PageScaffold(spacing: 16) {
             if !workspaceStore.demoMode && (!trendStore.isLoaded(for: workspaceStore.profile)
@@ -466,7 +340,10 @@ struct TrendsView: View {
                     }
                 }
                 metricPicker
-                HeroSelectionHost(resetOn: range) { heroChart(selection: $0) }
+                let hero = heroModel
+                HeroSelectionHost(resetOn: range) {
+                    TrendsHeroChart(model: hero, selection: $0, actions: heroActions)
+                }
                 aiInsightCard
                 comparisonRow
                 snapshotArchive

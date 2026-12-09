@@ -2,120 +2,8 @@ import SwiftUI
 import Charts
 
 extension TrendsView {
-    /// `charts.story: annotated`: the line's high and low and its largest move between two
-    /// joined points. nil below that level, for the band chart and for a flat line.
-    var storyHighlights: TrendHighlights? {
-        guard workspaceStore.chartStory.annotates, metric != .mscpBandTrend else { return nil }
-        let segments = Self.lineSegmentIndices(trendPoints.map(\.date), breaks: definitionChanges)
-        return TrendHighlights.compute(
-            trendPoints.map { TrendHighlights.Point(date: $0.date, value: $0.value) },
-            segments: segments)
-    }
-
-    /// Shapes only: the words are in the facts row above the chart (`storyFacts`), where they
-    /// cannot collide on a flat line. Each shape matches its fact's swatch.
-    @ChartContentBuilder
-    func highlightMarks(label: String) -> some ChartContent {
-        if let highlights = storyHighlights {
-            // The line's own colour would hide them on its dots.
-            let colour = Theme.Colors.fg
-            PointMark(x: .value("Date", highlights.high.date), y: .value(label, highlights.high.value))
-                .symbol(.triangle).symbolSize(110).foregroundStyle(colour)
-                .accessibilityLabel(L("High"))
-            PointMark(x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
-                .symbol(.square).symbolSize(90).foregroundStyle(colour)
-                .accessibilityLabel(L("Low"))
-            // A move, so the stretch of line it ran along, not a point that could cover the high.
-            if let change = highlights.largestChange {
-                ForEach([change.from, change.to], id: \.date) { point in
-                    LineMark(x: .value("Date", point.date), y: .value(label, point.value),
-                             series: .value("Segment", 90_000))
-                        .foregroundStyle(colour.opacity(0.35))
-                        .lineStyle(StrokeStyle(lineWidth: 7, lineCap: .round))
-                        .accessibilityLabel(L("Largest change"))
-                }
-            }
-        }
-    }
-
     /// Gaps the facts row names one by one; earlier ones are counted.
     nonisolated static let maxGapFacts = 2
-
-    /// The facts the story adds, in one row above the chart: each alert level (and, from
-    /// guided, how many snapshots fell past it), then at annotated the high, low, largest change
-    /// and average with their dates.
-    var storyFacts: [TrendStoryFact] {
-        guard metric != .mscpBandTrend else { return [] }
-        let unit = metric.unit
-        func day(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
-        var facts = alertLevels.map { level in
-            var text = Self.alertLevelText(level, unit: unit)
-            if workspaceStore.chartStory.tellsTakeaway, !trendPoints.isEmpty {
-                let past = TrendHighlights.countPast(trendPoints.map(\.value),
-                                                     threshold: level.threshold, below: level.isBelow)
-                text += " · " + (level.isBelow
-                    ? L("below it on \(past) of \(trendPoints.count) snapshots")
-                    : L("above it on \(past) of \(trendPoints.count) snapshots"))
-            }
-            return TrendStoryFact(shape: .dashedLine, text: text, tone: Theme.Colors.warn)
-        }
-        // An unexplained break in the line reads as a change in the fleet or the measurement.
-        let gaps = Self.lineGaps(trendPoints.map(\.date))
-        for gap in gaps.suffix(Self.maxGapFacts) {
-            facts.append(TrendStoryFact(shape: .gap, text: L("No snapshots between \(day(gap.from)) and \(day(gap.to))")))
-        }
-        if gaps.count > Self.maxGapFacts {
-            let more = gaps.count - Self.maxGapFacts
-            facts.append(TrendStoryFact(shape: nil, text: more == 1
-                ? L("\(more) earlier gap") : L("\(more) earlier gaps")))
-        }
-        if let h = storyHighlights {
-            facts.append(TrendStoryFact(shape: .triangle, text: L("High \(Self.metricValueText(h.high.value, unit: unit)), \(day(h.high.date))")))
-            facts.append(TrendStoryFact(shape: .square, text: L("Low \(Self.metricValueText(h.low.value, unit: unit)), \(day(h.low.date))")))
-            if let change = h.largestChange {
-                let size = TrendChange(metric: metric, first: change.from.value, last: change.to.value,
-                                       format: percentFormat).pillText
-                facts.append(TrendStoryFact(shape: .segment, text: L("Largest change \(size), \(day(change.from.date)) to \(day(change.to.date))")))
-            }
-            if let avg = Self.valueStats(values)?.avg {
-                facts.append(TrendStoryFact(shape: nil, text: L("Average \(Self.metricValueText(avg, unit: unit))")))
-            }
-        }
-        return facts
-    }
-
-    /// Under the Security Score chart when its inputs changed inside the visible range.
-    @ViewBuilder
-    var scoreDefinitionCaption: some View {
-        if metric == .securityScore, !workspaceStore.demoMode,
-           let note = trendStore.securityScoreDefinitionNote(
-               edrAgentName: workspaceStore.edrAgentName) {
-            Text(note)
-                .font(.footnote)
-                .foregroundStyle(Theme.Text.tertiary(contrast))
-                .fixedSize(horizontal: false, vertical: true)
-        } else if metric.isDeployment, let note = trendStore.deploymentLevelsNote(metric: metric) {
-            Text(note)
-                .font(.footnote)
-                .foregroundStyle(Theme.Text.tertiary(contrast))
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let changed = definitionChanges.last {
-            let day = changed.formatted(.dateTime.month(.abbreviated).day())
-            let reason = (workspaceStore.demoMode ? nil : trendStore.definitionChangeReason(metric: metric))
-                .map { L("From \(day): \($0)") }
-            Text([reason, L("The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way.")]
-                .compactMap { $0 }.joined(separator: " "))
-                .font(.footnote)
-                .foregroundStyle(Theme.Text.tertiary(contrast))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// The band scale is applied to every metric, so Charts would list its domain (the band
-    /// fallback "Band") under single-line charts. Only the band chart gets a legend.
-    var heroLegendVisibility: Visibility {
-        metric == .mscpBandTrend ? .automatic : .hidden
-    }
 
     /// Band legend for the live stacked-area chart.
     var liveBandsLegend: some View {
@@ -157,7 +45,7 @@ extension TrendsView {
         }
 
         return Group {
-            if let domain = chartDomain {
+            if let domain = heroModel.domain {
                 Chart {
                     ForEach(bands, id: \.label) { band in
                         ForEach(Array(band.points.enumerated()), id: \.offset) { _, point in
@@ -172,7 +60,7 @@ extension TrendsView {
                 }
                 .chartXScale(domain: domain)
                 .chartXAxis {
-                    trendXAxisMarks(for: range)
+                    TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast)
                 }
                 .chartYAxis(.hidden)
                 .chartLegend(.hidden)
@@ -198,7 +86,7 @@ extension TrendsView {
 
     var multilineComparisonChart: some View {
         Group {
-            if let domain = chartDomain {
+            if let domain = heroModel.domain {
                 Chart {
                     ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
                         let changes = workspaceStore.demoMode
@@ -215,7 +103,7 @@ extension TrendsView {
                 .chartXScale(domain: domain)
                 .chartYScale(domain: 0...100)
                 .chartXAxis {
-                    trendXAxisMarks(for: range)
+                    TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast)
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading) {
@@ -270,27 +158,6 @@ extension TrendsView {
         case (.neutral, _): "down"
         }
         return L("\(label), \(direction), \(change.pillText) change")
-    }
-
-    /// Shared X-axis marks for all three trend charts. The step and label format come from
-    /// `TrendAxis`; `.all` defers to Swift Charts' automatic spacing and its own label format,
-    /// since the visible span depends on how much history exists.
-    @AxisContentBuilder
-    func trendXAxisMarks(for range: TrendRange) -> some AxisContent {
-        // WCAG 1.4.4: .caption.monospaced() is a Dynamic Type style; scales with text size.
-        if let step = TrendAxis.step(for: range), let format = TrendAxis.dateFormat(for: range) {
-            AxisMarks(values: .stride(by: step.component, count: step.count)) { _ in
-                AxisValueLabel(format: format)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-            }
-        } else {
-            AxisMarks(values: .automatic(desiredCount: 8)) { _ in
-                AxisValueLabel()
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-            }
-        }
     }
 
     @ChartContentBuilder

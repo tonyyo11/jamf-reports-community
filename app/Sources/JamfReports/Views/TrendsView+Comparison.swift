@@ -40,7 +40,10 @@ extension TrendsView {
                     }
                     Spacer()
                     if !workspaceStore.demoMode, trendStore.mscpBaselineNames.count > 1 {
-                        mscpBaselinePicker
+                        TrendsHeroChart.mscpBaselinePicker(
+                            names: trendStore.mscpBaselineNames,
+                            selected: trendStore.primaryMSCPBaseline,
+                            select: { trendStore.selectMSCPBaseline($0) })
                     }
                 }
                 if workspaceStore.demoMode {
@@ -69,45 +72,6 @@ extension TrendsView {
             return L("Devices grouped by failed-rule count, weekly")
         }
         return L("\(name) · devices grouped by failed-rule count, weekly")
-    }
-
-    /// Compact baseline switcher — visible only when multiple mSCP/STIG
-    /// baselines are present. Styled to match the sm/ghost buttons in this file.
-    var mscpBaselinePicker: some View {
-        Menu {
-            ForEach(trendStore.mscpBaselineNames, id: \.self) { name in
-                Button {
-                    trendStore.selectMSCPBaseline(name)
-                } label: {
-                    if name == trendStore.primaryMSCPBaseline {
-                        Label(name, systemImage: "checkmark")
-                    } else {
-                        Text(name)
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "list.bullet.indent").font(.system(size: 10, weight: .semibold))
-                Text(trendStore.primaryMSCPBaseline ?? L("Baseline"))
-                    .font(.callout.weight(.medium))
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
-            }
-            .padding(.horizontal, 8)
-            .frame(minHeight: 22)
-            .foregroundStyle(Theme.Colors.fg2)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)
-            )
-        }
-        .menuStyle(.borderlessButton)
-        .buttonStyle(.plain)
-        .fixedSize()
-        .accessibilityLabel("mSCP baseline")
-        .accessibilityValue(trendStore.primaryMSCPBaseline ?? L("None selected"))
-        .help("Switch which compliance baseline this chart shows")
     }
 
     private var securityPostureCard: some View {
@@ -291,6 +255,7 @@ extension TrendsView {
         Group {
             if let domain = trendStore.bandChartDomain {
                 let stackedSeries = trendStore.mscpStackedSeries()
+                let bandScale = heroModel.bandScale
                 Chart {
                     ForEach(stackedSeries, id: \.label) { series in
                         ForEach(Array(series.points.enumerated()), id: \.offset) { _, point in
@@ -319,7 +284,7 @@ extension TrendsView {
                     }
                 }
                 .chartXScale(domain: domain)
-                .chartXAxis { trendXAxisMarks(for: range) }
+                .chartXAxis { TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast) }
                 .chartYAxis {
                     AxisMarks(position: .leading) {
                         AxisGridLine().foregroundStyle(Theme.Colors.hairline)
@@ -328,8 +293,8 @@ extension TrendsView {
                     }
                 }
                 .chartForegroundStyleScale(
-                    domain: mscpBandChartScale.labels,
-                    range: mscpBandChartScale.colors
+                    domain: bandScale.labels,
+                    range: bandScale.colors
                 )
                 // liveBandsLegend below renders the manual legend for this chart.
                 .chartLegend(.hidden)
@@ -339,16 +304,6 @@ extension TrendsView {
                 complianceBandUnavailable
             }
         }
-    }
-
-    /// Label/color arrays for `.chartForegroundStyleScale`, derived once from
-    /// the selected baseline's series so both band charts share one mapping.
-    /// Falls back to a single neutral entry when no series exist yet (Charts
-    /// requires a non-empty domain/range even before data loads).
-    var mscpBandChartScale: (labels: [String], colors: [Color]) {
-        let series = mscpStackedSeries
-        guard !series.isEmpty else { return ([L("Band")], [Theme.Colors.fg2]) }
-        return (series.map(\.label), series.map { Color(cgColor: $0.color) })
     }
 
     /// The markers that carry a label: markers within a fifth of the shown range of the last

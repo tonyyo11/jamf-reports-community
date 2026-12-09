@@ -27,7 +27,7 @@ extension TrendsView {
             kicker: L("Trends · \(range.rawValue)"),
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
             title: L("Historical Trends"),
-            subtitle: L("Snapshot history · \(Self.snapshotCountText(trendDates.count))"),
+            subtitle: L("Snapshot history · \(Self.snapshotCountText(heroModel.points.count))"),
             // The demo dataset is frozen on purpose; an age warning on it is noise.
             lastModified: workspaceStore.demoMode ? nil : trendStore.filteredSummaries.last?.parsedDate
         ) {
@@ -87,8 +87,9 @@ extension TrendsView {
         series = points(for: m).map(\.value)
         sparkValues = Self.sparklineValues(series)
 
-        let change = Self.trendChange(
-            metric: m, series: changeSeries(for: m, series), format: percentFormat)
+        let compared = TrendsHeroModel.changeSeries(
+            for: m, series, store: trendStore, demoMode: workspaceStore.demoMode)
+        let change = Self.trendChange(metric: m, series: compared, format: percentFormat)
         let verdict = change?.verdict ?? .neutral
         let isActive = metric == m
         let color = Color(hex: m.colorHex)
@@ -104,13 +105,15 @@ extension TrendsView {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.Colors.fg)
                 Text(Self.pillDeltaText(
-                    metric: m, series: changeSeries(for: m, series), format: percentFormat))
+                    metric: m, series: compared, format: percentFormat))
                     .font(Theme.Fonts.mono(10.5, weight: .semibold))
-                    .foregroundStyle(verdictColor(verdict))
+                    .foregroundStyle(TrendsHeroChart.verdictColor(verdict, contrast: contrast))
                 if showsPillMiniCharts, sparkValues.count >= 2 {
                     Sparkline(
                         values: sparkValues,
-                        color: verdict == .neutral ? Theme.Colors.gold : verdictColor(verdict),
+                        color: verdict == .neutral
+                            ? Theme.Colors.gold
+                            : TrendsHeroChart.verdictColor(verdict, contrast: contrast),
                         domain: Self.chartYDomain(metric: m, values: series)
                     )
                     .frame(width: 40, height: 18)
@@ -151,7 +154,7 @@ extension TrendsView {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.metricPillAccessibilityLabel(
-            label: metricLabel(m), metric: m, series: changeSeries(for: m, series),
+            label: metricLabel(m), metric: m, series: compared,
             format: percentFormat
         ))
         .accessibilityAddTraits(isActive ? .isSelected : [])
