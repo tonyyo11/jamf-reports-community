@@ -1311,6 +1311,11 @@ struct TrendSeries: Identifiable, Sendable {
         /// `compliance.baseline_label`, unless the figure is the four-control proxy
         /// (`complianceIsProxy`), which is never named after a benchmark; `.edrAgent` follows
         /// the agent the score counts as EDR (e.g. "CrowdStrike Falcon coverage").
+        func displayLabel(_ inputs: MetricLabelInputs) -> String {
+            displayLabel(benchmarkLabel: inputs.benchmarkLabel, edrAgentName: inputs.edrAgentName,
+                         complianceIsProxy: inputs.complianceIsProxy, staleDays: inputs.staleDays)
+        }
+
         func displayLabel(
             benchmarkLabel: String?, edrAgentName: String? = nil, complianceIsProxy: Bool = false,
             staleDays: Int? = nil
@@ -1500,6 +1505,14 @@ extension DailySummary {
 }
 
 // MARK: - Trend range
+
+/// What a metric's name depends on besides the metric (`TrendSeries.Metric.displayLabel(_:)`).
+struct MetricLabelInputs: Equatable, Sendable {
+    var benchmarkLabel: String?
+    var edrAgentName: String?
+    var complianceIsProxy: Bool
+    var staleDays: Int?
+}
 
 enum TrendRange: String, CaseIterable, Identifiable, Sendable {
     case w4 = "W4", w12 = "W12", w26 = "W26", w52 = "W52", all = "All"

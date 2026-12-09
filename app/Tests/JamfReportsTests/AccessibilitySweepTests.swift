@@ -192,34 +192,34 @@ final class AccessibilitySweepTests: XCTestCase {
     /// Danger chrome follows the tile verdict: a falling neutral count has none, a rising
     /// mobile stale count has it, and a falling stale count does not.
     func testOverviewTileDangerFollowsVerdict() {
-        XCTAssertFalse(OverviewView.tileIsDanger(
+        XCTAssertFalse(ScoreCardFigures.isDanger(
             metric: .managedDevices, values: [450, 400], comparable: true, format: .standard))
-        XCTAssertTrue(OverviewView.tileIsDanger(
+        XCTAssertTrue(ScoreCardFigures.isDanger(
             metric: .mobileStale, values: [2, 5], comparable: true, format: .standard))
-        XCTAssertTrue(OverviewView.tileIsDanger(
+        XCTAssertTrue(ScoreCardFigures.isDanger(
             metric: .stale, values: [8, 10], comparable: true, format: .standard))
-        XCTAssertFalse(OverviewView.tileIsDanger(
+        XCTAssertFalse(ScoreCardFigures.isDanger(
             metric: .stale, values: [10, 8], comparable: true, format: .standard))
-        XCTAssertFalse(OverviewView.tileIsDanger(
+        XCTAssertFalse(ScoreCardFigures.isDanger(
             metric: .fileVault, values: [90, 80], comparable: false, format: .standard))
-        XCTAssertFalse(OverviewView.tileIsDanger(metric: .fileVault, values: [], comparable: true, format: .standard))
+        XCTAssertFalse(ScoreCardFigures.isDanger(metric: .fileVault, values: [], comparable: true, format: .standard))
     }
 
     /// The Overview tile takes its verdict from `Metric.polarity`, as the Trends hero does.
     func testOverviewTileTrendFollowsPolarity() {
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .stale, previous: 10, current: 8, comparable: true, format: .standard), .up)
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .stale, previous: 8, current: 10, comparable: true, format: .standard), .down)
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .fileVault, previous: 90, current: 91, comparable: true, format: .standard), .up)
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .fileVault, previous: 91, current: 90, comparable: true, format: .standard), .down)
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .mobileJailbroken, previous: 1, current: 3, comparable: true, format: .standard), .down)
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .managedDevices, previous: 400, current: 450, comparable: true, format: .standard), .flat)
-        XCTAssertEqual(OverviewView.tileTrend(
+        XCTAssertEqual(ScoreCardFigures.trend(
             metric: .fileVault, previous: 90, current: 91, comparable: false, format: .standard), .flat)
     }
 

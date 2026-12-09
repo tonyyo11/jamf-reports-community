@@ -1,0 +1,119 @@
+import XCTest
+@testable import JamfReports
+
+/// The Overview's score-card figures (value, change, caption, verdict) from a store's points
+/// and from the demo series.
+@MainActor
+final class ScoreCardFiguresTests: XCTestCase {
+    private let labels = MetricLabelInputs(
+        benchmarkLabel: "CIS Level 1", edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
+    private let rule = StaleRule(days: 30)
+
+    private func day(
+        _ date: String, fileVault: Double?, stale: Int?, score: Double? = nil,
+        basis: String? = nil
+    ) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 100, fileVaultPct: fileVault, compliancePct: nil,
+            staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", securityScore: score, securityScoreBasis: basis)
+    }
+
+    private lazy var store = TrendStore(summaries: [
+        day("2026-10-01", fileVault: 80, stale: 10, score: 90, basis: "a"),
+        day("2026-10-02", fileVault: 85, stale: 12, score: 79, basis: "b"),
+    ], range: .all)
+
+    private func figure(_ metric: TrendSeries.Metric) -> ScoreCardFigure {
+        ScoreCardFigures.make(
+            metric: metric, points: store.currentPoints(metric: metric), demoValues: nil,
+            comparable: store.latestValuesComparable(metric: metric), labels: labels,
+            format: .standard, staleRule: rule)
+    }
+
+    func testAShareThatRoseIsBetterAndNamesTheDayItComparesWith() throws {
+        let fileVault = figure(.fileVault)
+        XCTAssertEqual(fileVault.title, TrendSeries.Metric.fileVault.displayLabel(labels))
+        XCTAssertEqual(fileVault.valueText, PercentFormat.standard.text(85))
+        XCTAssertEqual(fileVault.deltaText, "+5.0pp")
+        XCTAssertEqual(fileVault.trend, .up)
+        XCTAssertFalse(fileVault.isDanger)
+        XCTAssertEqual(fileVault.sparkline, [80, 85])
+        XCTAssertEqual(fileVault.sparkDomain, 0...100)
+        XCTAssertEqual(fileVault.labelLineLimit, 2)
+        let date = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-10-01"))
+        XCTAssertEqual(fileVault.subText,
+                       "vs \(OverviewView.comparisonDateFormatter.string(from: date))")
+    }
+
+    func testARisingStaleCountIsWorseAndDanger() {
+        let stale = figure(.stale)
+        XCTAssertEqual(stale.valueText, "12")
+        XCTAssertEqual(stale.deltaText, "+2")
+        XCTAssertEqual(stale.trend, .down)
+        XCTAssertTrue(stale.isDanger)
+        XCTAssertNil(stale.sparkDomain)
+        XCTAssertEqual(stale.title, "Stale Computers (>30d)")
+    }
+
+    /// Two scores on different bases have no change between them.
+    func testScoresAcrossABasisChangeAreNotComparable() {
+        let score = figure(.securityScore)
+        XCTAssertEqual(score.deltaText, "Not comparable")
+        XCTAssertEqual(score.trend, .flat)
+        XCTAssertFalse(score.isDanger)
+    }
+
+    func testAnUnreportedMetricShowsADashAndSaysSo() {
+        let patch = figure(.patch)
+        XCTAssertEqual(patch.valueText, "--")
+        XCTAssertEqual(patch.subText, "Not reported by this profile")
+        XCTAssertNil(patch.deltaText)
+        XCTAssertEqual(patch.trend, .flat)
+        XCTAssertFalse(patch.isDanger)
+        XCTAssertEqual(patch.sparkline, [])
+    }
+
+    func testOneValueHasNoChange() {
+        let one = TrendStore(summaries: [day("2026-10-02", fileVault: 85, stale: 12)], range: .all)
+        let figure = ScoreCardFigures.make(
+            metric: .fileVault, points: one.currentPoints(metric: .fileVault), demoValues: nil,
+            comparable: one.latestValuesComparable(metric: .fileVault), labels: labels,
+            format: .standard, staleRule: rule)
+        XCTAssertEqual(figure.valueText, PercentFormat.standard.text(85))
+        XCTAssertNil(figure.deltaText)
+        XCTAssertNil(figure.subText)
+    }
+
+    /// Every metric on the fixture store and on the demo series: a value or the dash, a change
+    /// only with two values, and the compliance title held to one line.
+    func testEveryMetricOnTheStoreAndTheDemoSeries() {
+        let demo = DemoData.trends(for: DemoData.org.profile)
+        for metric in TrendSeries.Metric.allCases {
+            let live = figure(metric)
+            let values = store.currentPoints(metric: metric).map(\.value)
+            XCTAssertEqual(live.valueText == "--", values.isEmpty, "\(metric)")
+            XCTAssertEqual(live.deltaText != nil, values.count >= 2, "\(metric)")
+            XCTAssertEqual(live.labelLineLimit, metric == .compliance ? 1 : 2, "\(metric)")
+            let demoFigure = ScoreCardFigures.make(
+                metric: metric, points: [], demoValues: demo[metric] ?? [], comparable: true,
+                labels: labels, format: .standard, staleRule: rule)
+            let demoValues = demo[metric] ?? []
+            XCTAssertEqual(demoFigure.sparkline, demoValues, "\(metric)")
+            XCTAssertEqual(demoFigure.deltaText != nil, demoValues.count >= 2, "\(metric)")
+            // Demo mode has no dated points, so no "vs" day; Active Devices keeps its rule.
+            if !demoValues.isEmpty {
+                XCTAssertEqual(demoFigure.subText, metric == .activeDevices
+                    ? rule.checkedInLabel(shortUnit: true) : nil, "\(metric)")
+            }
+        }
+    }
+
+    func testTheDevicesCaption() {
+        XCTAssertEqual(ScoreCardFigures.devicesCaption(computers: 12, mobile: nil), "12 computers")
+        XCTAssertEqual(ScoreCardFigures.devicesCaption(computers: 1, mobile: nil), "1 computer")
+        XCTAssertEqual(ScoreCardFigures.devicesCaption(computers: 0, mobile: 5), "5 mobile")
+        XCTAssertEqual(ScoreCardFigures.devicesCaption(computers: 3, mobile: 2),
+                       "3 computers · 2 mobile")
+    }
+}

@@ -415,7 +415,11 @@ extension OverviewView {
     /// A score card's title, also its drill-down's and the Customize sheet's: the tenant's own
     /// label, or the proxy's name when the newest compliance figure is the four-control proxy.
     func metricDetailTitle(_ metric: TrendSeries.Metric) -> String {
-        metric.displayLabel(
+        metric.displayLabel(metricLabelInputs)
+    }
+
+    var metricLabelInputs: MetricLabelInputs {
+        MetricLabelInputs(
             benchmarkLabel: workspace.complianceBenchmarkLabel,
             edrAgentName: workspace.edrAgentName,
             complianceIsProxy: complianceIsProxy,

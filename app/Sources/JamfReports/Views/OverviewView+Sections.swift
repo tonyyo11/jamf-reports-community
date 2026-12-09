@@ -93,11 +93,7 @@ extension OverviewView {
         sparkMetric: TrendSeries.Metric = .managedDevices
     ) -> some View {
         let total = computers + (mobile ?? 0)
-        let computerLabel = (computers == 1 ? L("\(computers) computer") : L("\(computers) computers"))
-        // No Macs: the caption names the mobile devices alone, not "0 computers".
-        let caption = computers == 0 && mobile != nil
-            ? L("\(mobile ?? 0) mobile")
-            : mobile.map { L("\(computerLabel) · \($0) mobile") } ?? computerLabel
+        let caption = ScoreCardFigures.devicesCaption(computers: computers, mobile: mobile)
 
         return StatTile(
             label: L("Devices"),
@@ -121,7 +117,7 @@ extension OverviewView {
         EqualHeightTileGrid(minTileWidth: 220) {
             ForEach(offeredScoreCards) { metric in
                 let hasData = !metricValues(metric).isEmpty
-                let isDanger = hasData && Self.tileIsDanger(
+                let isDanger = hasData && ScoreCardFigures.isDanger(
                     metric: metric, values: metricValues(metric),
                     comparable: scoreCardComparable(metric), format: percentFormat)
                 Button {
@@ -171,129 +167,27 @@ extension OverviewView {
     }
 
     private func scoreCard(for metric: TrendSeries.Metric) -> some View {
-        // points(), not values(): the delta compares the two most recent
-        // samples, and the tile has to name WHICH day the older one is. That
-        // date is per-metric, not global — points() compactMaps away days where
-        // this metric was unmeasured, so Active Devices can be comparing
-        // against a different day than FileVault in the same render.
-        let points: [TrendPoint] = workspace.demoMode ? [] : trendStore.currentPoints(metric: metric)
-        let values: [Double] = workspace.demoMode ?
-            (DemoData.trends(for: workspace.profile)[metric] ?? []) :
-            points.map(\.value)
-        let comparisonDate: Date? = points.count >= 2 ? points[points.count - 2].date : nil
-
-        let lastValue = values.last
-        let current = lastValue ?? 0
-        let prev = values.count > 1 ? values[values.count - 2] : current
-        let comparable = scoreCardComparable(metric)
-        let diff = comparable ? current - prev : 0
-
-        let valueStr: String = {
-            guard let val = lastValue else { return "--" }
-            if metric.unit == "%" {
-                return percentFormat.text(val)
-            } else {
-                return "\(Int(val))"
-            }
-        }()
-
-        let deltaStr: String = {
-            guard lastValue != nil, values.count >= 2 else { return L("No Data") }
-            guard comparable else { return L("Not comparable") }
-            let absDiff = abs(diff)
-            // A change that rounds to nothing reads "±0", as the Trends pills do.
-            if metric.unit == "%" {
-                let shown = percentFormat.roundedChange(
-                    percentFormat.rounded(current) - percentFormat.rounded(prev))
-                guard shown != 0 else { return "±0" }
-                return "\(shown > 0 ? "+" : "−")\(percentFormat.changeNumberText(abs(shown)))pp"
-            } else {
-                guard absDiff.rounded() != 0 else { return "±0" }
-                return "\(diff > 0 ? "+" : "−")\(Int(absDiff.rounded()))"
-            }
-        }()
-
-        let trend = Self.tileTrend(metric: metric, previous: prev, current: current,
-                                   comparable: comparable && lastValue != nil,
-                                   format: percentFormat)
-
-        // DRAFT — needs visual verification. Two captions share this line:
-        // the Active Devices clarification (redefined 2.6 to exclude stale
-        // devices, so it is not the same count as Managed Devices), and the
-        // delta's comparison date.
-        //
-        // The date is spelled out rather than described as "week over week"
-        // because the comparison is against the previous COLLECT, not a fixed
-        // period: a missed run makes the gap days or weeks, and the Trends
-        // range the operator picked does not change which day it lands on.
-        // Naming the day is both shorter and true.
-        //
-        // A card with no value says so rather than showing a bare "--".
-        let subText: String? = {
-            guard lastValue != nil else { return L("Not reported by this profile") }
-            var parts: [String] = []
-            if metric == .activeDevices {
-                parts.append(workspace.configState.staleRule.checkedInLabel(shortUnit: true))
-            }
-            if values.count >= 2, let comparisonDate {
-                parts.append(L("vs \(Self.comparisonDateFormatter.string(from: comparisonDate))"))
-            }
-            return parts.isEmpty ? nil : parts.joined(separator: " · ")
-        }()
-
-        let title = metricDetailTitle(metric)
-        return StatTile(
-            label: title,
-            value: valueStr,
-            sub: subText,
-            delta: values.count >= 2 ? deltaStr : nil,
-            deltaTrend: trend,
-            sparkValues: values,
-            sparkColor: Color(hex: metric.colorHex),
-            fillsHeight: true,
-            // Two lines hold "Security Score (Weighted)" or "CrowdStrike Falcon
-            // Installed" at 220 pt and the default text size; the row shares its
-            // tallest tile's height, so a wrapped title stays aligned. The compliance
-            // title is the operator's baseline label, often one long audit-plist file name
-            // with no break to wrap at; it takes one line so its figure stays level with
-            // its neighbours, and the tooltip carries the whole name.
-            labelLineLimit: Self.scoreCardLabelLineLimit(for: metric),
-            // A share or score plots on 0-100, so a small move stays small.
-            sparkDomain: metric.unit == "%" ? 0...100 : nil
-        )
-        .help(title)
-        // The label can be an operator-configured string (compliance baseline
-        // name, EDR agent name) with no length guarantee — in the field these
-        // are sometimes a raw audit-plist filename — so past two lines it elides
-        // rather than growing the row. The caption keeps to one line.
-        .lineLimit(1)
-        .truncationMode(.tail)
-    }
-
-    /// The tile's good/bad verdict, from the same rule as the Trends hero (`TrendChange`,
-    /// `Metric.polarity`): a metric with no good direction, or no comparison, is flat.
-    static func tileTrend(
-        metric: TrendSeries.Metric, previous: Double, current: Double, comparable: Bool,
-        format: PercentFormat
-    ) -> StatTile.Trend {
-        guard comparable else { return .flat }
-        switch TrendChange(metric: metric, first: previous, last: current, format: format).verdict {
-        case .better: return .up
-        case .worse: return .down
-        case .neutral: return .flat
-        }
-    }
-
-    /// The red chrome around a card follows the tile's verdict (`tileTrend`), so the border
-    /// and the delta colour never disagree. Not limited to Stale: a rising Stale count is
-    /// as much "worse" as a rising mobile stale or jailbroken count.
-    static func tileIsDanger(
-        metric: TrendSeries.Metric, values: [Double], comparable: Bool, format: PercentFormat
-    ) -> Bool {
-        guard let current = values.last else { return false }
-        let previous = values.count > 1 ? values[values.count - 2] : current
-        return tileTrend(metric: metric, previous: previous, current: current,
-                         comparable: comparable, format: format) == .down
+        let figure = ScoreCardFigures.make(
+            metric: metric,
+            points: workspace.demoMode ? [] : trendStore.currentPoints(metric: metric),
+            demoValues: workspace.demoMode
+                ? DemoData.trends(for: workspace.profile)[metric] ?? [] : nil,
+            comparable: scoreCardComparable(metric), labels: metricLabelInputs,
+            format: percentFormat, staleRule: workspace.configState.staleRule)
+        // Two lines hold "Security Score (Weighted)" or "CrowdStrike Falcon
+        // Installed" at 220 pt and the default text size; the row shares its
+        // tallest tile's height, so a wrapped title stays aligned. The compliance
+        // title is the operator's baseline label, often one long audit-plist file name
+        // with no break to wrap at; it takes one line so its figure stays level with
+        // its neighbours, and the tooltip carries the whole name.
+        return StatTile(figure: figure)
+            .help(figure.title)
+            // The label can be an operator-configured string (compliance baseline
+            // name, EDR agent name) with no length guarantee — in the field these
+            // are sometimes a raw audit-plist filename — so past two lines it elides
+            // rather than growing the row. The caption keeps to one line.
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 
     /// Lines a score card's title may take: two for the fixed titles, one for the compliance
