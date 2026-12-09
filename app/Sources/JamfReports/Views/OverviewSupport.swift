@@ -254,3 +254,19 @@ struct PeerActivityKey: Equatable {
     let profile: String
     let demoMode: Bool
 }
+
+#if DEBUG
+/// The demo Overview with only `section` shown, dark, at the minimum page width. Setting the
+/// layout persists it to `UserDefaults.standard` of the process running the preview.
+@MainActor
+func overviewSectionPreview(_ section: OverviewSection) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.overviewLayout = OverviewLayout(
+        hidden: Set(OverviewSection.allCases).subtracting([section]))
+    return OverviewView()
+        .environment(workspace)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif

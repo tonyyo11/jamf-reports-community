@@ -302,3 +302,12 @@ extension OverviewView {
         metric == .compliance ? 1 : 2
     }
 }
+
+// The AI insight card needs macOS 27 and a live profile, and Workspace Status a real
+// workspace, so neither shows in demo mode and neither has a preview.
+#if DEBUG
+#Preview("Overview: Devices") { overviewSectionPreview(.managedDevices) }
+#Preview("Overview: Since last collect") { overviewSectionPreview(.changes) }
+#Preview("Overview: Mobile Devices") { overviewSectionPreview(.mobileDevices) }
+#Preview("Overview: Score Cards") { overviewSectionPreview(.scoreCards) }
+#endif

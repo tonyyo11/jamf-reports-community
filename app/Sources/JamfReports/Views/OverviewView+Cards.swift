@@ -345,3 +345,10 @@ extension OverviewView {
         }
     }
 }
+
+#if DEBUG
+#Preview("Overview: macOS Distribution") { overviewSectionPreview(.osDistribution) }
+#Preview("Overview: Top Failing Rules") { overviewSectionPreview(.topFailingRules) }
+#Preview("Overview: Security Agents") { overviewSectionPreview(.securityAgents) }
+#Preview("Overview: Recent Activity") { overviewSectionPreview(.recentActivity) }
+#endif
