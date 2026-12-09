@@ -255,7 +255,7 @@ extension TrendsView {
         Group {
             if let domain = trendStore.bandChartDomain {
                 let stackedSeries = trendStore.mscpStackedSeries()
-                let bandScale = heroModel.bandScale
+                let bandScale = heroBandScale
                 Chart {
                     ForEach(stackedSeries, id: \.label) { series in
                         ForEach(Array(series.points.enumerated()), id: \.offset) { _, point in

@@ -354,10 +354,12 @@ struct TrendsHeroChart: View {
         if let highlights = model.highlights {
             // The line's own colour would hide them on its dots.
             let colour = Theme.Colors.fg
-            PointMark(x: .value("Date", highlights.high.date), y: .value(label, highlights.high.value))
+            PointMark(
+                x: .value("Date", highlights.high.date), y: .value(label, highlights.high.value))
                 .symbol(.triangle).symbolSize(110).foregroundStyle(colour)
                 .accessibilityLabel(L("High"))
-            PointMark(x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
+            PointMark(
+                x: .value("Date", highlights.low.date), y: .value(label, highlights.low.value))
                 .symbol(.square).symbolSize(90).foregroundStyle(colour)
                 .accessibilityLabel(L("Low"))
             // A move, so the stretch of line it ran along, not a point that could cover the high.
@@ -462,7 +464,9 @@ struct TrendsHeroChart: View {
             .padding(.horizontal, 8)
             .frame(minHeight: 22)
             .foregroundStyle(Theme.Colors.fg2)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(
+                Color.white.opacity(0.07),
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)

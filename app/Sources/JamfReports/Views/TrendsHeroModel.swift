@@ -69,15 +69,11 @@ struct TrendsHeroModel {
         percentFormat: PercentFormat
     ) -> TrendsHeroModel {
         let demo = demoProfile != nil
-        let points = demoProfile.map {
-            TrendDemoSeries.points(for: metric, range: range, workspace: $0)
-        } ?? store.points(metric: metric)
+        let points = points(store: store, metric: metric, range: range, demoProfile: demoProfile)
         let values = points.map(\.value)
         let levels = demo ? [] : alertLevels.filter { $0.metric == metric }
         let changes = demo ? [] : store.definitionChangeDates(metric: metric)
-        let domain = demoProfile.map {
-            TrendDemoSeries.chartDomain(for: metric, range: range, workspace: $0)
-        } ?? store.chartDomain
+        let domain = domain(store: store, metric: metric, range: range, demoProfile: demoProfile)
         let statsRun = demo ? points : store.comparablePoints(metric: metric)
         let label = metric.displayLabel(labels)
         let yDomain = yDomain(
@@ -89,8 +85,7 @@ struct TrendsHeroModel {
                 points.map { TrendHighlights.Point(date: $0.date, value: $0.value) },
                 segments: segments)
             : nil
-        let bandSeries = demo ? TrendDemoSeries.mscpStackedSeries(range: range)
-            : store.mscpStackedSeries()
+        let bandSeries = bandSeries(store: store, range: range, demo: demo)
         return TrendsHeroModel(
             metric: metric, range: range, label: label, points: points,
             definitionChanges: changes, domain: domain, yDomain: yDomain,
@@ -117,6 +112,38 @@ struct TrendsHeroModel {
             bandScale: bandScale(bandSeries), bandSeries: bandSeries,
             percentFormat: percentFormat, segments: segments,
             labelledChanges: TrendsView.labelledDefinitionChanges(changes, domain: domain))
+    }
+
+    // The three fields other Trends charts read, without building the rest of the model.
+
+    @MainActor
+    static func points(
+        store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?
+    ) -> [TrendPoint] {
+        demoProfile.map { TrendDemoSeries.points(for: metric, range: range, workspace: $0) }
+            ?? store.points(metric: metric)
+    }
+
+    @MainActor
+    static func domain(
+        store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?
+    ) -> ClosedRange<Date>? {
+        demoProfile.map { TrendDemoSeries.chartDomain(for: metric, range: range, workspace: $0) }
+            ?? store.chartDomain
+    }
+
+    @MainActor
+    static func bandScale(
+        store: TrendStore, range: TrendRange, demo: Bool
+    ) -> (labels: [String], colors: [Color]) {
+        bandScale(bandSeries(store: store, range: range, demo: demo))
+    }
+
+    @MainActor
+    private static func bandSeries(
+        store: TrendStore, range: TrendRange, demo: Bool
+    ) -> [ChartSeries] {
+        demo ? TrendDemoSeries.mscpStackedSeries(range: range) : store.mscpStackedSeries()
     }
 
     /// The values a change compares: for a metric whose definition can change (the Security
@@ -165,12 +192,15 @@ struct TrendsHeroModel {
     ) -> [TrendStoryFact] {
         guard metric != .mscpBandTrend else { return [] }
         let unit = metric.unit
-        func day(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
+        func day(_ date: Date) -> String {
+            date.formatted(.dateTime.month(.abbreviated).day())
+        }
+        func value(_ v: Double) -> String { TrendsView.metricValueText(v, unit: unit) }
         var facts = levels.map { level in
             var text = TrendsView.alertLevelText(level, unit: unit)
             if story.tellsTakeaway, !points.isEmpty {
-                let past = TrendHighlights.countPast(points.map(\.value),
-                                                     threshold: level.threshold, below: level.isBelow)
+                let past = TrendHighlights.countPast(
+                    points.map(\.value), threshold: level.threshold, below: level.isBelow)
                 text += " · " + (level.isBelow
                     ? L("below it on \(past) of \(points.count) snapshots")
                     : L("above it on \(past) of \(points.count) snapshots"))
@@ -180,7 +210,8 @@ struct TrendsHeroModel {
         // An unexplained break in the line reads as a change in the fleet or the measurement.
         let gaps = TrendsView.lineGaps(points.map(\.date))
         for gap in gaps.suffix(TrendsView.maxGapFacts) {
-            facts.append(TrendStoryFact(shape: .gap, text: L("No snapshots between \(day(gap.from)) and \(day(gap.to))")))
+            facts.append(TrendStoryFact(
+                shape: .gap, text: L("No snapshots between \(day(gap.from)) and \(day(gap.to))")))
         }
         if gaps.count > TrendsView.maxGapFacts {
             let more = gaps.count - TrendsView.maxGapFacts
@@ -188,15 +219,20 @@ struct TrendsHeroModel {
                 ? L("\(more) earlier gap") : L("\(more) earlier gaps")))
         }
         if let h = highlights {
-            facts.append(TrendStoryFact(shape: .triangle, text: L("High \(TrendsView.metricValueText(h.high.value, unit: unit)), \(day(h.high.date))")))
-            facts.append(TrendStoryFact(shape: .square, text: L("Low \(TrendsView.metricValueText(h.low.value, unit: unit)), \(day(h.low.date))")))
+            facts.append(TrendStoryFact(
+                shape: .triangle, text: L("High \(value(h.high.value)), \(day(h.high.date))")))
+            facts.append(TrendStoryFact(
+                shape: .square, text: L("Low \(value(h.low.value)), \(day(h.low.date))")))
             if let change = h.largestChange {
-                let size = TrendChange(metric: metric, first: change.from.value, last: change.to.value,
-                                       format: format).pillText
-                facts.append(TrendStoryFact(shape: .segment, text: L("Largest change \(size), \(day(change.from.date)) to \(day(change.to.date))")))
+                let size = TrendChange(
+                    metric: metric, first: change.from.value, last: change.to.value, format: format
+                ).pillText
+                let from = day(change.from.date), to = day(change.to.date)
+                facts.append(TrendStoryFact(
+                    shape: .segment, text: L("Largest change \(size), \(from) to \(to)")))
             }
             if let avg = TrendsView.valueStats(points.map(\.value))?.avg {
-                facts.append(TrendStoryFact(shape: nil, text: L("Average \(TrendsView.metricValueText(avg, unit: unit))")))
+                facts.append(TrendStoryFact(shape: nil, text: L("Average \(value(avg))")))
             }
         }
         return facts
@@ -217,8 +253,10 @@ struct TrendsHeroModel {
             let day = changed.formatted(.dateTime.month(.abbreviated).day())
             let reason = (demoMode ? nil : store.definitionChangeReason(metric: metric))
                 .map { L("From \(day): \($0)") }
-            return [reason, L("The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way.")]
-                .compactMap { $0 }.joined(separator: " ")
+            return [
+                reason,
+                L("The dashed line marks where this figure started being measured differently. The line is not joined across it, and changes compare only days measured the same way."),
+            ].compactMap { $0 }.joined(separator: " ")
         }
         return nil
     }

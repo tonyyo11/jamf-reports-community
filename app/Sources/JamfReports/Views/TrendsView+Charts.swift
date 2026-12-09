@@ -45,7 +45,7 @@ extension TrendsView {
         }
 
         return Group {
-            if let domain = heroModel.domain {
+            if let domain = heroDomain {
                 Chart {
                     ForEach(bands, id: \.label) { band in
                         ForEach(Array(band.points.enumerated()), id: \.offset) { _, point in
@@ -86,7 +86,7 @@ extension TrendsView {
 
     var multilineComparisonChart: some View {
         Group {
-            if let domain = heroModel.domain {
+            if let domain = heroDomain {
                 Chart {
                     ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
                         let changes = workspaceStore.demoMode

@@ -116,15 +116,14 @@ extension OverviewView {
     var statRow: some View {
         EqualHeightTileGrid(minTileWidth: 220) {
             ForEach(offeredScoreCards) { metric in
-                let hasData = !metricValues(metric).isEmpty
-                let isDanger = hasData && ScoreCardFigures.isDanger(
-                    metric: metric, values: metricValues(metric),
-                    comparable: scoreCardComparable(metric), format: percentFormat)
+                let figure = scoreCardFigure(metric)
+                // A card with no values is never shown as unhealthy (`isDanger` on none is false).
+                let hasData = !figure.sparkline.isEmpty
                 Button {
                     drill = .metric(metric.rawValue)
                 } label: {
-                    scoreCard(for: metric)
-                        .modifier(StatTileHealthModifier(isDanger: isDanger))
+                    scoreCard(figure)
+                        .modifier(StatTileHealthModifier(isDanger: figure.isDanger))
                         .drillDownChrome()
                 }
                 .buttonStyle(.plain)
@@ -166,14 +165,17 @@ extension OverviewView {
         }()
     }
 
-    private func scoreCard(for metric: TrendSeries.Metric) -> some View {
-        let figure = ScoreCardFigures.make(
+    private func scoreCardFigure(_ metric: TrendSeries.Metric) -> ScoreCardFigure {
+        ScoreCardFigures.make(
             metric: metric,
             points: workspace.demoMode ? [] : trendStore.currentPoints(metric: metric),
             demoValues: workspace.demoMode
                 ? DemoData.trends(for: workspace.profile)[metric] ?? [] : nil,
             comparable: scoreCardComparable(metric), labels: metricLabelInputs,
             format: percentFormat, staleRule: workspace.configState.staleRule)
+    }
+
+    private func scoreCard(_ figure: ScoreCardFigure) -> some View {
         // Two lines hold "Security Score (Weighted)" or "CrowdStrike Falcon
         // Installed" at 220 pt and the default text size; the row shares its
         // tallest tile's height, so a wrapped title stays aligned. The compliance

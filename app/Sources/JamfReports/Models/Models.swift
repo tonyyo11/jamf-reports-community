@@ -1306,16 +1306,17 @@ struct TrendSeries: Identifiable, Sendable {
             }
         }
 
-        /// Returns the tenant-specific label when one is configured; otherwise
-        /// the metric's static `displayLabel`. `.stale` names `staleDays`. `.compliance` follows
-        /// `compliance.baseline_label`, unless the figure is the four-control proxy
-        /// (`complianceIsProxy`), which is never named after a benchmark; `.edrAgent` follows
-        /// the agent the score counts as EDR (e.g. "CrowdStrike Falcon coverage").
+        /// The label from a view's `MetricLabelInputs`.
         func displayLabel(_ inputs: MetricLabelInputs) -> String {
             displayLabel(benchmarkLabel: inputs.benchmarkLabel, edrAgentName: inputs.edrAgentName,
                          complianceIsProxy: inputs.complianceIsProxy, staleDays: inputs.staleDays)
         }
 
+        /// Returns the tenant-specific label when one is configured; otherwise
+        /// the metric's static `displayLabel`. `.stale` names `staleDays`. `.compliance` follows
+        /// `compliance.baseline_label`, unless the figure is the four-control proxy
+        /// (`complianceIsProxy`), which is never named after a benchmark; `.edrAgent` follows
+        /// the agent the score counts as EDR (e.g. "CrowdStrike Falcon coverage").
         func displayLabel(
             benchmarkLabel: String?, edrAgentName: String? = nil, complianceIsProxy: Bool = false,
             staleDays: Int? = nil

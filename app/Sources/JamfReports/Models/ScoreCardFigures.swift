@@ -131,7 +131,8 @@ enum ScoreCardFigures {
 
     /// The Devices tile's caption: the computer count with the optional mobile count beside it.
     static func devicesCaption(computers: Int, mobile: Int?) -> String {
-        let computerLabel = (computers == 1 ? L("\(computers) computer") : L("\(computers) computers"))
+        let computerLabel = computers == 1
+            ? L("\(computers) computer") : L("\(computers) computers")
         // No Macs: the caption names the mobile devices alone, not "0 computers".
         return computers == 0 && mobile != nil
             ? L("\(mobile ?? 0) mobile")

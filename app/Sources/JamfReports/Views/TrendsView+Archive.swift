@@ -4,8 +4,8 @@ extension TrendsView {
     // MARK: Snapshot archive (timeline of weekly bars)
 
     var snapshotArchive: some View {
-        let hero = heroModel
-        let trendDates = hero.dates
+        let points = heroPoints
+        let trendDates = points.map(\.date)
         return Card(padding: Theme.Metrics.cardPad) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
@@ -40,7 +40,7 @@ extension TrendsView {
                     }
                 }
 
-                let currentMetricValues = hero.values
+                let currentMetricValues = points.map(\.value)
                 let lastIdx = currentMetricValues.indices.last
                 let rangeMax = max(currentMetricValues.max() ?? 1.0, 1.0)
                 HStack(spacing: 4) {
@@ -138,17 +138,16 @@ extension TrendsView {
         isExporting = true
         defer { isExporting = false }
 
-        let hero = heroModel
+        // Built inside the English scope, so the takeaway is English like the rest of the image.
+        let hero = Localization.english { heroModel }
         let pts = hero.points
         let m = metric
         let dom = hero.domain
         let changes = hero.definitionChanges
         let levels = hero.alertLevels
 
-        // The takeaway's model is built inside the English scope, so its words are English.
         let (label, subtitle) = Self.exportTitles(
-            points: pts, label: { metricLabel(m) },
-            takeaway: { m == metric ? heroModel.takeawayText : nil })
+            points: pts, label: { metricLabel(m) }, takeaway: { hero.takeawayText })
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,

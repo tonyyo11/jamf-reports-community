@@ -97,8 +97,27 @@ struct TrendsView: View {
         TrendsHeroModel.make(
             store: trendStore, metric: metric, range: range, story: workspaceStore.chartStory,
             labels: metricLabelInputs, alertLevels: workspaceStore.alertLevels,
-            demoProfile: workspaceStore.demoMode ? workspaceStore.profile : nil,
-            percentFormat: percentFormat)
+            demoProfile: heroDemoProfile, percentFormat: percentFormat)
+    }
+
+    // Fields of `heroModel` read outside the hero, each without building the whole model.
+
+    var heroPoints: [TrendPoint] {
+        TrendsHeroModel.points(
+            store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile)
+    }
+
+    var heroDomain: ClosedRange<Date>? {
+        TrendsHeroModel.domain(
+            store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile)
+    }
+
+    var heroBandScale: (labels: [String], colors: [Color]) {
+        TrendsHeroModel.bandScale(store: trendStore, range: range, demo: workspaceStore.demoMode)
+    }
+
+    private var heroDemoProfile: String? {
+        workspaceStore.demoMode ? workspaceStore.profile : nil
     }
 
     /// Open in Finder and the baseline picker; the picker lists no tenant's baselines in demo.
