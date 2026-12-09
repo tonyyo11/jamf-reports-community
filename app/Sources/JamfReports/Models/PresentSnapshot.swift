@@ -60,7 +60,9 @@ struct SchoolTileValues: Equatable, Sendable {
     ) -> SchoolTileValues {
         SchoolTileValues(
             total: snapshot.devices.count,
-            platformCounts: snapshot.platformCounts.map { PlatformCount(platform: $0.platform, count: $0.count) },
+            platformCounts: snapshot.platformCounts.map {
+                PlatformCount(platform: $0.platform, count: $0.count)
+            },
             managed: snapshot.managed, supervised: snapshot.supervised,
             stale: snapshot.staleCount(atDays: staleDays, now: now), staleDays: staleDays)
     }

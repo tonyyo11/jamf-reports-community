@@ -77,7 +77,8 @@ struct PresentSnapshotBuilder {
             asOf: newest?.parsedDate ?? DemoData.referenceDate, demoProfile: demo, store: store,
             kind: kind, composition: composition, summaryCount: summaryCount,
             devices: kind == .jamfPro ? deviceCounts() : nil, scoreCards: cards, tiles: tiles,
-            standParts: parts, changes: changes.figures, adoption: adoption, school: schoolValues(kind),
+            standParts: parts, changes: changes.figures, adoption: adoption,
+            school: schoolValues(kind),
             trendMetrics: metrics, labels: labels, story: settings.story, notShown: left,
             changesStep: changesStep, overTimeStep: overTimeStep)
     }
@@ -159,7 +160,8 @@ struct PresentSnapshotBuilder {
 
     private func deviceCounts() -> DeviceCounts? {
         if demo != nil {
-            return DeviceCounts(computers: DemoData.totalDevices, mobile: DemoData.mobileDeviceCount)
+            return DeviceCounts(
+                computers: DemoData.totalDevices, mobile: DemoData.mobileDeviceCount)
         }
         return newest.map { DeviceCounts(computers: $0.totalDevices, mobile: $0.mobileDeviceCount) }
     }
@@ -206,14 +208,18 @@ struct PresentSnapshotBuilder {
         let keys = order.filter { counts[$0] != nil }
             + counts.keys.filter { !order.contains($0.lowercased()) }.sorted()
         let ordered = keys.isEmpty ? counts.keys.sorted() : keys
-        return ordered.compactMap { key in counts[key].map { "\(ManagementDetail.severityValue(key)) \($0)" } }
+        return ordered.compactMap { key in
+            counts[key].map { "\(ManagementDetail.severityValue(key)) \($0)" }
+        }
             .joined(separator: " · ")
     }
 
     /// Managed devices per platform, largest first then by name, zero counts left out.
     static func platformCaption(_ summary: MobileSummary?) -> String? {
         guard let platforms = summary?.platforms else { return nil }
-        let rows = platforms.compactMap { key, value in value.managed > 0 ? (key, value.managed) : nil }
+        let rows = platforms.compactMap { key, value in
+            value.managed > 0 ? (key, value.managed) : nil
+        }
             .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
         return rows.isEmpty ? nil : rows.map { "\(LShown($0.0)) \($0.1)" }.joined(separator: " · ")
     }
@@ -281,9 +287,9 @@ struct PresentSnapshotBuilder {
         return load?.school.map { .make(snapshot: $0, staleDays: days, now: settings.now) }
     }
 
-    private static let schoolLeftOut: [LeftOut] = [
-        LeftOut(name: L("Platforms"), wording: .notWhilePresenting, detail: L("Not part of Present yet.")),
-        LeftOut(name: L("Device health"), wording: .notWhilePresenting, detail: L("Not part of Present yet.")),
-        LeftOut(name: L("Resources"), wording: .notWhilePresenting, detail: L("Not part of Present yet.")),
-    ]
+    private static var schoolLeftOut: [LeftOut] {
+        [L("Platforms"), L("Device health"), L("In Jamf School")].map {
+            LeftOut(name: $0, wording: .notWhilePresenting, detail: L("Not part of Present yet."))
+        }
+    }
 }
