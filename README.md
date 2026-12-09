@@ -33,6 +33,9 @@ The repository is `jamf-reports-community`. The app is featured in the
   end and change for each figure. See
   [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends)
   and [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
+- **Present** a fleet in a meeting: View › Present walks three steps (where we stand, what
+  changed, over time) in a window of its own, with figures only and no device names, while the
+  app's other windows are covered.
 - **A Security Score you define**: choose the controls and agents that count and how much each
   one weighs. See
   [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
