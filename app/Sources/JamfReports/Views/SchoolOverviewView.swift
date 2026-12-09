@@ -36,8 +36,9 @@ struct SchoolOverviewView: View {
                 }
                 if snapshot.devicesDate != nil {
                     SchoolDeviceTiles(
-                        snapshot: snapshot, staleDays: staleDays,
-                        now: workspace.demoMode ? DemoData.referenceDate : Date(),
+                        values: .make(
+                            snapshot: snapshot, staleDays: staleDays,
+                            now: workspace.demoMode ? DemoData.referenceDate : Date()),
                         filters: [.all], opens: openDevices)
                 }
                 PlatformOverviewSection(overview: platforms, isSchool: true)

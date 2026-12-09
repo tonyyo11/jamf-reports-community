@@ -245,6 +245,16 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return resolvingStale(patched, profile: profile)
     }
 
+    /// True when the folder `readSummaries` reads lists at least one `summary_*.json`, without
+    /// decoding any: Present's check that there is something to show.
+    nonisolated static func hasDailySummary(profile: String) -> Bool {
+        guard let dir = (try? WorkspacePaths.summariesDir(for: profile))
+            ?? fallbackSummariesDir(for: profile),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path)
+        else { return false }
+        return names.contains(where: CloudStorage.isCanonicalSummaryFilename)
+    }
+
     nonisolated static func fallbackSummariesDir(for profile: String) -> URL? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
         return workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)

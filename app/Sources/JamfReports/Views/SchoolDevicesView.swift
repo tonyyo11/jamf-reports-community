@@ -38,7 +38,7 @@ struct SchoolDevicesView: View {
                     emptyState
                 } else {
                     SchoolDeviceTiles(
-                        snapshot: snapshot, staleDays: staleDays, now: now,
+                        values: .make(snapshot: snapshot, staleDays: staleDays, now: now),
                         opens: { filter = $0; search = "" })
                     devicesCard
                 }
@@ -249,34 +249,32 @@ extension SchoolDevicesView {
 
 /// The School device counts, shared by the Devices screen and the School Overview.
 struct SchoolDeviceTiles: View {
-    let snapshot: SchoolFleetService.Snapshot
-    let staleDays: Int
-    var now = Date()
+    let values: SchoolTileValues
     /// The filters a tile may open; a screen that cannot apply one leaves its tile inert.
     var filters: Set<SchoolDevicesView.Filter> = Set(SchoolDevicesView.Filter.allCases)
     var opens: ((SchoolDevicesView.Filter) -> Void)? = nil
 
     var body: some View {
-        let total = snapshot.devices.count
+        let total = values.total
         EqualHeightTileGrid(minTileWidth: 200) {
             StatTile(label: L("Devices"), value: "\(total)", sub: platformLine, fillsHeight: true,
                      action: action(.all, available: true),
                      actionHint: hint(.all, L("all devices")))
-            StatTile(label: L("Managed"), value: snapshot.managed.map { "\($0.met)" } ?? "—",
-                     sub: snapshot.managed.map { L("\(percent($0)) of devices reporting") }
+            StatTile(label: L("Managed"), value: values.managed.map { "\($0.met)" } ?? "—",
+                     sub: values.managed.map { L("\(percent($0)) of devices reporting") }
                          ?? L("Not reported"),
                      fillsHeight: true,
-                     action: action(.managed, available: snapshot.managed != nil),
+                     action: action(.managed, available: values.managed != nil),
                      actionHint: hint(.managed, L("managed devices")))
-            StatTile(label: L("Supervised"), value: snapshot.supervised.map { "\($0.met)" } ?? "—",
-                     sub: snapshot.supervised.map { L("\(percent($0)) of managed devices reporting") }
+            StatTile(label: L("Supervised"), value: values.supervised.map { "\($0.met)" } ?? "—",
+                     sub: values.supervised.map { L("\(percent($0)) of managed devices reporting") }
                          ?? L("Not reported"),
                      fillsHeight: true,
-                     action: action(.supervised, available: snapshot.supervised != nil),
+                     action: action(.supervised, available: values.supervised != nil),
                      actionHint: hint(.supervised, L("supervised devices")))
             StatTile(label: L("Stale"),
-                     value: "\(snapshot.staleCount(atDays: staleDays, now: now))",
-                     sub: L("No check-in for more than \(staleDays) days"), fillsHeight: true,
+                     value: "\(values.stale)",
+                     sub: L("No check-in for more than \(values.staleDays) days"), fillsHeight: true,
                      action: action(.stale, available: true),
                      actionHint: hint(.stale, L("stale devices")))
         }
@@ -292,7 +290,7 @@ struct SchoolDeviceTiles: View {
     }
 
     private var platformLine: String {
-        let parts = snapshot.platformCounts.map { "\($0.count) \(LShown($0.platform))" }
+        let parts = values.platformCounts.map { "\($0.count) \(LShown($0.platform))" }
         return parts.isEmpty ? L("None collected") : parts.joined(separator: " · ")
     }
 

@@ -1,0 +1,178 @@
+import Foundation
+
+/// What Present shows, frozen when it opens. Every field is an aggregate a daily summary, the
+/// demo data or an inventory summary already holds; nothing here names a device, user, host,
+/// tenant or credential. A figure added to the app later is not here until someone adds it.
+/// Present never reads `OverviewLiveData`, which holds device rows.
+
+enum PresentKind: Equatable, Sendable {
+    case jamfPro, school, protectOnly
+    /// Security Cloud-only and Platform-only environments.
+    case otherProducts
+}
+
+enum PresentStep: Int, CaseIterable, Sendable {
+    case stand, changes, overTime
+
+    var title: String {
+        switch self {
+        case .stand: L("Where we stand")
+        case .changes: L("What changed")
+        case .overTime: L("Over time")
+        }
+    }
+}
+
+struct DeviceCounts: Equatable, Sendable {
+    let computers: Int
+    let mobile: Int?
+}
+
+struct PresentTile: Equatable, Identifiable {
+    let figure: ScoreCardFigure
+    let caption: String?
+    var id: String { figure.metric.id }
+}
+
+struct AdoptionFigures: Equatable, Sendable {
+    let bars: [OSAdoptionChart.Bar]
+    let hasFeed: Bool
+    /// The inventory file's date.
+    let asOf: Date
+}
+
+/// The School device counts, from a snapshot read once: no device list is kept.
+struct SchoolTileValues: Equatable, Sendable {
+    struct PlatformCount: Equatable, Sendable {
+        let platform: String
+        let count: Int
+    }
+
+    let total: Int
+    let platformCounts: [PlatformCount]
+    let managed: MobileSummary.Share?
+    let supervised: MobileSummary.Share?
+    let stale: Int
+    let staleDays: Int
+
+    static func make(
+        snapshot: SchoolFleetService.Snapshot, staleDays: Int, now: Date
+    ) -> SchoolTileValues {
+        SchoolTileValues(
+            total: snapshot.devices.count,
+            platformCounts: snapshot.platformCounts.map { PlatformCount(platform: $0.platform, count: $0.count) },
+            managed: snapshot.managed, supervised: snapshot.supervised,
+            stale: snapshot.staleCount(atDays: staleDays, now: now), staleDays: staleDays)
+    }
+}
+
+/// How a part Present leaves out is worded (G3).
+enum LeftOutWording: Equatable, Sendable {
+    case cannotShow, layoutOff, notWhilePresenting
+
+    var text: String {
+        switch self {
+        case .cannotShow: L("This workspace can't show it")
+        case .layoutOff: L("Your layout turns it off")
+        case .notWhilePresenting: L("Not shown while presenting")
+        }
+    }
+}
+
+struct LeftOut: Equatable, Identifiable, Sendable {
+    let name: String
+    let wording: LeftOutWording
+    let detail: String
+    var id: String { name }
+}
+
+/// A part of step 1, in the order it is drawn.
+enum StandPart: Equatable, Sendable {
+    case devices, scoreCards, adoption, mobileTiles
+}
+
+/// Whether a later step is shown, or drops out with its reason.
+enum StepOutcome: Equatable, Sendable {
+    case shown
+    case dropped(String)
+}
+
+/// The off-main read: the private store's snapshot and the aggregate sources step 1 copies from.
+struct PresentLoad: Sendable {
+    /// Its `summaries` are already through `forPresenting()`.
+    var trendSnapshot: TrendStore.TrendSnapshot
+    var inventoryRows: [InventorySummaryRow]?
+    var inventoryDate: Date?
+    var sofaRows: [SOFAFeedService.OSFamilyRow]
+    var school: SchoolFleetService.Snapshot?
+}
+
+/// The settings read on the main actor when Present opens.
+struct PresentSettings {
+    var layout: OverviewLayout
+    var products: EnvironmentProducts
+    var selectedScoreCards: [TrendSeries.Metric]
+    /// `WorkspaceStore.isOffered(_:in:)`, called on the main actor when `make` runs.
+    var scoreCardOffered: @MainActor (TrendSeries.Metric, EnvironmentComposition) -> Bool
+    /// `complianceIsProxy` is replaced by the private store's.
+    var labels: MetricLabelInputs
+    var story: ChartStory
+    var staleRule: StaleRule
+    var percentFormat: PercentFormat
+    var aiSupported: Bool
+    var alertLevels: [AlertLevel]
+    var openingRange: TrendRange
+    var metricCandidates: [TrendSeries.Metric]
+    /// The demo workspace's profile in demo mode, else nil.
+    var demoProfile: String?
+    var now: Date
+}
+
+@MainActor
+struct PresentSnapshot {
+    let asOf: Date
+    let demoProfile: String?
+    /// Private to Present; empty in demo mode, where every view takes its demo branch.
+    let store: TrendStore
+    let kind: PresentKind
+    let composition: EnvironmentComposition
+    let summaryCount: Int
+    let devices: DeviceCounts?
+    let scoreCards: [PresentTile]
+    /// Metric tiles for Protect-only and other environments, and the mobile row on Jamf Pro.
+    let tiles: [PresentTile]
+    let standParts: [StandPart]
+    let changes: OverviewChanges?
+    let adoption: AdoptionFigures?
+    let school: SchoolTileValues?
+    let trendMetrics: [TrendSeries.Metric]
+    let labels: MetricLabelInputs
+    let story: ChartStory
+    let notShown: [LeftOut]
+    let changesStep: StepOutcome
+    let overTimeStep: StepOutcome
+
+    var isDemo: Bool { demoProfile != nil }
+
+    /// The steps Present walks, in order: step 1 always, the others when they are shown.
+    var steps: [PresentStep] {
+        [.stand]
+            + (changesStep == .shown ? [.changes] : [])
+            + (overTimeStep == .shown ? [.overTime] : [])
+    }
+
+    func outcome(_ step: PresentStep) -> StepOutcome {
+        switch step {
+        case .stand: .shown
+        case .changes: changesStep
+        case .overTime: overTimeStep
+        }
+    }
+
+    /// `load` is nil in demo mode, where every source is the demo one.
+    static func make(
+        load: PresentLoad?, store: TrendStore, settings: PresentSettings
+    ) -> PresentSnapshot {
+        PresentSnapshotBuilder(load: load, store: store, settings: settings).build()
+    }
+}

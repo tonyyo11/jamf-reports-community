@@ -306,6 +306,13 @@ final class WorkspaceStore {
     /// security policy. A stored selection naming one that is not offered is kept, and shows
     /// again when it is.
     func isOffered(_ metric: TrendSeries.Metric) -> Bool {
+        isOffered(metric, in: environmentComposition)
+    }
+
+    /// `isOffered(_:)` over a given composition: Present reads its own load's, because the
+    /// shared store behind `environmentComposition` may not be loaded on a School or Protect-only
+    /// workspace.
+    func isOffered(_ metric: TrendSeries.Metric, in composition: EnvironmentComposition) -> Bool {
         // A demo workspace offers a mobile or Protect card only where its history has a series.
         if demoMode, metric.isMobile || metric.isProtect,
            DemoData.trends(for: profile)[metric] == nil { return false }
@@ -314,7 +321,7 @@ final class WorkspaceStore {
         if metric.isServerHealth, !serverHealthMetricsOffered { return false }
         // Trends series only: never an Overview score card.
         if metric.isDeployment { return false }
-        guard metric.isOffered(under: securityPolicy, in: environmentComposition) else {
+        guard metric.isOffered(under: securityPolicy, in: composition) else {
             return false
         }
         if case .agent = metric { return agentMetrics.contains(metric) }
