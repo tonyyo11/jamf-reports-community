@@ -15,8 +15,8 @@ extension OverviewView {
         Button {
             drill = .osDistribution
         } label: {
-            Card(padding: 18) {
-                VStack(alignment: .leading, spacing: 14) {
+            Card(padding: Theme.Metrics.cardPad) {
+                VStack(alignment: .leading, spacing: Theme.Metrics.cardContentGap) {
                     HStack {
                         SectionHeader(title: L("macOS Distribution"))
                         Spacer()
@@ -61,8 +61,8 @@ extension OverviewView {
         Button {
             drill = .failingRules
         } label: {
-            Card(padding: 18) {
-                VStack(alignment: .leading, spacing: 14) {
+            Card(padding: Theme.Metrics.cardPad) {
+                VStack(alignment: .leading, spacing: Theme.Metrics.cardContentGap) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
                             SectionHeader(title: L("Top Failing Rules"))
@@ -189,8 +189,8 @@ extension OverviewView {
     /// cards into a narrow window, and its rows share one height so a card
     /// with a "not installed" line no longer sits taller than the rest.
     var securityAgents: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 14) {
+        Card(padding: Theme.Metrics.cardPad) {
+            VStack(alignment: .leading, spacing: Theme.Metrics.cardContentGap) {
                 HStack {
                     SectionHeader(title: L("Security Agents"))
                     Spacer()

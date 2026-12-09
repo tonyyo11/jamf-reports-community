@@ -4,7 +4,7 @@ extension OverviewView {
     @ViewBuilder
     func overviewDetail(_ destination: OverviewDrillDown) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
                 switch destination {
                 case .metric(let raw):
                     if let metric = TrendSeries.Metric(rawValue: raw) {
@@ -59,7 +59,7 @@ extension OverviewView {
         let previousLabel = dates.count > 1
             ? Self.comparisonDateFormatter.string(from: dates[dates.count - 2])
             : nil
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
                 kicker: metricDetailTitle(metric),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
@@ -71,7 +71,7 @@ extension OverviewView {
             )
             // DRAFT — needs visual verification at PageScaffold.minSupportedWidth; same fix as
             // the security-agent drill-down: one height for the row.
-            EqualHeightTileGrid(minTileWidth: 180, spacing: 12) {
+            EqualHeightTileGrid(minTileWidth: 180, spacing: Theme.Metrics.detailTileGap) {
                 StatTile(label: L("Current"), value: figures.current, fillsHeight: true)
                 StatTile(label: L("Previous"), value: figures.previous, sub: previousLabel,
                          fillsHeight: true)
@@ -81,8 +81,8 @@ extension OverviewView {
                             : nil,
                          fillsHeight: true)
             }
-            Card(padding: 18) {
-                VStack(alignment: .leading, spacing: 12) {
+            Card(padding: Theme.Metrics.cardPad) {
+                VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
                     SectionHeader(title: L("Snapshot Values"))
                     if values.isEmpty {
                         Text("No data yet: no trend summary has a value for this metric.")
@@ -120,15 +120,15 @@ extension OverviewView {
     }
 
     private var osDistributionDetail: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
                 kicker: L("macOS Distribution"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
                 title: L("macOS Distribution"),
                 subtitle: L("\(osDeviceCount) devices across \(osVersionCount) versions")
             )
-            Card(padding: 18) {
-                VStack(alignment: .leading, spacing: 12) {
+            Card(padding: Theme.Metrics.cardPad) {
+                VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
                     ForEach(osRows) { item in
                         detailProgressRow(
                             label: item.version,
@@ -153,15 +153,15 @@ extension OverviewView {
     }
 
     private var failingRulesDetail: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
                 kicker: L("Top Failing Rules"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
                 title: L("Top Failing Rules"),
                 subtitle: L("\(failingRulesLabel) · highest failure counts")
             )
-            Card(padding: 18) {
-                VStack(alignment: .leading, spacing: 12) {
+            Card(padding: Theme.Metrics.cardPad) {
+                VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
                     ForEach(failingRules) { rule in
                         detailProgressRow(
                             label: rule.ruleID,
@@ -193,7 +193,7 @@ extension OverviewView {
 
     private func securityAgentDetail(_ agent: SecurityAgent) -> some View {
         let fleet = overviewFleetCount
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
                 kicker: agent.name,
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
@@ -203,7 +203,7 @@ extension OverviewView {
             // DRAFT — needs visual verification at PageScaffold.minSupportedWidth. An HStack
             // left the tile without a caption shorter than its neighbour; the grid gives
             // the row one height, three across at the minimum width (3 x 180 + 2 x 12).
-            EqualHeightTileGrid(minTileWidth: 180, spacing: 12) {
+            EqualHeightTileGrid(minTileWidth: 180, spacing: Theme.Metrics.detailTileGap) {
                 StatTile(label: L("Coverage"), value: percentFormat.text(agent.pct),
                          fillsHeight: true)
                 StatTile(label: L("Installed"), value: "\(agent.installed)",
@@ -214,8 +214,8 @@ extension OverviewView {
                              sub: L("vs the previous snapshot"), fillsHeight: true)
                 }
             }
-            Card(padding: 18) {
-                VStack(alignment: .leading, spacing: 12) {
+            Card(padding: Theme.Metrics.cardPad) {
+                VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
                     detailProgressRow(
                         label: agent.name,
                         value: agent.pct,
@@ -241,7 +241,7 @@ extension OverviewView {
     }
 
     private var recentActivityDetail: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
                 kicker: L("Recent Activity"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],

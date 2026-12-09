@@ -241,8 +241,8 @@ extension OverviewView {
     }
 
     var liveWorkspaceState: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 14) {
+        Card(padding: Theme.Metrics.cardPad) {
+            VStack(alignment: .leading, spacing: Theme.Metrics.cardContentGap) {
                 HStack {
                     SectionHeader(title: L("Live Workspace"))
                     Spacer()

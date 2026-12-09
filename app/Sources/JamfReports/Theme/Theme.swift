@@ -98,6 +98,15 @@ enum Theme {
         static let cardRadius: CGFloat = 10
         static let largeCardRadius: CGFloat = 14
         static let buttonRadius: CGFloat = 6
+        // Spacing, named by role. Only the Overview uses these so far.
+        static let sectionGap: CGFloat = 20
+        static let sectionColumnGap: CGFloat = 12
+        static let cardPad: CGFloat = 18
+        static let cardContentGap: CGFloat = 14
+        static let noticePad: CGFloat = 14
+        static let detailSectionGap: CGFloat = 16
+        static let detailCardContentGap: CGFloat = 12
+        static let detailTileGap: CGFloat = 12
         static let sidebarWidthExpanded: CGFloat = 232
         static let sidebarWidthCompact: CGFloat = 64
         /// Below this window width an expanded sidebar shows compact: at 1100 the expanded

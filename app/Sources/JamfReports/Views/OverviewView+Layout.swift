@@ -34,12 +34,12 @@ extension OverviewView {
     func sectionRow(_ row: [OverviewSection]) -> some View {
         if row.count == 2 {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: Theme.Metrics.sectionColumnGap) {
                     sectionView(row[0]).frame(maxWidth: .infinity, maxHeight: .infinity)
                     sectionView(row[1]).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: 20) {
+                VStack(spacing: Theme.Metrics.sectionGap) {
                     sectionView(row[0])
                     sectionView(row[1])
                 }
@@ -116,7 +116,7 @@ extension OverviewView {
     private func unavailableNotice(
         _ section: OverviewSection, _ why: OverviewUnavailable
     ) -> some View {
-        Card(padding: 14) {
+        Card(padding: Theme.Metrics.noticePad) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: section.sfSymbol)
                     .font(.system(size: 15, weight: .medium))
@@ -159,7 +159,7 @@ extension OverviewView {
     }
 
     private func loadingNotice(_ section: OverviewSection) -> some View {
-        Card(padding: 14) {
+        Card(padding: Theme.Metrics.noticePad) {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
                     .accessibilityLabel("Loading \(section.title)")

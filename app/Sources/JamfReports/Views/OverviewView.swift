@@ -144,7 +144,7 @@ struct OverviewView: View {
 
     private var overviewRoot: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Theme.Metrics.sectionGap) {
                 header
                 if !workspace.demoMode, !workspace.isWorkspaceInitialized {
                     workspaceInitBanner
