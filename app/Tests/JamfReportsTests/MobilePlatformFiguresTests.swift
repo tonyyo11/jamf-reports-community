@@ -241,6 +241,19 @@ final class MobilePlatformFiguresTests: XCTestCase {
         XCTAssertEqual((platforms?["iOS"] as? [String: Any])?["devices"] as? Int, 3)
     }
 
+    /// The diagnostic bundle copies summaries whole through `redactJSON`: the new keys and their
+    /// counts pass through unchanged and nothing is added.
+    func testTheBundleRedactorPassesThePlatformBlocksThroughUnchanged() throws {
+        try writeMobileList(capturedRows())
+        let (_, json) = try written()
+        let redacted = try XCTUnwrap(DiagnosticRedactor().redactJSON(json) as? [String: Any])
+        for key in ["mobile", "lastSeenBuckets"] {
+            let original = try XCTUnwrap(json[key] as? NSDictionary)
+            XCTAssertNotNil(original[key == "mobile" ? "platforms" : "mobilePlatforms"])
+            XCTAssertEqual(redacted[key] as? NSDictionary, original, key)
+        }
+    }
+
     func testAMixedFleetWritesThePlatformsBesideTheMacFigures() throws {
         try writeMacs()
         try writeMobileList(capturedRows())
