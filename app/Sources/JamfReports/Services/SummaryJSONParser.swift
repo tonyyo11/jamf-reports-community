@@ -86,7 +86,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
              // age, so a changed threshold recounts the day.
              staleRule, staleAges,
              // 2.13: the snapshot and instant the stale count was measured at.
-             staleSource
+             staleSource,
+             // Devices per exact OS version ("macOS 26.3.1"); absent on days written before it.
+             osVersionCounts
     }
 
     var id: String { date }
@@ -204,6 +206,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
     private(set) var securityCloudRiskCounts: [String: Int]?
     /// Aggregate maps (P9-R3); a key with no devices is left out, no devices means nil.
     private(set) var osMajorCounts: [String: Int]?
+    /// `osMajorCounts` by exact version ("macOS 26.3.1", "iPadOS 18.6"); each platform's
+    /// versions sum to its majors. Nil on a summary written before the field existed.
+    private(set) var osVersionCounts: [String: Int]?
     private(set) var modelFamilyCounts: [String: Int]?
     private(set) var mobileFormFactorCounts: [String: Int]?
     private(set) var lastSeenBuckets: LastSeenBuckets?
@@ -434,7 +439,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             securityCloudMatched: securityCloudMatched ?? older.securityCloudMatched,
             securityCloudRiskCounts: securityCloudFromOlder
                 ? older.securityCloudRiskCounts : securityCloudRiskCounts,
-            osMajorCounts: mergedOSMajor(older.osMajorCounts),
+            osMajorCounts: Self.mergedByPlatform(osMajorCounts, older.osMajorCounts),
             modelFamilyCounts: modelFamilyCounts ?? older.modelFamilyCounts,
             mobileFormFactorCounts: mobileFormFactorCounts ?? older.mobileFormFactorCounts,
             lastSeenBuckets: mergedLastSeen(older.lastSeenBuckets),
@@ -448,14 +453,17 @@ struct DailySummary: Codable, Identifiable, Sendable {
             // The rule and ages travel with the count they describe.
             staleRule: staleFromOlder ? older.staleRule : staleRule,
             staleAges: staleFromOlder ? older.staleAges : staleAges,
-            staleSource: staleFromOlder ? older.staleSource : staleSource
+            staleSource: staleFromOlder ? older.staleSource : staleSource,
+            osVersionCounts: Self.mergedByPlatform(osVersionCounts, older.osVersionCounts)
         )
     }
 
     /// Per platform group: a group this run measured replaces the older one, a group it did not
     /// measure keeps the older keys (Mac keys start "macOS"; every other key is mobile).
-    private func mergedOSMajor(_ older: [String: Int]?) -> [String: Int]? {
-        guard let current = osMajorCounts else { return older }
+    private static func mergedByPlatform(
+        _ current: [String: Int]?, _ older: [String: Int]?
+    ) -> [String: Int]? {
+        guard let current else { return older }
         func isMac(_ key: String) -> Bool { key.hasPrefix("macOS") }
         var merged = current
         let hasMac = current.keys.contains(where: isMac)
@@ -535,7 +543,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         changes: FleetChangeSummary? = nil,
         staleRule: RecordedStaleRule? = nil,
         staleAges: StaleAgeCounts? = nil,
-        staleSource: StaleSource? = nil
+        staleSource: StaleSource? = nil,
+        osVersionCounts: [String: Int]? = nil
     ) {
         self.changes = changes
         // A rule or ages without the count they describe say nothing.
@@ -597,6 +606,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         self.adeSyncFailingCount = adeSyncFailingCount
         self.appInstallersHealth = appInstallersHealth
         self.patchPolicyHealth = patchPolicyHealth
+        self.osVersionCounts = osVersionCounts
     }
 
     init(from decoder: Decoder) throws {
@@ -661,6 +671,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         securityCloudRiskCounts = try container.decodeIfPresent(
             [String: Int].self, forKey: .securityCloudRiskCounts)
         osMajorCounts = try container.decodeIfPresent([String: Int].self, forKey: .osMajorCounts)
+        osVersionCounts = try container.decodeIfPresent(
+            [String: Int].self, forKey: .osVersionCounts)
         modelFamilyCounts = try container.decodeIfPresent(
             [String: Int].self, forKey: .modelFamilyCounts)
         mobileFormFactorCounts = try container.decodeIfPresent(
@@ -737,6 +749,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(securityCloudMatched, forKey: .securityCloudMatched)
         try container.encodeIfPresent(securityCloudRiskCounts, forKey: .securityCloudRiskCounts)
         try container.encodeIfPresent(osMajorCounts, forKey: .osMajorCounts)
+        try container.encodeIfPresent(osVersionCounts, forKey: .osVersionCounts)
         try container.encodeIfPresent(modelFamilyCounts, forKey: .modelFamilyCounts)
         try container.encodeIfPresent(mobileFormFactorCounts, forKey: .mobileFormFactorCounts)
         try container.encodeIfPresent(lastSeenBuckets, forKey: .lastSeenBuckets)
@@ -784,7 +797,7 @@ extension DailySummary {
     private var environmentCounts: [Int] {
         let maps = [
             protectAlertCounts, securityCloudRiskCounts, osMajorCounts, modelFamilyCounts,
-            mobileFormFactorCounts,
+            mobileFormFactorCounts, osVersionCounts,
         ].compactMap { $0 }.flatMap { $0.values }
         let pairs = [
             protectMatched, securityCloudMatched, protectSignaturesBehind, protectAgentBehind,

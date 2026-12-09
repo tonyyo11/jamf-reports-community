@@ -223,6 +223,9 @@ final class DemoDataEnvironmentTests: XCTestCase {
             XCTAssertEqual(summary.totalDevices, total)
             let macOS = (summary.osMajorCounts ?? [:]).filter { $0.key.hasPrefix("macOS ") }
             XCTAssertEqual(macOS.values.reduce(0, +), total, profile.name)
+            XCTAssertEqual(
+                SummaryDeviceMapsTests.majors(ofVersions: summary.osVersionCounts),
+                summary.osMajorCounts, profile.name)
             XCTAssertEqual(summary.modelFamilyCounts?.values.reduce(0, +), total, profile.name)
             XCTAssertEqual(summary.lastSeenBuckets?.computers?.total, total, profile.name)
             let mixed = DemoData.composition(for: profile.name) == .mixed

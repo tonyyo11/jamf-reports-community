@@ -153,4 +153,35 @@ final class SummaryEnvironmentFieldsTests: XCTestCase {
         XCTAssertEqual(mobileOnly.osMajorCounts, ["macOS 26": 4, "iPadOS 18": 2])
         XCTAssertEqual(mobileOnly.lastSeenBuckets?.computers, counts(4))
     }
+
+    private func withVersions(_ versions: [String: Int]?) -> DailySummary {
+        DailySummary(
+            date: "2026-11-07", totalDevices: 10, fileVaultPct: 90, compliancePct: nil,
+            staleCount: 1, osCurrentPct: 80, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", osVersionCounts: versions)
+    }
+
+    func testOSVersionCountsRoundTripAndAbsentKeyIsNil() throws {
+        let versions = ["macOS 26.3.1": 4, "iPadOS 18.1": 2]
+        let decoded = try SummaryJSONParser.decode(try encode(withVersions(versions)))
+        XCTAssertEqual(decoded.osVersionCounts, versions)
+        let old = try encode(base(os: ["macOS 26": 9]))
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("osVersionCounts"))
+        XCTAssertNil(try SummaryJSONParser.decode(old).osVersionCounts, "absent is nil, not [:]")
+    }
+
+    func testOSVersionCountsMergePerPlatformGroupAndUpgrade() {
+        let older = withVersions(["macOS 26.3": 4, "iOS 18.1": 3])
+        XCTAssertEqual(withVersions(["macOS 26.4": 5]).filling(from: older).osVersionCounts,
+                       ["macOS 26.4": 5, "iOS 18.1": 3])
+        XCTAssertEqual(withVersions(["iPadOS 18.2": 2]).filling(from: older).osVersionCounts,
+                       ["macOS 26.3": 4, "iPadOS 18.2": 2])
+        XCTAssertEqual(withVersions(nil).filling(from: older).osVersionCounts,
+                       older.osVersionCounts)
+        XCTAssertTrue(ReportEngine.freshSummaryIsBetter(
+            existing: withVersions(nil), fresh: withVersions(["macOS 26.3": 1])))
+        XCTAssertFalse(ReportEngine.freshSummaryIsBetter(
+            existing: withVersions(["macOS 26.3": 1]), fresh: withVersions(nil)))
+        XCTAssertFalse(withVersions(["macOS 26.3": -1]).numbersAreInRange)
+    }
 }

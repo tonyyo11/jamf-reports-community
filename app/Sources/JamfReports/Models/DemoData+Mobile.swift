@@ -31,7 +31,8 @@ extension DemoData {
             osMajor: macs.osMajor.merging(mobile.osMajor, uniquingKeysWith: +),
             modelFamily: macs.modelFamily.isEmpty ? nil : macs.modelFamily,
             formFactor: mobile.formFactor,
-            lastSeen: LastSeenBuckets(computers: macs.lastSeen, mobile: mobile.lastSeen))
+            lastSeen: LastSeenBuckets(computers: macs.lastSeen, mobile: mobile.lastSeen),
+            osVersion: macs.osVersion.merging(mobile.osVersion, uniquingKeysWith: +))
     }()
 
     /// The same 25 devices by type, as `SummaryDeviceMaps` writes a live summary's map.

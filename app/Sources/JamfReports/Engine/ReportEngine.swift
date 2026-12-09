@@ -651,6 +651,7 @@ struct ReportEngine: Sendable {
             || (existing.securityCloudMatched == nil && fresh.securityCloudMatched != nil)
             || (existing.securityCloudRiskCounts == nil && fresh.securityCloudRiskCounts != nil)
             || (existing.osMajorCounts == nil && fresh.osMajorCounts != nil)
+            || (existing.osVersionCounts == nil && fresh.osVersionCounts != nil)
             || (existing.modelFamilyCounts == nil && fresh.modelFamilyCounts != nil)
             || (existing.mobileFormFactorCounts == nil && fresh.mobileFormFactorCounts != nil)
             || (existing.lastSeenBuckets == nil && fresh.lastSeenBuckets != nil)
@@ -1192,7 +1193,8 @@ struct ReportEngine: Sendable {
             lastSeenBuckets: maps.lastSeen,
             staleRule: staleMeasure.map { RecordedStaleRule($0.rule) },
             staleAges: staleMeasure?.ages,
-            staleSource: staleSource
+            staleSource: staleSource,
+            osVersionCounts: maps.osVersion
         )
     }
 
@@ -1227,7 +1229,8 @@ struct ReportEngine: Sendable {
             source: "jamf-cli", collectionSources: collectionSources,
             mobileDeviceCount: mobileDeviceCount, collectedByHost: collectedByHost,
             mobile: mobile, osMajorCounts: maps.osMajor,
-            mobileFormFactorCounts: maps.formFactor, lastSeenBuckets: maps.lastSeen)
+            mobileFormFactorCounts: maps.formFactor, lastSeenBuckets: maps.lastSeen,
+            osVersionCounts: maps.osVersion)
     }
 
     /// The day's summary for a Protect-only environment: no Macs and no mobile devices, so

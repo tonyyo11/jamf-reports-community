@@ -41,7 +41,8 @@ extension ReportEngine {
                 staleDays: staleDays, now: now),
             osMajorCounts: maps.osMajor, lastSeenBuckets: maps.lastSeen,
             staleRule: RecordedStaleRule(StaleRule(days: staleDays)),
-            staleAges: StaleAgeCounts(lastSeen: macDevices.compactMap(\.lastCheckin), now: now))
+            staleAges: StaleAgeCounts(lastSeen: macDevices.compactMap(\.lastCheckin), now: now),
+            osVersionCounts: maps.osVersion)
     }
 
     /// Writes `summary_<day>.json` for a School collect that landed `school-devices`, replacing

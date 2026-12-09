@@ -86,6 +86,19 @@ final class SchoolSummaryTests: XCTestCase {
         XCTAssertTrue(macFigures.allSatisfy { $0 == nil }, "unmeasured is nil, never 0")
     }
 
+    func testSchoolSummaryRecordsExactOSVersions() throws {
+        try writeDevices(fleet)
+        XCTAssertEqual(write(), .wrote)
+        let s = try summary()
+        let versions = try XCTUnwrap(s.osVersionCounts)
+        XCTAssertEqual(versions["macOS 14.3"], 1)
+        XCTAssertEqual(versions["macOS 26.6.2"], 1)
+        XCTAssertEqual(versions["iPadOS 18.1"], 1)
+        XCTAssertEqual(versions["tvOS 18.0"], 1)
+        XCTAssertNil(versions["iPadOS 17.0"], "a trashed device is left out")
+        XCTAssertEqual(SummaryDeviceMapsTests.majors(ofVersions: versions), s.osMajorCounts)
+    }
+
     func testRunThatLandedNoDevicesWritesNothing() throws {
         try writeDevices(fleet)
         XCTAssertEqual(write(landed: ["school-users"]), .nothingToSummarize)

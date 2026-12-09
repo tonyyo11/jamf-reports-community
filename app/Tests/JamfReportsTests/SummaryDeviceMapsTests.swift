@@ -180,4 +180,61 @@ final class SummaryDeviceMapsTests: XCTestCase {
         XCTAssertEqual(fields.lastSeen?.mobile?.underSevenDays, 2)
         XCTAssertNil(fields.lastSeen?.computers?.never)
     }
+
+    /// Each version key's major, summed, is the majors map exactly.
+    static func majors(ofVersions versions: [String: Int]?) -> [String: Int]? {
+        versions?.reduce(into: [String: Int]()) { out, entry in
+            out[SummaryDeviceMaps.majorKey(ofVersionKey: entry.key) ?? "?", default: 0]
+                += entry.value
+        }
+    }
+
+    func testOSVersionKey() {
+        let key = SummaryDeviceMaps.osVersionKey
+        XCTAssertEqual(key("macOS", "26.3.1"), "macOS 26.3.1")
+        XCTAssertEqual(key("macOS", "26.7.0"), "macOS 26.7", "OSVersionName's one spelling")
+        XCTAssertEqual(key("macOS", "macOS 14.3"), "macOS 14.3")
+        XCTAssertEqual(key("iPadOS", "18.1 (22B83)"), "iPadOS 18.1")
+        XCTAssertEqual(key("tvOS", "18.0"), "tvOS 18.0")
+        XCTAssertEqual(key("macOS", "26."), "macOS 26")
+        XCTAssertNil(key("macOS", ""))
+        XCTAssertNil(key("macOS", nil))
+        XCTAssertNil(key("macOS", "beta"))
+        XCTAssertNil(key("macOS", "٢٦.1"))
+        XCTAssertNil(key("", "26.1"))
+        XCTAssertEqual(SummaryDeviceMaps.majorKey(ofVersionKey: "iPadOS 18.1"), "iPadOS 18")
+    }
+
+    func testComputerVersionsSumToMajors() throws {
+        var records = try fixtureRecords()
+        records[0].osVersion = "26.1"
+        records[1].osVersion = "26.0.1"
+        let result = SummaryDeviceMaps.computers(records, rule: StaleRule(days: 30), now: now)
+        XCTAssertEqual(result.osVersion, ["macOS 26.1": 1, "macOS 26.0.1": 1])
+        XCTAssertEqual(Self.majors(ofVersions: result.osVersion), result.osMajor)
+    }
+
+    func testMobileVersionsSumToMajors() throws {
+        let result = SummaryDeviceMaps.mobile(try mobileItems(), now: now)
+        XCTAssertFalse(result.osVersion.isEmpty)
+        XCTAssertEqual(Self.majors(ofVersions: result.osVersion), result.osMajor)
+    }
+
+    func testJamfProFieldsCarryVersionsForBothPlatforms() throws {
+        let computers = #"[{"id":"1","general":{"name":"a"},"#
+            + #""operatingSystem":{"version":"26.3.1"}},"#
+            + #"{"id":"2","general":{"name":"b"},"operatingSystem":{"version":"26.7.0"}}]"#
+        let mobile = #"[{"deviceType":"iOS","general":{"osVersion":"18.1"}},"#
+            + #"{"deviceType":"iOS","general":{"osVersion":"18.2"}}]"#
+        let fields = SummaryDeviceMaps.jamfPro(
+            computersData: Data(computers.utf8), mobileData: Data(mobile.utf8),
+            rule: StaleRule(days: 30), now: now)
+        XCTAssertEqual(fields.osVersion, [
+            "macOS 26.3.1": 1, "macOS 26.7": 1, "iOS 18.1": 1, "iOS 18.2": 1,
+        ])
+        XCTAssertEqual(Self.majors(ofVersions: fields.osVersion), fields.osMajor)
+        let none = SummaryDeviceMaps.jamfPro(
+            computersData: nil, mobileData: nil, rule: StaleRule(days: 30), now: now)
+        XCTAssertNil(none.osVersion, "nothing reported is nil, not an empty map")
+    }
 }

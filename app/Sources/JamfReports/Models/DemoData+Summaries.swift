@@ -157,7 +157,8 @@ extension DemoData {
                 osMajorCounts: maps.osMajor,
                 modelFamilyCounts: maps.modelFamily,
                 mobileFormFactorCounts: maps.formFactor,
-                lastSeenBuckets: maps.lastSeen)
+                lastSeenBuckets: maps.lastSeen,
+                osVersionCounts: maps.osVersion)
             guard newest else { return summary }
             return summary.withEnvironment(
                 products: environment.products.map(\.slotName).sorted(),
@@ -188,8 +189,17 @@ extension DemoData {
         let total = deviceCount(forProfileAt: index)
         let macOS = maps.osMajor?.filter { $0.key.hasPrefix("macOS ") }
         let mobileOS = mobile ? maps.osMajor?.filter { !$0.key.hasPrefix("macOS ") } : nil
+        let macMajors = scaled(macOS, to: total)
+        let mobileVersions = mobile ? maps.osVersion?.filter { !$0.key.hasPrefix("macOS ") } : nil
+        // Each scaled major's versions are scaled to that major, so versions still sum to it.
+        let macVersions = macMajors?.reduce(into: [String: Int]()) { out, major in
+            let versions = maps.osVersion?.filter {
+                SummaryDeviceMaps.majorKey(ofVersionKey: $0.key) == major.key
+            }
+            out.merge(scaled(versions, to: major.value) ?? [:], uniquingKeysWith: +)
+        }
         return SummaryDeviceMaps.Fields(
-            osMajor: scaled(macOS, to: total).map {
+            osMajor: macMajors.map {
                 $0.merging(mobileOS ?? [:], uniquingKeysWith: +)
             },
             modelFamily: scaled(maps.modelFamily, to: total),
@@ -198,7 +208,8 @@ extension DemoData {
                 LastSeenBuckets(
                     computers: seen.computers.map { scaled($0, to: total) },
                     mobile: mobile ? seen.mobile : nil)
-            })
+            },
+            osVersion: macVersions.map { $0.merging(mobileVersions ?? [:], uniquingKeysWith: +) })
     }
 
     /// Largest-remainder scaling of `counts` to sum to `total`; ties go to the larger bucket.

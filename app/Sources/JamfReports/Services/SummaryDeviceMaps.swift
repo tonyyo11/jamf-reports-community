@@ -6,12 +6,13 @@ import Foundation
 /// is left out of that map only.
 enum SummaryDeviceMaps {
 
-    /// The four summary fields one writer sets; every one nil when nothing reports it.
+    /// The summary fields one writer sets; every one nil when nothing reports it.
     struct Fields: Sendable, Equatable {
         var osMajor: [String: Int]?
         var modelFamily: [String: Int]?
         var formFactor: [String: Int]?
         var lastSeen: LastSeenBuckets?
+        var osVersion: [String: Int]?
     }
 
     private static let families = [
@@ -38,9 +39,30 @@ enum SummaryDeviceMaps {
         return "\(platform) \(major)"
     }
 
+    /// `"macOS 26.3.1"`: the version's leading run of digits and dots, spelled as
+    /// `OSVersionName` spells it ("26.7.0" is "26.7"). Nil exactly when `osMajorKey` is, so a
+    /// platform's versions always sum to its majors.
+    static func osVersionKey(platform: String, version: String?) -> String? {
+        guard osMajorKey(platform: platform, version: version) != nil else { return nil }
+        let isDigit: (Character) -> Bool = { $0.isASCII && $0.isWholeNumber }
+        let text = (version ?? "").drop { !isDigit($0) }
+        var token = String(text.prefix { isDigit($0) || $0 == "." })
+        while token.hasSuffix(".") { token.removeLast() }
+        return "\(platform) \(OSVersionName.normalized(token))"
+    }
+
+    /// The `osMajorCounts` key a version key counts toward ("macOS 26.3" is "macOS 26").
+    static func majorKey(ofVersionKey key: String) -> String? {
+        guard let space = key.lastIndex(of: " ") else { return nil }
+        return osMajorKey(platform: String(key[..<space]), version: String(key[space...]))
+    }
+
     static func computers(
         _ records: [DeviceInventoryRecord], rule: StaleRule, now: Date
-    ) -> (osMajor: [String: Int], modelFamily: [String: Int], lastSeen: LastSeenBuckets.Counts?) {
+    ) -> (
+        osMajor: [String: Int], modelFamily: [String: Int], lastSeen: LastSeenBuckets.Counts?,
+        osVersion: [String: Int]
+    ) {
         let ages = records.compactMap { $0.staleAge(rule, now: now) }
         return (
             tally(records.map { osMajorKey(platform: "macOS", version: $0.osVersion) }),
@@ -48,14 +70,16 @@ enum SummaryDeviceMaps {
             buckets(ages.compactMap { age -> Int? in
                 if case .days(let days) = age { return days }
                 return nil
-            }, never: ages.filter { $0 == .never }.count))
+            }, never: ages.filter { $0 == .never }.count),
+            tally(records.map { osVersionKey(platform: "macOS", version: $0.osVersion) }))
     }
 
     static func mobile(
         _ items: [MobileDeviceInventoryItem], now: Date
     ) -> (
         osMajor: [String: Int], formFactor: [String: Int], lastSeen: LastSeenBuckets.Counts?,
-        lastSeenByPlatform: [String: LastSeenBuckets.Counts]?
+        lastSeenByPlatform: [String: LastSeenBuckets.Counts]?,
+        osVersion: [String: Int]
     ) {
         let parser = DateParser()
         let forms = items.map {
@@ -75,7 +99,10 @@ enum SummaryDeviceMaps {
         }
         return (
             tally(osKeys), tally(forms.map(formFactorKey)),
-            buckets(ages.map(\.days), never: 0), bucketsByPlatform(ages))
+            buckets(ages.map(\.days), never: 0), bucketsByPlatform(ages),
+            tally(zip(items, platforms).map {
+                osVersionKey(platform: $1, version: $0.general?.osVersion)
+            }))
     }
 
     static func school(
@@ -83,7 +110,8 @@ enum SummaryDeviceMaps {
     ) -> (
         osMajor: [String: Int], computersLastSeen: LastSeenBuckets.Counts?,
         mobileLastSeen: LastSeenBuckets.Counts?,
-        mobileLastSeenByPlatform: [String: LastSeenBuckets.Counts]?
+        mobileLastSeenByPlatform: [String: LastSeenBuckets.Counts]?,
+        osVersion: [String: Int]
     ) {
         func days(_ list: [SchoolFleetService.Device]) -> [Int] {
             list.compactMap { $0.lastCheckin.map { wholeDays(from: $0, to: now) } }
@@ -98,9 +126,12 @@ enum SummaryDeviceMaps {
                 (MobileSummary.platformKey(device.platform), wholeDays(from: $0, to: now))
             }
         }
+        let versionKeys = devices.map {
+            $0.platform == "Unknown" ? nil : osVersionKey(platform: $0.platform, version: $0.os)
+        }
         return (
             tally(keys), buckets(days(macs), never: 0), buckets(days(others), never: 0),
-            bucketsByPlatform(ages))
+            bucketsByPlatform(ages), tally(versionKeys))
     }
 
     /// The fields a Jamf Pro summary carries, from the raw `computers` and `mobile-devices-list`
@@ -110,6 +141,7 @@ enum SummaryDeviceMaps {
     ) -> Fields {
         var fields = Fields()
         var os: [String: Int] = [:]
+        var versions: [String: Int] = [:]
         var seen = LastSeenBuckets()
         if let items = computersData.flatMap({ try? JSONSerialization.jsonObject(with: $0) })
             as? [[String: Any]], !items.isEmpty {
@@ -117,22 +149,25 @@ enum SummaryDeviceMaps {
                 items.map { DeviceInventoryService.recordFromComputer($0, source: "computers", now: now) },
                 rule: rule, now: now)
             os = result.osMajor
+            versions = result.osVersion
             fields.modelFamily = nilIfEmpty(result.modelFamily)
             seen.computers = result.lastSeen
         }
         if let rows = mobileData.map(mobileRows), !rows.isEmpty {
             let result = mobile(rows, now: now)
             os.merge(result.osMajor, uniquingKeysWith: +)
+            versions.merge(result.osVersion, uniquingKeysWith: +)
             fields.formFactor = nilIfEmpty(result.formFactor)
             seen.mobile = result.lastSeen
             seen.mobilePlatforms = result.lastSeenByPlatform
         }
         fields.osMajor = nilIfEmpty(os)
+        fields.osVersion = nilIfEmpty(versions)
         fields.lastSeen = seen.computers == nil && seen.mobile == nil ? nil : seen
         return fields
     }
 
-    /// The fields a School summary carries (`osMajor` and `lastSeen` only).
+    /// The fields a School summary carries (`osMajor`, `osVersion` and `lastSeen` only).
     static func schoolFields(_ devices: [SchoolFleetService.Device], now: Date) -> Fields {
         let result = school(devices, now: now)
         let seen = LastSeenBuckets(
@@ -140,7 +175,8 @@ enum SummaryDeviceMaps {
             mobilePlatforms: result.mobileLastSeenByPlatform)
         return Fields(
             osMajor: nilIfEmpty(result.osMajor),
-            lastSeen: seen.computers == nil && seen.mobile == nil ? nil : seen)
+            lastSeen: seen.computers == nil && seen.mobile == nil ? nil : seen,
+            osVersion: nilIfEmpty(result.osVersion))
     }
 
     // MARK: - Helpers
