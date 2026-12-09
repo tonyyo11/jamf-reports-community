@@ -28,7 +28,8 @@ final class PresentSnapshotTests: XCTestCase {
             provenance: provenance(), mobileDeviceCount: mobile,
             collectedByHost: "ops-mac-07.example.invalid",
             mobile: mobile.map { MobileSummary(
-                managed: $0, unmanaged: 0, platforms: ["iOS": MobileSummary(managed: $0, unmanaged: 0)]) },
+                managed: $0, unmanaged: 0,
+                platforms: ["iOS": MobileSummary(managed: $0, unmanaged: 0)]) },
             protectComputerCount: protect ? 50 : nil, protectOpenAlerts: protect ? 3 : nil,
             protectAlertCounts: protect ? ["low": 1, "high": 2] : nil,
             serverCredentialExpiries: ["ade:token-private-id": CredentialExpiryEntry(
@@ -63,13 +64,16 @@ final class PresentSnapshotTests: XCTestCase {
         selected: [TrendSeries.Metric] = [.fileVault, .patch, .mobileManaged]
     ) -> PresentSnapshot {
         let presented = summaries.map { $0.forPresenting() }
-        let store = TrendStore(summaries: presented, range: .all)
         let load = PresentLoad(
             trendSnapshot: TrendStore.TrendSnapshot(
                 summaries: presented, latestSnapshotDate: nil, hasEverFetchedLive: true,
                 bandSeries: [:], baselineNames: []),
             inventoryRows: [InventorySummaryRow(osVersion: "15.4", count: 80)],
             inventoryDate: Date(timeIntervalSince1970: 1_700_000_000), sofaRows: [], school: school)
+        // The controller's path: a new store, loaded at the opening range.
+        let store = TrendStore()
+        store.apply(
+            load.trendSnapshot, profile: "any", range: .w4, generation: store.beginLoading())
         return PresentSnapshot.make(
             load: load, store: store,
             settings: settings(products: products, candidates: candidates, selected: selected))
@@ -98,7 +102,9 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertTrue(snap.standParts.contains(.adoption))
         let changes = try XCTUnwrap(snap.changes)
         XCTAssertTrue(changes.linksRemoved)
-        for row in changes.computerRows + changes.patchRows + (changes.benchmarkRow.map { [$0] } ?? []) {
+        let rows = changes.computerRows + changes.patchRows
+            + (changes.benchmarkRow.map { [$0] } ?? [])
+        for row in rows {
             XCTAssertNil(OverviewChangesCard.navigation(for: row), row.label)
         }
         XCTAssertEqual(snap.asOf, SummaryJSONParser.dateFormatter.date(from: "2026-12-03"))
@@ -135,8 +141,9 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertEqual(snap.tiles.map(\.figure.metric), PresentSnapshotBuilder.protectOnlyMetrics)
         XCTAssertEqual(snap.tiles.first { $0.figure.metric == .protectOpenAlerts }?.caption,
                        "High 2 · Low 1")
-        XCTAssertEqual(snap.tiles.first { $0.figure.metric == .protectSignaturesBehind }?.figure.valueText,
-                       "--", "an unreported figure shows a dash")
+        XCTAssertEqual(
+            snap.tiles.first { $0.figure.metric == .protectSignaturesBehind }?.figure.valueText,
+            "--", "an unreported figure shows a dash")
         XCTAssertEqual(snap.notShown.map(\.wording), [.notWhilePresenting, .cannotShow])
         XCTAssertEqual(snap.changesStep, .dropped("What changed needs Jamf Pro with Macs."))
     }
@@ -168,6 +175,37 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertEqual(snap.school?.total, DemoData.schoolSnapshot.devices.count)
         XCTAssertEqual(snap.notShown.count, 4, "three School sections and step 2")
         XCTAssertEqual(snap.changesStep, .dropped("What changed needs Jamf Pro with Macs."))
+    }
+
+    func testSummariesOlderThanTheOpeningRangeStillDateTheSnapshot() {
+        let snap = make(
+            [summary("2026-01-05", macs: 40), summary("2026-03-02", macs: 42)],
+            products: pro(.macsOnly))
+        XCTAssertEqual(snap.asOf, SummaryJSONParser.dateFormatter.date(from: "2026-03-02"))
+        XCTAssertNotEqual(snap.asOf, DemoData.referenceDate)
+        XCTAssertEqual(snap.devices, DeviceCounts(computers: 42, mobile: nil))
+        XCTAssertEqual(snap.summaryCount, 2)
+    }
+
+    /// Spec §8: no row of any snapshot opens anything, demo included.
+    func testNoChangeRowOfAnySnapshotNavigates() {
+        let snaps = [
+            make(days.map { summary($0, changes: changed) }, products: pro(.macsOnly)),
+            make(days.map { summary($0, macs: 50, mobile: 10, changes: changed) },
+                 products: pro(.mixed)),
+            PresentSnapshot.make(
+                load: nil, store: TrendStore(),
+                settings: settings(
+                    products: DemoData.environmentProducts(for: "meridian-prod"),
+                    demo: "meridian-prod")),
+        ]
+        for snap in snaps {
+            let changes = snap.changes
+            XCTAssertNotNil(changes)
+            let rows = (changes?.computerRows ?? []) + (changes?.patchRows ?? [])
+                + (changes?.agents ?? []) + [changes?.benchmarkRow].compactMap { $0 }
+            for row in rows { XCTAssertNil(OverviewChangesCard.navigation(for: row), row.label) }
+        }
     }
 
     // MARK: Demo

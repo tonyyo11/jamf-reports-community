@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(WorkspaceStore.self) private var workspace
+    /// Nil in previews and tests that build the shell without the app.
+    @Environment(PresentController.self) private var present: PresentController?
     /// Default landing tab once a workspace exists. Overview is the
     /// app's home page — it surfaces every metric at a glance, while
     /// Trends only renders after at least two scheduled runs (so a
@@ -68,7 +70,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.Colors.winBG.ignoresSafeArea())
         } else {
-            shell
+            coveredShell
         }
     }
 
@@ -160,101 +162,110 @@ struct ContentView: View {
         } action: { narrow in
             applyWindowWidth(narrow: narrow)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .cycleSidebar)) { _ in
-            cycleSidebar()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .showAddSheet)) { note in
-            if let refusal = AddSheetPlan.addRefusal(
-                onboardingRunHasWork: workspace.onboardingRunHasWork) {
-                workspace.toast = Toast(message: refusal, style: .info)
-                AccessibilityNotification.Announcement(refusal).post()
-                return
-            }
-            addRequest = AddSheetRequest(product: (note.userInfo?["product"] as? String)
-                .flatMap(AddSheetPlan.NewProduct.init(rawValue:)))
-        }
         .sheet(item: $addRequest) { request in
             AddSheet(requested: request.product, onStartOnboarding: startOnboarding)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToTab)) { note in
-            if let raw = note.userInfo?["tab"] as? String, let newTab = Tab(rawValue: raw) {
-                let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
-                if let refusal = visibility.navigationRefusal(to: newTab) {
-                    workspace.toast = Toast(
-                        message: refusal, style: .info,
-                        action: visibility.isAvailable(newTab) ? .settings : nil)
-                    return
-                }
-                workspace.pendingDevicesFilter = DevicesView.DeviceFilter.pending(
-                    from: note.userInfo, destination: newTab)
-                workspace.pendingMobileFilter = MobileFinding.pending(
-                    from: note.userInfo, destination: newTab)
-                workspace.pendingChangeFilter = ChangeFilter.pending(
-                    from: note.userInfo, destination: newTab)
-                workspace.pendingSafetyNetStamps = EnrollmentSafetyNet.Stamps.pending(
-                    from: note.userInfo, destination: newTab)
-                workspace.pendingAuditSection = newTab == .audit
-                    ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
-                tab = newTab
-            }
-        }
-        // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
-        // Protect there removes the Protect tab; do not leave the detail pane on one.
-        .onChange(of: workspace.environmentProducts) { _, _ in
-            if !workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(tab) { tab = .overview }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToPreviousTab)) { _ in
-            let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
-            if let dest = previousVisibleTab(from: tab, in: visibility) { tab = dest }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToNextTab)) { _ in
-            let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
-            if let dest = nextVisibleTab(from: tab, in: visibility) { tab = dest }
-        }
-        .task {
-            // Its own task, so a slow GitHub answer holds up none of the launch work below.
-            Task { await AppUpdateModel.shared.checkIfDue() }
-            await workspace.autoUpdateJamfCLIIfNeeded()
-            // PR-24: wire up the background refresh coordinator. The
-            // foreground observer re-checks staleness when the app
-            // reactivates; the initial trigger covers this launch, since
-            // willBecomeActive may have already fired before the observer
-            // registered. Both no-op in demo mode.
-            workspace.registerForegroundRefresh()
-            workspace.triggerRefresh(for: workspace.profile)
-            // v2.2.0 launch freshness sweep: surface a prompt for heavy-tier
-            // data older than a week (never auto-collected — on-prem safety)
-            // and silently refresh week-old audit data (config analysis,
-            // cheap). Both no-op in demo mode.
-            await workspace.checkHeavyTierStaleness()
-            await workspace.autoRefreshAuditIfStale()
-            // MFS-2: one-shot Spotlight + permissions backfill on existing workspaces, once per
-            // app version (`OnboardingFlow.createWorkspace` covers new ones), then this Mac's
-            // legacy-residue sweep. Both walk folders and the first runs mdutil, so they stay off
-            // the main actor.
-            Task.detached(priority: .utility) {
-                WorkspaceMigration.runIfNeeded()
-                LegacyResidueCleanup.sweepPerMac()
-            }
-            // v2.2.0 managed automation: make Login Items agree with the
-            // policy-driven schedule. No-op in demo mode.
-            await workspace.applyAutomationPolicy()
-            // Catch-up backstop: collect today's freshness snapshot if the
-            // scheduled run was missed (e.g. asleep at 06:00). No-op when
-            // already collected today or automation is unmanaged.
-            await workspace.catchUpCollectIfNeeded()
-            // Data-freshness self-remediation: re-collect the tiers whose kinds
-            // are failing or far past cadence. Rate-limited to once an hour and
-            // scoped to the affected tiers; no-op when nothing is wrong.
-            await workspace.remediateStaleDataIfNeeded()
-        }
         .motionSafeAnimation(.snappy(duration: 0.28), value: sidebarMode)
         .motionSafeAnimation(.snappy, value: workspace.toast != nil)
-        .onReceive(NotificationCenter.default.publisher(for: .systemActionDenied)) { note in
-            if let message = note.userInfo?["message"] as? String {
-                workspace.toast = Toast(message: message, style: .danger)
+    }
+
+    /// The shell, or Present's cover over it. The launch work and the notification receivers sit
+    /// on the container, which keeps its identity while the cover comes and goes (spec §4).
+    private var coveredShell: some View {
+        PresentCoverContainer(covered: present?.windowsCovered ?? false) { shell }
+            .background(MainWindowRegistrar { present?.registry.register($0) })
+            .onReceive(NotificationCenter.default.publisher(for: .cycleSidebar)) { _ in
+                cycleSidebar()
             }
-        }
+            .onReceive(NotificationCenter.default.publisher(for: .showAddSheet)) { note in
+                if let refusal = AddSheetPlan.addRefusal(
+                    onboardingRunHasWork: workspace.onboardingRunHasWork) {
+                    workspace.toast = Toast(message: refusal, style: .info)
+                    AccessibilityNotification.Announcement(refusal).post()
+                    return
+                }
+                addRequest = AddSheetRequest(product: (note.userInfo?["product"] as? String)
+                    .flatMap(AddSheetPlan.NewProduct.init(rawValue:)))
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .navigateToTab)) { note in
+                if let raw = note.userInfo?["tab"] as? String, let newTab = Tab(rawValue: raw) {
+                    let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+                    if let refusal = visibility.navigationRefusal(to: newTab) {
+                        workspace.toast = Toast(
+                            message: refusal, style: .info,
+                            action: visibility.isAvailable(newTab) ? .settings : nil)
+                        return
+                    }
+                    workspace.pendingDevicesFilter = DevicesView.DeviceFilter.pending(
+                        from: note.userInfo, destination: newTab)
+                    workspace.pendingMobileFilter = MobileFinding.pending(
+                        from: note.userInfo, destination: newTab)
+                    workspace.pendingChangeFilter = ChangeFilter.pending(
+                        from: note.userInfo, destination: newTab)
+                    workspace.pendingSafetyNetStamps = EnrollmentSafetyNet.Stamps.pending(
+                        from: note.userInfo, destination: newTab)
+                    workspace.pendingAuditSection = newTab == .audit
+                        ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
+                    tab = newTab
+                }
+            }
+            // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
+            // Protect there removes the Protect tab; do not leave the detail pane on one.
+            .onChange(of: workspace.environmentProducts) { _, _ in
+                if !workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(tab) {
+                    tab = .overview
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .navigateToPreviousTab)) { _ in
+                let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+                if let dest = previousVisibleTab(from: tab, in: visibility) { tab = dest }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .navigateToNextTab)) { _ in
+                let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+                if let dest = nextVisibleTab(from: tab, in: visibility) { tab = dest }
+            }
+            .task {
+                // Its own task, so a slow GitHub answer holds up none of the launch work below.
+                Task { await AppUpdateModel.shared.checkIfDue() }
+                await workspace.autoUpdateJamfCLIIfNeeded()
+                // PR-24: wire up the background refresh coordinator. The
+                // foreground observer re-checks staleness when the app
+                // reactivates; the initial trigger covers this launch, since
+                // willBecomeActive may have already fired before the observer
+                // registered. Both no-op in demo mode.
+                workspace.registerForegroundRefresh()
+                workspace.triggerRefresh(for: workspace.profile)
+                // v2.2.0 launch freshness sweep: surface a prompt for heavy-tier
+                // data older than a week (never auto-collected — on-prem safety)
+                // and silently refresh week-old audit data (config analysis,
+                // cheap). Both no-op in demo mode.
+                await workspace.checkHeavyTierStaleness()
+                await workspace.autoRefreshAuditIfStale()
+                // MFS-2: one-shot Spotlight + permissions backfill on existing workspaces, once per
+                // app version (`OnboardingFlow.createWorkspace` covers new ones), then this
+                // Mac's legacy-residue sweep. Both walk folders and the first runs mdutil, so
+                // they stay off the main actor.
+                Task.detached(priority: .utility) {
+                    WorkspaceMigration.runIfNeeded()
+                    LegacyResidueCleanup.sweepPerMac()
+                }
+                // v2.2.0 managed automation: make Login Items agree with the
+                // policy-driven schedule. No-op in demo mode.
+                await workspace.applyAutomationPolicy()
+                // Catch-up backstop: collect today's freshness snapshot if the
+                // scheduled run was missed (e.g. asleep at 06:00). No-op when
+                // already collected today or automation is unmanaged.
+                await workspace.catchUpCollectIfNeeded()
+                // Data-freshness self-remediation: re-collect the tiers whose kinds
+                // are failing or far past cadence. Rate-limited to once an hour and
+                // scoped to the affected tiers; no-op when nothing is wrong.
+                await workspace.remediateStaleDataIfNeeded()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .systemActionDenied)) { note in
+                if let message = note.userInfo?["message"] as? String {
+                    workspace.toast = Toast(message: message, style: .danger)
+                }
+            }
     }
 
     /// Shell chrome moved into the system (Liquid Glass) toolbar: the sidebar

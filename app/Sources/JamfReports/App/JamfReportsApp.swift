@@ -10,6 +10,7 @@ struct JamfReportsApp: App {
     /// Update `ResponsiveLayoutTests` if this constant changes.
     static let minSupportedWidth: CGFloat = 960
     @State private var workspace = WorkspaceStore()
+    @State private var presentController = PresentController()
 
     init() {
         FontRegistry.registerBundledFonts()
@@ -20,6 +21,7 @@ struct JamfReportsApp: App {
         WindowGroup {
             ContentView()
                 .environment(workspace)
+                .environment(presentController)
                 .frame(minWidth: Self.minSupportedWidth, minHeight: 760)
                 .preferredColorScheme(.dark)
                 .task {
@@ -45,6 +47,11 @@ struct JamfReportsApp: App {
                 Divider()
                 Button("Cycle Sidebar") { AppShortcut.cycleSidebar.post() }
                     .keyboardShortcut(AppShortcut.cycleSidebar.shortcut)
+                    .disabled(presentController.windowsCovered)
+            }
+
+            CommandGroup(after: .sidebar) {
+                PresentMenuButton(controller: presentController, workspace: workspace)
             }
 
             // Cmd-[ / Cmd-] navigate to the previous/next visible sidebar tab.
@@ -53,9 +60,11 @@ struct JamfReportsApp: App {
             CommandGroup(after: .sidebar) {
                 Button("Previous Tab") { AppShortcut.previousTab.post() }
                     .keyboardShortcut(AppShortcut.previousTab.shortcut)
+                    .disabled(presentController.windowsCovered)
 
                 Button("Next Tab") { AppShortcut.nextTab.post() }
                     .keyboardShortcut(AppShortcut.nextTab.shortcut)
+                    .disabled(presentController.windowsCovered)
             }
 
             // Cmd-1..9 switch to the corresponding workspace by index.
@@ -70,15 +79,18 @@ struct JamfReportsApp: App {
                         }
                     }
                     .keyboardShortcut(AppShortcut.profileSwitchers[n - 1])
+                    .disabled(presentController.windowsCovered)
                 }
             }
 
             CommandGroup(after: .newItem) {
                 Button("Refresh") { AppShortcut.refresh.post() }
                     .keyboardShortcut(AppShortcut.refresh.shortcut)
+                    .disabled(presentController.windowsCovered)
 
                 Button("Find...") { AppShortcut.find.post() }
                     .keyboardShortcut(AppShortcut.find.shortcut)
+                    .disabled(presentController.windowsCovered)
             }
 
             CommandGroup(after: .appInfo) {
@@ -86,6 +98,7 @@ struct JamfReportsApp: App {
                     workspace.setDemoMode(!workspace.demoMode)
                 }
                 .keyboardShortcut(AppShortcut.demoMode.shortcut)
+                .disabled(presentController.windowsCovered)
 
                 Divider()
 
@@ -102,6 +115,16 @@ struct JamfReportsApp: App {
             AcknowledgementsView()
         }
         .windowResizability(.contentSize)
+
+        // Present (spec §3): never restored, not in the Window menu; with no session it closes.
+        Window("Present", id: "present") {
+            PresentView()
+                .environment(presentController)
+                .frame(minWidth: Self.minSupportedWidth, minHeight: 640)
+                .preferredColorScheme(.dark)
+        }
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
     }
 }
 
