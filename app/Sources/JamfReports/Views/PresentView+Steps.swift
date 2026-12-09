@@ -64,7 +64,8 @@ struct PresentAdoptionImage: View {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: .infinity)
+                    // Short enough that the parts below it stay in a projector-sized window.
+                    .frame(maxWidth: .infinity, maxHeight: 420)
                     .accessibilityLabel(L("macOS adoption by major version"))
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
@@ -109,10 +110,8 @@ struct PresentTrendStep: View {
                 .fixedSize()
             }
             if let model = session.heroModel {
-                Card(padding: 18) {
-                    HeroSelectionHost(resetOn: [model.metric.rawValue, model.range.rawValue]) {
-                        TrendsHeroChart(model: model, selection: $0, actions: nil)
-                    }
+                HeroSelectionHost(resetOn: [model.metric.rawValue, model.range.rawValue]) {
+                    TrendsHeroChart(model: model, selection: $0, actions: nil)
                 }
             }
         }

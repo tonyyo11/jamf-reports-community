@@ -46,6 +46,7 @@ struct PresentSessionView: View {
                     systemImage: "rectangle.on.rectangle.slash",
                     title: L("Nothing to present yet"),
                     message: L("Present needs at least one collect."))
+                .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready(let snapshot):
                 PresentStepsView(session: session, snapshot: snapshot)
@@ -159,3 +160,43 @@ struct PresentNotShownList: View {
         }
     }
 }
+
+#if DEBUG
+/// A demo Present session on `step`, for previews and the render harness. `profile` picks the
+/// demo workspace (the School one, say); nil keeps the default.
+struct PresentPreviewHost: View {
+    let profile: String?
+    let step: PresentStep
+    @State private var controller = PresentController()
+    @State private var workspace = WorkspaceStore(demoMode: true)
+
+    var body: some View {
+        PresentView()
+            .environment(controller)
+            .preferredColorScheme(.dark)
+            .task {
+                if let profile { workspace.setProfile(profile) }
+                controller.open(workspace: workspace)
+                await controller.startTask?.value
+                controller.session?.step = step
+            }
+    }
+}
+
+#Preview("Present: Where we stand") {
+    PresentPreviewHost(profile: nil, step: .stand).frame(width: 960, height: 640)
+}
+
+#Preview("Present: What changed") {
+    PresentPreviewHost(profile: nil, step: .changes).frame(width: 960, height: 640)
+}
+
+#Preview("Present: Over time") {
+    PresentPreviewHost(profile: nil, step: .overTime).frame(width: 960, height: 640)
+}
+
+#Preview("Present: School") {
+    PresentPreviewHost(profile: DemoData.schoolWorkspace, step: .stand)
+        .frame(width: 960, height: 640)
+}
+#endif

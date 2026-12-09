@@ -14,6 +14,7 @@ struct PresentCoverView: View {
             primaryAction: EmptyStateAction(label: L("Stop presenting"), icon: "stop.fill") {
                 controller?.stopPresenting()
             })
+        .frame(maxWidth: 480)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Colors.winBG.ignoresSafeArea())
     }

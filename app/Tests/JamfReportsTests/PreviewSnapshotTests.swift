@@ -268,6 +268,56 @@ final class PreviewSnapshotTests: XCTestCase {
         }
     }
 
+    // MARK: - Present
+
+    /// Draws `view` in a hosting window, so tasks run, and writes `<name>.png`.
+    private func renderHosted(
+        _ view: some View, name: String, size: NSSize, wait: TimeInterval
+    ) throws {
+        let controller = NSHostingController(rootView: AnyView(view
+            .environment(\.colorScheme, .dark).background(Theme.Colors.winBG)))
+        controller.sizingOptions = []
+        let host = controller.view
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentViewController = controller
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(wait))
+        host.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let url = Self.outputDir.appendingPathComponent("\(name).png")
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+        window.contentViewController = nil
+        print("PreviewSnapshotTests: wrote \(url.path)")
+    }
+
+    /// Each Present step, demo and School demo, at the window's minimum and a projector size.
+    func testPresentSteps() throws {
+        let sizes = [NSSize(width: 960, height: 640), NSSize(width: 1440, height: 900)]
+        let cases: [(String?, String, [PresentStep])] = [
+            (nil, "demo", PresentStep.allCases),
+            (DemoData.schoolWorkspace, "school", [.stand, .overTime]),
+        ]
+        // The first hosted window warms up the app's fonts and demo data before the timed ones.
+        try renderHosted(
+            PresentPreviewHost(profile: nil, step: .stand), name: "present-warmup",
+            size: sizes[0], wait: 3)
+        for (profile, label, steps) in cases {
+            for step in steps {
+                for size in sizes {
+                    try renderHosted(
+                        PresentPreviewHost(profile: profile, step: step),
+                        name: "present-\(label)-\(step)-\(Int(size.width))", size: size, wait: 3)
+                }
+            }
+        }
+        try renderHosted(
+            PresentCoverView(), name: "present-cover-960",
+            size: NSSize(width: 960, height: 640), wait: 0.3)
+    }
+
     // MARK: - EmptyStateView
 
     /// `EmptyStateView.init(systemImage:title:message:commands:primaryAction:)`
