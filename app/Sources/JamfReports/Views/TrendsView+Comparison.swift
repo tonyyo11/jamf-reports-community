@@ -13,7 +13,7 @@ extension TrendsView {
         Group {
             if metric == .mscpBandTrend {
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: .top, spacing: Theme.Metrics.sectionColumnGap) {
                         complianceBandCard
                         securityPostureCard
                     }
@@ -29,7 +29,7 @@ extension TrendsView {
     }
 
     private var complianceBandCard: some View {
-        Card(padding: 18) {
+        Card(padding: Theme.Metrics.cardPad) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -111,7 +111,7 @@ extension TrendsView {
     }
 
     private var securityPostureCard: some View {
-        Card(padding: 18) {
+        Card(padding: Theme.Metrics.cardPad) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -259,7 +259,7 @@ extension TrendsView {
     }
 
     private var complianceBandUnavailable: some View {
-        Card(padding: 24) {
+        Card(padding: Theme.Metrics.placeholderCardPad) {
             EmptyStateView(
                 systemImage: "chart.bar.doc.horizontal",
                 title: L("Compliance band history unavailable"),

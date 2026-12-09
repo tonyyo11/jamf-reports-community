@@ -4,7 +4,7 @@ extension TrendsView {
     // MARK: Empty State
 
     var emptyState: some View {
-        Card(padding: 24) {
+        Card(padding: Theme.Metrics.placeholderCardPad) {
             EmptyStateView(
                 systemImage: "chart.line.uptrend.xyaxis",
                 title: L("No trend data yet"),

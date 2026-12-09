@@ -520,7 +520,7 @@ struct TrendsView: View {
     /// First-load placeholder: shown only while the initial scan runs with no
     /// cached data. Re-entry keeps charts visible and refreshes silently.
     private var trendsLoadingState: some View {
-        Card(padding: 24) {
+        Card(padding: Theme.Metrics.placeholderCardPad) {
             VStack(spacing: 12) {
                 ProgressView().controlSize(.large)
                     .accessibilityLabel("Loading trend history")

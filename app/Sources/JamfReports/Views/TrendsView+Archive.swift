@@ -4,7 +4,7 @@ extension TrendsView {
     // MARK: Snapshot archive (timeline of weekly bars)
 
     var snapshotArchive: some View {
-        Card(padding: 18) {
+        Card(padding: Theme.Metrics.cardPad) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
