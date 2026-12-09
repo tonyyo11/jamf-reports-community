@@ -292,7 +292,7 @@ struct SchoolDeviceTiles: View {
     }
 
     private var platformLine: String {
-        let parts = snapshot.platformCounts.map { "\($0.count) \($0.platform)" }
+        let parts = snapshot.platformCounts.map { "\($0.count) \(LShown($0.platform))" }
         return parts.isEmpty ? L("None collected") : parts.joined(separator: " · ")
     }
 

@@ -6,7 +6,7 @@ import AppKit
 /// consistent title / subtitle / footnote frame, then `ImageRenderer` writes
 /// the PNG to a user-chosen file via `NSSavePanel`.
 ///
-/// Kept separate from `ChartExportView` in `TrendsView.swift` so this helper
+/// Kept separate from `ChartExportView` in `TrendsSupport.swift` so this helper
 /// can evolve without changing the TrendsView export pipeline. The visual
 /// framing matches `ChartExportView` (same canvas size, same neutral
 /// background, same serif title + monospaced kicker + footnote) so exports

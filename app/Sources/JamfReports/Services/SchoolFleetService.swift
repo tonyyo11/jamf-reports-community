@@ -30,10 +30,11 @@ enum SchoolFleetService {
         /// jamf-cli's `udid`, for the Protect match; "" when the row has none.
         var udid = ""
 
-        /// The platform word in `os` ("iOS", "iPadOS", "macOS", "tvOS"), or "Unknown".
+        /// The platform word in `os` ("iOS", "iPadOS", "macOS", "tvOS"), or "Unknown". A value the
+        /// summary compares, so it stays English; a view shows it through `LShown`.
         var platform: String {
             let word = os.prefix { !$0.isNumber && $0 != " " }
-            return word.isEmpty ? L("Unknown") : String(word)
+            return word.isEmpty ? "Unknown" : String(word)
         }
 
         /// Whole days since the last check-in, or nil when it is unknown.

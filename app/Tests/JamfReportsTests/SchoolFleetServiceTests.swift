@@ -112,6 +112,14 @@ final class SchoolFleetServiceTests: XCTestCase {
         XCTAssertEqual(rows.compactMap(SchoolFleetService.overviewRow).map(\.value), ["0", "1", ""])
     }
 
+    /// The summary compares the word with "Unknown", so the app's language must not change it.
+    func test_platformWithNoOSWord_isUnknownInEveryLanguage() {
+        let device = SchoolFleetService.device(from: SchoolRows.device(1, ["os": ""]), index: 0)
+        Localization.$isPseudo.withValue(true) {
+            XCTAssertEqual(device.platform, "Unknown")
+        }
+    }
+
     func test_platformCounts_largestFirst() {
         var snapshot = SchoolFleetService.Snapshot()
         snapshot.devices = ["iOS 27", "iPadOS 27", "iPadOS 26", "macOS 26"].enumerated().map {
