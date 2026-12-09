@@ -1,6 +1,6 @@
 #!/bin/zsh
 # List the sites a fix or review has to classify: every sibling of one seam, plus the greps for
-# the nineteen classes in docs/superpowers/review-checklist.md. Read-only: it writes nothing.
+# the twenty classes in docs/superpowers/review-checklist.md. Read-only: it writes nothing.
 #
 # Usage: class-sweep [--changed BASE] [--limit N] [SEAM_REGEX]
 #   SEAM_REGEX   ERE for the symbol the fix routes through (a reader, gate, redactor, ...).
@@ -145,6 +145,7 @@ else
   c "17: Localization leaks" 'LShown\(|LK\(|Localization\.english|[^A-Za-z]L\("' "Catalog wrapping. A string that is also a value is not wrapped; report, log, webhook and CLI paths stay English." "${limit}"
   c "18: Work on the main actor" 'ScreenLoad\.paint|tightenOffMain|\.task\(id:|@MainActor' "Main-actor work. File reads, decodes and sorts run off the main actor." "${limit}"
   c "19: Percentage outside PercentFormat" '"%\.[01]f%%"|format: *"%\.[01]f%%' "A hand-built percentage. Print through PercentFormat." "${limit}"
+  c "20: Screen change without rendered evidence" '\.font\(\.system\(size:|Color\(hex:|cornerRadius: *[0-9]' "Literal fonts, colors and radii; existing ones are listed too, so judge the lines the diff adds. A new one outside Theme/ uses Theme.Fonts, Theme.Colors or a Theme.Metrics radius; a changed screen is rendered at minSupportedWidth." "${limit}"
 fi
 
 print "## PR body block"

@@ -43,8 +43,8 @@ Not needed to contribute. These files describe the maintainer's agent workflow (
 its project skills in `.claude/skills/`, and local plugins); a pull request is reviewed the same
 way whether or not it used them. Contributors start at [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
-- [review-checklist.md](review-checklist.md): the nineteen defect classes that recurred from
-  2.8.0 to 2.12.0, with the check for each. Every reviewer runs it, and
+- [review-checklist.md](review-checklist.md): the twenty defect classes (nineteen that recurred from
+  2.8.0 to 2.12.0, and the layout check), with the check for each. Every reviewer runs it, and
   [`REVIEW.md`](../../REVIEW.md) says in what order.
 - [agent-loop.md](agent-loop.md): which work gets a subagent, the project skills, and which
   plugin owns each stage.

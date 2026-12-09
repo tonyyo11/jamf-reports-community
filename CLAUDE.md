@@ -69,8 +69,8 @@ the output.
 **Fix the class, not the site.** A bug that bypasses a seam the code already has (a
 shared reader, validator, timeout, product gate, redactor, escape, calculator) is fixed at
 every sibling site in the same PR, with the grep in the PR body; one site of a known class
-is an incomplete fix. `docs/superpowers/review-checklist.md` lists the nineteen classes that
-recurred from 2.8.0 to 2.12.0 and the check for each; reviewers read it first. Before opening a
+is an incomplete fix. `docs/superpowers/review-checklist.md` lists the twenty classes (nineteen that
+recurred from 2.8.0 to 2.12.0, and the layout check) and the check for each; reviewers read it first. Before opening a
 PR, run the `class-sweep` skill with `--changed <base branch>` over the diff, answer each class
 hit with the checklist's question, and paste its PR body block. Every review,
 a local `/code-review` included (it reads this file, not `REVIEW.md`), follows `REVIEW.md`:

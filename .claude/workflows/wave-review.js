@@ -1,19 +1,23 @@
 export const meta = {
   name: 'wave-review',
-  description: 'Review a wave: reviewer on every task, security-reviewer where flagged; returns ledger lines',
+  description: 'Review a wave: reviewer on every task, security-reviewer and visual-reviewer where flagged; returns ledger lines',
   whenToUse: 'Started by the /wave-review skill with review packages already written; not for implementers or fix rounds that need follow-up messages',
   phases: [
-    { title: 'Review', detail: 'reviewer per task, plus security-reviewer where the task is flagged' },
+    { title: 'Review', detail: 'reviewer per task, plus security-reviewer and visual-reviewer where the task is flagged' },
   ],
 }
 
-// args: { tasks: [{ id, package, report?, security?, kind? }] }
+// args: { tasks: [{ id, package, report?, security?, visual?, kind? }] }
 //   package: path from the review-package skill; report: the implementer's report file
+//   visual: folder of PNGs the controller rendered for a task that adds or changes a screen
 //   kind: 'review' (default) or 're-review'; decides the ledger line's verb
 const tasks = (args && args.tasks) || []
 if (!tasks.length) throw new Error('wave-review: args.tasks is empty; pass [{id, package, security}]')
 for (const t of tasks) {
   if (!t.id || !t.package) throw new Error(`wave-review: task ${JSON.stringify(t)} needs id and package`)
+  if (t.visual !== undefined && typeof t.visual !== 'string') {
+    throw new Error(`wave-review: task ${t.id} visual must be the path of the folder of rendered PNGs`)
+  }
 }
 
 const FINDINGS = {
@@ -43,14 +47,19 @@ const FINDINGS = {
 }
 
 const seats = tasks.flatMap(t =>
-  [{ t, reviewer: 'reviewer' }].concat(t.security ? [{ t, reviewer: 'security-reviewer' }] : []))
-log(`${tasks.length} tasks, ${seats.length} review seats (${seats.length - tasks.length} security)`)
+  [{ t, reviewer: 'reviewer' }]
+    .concat(t.security ? [{ t, reviewer: 'security-reviewer' }] : [])
+    .concat(t.visual ? [{ t, reviewer: 'visual-reviewer' }] : []))
+const seatCount = name => seats.filter(s => s.reviewer === name).length
+log(`${tasks.length} tasks, ${seats.length} review seats ` +
+  `(${seatCount('security-reviewer')} security, ${seatCount('visual-reviewer')} visual)`)
 
 phase('Review')
 const results = await parallel(seats.map(({ t, reviewer }) => () =>
   agent(
     `Review task ${t.id}. The diff, commit list and stat are in ${t.package}; read that file first.` +
       (t.report ? ` The implementer's report is ${t.report}.` : '') +
+      (reviewer === 'visual-reviewer' ? ` The rendered screens are the PNGs in ${t.visual}; read each one.` : '') +
       ` Run docs/superpowers/review-checklist.md over the diff and put the class number on each finding.` +
       ` Return every finding; the controller rules on them.`,
     { label: `${reviewer} ${t.id}`, phase: 'Review', agentType: reviewer, schema: FINDINGS })

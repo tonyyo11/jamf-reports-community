@@ -46,11 +46,12 @@ review verdicts.
 | Implementer (Sonnet; Opus for 2.1–2.3, 3.4, 5.2, hard debugging) | Task row, spec section, checklist, its worktree | Status, commits, counts; the report file is the hand-off | 1 dispatch, then one message per fix round (40 rounds over 24 completed tasks) | `as-tool` | Parallel, fresh context in its own worktree, discardable; the controller needs the result, not the reading. |
 | Task reviewer (Sonnet `reviewer`) | Brief, report, review package (4 KB to 376 KB across 48 packages) | Verdict, tagged findings with checklist numbers | 1 first review (24 reviewer verdicts across 28 tasks) | `as-tool` | Independent verification of a diff the controller did not write. |
 | Security reviewer (Opus `security-reviewer`) | Same, through the security lens | Verdict, MUST-FIX / SHOULD-FIX / CONSIDER | 1 for anything that reads or writes workspace files, adds a product gate or sends data out (8 verdicts) | `as-tool` | Independent verification where a miss is expensive; the stronger model is for this seat only. |
+| Visual reviewer (Sonnet `visual-reviewer`), added 2026-12, not yet scored | Review package, the folder of rendered PNGs | Verdict, tagged findings under class 20 | 1 for a task that adds or changes a screen | `as-tool` | Independent verification of something a diff cannot show: how the screen looks at the minimum width and in each kind of workspace. The controller renders; the seat only reads. |
 | Scoped re-review of a fix round, large or touching a seam | FIX_BASE..head package, report | Verdict on the fix | 0 or 1 per fix round (7 re-review seats) | `as-tool` | Above the threshold below the controller cannot verify it as cheaply as a fresh reader. |
 | Scoped re-review of a small, plain fix round | The same | The same | Was 1 per fix round | `fold` | Under about 150 changed source lines, no new seam, file write path or product gate: the controller reads the diff and the report (8 rounds were confirmed by the controller as closed that way, 11 by ledger phrase; the controller's account is that none missed a defect). |
 | Research or comparison agent (web pages, another repository, a long log) | Far more than the loop needs | A compact findings file | 0 to 2 per wave | `as-tool` | Reads far more than the loop needs afterwards. |
 | Review packaging | `git log`, `git diff -U10` | One file per range | 1 per review | `fold` (skill `review-package`) | Deterministic; was retyped shell each time. |
-| Class-sibling grep | The nineteen checklist classes plus a seam regex | Sites grouped by class | 1 per fix or review | `fold` (skill `class-sweep`) | Deterministic; the checklist's greps were retyped, and one used the wrong flag (`rg -E`). |
+| Class-sibling grep | The twenty checklist classes plus a seam regex | Sites grouped by class | 1 per fix or review | `fold` (skill `class-sweep`) | Deterministic; the checklist's greps were retyped, and one used the wrong flag (`rg -E`). |
 | CHANGELOG conflict union | A conflicted CHANGELOG.md | Section-aware union and two checks | 1 per merge conflict (9 in one stack build) | `fold` (skill `changelog-union`) | Deterministic; orphan continuation lines and a duplicated bullet both survived a hand merge once. |
 | Wave bundling | Task branches, base ref | A bundle branch in a new worktree | 1 per wave bundle | `fold` (skill `bundle-wave`) | Deterministic merge loop. |
 | Stack adoption and cascade | Branches, local and origin heads | A `gh stack` | 1 per stack | `fold` (skill `stack-adopt`, person-started) | Deterministic; rewrites local branches, so only the operator starts it. |
@@ -69,7 +70,7 @@ Project skills live in `.claude/skills/` (tracked despite the ignored `.claude/`
 | Skill | Use |
 |---|---|
 | `review-package PLAN BASE HEAD` | One review file per range under `.superpowers/sdd/<plan>/`. |
-| `class-sweep [--changed BASE] SEAM_REGEX` | Sibling sites of a seam plus the nineteen class greps, with the PR-body block. |
+| `class-sweep [--changed BASE] SEAM_REGEX` | Sibling sites of a seam plus the twenty class greps, with the PR-body block. |
 | `changelog-union CHANGELOG.md` | Union-resolve a CHANGELOG conflict, then check orphans and duplicates. |
 | `bundle-wave BUNDLE BASE BRANCH...` | Merge task branches into a bundle in a new worktree; never pushes. |
 | `stack-adopt BRANCH...` | Adopt branches into a `gh stack`; person-started; never submits. |
@@ -101,7 +102,7 @@ stage.
 | Spec and plan | EGM `egm-brainstorm`, `egm-draft`, then `egm-resolve` after the review (from 2.13); superpowers `writing-plans` (vendored into `~/.claude/skills`; the plugin is off) for a step-by-step plan | Before 2.13, superpowers `brainstorming` wrote the specs. `egm-lite` runs each build step in a wave. |
 | Spec review, before `writing-plans` | EGM `egm-review` (a local plugin, not part of the repository) | Its reviewers run with `omitClaudeMd`, so they read the spec cold: independent verification under rule 2. Pass them `review-checklist.md` as context, since they do not load CLAUDE.md. The person starts EGM skills (`disable-model-invocation`); no skill or workflow here calls them. |
 | Implementation and fix rounds | superpowers `subagent-driven-development`, Agent tool | Unchanged. |
-| Task review | `wave-review` (Workflow tool) | This document's reviewer and security-reviewer seats. |
+| Task review | `wave-review` (Workflow tool) | This document's reviewer, security-reviewer and visual-reviewer seats. |
 | Spec drift | EGM `egm-drift-report` | On a spec with no recent review; runs in the main context. |
 | How much code a subagent writes | ponytail | `PONYTAIL_DEFAULT_MODE=full` at user level; its SubagentStart hook adds its rules to every subagent except `egm:` ones (`PONYTAIL_SUBAGENT_MATCHER` in the untracked `.claude/settings.local.json`, so EGM's reviewers stay cold). Reviewers get it too. |
 

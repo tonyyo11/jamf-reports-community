@@ -1,6 +1,6 @@
 ---
 name: class-sweep
-description: List every sibling site of a seam a fix routes through, plus the nineteen review-checklist class greps, as a checklist with a PR-body block. Use when fixing or reviewing a bug that bypasses a shared reader, validator, timeout, product gate, redactor, escape or calculator, before editing and again before the PR.
+description: List every sibling site of a seam a fix routes through, plus the twenty review-checklist class greps, as a checklist with a PR-body block. Use when fixing or reviewing a bug that bypasses a shared reader, validator, timeout, product gate, redactor, escape or calculator, before editing and again before the PR.
 argument-hint: "[--changed BASE] [--limit N] [SEAM_REGEX]"
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/class-sweep *), Bash(${CLAUDE_SKILL_DIR}/scripts/test-class-sweep)
 ---
@@ -15,7 +15,7 @@ class came back in every release from 2.8.0 to 2.11.0. This lists the siblings s
 2. Run `${CLAUDE_SKILL_DIR}/scripts/class-sweep $ARGUMENTS`. In a review, pass `--changed BASE` so
    the class greps cover the files the diff touched; without it they cover all of `app/Sources`.
    Read-only: it writes nothing.
-3. The output has the seam's sites (always complete), then classes 1 to 12 from
+3. The output has the seam's sites (always complete), then classes 1 to 20 from
    `docs/superpowers/review-checklist.md` with the grep used, each hit as `- [ ] file:line ... —
    moved | left: why`. Classify every seam site: moved into this change, or left with a reason. A
    site left because it needs its own design is named with this grep in the epic, not dropped.

@@ -1,6 +1,6 @@
 # Review checklist
 
-Nineteen defect classes recurred in releases from 2.8.0 to 2.12.0 (the first twelve from 2.8.0 to 2.11.0, seven more through 2.12). None came from a jamf-cli
+Twenty classes. Nineteen recurred in releases from 2.8.0 to 2.12.0 (the first twelve from 2.8.0 to 2.11.0, seven more through 2.12); class 20 is the layout check, moved up from the smaller list below for the 2.13 work on the app's screens. None came from a jamf-cli
 change; each was fixed where it was reported and found again at a sibling site in the next
 release. Reviewers (people and subagents) run this list over a diff before the standard review.
 A fix that routes one site through an existing seam fixes every sibling in the same PR, and the
@@ -27,9 +27,10 @@ PR body lists the grep that found them.
 | 17 | Localization leaks | A string that is also a value (matched, compared, stored, a key) is not wrapped in `L()`; a screen string that reaches a report, log, webhook or CLI goes through `Localization.english`; plurals are two whole strings. `LK`/`LShown` for a fixed value shown on screen. |
 | 18 | Work on the main actor | File reads, decodes, sorts and permission sweeps run off the main actor (`ScreenLoad.paint`, `tightenOffMain`, a `.task(id:)` loader) and carry an `AppLogger.signpost` where they were slow. |
 | 19 | Percentage outside `PercentFormat` | A new percentage is printed through `PercentFormat`; a hand-built `"%.1f%%"` is a finding (`PercentFormatTests` pins the allow-list). |
+| 20 | Screen change without rendered evidence | A new or changed screen is rendered dark, in demo mode, at `PageScaffold.minSupportedWidth` (`LocalizationLayoutTests` renders every tab there), and a screen a Jamf School workspace shows is rendered in the School demo workspace as well; the review names the PNGs, which are never committed. In `Views/`, a new `.font(.system(size:`, `Color(hex:)` or literal corner radius is a finding: use `Theme.Fonts`, `Theme.Colors` and the radii in `Theme.Metrics`. Status colors mark status only, with a glyph or a word. A new control is reachable by keyboard and has a spoken label ([`ACCESSIBILITY.md`](../../ACCESSIBILITY.md)); a control or pattern new to the app cites its Human Interface Guidelines page in the PR body. |
 
 Smaller but recurring: a decoder that fails a whole list on one odd value (decode per field;
 fixtures captured from real jamf-cli output, never written from documentation); local-day
 arithmetic from the file-name stamp, never mtime, with future stamps clamped and tests that take
-a fixed day; SwiftUI layout verified at `PageScaffold.minSupportedWidth`; a test that would still
+a fixed day; a test that would still
 pass if the code under it returned nothing (`docs/testing.md`).
