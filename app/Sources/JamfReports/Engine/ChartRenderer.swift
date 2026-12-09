@@ -44,12 +44,13 @@ enum ChartRenderer {
         size: CGSize = defaultSize,
         title: String? = nil,
         yLabel: String? = nil,
-        footnote: String? = nil
+        footnote: String? = nil,
+        asOf: Date? = nil
     ) -> Data? {
         guard series.contains(where: { !$0.points.isEmpty }) else { return nil }
         return renderToPNG(size: size) { ctx in
             drawLineChart(ctx: ctx, series: series, yAxis: yAxis, size: size, title: title,
-                          yLabel: yLabel, footnote: footnote)
+                          yLabel: yLabel, footnote: footnote, asOf: asOf)
         }
     }
 
@@ -59,12 +60,13 @@ enum ChartRenderer {
         size: CGSize = defaultSize,
         title: String? = nil,
         yLabel: String? = nil,
-        footnote: String? = nil
+        footnote: String? = nil,
+        asOf: Date? = nil
     ) -> Data? {
         guard series.contains(where: { !$0.points.isEmpty }) else { return nil }
         return renderToPNG(size: size) { ctx in
             drawStackedAreaChart(ctx: ctx, series: series, size: size, title: title,
-                                 yLabel: yLabel, footnote: footnote)
+                                 yLabel: yLabel, footnote: footnote, asOf: asOf)
         }
     }
 
@@ -75,12 +77,13 @@ enum ChartRenderer {
         size: CGSize = defaultSize,
         title: String? = nil,
         yLabel: String? = nil,
-        footnote: String? = nil
+        footnote: String? = nil,
+        asOf: Date? = nil
     ) -> Data? {
         guard !data.categories.isEmpty else { return nil }
         return renderToPNG(size: size) { ctx in
             drawBarChart(ctx: ctx, data: data, yAxis: yAxis, size: size, title: title,
-                         yLabel: yLabel, footnote: footnote)
+                         yLabel: yLabel, footnote: footnote, asOf: asOf)
         }
     }
 
@@ -103,14 +106,15 @@ enum ChartRenderer {
         slices: [DonutSlice],
         title: String,
         footer: String? = nil,
-        size: CGSize = CGSize(width: 900, height: 480)
+        size: CGSize = CGSize(width: 900, height: 480),
+        asOf: Date? = nil
     ) -> Data? {
         // Require at least one slice with a positive total to avoid divide-by-zero.
         let total = slices.reduce(0) { $0 + $1.count }
         guard !slices.isEmpty, total > 0 else { return nil }
         return renderToPNG(size: size) { ctx in
-            drawDonutChart(ctx: ctx, slices: slices, title: title, footer: footer,
-                           size: size, total: total)
+            drawDonutChart(ctx: ctx, slices: slices, title: title,
+                           footer: donutFooter(footer, asOf: asOf), size: size, total: total)
         }
     }
 
@@ -126,7 +130,7 @@ enum ChartRenderer {
 
     private static func drawLineChart(
         ctx: CGContext, series: [ChartSeries], yAxis: ChartYAxis, size: CGSize,
-        title: String?, yLabel: String?, footnote: String?
+        title: String?, yLabel: String?, footnote: String?, asOf: Date?
     ) {
         let calendar = chartCalendar()
         let byDay = series.map { dailyValues($0, calendar: calendar) }
@@ -135,9 +139,8 @@ enum ChartRenderer {
         let scale = axisScale(maxValue: byDay.flatMap(\.values).max() ?? 0, kind: yAxis)
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
         let changes = series.map { Set($0.definitionChanges.map(calendar.startOfDay)) }
-        let note = joinedNote(
-            joinedNote(definitionChangeNote(series, calendar: calendar), footnote),
-            singleDayNote(first: first, last: last, calendar: calendar))
+        let note = lineNotes(series: series, footnote: footnote, asOf: asOf, calendar: calendar,
+                             first: first, last: last)
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
 
@@ -296,7 +299,7 @@ enum ChartRenderer {
 
     private static func drawStackedAreaChart(
         ctx: CGContext, series: [ChartSeries], size: CGSize,
-        title: String?, yLabel: String?, footnote: String?
+        title: String?, yLabel: String?, footnote: String?, asOf: Date?
     ) {
         let calendar = chartCalendar()
         let byDay = series.map { dailyValues($0, calendar: calendar) }
@@ -305,7 +308,8 @@ enum ChartRenderer {
         let totals = days.map { d in byDay.reduce(0) { $0 + ($1[d] ?? 0) } }
         let scale = axisScale(maxValue: totals.max() ?? 0, kind: .count)
         let ticks = scale.ticks.map { tickLabel($0, kind: .count) }
-        let note = joinedNote(footnote, singleDayNote(first: first, last: last, calendar: calendar))
+        let note = stackedNotes(footnote: footnote, first: first, last: last, asOf: asOf,
+                                calendar: calendar)
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
 
@@ -344,13 +348,14 @@ enum ChartRenderer {
 
     private static func drawBarChart(
         ctx: CGContext, data: BarChartData, yAxis: ChartYAxis, size: CGSize,
-        title: String?, yLabel: String?, footnote: String?
+        title: String?, yLabel: String?, footnote: String?, asOf: Date?
     ) {
+        let note = barNotes(footnote: footnote, asOf: asOf)
         let scale = axisScale(maxValue: data.values.max() ?? 0, kind: yAxis)
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
         let lay = layout(size: size, title: title, legend: [], yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: data.subLabels == nil ? 1 : 2,
-                         footnote: footnote)
+                         footnote: note)
         drawYAxis(ctx: ctx, plot: lay.plot, scale: scale, labels: ticks)
 
         let slot = lay.plot.width / CGFloat(data.categories.count)
@@ -384,7 +389,7 @@ enum ChartRenderer {
             }
         }
         drawChrome(ctx: ctx, lay: lay, title: title, legend: [], yLabel: yLabel,
-                   footnote: footnote)
+                   footnote: note)
     }
 
     // MARK: - Donut drawing
@@ -556,6 +561,49 @@ enum ChartRenderer {
         guard first == last else { return nil }
         let day = dayLabel(first, calendar: calendar, withYear: true)
         return "Only one day of history so far (\(day))."
+    }
+
+    /// "As of 2026-11-16", the date of the data the chart was drawn from. A nil or
+    /// `.distantPast` date (an unparsed summary) gives no line, never "As of 0001-01-01".
+    /// POSIX, so a language setting never changes the digits.
+    static func asOfLine(_ date: Date?) -> String? {
+        guard let date, date != .distantPast else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = chartCalendar()
+        formatter.timeZone = formatter.calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return "As of \(formatter.string(from: date))"
+    }
+
+    /// As-of line, definition-change note, footnote, one-day note, in that order.
+    static func lineNotes(series: [ChartSeries], footnote: String?, asOf: Date?,
+                          calendar: Calendar, first: Date, last: Date) -> String? {
+        joinedNote(
+            joinedNote(asOfLine(asOf),
+                       joinedNote(definitionChangeNote(series, calendar: calendar), footnote)),
+            singleDayNote(first: first, last: last, calendar: calendar))
+    }
+
+    /// As-of line, footnote, one-day note.
+    static func stackedNotes(footnote: String?, first: Date, last: Date, asOf: Date?,
+                             calendar: Calendar) -> String? {
+        joinedNote(joinedNote(asOfLine(asOf), footnote),
+                   singleDayNote(first: first, last: last, calendar: calendar))
+    }
+
+    /// The newest point any series draws: the date a trend chart is "as of".
+    static func newestPointDate(_ series: [ChartSeries]) -> Date? {
+        series.flatMap(\.points).map(\.date).max()
+    }
+
+    // The two single-note kinds pass an undated note through untouched, as before.
+    static func barNotes(footnote: String?, asOf: Date?) -> String? {
+        asOfLine(asOf).map { joinedNote($0, footnote) } ?? footnote
+    }
+
+    static func donutFooter(_ footer: String?, asOf: Date?) -> String? {
+        asOfLine(asOf).map { joinedNote($0, footer) } ?? footer
     }
 
     private static func joinedNote(_ a: String?, _ b: String?) -> String? {

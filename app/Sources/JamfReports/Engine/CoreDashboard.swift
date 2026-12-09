@@ -596,7 +596,8 @@ struct CoreDashboard: Sendable {
             series: series,
             yAxis: .percent,
             title: "Lowest-Adoption Titles — Adoption %",
-            yLabel: "Percent of Macs on the latest version"
+            yLabel: "Percent of Macs on the latest version",
+            asOf: ChartRenderer.newestPointDate(series)
         ) else { return }
 
         row += 1

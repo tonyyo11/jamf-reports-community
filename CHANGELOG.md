@@ -61,6 +61,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- Workbook chart images say when their data is from. The Charts tab images, and the PNG files saved beside the report, start their footnote with "As of yyyy-MM-dd": the newest day a trend draws, or the date of the collected file the macOS adoption chart and the mSCP/STIG donuts were built from. Charts on the fleet workbook mix several workspaces and stay undated.
 - The workbook's "Deployment Health" tab has a "Target package" column at the end of the patch-policy section (Has package, No package, or Not judged with the reason), and lists the patch titles whose patch source is off after the section. No existing column moved.
 - The workbook's Management Health tab ends with "Enrollment safety net" rows after its existing rows: each enrolled Mac in no prestage with its serial, model and profile status, then the counts. A fleet with no computers in inventory still gets them. The rows above do not move.
 - Config Doctor's row for server sources a login may not read is now "Some server sources are not permitted", and when jamf-cli names no privilege it names the one jamf-cli's command list gives for that source.

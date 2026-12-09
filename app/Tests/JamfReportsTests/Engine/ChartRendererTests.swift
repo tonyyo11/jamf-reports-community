@@ -295,6 +295,60 @@ final class ChartRendererTests: XCTestCase {
         XCTAssertEqual(Double(onLatest) / 6 * 100, pct ?? -1, accuracy: 0.01)
     }
 
+    // MARK: - "As of" line
+
+    func testAsOfLineIsPOSIXAndNeverDatesDistantPast() {
+        XCTAssertEqual(ChartRenderer.asOfLine(day("2026-11-16")), "As of 2026-11-16")
+        XCTAssertNil(ChartRenderer.asOfLine(nil))
+        XCTAssertNil(ChartRenderer.asOfLine(.distantPast))
+    }
+
+    func testEachKindsNotesPutTheAsOfLineFirstAndKeepTodaysTextAfterIt() {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-12")
+        let patch = ChartSeries(label: "Patch %", color: medium, points: [(day("2026-11-10"), 1)],
+                                definitionChanges: [changed])
+        let first = day("2026-11-10"), last = day("2026-11-16"), asOf = day("2026-11-16")
+        let change = ChartRenderer.definitionChangeNote([patch], calendar: cal)
+
+        XCTAssertEqual(ChartRenderer.lineNotes(series: [patch], footnote: "Note.", asOf: asOf,
+                                               calendar: cal, first: first, last: last),
+                       "As of 2026-11-16  ·  \(change ?? "")  ·  Note.")
+        XCTAssertEqual(ChartRenderer.lineNotes(series: [patch], footnote: "Note.", asOf: nil,
+                                               calendar: cal, first: first, last: last),
+                       "\(change ?? "")  ·  Note.")
+        XCTAssertEqual(ChartRenderer.stackedNotes(footnote: "Note.", first: first, last: first,
+                                                  asOf: asOf, calendar: cal),
+                       "As of 2026-11-16  ·  Note.  ·  "
+                       + (ChartRenderer.singleDayNote(first: first, last: first, calendar: cal) ?? ""))
+        XCTAssertEqual(ChartRenderer.stackedNotes(footnote: nil, first: first, last: last,
+                                                  asOf: nil, calendar: cal), nil)
+        XCTAssertEqual(ChartRenderer.barNotes(footnote: "Note.", asOf: asOf),
+                       "As of 2026-11-16  ·  Note.")
+        XCTAssertEqual(ChartRenderer.barNotes(footnote: "Note.", asOf: nil), "Note.")
+        XCTAssertEqual(ChartRenderer.barNotes(footnote: nil, asOf: asOf), "As of 2026-11-16")
+        XCTAssertEqual(ChartRenderer.donutFooter("Total systems: 4", asOf: asOf),
+                       "As of 2026-11-16  ·  Total systems: 4")
+        XCTAssertEqual(ChartRenderer.donutFooter("Total systems: 4", asOf: nil), "Total systems: 4")
+        XCTAssertEqual(ChartRenderer.donutFooter("Total systems: 4", asOf: .distantPast),
+                       "Total systems: 4")
+    }
+
+    func testTheNewestPointDateIsTheNewestAnySeriesDraws() {
+        let a = ChartSeries(label: "A", color: medium, points: [(day("2026-11-10"), 1)])
+        let b = ChartSeries(label: "B", color: medium,
+                            points: [(day("2026-11-14"), 1), (day("2026-11-12"), 1)])
+        XCTAssertEqual(ChartRenderer.newestPointDate([a, b]), day("2026-11-14"))
+        XCTAssertNil(ChartRenderer.newestPointDate([]))
+    }
+
+    func testADatedChartStillRenders() throws {
+        let series = [ChartSeries(label: "A", color: medium,
+                                  points: [(day("2026-11-10"), 1), (day("2026-11-12"), 2)])]
+        XCTAssertNotNil(ChartRenderer.lineChart(series: series, yAxis: .count,
+                                                asOf: day("2026-11-12")))
+    }
+
     // MARK: - Previews
 
     /// Writes every chart shape Tony saw to `JRC_CHART_PREVIEW_DIR` for a person to look at.

@@ -1430,8 +1430,8 @@ struct ReportEngine: Sendable {
 
         // Load the mSCP baseline data for the current snapshot — needed even when
         // summaries is empty (first-run case: ea-results exists, summary not yet written).
-        let eaData = try? Self.loadLatestSnapshotData(kind: "ea-results", dataDir: dataDir)
-        let eaDecoded = eaData.map { EAResultRow.decodeSnapshot($0) }
+        let eaSnapshot = try? Self.loadLatestSnapshot(kind: "ea-results", dataDir: dataDir)
+        let eaDecoded = eaSnapshot.map { EAResultRow.decodeSnapshot($0.data) }
         if let eaDecoded, eaDecoded.rows == nil {
             // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
             // `reason` is keys-only (PII-safe).
@@ -1467,7 +1467,8 @@ struct ReportEngine: Sendable {
                     series: [series], yAxis: .count, title: "Fleet Size Trend", yLabel: "Macs",
                     footnote: ChartRenderer.storyNote([series], yAxis: .count,
                                                        format: config.percentFormat,
-                                                       story: config.chartStory)) {
+                                                       story: config.chartStory),
+                    asOf: ChartRenderer.newestPointDate([series])) {
                     ws.insertImage(row: embedRow, col: 0, data: png, filename: "fleet_trend.png")
                     embedRow += 20
                     writePNG(png, kind: "fleet-trend", profile: profile, to: pngOutputDir)
@@ -1502,7 +1503,8 @@ struct ReportEngine: Sendable {
                     yLabel: "Percent of Macs",
                     footnote: ChartRenderer.storyNote(secSeries, yAxis: .percent,
                                                        format: config.percentFormat,
-                                                       story: config.chartStory)) {
+                                                       story: config.chartStory),
+                    asOf: ChartRenderer.newestPointDate(secSeries)) {
                     ws.insertImage(row: embedRow, col: 0, data: png, filename: "security_trend.png")
                     embedRow += 20
                     writePNG(png, kind: "security-trend", profile: profile, to: pngOutputDir)
@@ -1523,7 +1525,8 @@ struct ReportEngine: Sendable {
                         yLabel: "Macs",
                         footnote: ChartRenderer.storyNote([series], yAxis: .count,
                                                            format: config.percentFormat,
-                                                           story: config.chartStory)) {
+                                                           story: config.chartStory),
+                        asOf: ChartRenderer.newestPointDate([series])) {
                         ws.insertImage(row: embedRow, col: 0, data: png, filename: "stale_trend.png")
                         embedRow += 20
                         writePNG(png, kind: "stale-trend", profile: profile, to: pngOutputDir)
@@ -1536,7 +1539,8 @@ struct ReportEngine: Sendable {
                let os = osAdoptionBarData(summaries: summaries),
                let png = ChartRenderer.barChart(data: os.data, yAxis: .percent,
                                                 title: "macOS Adoption by Major Version",
-                                                yLabel: "Percent of Macs", footnote: os.footnote) {
+                                                yLabel: "Percent of Macs", footnote: os.footnote,
+                                                asOf: os.asOf) {
                 ws.insertImage(row: embedRow, col: 0, data: png, filename: "os_adoption.png")
                 embedRow += 20
                 writePNG(png, kind: "os-adoption", profile: profile, to: pngOutputDir)
@@ -1547,6 +1551,7 @@ struct ReportEngine: Sendable {
         embedRow = renderMSCPCharts(
             workbook: workbook, ws: ws, embedRow: embedRow,
             mscpResults: mscpResults, baselines: baselines, summaries: summaries,
+            eaResultsDate: eaSnapshot?.date,
             trendEnabled: config.charts?.complianceTrend?.isEnabled ?? true,
             profile: profile, pngOutputDir: pngOutputDir
         )
@@ -1556,14 +1561,17 @@ struct ReportEngine: Sendable {
     /// The OS adoption chart's bars: one per macOS major from the newest `inventory-summary`,
     /// named and judged against the cached SOFA feed (`OSAdoptionChart`). Without inventory,
     /// the newest summary's OS-current share as two bars, as before.
-    private func osAdoptionBarData(summaries: [DailySummary]) -> (data: BarChartData, footnote: String?)? {
-        if let invData = try? Self.loadLatestSnapshotData(kind: "inventory-summary", dataDir: dataDir),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData) {
+    func osAdoptionBarData(
+        summaries: [DailySummary]
+    ) -> (data: BarChartData, footnote: String?, asOf: Date?)? {
+        if let inventory = try? Self.loadLatestSnapshot(kind: "inventory-summary", dataDir: dataDir),
+           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: inventory.data) {
             let sofaRows = SOFAFeedService.load(dataDir: dataDir).rows
             let bars = OSAdoptionChart.bars(rows: rows, sofaRows: sofaRows)
             guard !bars.isEmpty else { return nil }
             let hasFeed = sofaRows.contains { $0.platform == SOFAFeedService.platformLabels["macos"] }
-            return (OSAdoptionChart.chartData(bars), OSAdoptionChart.footnote(bars, hasFeed: hasFeed))
+            return (OSAdoptionChart.chartData(bars),
+                    OSAdoptionChart.footnote(bars, hasFeed: hasFeed), inventory.date)
         }
         guard let pct = summaries.last?.osCurrentPct else { return nil }
         let other = max(0, 100 - pct)
@@ -1572,7 +1580,8 @@ struct ReportEngine: Sendable {
             colors: ChartPalette.hexes(for: .version, keys: ["Current", "Other"], scheme: .light)
                 .map(ChartPalette.cgColor(hex:)),
             valueLabels: [PercentFormat.whole.text(pct), PercentFormat.whole.text(other)])
-        return (data, "From the newest daily summary; no inventory summary collected.")
+        return (data, "From the newest daily summary; no inventory summary collected.",
+                summaries.last?.parsedDate)
     }
 
     /// Renders mSCP/STIG compliance charts and embeds them in `ws`.
@@ -1586,6 +1595,7 @@ struct ReportEngine: Sendable {
         mscpResults: [MSCPComplianceService.BaselineResult],
         baselines: [ComplianceBaselineConfig],
         summaries: [DailySummary],
+        eaResultsDate: Date?,
         trendEnabled: Bool,
         profile: String,
         pngOutputDir: URL?
@@ -1607,8 +1617,8 @@ struct ReportEngine: Sendable {
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
             let donutTitle = "\(result.name) — compliance bands, all Macs"
-            if let png = ChartRenderer.donutChart(slices: slices,
-                                                   title: donutTitle, footer: footer) {
+            if let png = ChartRenderer.donutChart(slices: slices, title: donutTitle, footer: footer,
+                                                  asOf: eaResultsDate) {
                 let fname = "mscp-donut-\(idx).png"
                 ws.insertImage(row: embedRow, col: 0, data: png, filename: fname)
                 embedRow += 20
@@ -1636,8 +1646,9 @@ struct ReportEngine: Sendable {
         let note = noData > 0
             ? "Not shown: \(noData) \(noData == 1 ? "Mac" : "Macs") with no compliance data on the last day."
             : nil
-        if let png = ChartRenderer.stackedAreaChart(series: stackSeries, title: trendTitle,
-                                                    yLabel: "Macs", footnote: note) {
+        if let png = ChartRenderer.stackedAreaChart(
+            series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,
+            asOf: points.map(\.date).max()) {
             ws.insertImage(row: embedRow, col: 0, data: png, filename: "mscp-band-trend.png")
             embedRow += 20
             writePNG(png, kind: "mscp-band-trend", profile: profile, to: pngOutputDir)
@@ -5741,10 +5752,23 @@ struct ReportEngine: Sendable {
         maxCacheAgeHours: Int = 0,
         now: Date = Date()
     ) throws -> Data {
+        try loadLatestSnapshot(
+            kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now).data
+    }
+
+    /// The newest snapshot's bytes and its date, from one URL, so a chart drawn from the data
+    /// is dated by the file it read and not by a second lookup that could pick another file.
+    static func loadLatestSnapshot(
+        kind: String,
+        dataDir: URL,
+        maxCacheAgeHours: Int = 0,
+        now: Date = Date()
+    ) throws -> (data: Data, date: Date?) {
         let url = try latestSnapshotURL(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
-        return try BoundedFile.read(
+        let data = try BoundedFile.read(
             url, limit: BoundedFile.limit(for: url), followSymlinks: false, inside: dataDir)
+        return (data, FileManager.snapshotDate(of: url, now: now))
     }
 
     /// The newest snapshot `loadLatestSnapshotData` would read, with its age check, without

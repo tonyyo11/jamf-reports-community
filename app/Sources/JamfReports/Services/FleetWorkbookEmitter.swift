@@ -81,6 +81,7 @@ enum FleetWorkbookEmitter {
         }
         let withFV = model.perProfile.filter { $0.fileVaultPct != nil }
         guard !withFV.isEmpty else { return }
+        // Fleet charts mix several workspaces' data, so they carry no "As of" line by design.
         let bar = BarChartData(
             categories: withFV.map(\.profile),
             values: withFV.map { $0.fileVaultPct ?? 0 },

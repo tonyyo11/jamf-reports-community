@@ -307,6 +307,14 @@ Charts require `columns.operating_system` (OS adoption) and `compliance.baseline
 `compliance.failures_count_column` (the mSCP/STIG donuts and band trend, which charts the first
 baseline with data from dated `ea-results` snapshots through `MSCPChartDataBuilder`).
 
+**"As of" line.** Every Charts-tab image (and its saved PNG) starts its footnote with `As of
+yyyy-MM-dd` (POSIX digits), dated by the data it was drawn from: the newest point a trend line
+draws, the band trend's newest point, patch velocity's newest point, and for the macOS adoption bars
+and the mSCP donuts the date of the raw file read (`ReportEngine.loadLatestSnapshot`; the adoption
+fallback that reads no file takes the newest summary's date). An unparsed date gives no line.
+Fleet workbook charts mix workspaces and pass no date. `ChartRenderer`'s `asOf: nil` gives the
+text and image it gave before.
+
 **Retired 2.10:** `charts.compliance_trend.bands` and the "Compliance Band Distribution" chart it
 drove are gone. That chart tested each day's compliance percentage against failure-count bands and
 plotted 1.0 for the band it landed in, so it never showed device counts; the mSCP/STIG band trend
