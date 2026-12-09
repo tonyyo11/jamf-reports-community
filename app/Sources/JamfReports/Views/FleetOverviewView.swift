@@ -46,7 +46,7 @@ struct FleetOverviewView: View {
                                 trailing: Theme.Metrics.pagePadH))
         }
         .background(Theme.Colors.winBG)
-        .task(id: "\(workspace.fleetOverviewLoadKey)|\(reloads)") {
+        .task(id: "\(workspace.overviewHealthLoadKey)|\(reloads)") {
             await load()
         }
     }
@@ -74,11 +74,7 @@ struct FleetOverviewView: View {
 
     @ViewBuilder
     private func workspaceDetail(_ row: FleetWorkspaceOverview) -> some View {
-        // #184: each flagged condition gets its explanation and a route to the
-        // screen where the operator can act on it.
-        if !row.issues(format: percentFormat, staleDays: staleDays).isEmpty {
-            profileIssuesCard(for: row)
-        }
+        IssuesBlock(health: row.health, format: percentFormat) { navigate(to: $0) }
 
         // The Overview's grid: a tile whose caption wraps sets the row's height for all four.
         EqualHeightTileGrid(minTileWidth: 120) {
@@ -141,7 +137,7 @@ struct FleetOverviewView: View {
                         profileMetricRow(L("Current macOS"), value: summary.osCurrentPct)
                         profileMetricRow(L("EDR Agent"), value: summary.crowdstrikePct)
                         profileMetricRow(L("Patch"), value: summary.patchPct)
-                        profileMetricRow(L("Stale"), value: stalePercent(summary), inverse: true)
+                        profileMetricRow(L("Stale"), value: summary.staleShare, inverse: true)
                     }
                 } else {
                     Text("Run a schedule or generate a report for this workspace to create its first summary.")
@@ -323,39 +319,6 @@ struct FleetOverviewView: View {
         .accessibilityLabel("\(label): \(percentFormat.text(value, missing: L("no data")))")
     }
 
-    private func stalePercent(_ summary: DailySummary) -> Double? {
-        guard let staleCount = summary.staleCount, summary.totalDevices > 0 else { return nil }
-        return (Double(staleCount) / Double(summary.totalDevices)) * 100
-    }
-
-    private func profileIssuesCard(for row: FleetWorkspaceOverview) -> some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Theme.Colors.warn)
-                        .accessibilityHidden(true)
-                    SectionHeader(title: L("Issues on This Workspace"))
-                }
-                ForEach(row.issues(format: percentFormat, staleDays: staleDays)) { issue in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(issue.reason)
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(Theme.Colors.warn)
-                        Text(issue.explanation)
-                            .font(.caption)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .fixedSize(horizontal: false, vertical: true)
-                        PNPButton(title: issue.actionLabel, icon: "arrow.right", size: .sm) {
-                            navigate(to: issue.tab)
-                        }
-                        .help("Opens \(issue.tab.label).")
-                    }
-                }
-            }
-        }
-    }
-
     private func openComputers(_ filter: DevicesView.DeviceFilter) {
         NotificationCenter.default.post(
             name: .navigateToTab, object: nil, userInfo: filter.navigationUserInfo())
@@ -423,63 +386,4 @@ private func stabilityTone(_ value: Double?) -> Pill.Tone {
     if value >= 85 { return .teal }
     if value >= 70 { return .warn }
     return .danger
-}
-
-/// One flagged condition: what tripped, why it matters, and the screen where the operator can act.
-struct FleetProfileIssue: Identifiable {
-    var id: String { reason }
-    let reason: String
-    let explanation: String
-    let actionLabel: String
-    let tab: Tab
-}
-
-/// Why a workspace is flagged (#184), for Fleet Overview's issues card.
-func fleetProfileIssues(
-    _ summary: DailySummary?, format: PercentFormat, staleDays: Int
-) -> [FleetProfileIssue] {
-    guard let summary else {
-        return [FleetProfileIssue(
-            reason: L("No summary collected yet"),
-            explanation: L("No successful collect has produced a daily summary for this profile, so its fleet metrics are unknown."),
-            actionLabel: L("Open Overview"),
-            tab: .overview
-        )]
-    }
-    var issues: [FleetProfileIssue] = []
-    if let stability = summary.stabilityIndex, stability < 70 {
-        issues.append(FleetProfileIssue(
-            reason: L("Stability \(PercentFormat.whole.numberText(stability, beside: 70)) (below 70)"),
-            explanation: L("Composite of the summary's compliance, patch posture, and stale-device metrics. Components the last collect could not measure are dropped and the rest reweighted, so the score reflects measured data only."),
-            actionLabel: L("Open Trends"),
-            tab: .trends
-        ))
-    }
-    if let staleCount = summary.staleCount, staleCount > 0 {
-        issues.append(FleetProfileIssue(
-            reason: (staleCount == 1 ? L("\(staleCount) stale computer") : L("\(staleCount) stale computers")),
-            explanation: L("Computers past this workspace's stale setting: more than \(staleDays) days by the dates Config › Thresholds counts. Offline Outreach buckets them by how long they have been quiet."),
-            actionLabel: L("Open Offline Outreach"),
-            tab: .outreach
-        ))
-    }
-    // Absent metric data isn't grounds for flagging the profile — under-flag rather
-    // than over-flag. A nil here means the snapshot didn't carry the field at all.
-    if let fileVaultPct = summary.fileVaultPct, fileVaultPct < 90 {
-        issues.append(FleetProfileIssue(
-            reason: L("FileVault \(format.numberText(fileVaultPct, beside: 90))% (below 90%)"),
-            explanation: L("Share of computers reporting FileVault encryption enabled in the latest security snapshot."),
-            actionLabel: L("Open Security Posture"),
-            tab: .securityPosture
-        ))
-    }
-    if let patchPct = summary.patchPct, patchPct < 80 {
-        issues.append(FleetProfileIssue(
-            reason: L("Patch \(format.numberText(patchPct, beside: 80))% (below 80%)"),
-            explanation: L("Share of computers on the latest version of their patch titles, in the latest patch snapshot."),
-            actionLabel: L("Open Patch Compliance"),
-            tab: .patch
-        ))
-    }
-    return issues
 }

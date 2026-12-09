@@ -697,4 +697,25 @@ final class MetricAlertEvaluatorTests: XCTestCase {
                            "\(metric.rawValue) and \(trend.rawValue) read different figures")
         }
     }
+    // MARK: - Shared level comparison
+
+    func testComparisonIsCrossedIsStrictAndSkipsDrops() {
+        XCTAssertTrue(AlertRule.Comparison.below.isCrossed(89.9, level: 90))
+        XCTAssertFalse(AlertRule.Comparison.below.isCrossed(90, level: 90))
+        XCTAssertTrue(AlertRule.Comparison.above.isCrossed(5.1, level: 5))
+        XCTAssertFalse(AlertRule.Comparison.above.isCrossed(5, level: 5))
+        XCTAssertFalse(AlertRule.Comparison.dropsMoreThan.isCrossed(0, level: 90))
+    }
+
+    /// The extraction keeps results, messages and dedup keys as they were.
+    func testHitsAndDedupKeysAfterTheComparisonExtraction() {
+        let hits = MetricAlertEvaluator.evaluate(
+            rules: [rule("filevault_pct", "below", 90), rule("stale_count", "above", 50),
+                    rule("patch_pct", "below", 80)],
+            current: summary(fileVaultPct: 87.2, staleCount: 73, patchPct: 80), prior: nil)
+        XCTAssertEqual(hits.map(\.message), [
+            "87.2% \u{2014} below threshold 90", "73 \u{2014} above threshold 50"])
+        XCTAssertEqual(hits.map(MetricAlertEvaluator.dedupKey(for:)), [
+            "FileVault|below 90", "Stale devices|above 50"])
+    }
 }

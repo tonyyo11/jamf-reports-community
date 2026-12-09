@@ -1,0 +1,153 @@
+import SwiftUI
+
+/// The wording of the issues block, apart from the view so a test reads it without one.
+enum IssuesBlockText {
+    /// "Dec 9" for a summary's `yyyy-MM-dd`; the text itself when it is not a day.
+    static func day(_ text: String) -> String {
+        guard let date = SummaryJSONParser.dateFormatter.date(from: text) else { return text }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.setLocalizedDateFormatFromTemplate(L("MMMd"))
+        return formatter.string(from: date)
+    }
+
+    static func heading(judgedDay: String) -> String { L("Issues as of \(day(judgedDay))") }
+
+    /// "FileVault · Macs".
+    static func title(_ row: IssueRow) -> String {
+        "\(row.figure.displayName) · \(row.figure.group.displayName)"
+    }
+
+    /// A share row has its count and total; an admin's count rule on a stale figure has neither.
+    private static func isPercent(_ row: IssueRow) -> Bool {
+        row.total != nil || [.fileVault, .patch, .onCurrentOS].contains(row.figure)
+    }
+
+    /// "89.6%", "3 of 40 (7.5%)" or "12"; a dash when the day did not measure it.
+    static func value(_ row: IssueRow, format: PercentFormat) -> String {
+        guard let value = row.value else { return "—" }
+        if let count = row.count, let total = row.total {
+            return L("\(count) of \(total) (\(format.text(value)))")
+        }
+        return isPercent(row) ? format.text(value, beside: row.level) : "\(Int(value.rounded()))"
+    }
+
+    /// "below 90%" or "above 5".
+    static func level(_ row: IssueRow, format: PercentFormat) -> String {
+        let level = isPercent(row)
+            ? format.text(row.level) : MetricAlertEvaluator.trim(row.level)
+        return row.comparison == .below ? L("below \(level)") : L("above \(level)")
+    }
+
+    static func age(_ row: IssueRow) -> String? {
+        guard let start = row.runStart.map(day), let kind = row.ageKind else { return nil }
+        switch kind {
+        case .dated:
+            return row.measuredDays == 1
+                ? L("since \(start) · \(row.measuredDays) measured day")
+                : L("since \(start) · \(row.measuredDays) measured days")
+        case .measuredDifferentlyBefore: return L("since \(start) · measured differently before")
+        case .sinceAtLeast: return L("since at least \(start)")
+        }
+    }
+
+    /// "FileVault: not measured since Dec 7".
+    static func notMeasured(_ row: IssueRow) -> String? {
+        guard case .notMeasured(let last) = row.state else { return nil }
+        return L("\(row.figure.displayName): not measured since \(day(last))")
+    }
+
+    static func notCollected(_ figures: [IssueFigure]) -> String? {
+        figures.isEmpty ? nil
+            : L("Not collected in this workspace: \(figures.map(\.displayName).joined(separator: ", "))")
+    }
+
+    static var rulesUnreadable: String {
+        L("Alert rules could not be read; using built-in levels")
+    }
+
+    /// The line shown when no row is crossed or unmeasured; nil when there is something to list.
+    static func emptyState(_ health: OverviewHealth) -> String? {
+        guard health.crossed.isEmpty, health.notMeasured.isEmpty else { return nil }
+        return health.hasApplicableRule
+            ? L("Nothing over its level") : L("No figure is watched for this workspace")
+    }
+
+    /// A row read as one sentence for VoiceOver.
+    static func sentence(_ row: IssueRow, format: PercentFormat) -> String {
+        [title(row), value(row, format: format), level(row, format: format), age(row)]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The row's link only when its screen can be reached; otherwise the row is plain text.
+    static func link(_ row: IssueRow, reachable: (Tab) -> Bool) -> Tab? {
+        row.link.flatMap { reachable($0) ? $0 : nil }
+    }
+}
+
+/// Which watched figures are over their level, how long, and what could not be judged. Shared
+/// by the Overview hosts; it draws nothing before a day has been collected.
+struct IssuesBlock: View {
+    let health: OverviewHealth
+    let format: PercentFormat
+    let navigate: (Tab) -> Void
+
+    @Environment(WorkspaceStore.self) private var workspace
+    @Environment(\.colorSchemeContrast) private var contrast
+    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
+
+    var body: some View {
+        if let judgedDay = health.judgedDay {
+            let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: IssuesBlockText.heading(judgedDay: judgedDay))
+                    ForEach(health.crossed) { crossedRow($0, visibility: visibility) }
+                    ForEach(health.notMeasured) { row in
+                        if let text = IssuesBlockText.notMeasured(row) { note(text) }
+                    }
+                    if let text = IssuesBlockText.emptyState(health) { note(text) }
+                    if let text = IssuesBlockText.notCollected(health.notCollected) { note(text) }
+                    if health.rulesUnreadable { note(IssuesBlockText.rulesUnreadable) }
+                }
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func crossedRow(_ row: IssueRow, visibility: TabVisibility) -> some View {
+        let link = IssuesBlockText.link(row) { visibility.navigationRefusal(to: $0) == nil }
+        let detail = [
+            IssuesBlockText.value(row, format: format), IssuesBlockText.level(row, format: format),
+            IssuesBlockText.age(row),
+        ].compactMap { $0 }.joined(separator: " · ")
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.Colors.warn)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(IssuesBlockText.title(row))
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Theme.Colors.fg)
+                Text(verbatim: detail)
+                    .font(.callout)
+                    .foregroundStyle(Theme.Colors.fg2)
+                    .help("Ages use today's levels.")
+            }
+            Spacer(minLength: 8)
+            if let link {
+                PNPButton(title: link.label, icon: "arrow.right", size: .sm) { navigate(link) }
+                    .help("Opens \(link.label).")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: link == nil ? .ignore : .contain)
+        .accessibilityLabel(IssuesBlockText.sentence(row, format: format))
+    }
+}

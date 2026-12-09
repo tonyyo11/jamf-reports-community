@@ -12277,6 +12277,52 @@
         }
       }
     },
+    "%@: not measured since %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: seit %2$@ nicht gemessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: not measured since %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: sin medir desde el %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : non mesuré depuis le %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: non misurato dal %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@以降は未測定"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: não medido desde %2$@"
+          }
+        }
+      }
+    },
     "%@: target %@" : {
       "localizations" : {
         "de" : {
@@ -22229,86 +22275,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restam %lld fontes hoje"
-          }
-        }
-      }
-    },
-    "%lld stale computer" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld veralteter Computer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ordenador obsoleto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ordinateur obsolète"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld computer obsoleto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長期未接続のコンピュータ%lld 台"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld computador desatualizado"
-          }
-        }
-      }
-    },
-    "%lld stale computers" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld veraltete Computer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ordenadores obsoletos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ordinateurs obsolètes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld computer obsoleti"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長期未接続のコンピュータ%lld 台"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld computadores desatualizados"
           }
         }
       }
@@ -33762,6 +33728,46 @@
         }
       }
     },
+    "Agents disconnected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getrennte Agenten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agentes desconectados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents déconnectés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent disconnessi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切断されたエージェント"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agentes desconectados"
+          }
+        }
+      }
+    },
     "Agents on a plan with automatic updates off can be held back on purpose." : {
       "localizations" : {
         "de" : {
@@ -33798,6 +33804,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agentes em um plano com atualizações automáticas desativadas podem ser retidos de propósito."
+          }
+        }
+      }
+    },
+    "Ages use today's levels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dauer richtet sich nach den heutigen Grenzwerten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las antigüedades usan los niveles actuales."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les durées utilisent les niveaux actuels."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le durate usano i livelli attuali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "経過期間は現在のしきい値で判定しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As idades usam os níveis atuais."
           }
         }
       }
@@ -33998,6 +34044,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Regra de alerta ignorada"
+          }
+        }
+      }
+    },
+    "Alert rules could not be read; using built-in levels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warnregeln konnten nicht gelesen werden; es gelten die integrierten Grenzwerte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer las reglas de alerta; se usan los niveles integrados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les règles d'alerte n'ont pas pu être lues ; niveaux intégrés utilisés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere le regole di avviso; vengono usati i livelli predefiniti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラートルールを読み込めませんでした。組み込みのしきい値を使用しています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler as regras de alerta; usando os níveis integrados"
           }
         }
       }
@@ -48681,46 +48767,6 @@
         }
       }
     },
-    "Composite of the summary's compliance, patch posture, and stale-device metrics. Components the last collect could not measure are dropped and the rest reweighted, so the score reflects measured data only." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zusammensetzung aus Compliance, Patch-Status und veralteten Geräten der Zusammenfassung. Komponenten, die der letzte Erfassungslauf nicht messen konnte, entfallen, und der Rest wird neu gewichtet, sodass der Wert nur gemessene Daten widerspiegelt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Combinación de las métricas de cumplimiento, postura de parches y dispositivos obsoletos del resumen. Los componentes que la última recopilación no pudo medir se descartan y el resto se reponderan, de modo que la puntuación refleja solo datos medidos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Combinaison des mesures de conformité, de posture de correctifs et d’appareils obsolètes du résumé. Les composants que la dernière collecte n’a pas pu mesurer sont écartés et les autres repondérés : le score ne reflète donc que des données mesurées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Composito delle metriche del riepilogo su conformità, postura patch e dispositivi obsoleti. I componenti che l’ultima raccolta non ha potuto misurare vengono esclusi e i rimanenti ripesati, quindi il punteggio riflette solo dati misurati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サマリーのコンプライアンス、パッチ状況、長期未接続デバイスの各指標の総合値です。直近の収集で測定できなかった項目は除外し、残りの重みを再配分するため、スコアは測定済みのデータのみを反映します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Composto das métricas de conformidade, postura de patch e dispositivos desatualizados do resumo. Os componentes que a última coleta não conseguiu medir são descartados e o restante é reponderado, de modo que a pontuação reflete apenas dados medidos."
-          }
-        }
-      }
-    },
     "Computer" : {
       "localizations" : {
         "de" : {
@@ -49157,46 +49203,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Computadores lista todos os Macs; o cartão do macOS filtra a tabela por versão."
-          }
-        }
-      }
-    },
-    "Computers past this workspace's stale setting: more than %lld days by the dates Config › Thresholds counts. Offline Outreach buckets them by how long they have been quiet." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer über der Veraltet-Grenze dieses Arbeitsbereichs: mehr als %lld Tage nach den Daten, die Konfiguration › Schwellenwerte zählt. Offline Outreach gruppiert sie danach, wie lange sie inaktiv sind."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordenadores que superan el límite de obsolescencia de este espacio de trabajo: más de %lld días según las fechas que cuenta Configuración › Umbrales. Offline Outreach los agrupa según el tiempo que llevan inactivos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordinateurs au-delà du seuil d’obsolescence de cet espace de travail : plus de %lld jours selon les dates que compte Config › Seuils. Contact des appareils hors ligne les répartit selon la durée de leur silence."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer oltre la soglia di obsolescenza di questo spazio di lavoro: più di %lld giorni secondo le date contate in Config › Soglie. Offline Outreach li suddivide in base al tempo di inattività."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このワークスペースの長期未接続の設定を超えたコンピュータです。構成 › しきい値で数える日付で%lld日を超えています。オフラインアウトリーチは、無通信の期間ごとに分類します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computadores além do limite de desatualização deste espaço de trabalho: mais de %lld dias pelas datas que Config › Limites conta. O Offline Outreach os agrupa pelo tempo de inatividade."
           }
         }
       }
@@ -70436,46 +70442,6 @@
         }
       }
     },
-    "FileVault %@%% (below 90%%)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault %@%% (unter 90%%)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault %@%% (por debajo del 90%%)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault %@%% (sous 90%%)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault %@%% (sotto il 90%%)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault %@%%（90%%未満）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault %@%% (abaixo de 90%%)"
-          }
-        }
-      }
-    },
     "FileVault / SIP / Firewall gaps" : {
       "localizations" : {
         "de" : {
@@ -77857,6 +77823,46 @@
         }
       }
     },
+    "High-severity open alerts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offene Warnungen mit hohem Schweregrad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas abiertas de gravedad alta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes ouvertes de gravité élevée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvisi aperti di gravità alta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未解決の重大度「高」のアラート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas abertos de alta gravidade"
+          }
+        }
+      }
+    },
     "Historical Mac count. Open Computers to inspect current records." : {
       "localizations" : {
         "de" : {
@@ -81060,42 +81066,42 @@
         }
       }
     },
-    "Issues on This Workspace" : {
+    "Issues as of %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probleme in diesem Arbeitsbereich"
+            "value" : "Probleme Stand %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Problemas en este espacio de trabajo"
+            "value" : "Problemas a fecha de %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Problèmes de cet espace de travail"
+            "value" : "Problèmes au %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Problemi di questo spazio di lavoro"
+            "value" : "Problemi al %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースの問題"
+            "value" : "%@時点の問題"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Problemas neste espaço de trabalho"
+            "value" : "Problemas em %@"
           }
         }
       }
@@ -81736,6 +81742,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Com jailbreak"
+          }
+        }
+      }
+    },
+    "Jailbroken devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jailbreak-Geräte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos con jailbreak"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils jailbreakés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi con jailbreak"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "脱獄されたデバイス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos com jailbreak"
           }
         }
       }
@@ -90244,6 +90290,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macs que foram registrados, saíram, ficaram inativos ou desativaram o FileVault, e falhas de políticas de patch, desde a coleta de um dia anterior."
+          }
+        }
+      }
+    },
+    "Macs with signatures behind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs mit veralteten Signaturen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs con firmas desactualizadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac avec signatures en retard"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac con firme non aggiornate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シグネチャが古いMac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs com assinaturas atrasadas"
           }
         }
       }
@@ -98905,6 +98991,46 @@
         }
       }
     },
+    "No figure is watched for this workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Arbeitsbereich wird keine Kennzahl überwacht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se vigila ninguna cifra en este espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune valeur n'est surveillée pour cet espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun valore è monitorato per questo spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースで監視している値はありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum valor é monitorado neste espaço de trabalho"
+          }
+        }
+      }
+    },
     "No figure this workspace collects is part of Present yet." : {
       "localizations" : {
         "de" : {
@@ -101237,46 +101363,6 @@
         }
       }
     },
-    "No successful collect has produced a daily summary for this profile, so its fleet metrics are unknown." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine erfolgreiche Erfassung hat eine Tageszusammenfassung für dieses Profil erstellt, daher sind seine Flottenmesswerte unbekannt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ninguna recopilación correcta ha generado un resumen diario para este perfil, por lo que se desconocen sus métricas de flota."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune collecte réussie n’a produit de résumé quotidien pour ce profil : ses métriques de parc sont donc inconnues."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna raccolta riuscita ha prodotto un riepilogo giornaliero per questo profilo, quindi le metriche del parco dispositivi sono sconosciute."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプロファイルでは、収集が成功して日次サマリが作成されたことがないため、フリートの指標は不明です。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma coleta bem-sucedida gerou um resumo diário para este perfil, portanto as métricas da frota são desconhecidas."
-          }
-        }
-      }
-    },
     "No successful summary found for this workspace" : {
       "localizations" : {
         "de" : {
@@ -101313,46 +101399,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum resumo bem-sucedido encontrado para este espaço de trabalho"
-          }
-        }
-      }
-    },
-    "No summary collected yet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch keine Zusammenfassung erfasst"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no se ha recopilado ningún resumen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun résumé collecté pour l’instant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun riepilogo raccolto al momento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サマリはまだ収集されていません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum resumo coletado ainda"
           }
         }
       }
@@ -102440,6 +102486,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não coletado"
+          }
+        }
+      }
+    },
+    "Not collected in this workspace: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Arbeitsbereich nicht erfasst: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recopilado en este espacio de trabajo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non collecté dans cet espace de travail : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non raccolto in questo spazio di lavoro: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースでは収集されていません: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não coletado neste espaço de trabalho: %@"
           }
         }
       }
@@ -104982,6 +105068,46 @@
         }
       }
     },
+    "Nothing over its level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts über dem Grenzwert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada supera su nivel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne dépasse son niveau"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla oltre il proprio livello"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しきい値を超えている項目はありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada acima do nível"
+          }
+        }
+      }
+    },
     "Nothing to present yet" : {
       "localizations" : {
         "de" : {
@@ -106822,6 +106948,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Em outra"
+          }
+        }
+      }
+    },
+    "On current OS" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit aktuellem Betriebssystem"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el SO actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous l'OS actuel"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con l'OS corrente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新OS搭載"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No SO atual"
           }
         }
       }
@@ -108754,46 +108920,6 @@
         }
       }
     },
-    "Open Offline Outreach" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline-Kontaktaufnahme öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Contacto sin conexión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Relance des appareils hors ligne"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Contatto offline"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オフラインのアウトリーチを開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir contato offline"
-          }
-        }
-      }
-    },
     "Open Overview" : {
       "localizations" : {
         "de" : {
@@ -108830,46 +108956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Visão geral"
-          }
-        }
-      }
-    },
-    "Open Patch Compliance" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Patch-Compliance öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Cumplimiento de parches"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Conformité des correctifs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Conformità patch"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチコンプライアンスを開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Conformidade de patches"
           }
         }
       }
@@ -108950,46 +109036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abra o Histórico de execuções para ler o log de execução deste agendamento."
-          }
-        }
-      }
-    },
-    "Open Security Posture" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sicherheitsstatus öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Postura de seguridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Posture de sécurité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Postura di sicurezza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セキュリティ状況を開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Postura de segurança"
           }
         }
       }
@@ -109150,46 +109196,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código aberto"
-          }
-        }
-      }
-    },
-    "Open Trends" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trends öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Tendencias"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Tendances"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Tendenze"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "トレンドを開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Tendências"
           }
         }
       }
@@ -112767,46 +112773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Patch"
-          }
-        }
-      }
-    },
-    "Patch %@%% (below 80%%)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Patch %@ %% (unter 80 %%)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parches %@%% (por debajo del 80%%)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Correctifs %@%% (sous 80%%)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Patch %@%% (sotto l’80%%)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチ%@%%（80%%未満）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Patch %@%% (abaixo de 80%%)"
           }
         }
       }
@@ -135811,86 +135777,6 @@
         }
       }
     },
-    "Share of computers on the latest version of their patch titles, in the latest patch snapshot." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anteil der Computer mit der neuesten Version ihrer Patch-Titel im letzten Patch-Snapshot."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Porcentaje de ordenadores con la última versión de sus títulos de parches, según la última instantánea de parches."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Part des ordinateurs sur la dernière version de leurs titres de correctifs, dans le dernier instantané des correctifs."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percentuale di computer con l’ultima versione dei propri titoli di patch, nell’ultimo snapshot delle patch."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のパッチスナップショットで、パッチタイトルの最新バージョンを使用しているコンピュータの割合。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percentual de computadores na versão mais recente dos seus títulos de patch, no snapshot de patch mais recente."
-          }
-        }
-      }
-    },
-    "Share of computers reporting FileVault encryption enabled in the latest security snapshot." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anteil der Computer, die im letzten Sicherheits-Snapshot aktivierte FileVault-Verschlüsselung melden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Porcentaje de ordenadores que informan de que el cifrado de FileVault está activado, según la última instantánea de seguridad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Part des ordinateurs signalant le chiffrement FileVault activé dans le dernier instantané de sécurité."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percentuale di computer che nell’ultimo snapshot di sicurezza risultano con la crittografia FileVault attiva."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のセキュリティスナップショットで、FileVault暗号化が有効と報告しているコンピュータの割合。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percentual de computadores que informam a criptografia do FileVault ativada no snapshot de segurança mais recente."
-          }
-        }
-      }
-    },
     "Shared config changed since this Mac pinned it" : {
       "localizations" : {
         "de" : {
@@ -139557,46 +139443,6 @@
         }
       }
     },
-    "Stability %@ (below 70)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilität %@ (unter 70)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidad %@ (por debajo de 70)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilité %@ (inférieure à 70)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilità %@ (sotto 70)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性%@（70未満）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidade %@ (abaixo de 70)"
-          }
-        }
-      }
-    },
     "Stability %@, %@ percent" : {
       "localizations" : {
         "de" : {
@@ -140045,6 +139891,46 @@
         }
       }
     },
+    "Stale Macs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veraltete Macs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs obsoletos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac obsolètes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac obsoleti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長期未接続のMac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs desatualizados"
+          }
+        }
+      }
+    },
     "Stale after %lld days" : {
       "localizations" : {
         "de" : {
@@ -140281,6 +140167,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limite de dispositivo desatualizado"
+          }
+        }
+      }
+    },
+    "Stale devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veraltete Geräte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos obsoletos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils obsolètes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi obsoleti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長期未接続のデバイス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos desatualizados"
           }
         }
       }
@@ -163254,6 +163180,46 @@
         }
       }
     },
+    "above %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "über %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por encima de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "au-dessus de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sopra %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@超"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "acima de %@"
+          }
+        }
+      }
+    },
     "above it on %lld of %lld snapshots" : {
       "localizations" : {
         "de" : {
@@ -163936,6 +163902,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "backups"
+          }
+        }
+      }
+    },
+    "below %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unter %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por debajo de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en dessous de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sotto %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@未満"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abaixo de %@"
           }
         }
       }
@@ -175087,6 +175093,178 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "desde %@"
+          }
+        }
+      }
+    },
+    "since %@ · %lld measured day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "seit %1$@ · %2$lld Messtag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "since %1$@ · %2$lld measured day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde el %1$@ · %2$lld día medido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "depuis le %1$@ · %2$lld jour mesuré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dal %1$@ · %2$lld giorno misurato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@以降・測定日数%2$lld日"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde %1$@ · %2$lld dia medido"
+          }
+        }
+      }
+    },
+    "since %@ · %lld measured days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "seit %1$@ · %2$lld Messtage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "since %1$@ · %2$lld measured days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde el %1$@ · %2$lld días medidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "depuis le %1$@ · %2$lld jours mesurés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dal %1$@ · %2$lld giorni misurati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@以降・測定日数%2$lld日"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde %1$@ · %2$lld dias medidos"
+          }
+        }
+      }
+    },
+    "since %@ · measured differently before" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "seit %@ · zuvor anders gemessen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde el %@ · antes se medía de otra forma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "depuis le %@ · mesuré différemment auparavant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dal %@ · prima misurato in modo diverso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@以降・それ以前は測定方法が異なります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde %@ · medido de forma diferente antes"
+          }
+        }
+      }
+    },
+    "since at least %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mindestens seit %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde al menos el %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "depuis au moins le %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "da almeno il %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少なくとも%@以降"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde pelo menos %@"
           }
         }
       }

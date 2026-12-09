@@ -250,6 +250,10 @@ struct MobileSummary: Codable, Sendable, Equatable {
 }
 
 extension MobileSummary {
+    /// The share of devices reporting a last-seen date that are stale, as a percent; nil when
+    /// `stale` or `staleAges` is absent or no device reports a date.
+    var staleShare: Double? { StaleAgeCounts.share(stale: stale, of: staleAges?.total) }
+
     /// Whether both days' `osCurrent` shares were judged by one definition; a day with no share
     /// has nothing to compare, so it does not differ.
     static func osCurrentComparable(_ a: MobileSummary?, _ b: MobileSummary?) -> Bool {

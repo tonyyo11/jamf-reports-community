@@ -145,6 +145,18 @@ extension StaleAgeCounts {
     /// Every count, for the summary's range check.
     var counts: [Int] { Array(days.values) + [older, flagged] }
 
+    /// The devices these ages cover. For `init(lastSeen:)` each device that reports a last-seen
+    /// date lands in exactly one bucket (`flagged` stays 0), so this is that device count: the
+    /// total a mobile stale share is taken over.
+    var total: Int { days.values.reduce(0, +) + older + flagged }
+
+    /// `stale` over `total` as a percent; nil when either is absent or `total` is 0 (unknown is
+    /// not 0%). The one calculator for the stale share on every screen and rule.
+    static func share(stale: Int?, of total: Int?) -> Double? {
+        guard let stale, let total, total > 0 else { return nil }
+        return (Double(stale) / Double(total)) * 100
+    }
+
     /// Ages of devices last seen on `dates`, judged as of `now`; a device with no date is
     /// not counted (unknown is not stale).
     init(lastSeen dates: [Date], now: Date) {
@@ -153,6 +165,10 @@ extension StaleAgeCounts {
 }
 
 extension DailySummary {
+    /// The share of Macs that are stale, as a percent; nil when the count or the Mac total is
+    /// absent or 0.
+    var staleShare: Double? { StaleAgeCounts.share(stale: staleCount, of: totalDevices) }
+
     /// Whether two days' stale counts compare: false only when both recorded a rule and the
     /// rules differ, a day `TrendStore.resolvingStale` could not count again. A day written
     /// before 2.13 records none and compares with any.

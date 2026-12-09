@@ -437,6 +437,10 @@ final class WorkspaceStore {
     var percentFormat: PercentFormat = .standard
     /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
     var alertLevels: [AlertLevel] = []
+    /// Raised when a collect, a Refresh, an in-app background run or a config save ends, so
+    /// the Overview's issues reload (`overviewHealthLoadKey`). A `--tick` run in another
+    /// process is not seen here.
+    private(set) var overviewReloadCount = 0
     /// `charts.story` of the active workspace.
     var chartStory: ChartStory = .standard
 
@@ -1004,6 +1008,7 @@ final class WorkspaceStore {
         configError = nil
         // Re-saving drops the orphaned sequence items, so the healed-keys note clears.
         configRepairedKeys = saved.document.repairedKeys.sorted()
+        overviewReloadCount += 1
         return saved.report
     }
 
@@ -1559,6 +1564,7 @@ final class WorkspaceStore {
     func endCollect(for profile: String) {
         collectsInFlight[profile] = max(0, (collectsInFlight[profile] ?? 0) - 1)
         if !collectsInFlight.values.contains(where: { $0 > 0 }) { collectStatus = nil }
+        overviewReloadCount += 1
     }
 }
 

@@ -217,6 +217,19 @@ extension AlertMetric {
     }
 }
 
+extension AlertRule.Comparison {
+    /// Whether `value` is past a fixed `level`: under it for `below`, over it for `above`. A
+    /// `drops_more_than` rule has no fixed level and is never crossed here. The webhook check and
+    /// the Overview's issues block share it.
+    func isCrossed(_ value: Double, level: Double) -> Bool {
+        switch self {
+        case .below: return value < level
+        case .above: return value > level
+        case .dropsMoreThan: return false
+        }
+    }
+}
+
 /// A `below` or `above` alert rule's level, drawn on the Trends chart of the same figure.
 struct AlertLevel: Equatable, Sendable {
     let metric: TrendSeries.Metric
@@ -385,13 +398,13 @@ enum MetricAlertEvaluator {
         }
         switch comparison {
         case .below:
-            guard value < threshold else { return nil }
+            guard comparison.isCrossed(value, level: threshold) else { return nil }
             return makeHit(metric: metric, value: value, prior: nil,
                            ruleDescription: "below \(trim(threshold))",
                            message: "\(shown(value, metric, pf, beside: threshold)) — "
                                + "below threshold \(trim(threshold))")
         case .above:
-            guard value > threshold else { return nil }
+            guard comparison.isCrossed(value, level: threshold) else { return nil }
             return makeHit(metric: metric, value: value, prior: nil,
                            ruleDescription: "above \(trim(threshold))",
                            message: "\(shown(value, metric, pf, beside: threshold)) — "
@@ -422,7 +435,7 @@ enum MetricAlertEvaluator {
     /// (`securityScoreBasis`, epic #207 H1): adding EDR coverage to a score moves it without
     /// the fleet changing. Absent (nil) basis on both sides is treated as unchanged and
     /// still fires.
-    private static func sameBasis(
+    static func sameBasis(
         _ metric: AlertMetric, _ current: DailySummary, _ prior: DailySummary
     ) -> Bool {
         switch metric {

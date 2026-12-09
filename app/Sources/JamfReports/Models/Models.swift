@@ -1431,8 +1431,7 @@ struct TrendSeries: Identifiable, Sendable {
         var components: [(value: Double, weight: Double)] = []
         // Unknown is not fresh: an unmeasured fleet must not contribute a
         // perfect stale score — the component drops and the rest renormalize.
-        if let staleCount, totalDevices > 0 {
-            let stalePct = (Double(staleCount) / Double(totalDevices)) * 100
+        if let stalePct = StaleAgeCounts.share(stale: staleCount, of: totalDevices) {
             components.append((100 - stalePct, 0.2))
         }
         if let compliancePct { components.append((compliancePct, 0.4)) }

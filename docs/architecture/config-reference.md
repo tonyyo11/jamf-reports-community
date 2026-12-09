@@ -287,6 +287,19 @@ custom_eas:
 
 **Where the tabs come from (2.11).** `EASheets` (`Engine/EASheets.swift`) writes each `custom_eas` tab and the EA Warnings tab from the newest `ea-results` snapshot (rows `{definition_id, device, ea_name, value}`, matched to `column` by `ea_name`, trimmed and case-insensitive), so a workbook needs no CSV for them; `EASheetWriter` holds the five typed layouts. The date tab's Serial column is filled from the newest `computers` snapshot by a computer name only one Mac has, blank otherwise. An entry with no rows gets an EA Warnings row: "Not defined in Jamf Pro" (no match in the `computer-extension-attributes` snapshot), "Defined in Jamf Pro, no values collected", "No values collected" (no definitions snapshot) or "No column configured". A snapshot that exists but cannot be read is a `[warn]` line naming the kind and, for each EA without rows, a warning row "snapshot unreadable: <kind> — <reason>" (never "No values collected"). With neither results nor definitions, no EA tab is written. Config Doctor checks each EA against the same snapshots: `custom_ea.<name>.ea_results` rows (`customEAResultRows`: pass, or warn for an undefined or empty EA, never fail), and the accuracy family's parse health assesses each EA's collected values against its type.
 
+### alerts config (level rules also set the Overview's levels, 2.13)
+
+`alerts.rules` entries with `below` or `above` on `filevault_pct`, `patch_pct`, `stale_count`,
+`mobile_stale_count`, `mobile_os_current_pct`, `mobile_jailbroken_count`,
+`protect_high_alert_count`, `protect_disconnected_count` or `protect_signatures_behind_count`
+also set the levels the Overview's issues block judges those figures against
+(`IssueRules.resolve`, `Models/IssueRules.swift`), whether or not `alerts.enabled` is true: that
+switch governs only the webhook. A figure with one or more such rules uses them in place of its
+built-in level, one row each. The two stale figures judge a share of devices by default; a rule
+on them is a count, so the row then shows the count against the count. `drops_more_than` rules
+and rules on other figures are not read by the block. If `config.yaml` cannot be decoded the
+block uses the built-in levels and says so.
+
 ### Charts config
 
 ```yaml

@@ -1,0 +1,186 @@
+import XCTest
+@testable import JamfReports
+
+final class IssuesBlockTextTests: XCTestCase {
+
+    private let pro = EnvironmentProducts(products: [.jamfPro], composition: .unknown)
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func day(_ number: Int) -> String { String(format: "2026-11-%02d", number) }
+
+    private func summary(
+        _ number: Int, total: Int = 100, fileVault: Double? = nil, patch: Double? = nil,
+        stale: Int? = nil, patchBasis: String? = nil, mobile: MobileSummary? = nil
+    ) -> DailySummary {
+        DailySummary(
+            date: day(number), totalDevices: total, fileVaultPct: fileVault, compliancePct: nil,
+            staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: patch,
+            source: "jamf-cli", patchPctBasis: patchBasis, mobile: mobile)
+    }
+
+    private func health(
+        _ summaries: [DailySummary], rules: [AlertRule] = [], unreadable: Bool = false
+    ) -> OverviewHealth {
+        OverviewHealth.build(
+            summaries: summaries, rules: rules, products: pro, rulesUnreadable: unreadable,
+            now: now)
+    }
+
+    private func firstRow(_ figure: IssueFigure, _ health: OverviewHealth) throws -> IssueRow {
+        try XCTUnwrap(health.crossed.first { $0.figure == figure }, "\(health.crossed)")
+    }
+
+    // MARK: - Value and level
+
+    func testPercentFigureKeepsItsValueApartFromTheLevel() throws {
+        let row = try firstRow(.fileVault, health([summary(9, fileVault: 89.6)]))
+        XCTAssertEqual(IssuesBlockText.title(row), "FileVault · Macs")
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "89.6%")
+        XCTAssertEqual(IssuesBlockText.value(row, format: .whole), "89.6%")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .standard), "below 90.0%")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .whole), "below 90%")
+    }
+
+    func testPercentFigureRoundsToTheFormat() throws {
+        let row = try firstRow(.patch, health([summary(9, patch: 70.2)]))
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "70.2%")
+        XCTAssertEqual(IssuesBlockText.value(row, format: .whole), "70%")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .whole), "below 80%")
+    }
+
+    func testStaleShareShowsItsCountTotalAndShare() throws {
+        let row = try firstRow(.staleMacs, health([summary(9, total: 40, stale: 3)]))
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "3 of 40 (7.5%)")
+        XCTAssertEqual(IssuesBlockText.value(row, format: .whole), "3 of 40 (8%)")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .standard), "above 5.0%")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .whole), "above 5%")
+    }
+
+    func testCountFigureIsAnInteger() throws {
+        let mobile = MobileSummary(managed: 10, unmanaged: 0, jailbroken: 2)
+        let row = try firstRow(.jailbroken, health([summary(9, mobile: mobile)]))
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "2")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .standard), "above 0")
+    }
+
+    func testAdminCountRuleOnAStaleFigureReadsAsACount() throws {
+        let rule = AlertRule(metric: "stale_count", when: "above", threshold: 10)
+        let row = try firstRow(
+            .staleMacs, health([summary(9, total: 40, stale: 12)], rules: [rule]))
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "12")
+        XCTAssertEqual(IssuesBlockText.level(row, format: .standard), "above 10")
+    }
+
+    // MARK: - Age
+
+    func testDatedAgeNamesTheRunStartAndItsMeasuredDays() throws {
+        let days = [summary(6, patch: 90), summary(7, patch: 70), summary(8, patch: 75),
+                    summary(9, patch: 60)]
+        let row = try firstRow(.patch, health(days))
+        XCTAssertEqual(IssuesBlockText.age(row), "since Nov 7 · 3 measured days")
+    }
+
+    func testOneMeasuredDayIsSingular() throws {
+        let row = try firstRow(.patch, health([summary(8, patch: 90), summary(9, patch: 60)]))
+        XCTAssertEqual(IssuesBlockText.age(row), "since Nov 9 · 1 measured day")
+    }
+
+    func testBasisChangeEndsTheRunWithItsOwnWording() throws {
+        let days = [summary(7, patch: 70, patchBasis: "per-title"),
+                    summary(8, patch: 70, patchBasis: "per-device"),
+                    summary(9, patch: 60, patchBasis: "per-device")]
+        let row = try firstRow(.patch, health(days))
+        XCTAssertEqual(IssuesBlockText.age(row), "since Nov 8 · measured differently before")
+    }
+
+    func testARunToTheOldestDayReadsSinceAtLeast() throws {
+        let row = try firstRow(.patch, health([summary(8, patch: 70), summary(9, patch: 60)]))
+        XCTAssertEqual(IssuesBlockText.age(row), "since at least Nov 8")
+    }
+
+    func testANotCrossedRowHasNoAge() {
+        let result = health([summary(9, fileVault: 99)])
+        XCTAssertNil(IssuesBlockText.age(
+            IssueRow(key: "k", figure: .fileVault, comparison: .below, level: 90, value: 99,
+                     count: nil, total: nil, state: .notCrossed, runStart: nil, measuredDays: 0,
+                     ageKind: nil, link: nil)))
+        XCTAssertTrue(result.crossed.isEmpty)
+    }
+
+    // MARK: - Other lines
+
+    func testNotMeasuredNamesTheLastMeasuredDay() throws {
+        let result = health([summary(8, fileVault: 99, patch: 95), summary(9, fileVault: 99)])
+        let row = try XCTUnwrap(result.notMeasured.first)
+        XCTAssertEqual(IssuesBlockText.notMeasured(row), "Patch compliance: not measured since Nov 8")
+        XCTAssertNil(IssuesBlockText.emptyState(result), "an unmeasured row withholds the all clear")
+    }
+
+    func testNotCollectedListsTheFigures() {
+        let result = health([summary(9, fileVault: 99, patch: 95, stale: 0)])
+        XCTAssertEqual(
+            IssuesBlockText.notCollected(result.notCollected),
+            "Not collected in this workspace: Stale devices, On current OS, Jailbroken devices")
+        XCTAssertNil(IssuesBlockText.notCollected([]))
+    }
+
+    func testRulesUnreadableWording() {
+        XCTAssertEqual(
+            IssuesBlockText.rulesUnreadable, "Alert rules could not be read; using built-in levels")
+    }
+
+    func testEmptyStates() {
+        XCTAssertEqual(
+            IssuesBlockText.emptyState(health([summary(9, fileVault: 99, patch: 95, stale: 0)])),
+            "Nothing over its level")
+        let cloud = EnvironmentProducts(products: [.securityCloud], composition: .unknown)
+        let none = OverviewHealth.build(
+            summaries: [summary(9, fileVault: 10)], rules: [], products: cloud, now: now)
+        XCTAssertEqual(IssuesBlockText.emptyState(none), "No figure is watched for this workspace")
+        XCTAssertNil(IssuesBlockText.emptyState(health([summary(9, fileVault: 10)])))
+    }
+
+    func testNoSummariesHasNoJudgedDay() {
+        XCTAssertNil(health([]).judgedDay, "the block draws nothing")
+    }
+
+    func testHeadingNamesTheJudgedDay() {
+        XCTAssertEqual(IssuesBlockText.heading(judgedDay: day(9)), "Issues as of Nov 9")
+    }
+
+    // MARK: - Link and sentence
+
+    func testLinkOnlyWhenTheScreenIsReachable() throws {
+        let row = try firstRow(.fileVault, health([summary(9, fileVault: 80)]))
+        XCTAssertEqual(IssuesBlockText.link(row) { _ in true }, .securityPosture)
+        XCTAssertNil(IssuesBlockText.link(row) { _ in false })
+        let school = EnvironmentProducts(products: [.jamfSchool], composition: .unknown)
+        let stale = try XCTUnwrap(OverviewHealth.build(
+            summaries: [summary(9, total: 40, stale: 3)], rules: [], products: school, now: now
+        ).crossed.first)
+        XCTAssertNil(IssuesBlockText.link(stale) { _ in true }, "School has no screen for it")
+    }
+
+    func testARowReadsAsOneSentence() throws {
+        let row = try firstRow(.patch, health([summary(8, patch: 90), summary(9, patch: 60)]))
+        XCTAssertEqual(
+            IssuesBlockText.sentence(row, format: .standard),
+            "Patch compliance · Macs, 60.0%, below 80.0%, since Nov 9 · 1 measured day")
+    }
+
+    // MARK: - Demo
+
+    func testDemoWorkspacesDrawTheBlockAndMostShowAnAgedRow() {
+        var aged: [String] = []
+        for profile in DemoData.cliProfiles.map(\.name) {
+            let result = OverviewHealth.build(
+                summaries: DemoData.fleetSummaries(for: profile), rules: [],
+                products: DemoData.environmentProducts(for: profile), now: now)
+            XCTAssertNotNil(result.judgedDay, profile)
+            if result.crossed.contains(where: { IssuesBlockText.age($0) != nil }) {
+                aged.append(profile)
+            }
+        }
+        XCTAssertGreaterThanOrEqual(aged.count, 3, "\(aged)")
+    }
+}
