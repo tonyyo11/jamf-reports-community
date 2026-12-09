@@ -125,7 +125,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
     let source: String
     /// Optional run provenance (run-ID, jamf-cli version, tenant URL, operator).
     /// Absent in legacy Python-emitted summaries; present in Swift-emitted ones.
-    let provenance: Provenance?
+    private(set) var provenance: Provenance?
 
     // v3.5 fleet-health metric expansion. All optional — absent in pre-expansion
     // summaries and absent from data sources that cannot derive them.
@@ -168,7 +168,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
     let mobileDeviceCount: Int?
     /// Machine that collected this day's data. Present only on a shared
     /// workspace; nil everywhere else, where the answer is trivially "this Mac".
-    let collectedByHost: String?
+    private(set) var collectedByHost: String?
     /// `deviceWeightedPatchBasis` when `patchPct` is `Σ on_latest / Σ total` over the
     /// titles that have devices. Nil on a summary written before 2.9, whose `patchPct`
     /// is the unweighted mean of each title's percentage — the two do not compare.
@@ -231,6 +231,23 @@ struct DailySummary: Codable, Identifiable, Sendable {
 
     /// Value of `patchPctBasis` for the device-weighted definition.
     static let deviceWeightedPatchBasis = "device"
+
+    /// This day for Present: the fields that name a Mac, a person, a tenant or a credential are
+    /// cleared (`collectedByHost`, `provenance`) or renamed (`serverCredentialExpiries` keys become
+    /// `credential-1…n` in key order). `DailySummaryPresentingTests` classifies every stored field.
+    func forPresenting() -> DailySummary {
+        var presented = self
+        presented.collectedByHost = nil
+        presented.provenance = nil
+        if let expiries = serverCredentialExpiries {
+            let ordered = expiries.sorted { $0.key < $1.key }
+            presented.serverCredentialExpiries = Dictionary(
+                uniqueKeysWithValues: ordered.enumerated().map {
+                    ("credential-\($0.offset + 1)", $0.element.value)
+                })
+        }
+        return presented
+    }
 
     /// This day's stale count under `rule`, read from its `staleAges` (or from `ages` measured
     /// again from its snapshot); nil when they cannot answer the rule.
