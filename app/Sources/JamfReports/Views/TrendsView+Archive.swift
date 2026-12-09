@@ -142,20 +142,8 @@ extension TrendsView {
         let changes = definitionChanges
         let levels = alertLevels
 
-        var subtitle: String?
-        if let first = pts.first, let last = pts.last {
-            let f = SummaryJSONParser.dateFormatter
-            subtitle = first.date == last.date
-                ? L("\(f.string(from: first.date)) · 1 snapshot")
-                : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
-        }
-
-        // The image leads with the same takeaway the hero shows.
-        if m == metric, let takeawayText, let range = subtitle {
-            subtitle = "\(takeawayText) \(range)"
-        }
-
-        let label = metricLabel(m)
+        let (label, subtitle) = Self.exportTitles(
+            points: pts, label: { metricLabel(m) }, takeaway: { m == metric ? takeawayText : nil })
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
@@ -169,6 +157,28 @@ extension TrendsView {
 
         if case .failure(let error) = exportResult {
             workspaceStore.toast = Toast(message: error.userMessage, style: .danger)
+        }
+    }
+
+    /// The exported image's title and subtitle. The image is output, so both are English, as
+    /// `DashboardChartExport.png` renders it; `label` and `takeaway` run inside that scope.
+    static func exportTitles(
+        points pts: [TrendPoint], label: () -> String, takeaway: () -> String?
+    ) -> (title: String, subtitle: String?) {
+        Localization.english {
+            var subtitle: String?
+            if let first = pts.first, let last = pts.last {
+                let f = SummaryJSONParser.dateFormatter
+                subtitle = first.date == last.date
+                    ? L("\(f.string(from: first.date)) · 1 snapshot")
+                    : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
+            }
+
+            // The image leads with the same takeaway the hero shows.
+            if let takeaway = takeaway(), let range = subtitle {
+                subtitle = "\(takeaway) \(range)"
+            }
+            return (label(), subtitle)
         }
     }
 

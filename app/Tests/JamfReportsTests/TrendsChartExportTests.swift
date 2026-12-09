@@ -37,4 +37,28 @@ final class TrendsChartExportTests: XCTestCase {
             try marked.representation(using: .png, properties: [:])?.write(to: url)
         }
     }
+
+    /// The exported image's title and subtitle, the takeaway's day included, are English while
+    /// the screen keeps the app's language and region.
+    func testExportTitlesAreEnglishWhileTheScreenStaysLocalized() {
+        let french = Locale(identifier: "fr_FR")
+        let english = Locale(identifier: "en_US")
+        let day = points[0].date
+        let dayFormat = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        Localization.$isPseudo.withValue(true) {
+            let titles = TrendsView.exportTitles(
+                points: points, label: { L("Stale") },
+                takeaway: {
+                    L("Stale rose since \(TrendsView.takeawaySince(day, region: french)).")
+                })
+            XCTAssertTrue(L("x").contains("\u{27E6}"), "the screen keeps the app's language")
+            XCTAssertEqual(TrendsView.takeawaySince(day, region: french),
+                           day.formatted(dayFormat.locale(french)))
+            XCTAssertEqual(titles.title, "Stale")
+            let subtitle = titles.subtitle ?? ""
+            XCTAssertFalse(subtitle.contains("\u{27E6}"), subtitle)
+            let englishDay = day.formatted(dayFormat.locale(english))
+            XCTAssertTrue(subtitle.hasPrefix("Stale rose since \(englishDay). "), subtitle)
+        }
+    }
 }

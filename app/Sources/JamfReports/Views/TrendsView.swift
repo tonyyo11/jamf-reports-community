@@ -82,13 +82,22 @@ struct TrendsView: View {
 
     /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
     /// two, and for the band chart, which has no one figure.
+    /// The takeaway's "since" day: the Mac's region on screen, English inside
+    /// `Localization.english`, where the PNG export builds its subtitle.
+    nonisolated static func takeawaySince(
+        _ date: Date, region: Locale = .autoupdatingCurrent
+    ) -> String {
+        let locale = Localization.isEnglishOnly ? Locale(identifier: "en_US") : region
+        return date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
+    }
+
     var takeawayText: String? {
         guard metric != .mscpBandTrend, workspaceStore.chartStory.tellsTakeaway else { return nil }
         let run = workspaceStore.demoMode ? trendPoints : trendStore.comparablePoints(metric: metric)
         guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
         return TrendChange.takeaway(
             label: metricLabel(metric), unit: metric.unit, first: first.value, last: last.value,
-            since: first.date.formatted(.dateTime.month(.abbreviated).day()),
+            since: Self.takeawaySince(first.date),
             // Whole, as the hero number and Min · Max · Avg print it beside this line.
             format: .whole, range: TrendChange.range(of: run.map(\.value)))
     }
