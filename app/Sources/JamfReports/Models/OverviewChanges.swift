@@ -31,6 +31,15 @@ struct OverviewChanges: Equatable, Sendable {
     let benchmarks: BenchmarkChanges?
     let patch: PatchChanges?
     let agents: [Row]
+    /// Set by `withoutLinks()`: rows carry no `filter` or `opens`, so none leads to a device list.
+    var linksRemoved = false
+
+    /// This card with every row a plain row, for a screen that must not open a device list.
+    func withoutLinks() -> OverviewChanges {
+        var copy = self
+        copy.linksRemoved = true
+        return copy
+    }
 
     /// A patch part from further back than one weekly scan plus a day is not shown: the scan
     /// has stopped landing, or is on hold.
@@ -87,7 +96,8 @@ struct OverviewChanges: Equatable, Sendable {
                                    .fileVaultStoppedReporting, .osChanged]
         return kinds.map { kind in
             Row(label: kind.label, value: Self.value(kind.count(in: computers)),
-                filter: ChangeFilter.from(computers, kind: kind), id: kind.rawValue)
+                filter: linksRemoved ? nil : ChangeFilter.from(computers, kind: kind),
+                id: kind.rawValue)
         }
     }
 
@@ -114,7 +124,8 @@ struct OverviewChanges: Equatable, Sendable {
                 value: patch.baselineUnreadable == true
                     ? Self.unreadable(patch.baselineUnreadableReason)
                     : Self.value(kind.count(in: patch)),
-                filter: ChangeFilter.from(patch, kind: kind), id: kind.rawValue)
+                filter: linksRemoved ? nil : ChangeFilter.from(patch, kind: kind),
+                id: kind.rawValue)
         }
     }
 
@@ -144,6 +155,7 @@ struct OverviewChanges: Equatable, Sendable {
         }
         guard let newly = benchmarks.newlyFailing else { return nil }
         return Row(label: L("Benchmark rules newly failing"), value: "\(newly)",
-                   opens: newly > 0 ? .complianceBenchmarks : nil, id: "benchmarks")
+                   opens: newly > 0 && !linksRemoved ? .complianceBenchmarks : nil,
+                   id: "benchmarks")
     }
 }

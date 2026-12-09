@@ -144,6 +144,30 @@ final class FleetChangeSurfaceTests: XCTestCase {
         XCTAssertEqual(undecodable.computerNote, "Could not be read: the file did not decode")
     }
 
+    func testWithoutLinksDropsEveryFilterAndOpensButKeepsTheFigures() {
+        let full = OverviewChanges(
+            day: "d",
+            computers: ComputerChanges(
+                currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
+                currentCount: 5, priorCount: 4, joined: 2, left: 1, osChanged: 1, becameStale: 1,
+                noLongerStale: 1, fileVaultOff: 1, fileVaultStoppedReporting: 1),
+            benchmarks: BenchmarkChanges(newlyFailing: 3),
+            patch: PatchChanges(
+                currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
+                startedFailing: 2, stoppedFailing: 1, computersStamp: "20261102T060000"),
+            agents: [OverviewChanges.Row(label: "Falcon", value: "40.0% → 43.0%")])
+        let rows = { (c: OverviewChanges) in
+            c.computerRows + c.patchRows + (c.benchmarkRow.map { [$0] } ?? []) }
+        XCTAssertTrue(rows(full).contains { $0.filter != nil }, "fixture must carry a link")
+        XCTAssertTrue(rows(full).contains { $0.opens != nil })
+        let plain = full.withoutLinks()
+        XCTAssertTrue(plain.linksRemoved)
+        XCTAssertFalse(full.linksRemoved)
+        XCTAssertTrue(rows(plain).allSatisfy { $0.filter == nil && $0.opens == nil })
+        XCTAssertEqual(rows(plain).map(\.value), rows(full).map(\.value))
+        XCTAssertEqual(rows(plain).map(\.label), rows(full).map(\.label))
+    }
+
     func testChangesSectionPlacementAndAvailability() {
         XCTAssertEqual(OverviewSection.allCases.prefix(2), [.aiInsight, .changes])
         XCTAssertTrue(OverviewSection.changes.availability(in: .mixed).isShown)
