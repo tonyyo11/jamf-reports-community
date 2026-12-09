@@ -62,14 +62,7 @@ enum DashboardChartExport {
             content: content
         )
         // An image renders outside the window, so it gets the workspace's format here.
-        let renderer = ImageRenderer(
-            content: exportView.environment(\.percentFormat, percentFormat))
-        renderer.scale = 2.0
-
-        guard let image = renderer.nsImage,
-              let tiff = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff),
-              let pngData = bitmap.representation(using: NSBitmapImageRep.FileType.png, properties: [:]) else {
+        guard let pngData = png(exportView.environment(\.percentFormat, percentFormat)) else {
             AppLogger.ui.error(
                 "DashboardChartExport: render pipeline returned nil for '\(title, privacy: .private)'"
             )
@@ -110,13 +103,7 @@ enum DashboardChartExport {
             .environment(\.colorScheme, .light)
             .environment(\.percentFormat, percentFormat)
             .environment(\.dynamicTypeSize, .large) // pin DynamicTypeSize so PNG exports stay deterministic regardless of OS accessibility settings
-        let renderer = ImageRenderer(content: framed)
-        renderer.scale = 2.0
-
-        guard let image = renderer.nsImage,
-              let tiff = image.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff),
-              let pngData = bitmap.representation(using: NSBitmapImageRep.FileType.png, properties: [:]) else {
+        guard let pngData = png(framed) else {
             AppLogger.ui.error(
                 "DashboardChartExport.render: render pipeline returned nil for '\(suggestedFilename, privacy: .private)'"
             )
@@ -131,6 +118,21 @@ enum DashboardChartExport {
                 "DashboardChartExport.render: write failed for '\(suggestedFilename, privacy: .private)' — \(error.localizedDescription, privacy: .private)"
             )
             return .failure(.writeFailed(underlying: error))
+        }
+    }
+
+    /// The one render step both exports share. An exported image is output, like a report, so it
+    /// renders in English: `L` text through `Localization.english`, `Text` literals and number
+    /// formats through the locale.
+    static func png(_ view: some View) -> Data? {
+        Localization.english {
+            let renderer = ImageRenderer(
+                content: view.environment(\.locale, Locale(identifier: "en_US")))
+            renderer.scale = 2.0
+            guard let image = renderer.nsImage,
+                  let tiff = image.tiffRepresentation,
+                  let bitmap = NSBitmapImageRep(data: tiff) else { return nil }
+            return bitmap.representation(using: .png, properties: [:])
         }
     }
 
@@ -198,7 +200,7 @@ extension DashboardExportHeader where Trailing == EmptyView {
 /// Fixed-size light-mode canvas used by `DashboardChartExport.run`. Stands
 /// alone — no environment dependencies — so it renders correctly off-screen
 /// under `ImageRenderer`.
-private struct DashboardExportCanvas<Content: View>: View {
+struct DashboardExportCanvas<Content: View>: View {
     let title: String
     let subtitle: String?
     let footnote: String?

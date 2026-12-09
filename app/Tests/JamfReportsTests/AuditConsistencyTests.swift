@@ -125,6 +125,17 @@ final class AuditConsistencyTests: XCTestCase {
         XCTAssertEqual(withoutSupersededRows([row], commandHealthDetected: true).shown.count, 0)
     }
 
+    /// The findings CSV is output, so the renamed row is English whatever the app's language.
+    func testTheFindingsCSVIsEnglish() {
+        let row = finding(" Failed MDM commands", 6359, severity: "CRITICAL")
+        let csv = Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(row.label.contains("\u{27E6}"), "the seam marks text in this scope")
+            return AuditFinding.csv([row])
+        }
+        XCTAssertTrue(csv.contains("Failed MDM commands (commands, all device types)"), csv)
+        XCTAssertFalse(csv.contains("\u{27E6}"), csv)
+    }
+
     func testTheCommandNoteIsAbsentWithoutAnAuditRow() throws {
         let command = commandHealthFindings(scan(failedDevices: 2))
         XCTAssertFalse(try XCTUnwrap(command.first).recommendation.contains("in total"))

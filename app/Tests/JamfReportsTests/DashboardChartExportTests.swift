@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -102,4 +103,37 @@ final class DashboardChartExportTests: XCTestCase {
         let result = DashboardChartExport.filename(for: "Any Label", profile: "p")
         XCTAssert(result.hasSuffix(".png"))
     }
+
+    // MARK: - An exported image is output, so it is English
+
+    /// `L` text and the locale `Text` literals read, as the export renders them, and on screen.
+    func testAnExportedImageRendersEnglishWhileTheScreenStaysLocalized() throws {
+        let seen = ExportProbe.Seen()
+        let data = Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(L("x").contains("\u{27E6}"), "the seam marks text in this scope")
+            let png = DashboardChartExport.png(
+                DashboardExportCanvas(title: "T", subtitle: nil, footnote: nil) {
+                    ExportProbe(seen: seen)
+                })
+            XCTAssertTrue(L("x").contains("\u{27E6}"), "the screen keeps the app's language")
+            return png
+        }
+        XCTAssertFalse(try XCTUnwrap(data).isEmpty)
+        XCTAssertEqual(seen.text, "Measured differently")
+        XCTAssertEqual(seen.language, "en")
+    }
 }
+
+/// Records what a view inside the export reads while it renders.
+private struct ExportProbe: View {
+    final class Seen { var text: String?; var language: String? }
+    let seen: Seen
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        seen.text = L("Measured differently")
+        seen.language = locale.language.languageCode?.identifier
+        return Text(seen.text ?? "")
+    }
+}
+

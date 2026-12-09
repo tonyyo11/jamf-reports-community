@@ -54,14 +54,17 @@ struct AuditFinding: Identifiable, Codable {
     }
 
     /// The findings as CSV. Finding text comes from jamf-cli, so each cell goes through
-    /// `StaleDeviceService.csvField` (formula sign neutralised, CR/LF/comma/quote quoted).
+    /// `StaleDeviceService.csvField` (formula sign neutralised, CR/LF/comma/quote quoted). A CSV
+    /// is output, so `label` reads English.
     static func csv(_ findings: [AuditFinding]) -> String {
         let header = "Severity,Name,Category,Affected,Recommendation\n"
-        let body = findings.map { f in
-            [f.severity, f.label, f.category, f.affectedDisplay, f.recommendation]
-                .map(StaleDeviceService.csvField)
-                .joined(separator: ",")
-        }.joined(separator: "\n")
+        let body = Localization.english {
+            findings.map { f in
+                [f.severity, f.label, f.category, f.affectedDisplay, f.recommendation]
+                    .map(StaleDeviceService.csvField)
+                    .joined(separator: ",")
+            }.joined(separator: "\n")
+        }
         return header + body
     }
 }
