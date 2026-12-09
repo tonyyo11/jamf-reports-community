@@ -1,0 +1,458 @@
+import SwiftUI
+
+extension OverviewView {
+    @ViewBuilder
+    func overviewDetail(_ destination: OverviewDrillDown) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                switch destination {
+                case .metric(let raw):
+                    if let metric = TrendSeries.Metric(rawValue: raw) {
+                        metricDetail(metric)
+                    }
+                case .osDistribution:
+                    osDistributionDetail
+                case .failingRules:
+                    failingRulesDetail
+                case .securityAgent(let name):
+                    if let agent = agents.first(where: { $0.name == name }) {
+                        securityAgentDetail(agent)
+                    }
+                case .recentActivity:
+                    recentActivityDetail
+                }
+            }
+            .padding(EdgeInsets(top: Theme.Metrics.pagePadTop,
+                                leading: Theme.Metrics.pagePadH,
+                                bottom: Theme.Metrics.pagePadBottom,
+                                trailing: Theme.Metrics.pagePadH))
+        }
+        .background(Theme.Colors.winBG)
+        // Esc pops the drill-down. Hidden zero-size button with .cancelAction
+        // is the canonical SwiftUI pattern — system back-chevron doesn't expose
+        // a keyboard-shortcut surface, so we add our own.
+        .background {
+            Button("", action: popDrillDown)
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func metricDetail(_ metric: TrendSeries.Metric) -> some View {
+        let values = metricValues(metric)
+        let dates = workspace.demoMode ? [] : trendStore.currentPoints(metric: metric).map(\.date)
+        let current = values.last ?? 0
+        let first = values.first ?? current
+        // A share's change is taken between the figures as printed, as on the tiles.
+        let shown = metric.unit == "%" ? values.map(percentFormat.rounded) : values
+        let figures = MetricDetailFigures.make(
+            values: shown,
+            comparable: (workspace.demoMode ? values : trendStore.comparableValues(metric: metric))
+                .map { metric.unit == "%" ? percentFormat.rounded($0) : $0 },
+            value: { metricValueLabel($0, metric: metric) },
+            delta: { metricDeltaLabel($0, metric: metric) })
+        // Same reasoning as the Overview tiles: name the day rather than imply
+        // a fixed cadence. "Previous" alone gave no way to tell yesterday from
+        // three weeks ago after a run of missed collects.
+        let previousLabel = dates.count > 1
+            ? Self.comparisonDateFormatter.string(from: dates[dates.count - 2])
+            : nil
+        return VStack(alignment: .leading, spacing: 16) {
+            PageHeader(
+                kicker: metricDetailTitle(metric),
+                breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
+                title: metricDetailTitle(metric),
+                subtitle: MetricDetailFigures.summaryCount(
+                    values.count,
+                    of: workspace.demoMode ? nil : trendStore.filteredSummaries.count)
+                    + " · \(workspace.profile)"
+            )
+            // DRAFT — needs visual verification at PageScaffold.minSupportedWidth; same fix as
+            // the security-agent drill-down: one height for the row.
+            EqualHeightTileGrid(minTileWidth: 180, spacing: 12) {
+                StatTile(label: L("Current"), value: figures.current, fillsHeight: true)
+                StatTile(label: L("Previous"), value: figures.previous, sub: previousLabel,
+                         fillsHeight: true)
+                StatTile(label: L("Change"), value: figures.change,
+                         sub: figures.hasChange
+                            ? previousLabel.map { L("vs \($0)") } ?? L("vs the previous snapshot")
+                            : nil,
+                         fillsHeight: true)
+            }
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeader(title: L("Snapshot Values"))
+                    if values.isEmpty {
+                        Text("No data yet: no trend summary has a value for this metric.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    } else {
+                        Sparkline(
+                            values: values, color: Color(hex: metric.colorHex),
+                            domain: metric.unit == "%" ? 0...100 : nil
+                        )
+                        .frame(height: 90)
+                        HStack {
+                            Mono(text: L("First \(metricValueLabel(first, metric: metric))"))
+                            Spacer()
+                            Mono(text: L("Latest \(metricValueLabel(current, metric: metric))"),
+                                 color: Theme.Colors.goldBright)
+                        }
+                    }
+                    Divider().background(Theme.Colors.hairline)
+                    HStack {
+                        detailHint(for: metric)
+                        Spacer()
+                        ForEach(Self.relatedDestinations(for: metric)) { destination in
+                            PNPButton(
+                                title: destination.title, icon: destination.tab.sfSymbol, size: .sm
+                            ) {
+                                navigate(to: destination.tab, userInfo: destination.userInfo)
+                            }
+                            .help(destination.help)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var osDistributionDetail: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            PageHeader(
+                kicker: L("macOS Distribution"),
+                breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
+                title: L("macOS Distribution"),
+                subtitle: L("\(osDeviceCount) devices across \(osVersionCount) versions")
+            )
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(osRows) { item in
+                        detailProgressRow(
+                            label: item.version,
+                            value: item.pct,
+                            trailing: "\(item.count) · \(percentFormat.text(item.pct))",
+                            color: Color(hex: item.colorHex)
+                        )
+                    }
+                    Divider().background(Theme.Colors.hairline)
+                    HStack {
+                        Text("Computers lists every Mac; its macOS card filters the table by version.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                        Spacer()
+                        PNPButton(title: L("Open all Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
+                            navigate(to: .devices)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var failingRulesDetail: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            PageHeader(
+                kicker: L("Top Failing Rules"),
+                breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
+                title: L("Top Failing Rules"),
+                subtitle: L("\(failingRulesLabel) · highest failure counts")
+            )
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(failingRules) { rule in
+                        detailProgressRow(
+                            label: rule.ruleID,
+                            value: Double(rule.fails),
+                            maxValue: Double(failingRules.map(\.fails).max() ?? 1),
+                            trailing: rule.fails == 1 ? L("\(rule.fails) device") : L("\(rule.fails) devices"),
+                            color: Theme.Colors.gold
+                        )
+                    }
+                    if failingRuleTotal > failingRules.count {
+                        Text("Showing the \(failingRules.count) rules failing on the most Macs, of \(failingRuleTotal) failing in all.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                    Divider().background(Theme.Colors.hairline)
+                    HStack {
+                        Text("Open Health Audit for finding context and remediation guidance.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                        Spacer()
+                        PNPButton(title: L("Open Health Audit"), icon: Tab.audit.sfSymbol, size: .sm) {
+                            navigate(to: .audit)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func securityAgentDetail(_ agent: SecurityAgent) -> some View {
+        let fleet = overviewFleetCount
+        return VStack(alignment: .leading, spacing: 16) {
+            PageHeader(
+                kicker: agent.name,
+                breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
+                title: agent.name,
+                subtitle: L("\(agent.installed) installed · mapped from \(agent.column)")
+            )
+            // DRAFT — needs visual verification at PageScaffold.minSupportedWidth. An HStack
+            // left the tile without a caption shorter than its neighbour; the grid gives
+            // the row one height, three across at the minimum width (3 x 180 + 2 x 12).
+            EqualHeightTileGrid(minTileWidth: 180, spacing: 12) {
+                StatTile(label: L("Coverage"), value: percentFormat.text(agent.pct),
+                         fillsHeight: true)
+                StatTile(label: L("Installed"), value: "\(agent.installed)",
+                         sub: fleet > 0 ? L("of \(fleet) Macs") : L("Macs"),
+                         fillsHeight: true)
+                if let trend = agent.trend {
+                    StatTile(label: L("Trend"), value: LShown(trend.rawValue.capitalized),
+                             sub: L("vs the previous snapshot"), fillsHeight: true)
+                }
+            }
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    detailProgressRow(
+                        label: agent.name,
+                        value: agent.pct,
+                        trailing: percentFormat.text(agent.pct),
+                        color: agent.pct > 90 ? Theme.Colors.ok : agent.pct > 80 ? Theme.Colors.gold : Theme.Colors.warn
+                    )
+                    Divider().background(Theme.Colors.hairline)
+                    HStack {
+                        Text("Open Computers for host-level status, or Config to adjust tracked agent columns.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                        Spacer()
+                        PNPButton(title: L("Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
+                            navigate(to: .devices)
+                        }
+                        PNPButton(title: L("Config"), icon: Tab.config.sfSymbol, size: .sm) {
+                            navigate(to: .config)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var recentActivityDetail: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            PageHeader(
+                kicker: L("Recent Activity"),
+                breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
+                title: L("Recent Activity"),
+                subtitle: L("The \(recentRows.count) Macs that checked in most recently")
+            )
+            Card(padding: 0) {
+                recentTable(minHeight: 340)
+            }
+            HStack {
+                Spacer()
+                PNPButton(title: L("Open Full Computer Inventory"), icon: Tab.devices.sfSymbol) {
+                    navigate(to: .devices)
+                }
+            }
+        }
+    }
+
+    private func detailProgressRow(
+        label: String,
+        value: Double,
+        maxValue: Double = 100,
+        trailing: String,
+        color: Color
+    ) -> some View {
+        HStack(spacing: 10) {
+            Text(label)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.Colors.fg2)
+                .lineLimit(2)
+                .frame(minWidth: 260, alignment: .leading)
+            GeometryReader { geo in
+                let width = maxValue == 0 ? 0 : min(value / maxValue, 1) * geo.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.06))
+                    Capsule().fill(color).frame(width: width)
+                }
+            }
+            .frame(height: 8)
+            Mono(text: trailing, color: Theme.Colors.fg)
+                .frame(minWidth: 112, alignment: .trailing)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func detailHint(for metric: TrendSeries.Metric) -> some View {
+        let latest = trendStore.filteredSummaries.last
+        let text: String = switch metric {
+        case .stability:
+            // Reflect which components feed the index and whether compliance
+            // is proxy-backed (4-control estimate vs. real mSCP EA data).
+            TrendSeries.stabilityBasis(
+                compliancePct: latest?.compliancePct,
+                patchPct: latest?.patchPct,
+                complianceIsProxy: latest?.complianceIsProxy,
+                staleMeasured: latest?.staleCount != nil
+            ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
+        case .activeDevices:
+            workspace.configState.staleRule.usesDefaultBasis
+                ? L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d. Open Computers to inspect records contributing to this count.")
+                : L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d (\(workspace.configState.staleRule.basisPhrase)). Open Computers to inspect records contributing to this count.")
+        case .compliance:
+            latest?.complianceIsProxy == true
+                ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")
+                : L("Open Health Audit for controls, findings, and recommendations.")
+        case .fileVault:
+            L("Open Computers to inspect FileVault state on individual Macs.")
+        case .osCurrent:
+            L("Open Computers to inspect macOS versions and filter inventory.")
+        case .edrAgent, .agent:
+            L("Open Computers or Config to review security-agent tracking.")
+        case .stale:
+            L("Open Computers to focus on stale inventory records.")
+        case .patch:
+            L("Open Computers to review computers with patch failures.")
+        case .securityScore:
+            L("Weighted composite from Security Posture. Open that tab to see the breakdown.")
+        case .mscpBandTrend:
+            L("Per-baseline mSCP compliance band trends over time. Open Compliance Posture for current distribution.")
+        case .managedDevices:
+            L("Historical Mac count. Open Computers to inspect current records.")
+        case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+             .mobileDataProtection, .mobileStale, .mobileJailbroken:
+            L("Open Mobile Devices to inspect current records.")
+        case .protectComputers, .protectMatched, .protectOpenAlerts,
+             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
+            L("Open Jamf Protect to inspect current records.")
+        case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+            L("Open Data Sources to see the Jamf Security Cloud collect.")
+        case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing:
+            L("Open Health Audit to see the server and admin health card.")
+        case .appInstallersAtLevel, .patchPoliciesAtLevel:
+            L("Open Health Audit to see the deployments and patch policies card.")
+        case .sip, .firewall, .gatekeeper:
+            L("Open Security Posture for the per-control breakdown.")
+        }
+        return Text(text)
+            .font(.footnote)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+    }
+
+    /// A metric drill-down's buttons: where it leads, and the Computers filter that lists the
+    /// Macs behind the metric when there is one.
+    struct RelatedDestination: Identifiable, Equatable {
+        let tab: Tab
+        let filter: DevicesView.DeviceFilter?
+        var id: String { "\(tab.rawValue)|\(filter?.rawValue ?? "")" }
+
+        init(_ tab: Tab, filter: DevicesView.DeviceFilter? = nil) {
+            self.tab = tab
+            self.filter = filter
+        }
+
+        /// The `.navigateToTab` post; a filter rides only on a post to Computers.
+        var userInfo: [String: String] {
+            filter?.navigationUserInfo() ?? ["tab": tab.rawValue]
+        }
+
+        var title: String {
+            guard let filter, filter != .all else { return tab.label }
+            return L("\(tab.label): \(filter.label)")
+        }
+
+        var help: String {
+            guard let filter, filter != .all else { return L("Opens \(tab.label)") }
+            return L("Opens \(tab.label), filtered to \(filter.label)")
+        }
+    }
+
+    /// Every filter here lists the Macs the metric is about or its complement (Computers has
+    /// no filter for Macs that are on a current macOS or have an agent installed), and the
+    /// button's title names the filter, so none claims to open the metric's own set.
+    nonisolated static func relatedDestinations(
+        for metric: TrendSeries.Metric
+    ) -> [RelatedDestination] {
+        switch metric {
+        case .stability:
+            [.init(.trends), .init(.audit)]
+        case .stale:
+            [.init(.devices, filter: .stale)]
+        case .patch:
+            [.init(.devices, filter: .patch)]
+        case .fileVault:
+            [.init(.devices, filter: .fileVaultOff)]
+        case .activeDevices, .osCurrent, .managedDevices:
+            [.init(.devices, filter: .all)]
+        case .compliance, .securityScore, .mscpBandTrend:
+            [.init(.securityPosture), .init(.compliancePosture)]
+        case .edrAgent, .agent:
+            [.init(.devices, filter: .all), .init(.config)]
+        case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+             .mobileDataProtection, .mobileStale, .mobileJailbroken:
+            [.init(.mobileFleet)]
+        case .protectComputers, .protectMatched, .protectOpenAlerts,
+             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
+            [.init(.protectDashboard)]
+        case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+            [.init(.sources)]
+        case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
+             .appInstallersAtLevel, .patchPoliciesAtLevel:
+            [.init(.audit)]
+        case .sip:
+            [.init(.securityPosture), .init(.devices, filter: .sipOff)]
+        case .firewall:
+            [.init(.securityPosture), .init(.devices, filter: .firewallOff)]
+        case .gatekeeper:
+            [.init(.securityPosture), .init(.devices, filter: .gatekeeperOff)]
+        }
+    }
+
+    /// A score card's title, also its drill-down's and the Customize sheet's: the tenant's own
+    /// label, or the proxy's name when the newest compliance figure is the four-control proxy.
+    func metricDetailTitle(_ metric: TrendSeries.Metric) -> String {
+        metric.displayLabel(
+            benchmarkLabel: workspace.complianceBenchmarkLabel,
+            edrAgentName: workspace.edrAgentName,
+            complianceIsProxy: complianceIsProxy,
+            staleDays: workspace.configState.staleRule.days)
+    }
+
+    /// The demo fleet's compliance is a benchmark's; a live one reads its newest summary.
+    var complianceIsProxy: Bool {
+        !workspace.demoMode && trendStore.latestComplianceIsProxy
+    }
+
+    func metricValues(_ metric: TrendSeries.Metric) -> [Double] {
+        if workspace.demoMode {
+            return DemoData.trends(for: workspace.profile)[metric] ?? []
+        }
+        return trendStore.currentPoints(metric: metric).map(\.value)
+    }
+
+    private func metricValueLabel(_ value: Double, metric: TrendSeries.Metric) -> String {
+        metric.unit == "%"
+            ? percentFormat.text(value)
+            : "\(Int(value.rounded()))"
+    }
+
+    private func metricDeltaLabel(_ value: Double, metric: TrendSeries.Metric) -> String {
+        let prefix = value >= 0 ? "+" : "-"
+        let absValue = abs(value)
+        return metric.unit == "%"
+            ? "\(prefix)\(percentFormat.changeNumberText(absValue))pp"
+            : "\(prefix)\(Int(absValue.rounded()))"
+    }
+
+    func navigate(to tab: Tab, userInfo: [String: String] = [:]) {
+        NotificationCenter.default.post(
+            name: .navigateToTab,
+            object: nil,
+            userInfo: userInfo.merging(["tab": tab.rawValue]) { $1 }
+        )
+    }
+}

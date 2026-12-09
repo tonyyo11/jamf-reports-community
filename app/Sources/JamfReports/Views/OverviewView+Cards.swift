@@ -1,0 +1,347 @@
+import SwiftUI
+import Charts
+
+extension OverviewView {
+    // MARK: macOS distribution + Top failing rules
+
+    /// Room a card header leaves at its trailing edge for the hover chevron `drillDownChrome`
+    /// draws there (a 26 pt disc 10 pt in, less the card's 18 pt padding).
+    private static let drillChevronRoom: CGFloat = 20
+
+    /// Macs per macOS version. Live, from the inventory summary every collect
+    /// writes; "current" is judged against the SOFA feed, the same way the On
+    /// Current macOS score card is.
+    var osDistributionCard: some View {
+        Button {
+            drill = .osDistribution
+        } label: {
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        SectionHeader(title: L("macOS Distribution"))
+                        Spacer()
+                        Pill(text: L("\(osVersionCount) versions"), tone: .muted)
+                    }
+                    .padding(.trailing, Self.drillChevronRoom)
+                    HStack(alignment: .center, spacing: 18) {
+                        donut
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(osCardRows) { o in
+                                HStack(spacing: 8) {
+                                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        .fill(Color(hex: o.colorHex))
+                                        .frame(width: 8, height: 8)
+                                    Text(o.version)
+                                        .font(.footnote)
+                                        .foregroundStyle(o.current
+                                            ? Theme.Colors.fg : Theme.Text.tertiary(contrast))
+                                    Spacer(minLength: 0)
+                                    Mono(text: "\(o.count)")
+                                    Text(percentFormat.text(o.pct))
+                                        .font(Theme.Fonts.mono(11, weight: .semibold))
+                                        .foregroundStyle(Theme.Colors.fg)
+                                        .frame(minWidth: 44, alignment: .trailing)
+                                }
+                            }
+                        }
+                    }
+                }
+                // Fills the height a side-by-side pair offers; stacked, it is its own.
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .drillDownChrome()
+        }
+        .buttonStyle(.plain)
+        .help("Open macOS distribution details")
+    }
+
+    /// Rules failing on the most Macs. Live, from Compliance Benchmarks on a
+    /// Platform API profile, or from the failures-list extension attribute.
+    var failingRulesCard: some View {
+        Button {
+            drill = .failingRules
+        } label: {
+            Card(padding: 18) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            SectionHeader(title: L("Top Failing Rules"))
+                            Text(failingRulesSubtitle(
+                                baseline: failingRulesLabel, macsWithResults: failingRulesMacCount))
+                                .font(.caption)
+                                .foregroundStyle(Theme.Text.tertiary(contrast))
+                        }
+                        Spacer()
+                        Pill(text: L("View all \(failingRuleTotal)"), tone: .gold)
+                    }
+                    .padding(.trailing, Self.drillChevronRoom)
+                    if let concentration = failingRulesConcentration {
+                        Text(concentration)
+                            .font(.callout)
+                            .foregroundStyle(Theme.Colors.fg2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if failingRules.isEmpty {
+                        Text("No rule is failing on any Mac that reported results.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    } else {
+                        failingRulesBars
+                    }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .drillDownChrome()
+        }
+        .buttonStyle(.plain)
+        .help("Open failing rule details")
+    }
+
+    /// Centre label: the share on a current release, or — with no SOFA feed
+    /// to judge currency — how many Macs the chart covers.
+    private var donut: some View {
+        let share = osCurrentShare
+        let centre = share.map { percentFormat.text($0) } ?? "\(osDeviceCount)"
+        let summary = share.map {
+            L("macOS distribution donut chart: \(percentFormat.numberText($0)) percent of Macs are on the newest release of their macOS version")
+        } ?? L("macOS distribution donut chart: \(osDeviceCount) Macs")
+        return Chart(osCardRows) { o in
+            SectorMark(
+                angle: .value("Devices", o.pct),
+                innerRadius: .ratio(0.62),
+                outerRadius: .ratio(0.95),
+                angularInset: 1.2
+            )
+            .foregroundStyle(Color(hex: o.colorHex))
+        }
+        .chartLegend(.hidden)
+        .frame(width: 160, height: 160)
+        .accessibilityLabel(summary)
+        .overlay(
+            VStack(spacing: 2) {
+                Text(centre)
+                    .font(Theme.Fonts.serif(deviceCountSize, weight: .bold))
+                    .foregroundStyle(Theme.Colors.fg)
+                Kicker(text: share == nil ? L("Macs") : L("On Current"))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    // The hole is about 99 pt across and narrower below its centre, where this
+                    // sits: a long translation wraps instead of crossing the ring.
+                    .frame(maxWidth: 84)
+            }
+            .accessibilityHidden(true)
+        )
+        .accessibilityChartDescriptor(SectorChartDescriptor(
+            title: L("macOS Distribution"),
+            unit: "%",
+            slices: osRows.map { .init(label: $0.version, value: $0.pct) },
+            percentFormat: percentFormat
+        ))
+    }
+
+    /// Lines a failing rule's ID may take. An ID is one unbroken token, so two lines split it
+    /// mid-word; at ordinary sizes it takes one and is cut in the middle (its tooltip has the
+    /// whole ID). At accessibility sizes it may wrap, as #118 let this card's labels reflow
+    /// rather than clip.
+    static func failingRuleLineLimit(for size: DynamicTypeSize) -> Int {
+        size.isAccessibilitySize ? 2 : 1
+    }
+
+    /// The bars the card draws; the concentration line counts the same rules.
+    static let failingRulesShown = 6
+
+    private var failingRulesBars: some View {
+        let rules = failingRules.prefix(Self.failingRulesShown)
+        let maxFails = rules.map(\.fails).max() ?? 1
+        return VStack(spacing: 8) {
+            ForEach(Array(rules)) { r in
+                HStack(spacing: 8) {
+                    Text(r.ruleID)
+                        .font(Theme.Fonts.mono(11.5))
+                        .foregroundStyle(Theme.Colors.fg2)
+                        .frame(minWidth: 260, alignment: .leading)
+                        .lineLimit(Self.failingRuleLineLimit(for: dynamicTypeSize))
+                        .truncationMode(.middle)
+                        .help(r.ruleID)
+                    GeometryReader { geo in
+                        let w = CGFloat(r.fails) / CGFloat(maxFails) * geo.size.width
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color(nsColor: NSColor.alternatingContentBackgroundColors[1]))
+                                .frame(height: 10)
+                            Capsule().fill(Theme.Colors.gold).frame(width: w, height: 10)
+                        }
+                    }
+                    .frame(height: 10)
+                    Text("\(r.fails)")
+                        .font(Theme.Fonts.mono(11.5, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.fg)
+                        .frame(minWidth: 36, alignment: .trailing)
+                }
+            }
+        }
+    }
+
+    // MARK: Security agents
+
+    /// Coverage per agent listed under security_agents. Live, from the
+    /// extension-attribute results; the grid wraps instead of squeezing five
+    /// cards into a narrow window, and its rows share one height so a card
+    /// with a "not installed" line no longer sits taller than the rest.
+    var securityAgents: some View {
+        Card(padding: 18) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    SectionHeader(title: L("Security Agents"))
+                    Spacer()
+                    Kicker(text: L("\(agents.count) tracked"))
+                }
+                EqualHeightTileGrid(minTileWidth: 160, spacing: 10) {
+                    ForEach(agents) { a in
+                        Button {
+                            drill = .securityAgent(a.name)
+                        } label: {
+                            agentCard(a)
+                                .drillDownChrome()
+                        }
+                        .buttonStyle(.plain)
+                        .help("Open \(a.name) details")
+                    }
+                }
+                if !workspace.demoMode, !live.agentsWithoutValues.isEmpty {
+                    Text("No values collected for \(live.agentsWithoutValues.joined(separator: ", ")). Check that each column matches its extension attribute in Config.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func agentCard(_ a: SecurityAgent) -> some View {
+        AgentCardView(agent: a, fleetCount: overviewFleetCount)
+    }
+
+    // MARK: Recent activity table
+
+    /// The Macs that checked in most recently. Live, from the device
+    /// inventory; a value the inventory does not carry shows "—", not a guess.
+    var recentActivity: some View {
+        Card(padding: 0) {
+            VStack(spacing: 0) {
+                HStack {
+                    SectionHeader(title: L("Recent Activity"))
+                    Spacer()
+                    Pill(text: recentCountLabel, tone: .muted)
+                    Button {
+                        drill = .recentActivity
+                    } label: {
+                        Text("View all")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.Colors.fg)
+                            .padding(.horizontal, 8)
+                            .frame(height: 22)
+                            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
+                Divider().background(Theme.Colors.hairlineStrong)
+                recentTable(minHeight: 260)
+            }
+        }
+    }
+
+    private var recentCountLabel: String {
+        let fleet = workspace.demoMode ? DemoData.totalDevices : overviewFleetCount
+        return fleet > 0 ? L("\(recentRows.count) of \(fleet)") : (recentRows.count == 1 ? L("\(recentRows.count) Mac") : L("\(recentRows.count) Macs"))
+    }
+
+    /// Shared by the card and its drill-down.
+    func recentTable(minHeight: CGFloat) -> some View {
+        let rows = recentRows
+        return Table(rows, selection: $activitySelection) {
+            // Ideals equal the minimums: the table sizes to their sum and shares any spare
+            // width out, so a larger ideal only made it scroll sideways in a narrow card.
+            TableColumn("Device") { d in
+                Text(Self.shownOrDash(d.name)).font(.callout.weight(.semibold)).lineLimit(1)
+            }
+            .width(min: 90, ideal: 90)
+            TableColumn("Serial") { d in Mono(text: Self.shownOrDash(d.serial)) }
+                .width(min: 80, ideal: 80)
+            TableColumn("macOS") { d in Mono(text: Self.shownOrDash(d.os)) }
+                .width(min: 48, ideal: 48)
+            TableColumn("User") { d in
+                Text(Self.shownOrDash(d.user)).font(.footnote).foregroundStyle(.cellSecondary)
+                    .lineLimit(1)
+            }
+            .width(min: 70, ideal: 70)
+            TableColumn("Department") { d in Text(d.department ?? "—").font(.footnote) }
+                .width(min: 50, ideal: 50)
+            TableColumn("FV") { d in fileVaultMark(d.fileVault) }
+                .width(28)
+            TableColumn("Failed Rules") { d in failurePill(d.failedRules) }
+                .width(min: 40, ideal: 40)
+            TableColumn("Last Seen") { d in
+                Mono(text: Self.shownOrDash(d.lastSeen),
+                     color: d.isStale ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
+            }
+            .width(min: 60, ideal: 60)
+        }
+        .frame(minHeight: minHeight)
+        .scrollContentBackground(.hidden)
+        .contextMenu(forSelectionType: RecentDeviceRow.ID.self) { selection in
+            if let id = selection.first, let device = rows.first(where: { $0.id == id }) {
+                Button("Copy Serial Number") {
+                    SystemActions.copyToClipboard(device.serial)
+                }
+                Button("Copy User") {
+                    SystemActions.copyToClipboard(device.user)
+                }
+                if let jamfID = device.numericJamfID,
+                   let url = workspace.consoleURL(forComputerID: jamfID) {
+                    Button("Open in Jamf Pro") {
+                        SystemActions.open(url)
+                    }
+                }
+            }
+        }
+    }
+
+    /// A dash for a value the inventory does not carry, so no cell reads blank.
+    private static func shownOrDash(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespaces).isEmpty ? "—" : value
+    }
+
+    @ViewBuilder
+    private func fileVaultMark(_ enabled: Bool?) -> some View {
+        if let enabled {
+            Image(systemName: enabled ? "checkmark" : "xmark")
+                .foregroundStyle(enabled ? Theme.Colors.ok : Theme.Colors.danger)
+                .font(.system(size: 11, weight: .bold))
+                .accessibilityLabel(enabled ? L("FileVault on") : L("FileVault off"))
+        } else {
+            Mono(text: "—")
+                .accessibilityLabel("FileVault state unknown")
+        }
+    }
+
+    @ViewBuilder
+    private func failurePill(_ count: Int?) -> some View {
+        if let count {
+            switch count {
+            case 0:        Pill(text: L("PASS"), tone: .teal)
+            case 1...10:   Pill(text: "\(count)", tone: .muted)
+            case 11...30:  Pill(text: "\(count)", tone: .warn)
+            default:       Pill(text: "\(count)", tone: .danger)
+            }
+        } else {
+            Mono(text: "—")
+                .accessibilityLabel("Failed rules not reported")
+        }
+    }
+}

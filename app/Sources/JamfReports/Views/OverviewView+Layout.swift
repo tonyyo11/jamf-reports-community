@@ -1,0 +1,292 @@
+import SwiftUI
+
+extension OverviewView {
+    // MARK: - Layout
+
+    /// Visible sections that exist in this mode: the AI card needs macOS 27 and
+    /// a live profile, and Workspace Status describes a real workspace.
+    private var renderedSections: [OverviewSection] {
+        let composition = workspace.environmentComposition
+        return workspace.overviewLayout.visible.filter { section in
+            guard section.availability(
+                in: composition, hasJamfPro: workspace.environmentProducts.has(.jamfPro)
+            ).isShown else { return false }
+            switch section {
+            case .aiInsight: return AIInsightCard.isOffered(demoMode: workspace.demoMode)
+            case .workspaceStatus: return !workspace.demoMode
+            default: return true
+            }
+        }
+    }
+
+    /// Two adjacent half-width sections share a row, but only when both have
+    /// content: a notice is a thin full-width line.
+    var sectionRows: [[OverviewSection]] {
+        OverviewLayout.rows(renderedSections) { section in
+            section.isHalfWidth && unavailableReason(section) == nil
+        }
+    }
+
+    /// A pair too wide for the page stacks: side by side at the minimum width, the macOS
+    /// legend and the rule bars were squeezed to nothing. Side by side, the row is as
+    /// tall as its taller card and both cards fill it, so their bottoms line up.
+    @ViewBuilder
+    func sectionRow(_ row: [OverviewSection]) -> some View {
+        if row.count == 2 {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    sectionView(row[0]).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    sectionView(row[1]).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 20) {
+                    sectionView(row[0])
+                    sectionView(row[1])
+                }
+            }
+        } else if let section = row.first {
+            sectionView(section)
+        }
+    }
+
+    @ViewBuilder
+    private func sectionView(_ section: OverviewSection) -> some View {
+        if isLoadingLive(section) {
+            loadingNotice(section)
+        } else if let why = unavailableReason(section) {
+            unavailableNotice(section, why)
+        } else {
+            switch section {
+            case .aiInsight: aiInsightCard
+            case .changes: changesSection
+            case .managedDevices: managedDevicesSection
+            case .mobileDevices: mobileDevicesSection
+            case .scoreCards: statRow
+            case .osDistribution: osDistributionCard
+            case .topFailingRules: failingRulesCard
+            case .securityAgents: securityAgents
+            case .recentActivity: recentActivity
+            case .workspaceStatus: liveWorkspaceState
+            }
+        }
+    }
+
+    /// Why a section has nothing to show on this profile; nil when it has.
+    /// Demo mode always has content.
+    func unavailableReason(_ section: OverviewSection) -> OverviewUnavailable? {
+        if section == .scoreCards {
+            if workspace.selectedScoreCards.isEmpty {
+                return OverviewUnavailable(reason: L("No score cards are selected."))
+            }
+            if offeredScoreCards.isEmpty {
+                return OverviewUnavailable(
+                    reason: L("None of the selected score cards applies here: the security policy does not count its control (Config › Scoring), or this environment has no devices of its type."),
+                    remedy: .config)
+            }
+        }
+        guard !workspace.demoMode else { return nil }
+        switch section {
+        case .managedDevices:
+            return trendStore.filteredSummaries.isEmpty
+                ? OverviewUnavailable(reason: L("No daily summary yet. A collect writes one."))
+                : nil
+        case .mobileDevices:
+            return mobileSummary == nil
+                ? OverviewUnavailable(
+                    reason: L("The latest daily summary has no mobile figures yet. A collect writes them."))
+                : nil
+        case .osDistribution, .topFailingRules, .securityAgents, .recentActivity:
+            return liveLoaded ? live.unavailable[section] : nil
+        case .changes:
+            return overviewChanges == nil
+                ? OverviewUnavailable(
+                    reason: L("No comparison yet: needs computers collected on two different days."))
+                : nil
+        case .scoreCards, .aiInsight, .workspaceStatus:
+            return nil
+        }
+    }
+
+    private func isLoadingLive(_ section: OverviewSection) -> Bool {
+        !workspace.demoMode && !liveLoaded && OverviewLiveData.sections.contains(section)
+    }
+
+    /// A section that cannot fill: what it needs, the screen that fixes it, and
+    /// a quick way to hide it for good.
+    private func unavailableNotice(
+        _ section: OverviewSection, _ why: OverviewUnavailable
+    ) -> some View {
+        Card(padding: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: section.sfSymbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.Colors.fgMuted)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(section.title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Theme.Colors.fg)
+                    Text(why.reason)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                if section == .scoreCards {
+                    PNPButton(title: L("Customize"), icon: "slider.horizontal.3", size: .sm) {
+                        showCustomize = true
+                    }
+                } else if let tab = why.remedy {
+                    PNPButton(title: L("Open \(tab.label)"), icon: tab.sfSymbol, size: .sm) {
+                        navigate(to: tab)
+                    }
+                }
+                Button {
+                    workspace.overviewLayout.setVisible(section, false)
+                } label: {
+                    Image(systemName: "eye.slash")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.Colors.fgMuted)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Hide \(section.title). Customize brings it back.")
+                .accessibilityLabel("Hide \(section.title)")
+            }
+        }
+    }
+
+    private func loadingNotice(_ section: OverviewSection) -> some View {
+        Card(padding: 14) {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                    .accessibilityLabel("Loading \(section.title)")
+                Text("Loading \(section.title)…")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        }
+    }
+
+    // MARK: - Live data
+
+    /// Visible data-driven sections: what the live read covers.
+    private var visibleLiveSections: Set<OverviewSection> {
+        Set(renderedSections).intersection(OverviewLiveData.sections)
+    }
+
+    var liveTaskID: String {
+        let sections = visibleLiveSections.map(\.rawValue).sorted().joined(separator: ",")
+        let loaded = workspace.summariesLoaded
+        return "\(workspace.profile)|\(workspace.demoMode)|\(loaded)|\(sections)"
+    }
+
+    /// Reads the data-driven sections off the main thread, in the calling task:
+    /// `.task(id:)` cancels a read whose profile or sections went out of date.
+    func loadLiveSectionsOffMain() async {
+        // The summaries say which sections this environment has; reading before they load
+        // would start the Mac sections' reads on a mobile-only workspace and then drop them.
+        guard !workspace.demoMode, workspace.summariesLoaded else { return }
+        let profile = workspace.profile
+        let sections = visibleLiveSections
+        let data: OverviewLiveData
+        do {
+            data = try await OverviewLiveDataLoader.load(profile: profile, sections: sections)
+        } catch {
+            // Only cancellation is thrown; the read that replaced this one paints.
+            return
+        }
+        // A read started before a profile switch or a Customize change must not paint:
+        // the refresh paths run in plain Tasks that `.task(id:)` does not cancel.
+        guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode,
+              sections == visibleLiveSections else { return }
+        live = data
+        liveLoaded = true
+    }
+
+    // Demo and live share one set of cards; these pick the source.
+
+    var osRows: [OSDistribution] {
+        workspace.demoMode ? DemoData.osDistribution : live.osDistribution
+    }
+
+    /// The card's slices: with Settings' grouping on (the default) the small versions become
+    /// one grey "Other" slice. The detail view and the versions count keep every version.
+    var osCardRows: [OSDistribution] {
+        guard groupsSmallOSVersions else { return osRows }
+        let (shown, rest) = OSVersionName.grouped(osRows, version: \.version, count: \.count)
+        guard !rest.isEmpty else { return shown }
+        return shown + [OSDistribution(
+            version: L("Other (\(rest.count) versions)"), count: rest.reduce(0) { $0 + $1.count },
+            pct: rest.reduce(0) { $0 + $1.pct }, colorHex: ChartPalette.neutralHex, current: false)]
+    }
+
+    /// Percent of Macs on their major's newest release; nil when unknown.
+    var osCurrentShare: Double? {
+        guard workspace.demoMode else { return live.osCurrentShare }
+        return DemoData.osDistribution.filter(\.current).reduce(0) { $0 + $1.pct }
+    }
+
+    var osDeviceCount: Int {
+        workspace.demoMode
+            ? DemoData.osDistribution.reduce(0) { $0 + $1.count } : live.osDeviceCount
+    }
+
+    var osVersionCount: Int {
+        workspace.demoMode ? DemoData.osDistribution.count : live.osVersionCount
+    }
+
+    var failingRules: [FailingRule] {
+        workspace.demoMode ? DemoData.topFailingRules : live.failingRules
+    }
+
+    var failingRuleTotal: Int {
+        workspace.demoMode ? DemoData.topFailingRules.count : live.failingRuleCount
+    }
+
+    /// `charts.story: annotated`: how much of every failure the rules shown hold.
+    var failingRulesConcentration: String? {
+        guard workspace.chartStory.annotates else { return nil }
+        let total = workspace.demoMode
+            ? DemoData.topFailingRules.reduce(0) { $0 + $1.fails } : live.failingRuleFailures
+        return Self.concentrationText(shown: failingRules.prefix(Self.failingRulesShown).map(\.fails),
+                                      ruleCount: failingRuleTotal,
+                                      totalFailures: total, format: percentFormat)
+    }
+
+    /// "The top 5 of 41 failing rules hold 62.0% of all failures."; nil when every rule is
+    /// shown, so the share would be all of them.
+    nonisolated static func concentrationText(
+        shown: [Int], ruleCount: Int, totalFailures: Int, format: PercentFormat
+    ) -> String? {
+        guard !shown.isEmpty, ruleCount > shown.count, totalFailures > 0 else { return nil }
+        let share = Double(shown.reduce(0, +)) / Double(totalFailures) * 100
+        return L("The top \(shown.count) of \(ruleCount) failing rules hold \(format.text(share)) of all failures.")
+    }
+
+    var failingRulesLabel: String {
+        if !workspace.demoMode, !live.failingRulesLabel.isEmpty { return live.failingRulesLabel }
+        return workspace.complianceBenchmarkLabel ?? L("Compliance Benchmark")
+    }
+
+    /// The Macs the failing-rules card counted: the demo fleet, or live, the
+    /// Macs whose results it read.
+    var failingRulesMacCount: Int {
+        workspace.demoMode ? DemoData.totalDevices : live.failingRulesReportingMacs
+    }
+
+    var agents: [SecurityAgent] {
+        guard !workspace.demoMode else { return DemoData.securityAgents }
+        return OverviewLiveDataLoader.agents(
+            live.agents, overFleet: overviewFleetCount, edrAgentName: workspace.edrAgentName,
+            edrSeries: trendStore.currentPoints(metric: .edrAgent).map(\.value))
+    }
+
+    var recentRows: [RecentDeviceRow] {
+        workspace.demoMode
+            ? DemoData.deviceSample.map(RecentDeviceRow.init(demo:))
+            : live.recentDevices
+    }
+}
