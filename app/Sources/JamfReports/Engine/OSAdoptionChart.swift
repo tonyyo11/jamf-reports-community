@@ -18,6 +18,19 @@ enum OSAdoptionChart {
         let latest: String?
     }
 
+    /// The chart's English title and axis label, in the workbook and on Present's slide.
+    static let title = "macOS Adoption by Major Version"
+    static let yLabel = "Percent of Macs"
+
+    /// The bars and whether the SOFA feed lists macOS; nil when there is no bar to draw.
+    static func figures(
+        rows: [InventorySummaryRow], sofaRows: [SOFAFeedService.OSFamilyRow]
+    ) -> (bars: [Bar], hasFeed: Bool)? {
+        let bars = bars(rows: rows, sofaRows: sofaRows)
+        guard !bars.isEmpty else { return nil }
+        return (bars, sofaRows.contains { $0.platform == SOFAFeedService.platformLabels["macos"] })
+    }
+
     /// Bars from `inventory-summary` rows, newest major first, unreported versions last.
     static func bars(rows: [InventorySummaryRow], sofaRows: [SOFAFeedService.OSFamilyRow]) -> [Bar] {
         let macRows = sofaRows.filter { $0.platform == SOFAFeedService.platformLabels["macos"] }

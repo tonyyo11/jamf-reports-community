@@ -28,8 +28,8 @@ enum SlideImage {
             switch chart {
             case .adoption(let slide):
                 ChartRenderer.barChart(
-                    data: slide.data, yAxis: .percent, title: "macOS Adoption by Major Version",
-                    yLabel: "Percent of Macs", footnote: slide.footnote, asOf: slide.asOf)
+                    data: slide.data, yAxis: .percent, title: OSAdoptionChart.title,
+                    yLabel: OSAdoptionChart.yLabel, footnote: slide.footnote, asOf: slide.asOf)
             }
         }
     }

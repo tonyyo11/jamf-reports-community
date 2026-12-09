@@ -253,6 +253,15 @@ struct OverviewUnavailable: Equatable, Sendable {
     let reason: String
     /// The screen that fixes it, when one does.
     var remedy: Tab? = nil
+
+    /// Reasons Present gives too, in the Overview's words.
+    static var noScoreCardsSelected: String { L("No score cards are selected.") }
+    static var noScoreCardApplies: String {
+        L("None of the selected score cards applies here: the security policy does not count its control (Config › Scoring), or this environment has no devices of its type.")
+    }
+    static var noComparisonYet: String {
+        L("No comparison yet: needs computers collected on two different days.")
+    }
 }
 
 /// Which score cards the Overview draws from the person's saved selection.

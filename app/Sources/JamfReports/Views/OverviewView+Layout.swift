@@ -97,11 +97,11 @@ extension OverviewView {
     func unavailableReason(_ section: OverviewSection) -> OverviewUnavailable? {
         if section == .scoreCards {
             if workspace.selectedScoreCards.isEmpty {
-                return OverviewUnavailable(reason: L("No score cards are selected."))
+                return OverviewUnavailable(reason: OverviewUnavailable.noScoreCardsSelected)
             }
             if offeredScoreCards.isEmpty {
                 return OverviewUnavailable(
-                    reason: L("None of the selected score cards applies here: the security policy does not count its control (Config › Scoring), or this environment has no devices of its type."),
+                    reason: OverviewUnavailable.noScoreCardApplies,
                     remedy: .config)
             }
         }
@@ -121,7 +121,7 @@ extension OverviewView {
         case .changes:
             return overviewChanges == nil
                 ? OverviewUnavailable(
-                    reason: L("No comparison yet: needs computers collected on two different days."))
+                    reason: OverviewUnavailable.noComparisonYet)
                 : nil
         case .scoreCards, .aiInsight, .workspaceStatus:
             return nil

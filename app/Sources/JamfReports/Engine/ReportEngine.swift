@@ -1541,8 +1541,9 @@ struct ReportEngine: Sendable {
             if config.charts?.osAdoption?.perMajorCharts ?? ChartsOptions.defaults.perMajorCharts,
                let os = osAdoptionBarData(summaries: summaries),
                let png = ChartRenderer.barChart(data: os.data, yAxis: .percent,
-                                                title: "macOS Adoption by Major Version",
-                                                yLabel: "Percent of Macs", footnote: os.footnote,
+                                                title: OSAdoptionChart.title,
+                                                yLabel: OSAdoptionChart.yLabel,
+                                                footnote: os.footnote,
                                                 asOf: os.asOf) {
                 ws.insertImage(row: embedRow, col: 0, data: png, filename: "os_adoption.png")
                 embedRow += 20
@@ -1570,9 +1571,8 @@ struct ReportEngine: Sendable {
         if let inventory = try? Self.loadLatestSnapshot(kind: "inventory-summary", dataDir: dataDir),
            let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: inventory.data) {
             let sofaRows = SOFAFeedService.load(dataDir: dataDir).rows
-            let bars = OSAdoptionChart.bars(rows: rows, sofaRows: sofaRows)
-            guard !bars.isEmpty else { return nil }
-            let hasFeed = sofaRows.contains { $0.platform == SOFAFeedService.platformLabels["macos"] }
+            guard let (bars, hasFeed) = OSAdoptionChart.figures(rows: rows, sofaRows: sofaRows)
+            else { return nil }
             return (OSAdoptionChart.chartData(bars),
                     OSAdoptionChart.footnote(bars, hasFeed: hasFeed), inventory.date)
         }

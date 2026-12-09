@@ -139,8 +139,7 @@ struct PresentSnapshotBuilder {
         switch section {
         case .scoreCards:
             hasSelection
-                ? L("None of the selected score cards applies here: the security policy does not count its control (Config › Scoring), or this environment has no devices of its type.")
-                : L("No score cards are selected.")
+                ? OverviewUnavailable.noScoreCardApplies : OverviewUnavailable.noScoreCardsSelected
         case .osDistribution:
             hasAdoption ? nil : L("No inventory summary collected yet.")
         default: nil
@@ -236,8 +235,7 @@ struct PresentSnapshotBuilder {
             ? DemoData.overviewChanges
             : store.overviewChanges(format: settings.percentFormat)
         guard let built else {
-            return (nil, .dropped(
-                L("No comparison yet: needs computers collected on two different days.")))
+            return (nil, .dropped(OverviewUnavailable.noComparisonYet))
         }
         return (built.withoutLinks(), .shown)
     }
@@ -271,9 +269,9 @@ struct PresentSnapshotBuilder {
     private func figures(
         rows: [InventorySummaryRow], sofaRows: [SOFAFeedService.OSFamilyRow], date: Date
     ) -> AdoptionFigures? {
-        let bars = OSAdoptionChart.bars(rows: rows, sofaRows: sofaRows)
-        guard !bars.isEmpty else { return nil }
-        let hasFeed = sofaRows.contains { $0.platform == SOFAFeedService.platformLabels["macos"] }
+        guard let (bars, hasFeed) = OSAdoptionChart.figures(rows: rows, sofaRows: sofaRows) else {
+            return nil
+        }
         return AdoptionFigures(bars: bars, hasFeed: hasFeed, asOf: date)
     }
 
