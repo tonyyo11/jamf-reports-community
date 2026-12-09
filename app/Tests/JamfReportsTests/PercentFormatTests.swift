@@ -188,7 +188,7 @@ final class PercentFormatTests: XCTestCase {
             // The patch record's fallback label when jamf-cli sends none; no screen shows it.
             "Services/DeviceInventoryService.swift": 1,
             // Chart y-axis ticks (0, 25, 50, 75, 100).
-            "Views/TrendsView.swift": 1,
+            "Views/TrendsSupport.swift": 1,
             "Views/FleetOverviewView.swift": 1,
             // The workbook's `0.0%` number format code.
             "Engine/OOXMLWriter.swift": 1,

@@ -1,0 +1,190 @@
+import SwiftUI
+
+extension TrendsView {
+    // MARK: Snapshot archive (timeline of weekly bars)
+
+    var snapshotArchive: some View {
+        Card(padding: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        SectionHeader(title: L("Snapshot Archive"))
+                        HStack(spacing: 4) {
+                            Text("snapshots/summaries/")
+                                .font(Theme.Fonts.mono(11.5))
+                            Text("· \(Self.archivedSummaries(trendDates.count)) · one per day, written by collect")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                    Spacer()
+                    HStack(spacing: 8) {
+                        PNPButton(title: L("Show in Finder"), icon: "folder", size: .sm) {
+                            openSummariesFolder()
+                        }
+                        .disabled(workspaceStore.demoMode)
+                        .help(workspaceStore.demoMode
+                              ? Self.demoSummariesFolderHelp
+                              : "Open the archived summaries folder so you can inspect or copy snapshot JSON.")
+                        PNPButton(
+                            title: isArchiving ? L("Archiving…") : L("Archive now"),
+                            icon: isArchiving ? "hourglass" : "icloud.and.arrow.up",
+                            style: .gold,
+                            size: .sm
+                        ) {
+                            Task { await archiveNow() }
+                        }
+                        .disabled(isArchiving || workspaceStore.demoMode)
+                    }
+                }
+
+                let currentMetricValues = values
+                let lastIdx = currentMetricValues.indices.last
+                let rangeMax = max(currentMetricValues.max() ?? 1.0, 1.0)
+                HStack(spacing: 4) {
+                    ForEach(Array(trendDates.enumerated()), id: \.offset) { idx, date in
+                        let isLatest = idx == lastIdx
+                        let v = currentMetricValues[safe: idx] ?? 0
+                        let h = 4 + (v / rangeMax) * 36
+                        TrendsArchiveBar(
+                            date: date, value: v, height: h, isLatest: isLatest, unit: metric.unit)
+                    }
+                }
+                .frame(height: 56)
+                .padding(.vertical, 8)
+                .motionSafeAnimation(.spring(response: 0.4, dampingFraction: 0.8), value: metric)
+
+                Divider().background(Theme.Colors.hairline)
+                HStack {
+                    Text(SummaryJSONParser.dateFormatter.string(from: trendDates.first ?? Date()))
+                    Spacer()
+                    Text(SummaryJSONParser.dateFormatter.string(from: trendDates[safe: trendDates.count / 2] ?? Date()))
+                    Spacer()
+                    Text("\(SummaryJSONParser.dateFormatter.string(from: trendDates.last ?? Date())) · latest")
+                        .foregroundStyle(Theme.Colors.goldBright)
+                }
+                .font(Theme.Fonts.mono(10.5))
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        }
+    }
+    // MARK: Archive
+
+    static var demoSummariesFolderHelp: String {
+        L("Demo summaries are not on disk. Opening their folder needs a live profile.")
+    }
+
+    /// Opens the archived summaries folder. Never in demo mode: the demo's
+    /// summaries are not on disk, and its profile's name could match a real
+    /// workspace's folder.
+    func openSummariesFolder() {
+        guard !workspaceStore.demoMode else { return }
+        if let dir = try? WorkspacePaths.summariesDir(for: workspaceStore.profile) {
+            SystemActions.openFolder(dir)
+        }
+    }
+
+    private func archiveNow() async {
+        // Collecting runs jamf-cli against the selected profile, a fictional
+        // one in demo mode; the button is disabled there too.
+        guard !workspaceStore.demoMode else { return }
+        let profile = workspaceStore.profile
+        guard workspaceStore.beginReportRun(for: profile) else { return }
+        defer { workspaceStore.clearRunInProgress(for: profile) }
+        isArchiving = true
+        workspaceStore.globalStatus = "collect + generate · \(profile)"
+        // Status-bar race guard — see AuditView.runAudit comment.
+        do {
+            let exit = try await bridge.collectThenGenerate(profile: profile) { [weak workspaceStore] line in
+                Task { @MainActor in
+                    guard let workspaceStore, self.isArchiving else { return }
+                    workspaceStore.globalStatus = line.text
+                }
+            }
+            isArchiving = false
+            workspaceStore.globalStatus = nil
+            if exit == 0 {
+                workspaceStore.toast = Toast(message: L("Archive generated successfully"), style: .success)
+                // Archive just wrote new files on the same profile — force a
+                // re-scan, off-main like every other load (a sync reload here
+                // was the last surviving main-thread scan).
+                reloadCount += 1
+            } else {
+                workspaceStore.toast = Toast(message: L("Archive failed · exit \(exit)"), style: .danger)
+            }
+        } catch {
+            isArchiving = false
+            workspaceStore.globalStatus = nil
+            // The bridge logs a refusal itself, as a notice.
+            if !CLIBridgeError.isCollectRefusal(error) {
+                AppLogger.cli.error("collectThenGenerate failed: \(error, privacy: .private)")
+            }
+            workspaceStore.toast = Self.archiveFailureToast(error)
+        }
+    }
+
+    /// A scheduled run holding the tick lock, or another collect running, is a refusal, shown
+    /// as information.
+    nonisolated static func archiveFailureToast(_ error: Error) -> Toast {
+        WorkspaceStore.collectFailureToast(error, operation: L("Archive"))
+    }
+
+    // MARK: Export PNG
+
+    @MainActor
+    func exportChartPNG() async {
+        isExporting = true
+        defer { isExporting = false }
+
+        let pts = trendPoints
+        let m = metric
+        let dom = chartDomain
+        let changes = definitionChanges
+        let levels = alertLevels
+
+        var subtitle: String?
+        if let first = pts.first, let last = pts.last {
+            let f = SummaryJSONParser.dateFormatter
+            subtitle = first.date == last.date
+                ? L("\(f.string(from: first.date)) · 1 snapshot")
+                : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
+        }
+
+        // The image leads with the same takeaway the hero shows.
+        if m == metric, let takeawayText, let range = subtitle {
+            subtitle = "\(takeawayText) \(range)"
+        }
+
+        let label = metricLabel(m)
+        let exportResult = DashboardChartExport.run(
+            title: label,
+            subtitle: subtitle,
+            suggestedFilename: DashboardChartExport.filename(for: metricLabel(m), profile: workspaceStore.profile),
+            percentFormat: percentFormat
+        ) {
+            ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
+                            definitionChanges: changes, alertLevels: levels,
+                            shadesAlerts: workspaceStore.chartStory.tellsTakeaway)
+        }
+
+        if case .failure(let error) = exportResult {
+            workspaceStore.toast = Toast(message: error.userMessage, style: .danger)
+        }
+    }
+
+    // MARK: - Chart accessibility labels (WCAG 1.1.1 / 4.1.2)
+
+    /// VoiceOver container label for the hero metric trend chart. `nonisolated`
+    /// so unit tests can call it without inheriting View `@MainActor` isolation.
+    nonisolated static func metricTrendChartLabel(_ displayLabel: String) -> String {
+        L("\(displayLabel) trend over time")
+    }
+
+    /// VoiceOver container label for the stacked compliance-band chart.
+    nonisolated static var complianceTrendChartLabel: String { L("Compliance trend") }
+
+    /// VoiceOver container label for the comparison chart, naming the lines it draws.
+    nonisolated static func comparisonChartLabel(_ names: [String]) -> String {
+        L("Comparison of \(namesList(names))")
+    }
+}
