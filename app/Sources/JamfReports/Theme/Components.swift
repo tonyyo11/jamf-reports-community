@@ -500,6 +500,8 @@ struct StatTile: View {
     var action: (() -> Void)? = nil
     /// Where `action` goes, for the tooltip and VoiceOver ("Opens Computers, filtered to stale").
     var actionHint: String? = nil
+    /// Drawn under the caption and trend line, inside the tile (the Devices tile's platform bar).
+    var footer: AnyView? = nil
 
     @State private var hovering = false
 
@@ -557,6 +559,7 @@ struct StatTile: View {
                     .frame(height: 32)
                     .padding(.top, 2)
             }
+            if let footer { footer }
         }
         .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
         // With `fillsHeight` off, maxHeight is nil and the frame is as tall as

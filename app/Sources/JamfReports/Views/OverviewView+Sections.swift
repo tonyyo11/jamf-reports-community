@@ -30,6 +30,7 @@ extension OverviewView {
             managedDevicesTile(
                 computers: DemoData.totalDevices,
                 mobile: DemoData.mobileDeviceCount,
+                formFactors: DemoData.mobileFormFactorCounts,
                 spark: DemoData.totalDevicesTrend
             )
         } else if let latest = trendStore.filteredSummaries.last {
@@ -39,6 +40,7 @@ extension OverviewView {
             managedDevicesTile(
                 computers: latest.totalDevices,
                 mobile: latest.mobileDeviceCount,
+                formFactors: latest.mobileFormFactorCounts,
                 spark: trendStore.values(metric: sparkMetric),
                 sparkMetric: sparkMetric
             )
@@ -90,7 +92,7 @@ extension OverviewView {
     /// The computer count with the optional mobile count beside it — the
     /// app's most basic "how big is the fleet" answer.
     private func managedDevicesTile(
-        computers: Int, mobile: Int?, spark: [Double],
+        computers: Int, mobile: Int?, formFactors: [String: Int]?, spark: [Double],
         sparkMetric: TrendSeries.Metric = .managedDevices
     ) -> some View {
         let total = computers + (mobile ?? 0)
@@ -105,7 +107,10 @@ extension OverviewView {
             // The total adds mobile devices, which Computers does not list, so only a fleet
             // with none opens there.
             action: mobile == nil ? { navigate(to: .devices, userInfo: DevicesView.DeviceFilter.all.navigationUserInfo()) } : nil,
-            actionHint: L("Opens Computers, every Mac in the latest inventory")
+            actionHint: L("Opens Computers, every Mac in the latest inventory"),
+            footer: DevicePlatformBreakdown
+                .build(computers: computers, mobile: mobile, formFactors: formFactors)
+                .map { AnyView(DevicePlatformBar(breakdown: $0)) }
         )
         .lineLimit(1)
         .truncationMode(.tail)
