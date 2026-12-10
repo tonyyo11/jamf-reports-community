@@ -102,19 +102,25 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
     }
 
     /// "3 fewer than on 2026-10-18", for the card's change against the previous summary.
-    static func changeText(current: Int, previous: Int, since date: String) -> String {
-        let difference = current - previous
+    /// With no `date` it reads "3 fewer": the Overview's rows sit under a caption that names
+    /// both days.
+    static func changeText(current: Int, previous: Int, since date: String?) -> String {
+        let difference = current - previous, size = abs(difference)
+        guard let date else {
+            if difference == 0 { return L("No change") }
+            return difference < 0 ? L("\(size) fewer") : L("\(size) more")
+        }
         if difference == 0 { return L("No change since \(date)") }
-        return (difference < 0 ? L("\(abs(difference)) fewer than on \(date)") : L("\(abs(difference)) more than on \(date)"))
+        return (difference < 0 ? L("\(size) fewer than on \(date)") : L("\(size) more than on \(date)"))
     }
 
     /// "84% → 81%", for a share against the previous summary; the same printed share is no
     /// change.
     static func shareChangeText(
-        current: Double, previous: Double, since date: String, format: PercentFormat
+        current: Double, previous: Double, format: PercentFormat
     ) -> String {
         let (was, now) = (format.text(previous), format.text(current))
-        return was == now ? L("No change since \(date)") : "\(was) → \(now)"
+        return was == now ? L("No change") : "\(was) → \(now)"
     }
 
     // MARK: - The rule

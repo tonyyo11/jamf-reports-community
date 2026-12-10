@@ -381,9 +381,9 @@ final class FleetChangeSurfaceTests: XCTestCase {
             "On current OS",
         ], "Apple TVs are on one day only, so that row is left out")
         XCTAssertEqual(mobile.rows.map(\.value), [
-            "3 more than on 2026-12-03", "No change since 2026-12-03",
-            "2 more than on 2026-12-03", "2 fewer than on 2026-12-03",
-            "No change since 2026-12-03", "84% → 81%",
+            "3 more", "No change",
+            "2 more", "2 fewer",
+            "No change", "84% → 81%",
         ])
         XCTAssertEqual(Set(mobile.rows.map(\.id)).count, mobile.rows.count)
         XCTAssertTrue(mobile.rows.allSatisfy { $0.id.hasPrefix("mobile.") },
@@ -411,11 +411,11 @@ final class FleetChangeSurfaceTests: XCTestCase {
                     basis: MobileSummary.perPlatformFeedBasis))
         XCTAssertEqual(changedRule["mobile.stale"], "Not comparable")
         XCTAssertEqual(changedRule["mobile.osCurrent"], "Not comparable")
-        XCTAssertEqual(changedRule["mobile.managed"], "No change since 2026-12-03")
+        XCTAssertEqual(changedRule["mobile.managed"], "No change")
         XCTAssertEqual(
             MobileFinding.shareChangeText(
-                current: 80.2, previous: 80.4, since: "2026-12-03", format: .whole),
-            "No change since 2026-12-03", "the same printed share is no change")
+                current: 80.2, previous: 80.4, format: .whole),
+            "No change", "the same printed share is no change")
         XCTAssertNil(MobileChanges.build(
             summaries: [mobileDay("2026-12-08", figures(managed: 40))], format: .whole),
             "one day is no comparison")

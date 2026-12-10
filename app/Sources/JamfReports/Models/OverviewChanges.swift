@@ -197,7 +197,6 @@ struct MobileChanges: Equatable, Sendable {
               OverviewChanges.recent(newer.parsedDate, newest: sorted.last?.parsedDate),
               let older = sorted.last(where: { $0.date < newer.date && $0.mobile != nil }),
               let was = older.mobile else { return nil }
-        let since = FleetInsightInput.safeDate(older.date)
         // A figure neither day carries is one this workspace does not collect (Jamf School has
         // no jailbreak or OS-currency figure): no row. Absent on one day is checked before
         // comparability, because both comparable rules pass a day with no figure.
@@ -210,7 +209,7 @@ struct MobileChanges: Equatable, Sendable {
             guard comparable else { return .init(label: label, value: L("Not comparable"), id: id) }
             return .init(
                 label: label,
-                value: MobileFinding.changeText(current: current, previous: previous, since: since),
+                value: MobileFinding.changeText(current: current, previous: previous, since: nil),
                 id: id)
         }
         let platforms = platformNames.map { key, label -> OverviewChanges.Row? in
@@ -231,7 +230,7 @@ struct MobileChanges: Equatable, Sendable {
             return .init(
                 label: label,
                 value: MobileFinding.shareChangeText(
-                    current: current, previous: previous, since: since, format: format),
+                    current: current, previous: previous, format: format),
                 id: id)
         }()
         return MobileChanges(
