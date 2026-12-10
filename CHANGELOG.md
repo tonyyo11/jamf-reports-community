@@ -130,6 +130,10 @@ versions in this repository map to git tags.
 - Offline Outreach's table fits the default window: the relative "Last Contact" column is now a hover on Days Since.
 - Groups & Searches gives spare width to the group name instead of the Description column, and Generated shows the whole report type.
 - The AI insight less often calls a shrinking gap "a decline": it now uses that word only where the figure got worse.
+- Automation's schedule table fits its card again, so each schedule's menu (Run now, Delete) is in reach without scrolling sideways. The cadence is in the schedule's summary line, the run mode sits under the profile and the last status under its time.
+- Compliance Benchmarks no longer shows a green 0.0% beside every rule when no device has reported a result; it says so, and the rules show a dash.
+- Offline Outreach opens on the first tier that has Macs instead of an empty Offline tab.
+- Groups & Searches gives group names the width the mostly empty Description column had, and the full name shows on hover.
 - Health Audit opens faster: its findings show as soon as they are read, and the integrity check and the cards below fill in after. Picking the newest saved snapshot is also quicker on every screen, most in a workspace with months of history.
 - On Patch Compliance, a Recent Failures action that reads "Error: … not successfully installed" is red, not green, and the Status Date shows the date and time in full.
 - Groups & Searches no longer draws a group's Empty and Unused labels over its member count, and Group Hygiene's group names have room.

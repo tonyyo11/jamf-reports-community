@@ -101,6 +101,7 @@ struct OutreachView: View {
                 dataCollectedDate: DemoData.referenceDate
             )
             loadedSource = source
+            selectedTier = Self.tierToShow(selectedTier, counts: snapshot.tierCounts)
             return
         }
         let profile = workspace.profile
@@ -110,6 +111,16 @@ struct OutreachView: View {
         ) else { return }
         snapshot = loaded
         loadedSource = source
+        selectedTier = Self.tierToShow(selectedTier, counts: loaded.tierCounts)
+    }
+
+    /// The tier the table opens on: the selected one while it has Macs, else the first listed
+    /// tier that does, so a fleet whose stale Macs are all dormant does not open on an empty tab.
+    nonisolated static func tierToShow(
+        _ selected: StaleDeviceService.Tier, counts: [StaleDeviceService.Tier: Int]
+    ) -> StaleDeviceService.Tier {
+        guard (counts[selected] ?? 0) == 0 else { return selected }
+        return [.offline, .inactive, .dormant].first { (counts[$0] ?? 0) > 0 } ?? selected
     }
 
     // MARK: - Sections

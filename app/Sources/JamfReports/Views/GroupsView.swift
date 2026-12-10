@@ -284,9 +284,11 @@ private struct GroupTableCard: View {
                 Text(wrapper.group.name ?? L("Untitled Group"))
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.Colors.fg)
+                    .help(wrapper.group.name ?? "")
             }
-            // A wider ideal: the spare width went to the mostly empty Description column.
-            .width(min: 160, ideal: 250)
+            // Names carry a prefix and a long tail ("… CIS Level 1 (monitor only) – Sequoia"),
+            // so the name gets the width a mostly empty Description had.
+            .width(min: 160, ideal: 310)
 
             TableColumn("Type") { wrapper in
                 Pill(
@@ -322,7 +324,7 @@ private struct GroupTableCard: View {
                     .truncationMode(.tail)
                     .help(text)
             }
-            .width(min: 120, ideal: 120)
+            .width(min: 60, ideal: 60)
 
             TableColumn("ID") { wrapper in
                 Text(wrapper.group.id.map(String.init) ?? "—")

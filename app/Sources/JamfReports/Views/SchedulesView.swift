@@ -445,7 +445,7 @@ struct SchedulesView: View {
                     .disabled(workspace.demoMode)
                     .accessibilityLabel(s.enabled ? L("Disable \(s.name)") : L("Enable \(s.name)"))
                 }
-                .width(48)
+                .width(44)
 
                 TableColumn("Schedule") { s in
                     VStack(alignment: .leading, spacing: 1) {
@@ -465,18 +465,31 @@ struct SchedulesView: View {
                         }
                         Mono(text: labelText(for: s), size: 10.5)
                     }
+                    .help(Text(verbatim: "\(s.name) · \(s.plainLanguageSummary)"))
                 }
+                .width(min: 160, ideal: 180)
 
+                // Ten columns ran past the card and put the row's menu out of reach. The cadence
+                // is in the schedule's summary line; mode sits under the profile and the last
+                // status under its time, so the table fits the default window.
                 TableColumn("Profile") { s in
-                    Pill(text: s.profileDisplayLabel, tone: s.isMulti ? .teal : .gold)
-                }.width(140)
-                TableColumn("Cadence") { s in Mono(text: s.schedule) }
-                TableColumn("Mode")    { s in Pill(text: s.mode.rawValue, tone: .muted) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Pill(text: s.profileDisplayLabel, tone: s.isMulti ? .teal : .gold)
+                        Pill(text: s.mode.rawValue, tone: .muted)
+                    }
+                }
+                .width(min: 124, ideal: 124)
                 TableColumn("Next Run") { s in
                     Mono(text: s.next, color: s.enabled ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
                 }
-                TableColumn("Last Run") { s in Mono(text: s.last) }
-                TableColumn("Status")   { s in statusPill(for: s.lastStatus) }.width(80)
+                .width(min: 96, ideal: 96)
+                TableColumn("Last Run") { s in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Mono(text: s.last)
+                        statusPill(for: s.lastStatus)
+                    }
+                }
+                .width(min: 104, ideal: 104)
                 TableColumn("Outputs") { s in
                     HStack(spacing: 4) {
                         if s.artifacts.isEmpty {
@@ -486,6 +499,7 @@ struct SchedulesView: View {
                         }
                     }
                 }
+                .width(min: 74, ideal: 74)
                 TableColumn("") { s in
                     Menu {
                         Button {

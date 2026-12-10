@@ -98877,6 +98877,46 @@
         }
       }
     },
+    "No device has reported a result for these rules yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch hat kein Gerät ein Ergebnis für diese Regeln gemeldet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún dispositivo ha informado todavía de un resultado para estas reglas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun appareil n’a encore communiqué de résultat pour ces règles."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dispositivo ha ancora riportato un risultato per queste regole."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのルールの結果を報告したデバイスはまだありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dispositivo informou um resultado para estas regras ainda."
+          }
+        }
+      }
+    },
     "No devices collected yet" : {
       "localizations" : {
         "de" : {

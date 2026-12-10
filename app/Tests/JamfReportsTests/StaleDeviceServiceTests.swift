@@ -444,4 +444,14 @@ final class StaleDeviceServiceTests: XCTestCase {
             result.confirmation,
             "Copied 1 email, skipped \(hostile.count) that are not a single address")
     }
+
+    func testOutreachOpensOnTheFirstTierThatHasMacs() {
+        typealias Tier = StaleDeviceService.Tier
+        let dormantOnly: [Tier: Int] = [.recent: 4, .offline: 0, .inactive: 0, .dormant: 93]
+        XCTAssertEqual(OutreachView.tierToShow(.offline, counts: dormantOnly), .dormant)
+        // A tier with Macs is kept, and Recent is never chosen: the table does not list it.
+        XCTAssertEqual(
+            OutreachView.tierToShow(.inactive, counts: [.offline: 2, .inactive: 1]), .inactive)
+        XCTAssertEqual(OutreachView.tierToShow(.offline, counts: [.recent: 9]), .offline)
+    }
 }

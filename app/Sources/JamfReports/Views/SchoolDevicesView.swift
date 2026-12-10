@@ -318,7 +318,7 @@ struct SchoolDevicesTable: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
             .width(min: 110, ideal: 110)
-            TableColumn("Model") { Text($0.model.isEmpty ? "—" : $0.model) }
+            TableColumn("Model") { Text($0.model.isEmpty ? "—" : $0.model).help($0.model) }
                 .width(min: 90, ideal: 90)
             TableColumn("OS") { Text($0.os.isEmpty ? "—" : $0.os).font(Theme.Fonts.mono(11)) }
                 .width(min: 90, ideal: 90)

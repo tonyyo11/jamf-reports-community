@@ -231,6 +231,12 @@ struct ComplianceBenchmarksView: View {
         return Card {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: L("Rule Pass / Fail"), trailing: L("\(shown.totalRules) rules"))
+                // Rules with no result from any device are not zero failures.
+                if agg.passed + agg.failed + agg.unknown == 0 {
+                    Text("No device has reported a result for these rules yet.")
+                        .font(.callout)
+                        .foregroundStyle(Theme.Text.secondary)
+                } else {
                 HStack(alignment: .top, spacing: 28) {
                     ComplianceBenchmarksView.aggregateDonut(passed: agg.passed,
                                                             failed: agg.failed,
@@ -241,6 +247,7 @@ struct ComplianceBenchmarksView: View {
                                                              unknown: agg.unknown,
                                                              contrast: contrast)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 }
             }
         }
@@ -381,9 +388,12 @@ struct ComplianceBenchmarksView: View {
     private static func ruleBar(_ rule: ComplianceBenchmarksService.Snapshot.Rule,
                                 contrast: ColorSchemeContrast) -> some View {
         let failed = rule.failed ?? 0
-        let total = max(rule.passed + failed + rule.unknown, 1)
+        let reported = rule.passed + failed + rule.unknown
+        let total = max(reported, 1)
         let failRatio = Double(failed) / Double(total)
-        let color: Color = failed > 0 ? Theme.Colors.danger
+        // No device reported on the rule: a dash, not a green 0.0%.
+        let color: Color = reported == 0 ? Theme.Text.tertiary(contrast)
+            : failed > 0 ? Theme.Colors.danger
             : (rule.failed == nil ? Theme.Colors.warn : Theme.Colors.ok)
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -393,7 +403,7 @@ struct ComplianceBenchmarksView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer()
-                Text(rule.passRate.isEmpty ? "—" : rule.passRate)
+                Text(rule.passRate.isEmpty || reported == 0 ? "—" : rule.passRate)
                     .font(Theme.Fonts.mono(11, weight: .semibold))
                     .foregroundStyle(color)
                     .monospacedDigit()
