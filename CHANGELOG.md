@@ -130,6 +130,9 @@ versions in this repository map to git tags.
 - Offline Outreach's table fits the default window: the relative "Last Contact" column is now a hover on Days Since.
 - Groups & Searches gives spare width to the group name instead of the Description column, and Generated shows the whole report type.
 - The AI insight less often calls a shrinking gap "a decline": it now uses that word only where the figure got worse.
+- Health Audit shows its findings as soon as they are read, and the cards below fill in after. It waited for every card before showing anything.
+- On Patch Compliance, a Recent Failures action that reads "Error: … not successfully installed" is red, not green, and the Status Date shows the date and time in full.
+- Groups & Searches no longer draws a group's Empty and Unused labels over its member count, and Group Hygiene's group names have room.
 - On Patch Compliance, the Failures column of the Patch Titles table no longer sits under the scrollbar at the default window width. The "On Latest / Total" column header is now "On Latest", and the room goes to the title.
 - On Jamf Protect, a long plan name in the Computers list takes two lines at most; hover shows the whole name.
 - The AI insight no longer calls the benchmark figure and patch compliance both "compliance". The benchmark figure is named "Compliance benchmark".

@@ -367,4 +367,11 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(Array(sorted.prefix(2)), ["10%", "90%"])
         XCTAssertEqual(Set(sorted.suffix(2)), ["N/A", ""])
     }
+
+    @MainActor
+    func testStatusDateIsCutToTheMinuteOnlyWhenItIsATimestamp() {
+        XCTAssertEqual(PatchView.shortStatusDate("2026-11-25T22:56:47.123Z"), "2026-11-25 22:56")
+        XCTAssertEqual(PatchView.shortStatusDate("2026-04-25"), "2026-04-25")
+        XCTAssertEqual(PatchView.shortStatusDate(""), "")
+    }
 }

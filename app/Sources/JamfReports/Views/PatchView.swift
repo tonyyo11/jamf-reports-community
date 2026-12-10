@@ -653,14 +653,15 @@ struct PatchView: View {
                                 .foregroundStyle(actionColor(for: failure.lastAction))
                                 .accessibilityLabel("Last action \(failure.lastAction)")
                         }
-                        .width(min: 100, ideal: 120)
+                        .width(min: 100, ideal: 200)
 
                         TableColumn("Status Date") { failure in
-                            Text(failure.statusDate)
+                            Text(Self.shortStatusDate(failure.statusDate))
+                                .help(failure.statusDate)
                                 .font(Theme.Fonts.mono(10.5))
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
-                        .width(min: 90, ideal: 110)
+                        .width(min: 90, ideal: 130)
                     }
                     .frame(minHeight: 150)
                 }
@@ -676,10 +677,17 @@ struct PatchView: View {
             .map { $0 }
     }
 
+    /// An ISO timestamp cut to its date and minute; anything else as it came.
+    static func shortStatusDate(_ raw: String) -> String {
+        let chars = Array(raw)
+        guard chars.count >= 16, chars[10] == "T" else { return raw }
+        return String(chars[0..<10]) + " " + String(chars[11..<16])
+    }
+
     private func actionColor(for action: String) -> Color {
         let lowercased = action.lowercased()
         switch true {
-        case lowercased.contains("fail"):
+        case lowercased.contains("fail"), lowercased.contains("error"):
             return Theme.Colors.danger
         case lowercased.contains("retry"):
             return Theme.Colors.warn

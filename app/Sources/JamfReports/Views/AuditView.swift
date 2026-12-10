@@ -136,6 +136,8 @@ struct AuditView: View {
     /// The workspace whose cached audit has been read; until it matches, the screen says it is
     /// loading rather than "Never" and empty, which read as no audit and offered Collect now.
     @State private var loadedKey: String?
+    /// Set as soon as the findings are read, so the table shows while the cards below load.
+    @State private var findingsLoadedKey: String?
     @State private var selectedFinding: AuditFinding?
     @State private var selectedCommandFinding: AuditFinding?
     @State private var newFindingKeys: Set<String> = []
@@ -565,7 +567,7 @@ struct AuditView: View {
 
     @ViewBuilder
     private var auditSection: some View {
-        if isLoading {
+        if findingsLoadedKey != loadKey {
             ScreenLoadingCard(what: L("audit findings"))
         } else {
             auditContent
@@ -1066,23 +1068,29 @@ struct AuditView: View {
 
                         Table(sortedHygiene, sortOrder: $sortOrderHygiene) {
                             TableColumn("Group Name", value: \.name) { g in
-                                Text(g.name).font(.footnote.weight(.semibold))
+                                Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
                             }
+                            .width(min: 160, ideal: 260)
                             TableColumn("Type", value: \.type) { g in
                                 groupTypePill(g.type)
                             }
+                            .width(min: 64, ideal: 64)
                             TableColumn("ID", value: \.id) { g in
                                 Mono(text: g.id)
                             }
+                            .width(min: 44, ideal: 44)
                             TableColumn("Members", value: \.memberCount) { g in
                                 groupMemberPill(g.memberCount)
                             }
+                            .width(min: 64, ideal: 64)
                             TableColumn("Why Flagged") { g in
                                 Text(g.reasonLabel)
                                     .font(.footnote)
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                                     .lineLimit(2)
+                                    .help(g.reasonLabel)
                             }
+                            .width(min: 140, ideal: 170)
                             TableColumn("Actions") { g in
                                 // The demo profile's console URL is fictional.
                                 PNPButton(title: L("View"), size: .sm) {
@@ -1093,6 +1101,7 @@ struct AuditView: View {
                                       ? L("Opening a group in Jamf Pro needs a live profile.")
                                       : L("Open this group in the Jamf Pro console."))
                             }
+                            .width(min: 64, ideal: 64)
                         }
                         .frame(height: tableHeight(rowCount: sortedHygiene.count, maxHeight: 430))
                     }
@@ -1228,11 +1237,13 @@ struct AuditView: View {
             deploymentCard = DemoData.deploymentHealth
             managementSettings = DemoData.managementSettings
             mobileFindingList = DemoData.mobileAuditFindings
+            findingsLoadedKey = key
             loadedKey = key
             return
         }
 
         loadedKey = nil
+        findingsLoadedKey = nil
         findings = []
         unusedGroups = []
         lastAuditDate = nil
@@ -1336,6 +1347,7 @@ struct AuditView: View {
 
         commandFindings = commandHealthFindings(
             commandHealth, failedCommandTotal: failedCommandTotal)
+        findingsLoadedKey = key
         let profile = loadProfile
         let inventory = await Task.detached(priority: .userInitiated) {
             DeviceInventoryService.load(profile: profile, demoMode: false)

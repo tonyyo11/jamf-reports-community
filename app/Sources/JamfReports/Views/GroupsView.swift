@@ -286,7 +286,7 @@ private struct GroupTableCard: View {
                     .foregroundStyle(Theme.Colors.fg)
             }
             // A wider ideal: the spare width went to the mostly empty Description column.
-            .width(min: 160, ideal: 280)
+            .width(min: 160, ideal: 250)
 
             TableColumn("Type") { wrapper in
                 Pill(
@@ -303,7 +303,7 @@ private struct GroupTableCard: View {
                     if wrapper.detail.unused == true { Pill(text: L("Unused"), tone: .gold) }
                 }
             }
-            .width(min: 90, ideal: 90)
+            .width(min: 120, ideal: 120)
 
             TableColumn("Members") { wrapper in
                 Text(wrapper.detail.memberCount.map(String.init) ?? "—")
