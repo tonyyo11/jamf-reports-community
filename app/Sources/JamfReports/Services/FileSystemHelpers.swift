@@ -115,7 +115,9 @@ extension FileManager {
     /// scan a kind subdirectory *and* a flat `<kind>_*.json` pattern) call this
     /// so they cannot drift from the directory helpers above.
     static func newestSnapshot(among urls: [URL], now: Date = Date()) -> URL? {
-        urls.filter(isSelectableSnapshot).max { isOlderSnapshot($0, than: $1, now: now) }
+        urls.filter(isSelectableSnapshot)
+            .map { (url: $0, key: SnapshotOrderKey($0, now: now)) }
+            .max { $0.key.isOlder(than: $1.key) }?.url
     }
 
     /// Filename-level exclusions every snapshot picker applies before ordering.
@@ -142,17 +144,43 @@ extension FileManager {
     /// for the inventory CSV, whose export names carry no canonical stamp.
     /// (Bool isn't Comparable, so this can't be a tuple compare.)
     static func isOlderSnapshot(_ lhs: URL, than rhs: URL, now: Date = Date()) -> Bool {
-        let l = CloudStorage.trustedSnapshotTimestamp(of: lhs, now: now)
-        let r = CloudStorage.trustedSnapshotTimestamp(of: rhs, now: now)
-        switch (l, r) {
-        case let (.some(a), .some(b)):
-            return a == b ? snapshotMTime(lhs, now) < snapshotMTime(rhs, now) : a < b
-        case (.some, .none):
-            return false
-        case (.none, .some):
-            return true
-        case (.none, .none):
-            return snapshotMTime(lhs, now) < snapshotMTime(rhs, now)
+        SnapshotOrderKey(lhs, now: now).isOlder(than: SnapshotOrderKey(rhs, now: now))
+    }
+
+    /// `items` in `isOlderSnapshot` order, each name parsed once: a sort that asked
+    /// `isOlderSnapshot` per comparison parsed two filenames every time.
+    static func sortedBySnapshotAge<T>(
+        _ items: [T], newestFirst: Bool = false, now: Date = Date(), url: (T) -> URL
+    ) -> [T] {
+        items.map { (item: $0, key: SnapshotOrderKey(url($0), now: now)) }
+            .sorted { newestFirst ? $1.key.isOlder(than: $0.key) : $0.key.isOlder(than: $1.key) }
+            .map(\.item)
+    }
+
+    /// What `isOlderSnapshot` compares, read from one file once.
+    private struct SnapshotOrderKey {
+        /// The filename stamp, nil when there is none or it is too far ahead to trust.
+        let stamp: Date?
+        /// Separates equal stamps and unstamped files: `snapshotDate`, `.distantPast` without one.
+        let tie: Date
+
+        init(_ url: URL, now: Date) {
+            if let raw = CloudStorage.snapshotTimestamp(of: url) {
+                stamp = raw.timeIntervalSince(now) <= CloudStorage.futureStampLimit ? raw : nil
+                tie = stamp ?? .distantPast
+            } else {
+                stamp = nil
+                tie = FileManager.snapshotDate(of: url, now: now) ?? .distantPast
+            }
+        }
+
+        func isOlder(than other: SnapshotOrderKey) -> Bool {
+            switch (stamp, other.stamp) {
+            case let (.some(a), .some(b)): return a == b ? tie < other.tie : a < b
+            case (.some, .none): return false
+            case (.none, .some): return true
+            case (.none, .none): return tie < other.tie
+            }
         }
     }
 
@@ -171,10 +199,5 @@ extension FileManager {
             .contentModificationDate,
               mtime.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance else { return nil }
         return mtime
-    }
-
-    /// The mtime ordering unstamped files; one past the clock-skew allowance ranks oldest.
-    private static func snapshotMTime(_ url: URL, _ now: Date) -> Date {
-        snapshotDate(of: url, now: now) ?? .distantPast
     }
 }

@@ -287,4 +287,55 @@ final class SnapshotPickerParityTests: XCTestCase {
         "sip_enabled": \(total), "firewall_enabled": \(total)}}]
         """
     }
+
+    /// The ordering before each name was parsed once, kept here as the reference.
+    private func referenceIsOlder(_ lhs: URL, _ rhs: URL, now: Date) -> Bool {
+        func tie(_ url: URL) -> Date { FileManager.snapshotDate(of: url, now: now) ?? .distantPast }
+        let l = CloudStorage.trustedSnapshotTimestamp(of: lhs, now: now)
+        let r = CloudStorage.trustedSnapshotTimestamp(of: rhs, now: now)
+        switch (l, r) {
+        case let (.some(a), .some(b)): return a == b ? tie(lhs) < tie(rhs) : a < b
+        case (.some, .none): return false
+        case (.none, .some): return true
+        case (.none, .none): return tie(lhs) < tie(rhs)
+        }
+    }
+
+    func testSortingByAKeyReadOnceKeepsTheOrderOfThePairwiseRule() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("order-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let now = try XCTUnwrap(CloudStorage.snapshotTimestamp(stem: "x_20261210T120000"))
+        // Stamped in both forms, a stamp too far ahead to trust, and unstamped files by mtime.
+        let names = [
+            "audit_20261201T060000.json", "audit_2026-12-05T060000.json",
+            "audit_20261209T235959.json", "audit_20270101T000000.json",
+            "plain-a.json", "plain-b.json", "audit_20261101T060000.json",
+        ]
+        var urls: [URL] = []
+        for (offset, name) in names.enumerated() {
+            let url = dir.appendingPathComponent(name)
+            try Data("{}".utf8).write(to: url)
+            try FileManager.default.setAttributes(
+                [.modificationDate: now.addingTimeInterval(Double(-offset) * 3600)],
+                ofItemAtPath: url.path)
+            urls.append(url)
+        }
+        let expected = urls.sorted { referenceIsOlder($0, $1, now: now) }.map(\.lastPathComponent)
+        XCTAssertEqual(
+            FileManager.sortedBySnapshotAge(urls, now: now) { $0 }.map(\.lastPathComponent), expected)
+        XCTAssertEqual(
+            FileManager.sortedBySnapshotAge(urls, newestFirst: true, now: now) { $0 }
+                .map(\.lastPathComponent),
+            Array(expected.reversed()))
+        XCTAssertEqual(
+            FileManager.newestSnapshot(among: urls, now: now)?.lastPathComponent, expected.last)
+        for a in urls {
+            for b in urls {
+                XCTAssertEqual(FileManager.isOlderSnapshot(a, than: b, now: now),
+                               referenceIsOlder(a, b, now: now), "\(a.lastPathComponent) vs \(b.lastPathComponent)")
+            }
+        }
+    }
 }

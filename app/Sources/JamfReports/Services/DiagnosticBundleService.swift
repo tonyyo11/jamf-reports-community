@@ -1000,11 +1000,11 @@ enum DiagnosticBundleService {
         let keys: [URLResourceKey] = [.contentModificationDateKey]
         guard let contents = try? fm.contentsOfDirectory(
             at: summariesDir, includingPropertiesForKeys: keys) else { return [] }
-        let summaries = contents
+        let selectable = contents
             .filter { $0.lastPathComponent.hasPrefix("summary_")
                 && $0.pathExtension.lowercased() == "json" }
             .filter(FileManager.isSelectableSnapshot)
-            .sorted { FileManager.isOlderSnapshot($1, than: $0) }
+        let summaries = FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
             .prefix(limit)
         var entries: [ManifestEntry] = []
         for url in summaries {

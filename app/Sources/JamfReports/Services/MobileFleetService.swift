@@ -575,8 +575,8 @@ struct MobileFleetService: Sendable {
     static func inventorySource(
         among candidates: [URL], inside root: URL? = nil
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
-        let newestFirst = candidates.filter(FileManager.isSelectableSnapshot)
-            .sorted { FileManager.isOlderSnapshot($1, than: $0) }
+        let newestFirst = FileManager.sortedBySnapshotAge(
+            candidates.filter(FileManager.isSelectableSnapshot), newestFirst: true) { $0 }
         var readableButEmpty: (url: URL, data: Data)?
         for url in newestFirst {
             guard let read = inventoryRead(at: url, inside: root) else { continue }

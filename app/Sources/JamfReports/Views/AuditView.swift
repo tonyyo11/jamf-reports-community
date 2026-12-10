@@ -1244,6 +1244,7 @@ struct AuditView: View {
 
         loadedKey = nil
         findingsLoadedKey = nil
+        integritySummary = nil
         findings = []
         unusedGroups = []
         lastAuditDate = nil
@@ -1267,8 +1268,6 @@ struct AuditView: View {
         func superseded() -> Bool {
             Task.isCancelled || loadProfile != workspace.profile || workspace.demoMode
         }
-        await loadIntegritySummary()
-        guard !superseded() else { return }
         guard let integrity = await ScreenLoad.paint(
             stillCurrent: { loadProfile == workspace.profile && !workspace.demoMode },
             read: { (DuplicateSerialService.load(profile: loadProfile),
@@ -1348,6 +1347,9 @@ struct AuditView: View {
         commandFindings = commandHealthFindings(
             commandHealth, failedCommandTotal: failedCommandTotal)
         findingsLoadedKey = key
+        // After the findings: the scan reads every snapshot folder and its card can fill in.
+        await loadIntegritySummary()
+        guard !superseded() else { return }
         let profile = loadProfile
         let inventory = await Task.detached(priority: .userInitiated) {
             DeviceInventoryService.load(profile: profile, demoMode: false)
