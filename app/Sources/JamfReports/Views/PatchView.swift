@@ -289,7 +289,7 @@ struct PatchView: View {
                             .foregroundStyle(Theme.Colors.fg)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: 150, ideal: 150)
+                    .width(min: 184, ideal: 184)
 
                     TableColumn("Latest Version") { title in
                         Text(title.latest)
@@ -341,14 +341,15 @@ struct PatchView: View {
                     }
                     .width(min: 76, ideal: 76)
 
-                    TableColumn("On Latest / Total") { title in
+                    // "N / M" under a short header: the 34 pt saved go to Title.
+                    TableColumn("On Latest") { title in
                         Text("\(title.onLatest) / \(title.total)")
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .monospacedDigit()
                             .accessibilityLabel("\(title.onLatest) devices on latest version, \(title.total) total devices")
                     }
-                    .width(min: 108, ideal: 108)
+                    .width(min: 74, ideal: 74)
 
                     TableColumn("Failures") { title in
                         // No failure scan read: a dash, not 0 failing devices.
