@@ -40,6 +40,34 @@ struct DDMDeviceStatusService: Sendable {
         var withFailuresCount: Int { notable.filter { $0.failures > 0 }.count }
     }
 
+    /// One row of the identifier list: a blueprint's declarations together, or one identifier
+    /// on its own. Jamf names a blueprint's declarations "Blueprint_<UUID>_s1_c1_sys_act1", so
+    /// one blueprint was 42 near-identical rows.
+    struct IdentifierGroup: Sendable, Equatable, Identifiable {
+        /// "Blueprint_<UUID>" for a group, the identifier itself for a single.
+        let id: String
+        let entries: [IdentifierSummary]
+        var isBlueprint: Bool { entries.count > 1 }
+        var invalid: Int { entries.reduce(0) { $0 + $1.invalid } }
+        /// Devices carrying any of the group's declarations.
+        var deviceCount: Int { Set(entries.flatMap(\.devices)).count }
+    }
+
+    /// `entries` in order, with every blueprint that has two or more declarations collapsed
+    /// into one group at the place of its first declaration.
+    static func grouped(_ entries: [IdentifierSummary]) -> [IdentifierGroup] {
+        func blueprint(_ identifier: String) -> String? {
+            identifier.firstMatch(of: /^(Blueprint_[0-9A-Fa-f-]{36})_/).map { String($0.output.1) }
+        }
+        let members = Dictionary(grouping: entries) { blueprint($0.identifier) ?? "" }
+        var seen = Set<String>()
+        return entries.compactMap { entry in
+            guard let key = blueprint(entry.identifier), let group = members[key], group.count > 1
+            else { return IdentifierGroup(id: entry.identifier, entries: [entry]) }
+            return seen.insert(key).inserted ? IdentifierGroup(id: key, entries: group) : nil
+        }
+    }
+
     struct Snapshot: Sendable, Equatable {
         let records: [DDMDeviceStatusRecord]
         let isDetected: Bool

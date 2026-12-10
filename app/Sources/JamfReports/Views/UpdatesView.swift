@@ -42,7 +42,9 @@ struct UpdatesView: View {
                 }
                 if snapshot.collectedWithNoData {
                     noUpdateDataState
-                } else if snapshot.total == 0 {
+                // Plans with no device statuses are data too: one failed plan and no statuses
+                // showed "No update status data yet" over a collect five hours old.
+                } else if snapshot.total == 0 && snapshot.planTotal == 0 {
                     emptyState
                 } else {
                     kpiGrid

@@ -133,11 +133,12 @@ struct ReportsView: View {
                             }
                             .accessibilityLabel(r.accessibilityLabel)
                         }
-                        .width(min: 220, ideal: 220)
+                        .width(min: 220, ideal: 240)
                         TableColumn("Type") { r in
                             Text(r.source).font(.footnote).lineLimit(1).help(r.source)
                         }
-                        .width(min: 110, ideal: 110)
+                        // "HTML report - Managed Report" was cut at 110 pt.
+                        .width(min: 110, ideal: 180)
                         TableColumn("Sheets") { r in Mono(text: r.sheetsLabel) }
                             .width(min: 44, ideal: 44, max: 72)
                         TableColumn("Devices") { r in Mono(text: r.devices.map { "\($0)" } ?? "—") }

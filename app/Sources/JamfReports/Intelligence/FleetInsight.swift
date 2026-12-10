@@ -142,8 +142,9 @@ struct FleetInsightInput: Sendable, Equatable {
     A line gives a change only as "up", "down" or "unchanged vs prior", and
     "better" or "worse" after it is the verdict: take it as written. A change
     with no verdict has no good or bad direction, and a line with no change
-    gives none. Call something a regression, a decline or an improvement only
-    where its line says so; otherwise describe the current figure alone.
+    gives none. Call something a regression or a decline only where its line
+    says "worse", and an improvement only where it says "better"; otherwise
+    describe the current figure alone.
     Use severity "critical" for a failing security control or a security
     figure marked "worse", "warning" for other gaps and every change marked
     "worse", and "info" for everything else, including every change marked

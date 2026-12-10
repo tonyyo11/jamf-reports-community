@@ -290,8 +290,8 @@ struct DDMBlueprintView: View {
 
     private var deviceDeclarationsCard: some View {
         let overview = deviceSnapshot.identifierOverview
-        let shown = showAllIdentifiers
-            ? overview.notable : Array(overview.notable.prefix(Self.identifierPreview))
+        let groups = DDMDeviceStatusService.grouped(overview.notable)
+        let shown = showAllIdentifiers ? groups : Array(groups.prefix(Self.identifierPreview))
         return Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(
@@ -302,16 +302,24 @@ struct DDMBlueprintView: View {
                     Text("No declarations reported by any DDM-enabled Mac yet.")
                         .font(.footnote).foregroundStyle(Theme.Text.tertiary(contrast))
                 }
-                ForEach(shown) { entry in
-                    DisclosureGroup {
-                        DDMBlueprintView.deviceList(entry.devices)
-                    } label: {
-                        identifierLabel(entry)
+                ForEach(shown) { group in
+                    if group.isBlueprint {
+                        DisclosureGroup {
+                            VStack(alignment: .leading, spacing: 12) {
+                                ForEach(group.entries) { identifierRow($0) }
+                            }
+                            .padding(.leading, 12)
+                            .padding(.vertical, 6)
+                        } label: {
+                            blueprintLabel(group)
+                        }
+                    } else if let entry = group.entries.first {
+                        identifierRow(entry)
                     }
                 }
-                if overview.notable.count > Self.identifierPreview {
+                if groups.count > Self.identifierPreview {
                     Button(showAllIdentifiers ? "Show fewer"
-                           : "Show all \(overview.notable.count)") {
+                           : "Show all \(groups.count)") {
                         showAllIdentifiers.toggle()
                     }
                     .buttonStyle(.link)
@@ -321,6 +329,26 @@ struct DDMBlueprintView: View {
                     quietSinglesGroup(overview.quietSingles)
                 }
             }
+        }
+    }
+
+    private func identifierRow(_ entry: DDMDeviceStatusService.IdentifierSummary) -> some View {
+        DisclosureGroup {
+            DDMBlueprintView.deviceList(entry.devices)
+        } label: {
+            identifierLabel(entry)
+        }
+    }
+
+    /// One blueprint's declarations as a single row; opening it lists them.
+    private func blueprintLabel(_ group: DDMDeviceStatusService.IdentifierGroup) -> some View {
+        HStack(spacing: 8) {
+            Mono(text: group.id)
+                .lineLimit(1)
+            Spacer()
+            Pill(text: L("\(group.entries.count) declarations"), tone: .muted)
+            Pill(text: HtmlSectionFormatters.plural(group.deviceCount, "device"), tone: .muted)
+            if group.invalid > 0 { Pill(text: L("\(group.invalid) invalid"), tone: .danger) }
         }
     }
 

@@ -166,9 +166,14 @@ struct DevicesView: View {
         pageWidth < 1200 && Self.detailFitsBeside(pageWidth: pageWidth)
     }
 
-    /// The User column's widths: a sliver when compact (the column is empty then), else flexible.
+    /// True when the User column is left out: beside the detail panel, and on a page too narrow
+    /// for all eight columns (about 875 pt of table, 990 pt of page), where Risk was cut off
+    /// behind a sideways scrollbar. The user is still in the detail panel and the CSV.
+    private var hidesUser: Bool { isCompact || pageWidth < 990 }
+
+    /// The User column's widths: a sliver when it is left out (the column is empty then), else flexible.
     private var userColumnWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
-        isCompact ? (8, 8, 8) : (90, 130, nil)
+        hidesUser ? (8, 8, 8) : (90, 130, nil)
     }
 
     /// One label column for every detail-panel section. Fixed rather than a minimum,
@@ -822,9 +827,9 @@ struct DevicesView: View {
                         Mono(text: row.device.osVersion.isEmpty ? L("Unknown") : row.device.osVersion)
                     }
                     .width(min: 64, ideal: 64, max: 96)
-                    // Empty when compact, so it keeps a sliver rather than a share of the row.
-                    TableColumn(isCompact ? "" : "User", value: \.device.user) { row in
-                        if !isCompact {
+                    // Empty when left out, so it keeps a sliver rather than a share of the row.
+                    TableColumn(hidesUser ? "" : "User", value: \.device.user) { row in
+                        if !hidesUser {
                             Text(row.device.user.isEmpty ? "Unassigned" : row.device.user)
                                 .font(.footnote)
                                 .foregroundStyle(.cellSecondary)

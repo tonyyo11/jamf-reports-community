@@ -274,19 +274,13 @@ struct OutreachView: View {
                                 .font(Theme.Fonts.mono(11, weight: .semibold))
                                 .foregroundStyle(daysSinceColor(for: Int(age) ?? .max))
                                 .monospacedDigit()
+                                // The relative date had a column of its own, which made the
+                                // table about 110 pt wider than the page at the default window.
+                                .help(relativeDate(from: device.lastContact))
                                 .accessibilityLabel(
                                     age == "1" ? L("\(age) day since \(staleRule.basisPhrase)") : L("\(age) days since \(staleRule.basisPhrase)"))
                         }
                         .width(min: 80, ideal: 80)
-
-                        TableColumn("Last Contact") { device in
-                            let relative = relativeDate(from: device.lastContact)
-                            Text(relative)
-                                .font(Theme.Fonts.mono(10.5))
-                                .foregroundStyle(Theme.Text.tertiary(contrast))
-                                .accessibilityLabel("Last contact \(relative)")
-                        }
-                        .width(min: 100, ideal: 100)
                     }
                     .pageTableHeight(rows: devices.count)
                     .contextMenu(forSelectionType: DeviceInventoryRecord.ID.self) { ids in

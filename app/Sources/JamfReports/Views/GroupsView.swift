@@ -285,7 +285,8 @@ private struct GroupTableCard: View {
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.Colors.fg)
             }
-            .width(min: 160, ideal: 160)
+            // A wider ideal: the spare width went to the mostly empty Description column.
+            .width(min: 160, ideal: 280)
 
             TableColumn("Type") { wrapper in
                 Pill(

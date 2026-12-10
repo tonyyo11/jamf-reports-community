@@ -158,4 +158,22 @@ final class DDMDeviceStatusServiceTests: XCTestCase {
         XCTAssertEqual(counts.total, 3)
         XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(computersURL: nil)?.total, 0)
     }
+
+    func testABlueprintsDeclarationsCollapseIntoOneGroupAtItsFirstPlace() {
+        func entry(_ id: String, invalid: Int = 0, device: String = "A") -> DDMDeviceStatusService.IdentifierSummary {
+            .init(identifier: id, active: 0, inactive: 1, invalid: invalid, mixed: 0,
+                  devices: [DeviceRef(id: device, name: device)])
+        }
+        let one = "Blueprint_da4b0871-bd12-48dd-8a5d-365f78babf08"
+        let lone = "Blueprint_9c1fd946-9357-4890-aeb3-90dd77f8fd6a_s1_c1_sys_act1"
+        let groups = DDMDeviceStatusService.grouped([
+            entry("\(one)_s1_c1_sys_act1", invalid: 1), entry("926ec3ad-0dc2-4257-8ac5-d48cea3b10db"),
+            entry("\(one)_s1_c1_sys_act2", device: "B"), entry(lone),
+        ])
+        XCTAssertEqual(groups.map(\.id), [one, "926ec3ad-0dc2-4257-8ac5-d48cea3b10db", lone])
+        XCTAssertEqual(groups[0].entries.count, 2)
+        XCTAssertEqual(groups[0].deviceCount, 2)
+        XCTAssertEqual(groups[0].invalid, 1)
+        XCTAssertFalse(groups[2].isBlueprint, "a blueprint with one declaration stays a plain row")
+    }
 }
