@@ -351,12 +351,11 @@ final class AutomationHealthTests: XCTestCase {
         XCTAssertEqual(filtered.map(\.label), [managed.label])
     }
 
-    // MARK: - isMulti propagation (drives the fleet-wide banner copy)
+    // MARK: - isMulti propagation (drives the fleet-wide copy)
 
     /// The `isMulti` flag from the input must reach the produced issue so the
-    /// Overview banner can label managed/multi agents as fleet-wide. The final
-    /// string assembly is view-private (`OverviewView.automationHealthMessage`)
-    /// and reachable only through the view; this pins the seam that gates it.
+    /// Overview's collecting line can label managed/multi agents as fleet-wide. The wording
+    /// itself (`CollectingStatus.scheduleFaultText`) is pinned in `CollectingStatusTests`.
     func testEvaluatePropagatesIsMultiForOverdue() {
         let now = referenceNow()
         let expected = date(year: 2026, month: 7, day: 6, hour: 6, minute: 0)

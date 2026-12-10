@@ -1,0 +1,187 @@
+import Foundation
+
+/// What an Overview's collecting line says: one lead, a schedule fault that is never hidden,
+/// trailing facts and the actions on offer. Pure: every input is passed in, the clock included.
+struct CollectingStatus: Equatable, Sendable {
+    /// In the order they are tried; the first that applies leads.
+    enum Lead: Equatable, Sendable {
+        case collectingNow
+        case neverCollected
+        case scheduleFault
+        case dataOld(days: Int)
+        case noSchedule
+        case onSchedule
+    }
+
+    enum Action: Equatable, Sendable {
+        case collectNow
+        case openAutomation
+    }
+
+    struct Inputs: Sendable {
+        /// A collect in flight for this workspace here, or the background lock held.
+        var collecting = false
+        /// nil until the Overview's health has loaded.
+        var cacheSource: CacheSource?
+        /// nil until schedule health has been evaluated for this workspace.
+        var issues: [AutomationHealthIssue]?
+        /// nil until schedule health has been evaluated for this workspace.
+        var scheduleCovered: Bool?
+        var summaryWrittenAt: Date?
+        var judgedDay: String?
+        /// `DailySummary.collectionSources` of the newest day.
+        var sources: [String: String]?
+        var nextDue: Date?
+        var peerText: String?
+        /// False when the Automation screen is hidden.
+        var canOpenAutomation = true
+        var demo = false
+        var now: Date
+    }
+
+    let lead: Lead
+    let leadText: String
+    /// The schedule fault as a second sentence, when another lead is in front of it.
+    let fault: String?
+    let facts: [String]
+    let actions: [Action]
+
+    /// Warn only where something is wrong; a workspace collected by hand is not.
+    var isWarning: Bool {
+        if fault != nil { return true }
+        switch lead {
+        case .scheduleFault, .dataOld: return true
+        case .collectingNow, .neverCollected, .noSchedule, .onSchedule: return false
+        }
+    }
+
+    /// The whole line as one sentence, for VoiceOver.
+    var sentence: String {
+        ([leadText] + [fault].compactMap { $0 } + facts).joined(separator: ". ")
+    }
+
+    /// nil while a positive claim ("on schedule", "no schedule set") would rest on an input
+    /// that has not been read yet. A collect in flight is known at once.
+    static func build(_ inputs: Inputs) -> CollectingStatus? {
+        if inputs.demo {
+            return CollectingStatus(
+                lead: .onSchedule, leadText: leadText(.onSchedule), fault: nil,
+                facts: facts(inputs, tickerOff: false), actions: [])
+        }
+        let issues = inputs.issues ?? []
+        let faultText = issues.isEmpty ? nil : scheduleFaultText(issues, now: inputs.now)
+        let lead: Lead
+        if inputs.collecting {
+            lead = .collectingNow
+        } else {
+            guard let cache = inputs.cacheSource, inputs.issues != nil,
+                  let covered = inputs.scheduleCovered else { return nil }
+            lead = settledLead(cache: cache, hasFault: faultText != nil, covered: covered, now: inputs.now)
+        }
+        let leads = lead == .scheduleFault
+        return CollectingStatus(
+            lead: lead,
+            leadText: leads ? (faultText ?? "") : leadText(lead),
+            fault: leads ? nil : (lead == .collectingNow || lead == .neverCollected ? faultText : nil),
+            facts: facts(inputs, tickerOff: issues.contains { $0.kind == .tickerDisabled }),
+            actions: actions(lead, hasFault: faultText != nil)
+                .filter { $0 != .openAutomation || inputs.canOpenAutomation })
+    }
+
+    private static func settledLead(
+        cache: CacheSource, hasFault: Bool, covered: Bool, now: Date
+    ) -> Lead {
+        if cache == .neverFetchedLive { return .neverCollected }
+        if hasFault { return .scheduleFault }
+        if case .stale(let date) = cache {
+            return .dataOld(days: max(1, Int(now.timeIntervalSince(date) / 86_400)))
+        }
+        return covered ? .onSchedule : .noSchedule
+    }
+
+    private static func actions(_ lead: Lead, hasFault: Bool) -> [Action] {
+        switch lead {
+        case .collectingNow: hasFault ? [.openAutomation] : []
+        case .neverCollected: hasFault ? [.collectNow, .openAutomation] : [.collectNow]
+        case .scheduleFault: [.openAutomation, .collectNow]
+        case .dataOld: [.collectNow]
+        case .noSchedule: [.openAutomation]
+        case .onSchedule: []
+        }
+    }
+
+    static func leadText(_ lead: Lead) -> String {
+        switch lead {
+        case .collectingNow: L("Collecting now")
+        case .neverCollected: L("No data collected yet")
+        case .scheduleFault: ""
+        case .dataOld(let days): days == 1 ? L("Data is \(days) day old") : L("Data is \(days) days old")
+        case .noSchedule: L("No schedule set")
+        case .onSchedule: L("Collecting on schedule")
+        }
+    }
+
+    /// Each fact is shown whenever it is known, whatever the lead. "Next due" is left out while
+    /// background running is off: nothing is due on a schedule that cannot fire.
+    private static func facts(_ inputs: Inputs, tickerOff: Bool) -> [String] {
+        var facts: [String] = []
+        if let written = inputs.summaryWrittenAt {
+            facts.append(L("last collect \(relative(written, now: inputs.now))"))
+        }
+        if let day = inputs.judgedDay { facts.append(L("figures as of \(day)")) }
+        if let note = ProvenanceBadge.degradedNote(inputs.sources) { facts.append(note) }
+        if let next = inputs.nextDue, next > inputs.now, !tickerOff {
+            facts.append(L("next due at or after \(FileDisplay.date(next))"))
+        }
+        if let peer = inputs.peerText { facts.append(peer) }
+        return facts
+    }
+
+    nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        return formatter
+    }()
+
+    static func relative(_ date: Date, now: Date) -> String {
+        relativeFormatter.localizedString(for: date, relativeTo: now)
+    }
+
+    /// One summary of overdue and failing scheduled runs (the 2.6 dead-man switch wording).
+    /// Background running off outranks every schedule; overdue outranks failing.
+    static func scheduleFaultText(_ issues: [AutomationHealthIssue], now: Date) -> String {
+        if issues.contains(where: { $0.kind == .tickerDisabled }) {
+            return L("Automation is off — JamfReports is not allowed to run in the background. Open Automation to fix it.")
+        }
+        let overdue = issues.filter { $0.kind == .overdue }
+        let failing = issues.filter { $0.kind == .failing }
+        if let first = overdue.first {
+            let when = first.expectedFire.map { relative($0, now: now) } ?? L("on schedule")
+            let last = first.lastRunFinishedAt.map { relative($0, now: now) } ?? L("never")
+            let more = overdue.count > 1 ? L(" (+\(overdue.count - 1) more)") : ""
+            if first.isMulti {
+                // The all-profiles managed agent: labelled fleet-wide so it is not read as
+                // this workspace's own backup or collect.
+                return L("Managed automation (all profiles) — \(WorkspaceStore.fleetWideDisplayName(first.displayName)) should have run \(when); last success \(last)\(more).")
+            }
+            return L("Scheduled run overdue — \(first.displayName) should have run \(when); last success \(last)\(more).")
+        }
+        let more = failing.count > 1 ? L(" (+\(failing.count - 1) more)") : ""
+        guard let firstFailing = failing.first else {
+            return L("A scheduled run failed on its last run\(more) — check Automation.")
+        }
+        let name: String
+        if firstFailing.isMulti {
+            name = L("Managed automation (all profiles) — \(WorkspaceStore.fleetWideDisplayName(firstFailing.displayName))")
+        } else {
+            name = firstFailing.displayName
+        }
+        let last = firstFailing.lastRunFinishedAt.map { relative($0, now: now) } ?? L("never")
+        // Name the cause when the run recorded one, so the line says why, not only "failed".
+        if let reason = firstFailing.reason { return L("\(name) can't run\(more). \(reason)") }
+        if let code = firstFailing.lastRunExitCode {
+            return L("\(name) failed \(last)\(more). \(CLIBridge.explainExit(code, operation: L("Last run")))")
+        }
+        return L("\(name) failed on its last run \(last)\(more) — check Automation.")
+    }
+}

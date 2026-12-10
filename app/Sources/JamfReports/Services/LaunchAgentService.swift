@@ -403,6 +403,8 @@ enum LaunchAgentService {
         /// its day when a start already paid that day (`TickScheduler.fireAnsweredFrom`). nil
         /// means `expectedFire`.
         let answeredFrom: Date?
+        /// When the schedule is next due after the probe; nil with no calendar entries.
+        let nextFire: Date?
 
         init(
             label: String,
@@ -416,7 +418,8 @@ enum LaunchAgentService {
             lastRunExitCode: Int32? = nil,
             activeSince: Date? = nil,
             refusal: String? = nil,
-            answeredFrom: Date? = nil
+            answeredFrom: Date? = nil,
+            nextFire: Date? = nil
         ) {
             self.label = label
             self.displayName = displayName
@@ -430,6 +433,7 @@ enum LaunchAgentService {
             self.activeSince = activeSince
             self.refusal = refusal
             self.answeredFrom = answeredFrom
+            self.nextFire = nextFire
         }
     }
 
@@ -473,7 +477,8 @@ enum LaunchAgentService {
                         fire: $0, mode: schedule.mode, entries: entries,
                         lastStarted: tickState.lastStarted[label],
                         dayFirstStarted: tickState.dayFirstStarted[label], now: now)
-                })
+                },
+                nextFire: nextRunDate(from: entries, now: now))
         }
     }
 
@@ -695,7 +700,7 @@ enum LaunchAgentService {
         return FileDisplay.date(next)
     }
 
-    private static func nextRunDate(from raw: Any?, now: Date = Date()) -> Date? {
+    static func nextRunDate(from raw: Any?, now: Date = Date()) -> Date? {
         calendarEntries(from: raw)
             .compactMap { nextDate(for: $0, after: now) }
             .min()

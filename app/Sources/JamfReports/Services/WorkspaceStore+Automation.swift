@@ -210,6 +210,16 @@ final class AutomationHealthModel {
 
     var issues: [AutomationHealthIssue] = []
 
+    /// The workspace `issues`, `nextScheduledRun` and `scheduleCovered` were last evaluated for;
+    /// nil before the first pass and in demo mode. A reader for another workspace knows nothing yet.
+    var evaluatedProfile: String?
+
+    /// The earliest next date over this workspace's enabled schedules that may run.
+    var nextScheduledRun: Date?
+
+    /// An enabled schedule of its own, or managed automation that does not exclude it.
+    var scheduleCovered = false
+
     /// Per-kind data-freshness issues for the ACTIVE profile. Separate from
     /// `issues` because they answer a different question (did the data land?
     /// vs did the schedule fire?) and because they are profile-scoped where a
@@ -372,6 +382,8 @@ extension WorkspaceStore {
         let request = healthRequests
         guard !demoMode else {
             AutomationHealthModel.shared.issues = []
+            AutomationHealthModel.shared.evaluatedProfile = nil
+            AutomationHealthModel.shared.nextScheduledRun = nil
             splitCollectRows = []
             return
         }
@@ -388,13 +400,14 @@ extension WorkspaceStore {
         // DIFFERENT profile's hand-built schedule can't bleed onto this Overview.
         typealias HealthPass = (
             status: TickerStatus, issues: [AutomationHealthIssue],
-            lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState)
+            lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState,
+            nextRun: Date?, covered: Bool)
         let evaluated = await Task.detached(priority: .utility) { () -> HealthPass in
             let status = registrar.status
             // With nothing scheduled an unregistered ticker is not a fault.
-            let wantsTicker = Self.wantsTicker(
-                policy: AutomationPolicy.current(),
-                hasHandBuilt: !ScheduleStore().load().isEmpty)
+            let policy = AutomationPolicy.current()
+            let stored = ScheduleStore().load()
+            let wantsTicker = Self.wantsTicker(policy: policy, hasHandBuilt: !stored.isEmpty)
             let tickState = TickState.load()
             let inputs = LaunchAgentService.filterHealthInputs(
                 LaunchAgentService.healthInputs(
@@ -405,7 +418,13 @@ extension WorkspaceStore {
                     issues: AutomationHealth.evaluate(
                         inputs: inputs, tickerStatus: status, wantsTicker: wantsTicker, now: now),
                     lastRuns: RunHistoryService.newestFinishedRuns(profile: profile),
-                    tickState: tickState)
+                    tickState: tickState,
+                    nextRun: Self.nextScheduledRun(inputs),
+                    covered: scheduleCovered(
+                        hasAgent: stored.map { $0.toSchedule() }
+                            .contains { $0.profile == profile && $0.enabled },
+                        policyIsManaged: policy.isManaged,
+                        excluded: policy.excludedWorkspaces.contains(profile)))
         }.value
         // A later request or a profile switch overtook this read: what it found is for
         // something else, and the newer request publishes its own.
@@ -424,9 +443,30 @@ extension WorkspaceStore {
             ? evaluated.issues.filter { $0.kind != .overdue }
             : evaluated.issues
         AutomationHealthModel.shared.issues = issues
+        AutomationHealthModel.shared.nextScheduledRun = evaluated.nextRun
+        AutomationHealthModel.shared.scheduleCovered = evaluated.covered
+        AutomationHealthModel.shared.evaluatedProfile = profile
 
         await maybeNotifyOverdue(issues: issues, profile: profile)
         await refreshDataFreshness()
+    }
+
+    /// The earliest next date over the enabled schedules the product guard lets run.
+    nonisolated static func nextScheduledRun(
+        _ inputs: [LaunchAgentService.ScheduleHealthInput]
+    ) -> Date? {
+        inputs.filter { $0.enabled && $0.refusal == nil }.compactMap(\.nextFire).min()
+    }
+
+    /// Another Mac's live claim on a shared workspace, phrased for the operator; nil with none.
+    nonisolated static func peerActivityText(
+        profile: String, demoMode: Bool, now: Date = Date()
+    ) -> String? {
+        guard !demoMode,
+              let claim = SharedWorkspace.readClaim(profile: profile),
+              claim.host.id != SharedWorkspace.currentHost.id,
+              !claim.isExpired(at: now) else { return nil }
+        return L("\(claim.host.display) is running \(claim.operation) in this shared workspace \(ReportEngine.approximateAge(until: claim.expiresAt)). Scheduled runs here wait for it; Refresh still works.")
     }
 
     /// Each schedule's placeholder last run and status replaced with its newest finished run in

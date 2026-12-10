@@ -37,7 +37,10 @@ struct ProvenanceBadge: View {
 
     /// "N cached, M missing" when the digest's recorded inputs were not all
     /// live; nil when all live or unrecorded. Public for tests.
-    var degradedNote: String? {
+    var degradedNote: String? { Self.degradedNote(sources) }
+
+    /// Shared with the Overview's collecting line.
+    nonisolated static func degradedNote(_ sources: [String: String]?) -> String? {
         guard let sources, !sources.isEmpty else { return nil }
         let cached = sources.values.filter { $0 == "cache" }.count
         let absent = sources.values.filter { $0 == "absent" }.count
@@ -48,7 +51,9 @@ struct ProvenanceBadge: View {
         return L("sources: \(parts.joined(separator: ", "))")
     }
 
-    private var helpText: String {
+    private var helpText: String { Self.helpText(sources) }
+
+    nonisolated static func helpText(_ sources: [String: String]?) -> String {
         var text = L("This screen renders the once-a-day summary digest, not live inventory. Per-device truth lives on the Computers, Patch, Updates, and posture screens.")
         if let sources, !sources.isEmpty {
             let detail = sources.sorted { $0.key < $1.key }

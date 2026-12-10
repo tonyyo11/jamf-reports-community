@@ -34,6 +34,40 @@ final class ScheduleHealthInputsTests: XCTestCase {
         XCTAssertTrue(inputs[1].isMulti)
     }
 
+    /// "Next due" on the Overview's collecting line: the next date from the entries the
+    /// expected fire uses, for a stored and a managed schedule; none without entries.
+    func testInputsCarryNextFire() {
+        let now = date(2026, 9, 7, 14, 30)  // a Monday
+        let single = schedule("com.github.tonyyo11.jamf-reports-community.alpha.x",
+                              profile: "alpha", multi: false, cadence: "Daily 06:20")
+        let multi = schedule("com.github.tonyyo11.jamf-reports-community.multi.y",
+                             profile: "", multi: true, cadence: "Mon 07:00")
+        let none = schedule("com.github.tonyyo11.jamf-reports-community.alpha.z",
+                            profile: "alpha", multi: false, cadence: "whenever")
+        let inputs = LaunchAgentService.healthInputs(
+            schedules: [single, multi, none], statusProfile: nil, now: now)
+        XCTAssertEqual(inputs[0].nextFire, date(2026, 9, 8, 6, 20))
+        XCTAssertEqual(inputs[1].nextFire, date(2026, 9, 14, 7, 0))
+        XCTAssertNil(inputs[2].nextFire)
+        XCTAssertEqual(WorkspaceStore.nextScheduledRun(inputs), date(2026, 9, 8, 6, 20))
+    }
+
+    /// A disabled schedule and one the product guard refuses are due at no time.
+    func testNextScheduledRunSkipsSchedulesThatWillNotRun() {
+        let next = date(2026, 9, 8, 6, 20)
+        func input(enabled: Bool = true, refusal: String? = nil, next: Date?) -> LaunchAgentService.ScheduleHealthInput {
+            LaunchAgentService.ScheduleHealthInput(
+                label: "l", displayName: "n", enabled: enabled, expectedFire: nil,
+                lastRunFinishedAt: nil, lastRunSuccess: nil, refusal: refusal, nextFire: next)
+        }
+        XCTAssertNil(WorkspaceStore.nextScheduledRun([
+            input(enabled: false, next: next), input(refusal: "no login", next: next), input(next: nil),
+        ]))
+        XCTAssertEqual(
+            WorkspaceStore.nextScheduledRun([input(next: next.addingTimeInterval(60)), input(next: next)]),
+            next)
+    }
+
     func testUnreadableCadenceYieldsNoExpectedFire() {
         let s = schedule("com.github.tonyyo11.jamf-reports-community.alpha.x",
                          profile: "alpha", multi: false, cadence: "whenever")
