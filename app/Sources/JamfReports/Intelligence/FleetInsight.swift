@@ -78,9 +78,10 @@ struct FleetInsightInput: Sendable, Equatable {
         case higherIsBetter, lowerIsBetter, neutral
     }
 
-    /// `label` is a state phrase. A higher-is-better share leads with its gap, "<label>:
-    /// <complement> on M% of devices; the other N% are fine"; a lower-is-better one, whose
-    /// label is the gap, reads "<label> on N% of devices; <complement> on M%".
+    /// `label` is a state phrase. A higher-is-better share leads with its gap and the gap's
+    /// change, "<label>: <complement> on M% of devices (down 2 pp vs prior, better); the other
+    /// N% are fine" ("not met for M%" with no complement); a lower-is-better one, whose label
+    /// is the gap, reads "<label> on N% of devices; <complement> on M%".
     /// `complement` is used only for `.percent` with non-neutral polarity; a `prior` of
     /// another `Value` case prints no change.
     struct Fact: Sendable, Equatable {
@@ -132,9 +133,10 @@ struct FleetInsightInput: Sendable, Equatable {
     thresholds: no line gives a target, so never say a figure is above or
     below one. Name only metrics that appear in the provided lines, and
     never mention device age, hardware age or warranty: none is provided.
-    A line that says "on N% of devices" gives the share of devices in the
-    state named just before it, and "the other M% are fine" gives the rest;
-    any other percentage means what its label says. Say which direction
+    A line that says "on N% of devices" or "not met for N%" gives the share
+    in the state named just before it, a change in brackets after it is that
+    share's change, and "the other M% are fine" gives the rest; any other
+    percentage means what its label says. Say which direction
     is good using the line's own wording; never restate a percentage as its
     opposite.
     A line gives a change only as "up", "down" or "unchanged vs prior", and
@@ -333,32 +335,35 @@ extension FleetInsightInput.Fact {
     /// invert "SIP enabled: 1.0%" itself. A neutral fact prints its value only.
     func line(format: PercentFormat) -> String {
         let label = clean(self.label), shown = clean(value.text(format: format))
-        var line = "- \(label): \(shown)"
+        let line = "- \(label): \(shown)"
         guard polarity != .neutral else { return line }
-        if case .percent(let share) = value, let complement = complement.map(clean) {
-            // Rounded once, so a share and its remainder always add up to 100%.
-            let rest = FleetInsightInput.Value.percent(max(0, 100 - format.rounded(share)))
-                .text(format: format)
-            // A complement with its own comma would otherwise run into "on".
-            let on = complement.contains(",") ? ", on" : " on"
-            // The gap leads: the on-device model words the first figure of a line as the
-            // problem, whichever side it is ("25% of devices have SIP disabled" for 25% on).
-            // The change is the label's (the good share's), so it stays beside the label:
-            // after the gap figure the model read it as the gap's ("better on 4% of devices").
-            if polarity == .higherIsBetter {
-                let moved = change(format: format).map { " (\($0))" } ?? ""
-                return "- \(label)\(moved): \(complement)\(on) \(rest) of devices; "
-                    + "the other \(shown) are fine"
-            }
-            line = "- \(label) on \(shown) of devices; \(complement)\(on) \(rest)"
+        guard case .percent(let share) = value else {
+            return change(format: format).map { line + " (\($0))" } ?? line
         }
-        return change(format: format).map { line + " (\($0))" } ?? line
+        let complement = complement.map(clean)
+        // Rounded once, so a share and its remainder always add up to 100%.
+        let rest = FleetInsightInput.Value.percent(max(0, 100 - format.rounded(share)))
+            .text(format: format)
+        // A complement with its own comma would otherwise run into "on".
+        let on = complement?.contains(",") == true ? ", on" : " on"
+        if polarity == .higherIsBetter {
+            // The gap leads, with its own change: the on-device model words the first figure
+            // of a line as the problem ("25% of devices have SIP disabled" for 25% on) and
+            // reads the change as that figure's. A share with no named other side gets the
+            // same shape: "70.0% (…, worse)" came back as "70% of devices are out of date".
+            let moved = change(format: format, ofGap: true).map { " (\($0))" } ?? ""
+            let gap = complement.map { "\($0)\(on) \(rest) of devices" } ?? "not met for \(rest)"
+            return "- \(label): \(gap)\(moved); the other \(shown) are fine"
+        }
+        let both = complement.map { "- \(label) on \(shown) of devices; \($0)\(on) \(rest)" }
+        return change(format: format).map { (both ?? line) + " (\($0))" } ?? both ?? line
     }
 
     /// The change from `prior` as the model reads it: its direction in words, its size, then
     /// the verdict when the fact has a good direction. It is taken between the rounded
-    /// figures the line prints, so "91.2% (up 0.1 pp)" can never occur.
-    private func change(format: PercentFormat) -> String? {
+    /// figures the line prints, so "91.2% (up 0.1 pp)" can never occur. `ofGap` gives the
+    /// direction of the remainder, which moves the other way; the verdict is the same.
+    private func change(format: PercentFormat, ofGap: Bool = false) -> String? {
         let delta: Double, size: String
         switch (value, prior) {
         case (.percent(let now), .percent(let then)?):
@@ -374,7 +379,7 @@ extension FleetInsightInput.Fact {
             return nil
         }
         guard delta != 0 else { return "unchanged vs prior" }
-        let moved = "\(delta > 0 ? "up" : "down") \(size) vs prior"
+        let moved = "\((delta > 0) != ofGap ? "up" : "down") \(size) vs prior"
         guard polarity != .neutral else { return moved }
         let better = (delta > 0) == (polarity == .higherIsBetter)
         return "\(moved), \(better ? "better" : "worse")"

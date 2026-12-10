@@ -55,9 +55,10 @@ final class FleetInsightInputTests: XCTestCase {
             previous: summary(date: "2026-06-05", sip: 3, firewall: 0)
         )
         XCTAssertEqual(Array(lines(input).dropFirst(3)), [
-            "- System Integrity Protection (SIP) enabled (down 2.0 pp vs prior, worse): not enabled on 99.0% of devices; "
-                + "the other 1.0% are fine",
-            "- Firewall enabled (unchanged vs prior): not enabled on 100.0% of devices; the other 0.0% are fine",
+            "- System Integrity Protection (SIP) enabled: not enabled on 99.0% of devices "
+                + "(up 2.0 pp vs prior, worse); the other 1.0% are fine",
+            "- Firewall enabled: not enabled on 100.0% of devices (unchanged vs prior); "
+                + "the other 0.0% are fine",
             "Prior period for deltas: 2026-06-05.",
         ])
     }
@@ -71,7 +72,7 @@ final class FleetInsightInputTests: XCTestCase {
     func testSmallChangeThatRoundsToNothingIsUnchanged() {
         let fact = Fact(label: "SIP enabled", value: .percent(50), prior: .percent(50.04),
                         polarity: .higherIsBetter)
-        XCTAssertEqual(fact.line(format: .standard), "- SIP enabled: 50.0% (unchanged vs prior)")
+        XCTAssertEqual(fact.line(format: .standard), "- SIP enabled: not met for 50.0% (unchanged vs prior); the other 50.0% are fine")
     }
 
     /// Live: "+0.1pp" FileVault was called a regression. The change is taken between the
@@ -83,11 +84,11 @@ final class FleetInsightInputTests: XCTestCase {
                  polarity: .higherIsBetter).line(format: .standard)
         }
         XCTAssertEqual(line(91.24, 91.16),
-                       "- FileVault encrypted: 91.2% (unchanged vs prior)")
+                       "- FileVault encrypted: not met for 8.8% (unchanged vs prior); the other 91.2% are fine")
         XCTAssertEqual(line(91.3, 91.2),
-                       "- FileVault encrypted: 91.3% (up 0.1 pp vs prior, better)")
+                       "- FileVault encrypted: not met for 8.7% (down 0.1 pp vs prior, better); the other 91.3% are fine")
         XCTAssertEqual(line(91.2, 91.3),
-                       "- FileVault encrypted: 91.2% (down 0.1 pp vs prior, worse)")
+                       "- FileVault encrypted: not met for 8.8% (up 0.1 pp vs prior, worse); the other 91.2% are fine")
     }
 
     // MARK: - Fact rendering
@@ -121,7 +122,7 @@ final class FleetInsightInputTests: XCTestCase {
             Fact(label: "X", value: value, prior: prior, polarity: polarity).line(format: .standard)
         }
         XCTAssertEqual(line(.percent(90), .percent(95), .higherIsBetter),
-                       "- X: 90.0% (down 5.0 pp vs prior, worse)")
+                       "- X: not met for 10.0% (up 5.0 pp vs prior, worse); the other 90.0% are fine")
         XCTAssertEqual(line(.percent(4), .percent(6), .lowerIsBetter),
                        "- X: 4.0% (down 2.0 pp vs prior, better)")
         XCTAssertEqual(line(.count(9), .count(7), .higherIsBetter),
@@ -137,14 +138,15 @@ final class FleetInsightInputTests: XCTestCase {
                          polarity: .higherIsBetter)
         let text = Fact(label: "Most failing control", value: .text("Firewall"),
                         prior: .text("SIP"), polarity: .lowerIsBetter)
-        XCTAssertEqual(mixed.line(format: .standard), "- SIP enabled: 50.0%")
+        XCTAssertEqual(mixed.line(format: .standard), "- SIP enabled: not met for 50.0%; the other 50.0% are fine")
         XCTAssertEqual(text.line(format: .standard), "- Most failing control: Firewall")
     }
 
-    func testPercentWithoutComplementPrintsOneSide() {
+    func testPercentWithoutComplementLeadsWithItsGap() {
         let input = FleetInsightInput.fleet(
             current: summary(date: "2026-06-06", patch: 90.4), previous: nil)
-        XCTAssertTrue(lines(input).contains("- Patch compliance: 90.4%"))
+        XCTAssertTrue(lines(input).contains(
+            "- Patch compliance: not met for 9.6%; the other 90.4% are fine"))
     }
 
     /// Fields reach the prompt verbatim, so none may start a line of its own or run long.

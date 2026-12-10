@@ -60,12 +60,15 @@ final class TrendInsightInputTests: XCTestCase {
                 + "which change matters most.",
             "- Stability Index: 85.2 (up 3.2 vs prior, better)",
             "- Active Computers: 99",
-            "- CIS Level 1: 78.0% (down 2.0 pp vs prior, worse)",
-            "- FileVault Encryption (up 2.0 pp vs prior, better): not encrypted on 8.0% of devices; the other 92.0% are fine",
-            "- On Current macOS: 70.0% (up 10.0 pp vs prior, better)",
-            "- CrowdStrike Falcon coverage (up 1.0 pp vs prior, better): not installed on 4.0% of devices; the other 96.0% are fine",
+            "- CIS Level 1: not met for 22.0% (up 2.0 pp vs prior, worse); the other 78.0% are fine",
+            "- FileVault Encryption: not encrypted on 8.0% of devices (down 2.0 pp vs prior, better); "
+                + "the other 92.0% are fine",
+            "- On Current macOS: not met for 30.0% (down 10.0 pp vs prior, better); "
+                + "the other 70.0% are fine",
+            "- CrowdStrike Falcon coverage: not installed on 4.0% of devices "
+                + "(down 1.0 pp vs prior, better); the other 96.0% are fine",
             "- \(stale): 11 (down 9 vs prior, better)",
-            "- Patch Compliance: 90.0% (up 5.0 pp vs prior, better)",
+            "- Patch Compliance: not met for 10.0% (down 5.0 pp vs prior, better); the other 90.0% are fine",
             "- Security Score (Weighted): 72.5 (up 2.5 vs prior, better)",
             "- Computers: 110",
             "Range: 2026-09-01 to 2026-09-15, 3 snapshots. Each value is the last snapshot in "

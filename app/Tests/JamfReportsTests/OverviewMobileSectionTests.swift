@@ -439,7 +439,7 @@ final class OverviewMobileSectionTests: XCTestCase {
         let text = lines(input)
 
         XCTAssertTrue(text.contains {
-            $0.hasPrefix("- Mobile passcode compliant") && $0.contains("up 8.7 pp vs prior, better")
+            $0.hasPrefix("- Mobile passcode compliant") && $0.contains("down 8.7 pp vs prior, better")
         })
         XCTAssertTrue(text.contains {
             $0.hasPrefix("- Stale mobile devices") && $0.contains("up 2 vs prior, worse")

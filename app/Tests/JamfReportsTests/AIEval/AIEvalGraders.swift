@@ -80,7 +80,7 @@ enum AIEvalGraders {
     static func directionAgrees(output: String, context: String) -> GradeResult {
         let verdicts: [(label: String, better: Bool)] = context.components(separatedBy: "\n")
             .compactMap { line in
-                guard let m = line.firstMatch(of: #/, (better|worse)\)$/#) else { return nil }
+                guard let m = line.firstMatch(of: #/, (better|worse)\)/#) else { return nil }
                 let body = line.drop { $0 == "-" || $0 == " " }
                 let label = body.split(maxSplits: 1, whereSeparator: { $0 == ":" })
                     .first.map(String.init) ?? ""
@@ -115,7 +115,7 @@ enum AIEvalGraders {
     private static let genericWords: Set<String> = [
         "enabled", "encrypted", "current", "mobile", "devices", "system", "protection",
         "compliant", "managed", "not", "the", "its", "their", "version", "release", "newest",
-        "other", "listed"]
+        "other", "listed", "met", "for", "fine"]
 
     /// A prompt line gives a share and its remainder ("Firewall enabled on 20% of devices; not
     /// enabled on 80%", in either order). A sentence that names the line, carries only the
@@ -125,19 +125,24 @@ enum AIEvalGraders {
     static func shareSideAgrees(output: String, context: String) -> GradeResult {
         let shares: [(keys: [String], good: Double)] = context.components(separatedBy: "\n")
             .compactMap { line in
-                // "<label>: <gap> on N% of devices; the other M% are fine", or the older
-                // "<label> on N% of devices; <gap> on M%".
-                guard let m = line.firstMatch(
+                // Gap first: "<label>: <gap> on N% of devices (change); the other M% are fine",
+                // or "<label>: not met for N% …". Label first, when the label is the gap or in
+                // the older wording: "<label> on N% of devices; <gap> on M%".
+                let a: String, b: String, good: Double
+                if let m = line.firstMatch(of: #/^- (.+?): (.+?) ([\d.]+)%(?: of devices)?(?: \([^)]*\))?; the other ([\d.]+)% are fine/#),
+                   let gap = Double(m.output.3), let rest = Double(m.output.4), gap != rest {
+                    (a, b, good) = (String(m.output.1).lowercased(), "", rest)
+                } else if let m = line.firstMatch(
                     of: #/^- (.+?),? on ([\d.]+)% of devices; (.+?) ([\d.]+)%/#),
-                      let first = Double(m.output.2), let second = Double(m.output.4),
-                      first != second else { return nil }
-                let (a, b) = (String(m.output.1).lowercased(), String(m.output.3).lowercased())
-                let firstIsGap = b.hasPrefix("the other")
-                    || a.contains("not ") || a.contains("behind")
+                    let first = Double(m.output.2), let second = Double(m.output.4),
+                    first != second {
+                    (a, b) = (String(m.output.1).lowercased(), String(m.output.3).lowercased())
+                    good = a.contains("not ") || a.contains("behind") ? second : first
+                } else { return nil }
                 var keys = (a + " " + b).split(whereSeparator: { !$0.isLetter }).map(String.init)
                     .filter { $0.count >= 3 && !genericWords.contains($0) }
                 if (a + b).contains("os current") { keys += ["macos"] }
-                return keys.isEmpty ? nil : (keys, firstIsGap ? second : first)
+                return keys.isEmpty ? nil : (keys, good)
             }
         var problems: [String] = []
         for sentence in sentences(of: output) {

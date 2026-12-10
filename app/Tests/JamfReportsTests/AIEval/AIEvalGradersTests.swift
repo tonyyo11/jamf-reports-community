@@ -166,7 +166,8 @@ final class AIEvalGradersTests: XCTestCase {
         for lines in [
             "- Firewall enabled on 20% of devices; not enabled on 80%\n"
                 + "- Gatekeeper enabled on 80% of devices; not enabled on 20%",
-            "- Firewall enabled: not enabled on 80% of devices; the other 20% are fine\n"
+            "- Firewall enabled: not enabled on 80% of devices (up 5 pp vs prior, worse); "
+                + "the other 20% are fine\n"
                 + "- Gatekeeper enabled: not enabled on 20% of devices; the other 80% are fine",
         ] {
             func passed(_ output: String) -> Bool {
