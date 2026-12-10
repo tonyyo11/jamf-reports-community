@@ -439,7 +439,7 @@ final class WorkspaceStore {
     var alertLevels: [AlertLevel] = []
     /// Raised when a collect, a Refresh, an in-app background run or a config save ends, so
     /// the Overview's issues reload (`overviewHealthLoadKey`). A `--tick` run in another
-    /// process is not seen here.
+    /// process is seen only by an Overview's minute poll (`noteBackgroundRunEnded`).
     private(set) var overviewReloadCount = 0
     /// A background run in another process ended: the Overview's issues and collecting line
     /// read again.
