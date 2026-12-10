@@ -163,10 +163,10 @@ extension DemoData {
         planStateBreakdown: [
             .init(label: "PlanCompleted", count: 12, colorHex: 0x30D158),
             .init(label: "CollectingOSUpdateStatus", count: 3, colorHex: 0x007AFF),
-            .init(label: "PendingPlanValidation", count: 2, colorHex: 0x007AFF),
+            .init(label: "PendingPlanValidation", count: 2, colorHex: 0xBF5AF2),
             .init(label: "PlanFailed", count: 3, colorHex: 0xFF453A),
-            .init(label: "PlanException", count: 3, colorHex: 0xFF453A),
-            .init(label: "PlanCanceled", count: 1, colorHex: 0xFF453A),
+            .init(label: "PlanException", count: 3, colorHex: 0xFF9F0A),
+            .init(label: "PlanCanceled", count: 1, colorHex: 0x8E8E93),
         ],
         errorDevices: updateErrorDevices,
         failedPlans: updateFailedPlans,
