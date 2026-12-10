@@ -78,7 +78,9 @@ struct FleetInsightInput: Sendable, Equatable {
         case higherIsBetter, lowerIsBetter, neutral
     }
 
-    /// `label` is a state phrase: a share reads "<label> on N% of devices; <complement> on M%".
+    /// `label` is a state phrase. A higher-is-better share leads with its gap, "<label>:
+    /// <complement> on M% of devices; the other N% are fine"; a lower-is-better one, whose
+    /// label is the gap, reads "<label> on N% of devices; <complement> on M%".
     /// `complement` is used only for `.percent` with non-neutral polarity; a `prior` of
     /// another `Value` case prints no change.
     struct Fact: Sendable, Equatable {
@@ -130,8 +132,9 @@ struct FleetInsightInput: Sendable, Equatable {
     thresholds: no line gives a target, so never say a figure is above or
     below one. Name only metrics that appear in the provided lines, and
     never mention device age, hardware age or warranty: none is provided.
-    A line that says "on N% of devices" gives the share of devices in that
-    state; any other percentage means what its label says. Say which direction
+    A line that says "on N% of devices" gives the share of devices in the
+    state named just before it, and "the other M% are fine" gives the rest;
+    any other percentage means what its label says. Say which direction
     is good using the line's own wording; never restate a percentage as its
     opposite.
     A line gives a change only as "up", "down" or "unchanged vs prior", and
@@ -218,7 +221,8 @@ extension FleetInsightInput {
             share("Firewall enabled", \.firewallPct, "not enabled"),
             share("Gatekeeper enabled", \.gatekeeperPct, "not enabled"),
             // The proxy and a benchmark's result, or two score definitions, do not compare.
-            share("Compliance" + proxy, \.compliancePct,
+            // "Compliance" alone merged with "Patch compliance" in the model's wording.
+            share("Compliance benchmark" + proxy, \.compliancePct,
                   comparable: previous?.complianceIsProxy == current.complianceIsProxy),
             current.securityScore.map {
                 Fact(label: "Security score", value: .number($0),
@@ -325,7 +329,7 @@ private func clean(_ field: String) -> String {
 }
 
 extension FleetInsightInput.Fact {
-    /// A share with a complement states both sides, so the model never has to
+    /// A share with a complement states both sides, gap first, so the model never has to
     /// invert "SIP enabled: 1.0%" itself. A neutral fact prints its value only.
     func line(format: PercentFormat) -> String {
         let label = clean(self.label), shown = clean(value.text(format: format))
@@ -337,6 +341,15 @@ extension FleetInsightInput.Fact {
                 .text(format: format)
             // A complement with its own comma would otherwise run into "on".
             let on = complement.contains(",") ? ", on" : " on"
+            // The gap leads: the on-device model words the first figure of a line as the
+            // problem, whichever side it is ("25% of devices have SIP disabled" for 25% on).
+            // The change is the label's (the good share's), so it stays beside the label:
+            // after the gap figure the model read it as the gap's ("better on 4% of devices").
+            if polarity == .higherIsBetter {
+                let moved = change(format: format).map { " (\($0))" } ?? ""
+                return "- \(label)\(moved): \(complement)\(on) \(rest) of devices; "
+                    + "the other \(shown) are fine"
+            }
             line = "- \(label) on \(shown) of devices; \(complement)\(on) \(rest)"
         }
         return change(format: format).map { line + " (\($0))" } ?? line

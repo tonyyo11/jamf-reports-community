@@ -61,11 +61,9 @@ final class TrendInsightInputTests: XCTestCase {
             "- Stability Index: 85.2 (up 3.2 vs prior, better)",
             "- Active Computers: 99",
             "- CIS Level 1: 78.0% (down 2.0 pp vs prior, worse)",
-            "- FileVault Encryption on 92.0% of devices; not encrypted on 8.0% "
-                + "(up 2.0 pp vs prior, better)",
+            "- FileVault Encryption (up 2.0 pp vs prior, better): not encrypted on 8.0% of devices; the other 92.0% are fine",
             "- On Current macOS: 70.0% (up 10.0 pp vs prior, better)",
-            "- CrowdStrike Falcon coverage on 96.0% of devices; not installed on 4.0% "
-                + "(up 1.0 pp vs prior, better)",
+            "- CrowdStrike Falcon coverage (up 1.0 pp vs prior, better): not installed on 4.0% of devices; the other 96.0% are fine",
             "- \(stale): 11 (down 9 vs prior, better)",
             "- Patch Compliance: 90.0% (up 5.0 pp vs prior, better)",
             "- Security Score (Weighted): 72.5 (up 2.5 vs prior, better)",

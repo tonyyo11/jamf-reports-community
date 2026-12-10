@@ -80,13 +80,13 @@ final class PostureInsightInputTests: XCTestCase {
             "Focus: which control accounts for most of the gap, and what to do first.",
             "- Macs in the security report: 10",
             // Most Macs failing first, as the Control Coverage Gaps bars order them.
-            "- Gatekeeper enabled on 60.0% of devices; off on 40.0%",
+            "- Gatekeeper enabled: off on 40.0% of devices; the other 60.0% are fine",
             "- Macs failing Gatekeeper: 4",
-            "- Firewall enabled on 70.0% of devices; off on 30.0%",
+            "- Firewall enabled: off on 30.0% of devices; the other 70.0% are fine",
             "- Macs failing Firewall: 3",
-            "- FileVault enabled on 80.0% of devices; off on 20.0%",
+            "- FileVault enabled: off on 20.0% of devices; the other 80.0% are fine",
             "- Macs failing FileVault: 2",
-            "- System Integrity Protection (SIP) enabled on 90.0% of devices; off on 10.0%",
+            "- System Integrity Protection (SIP) enabled: off on 10.0% of devices; the other 90.0% are fine",
             "- Macs failing SIP: 1",
             "- \(SecurityFleetCounts.p0PromptLabel): 6",
             "- \(SecurityFleetCounts.p1PromptLabel): 4",
@@ -112,7 +112,7 @@ final class PostureInsightInputTests: XCTestCase {
             "Posture insight",
             "Focus: which control accounts for most of the gap, and what to do first.",
             "- Macs in the security report: 3",
-            "- FileVault enabled on 33.3% of devices; off on 66.7%",
+            "- FileVault enabled: off on 66.7% of devices; the other 33.3% are fine",
             "- Macs failing FileVault: 1",
             "- Macs with FileVault off, hardware-encrypted (a warning, not failing): 1",
         ])
@@ -135,11 +135,11 @@ final class PostureInsightInputTests: XCTestCase {
         // The share is the FileVault tile's 2 of 4; of the two Macs off, one fails and the
         // policy does not count the other.
         XCTAssertEqual(Array(context[3...6]), [
-            "- FileVault enabled on 50.0% of devices; off on 50.0%",
+            "- FileVault enabled: off on 50.0% of devices; the other 50.0% are fine",
             "- Macs failing FileVault: 1",
             "- Macs with FileVault off, hardware-encrypted, not counted by this workspace's "
                 + "policy: 1",
-            "- System Integrity Protection (SIP) enabled on 100.0% of devices; off on 0.0%",
+            "- System Integrity Protection (SIP) enabled: off on 0.0% of devices; the other 100.0% are fine",
         ])
         XCTAssertFalse(context.contains { $0.contains("a warning, not failing") })
     }
@@ -158,7 +158,7 @@ final class PostureInsightInputTests: XCTestCase {
         ], policy: policy, hardware: HardwareEncryption.index(computers: computers()))
         let security = lines(FleetInsightInput.posture(.security(both.security)))
         XCTAssertEqual(Array(security[3...5]), [
-            "- FileVault enabled on 33.3% of devices; off on 66.7%",
+            "- FileVault enabled: off on 66.7% of devices; the other 33.3% are fine",
             "- Macs failing FileVault: 0",
             "- Macs with FileVault off (a warning, not failing): 2",
         ])
@@ -181,7 +181,7 @@ final class PostureInsightInputTests: XCTestCase {
             "firewall_enabled": 10, "gatekeeper_enabled": 10,
         ])], policy: SecurityControlPolicy(sip: .warning)).security
         let context = lines(FleetInsightInput.posture(.security(security)))
-        let sip = "- System Integrity Protection (SIP) enabled on 70.0% of devices; off on 30.0%"
+        let sip = "- System Integrity Protection (SIP) enabled: off on 30.0% of devices; the other 70.0% are fine"
         let start = try XCTUnwrap(context.firstIndex(of: sip))
         XCTAssertEqual(Array(context[start...(start + 2)]), [
             sip, "- Macs failing SIP: 0", "- Macs with SIP off (a warning, not failing): 3",

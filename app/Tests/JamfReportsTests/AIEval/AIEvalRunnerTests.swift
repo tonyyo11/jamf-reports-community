@@ -24,7 +24,9 @@ final class AIEvalRunnerTests: XCTestCase {
         try XCTSkipUnless(availability.isReady, "model unavailable: \(availability.message)")
 
         let trials = max(1, Int(env["JRC_AI_EVAL_TRIALS"] ?? "") ?? 3)
-        let cases = try AIEvalCases.all()
+        // JRC_AI_EVAL_ONLY=<text>: only the cases whose id contains it.
+        let only = env["JRC_AI_EVAL_ONLY"] ?? ""
+        let cases = try AIEvalCases.all().filter { only.isEmpty || $0.id.contains(only) }
         var records: [Trial] = []
         var passes: [String: (passed: Int, total: Int)] = [:]
 

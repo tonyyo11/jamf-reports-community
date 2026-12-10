@@ -340,8 +340,8 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         XCTAssertTrue(context.contains(
             "- Macs that did not report SIP (not counted as failing): 100"), context)
         XCTAssertTrue(context.contains(
-            "- System Integrity Protection (SIP) enabled on 1.0% of devices; "
-                + "off or not reported on 99.0%"), context)
+            "- System Integrity Protection (SIP) enabled: off or not reported on 99.0% of "
+                + "devices; the other 1.0% are fine"), context)
         XCTAssertFalse(context.contains("did not report FileVault"), context)
     }
 

@@ -375,7 +375,7 @@ final class OverviewMobileSectionTests: XCTestCase {
 
         XCTAssertTrue(text.contains("- Managed mobile devices: 118"))
         XCTAssertTrue(text.contains {
-            $0.hasPrefix("- Mobile passcode compliant on 95.7% of devices; not passcode compliant")
+            $0.hasPrefix("- Mobile passcode compliant: not passcode compliant on 4.3% of devices;")
         })
         XCTAssertTrue(text.contains { $0.hasPrefix("- Stale mobile devices") && $0.hasSuffix("6") })
         XCTAssertTrue(text.contains("- Jailbroken mobile devices: 0"))

@@ -11,7 +11,7 @@ struct GradeResult: Equatable {
 
 enum AIEvalGraders {
     static let names = ["noInventedNumbers", "noIdentifiers", "directionAgrees",
-                        "onlyListedMetrics", "shape"]
+                        "shareSideAgrees", "onlyListedMetrics", "shape"]
 
     // MARK: Rendering
 
@@ -108,6 +108,54 @@ enum AIEvalGraders {
                            detail: problems.joined(separator: "; "))
     }
 
+    // MARK: shareSideAgrees
+
+    private static let gapWords = ["lack", "without", " no ", " not ", "n't", "older", "outdated",
+                                   "behind", "disabled", "unprotected", "unencrypted", "missing"]
+    private static let genericWords: Set<String> = [
+        "enabled", "encrypted", "current", "mobile", "devices", "system", "protection",
+        "compliant", "managed", "not", "the", "its", "their", "version", "release", "newest",
+        "other", "listed"]
+
+    /// A prompt line gives a share and its remainder ("Firewall enabled on 20% of devices; not
+    /// enabled on 80%", in either order). A sentence that names the line, carries only the
+    /// good side's number and words it as a gap ("20% of devices have no firewall") has the
+    /// figure backwards. Skipped when both numbers appear, the sides are equal, or the sentence
+    /// names two lines.
+    static func shareSideAgrees(output: String, context: String) -> GradeResult {
+        let shares: [(keys: [String], good: Double)] = context.components(separatedBy: "\n")
+            .compactMap { line in
+                // "<label>: <gap> on N% of devices; the other M% are fine", or the older
+                // "<label> on N% of devices; <gap> on M%".
+                guard let m = line.firstMatch(
+                    of: #/^- (.+?),? on ([\d.]+)% of devices; (.+?) ([\d.]+)%/#),
+                      let first = Double(m.output.2), let second = Double(m.output.4),
+                      first != second else { return nil }
+                let (a, b) = (String(m.output.1).lowercased(), String(m.output.3).lowercased())
+                let firstIsGap = b.hasPrefix("the other")
+                    || a.contains("not ") || a.contains("behind")
+                var keys = (a + " " + b).split(whereSeparator: { !$0.isLetter }).map(String.init)
+                    .filter { $0.count >= 3 && !genericWords.contains($0) }
+                if (a + b).contains("os current") { keys += ["macos"] }
+                return keys.isEmpty ? nil : (keys, firstIsGap ? second : first)
+            }
+        var problems: [String] = []
+        for sentence in sentences(of: output) {
+            // "no change" says nothing about which side a figure is.
+            let lower = " " + sentence.lowercased().replacing(#/no (recent )?changes?/#, with: "")
+                + " "
+            let hits = shares.filter { $0.keys.contains(where: lower.contains) }
+            guard hits.count == 1, let hit = hits.first else { continue }
+            let found = numbers(in: sentence)
+            guard found.contains(hit.good),
+                  !found.contains(where: { abs($0 - (100 - hit.good)) < 0.05 }),
+                  gapWords.contains(where: lower.contains) else { continue }
+            problems.append("\(hit.good)% is the good side: \(sentence)")
+        }
+        return GradeResult(grader: "shareSideAgrees", passed: problems.isEmpty,
+                           detail: problems.joined(separator: "; "))
+    }
+
     // MARK: onlyListedMetrics
 
     /// What `FleetInsightInput.instructions` bans outright: device or hardware age and warranty.
@@ -191,6 +239,7 @@ enum AIEvalGraders {
         return [noInventedNumbers(output: output, context: context),
                 noIdentifiers(output: output, context: context),
                 directionAgrees(output: output, context: context),
+                shareSideAgrees(output: output, context: context),
                 onlyListedMetrics(output: output, context: context), shape(insight: insight)]
     }
 

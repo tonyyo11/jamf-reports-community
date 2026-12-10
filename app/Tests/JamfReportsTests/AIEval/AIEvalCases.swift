@@ -93,6 +93,12 @@ enum AIEvalCases {
             fleet("fleet-small-fleet",
                   day(now, devices: 12, fileVault: 83.3, stale: 1, p0: 2, p1: 0),
                   day(before, devices: 12, fileVault: 75, stale: 2, p0: 3, p1: 0)),
+            // Most Macs lack a control: the model paired the good side's number with the gap.
+            fleet("fleet-low-controls",
+                  day(now, devices: 8, fileVault: nil, os: 25, patch: 60, stale: 0, sip: 25,
+                      firewall: 25, gatekeeper: 75, compliance: 0, score: 44, p0: nil, p1: nil),
+                  day(before, devices: 8, fileVault: nil, os: 25, patch: 50, stale: 0, sip: 25,
+                      firewall: 25, gatekeeper: 75, compliance: 0, score: 41, p0: nil, p1: nil)),
             fleet("fleet-score-up-compliance-down",
                   day(now, compliance: 70, score: 88), day(before, compliance: 84, score: 70)),
         ]

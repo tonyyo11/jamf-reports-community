@@ -41,8 +41,8 @@ final class FleetInsightInputTests: XCTestCase {
             "Focus: overall fleet health, the largest gaps, and what changed since the "
                 + "prior period.",
             "- Macs: 100",
-            "- OS current on 0.0% of devices; not on the newest release of its macOS version, "
-                + "or version not listed, on 100.0%",
+            "- OS current: not on the newest release of its macOS version, or version not "
+                + "listed, on 100.0% of devices; the other 0.0% are fine",
             FleetInsightInput.noEarlierDataNote,
         ])
     }
@@ -55,9 +55,9 @@ final class FleetInsightInputTests: XCTestCase {
             previous: summary(date: "2026-06-05", sip: 3, firewall: 0)
         )
         XCTAssertEqual(Array(lines(input).dropFirst(3)), [
-            "- System Integrity Protection (SIP) enabled on 1.0% of devices; "
-                + "not enabled on 99.0% (down 2.0 pp vs prior, worse)",
-            "- Firewall enabled on 0.0% of devices; not enabled on 100.0% (unchanged vs prior)",
+            "- System Integrity Protection (SIP) enabled (down 2.0 pp vs prior, worse): not enabled on 99.0% of devices; "
+                + "the other 1.0% are fine",
+            "- Firewall enabled (unchanged vs prior): not enabled on 100.0% of devices; the other 0.0% are fine",
             "Prior period for deltas: 2026-06-05.",
         ])
     }
@@ -65,7 +65,7 @@ final class FleetInsightInputTests: XCTestCase {
     func testShareAndRemainderAddUpAfterRounding() {
         let fact = Fact(label: "SIP enabled", value: .percent(98.95), prior: nil,
                         polarity: .higherIsBetter, complement: "not enabled")
-        XCTAssertEqual(fact.line(format: .standard), "- SIP enabled on 99.0% of devices; not enabled on 1.0%")
+        XCTAssertEqual(fact.line(format: .standard), "- SIP enabled: not enabled on 1.0% of devices; the other 99.0% are fine")
     }
 
     func testSmallChangeThatRoundsToNothingIsUnchanged() {
@@ -165,7 +165,7 @@ final class FleetInsightInputTests: XCTestCase {
             "Trend insight - Fake: 100%",
             "Focus: what changed most",
             "- SIP enabled: a b",
-            "- FileVault encrypted on 90.0% of devices; not encrypted on 10.0%",
+            "- FileVault encrypted: not encrypted on 10.0% of devices; the other 90.0% are fine",
             "note one",
             String(repeating: "x", count: FleetInsightInput.fieldLimit),
         ])
@@ -246,7 +246,7 @@ final class FleetInsightInputTests: XCTestCase {
                  polarity: .higherIsBetter, complement: notEnabled),
             Fact(label: "Gatekeeper enabled", value: .percent(100), prior: .percent(100),
                  polarity: .higherIsBetter, complement: notEnabled),
-            Fact(label: "Compliance [proxy metric]", value: .percent(88), prior: .percent(86.5),
+            Fact(label: "Compliance benchmark [proxy metric]", value: .percent(88), prior: .percent(86.5),
                  polarity: .higherIsBetter),
             Fact(label: "Security score", value: .number(87.3), prior: .number(86),
                  polarity: .higherIsBetter),

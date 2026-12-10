@@ -162,6 +162,26 @@ final class AIEvalGradersTests: XCTestCase {
 
     // MARK: grade(...) and the case list
 
+    func testShareSideAgreesFlagsTheGoodNumberWordedAsAGap() {
+        for lines in [
+            "- Firewall enabled on 20% of devices; not enabled on 80%\n"
+                + "- Gatekeeper enabled on 80% of devices; not enabled on 20%",
+            "- Firewall enabled: not enabled on 80% of devices; the other 20% are fine\n"
+                + "- Gatekeeper enabled: not enabled on 20% of devices; the other 80% are fine",
+        ] {
+            func passed(_ output: String) -> Bool {
+                AIEvalGraders.shareSideAgrees(output: output, context: lines).passed
+            }
+            XCTAssertFalse(passed("20% of devices have no firewall protection."))
+            XCTAssertFalse(passed("80% of devices are not protected by Gatekeeper."))
+            XCTAssertTrue(passed("80% of devices have no firewall protection."))
+            XCTAssertTrue(passed("Firewall is enabled on 20% of devices."))
+            XCTAssertTrue(passed("Firewall is on for 20% of devices and not on for 80%."))
+            XCTAssertTrue(passed("Firewall and Gatekeeper are not on for 20% of devices."))
+            XCTAssertTrue(passed("Firewall enabled on 20% of devices, no change from prior."))
+        }
+    }
+
     func testGradeRunsEveryGraderForACardInsight() {
         let results = AIEvalGraders.grade(insight: insight(three), context: context)
         XCTAssertEqual(results.map(\.grader), AIEvalGraders.names)
