@@ -491,7 +491,8 @@ struct SchedulesView: View {
                 }
                 .width(min: 104, ideal: 104)
                 TableColumn("Outputs") { s in
-                    HStack(spacing: 4) {
+                    // Three output pills are wider than the column; they wrap under each other.
+                    WrappingRow(spacing: 4, lineSpacing: 4) {
                         if s.artifacts.isEmpty {
                             Text("—").foregroundStyle(Theme.Text.tertiary(contrast))
                         } else {
@@ -531,7 +532,8 @@ struct SchedulesView: View {
                 }
                 .width(28)
             }
-            .frame(minHeight: 280)
+            // Tall enough for its rows up to eight, so six schedules show without scrolling.
+            .frame(minHeight: min(max(CGFloat(filteredSchedules.count) * 64 + 34, 200), 546))
             .scrollContentBackground(.hidden)
         }
     }

@@ -207,12 +207,16 @@ struct UpdateStatusService: Sendable {
     }
 
     private static func makePlanStateSlices(from summary: [UpdateStateCount]) -> [Snapshot.Slice] {
-        summary.map { item in
-            Snapshot.Slice(
-                label: item.state,
-                count: item.count,
-                colorHex: planStateColor(for: item.state)
-            )
+        // States still in progress each take their own hue, in the order reported, so two of
+        // them are not both blue on the donut.
+        var inProgress = 0
+        return summary.map { item in
+            var color = planStateColor(for: item.state)
+            if color == nil {
+                color = inProgressHues[inProgress % inProgressHues.count]
+                inProgress += 1
+            }
+            return Snapshot.Slice(label: item.state, count: item.count, colorHex: color ?? 0x007AFF)
         }
     }
 
@@ -281,15 +285,19 @@ struct UpdateStatusService: Sendable {
         return words
     }
 
-    private static func planStateColor(for state: String) -> UInt32 {
-        let upper = state.uppercased()
+    /// Blue first, as before; none is a status colour.
+    private static let inProgressHues: [UInt32] = [0x007AFF, 0xBF5AF2, 0x64D2FF, 0x5E5CE6, 0xAC8E68]
+
+    /// The colour of a finished plan state; nil for one still in progress. Failed, exception
+    /// and canceled were all red, so the donut showed one red ring for three outcomes.
+    private static func planStateColor(for state: String) -> UInt32? {
+        let upper = state.uppercased().filter { $0 != "_" }
         switch upper {
-        case "PLANCOMPLETED":
-            return 0x30D158  // green
-        case let s where s.contains("PLANFAILED") || s.contains("PLANEXCEPTION") || s.contains("PLANCANCELED"):
-            return 0xFF453A  // red
-        default:
-            return 0x007AFF  // blue
+        case "PLANCOMPLETED": return 0x30D158  // green
+        case let s where s.contains("PLANFAILED"): return 0xFF453A  // red
+        case let s where s.contains("PLANEXCEPTION"): return 0xFF9F0A  // orange
+        case let s where s.contains("PLANCANCELED") || s.contains("PLANCANCELLED"): return 0x8E8E93  // gray
+        default: return nil
         }
     }
 }

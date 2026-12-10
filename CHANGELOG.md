@@ -68,6 +68,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The Overview's platform cards are ordered by device count, most first, so an iPad fleet no longer opens on its Macs. macOS comes first on a tie.
 - DDM Blueprints lists a blueprint's declarations as one row that opens to show them, instead of one row per declaration (42 near-identical rows for one blueprint on a test server).
 - Each Overview shows one line about collecting in place of the Jamf Pro Overview's separate stale-data banner, schedule-health banner, shared-workspace banner and summary-date chip. It says whether a collect is running, no data has been collected, a scheduled run is overdue or failing, the data is days old, no schedule is set, or collecting is on schedule, and a schedule problem stays visible while a collect runs. Behind it are when the last collect was, the day the figures are from, cached and missing sources, when the next run is due, and another Mac's run on a shared workspace. Jamf School and Jamf Protect-only Overviews get the line too. Other screens keep their own banners.
 - The issues list shows on every Overview (Jamf Pro, Jamf School and the Jamf Protect page of a Protect-only workspace) as well as on Fleet Overview, so someone who hid Fleet Overview still sees it. It sits above the Jamf Pro Overview's sections without being one of them, so a saved Overview layout is unchanged. The issues follow your alert rules. A `below` or `above` rule on FileVault, patch compliance, stale Macs, stale or jailbroken mobile devices, mobile OS current or the three Jamf Protect counts replaces the built-in level (FileVault below 90%, patch below 80%, stale above 5%, and so on), whether or not `alerts.enabled` is on; that switch still governs only the webhook, and Config Doctor now says so when rules exist and it is unset. The block now covers mobile devices, Jamf School and Jamf Protect too, and no longer lists a low stability score or every stale Mac. A stale share counts as an issue only when at least two devices are stale.
@@ -134,6 +135,11 @@ versions in this repository map to git tags.
 - Compliance Benchmarks no longer shows a green 0.0% beside every rule when no device has reported a result; it says so, and the rules show a dash.
 - Offline Outreach opens on the first tier that has Macs instead of an empty Offline tab.
 - Groups & Searches gives group names the width the mostly empty Description column had, and the full name shows on hover.
+- Jamf Protect's Computers list has column headings.
+- OS Updates gives each plan state its own colour on the donut; failed, exception and canceled were all red and every state in progress was blue.
+- Policies & Profiles shows each finding once instead of the check's name beside a sentence saying the same thing.
+- The View menu lists workspaces by name ("Switch to …") and only the ones that exist.
+- On Computers, the FileVault tile's caption says its gap count covers all security controls, so it no longer reads as FileVault's own.
 - Health Audit opens faster: its findings show as soon as they are read, and the integrity check and the cards below fill in after. Picking the newest saved snapshot is also quicker on every screen, most in a workspace with months of history.
 - On Patch Compliance, a Recent Failures action that reads "Error: … not successfully installed" is red, not green, and the Status Date shows the date and time in full.
 - Groups & Searches no longer draws a group's Empty and Unused labels over its member count, and Group Hygiene's group names have room.

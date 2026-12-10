@@ -16657,6 +16657,92 @@
         }
       }
     },
+    "%lld gaps across all security controls" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Lücken über alle Sicherheitskontrollen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld brechas en todos los controles de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lacunes sur l’ensemble des contrôles de sécurité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lacune su tutti i controlli di sicurezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全セキュリティ項目でギャップ%lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lacunas em todos os controles de segurança"
+          }
+        }
+      }
+    },
+    "%lld gaps across all security controls · %lld more hardware-encrypted, FileVault off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Lücken über alle Sicherheitskontrollen · %2$lld weitere mit Hardware-Verschlüsselung, FileVault aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld gaps across all security controls · %2$lld more hardware-encrypted, FileVault off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld brechas en todos los controles de seguridad · %2$lld más con cifrado por hardware y FileVault desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld lacunes sur l’ensemble des contrôles de sécurité · %2$lld de plus avec chiffrement matériel, FileVault désactivé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld lacune su tutti i controlli di sicurezza · %2$lld in più con crittografia hardware, FileVault disattivato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全セキュリティ項目でギャップ%1$lld 件 · ほかにハードウェア暗号化済みでFileVaultオフが%2$lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld lacunas em todos os controles de segurança · mais %2$lld com criptografia de hardware e FileVault desativado"
+          }
+        }
+      }
+    },
     "%lld group" : {
       "localizations" : {
         "de" : {
@@ -21829,92 +21915,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld agentes de segurança"
-          }
-        }
-      }
-    },
-    "%lld security gaps" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Sicherheitslücken"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld brechas de seguridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacunes de sécurité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacune di sicurezza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セキュリティギャップ%lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacunas de segurança"
-          }
-        }
-      }
-    },
-    "%lld security gaps · %lld more hardware-encrypted, FileVault off" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Sicherheitslücken · %lld weitere mit Hardware-Verschlüsselung, FileVault aus"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld security gaps · %2$lld more hardware-encrypted, FileVault off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld brechas de seguridad · %lld más con cifrado por hardware y FileVault desactivado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacunes de sécurité · %lld de plus avec chiffrement matériel, FileVault désactivé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacune di sicurezza · %lld in più con crittografia hardware, FileVault disattivato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セキュリティギャップ%lld 件 · ほかにハードウェア暗号化済みでFileVaultオフが%lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld lacunas de segurança · mais %2$lld com criptografia de hardware e FileVault desativado"
           }
         }
       }
@@ -86155,6 +86155,46 @@
         }
       }
     },
+    "Last Connection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Verbindung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière connexion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultima connessione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終接続"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última conexão"
+          }
+        }
+      }
+    },
     "Last Contact" : {
       "localizations" : {
         "de" : {
@@ -86231,6 +86271,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O último contato está atual, mas o último check-in está atrasado em mais de %lld dias: o MDM alcança estes Macs e o binário do Jamf não. Verifique se o binário do Jamf está instalado e se seus daemons de inicialização estão carregados, execute sudo jamf policy no Mac e verifique o caminho de rede até o Jamf Pro."
+          }
+        }
+      }
+    },
+    "Last Disconnection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Trennung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última desconexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière déconnexion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultima disconnessione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終切断"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última desconexão"
           }
         }
       }
@@ -115230,6 +115310,46 @@
         }
       }
     },
+    "Plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plano"
+          }
+        }
+      }
+    },
     "Plan State Distribution" : {
       "localizations" : {
         "de" : {
@@ -138122,6 +138242,46 @@
         }
       }
     },
+    "Signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaturen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signatures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firme"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シグネチャ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assinaturas"
+          }
+        }
+      }
+    },
     "Signatures behind" : {
       "localizations" : {
         "de" : {
@@ -143091,42 +143251,42 @@
         }
       }
     },
-    "Switch to Profile %lld" : {
+    "Switch to %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu Profil %lld wechseln"
+            "value" : "Zu %@ wechseln"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar al perfil %lld"
+            "value" : "Cambiar a %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passer au profil %lld"
+            "value" : "Passer à %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passa al profilo %lld"
+            "value" : "Passa a %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "プロファイル%lldに切り替え"
+            "value" : "%@に切り替え"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alternar para o perfil %lld"
+            "value" : "Alternar para %@"
           }
         }
       }

@@ -72,14 +72,15 @@ struct JamfReportsApp: App {
             // indices are no-ops. Guard skips a redundant switch to the active profile.
             CommandGroup(after: .sidebar) {
                 ForEach(1...9, id: \.self) { n in
-                    Button("Switch to Profile \(n)") {
-                        if let p = profileAt(index: n - 1, in: workspace.workspaceMenuProfiles),
-                           p.name != workspace.profile {
-                            workspace.setProfile(p.name)
+                    // Named, and listed only where a workspace exists: nine numbered items said
+                    // nothing about which workspace each opens.
+                    if let p = profileAt(index: n - 1, in: workspace.workspaceMenuProfiles) {
+                        Button(L("Switch to \(p.name)")) {
+                            if p.name != workspace.profile { workspace.setProfile(p.name) }
                         }
+                        .keyboardShortcut(AppShortcut.profileSwitchers[n - 1])
+                        .disabled(presentController.windowsCovered)
                     }
-                    .keyboardShortcut(AppShortcut.profileSwitchers[n - 1])
-                    .disabled(presentController.windowsCovered)
                 }
             }
 

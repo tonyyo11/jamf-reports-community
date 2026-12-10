@@ -304,6 +304,24 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(colorByState["CollectingOSUpdateStatus"], 0x007AFF)     // blue
     }
 
+    /// Failed, exception and canceled were one red, and every state in progress one blue.
+    func testPlanStatesEachTakeTheirOwnColour() throws {
+        let json = #"""
+        [{"total": 7, "status_summary": [], "plan_total": 7, "plan_state_summary": [
+            {"state": "PlanFailed", "count": 1}, {"state": "PlanException", "count": 1},
+            {"state": "PlanCanceled", "count": 1}, {"state": "PlanCompleted", "count": 1},
+            {"state": "Init", "count": 1}, {"state": "PendingPlanValidation", "count": 1},
+            {"state": "CollectingOSUpdateStatus", "count": 1}]}]
+        """#
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("plan-colours-\(UUID().uuidString).json")
+        try Data(json.utf8).write(to: tmp)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let slices = try XCTUnwrap(UpdateStatusService.load(from: tmp)).planStateBreakdown
+        XCTAssertEqual(slices.count, 7)
+        XCTAssertEqual(Set(slices.map(\.colorHex)).count, 7)
+    }
+
     /// 2.8.1 visual pass: the donut legend and the Failed Plans pills printed
     /// the raw enum (`PlanCompleted`; the pill upper-cased `PlanException` to
     /// `PLANEXCEPTION`).

@@ -735,6 +735,7 @@ struct ProtectView: View {
 
                 if !displayedComputers.isEmpty {
                     VStack(spacing: 0) {
+                        computerHeaderRow
                         ForEach(
                             Array(displayedComputers.enumerated()), id: \.offset
                         ) { index, computer in
@@ -743,6 +744,43 @@ struct ProtectView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Headings over the same widths as `computerRow`, on one line or two as the rows are; the
+    /// pills and second-line values had no labels.
+    private var computerHeaderRow: some View {
+        let identity: [(String, CGFloat, Alignment)] = [
+            (L("Computer"), 140, .leading), (L("Plan"), 80, .leading),
+            (L("Web Protection"), 92, .center), (L("Full Disk Access"), 56, .center),
+            (L("Connection"), 88, .center)
+        ]
+        let agent: [(String, CGFloat, Alignment)] = [
+            (L("Last Connection"), 80, .trailing), (L("Signatures"), 56, .trailing),
+            (L("Last Disconnection"), 150, .leading)
+        ]
+        func cells(_ columns: [(String, CGFloat, Alignment)]) -> some View {
+            ForEach(columns, id: \.0) { title, width, alignment in
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.Text.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(alignment == .center ? .center : .leading)
+                    .frame(width: width, alignment: alignment)
+            }
+        }
+        return VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: 12) { cells(identity); cells(agent) }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .bottom, spacing: 12) { cells(identity) }
+                    HStack(alignment: .bottom, spacing: 12) { cells(agent) }.padding(.leading, 152)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 6)
+            .accessibilityHidden(true)
+            Divider().background(Theme.Colors.hairline)
         }
     }
 

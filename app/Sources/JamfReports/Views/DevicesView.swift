@@ -766,8 +766,9 @@ struct DevicesView: View {
         guard figures.fileVaultPercent != nil else { return L("No Mac reports FileVault") }
         let gaps = figures.securityGapCount
         let moved = figures.fileVaultOffHardwareEncryptedCount
-        guard moved > 0 else { return L("\(gaps) security gaps") }
-        return L("\(gaps) security gaps · \(moved) more hardware-encrypted, FileVault off")
+        // "97 security gaps" under "FileVault 99%" read as FileVault's own gaps.
+        guard moved > 0 else { return L("\(gaps) gaps across all security controls") }
+        return L("\(gaps) gaps across all security controls · \(moved) more hardware-encrypted, FileVault off")
     }
 
     private var inventoryTable: some View {

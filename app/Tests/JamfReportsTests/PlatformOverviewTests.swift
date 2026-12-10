@@ -19,12 +19,15 @@ final class PlatformOverviewTests: XCTestCase {
         platform.adoption.first { $0.key == key }?.points.map(\.percent) ?? []
     }
 
-    func testPlatformsComeFromTheNewestMapMacOSFirst() throws {
+    func testPlatformsComeFromTheNewestMapMostDevicesFirst() throws {
         let overview = PlatformOverview.build([
             day("2026-11-20", ["visionOS 26": 1, "macOS 26": 3, "iPadOS 18": 2, "iOS 26": 4]),
         ])
-        XCTAssertEqual(overview.platforms.map(\.name), ["macOS", "iOS", "iPadOS", "visionOS"])
-        let mac = try XCTUnwrap(overview.platforms.first)
+        XCTAssertEqual(overview.platforms.map(\.name), ["iOS", "macOS", "iPadOS", "visionOS"])
+        // macOS wins a tie.
+        let tied = PlatformOverview.build([day("2026-11-20", ["iOS 26": 3, "macOS 26": 3])])
+        XCTAssertEqual(tied.platforms.map(\.name), ["macOS", "iOS"])
+        let mac = try XCTUnwrap(overview.platforms.first { $0.isMac })
         XCTAssertEqual(mac.devices, 3)
         XCTAssertEqual(mac.versions.map(\.key), ["macOS 26"])
         XCTAssertEqual(mac.versions.first?.percent, 100)
@@ -146,7 +149,7 @@ final class PlatformOverviewTests: XCTestCase {
         let overview = PlatformOverview.build([day("2026-11-20", [
             "macOS 26": 3, "iOS 26": 5, "iPadOS 26": 4, "Alpha 1": 1, "Bravo 1": 1,
             "Charlie 1": 1, "Delta 1": 1, "\u{202E}\u{7} 1": 1])])
-        XCTAssertEqual(overview.platforms.map(\.name), ["macOS", "iOS", "iPadOS", "Alpha", "Bravo"])
+        XCTAssertEqual(overview.platforms.map(\.name), ["iOS", "iPadOS", "macOS", "Alpha", "Bravo"])
     }
 
     /// A count past `maxSummaryNumber` is skipped like a bad one, so the sums cannot overflow
@@ -240,9 +243,10 @@ final class PlatformOverviewTests: XCTestCase {
         let overview = PlatformOverview.build([
             day("2026-11-20", ["macOS 15": 12, "iPadOS 18": 300, "tvOS 18": 4], osCurrent: 75),
         ])
-        XCTAssertEqual(overview.platforms.map(\.name), ["macOS", "iPadOS", "tvOS"])
-        XCTAssertEqual(overview.platforms.first?.onCurrentRelease, 75)
-        XCTAssertNil(overview.platforms.first?.modelFamilies)
+        XCTAssertEqual(overview.platforms.map(\.name), ["iPadOS", "macOS", "tvOS"])
+        let mac = try XCTUnwrap(overview.platforms.first { $0.isMac })
+        XCTAssertEqual(mac.onCurrentRelease, 75)
+        XCTAssertNil(mac.modelFamilies)
         XCTAssertNil(overview.mobileOSCurrent)
     }
 

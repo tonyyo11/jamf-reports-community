@@ -217,19 +217,16 @@ struct PolicyProfileView: View {
                     }
                     .width(min: 180, ideal: 180)
 
+                    // jamf-cli's detail restates the check ("No scope" beside "No targets in
+                    // scope"), so one column shows its sentence, or the check's name without one.
                     TableColumn("Finding") { finding in
-                        Text(ManagementDetail.policyCheckValue(finding.check))
+                        Text(finding.detail.isEmpty
+                             ? ManagementDetail.policyCheckValue(finding.check) : finding.detail)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .help(ManagementDetail.policyCheckValue(finding.check))
                     }
-                    .width(min: 120, ideal: 120)
-
-                    TableColumn("Detail") { finding in
-                        Text(finding.detail)
-                            .font(.callout)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    }
-                    .width(min: 150, ideal: 150)
+                    .width(min: 200, ideal: 270)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
                     if let finding = sortedFindings.first(where: { $0.id == ids.first }) {

@@ -288,7 +288,7 @@ private struct GroupTableCard: View {
             }
             // Names carry a prefix and a long tail ("… CIS Level 1 (monitor only) – Sequoia"),
             // so the name gets the width a mostly empty Description had.
-            .width(min: 160, ideal: 310)
+            .width(min: 160, ideal: 290)
 
             TableColumn("Type") { wrapper in
                 Pill(
@@ -324,14 +324,14 @@ private struct GroupTableCard: View {
                     .truncationMode(.tail)
                     .help(text)
             }
-            .width(min: 60, ideal: 60)
+            .width(min: 84, ideal: 84)
 
             TableColumn("ID") { wrapper in
                 Text(wrapper.group.id.map(String.init) ?? "—")
                     .font(Theme.Fonts.mono(11))
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
-            .width(min: 50, ideal: 50)
+            .width(min: 46, ideal: 46)
         }
         .contextMenu(forSelectionType: String.self) { ids in
             if let wrapper = visible.first(where: { $0.id == ids.first }) {

@@ -82,10 +82,12 @@ struct PlatformOverview: Equatable, Sendable {
             .compactMap { day in day.osMajorCounts.map { (day.parsedDate, byPlatform($0)) } }
 
         func devices(_ name: String) -> Int { current[name]?.values.reduce(0, +) ?? 0 }
-        // macOS first, then the most devices, so the card cap drops the smallest platforms.
+        // The most devices first, so an iPad fleet does not open on its two Macs and the card
+        // cap drops the smallest platforms; macOS wins a tie.
         let names = current.keys.sorted {
+            if devices($0) != devices($1) { return devices($0) > devices($1) }
             if ($0 == macPlatform) != ($1 == macPlatform) { return $0 == macPlatform }
-            return (devices($1), $0) < (devices($0), $1)
+            return $0 < $1
         }
         let platforms = names.prefix(ManagementHealth.maxShownValues).compactMap { name -> Platform? in
             guard let today = current[name] else { return nil }
