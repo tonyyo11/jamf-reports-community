@@ -790,10 +790,14 @@ struct ProtectView: View {
         }
         .frame(width: 140, alignment: .leading)
 
+        // A long plan name ("Protect NFR Threat Prevention") wrapped to three lines in 80 pt
+        // and pushed the agent line down; two lines, with the whole name on hover.
         Text(computer.planName ?? "—")
             .font(.caption.monospaced())
             .foregroundStyle(Theme.Text.tertiary(contrast))
+            .lineLimit(2)
             .frame(width: 80, alignment: .leading)
+            .help(computer.planName ?? "")
 
         // INACTIVE fits the 92 pt column. UNKNOWN, which both columns can show, is wider
         // than the 56 pt Full Disk Access column and overhangs it; `Pill` is fixed-size,
