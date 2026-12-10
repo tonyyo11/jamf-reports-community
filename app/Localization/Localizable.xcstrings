@@ -29360,42 +29360,42 @@
         }
       }
     },
-    "A small line beside each metric's change on Trends. Off shows only the change; the button still opens the full chart." : {
+    "A small line on each Overview card and in each metric button on Trends. Off leaves the figure and its change; cards and buttons still open the full chart." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine kleine Linie neben der Änderung jeder Kennzahl in Trends. Aus zeigt nur die Änderung; die Schaltfläche öffnet weiterhin das vollständige Diagramm."
+            "value" : "Eine kleine Linie auf jeder Karte der Übersicht und in jeder Kennzahl-Schaltfläche in Trends. Aus bleiben der Wert und seine Änderung; Karten und Schaltflächen öffnen weiterhin das vollständige Diagramm."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una pequeña línea junto al cambio de cada métrica en Tendencias. Desactivado, solo se muestra el cambio; el botón sigue abriendo el gráfico completo."
+            "value" : "Una pequeña línea en cada tarjeta de Resumen y en cada botón de métrica de Tendencias. Desactivado, quedan la cifra y su cambio; las tarjetas y los botones siguen abriendo el gráfico completo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une petite courbe à côté de la variation de chaque indicateur dans Tendances. Désactivé, seule la variation s'affiche ; le bouton ouvre toujours le graphique complet."
+            "value" : "Une petite courbe sur chaque carte de Vue d’ensemble et dans chaque bouton d'indicateur de Tendances. Désactivé, il reste la valeur et sa variation ; les cartes et les boutons ouvrent toujours le graphique complet."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una piccola linea accanto alla variazione di ogni metrica in Tendenze. Disattivato mostra solo la variazione; il pulsante apre comunque il grafico completo."
+            "value" : "Una piccola linea su ogni scheda di Panoramica e in ogni pulsante delle metriche in Tendenze. Disattivato restano il valore e la sua variazione; schede e pulsanti aprono comunque il grafico completo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トレンドで各指標の変化の横に表示する小さな線。オフにすると変化のみを表示します。ボタンを押すと引き続き完全なグラフを開きます。"
+            "value" : "概要の各カードと、トレンドの各指標ボタンに表示する小さな線。オフにすると数値とその変化のみを表示します。カードとボタンは引き続き完全なグラフを開きます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma pequena linha ao lado da variação de cada métrica em Tendências. Desligado, mostra só a variação; o botão continua abrindo o gráfico completo."
+            "value" : "Uma pequena linha em cada cartão de Visão geral e em cada botão de métrica de Tendências. Desligado, ficam o valor e sua variação; os cartões e os botões continuam abrindo o gráfico completo."
           }
         }
       }
@@ -92207,46 +92207,6 @@
         }
       }
     },
-    "Mini charts in Trends buttons" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mini-Diagramme in den Trends-Schaltflächen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minigráficos en los botones de Tendencias"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mini-graphiques dans les boutons de Tendances"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mini grafici nei pulsanti di Tendenze"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "トレンドのボタン内のミニグラフ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minigráficos nos botões de Tendências"
-          }
-        }
-      }
-    },
     "Minimal" : {
       "comment" : "Picker option for webhook detail. Adjective: only counts are sent.",
       "localizations" : {
@@ -137390,6 +137350,46 @@
         }
       }
     },
+    "Show trend lines on cards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trendlinien auf Karten anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar líneas de tendencia en las tarjetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les courbes de tendance sur les cartes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra le linee di tendenza sulle schede"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カードにトレンドラインを表示"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar linhas de tendência nos cartões"
+          }
+        }
+      }
+    },
     "Showing %lld of %lld" : {
       "localizations" : {
         "de" : {
@@ -147700,42 +147700,42 @@
         }
       }
     },
-    "The metric tiles you pick below, each with its trend." : {
+    "The metric tiles you pick below, each with its change." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die unten gewählten Kennzahlkarten, jeweils mit ihrem Trend."
+            "value" : "Die unten gewählten Kennzahlkarten, jeweils mit ihrer Änderung."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los mosaicos de métricas que elija abajo, cada uno con su tendencia."
+            "value" : "Los mosaicos de métricas que elija abajo, cada uno con su cambio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les tuiles de métriques que vous choisissez ci-dessous, chacune avec sa tendance."
+            "value" : "Les tuiles de métriques que vous choisissez ci-dessous, chacune avec sa variation."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli indicatori scelti qui sotto, ciascuno con la propria tendenza."
+            "value" : "Gli indicatori scelti qui sotto, ciascuno con la propria variazione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以下で選択する指標タイルと、それぞれのトレンド。"
+            "value" : "以下で選択する指標タイルと、それぞれの変化。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os cartões de métricas que você escolher abaixo, cada um com sua tendência."
+            "value" : "Os cartões de métricas que você escolher abaixo, cada um com sua variação."
           }
         }
       }

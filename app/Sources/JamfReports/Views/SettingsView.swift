@@ -771,7 +771,7 @@ struct SettingsView: View {
     /// at 24h, so most users want them.
     @AppStorage("skipExpensiveCollections") private var skipExpensiveCollections: Bool = false
     @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
-    @AppStorage("trendPillMiniCharts") private var showsPillMiniCharts = true
+    @AppStorage(CardTrendLines.key) private var showsCardTrendLines = CardTrendLines.defaultValue
 
     private var dataAndChartsCard: some View {
         Card(padding: 18) {
@@ -805,12 +805,12 @@ struct SettingsView: View {
                 )
                 Divider().background(Theme.Hairline.standard)
                 settingsRow(
-                    label: L("Mini charts in Trends buttons"),
-                    sub: ManagedPreference.isForced("trendPillMiniCharts")
+                    label: L("Show trend lines on cards"),
+                    sub: ManagedPreference.isForced(CardTrendLines.key)
                         ? ManagedPreference.note
-                        : L("A small line beside each metric's change on Trends. Off shows only the change; the button still opens the full chart."),
-                    trailing: PNPToggle(isOn: $showsPillMiniCharts)
-                        .disabled(ManagedPreference.isForced("trendPillMiniCharts"))
+                        : L("A small line on each Overview card and in each metric button on Trends. Off leaves the figure and its change; cards and buttons still open the full chart."),
+                    trailing: PNPToggle(isOn: $showsCardTrendLines)
+                        .disabled(ManagedPreference.isForced(CardTrendLines.key))
                 )
             }
         }

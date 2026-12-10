@@ -85,11 +85,12 @@
 								<true/>
 
 								<!--
-									key:     trendPillMiniCharts
-									value:   boolean, default true
-									The small line in each metric button on Trends.
+									key:     cardTrendLines
+									value:   boolean, default true (this example turns it off)
+									The small trend line on each Overview card and in each
+									metric button on Trends.
 								-->
-								<key>trendPillMiniCharts</key>
+								<key>cardTrendLines</key>
 								<false/>
 
 								<!--

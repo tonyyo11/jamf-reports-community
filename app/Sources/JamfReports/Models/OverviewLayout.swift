@@ -42,7 +42,7 @@ enum OverviewSection: String, CaseIterable, Identifiable, Sendable {
         case .managedDevices:
             L("Computers and mobile devices in the latest daily summary.")
         case .scoreCards:
-            L("The metric tiles you pick below, each with its trend.")
+            L("The metric tiles you pick below, each with its change.")
         case .aiInsight:
             L("A plain-language reading of the latest summary, generated on this Mac.")
         case .changes:

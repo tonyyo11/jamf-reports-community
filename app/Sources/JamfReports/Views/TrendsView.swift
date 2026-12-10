@@ -10,7 +10,7 @@ struct TrendsView: View {
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
     /// The small line in each metric pill (Settings › Data & Charts); off leaves the change,
     /// and the pill still opens the full chart.
-    @AppStorage("trendPillMiniCharts") var showsPillMiniCharts = true
+    @AppStorage(CardTrendLines.key) var showsPillMiniCharts = CardTrendLines.defaultValue
     @AppStorage(ComparedChartSelection.storageKey) var comparedStored = ""
 
     /// Shared, navigation-surviving instance (see WorkspaceStore.trendStore) so

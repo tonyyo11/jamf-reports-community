@@ -132,6 +132,15 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertTrue(snap.scoreCards.contains { $0.figure.metric == .mobileManaged })
     }
 
+    func testPresentTilesNeverDrawATrendLine() throws {
+        let snap = make(days.map { summary($0) }, products: pro(.macsOnly))
+        let tile = try XCTUnwrap(snap.tiles.first)
+        // Nil, not the figure's series: a tile asked to draw would carry the array.
+        XCTAssertNil(PresentTileGrid.statTile(tile).sparkValues)
+        XCTAssertNotNil(
+            StatTile(figure: tile.figure, caption: tile.caption, showsTrendLine: true).sparkValues)
+    }
+
     func testProtectOnlyIsFiveCountTilesWithTheSeveritySplit() {
         let snap = make(
             days.map { summary($0, macs: 0, protect: true) },

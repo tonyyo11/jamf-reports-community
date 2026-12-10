@@ -116,4 +116,14 @@ final class ScoreCardFiguresTests: XCTestCase {
         XCTAssertEqual(ScoreCardFigures.devicesCaption(computers: 3, mobile: 2),
                        "3 computers · 2 mobile")
     }
+
+    func testTheTileDrawsItsTrendLineOnlyWhenAsked() {
+        let fileVault = figure(.fileVault)
+        XCTAssertEqual(StatTile(figure: fileVault, showsTrendLine: true).sparkValues, [80, 85])
+        XCTAssertNil(StatTile(figure: fileVault, showsTrendLine: false).sparkValues)
+        // The figure keeps its series: "has data" reads it whatever the switch says.
+        XCTAssertFalse(fileVault.sparkline.isEmpty)
+        XCTAssertEqual(CardTrendLines.key, "cardTrendLines")
+        XCTAssertTrue(CardTrendLines.defaultValue)
+    }
 }

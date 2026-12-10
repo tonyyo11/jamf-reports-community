@@ -49,10 +49,15 @@ struct PresentTileGrid: View {
     var body: some View {
         EqualHeightTileGrid(minTileWidth: 220) {
             ForEach(tiles) { tile in
-                StatTile(figure: tile.figure, caption: tile.caption)
+                Self.statTile(tile)
                     .modifier(StatTileHealthModifier(isDanger: tile.figure.isDanger))
             }
         }
+    }
+
+    /// Present never draws trend lines, whatever the Settings switch says.
+    static func statTile(_ tile: PresentTile) -> StatTile {
+        StatTile(figure: tile.figure, caption: tile.caption, showsTrendLine: false)
     }
 }
 

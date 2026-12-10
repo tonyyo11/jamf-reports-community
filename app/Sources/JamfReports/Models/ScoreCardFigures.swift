@@ -140,16 +140,24 @@ enum ScoreCardFigures {
     }
 }
 
+/// The one switch for the small trend lines on Overview cards and Trends buttons
+/// (Settings › Data & Charts), also a managed preference.
+enum CardTrendLines {
+    static let key = "cardTrendLines"
+    static let defaultValue = true
+}
+
 extension StatTile {
     /// The one drawing path for a score-card figure; `caption` takes the place of its sub text.
-    init(figure: ScoreCardFigure, caption: String? = nil) {
+    /// The figure keeps its series either way, since "has data" reads it.
+    init(figure: ScoreCardFigure, caption: String? = nil, showsTrendLine: Bool) {
         self.init(
             label: figure.title,
             value: figure.valueText,
             sub: caption ?? figure.subText,
             delta: figure.deltaText,
             deltaTrend: figure.trend,
-            sparkValues: figure.sparkline,
+            sparkValues: showsTrendLine ? figure.sparkline : nil,
             sparkColor: Color(hex: figure.metric.colorHex),
             fillsHeight: true,
             labelLineLimit: figure.labelLineLimit,

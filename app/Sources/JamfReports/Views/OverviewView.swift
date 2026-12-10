@@ -24,6 +24,7 @@ struct OverviewView: View {
     /// audit-derived workbook content is current. Shared with GenerateSheet.
     @AppStorage("includeAuditInGenerate") var includeAuditInGenerate = false
     @AppStorage(OSVersionName.groupsSmallVersionsKey) var groupsSmallOSVersions = true
+    @AppStorage(CardTrendLines.key) var showsCardTrendLines = CardTrendLines.defaultValue
     /// T-13 fingerprints captured from the live generate log so the success
     /// toast can surface the first artifact's 12-char short hash. Cleared
     /// after each run completes. PR-15.

@@ -100,7 +100,7 @@ extension OverviewView {
             label: L("Devices"),
             value: "\(total)",
             sub: caption,
-            sparkValues: spark,
+            sparkValues: showsCardTrendLines ? spark : nil,
             sparkColor: Color(hex: sparkMetric.colorHex),
             // The total adds mobile devices, which Computers does not list, so only a fleet
             // with none opens there.
@@ -177,7 +177,7 @@ extension OverviewView {
         // title is the operator's baseline label, often one long audit-plist file name
         // with no break to wrap at; it takes one line so its figure stays level with
         // its neighbours, and the tooltip carries the whole name.
-        return StatTile(figure: figure)
+        return StatTile(figure: figure, showsTrendLine: showsCardTrendLines)
             .help(figure.title)
             // The label can be an operator-configured string (compliance baseline
             // name, EDR agent name) with no length guarantee — in the field these
