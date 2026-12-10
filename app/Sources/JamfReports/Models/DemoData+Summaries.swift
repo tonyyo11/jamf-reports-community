@@ -366,6 +366,18 @@ extension DemoData {
         return formatter.string(from: referenceDate.addingTimeInterval(-Double(days) * 86_400))
     }
 
+    /// `workspace`'s card: the Mac counts below with its own mobile days; a School workspace's
+    /// summaries carry mobile figures only.
+    static func overviewChanges(for workspace: String, format: PercentFormat) -> OverviewChanges? {
+        let summaries = fleetSummaries(for: workspace)
+        if environmentProducts(for: workspace).isSchool {
+            return OverviewChanges.build(summaries: summaries, format: format)
+        }
+        var changes = overviewChanges
+        changes.mobile = MobileChanges.build(summaries: summaries, format: format)
+        return changes
+    }
+
     static let overviewChanges: OverviewChanges = {
         OverviewChanges(
             day: SummaryJSONParser.dateFormatter.string(from: referenceDate),

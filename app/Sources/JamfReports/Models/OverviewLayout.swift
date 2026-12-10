@@ -46,7 +46,7 @@ enum OverviewSection: String, CaseIterable, Identifiable, Sendable {
         case .aiInsight:
             L("A plain-language reading of the latest summary, generated on this Mac.")
         case .changes:
-            L("Macs that enrolled, left, went stale or turned FileVault off, and patch policy failures, since the collect on an earlier day.")
+            L("Macs that enrolled, left, went stale or turned FileVault off, patch policy failures, and mobile device counts, since the collect on an earlier day.")
         case .osDistribution:
             L("Macs per macOS version, and the share on a current release.")
         case .mobileDevices:
@@ -90,8 +90,8 @@ enum OverviewSection: String, CaseIterable, Identifiable, Sendable {
     ) -> OverviewAvailability {
         switch self {
         case .changes:
-            guard hasJamfPro else { return .leftOut(L("Needs Jamf Pro.")) }
-            return composition.allowsMacs ? .shown : .leftOut(L("No Macs in this environment."))
+            // Macs or mobile devices: every Jamf Pro fleet can have a comparison.
+            return hasJamfPro ? .shown : .leftOut(L("Needs Jamf Pro."))
         case .osDistribution, .topFailingRules, .securityAgents, .recentActivity:
             return composition.allowsMacs ? .shown : .leftOut(L("No Macs in this environment."))
         case .mobileDevices:
@@ -260,7 +260,7 @@ struct OverviewUnavailable: Equatable, Sendable {
         L("None of the selected score cards applies here: the security policy does not count its control (Config › Scoring), or this environment has no devices of its type.")
     }
     static var noComparisonYet: String {
-        L("No comparison yet: needs computers collected on two different days.")
+        L("No comparison yet: needs devices collected on two different days.")
     }
 }
 

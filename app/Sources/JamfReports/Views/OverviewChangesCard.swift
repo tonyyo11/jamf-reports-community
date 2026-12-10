@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The Overview's "Since last collect" section. A count above 0 opens the Macs behind it in
-/// Computers (benchmark rules open Compliance Benchmarks); the rest are text.
+/// Computers (benchmark rules open Compliance Benchmarks); the rest, mobile rows included, are
+/// text.
 struct OverviewChangesCard: View {
     let changes: OverviewChanges
     /// Today's date as the summaries write it; the card names the day when it differs.
@@ -25,7 +26,8 @@ struct OverviewChangesCard: View {
                         .foregroundStyle(Theme.Text.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                rows(changes.computerRows + [changes.benchmarkRow].compactMap { $0 })
+                let macRows = changes.computerRows + [changes.benchmarkRow].compactMap { $0 }
+                if !macRows.isEmpty { rows(macRows) }
                 if !changes.patchRows.isEmpty {
                     Text(changes.patchScanDay.map {
                         L("Since the last patch scan (\(FleetInsightInput.safeDate($0)))")
@@ -39,6 +41,17 @@ struct OverviewChangesCard: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
                     rows(changes.agents)
+                }
+                if let mobile = changes.mobile {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Mobile devices"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.Colors.fg)
+                        Text(L("\(FleetInsightInput.safeDate(mobile.day)) compared with \(FleetInsightInput.safeDate(mobile.earlier))"))
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
+                    rows(mobile.rows)
                 }
             }
         }

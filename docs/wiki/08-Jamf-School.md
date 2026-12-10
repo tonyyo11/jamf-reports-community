@@ -75,6 +75,9 @@ are Jamf Pro surfaces. On a School workspace:
 
 - **Overview** shows School's own data: device counts by platform, managed, supervised and
   stale devices, and each count Jamf School reports (users, classes, apps and the rest).
+  A **Since last collect** section says how the managed and stale device counts moved
+  between the two newest days that carry mobile figures; it has no Mac rows, because the
+  School summary records no Mac change.
   An **issues** block above them lists what is over its level: stale Macs, stale mobile devices, mobile
   devices on a current OS and, with Jamf Protect connected, its three counts, plus any `below` or `above` rule you set under
   `alerts:` on those figures. See

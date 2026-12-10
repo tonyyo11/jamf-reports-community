@@ -173,7 +173,8 @@ final class FleetChangeSurfaceTests: XCTestCase {
         XCTAssertTrue(OverviewSection.changes.availability(in: .mixed).isShown)
         XCTAssertEqual(OverviewSection.changes.availability(in: .mixed, hasJamfPro: false).reason,
                        "Needs Jamf Pro.")
-        XCTAssertFalse(OverviewSection.changes.availability(in: .mobileOnly).isShown)
+        XCTAssertTrue(OverviewSection.changes.availability(in: .mobileOnly).isShown,
+                      "mobile figures compare too")
     }
 
     func testSavedLayoutGetsChangesAtTheEnd() {
@@ -330,5 +331,116 @@ final class FleetChangeSurfaceTests: XCTestCase {
             XCTAssertLessThanOrEqual(date, DemoData.referenceDate, "no demo date after reference")
         }
         XCTAssertNil(DemoData.overviewChanges.patchScanDay, "the demo scan is the same day")
+    }
+
+    // MARK: - Mobile part
+
+    private func mobileDay(
+        _ date: String, _ mobile: MobileSummary?, changes: FleetChangeSummary? = nil
+    ) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 0, fileVaultPct: nil, compliancePct: nil, staleCount: nil,
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, mobile: mobile,
+            changes: changes)
+    }
+
+    private func figures(
+        managed: Int, stale: Int? = nil, staleDays: Int? = nil, jailbroken: Int? = nil,
+        osCurrent: MobileSummary.Share? = nil, basis: String? = nil,
+        platforms: [String: Int]? = nil
+    ) -> MobileSummary {
+        var mobile = MobileSummary(managed: managed, unmanaged: 0)
+        mobile.stale = stale
+        mobile.staleDays = staleDays
+        mobile.jailbroken = jailbroken
+        mobile.osCurrent = osCurrent
+        mobile.osCurrentBasis = basis
+        mobile.platforms = platforms?.mapValues { MobileSummary(managed: $0, unmanaged: 0) }
+        return mobile
+    }
+
+    func testMobilePartComparesTheNewestTwoDaysWithMobileFigures() throws {
+        let built = try XCTUnwrap(OverviewChanges.build(summaries: [
+            mobileDay("2026-12-01", figures(managed: 99)),
+            mobileDay("2026-12-03", figures(
+                managed: 40, stale: 5, staleDays: 30, jailbroken: 0,
+                osCurrent: .init(met: 84, of: 100), platforms: ["iOS": 10, "iPadOS": 30])),
+            mobileDay("2026-12-05", nil),
+            mobileDay("2026-12-08", figures(
+                managed: 43, stale: 3, staleDays: 30, jailbroken: 0,
+                osCurrent: .init(met: 81, of: 100),
+                platforms: ["iOS": 10, "iPadOS": 32, "tvOS": 1])),
+        ], format: .whole))
+        XCTAssertEqual(built.day, "2026-12-08", "a mobile-only card takes the mobile part's day")
+        XCTAssertNil(built.computers)
+        let mobile = try XCTUnwrap(built.mobile)
+        XCTAssertEqual([mobile.day, mobile.earlier], ["2026-12-08", "2026-12-03"],
+                       "a day with no mobile figures is passed over")
+        XCTAssertEqual(mobile.rows.map(\.label), [
+            "Managed devices", "iPhones", "iPads", "Stale devices", "Jailbroken devices",
+            "On current OS",
+        ], "Apple TVs are on one day only, so that row is left out")
+        XCTAssertEqual(mobile.rows.map(\.value), [
+            "3 more than on 2026-12-03", "No change since 2026-12-03",
+            "2 more than on 2026-12-03", "2 fewer than on 2026-12-03",
+            "No change since 2026-12-03", "84% → 81%",
+        ])
+        XCTAssertEqual(Set(mobile.rows.map(\.id)).count, mobile.rows.count)
+        XCTAssertTrue(mobile.rows.allSatisfy { $0.id.hasPrefix("mobile.") },
+                      "never the translated label")
+        for row in mobile.rows { XCTAssertNil(OverviewChangesCard.navigation(for: row)) }
+        XCTAssertNil(built.withoutMobile(), "nothing else is left")
+    }
+
+    func testMobileRowsSayNotMeasuredBeforeNotComparable() throws {
+        let rows = { (older: MobileSummary, newer: MobileSummary) -> [String: String] in
+            let part = try XCTUnwrap(MobileChanges.build(summaries: [
+                self.mobileDay("2026-12-08", newer), self.mobileDay("2026-12-03", older),
+            ], format: .whole))
+            return Dictionary(uniqueKeysWithValues: part.rows.map { ($0.id, $0.value) })
+        }
+        let absent = try rows(
+            figures(managed: 40, stale: 5, staleDays: 30),
+            figures(managed: 40, staleDays: 14, osCurrent: .init(met: 1, of: 2), basis: "new"))
+        XCTAssertEqual(absent["mobile.stale"], "Not measured", "absent wins over a changed rule")
+        XCTAssertEqual(absent["mobile.osCurrent"], "Not measured")
+        XCTAssertNil(absent["mobile.jailbroken"], "on neither day: not collected here, no row")
+        let changedRule = try rows(
+            figures(managed: 40, stale: 5, staleDays: 30, osCurrent: .init(met: 1, of: 2)),
+            figures(managed: 40, stale: 9, staleDays: 14, osCurrent: .init(met: 1, of: 2),
+                    basis: MobileSummary.perPlatformFeedBasis))
+        XCTAssertEqual(changedRule["mobile.stale"], "Not comparable")
+        XCTAssertEqual(changedRule["mobile.osCurrent"], "Not comparable")
+        XCTAssertEqual(changedRule["mobile.managed"], "No change since 2026-12-03")
+        XCTAssertEqual(
+            MobileFinding.shareChangeText(
+                current: 80.2, previous: 80.4, since: "2026-12-03", format: .whole),
+            "No change since 2026-12-03", "the same printed share is no change")
+        XCTAssertNil(MobileChanges.build(
+            summaries: [mobileDay("2026-12-08", figures(managed: 40))], format: .whole),
+            "one day is no comparison")
+    }
+
+    func testMacCardKeepsItsDayAndDropsOnlyTheMobilePart() throws {
+        let built = try XCTUnwrap(OverviewChanges.build(summaries: [
+            mobileDay("2026-12-03", figures(managed: 40), changes: counts),
+            mobileDay("2026-12-08", figures(managed: 41)),
+        ], format: .whole))
+        XCTAssertEqual(built.day, "2026-12-03", "the Mac counts' day")
+        XCTAssertEqual(built.mobile?.day, "2026-12-08")
+        let macsOnly = try XCTUnwrap(built.withoutMobile())
+        XCTAssertNil(macsOnly.mobile)
+        XCTAssertEqual(macsOnly.computerRows, built.computerRows)
+    }
+
+    func testDemoCardsCarryAMobilePartWhereTheFleetHasMobileDevices() throws {
+        let school = try XCTUnwrap(
+            DemoData.overviewChanges(for: DemoData.schoolWorkspace, format: .whole))
+        XCTAssertNil(school.computers, "the School summary records no Mac change")
+        XCTAssertFalse(try XCTUnwrap(school.mobile).rows.isEmpty)
+        let mixed = DemoData.cliProfiles.map(\.name).compactMap {
+            DemoData.overviewChanges(for: $0, format: .whole)?.mobile
+        }
+        XCTAssertFalse(mixed.isEmpty, "a demo Jamf Pro workspace with mobile devices")
     }
 }

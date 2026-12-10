@@ -358,4 +358,22 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertEqual(snap.scoreCards.map(\.figure.valueText), before.2)
         XCTAssertEqual(snap.store.filteredSummaries.last?.totalDevices, 100)
     }
+
+    // MARK: Mobile part of what changed
+
+    func testWhatChangedShowsMacsOnlyOnAMixedFleet() throws {
+        let snap = make(
+            days.map { summary($0, mobile: 20, changes: $0 == "2026-12-03" ? changed : nil) },
+            products: pro(.mixed))
+        let changes = try XCTUnwrap(snap.changes)
+        XCTAssertNil(changes.mobile)
+        XCTAssertFalse(changes.computerRows.isEmpty)
+    }
+
+    func testWhatChangedIsDroppedWhenOnlyMobileFiguresCompare() {
+        let snap = make(days.map { summary($0, mobile: 20) }, products: pro(.mixed))
+        XCTAssertNil(snap.changes)
+        XCTAssertEqual(snap.changesStep, .dropped(
+            "No comparison yet: needs computers collected on two different days."))
+    }
 }

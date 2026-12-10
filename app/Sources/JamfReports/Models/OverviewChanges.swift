@@ -31,6 +31,8 @@ struct OverviewChanges: Equatable, Sendable {
     let benchmarks: BenchmarkChanges?
     let patch: PatchChanges?
     let agents: [Row]
+    /// The mobile figures against an earlier day; nil without two days that carry them.
+    var mobile: MobileChanges? = nil
     /// Set by `withoutLinks()`: rows carry no `filter` or `opens`, so none leads to a device list.
     var linksRemoved = false
 
@@ -41,13 +43,23 @@ struct OverviewChanges: Equatable, Sendable {
         return copy
     }
 
+    /// This card without its mobile part, for a screen that shows Macs only; nil when nothing
+    /// else is left.
+    func withoutMobile() -> OverviewChanges? {
+        guard computers != nil || benchmarks != nil || patch != nil else { return nil }
+        var copy = self
+        copy.mobile = nil
+        return copy
+    }
+
     /// A patch part from further back than one weekly scan plus a day is not shown: the scan
     /// has stopped landing, or is on hold.
     static let patchMaxAgeDays = 8
 
     /// Each part from the newest summary that has it: Mac counts come every two days, patch
     /// scans weekly, so one summary rarely holds all three. A benchmark part from another
-    /// day than the card's anchor day is not shown. Nil when no summary carries a part.
+    /// day than the card's anchor day is not shown. With only a mobile part the card's day is
+    /// that part's newer day. Nil when no summary carries a part.
     static func build(summaries: [DailySummary], format: PercentFormat) -> OverviewChanges? {
         let sorted = summaries.sorted { $0.date < $1.date }
         let computers = sorted.last { $0.changes?.computers != nil }
@@ -55,9 +67,12 @@ struct OverviewChanges: Equatable, Sendable {
         let patch = sorted.last { $0.changes?.patch != nil }.flatMap { day in
             recent(day.parsedDate, newest: sorted.last?.parsedDate) ? day : nil
         }
-        guard let anchor = computers ?? newestBenchmarks ?? patch else { return nil }
+        let mobile = MobileChanges.build(summaries: sorted, format: format)
+        guard let day = (computers ?? newestBenchmarks ?? patch)?.date ?? mobile?.day else {
+            return nil
+        }
         // Rules from another day than the card's are a different comparison, not "now".
-        let benchmarks = newestBenchmarks.flatMap { $0.date == anchor.date ? $0 : nil }
+        let benchmarks = newestBenchmarks.flatMap { $0.date == day ? $0 : nil }
         let withAgents = sorted.filter { $0.securityAgentCoverage != nil }
         let agents = withAgents.count >= 2
             ? agentRows(newer: withAgents[withAgents.count - 1].securityAgentCoverage,
@@ -65,9 +80,9 @@ struct OverviewChanges: Equatable, Sendable {
                         format: format)
             : []
         return OverviewChanges(
-            day: anchor.date, computers: computers?.changes?.computers,
+            day: day, computers: computers?.changes?.computers,
             benchmarks: benchmarks?.changes?.benchmarks, patch: patch?.changes?.patch,
-            agents: agents)
+            agents: agents, mobile: mobile)
     }
 
     private static func recent(_ day: Date, newest: Date?) -> Bool {
@@ -157,5 +172,73 @@ struct OverviewChanges: Equatable, Sendable {
         return Row(label: L("Benchmark rules newly failing"), value: "\(newly)",
                    opens: newly > 0 && !linksRemoved ? .complianceBenchmarks : nil,
                    id: "benchmarks")
+    }
+}
+
+/// The mobile figures of the newest summary that has them against the newest earlier one that
+/// does. The daily summary keeps counts, not devices, so a row is a change in a count and
+/// opens no list.
+struct MobileChanges: Equatable, Sendable {
+    let day: String
+    let earlier: String
+    let rows: [OverviewChanges.Row]
+
+    /// The `platforms` keys with the device name each row shows, in the order drawn.
+    private static var platformNames: [(key: String, label: String)] {
+        [("iOS", L("iPhones")), ("iPadOS", L("iPads")), ("tvOS", L("Apple TVs")),
+         ("visionOS", L("Vision Pros"))]
+    }
+
+    static func build(summaries: [DailySummary], format: PercentFormat) -> MobileChanges? {
+        let sorted = summaries.sorted { $0.date < $1.date }
+        guard let newer = sorted.last(where: { $0.mobile != nil }), let now = newer.mobile,
+              let older = sorted.last(where: { $0.date < newer.date && $0.mobile != nil }),
+              let was = older.mobile else { return nil }
+        let since = FleetInsightInput.safeDate(older.date)
+        // A figure neither day carries is one this workspace does not collect (Jamf School has
+        // no jailbreak or OS-currency figure): no row. Absent on one day is checked before
+        // comparability, because both comparable rules pass a day with no figure.
+        func count(_ id: String, _ label: String, _ current: Int?, _ previous: Int?,
+                   comparable: Bool = true) -> OverviewChanges.Row? {
+            if current == nil, previous == nil { return nil }
+            guard let current, let previous else {
+                return .init(label: label, value: L("Not measured"), id: id)
+            }
+            guard comparable else { return .init(label: label, value: L("Not comparable"), id: id) }
+            return .init(
+                label: label,
+                value: MobileFinding.changeText(current: current, previous: previous, since: since),
+                id: id)
+        }
+        let platforms = platformNames.map { key, label -> OverviewChanges.Row? in
+            guard let current = now.platforms?[key], let previous = was.platforms?[key] else {
+                return nil
+            }
+            return count("mobile.managed.\(key)", label, current.managed, previous.managed)
+        }
+        let osCurrent: OverviewChanges.Row? = {
+            let (id, label) = ("mobile.osCurrent", L("On current OS"))
+            if now.osCurrent?.pct == nil, was.osCurrent?.pct == nil { return nil }
+            guard let current = now.osCurrent?.pct, let previous = was.osCurrent?.pct else {
+                return .init(label: label, value: L("Not measured"), id: id)
+            }
+            guard MobileSummary.osCurrentComparable(now, was) else {
+                return .init(label: label, value: L("Not comparable"), id: id)
+            }
+            return .init(
+                label: label,
+                value: MobileFinding.shareChangeText(
+                    current: current, previous: previous, since: since, format: format),
+                id: id)
+        }()
+        return MobileChanges(
+            day: newer.date, earlier: older.date,
+            rows: ([count("mobile.managed", L("Managed devices"), now.managed, was.managed)]
+                + platforms
+                + [count("mobile.stale", L("Stale devices"), now.stale, was.stale,
+                         comparable: DailySummary.mobileStaleComparable(newer, older)),
+                   count("mobile.jailbroken", L("Jailbroken devices"), now.jailbroken,
+                         was.jailbroken),
+                   osCurrent]).compactMap { $0 })
     }
 }

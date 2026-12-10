@@ -105,6 +105,10 @@ final class OverviewMobileSectionTests: XCTestCase {
             XCTAssertEqual(section.availability(in: .mobileOnly).reason,
                            "No Macs in this environment.", "\(section)")
         }
+        // "Since last collect" compares mobile figures too, so a mobile-only fleet gets it.
+        XCTAssertEqual(OverviewSection.changes.availability(in: .mobileOnly), .shown)
+        XCTAssertEqual(OverviewSection.changes.availability(in: .mobileOnly, hasJamfPro: false)
+            .reason, "Needs Jamf Pro.")
         for composition in [EnvironmentComposition.macsOnly, .mixed, .mobileOnly, .unknown] {
             for section in everywhere {
                 XCTAssertEqual(section.availability(in: composition), .shown,

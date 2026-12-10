@@ -51,7 +51,8 @@ extension OverviewView {
     }
 
     var overviewChanges: OverviewChanges? {
-        workspace.demoMode ? DemoData.overviewChanges
+        workspace.demoMode
+            ? DemoData.overviewChanges(for: workspace.profile, format: percentFormat)
             : trendStore.overviewChanges(format: percentFormat)
     }
 

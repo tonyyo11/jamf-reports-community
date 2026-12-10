@@ -251,8 +251,10 @@ struct PresentSnapshotBuilder {
         let built = demo != nil
             ? DemoData.overviewChanges
             : store.overviewChanges(format: settings.percentFormat)
-        guard let built else {
-            return (nil, .dropped(OverviewUnavailable.noComparisonYet))
+        // Present shows Macs only: a card with nothing but mobile rows is no Mac comparison.
+        guard let built = built?.withoutMobile() else {
+            return (nil, .dropped(
+                L("No comparison yet: needs computers collected on two different days.")))
         }
         return (built.withoutLinks(), .shown)
     }

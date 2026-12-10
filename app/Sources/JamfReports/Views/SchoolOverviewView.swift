@@ -12,6 +12,8 @@ struct SchoolOverviewView: View {
     @State private var checklist: GettingStartedChecklist?
     /// From the School daily summaries, which the snapshot does not hold.
     @State private var platforms: PlatformOverview = .empty
+    @State private var changes: OverviewChanges?
+    @Environment(\.percentFormat) private var percentFormat
     /// The `dataSource` `snapshot` and `checklist` were read for; the content waits for it to
     /// match.
     @State private var loadedSource: String?
@@ -47,6 +49,12 @@ struct SchoolOverviewView: View {
                             snapshot: snapshot, staleDays: staleDays,
                             now: workspace.demoMode ? DemoData.referenceDate : Date()),
                         filters: [.all], opens: openDevices)
+                }
+                if let changes {
+                    OverviewChangesCard(
+                        changes: changes,
+                        today: workspace.demoMode
+                            ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()))
                 }
                 PlatformOverviewSection(overview: platforms, isSchool: true)
                 if let health = SchoolDeviceHealth(snapshot, scanTurnedOff: scanTurnedOff) {
@@ -101,13 +109,14 @@ struct SchoolOverviewView: View {
     private func load() async {
         let source = dataSource
         if loadedSource != source {
-            loadedSource = nil; snapshot = .empty; checklist = nil; platforms = .empty
+            loadedSource = nil; snapshot = .empty; checklist = nil; platforms = .empty; changes = nil
         }
         let profile = workspace.profile
         if workspace.demoMode {
             // The demo district, never this Mac's workspace; its checklist is done.
             snapshot = DemoData.schoolSnapshot
             platforms = DemoData.platformOverview(for: profile)
+            changes = DemoData.overviewChanges(for: profile, format: percentFormat)
             loadedSource = source
             return
         }
@@ -116,7 +125,8 @@ struct SchoolOverviewView: View {
             return
         }
         let connected = !workspace.profiles.isEmpty
-        guard let (loaded, scheduled, reported, scanOff, built) = await ScreenLoad.paint(
+        let format = percentFormat
+        guard let (loaded, scheduled, reported, scanOff, built, changed) = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: {
                 let loaded = SchoolFleetService.load(profile: profile)
@@ -128,13 +138,16 @@ struct SchoolOverviewView: View {
                     hasAgent: hasAgent, policyIsManaged: policy.isManaged,
                     excluded: policy.excludedWorkspaces.contains(profile))
                 let reported = !ReportLibrary().list(profile: profile).isEmpty
-                let built = PlatformOverview.build(TrendStore.readSummaries(profile: profile))
-                return (loaded, scheduled, reported, scanOff, built)
+                let summaries = TrendStore.readSummaries(profile: profile)
+                let built = PlatformOverview.build(summaries)
+                let changed = OverviewChanges.build(summaries: summaries, format: format)
+                return (loaded, scheduled, reported, scanOff, built, changed)
             }
         ) else { return }
         snapshot = loaded
         scanTurnedOff = scanOff
         platforms = built
+        changes = changed
         checklist = .buildSchool(
             connected: connected, collected: loaded.isDetected,
             scheduled: scheduled, reported: reported)

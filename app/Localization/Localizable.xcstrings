@@ -3480,6 +3480,52 @@
         }
       }
     },
+    "%@ compared with %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ im Vergleich zu %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ compared with %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en comparación con %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ comparé à %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ rispetto a %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ と %2$@ の比較"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ em comparação com %2$@"
+          }
+        }
+      }
+    },
     "%@ compliance bands" : {
       "localizations" : {
         "de" : {
@@ -35685,6 +35731,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple TV"
+          }
+        }
+      }
+    },
+    "Apple TVs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVs"
           }
         }
       }
@@ -90414,42 +90500,42 @@
         }
       }
     },
-    "Macs that enrolled, left, went stale or turned FileVault off, and patch policy failures, since the collect on an earlier day." : {
+    "Macs that enrolled, left, went stale or turned FileVault off, patch policy failures, and mobile device counts, since the collect on an earlier day." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macs, die seit der Erfassung an einem früheren Tag registriert wurden, weggefallen sind, veraltet sind oder FileVault ausgeschaltet haben, sowie Patch-Richtlinienfehler."
+            "value" : "Macs, die seit der Erfassung an einem früheren Tag registriert wurden, weggefallen sind, veraltet sind oder FileVault ausgeschaltet haben, sowie Patch-Richtlinienfehler und die Anzahl der Mobilgeräte."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macs que se inscribieron, salieron, quedaron inactivos o desactivaron FileVault, y fallos de políticas de parches, desde la recopilación de un día anterior."
+            "value" : "Macs que se inscribieron, salieron, quedaron inactivos o desactivaron FileVault, fallos de políticas de parches y recuentos de dispositivos móviles, desde la recopilación de un día anterior."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac inscrits, retirés, devenus inactifs ou dont FileVault a été désactivé, et les échecs de règles de correctifs, depuis la collecte d’un jour précédent."
+            "value" : "Mac inscrits, retirés, devenus inactifs ou dont FileVault a été désactivé, échecs de règles de correctifs et nombres d’appareils mobiles, depuis la collecte d’un jour précédent."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac registrati, usciti, diventati inattivi o con FileVault disattivato, ed errori dei criteri di patch, dalla raccolta di un giorno precedente."
+            "value" : "Mac registrati, usciti, diventati inattivi o con FileVault disattivato, errori dei criteri di patch e conteggi dei dispositivi mobili, dalla raccolta di un giorno precedente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前日以前の収集以降に登録、削除、非アクティブ化、または FileVault がオフになった Mac と、パッチポリシーの失敗。"
+            "value" : "前日以前の収集以降に登録、削除、非アクティブ化、または FileVault がオフになった Mac、パッチポリシーの失敗、およびモバイルデバイスの数。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macs que foram registrados, saíram, ficaram inativos ou desativaram o FileVault, e falhas de políticas de patch, desde a coleta de um dia anterior."
+            "value" : "Macs que foram registrados, saíram, ficaram inativos ou desativaram o FileVault, falhas de políticas de patch e contagens de dispositivos móveis, desde a coleta de um dia anterior."
           }
         }
       }
@@ -90983,6 +91069,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automação gerenciada (todos os perfis) — %1$@ deveria ter sido executado %2$@; último sucesso %3$@%4$@."
+          }
+        }
+      }
+    },
+    "Managed devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaltete Geräte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos gestionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils gérés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi gestiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象のデバイス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos gerenciados"
           }
         }
       }
@@ -97667,6 +97793,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda sem comparação: é preciso coletar os computadores em dois dias diferentes."
+          }
+        }
+      }
+    },
+    "No comparison yet: needs devices collected on two different days." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Vergleich: Geräte müssen an zwei verschiedenen Tagen erfasst worden sein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay comparación: se necesitan dispositivos recopilados en dos días distintos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de comparaison : il faut des appareils collectés sur deux jours différents."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun confronto ancora: servono dispositivi raccolti in due giorni diversi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ比較できません: 2 つの異なる日にデバイスを収集する必要があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda sem comparação: é preciso coletar os dispositivos em dois dias diferentes."
           }
         }
       }
@@ -158639,6 +158805,46 @@
         }
       }
     },
+    "Vision Pros" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Pros"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Pro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Pro"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Pro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Pro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vision Pros"
+          }
+        }
+      }
+    },
     "Volume purchasing licences" : {
       "localizations" : {
         "de" : {
@@ -167421,6 +167627,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Distribuição de versões do iOS/iPadOS"
+          }
+        }
+      }
+    },
+    "iPads" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPads"
+          }
+        }
+      }
+    },
+    "iPhones" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhones"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhones"
           }
         }
       }

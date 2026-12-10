@@ -67,6 +67,33 @@ final class LocalizationLayoutTests: XCTestCase {
         .padding(Theme.Metrics.pagePadH)
     }
 
+    /// All eight mobile rows with the longest wording of each kind; no demo fleet has them all.
+    private static var worstMobileChanges: some View {
+        func day(_ date: String, _ shift: Int, rule: Int, basis: String?) -> DailySummary {
+            var mobile = MobileSummary(managed: 1200 + shift, unmanaged: 0)
+            mobile.stale = 40
+            mobile.jailbroken = shift == 0 ? 0 : nil
+            mobile.staleDays = rule
+            mobile.osCurrent = .init(met: 900 - shift, of: 1200)
+            mobile.osCurrentBasis = basis
+            mobile.platforms = ["iOS", "iPadOS", "tvOS", "visionOS"].reduce(into: [:]) {
+                $0[$1] = MobileSummary(managed: 300 + shift * ($1 == "tvOS" ? 0 : 1), unmanaged: 0)
+            }
+            return DailySummary(
+                date: date, totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                mobile: mobile)
+        }
+        let changes = OverviewChanges.build(summaries: [
+            day("2026-12-03", 0, rule: 30, basis: nil),
+            day("2026-12-08", 128, rule: 14, basis: nil),
+        ], format: .standard)
+        return VStack {
+            if let changes { OverviewChangesCard(changes: changes, today: "2026-12-10") }
+        }
+        .padding(Theme.Metrics.pagePadH)
+    }
+
     func testEveryTabFitsAtTheMinimumWidthInEveryLanguage() throws {
         let environment = ProcessInfo.processInfo.environment
         let out = URL(fileURLWithPath: environment["JRC_PREVIEW_OUT"]
@@ -99,7 +126,8 @@ final class LocalizationLayoutTests: XCTestCase {
                      AnyView(TabPage(tab: $0, onboardingRun: 0)), school)
                 }
                 + [("protect-overview", AnyView(ProtectView(asOverview: true)), workspace),
-                   ("collecting-worst", AnyView(Self.worstCollectingLine), workspace)]
+                   ("collecting-worst", AnyView(Self.worstCollectingLine), workspace),
+                   ("changes-mobile-worst", AnyView(Self.worstMobileChanges), workspace)]
             for (name, view, workspace) in pages {
                 let page = view
                     .environment(workspace)

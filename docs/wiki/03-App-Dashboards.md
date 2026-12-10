@@ -47,7 +47,13 @@ Overview, Devices and Trends screens and a workbook of its own; see
   enrolled, left, went stale, started checking in again, turned FileVault off, stopped
   reporting FileVault or changed macOS version since the newest collect on an earlier day,
   plus Compliance Benchmark rules newly failing, patch policy failures since the last weekly
-  patch scan, and each security agent's coverage change. A patch failure that drops off the
+  patch scan, and each security agent's coverage change. Where two days carry mobile
+  figures, a **Mobile devices** part names both days and says how the managed count (and
+  the count of iPhones, iPads, Apple TVs and Vision Pros), stale devices, jailbroken devices
+  and the share on a current OS moved between them; a figure only one day has reads "Not
+  measured", and one counted under a different rule on each day reads "Not comparable".
+  These rows are counts from the daily summaries, so they open no device list, and a
+  workspace with mobile devices and no Macs gets the section too. A patch failure that drops off the
   list reads "No longer listed as failed", not fixed: Jamf Pro leaves out a download that is
   still retrying.
   The counts are stored in each day's summary, so they match the Fleet Drift tab of that

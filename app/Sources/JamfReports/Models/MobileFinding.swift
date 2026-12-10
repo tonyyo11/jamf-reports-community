@@ -108,6 +108,15 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
         return (difference < 0 ? L("\(abs(difference)) fewer than on \(date)") : L("\(abs(difference)) more than on \(date)"))
     }
 
+    /// "84% → 81%", for a share against the previous summary; the same printed share is no
+    /// change.
+    static func shareChangeText(
+        current: Double, previous: Double, since date: String, format: PercentFormat
+    ) -> String {
+        let (was, now) = (format.text(previous), format.text(current))
+        return was == now ? L("No change since \(date)") : "\(was) → \(now)"
+    }
+
     // MARK: - The rule
 
     /// True when `device` shows the condition, false when it reports the field and does not,
