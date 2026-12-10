@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import JamfReports
 
-/// Renders every tab in demo mode under each language at `PageScaffold.minSupportedWidth`: a page
+/// Renders every tab, the demo Jamf School workspace's tabs and the Jamf Protect-only Overview in demo mode under each language at `PageScaffold.minSupportedWidth`: a page
 /// wider than that and than its English self is a failure, and the PNGs are for a person. Opt-in, because it swaps the main
 /// bundle for the whole process: `JRC_L10N_LAYOUT=1 swift test --filter LocalizationLayoutTests`.
 /// `JRC_PREVIEW_OUT` names the folder for the PNGs. Keep them off GitHub.
@@ -56,22 +56,29 @@ final class LocalizationLayoutTests: XCTestCase {
         Localization.useAppLanguage()
         let width = PageScaffold<EmptyView>.minSupportedWidth
         var overflows: [String] = []
-        var englishWidth: [JamfReports.Tab: CGFloat] = [:]
+        var englishWidth: [String: CGFloat] = [:]
         for language in ["en"] + LocalizationCatalogTests.languages {
             Self.replacement = language == "en" ? nil : try bundle(for: language, in: folder)
             if language != "en" {
                 XCTAssertNotEqual(L("Settings"), "Settings", "\(language) table not in use")
             }
             let workspace = WorkspaceStore(demoMode: true)
-            // English also renders the demo Jamf School workspace's own tabs, for screenshots.
             let school = WorkspaceStore(demoMode: true)
             school.setProfile(DemoData.schoolWorkspace)
             let schoolTabs = Tab.allCases.filter { Tab.schoolTabs.contains($0) && $0 != .onboarding }
-            let pages = Tab.allCases.filter { $0 != .onboarding }.map { ($0, workspace, "") }
-                + (language == "en"
-                    ? schoolTabs.map { ($0, school, "\(DemoData.schoolWorkspace)-") } : [])
-            for (tab, workspace, prefix) in pages {
-                let page = TabPage(tab: tab, onboardingRun: 0)
+            // The demo's default workspace holds Jamf Protect; a Protect-only demo does not exist,
+            // so the Overview a Protect-only workspace gets is rendered here.
+            let pages: [(name: String, view: AnyView, workspace: WorkspaceStore)] =
+                Tab.allCases.filter { $0 != .onboarding }.map {
+                    ($0.rawValue, AnyView(TabPage(tab: $0, onboardingRun: 0)), workspace)
+                }
+                + schoolTabs.map {
+                    ("\(DemoData.schoolWorkspace)-\($0.rawValue)",
+                     AnyView(TabPage(tab: $0, onboardingRun: 0)), school)
+                }
+                + [("protect-overview", AnyView(ProtectView(asOverview: true)), workspace)]
+            for (name, view, workspace) in pages {
+                let page = view
                     .environment(workspace)
                     .environment(\.locale, Locale(identifier: language))
                     .environment(\.colorScheme, .dark)
@@ -88,18 +95,18 @@ final class LocalizationLayoutTests: XCTestCase {
                 host.layoutSubtreeIfNeeded()
                 let needed = controller.sizeThatFits(
                     in: NSSize(width: width, height: .greatestFiniteMagnitude)).width
-                // English is the baseline, measured but not judged, the School pages too.
+                // English is the baseline, measured but not judged.
                 if language == "en" {
-                    if prefix.isEmpty { englishWidth[tab] = needed }
-                } else if needed > max(width, englishWidth[tab] ?? width) + 1 {
-                    overflows.append("\(language) \(tab.rawValue): \(Int(needed)) pt, "
-                        + "English \(Int(englishWidth[tab] ?? 0)) pt")
+                    englishWidth[name] = needed
+                } else if needed > max(width, englishWidth[name] ?? width) + 1 {
+                    overflows.append("\(language) \(name): \(Int(needed)) pt, "
+                        + "English \(Int(englishWidth[name] ?? 0)) pt")
                 }
                 if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?
                         .write(to: out.appendingPathComponent(
-                            "\(language)-\(prefix)\(tab.rawValue).png"))
+                            "\(language)-\(name).png"))
                 }
                 window.contentViewController = nil
             }

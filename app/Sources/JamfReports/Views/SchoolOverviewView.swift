@@ -16,6 +16,7 @@ struct SchoolOverviewView: View {
     /// match.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    @State private var health: OverviewHealth?
 
     private var staleDays: Int { workspace.configState.staleRule.days }
 
@@ -34,6 +35,7 @@ struct SchoolOverviewView: View {
                 if let checklist, !checklist.isComplete {
                     GettingStartedCard(checklist: checklist, onAction: perform)
                 }
+                OverviewIssuesBlock(health: health) { navigate(to: $0) }
                 if snapshot.devicesDate != nil {
                     SchoolDeviceTiles(
                         values: .make(
@@ -50,6 +52,7 @@ struct SchoolOverviewView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
+        .loadsOverviewHealth(into: $health)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
@@ -136,6 +139,11 @@ struct SchoolOverviewView: View {
     private func openDevices(_ filter: SchoolDevicesView.Filter) {
         NotificationCenter.default.post(
             name: .navigateToTab, object: nil, userInfo: ["tab": Tab.schoolDevices.rawValue])
+    }
+
+    private func navigate(to tab: Tab) {
+        NotificationCenter.default.post(
+            name: .navigateToTab, object: nil, userInfo: ["tab": tab.rawValue])
     }
 
     private func perform(_ step: GettingStartedStep) {

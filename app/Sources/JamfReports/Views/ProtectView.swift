@@ -5,6 +5,10 @@ import Charts
 /// agent health, and plans from `jamf-cli protect *` snapshots. Renders a
 /// clear empty state when no Protect data exists (many tenants don't run Protect).
 struct ProtectView: View {
+    /// True on the Overview of a Jamf Protect-only workspace: the issues block draws above the
+    /// content. The Jamf Protect sidebar row's page has none.
+    var asOverview = false
+
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
@@ -17,6 +21,7 @@ struct ProtectView: View {
     @State private var environment = EnvironmentProfiles.none
     @State private var showingConnect = false
     @State private var proMatch = ProMatchState.pending
+    @State private var health: OverviewHealth?
 
     /// The "Jamf Pro match" card ("Jamf School match" on a School workspace): nothing until the
     /// match has run, then either the result or the reason there is none.
@@ -52,6 +57,12 @@ struct ProtectView: View {
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("Jamf Protect data"))
             } else {
+                if asOverview {
+                    // The Jamf Protect rows would link to this page.
+                    OverviewIssuesBlock(health: health, omitLinks: [.protectDashboard]) {
+                        navigate(to: $0)
+                    }
+                }
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
                 // not user-perceivably "stale"). Renders nothing when source is .fresh.
@@ -84,6 +95,7 @@ struct ProtectView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
+        .loadsOverviewHealth(into: $health, when: asOverview)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
         .onChange(of: dataSource) { _, _ in
             // The picked device belongs to the old source; a real host name must not outlive it.
@@ -92,6 +104,11 @@ struct ProtectView: View {
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
+    }
+
+    private func navigate(to tab: Tab) {
+        NotificationCenter.default.post(
+            name: .navigateToTab, object: nil, userInfo: ["tab": tab.rawValue])
     }
 
     /// Changes when the profile does, and when demo mode flips under the same profile name.

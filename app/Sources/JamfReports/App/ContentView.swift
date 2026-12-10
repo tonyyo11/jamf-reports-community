@@ -462,7 +462,7 @@ struct TabPage: View {
             if workspace.isSchoolWorkspace {
                 SchoolOverviewView()
             } else if workspace.environmentProducts.isProtectOnly {
-                ProtectView()
+                ProtectView(asOverview: true)
             } else {
                 OverviewView()
             }

@@ -79,6 +79,11 @@ enum IssuesBlockText {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
+    /// A screen the block may link to: shown in the sidebar and not the page the block is on.
+    static func reachable(_ tab: Tab, visibility: TabVisibility, omit: Set<Tab>) -> Bool {
+        !omit.contains(tab) && visibility.navigationRefusal(to: tab) == nil
+    }
+
     /// The row's link only when its screen can be reached; otherwise the row is plain text.
     static func link(_ row: IssueRow, reachable: (Tab) -> Bool) -> Tab? {
         row.link.flatMap { reachable($0) ? $0 : nil }
@@ -90,6 +95,8 @@ enum IssuesBlockText {
 struct IssuesBlock: View {
     let health: OverviewHealth
     let format: PercentFormat
+    /// Screens never linked to: the page the block is on, on the Jamf Protect-only Overview.
+    var omitLinks: Set<Tab> = []
     let navigate: (Tab) -> Void
 
     @Environment(WorkspaceStore.self) private var workspace
@@ -122,7 +129,9 @@ struct IssuesBlock: View {
     }
 
     private func crossedRow(_ row: IssueRow, visibility: TabVisibility) -> some View {
-        let link = IssuesBlockText.link(row) { visibility.navigationRefusal(to: $0) == nil }
+        let link = IssuesBlockText.link(row) {
+            IssuesBlockText.reachable($0, visibility: visibility, omit: omitLinks)
+        }
         let detail = [
             IssuesBlockText.value(row, format: format), IssuesBlockText.level(row, format: format),
             IssuesBlockText.age(row),
@@ -149,5 +158,51 @@ struct IssuesBlock: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: link == nil ? .ignore : .contain)
         .accessibilityLabel(IssuesBlockText.sentence(row, format: format))
+    }
+}
+
+/// The block for a host that reads `OverviewHealth` through `loadsOverviewHealth`; nothing is
+/// drawn until the first load has returned.
+struct OverviewIssuesBlock: View {
+    let health: OverviewHealth?
+    var omitLinks: Set<Tab> = []
+    let navigate: (Tab) -> Void
+
+    @Environment(\.percentFormat) private var percentFormat
+
+    var body: some View {
+        if let health {
+            IssuesBlock(health: health, format: percentFormat, omitLinks: omitLinks, navigate: navigate)
+        }
+    }
+}
+
+/// Reads `OverviewHealth` into the host's state whenever `overviewHealthLoadKey` changes. A
+/// modifier on the host's root, not on the block: a block that draws nothing yet has no view
+/// to hang a task on. The previous workspace's value is dropped when the workspace changes.
+private struct LoadsOverviewHealth: ViewModifier {
+    @Binding var health: OverviewHealth?
+    let enabled: Bool
+    @Environment(WorkspaceStore.self) private var workspace
+    @State private var loadedFor: String?
+
+    func body(content: Content) -> some View {
+        content.task(id: workspace.overviewHealthLoadKey) {
+            guard enabled else { return }
+            let source = workspace.fleetOverviewLoadKey
+            if loadedFor != source { health = nil }
+            let loaded = await workspace.loadOverviewHealth()
+            guard !Task.isCancelled else { return }
+            health = loaded
+            loadedFor = source
+        }
+    }
+}
+
+extension View {
+    /// `when` false leaves the host's `health` nil without reading anything.
+    func loadsOverviewHealth(into health: Binding<OverviewHealth?>, when enabled: Bool = true)
+        -> some View {
+        modifier(LoadsOverviewHealth(health: health, enabled: enabled))
     }
 }

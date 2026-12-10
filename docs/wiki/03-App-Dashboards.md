@@ -76,7 +76,11 @@ Overview, Devices and Trends screens and a workbook of its own; see
   history does not go back to the start), and links to the screen behind it. A figure the
   latest day did not measure is listed as **not measured**, and one the workspace has never
   collected is named as **not collected**, so a quiet block is never mistaken for an all clear.
-  Only Fleet Overview shows the block so far.
+  The same block shows at the top of every Overview: below the banners on the Jamf Pro
+  Overview and above its sections (it is not one of the sections you arrange in Customize
+  Overview), under the Getting Started card on the Jamf School Overview, and above the page on
+  the Overview of a Jamf Protect-only workspace, where Jamf Protect rows do not link back to
+  the page you are on. Someone who hid Fleet Overview still sees it there.
   Data source: daily summary digest (tier 3).
 - **Trends** — historical charts over archived snapshots, including SIP, firewall and
   Gatekeeper lines and, on macOS 27, an AI Trend Insight card that summarises how the

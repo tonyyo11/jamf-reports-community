@@ -30,6 +30,7 @@ struct OverviewView: View {
     @State var generatedHashes: [String: String] = [:]
     /// Another Mac's live claim on this workspace, phrased for the banner; see `peerActivityText`.
     @State private var peerActivity: String?
+    @State private var health: OverviewHealth?
     @State var activitySelection: RecentDeviceRow.ID? = nil
     /// The Customize Overview sheet.
     @State var showCustomize = false
@@ -78,6 +79,7 @@ struct OverviewView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
+        .loadsOverviewHealth(into: $health)
         .onAppear {
             // Kick the summaries + ea-results scan OFF the main thread so
             // navigating to Overview never freezes; cached data stays on screen
@@ -195,6 +197,7 @@ struct OverviewView: View {
                 if !workspace.demoMode, let latest = trendStore.filteredSummaries.last {
                     ProvenanceBadge(asOf: latest.date, sources: latest.collectionSources)
                 }
+                OverviewIssuesBlock(health: health) { navigate(to: $0) }
                 // DRAFT — needs visual verification at PageScaffold.minSupportedWidth.
                 // Everything below the banners is the person's own layout
                 // (Customize Overview). A section this profile cannot fill shows

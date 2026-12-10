@@ -75,6 +75,10 @@ are Jamf Pro surfaces. On a School workspace:
 
 - **Overview** shows School's own data: device counts by platform, managed, supervised and
   stale devices, and each count Jamf School reports (users, classes, apps and the rest).
+  An **issues** block above them lists what is over its level: stale Macs, stale mobile devices, mobile
+  devices on a current OS and, with Jamf Protect connected, its three counts, plus any `below` or `above` rule you set under
+  `alerts:` on those figures. See
+  [App Dashboards](https://github.com/tonyyo11/jamf-reports-community/wiki/03-App-Dashboards).
 - **Devices** lists the devices Jamf School manages (name, serial, model, OS, managed,
   supervised, last check-in) with counts by platform, Managed, Unmanaged and Stale filters
   and a search. Devices waiting in Automated Device Enrollment are listed below them.
