@@ -52,6 +52,8 @@ Overview, Devices and Trends screens and a workbook of its own; see
   the count of iPhones, iPads, Apple TVs and Vision Pros), stale devices, jailbroken devices
   and the share on a current OS moved between them; a figure only one day has reads "Not
   measured", and one counted under a different rule on each day reads "Not comparable".
+  The part is not shown once the newest mobile figures are more than eight days older than
+  the newest daily summary.
   These rows are counts from the daily summaries, so they open no device list, and a
   workspace with mobile devices and no Macs gets the section too. A patch failure that drops off the
   list reads "No longer listed as failed", not fixed: Jamf Pro leaves out a download that is

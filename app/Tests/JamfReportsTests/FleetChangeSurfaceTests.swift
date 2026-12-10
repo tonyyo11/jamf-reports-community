@@ -433,6 +433,38 @@ final class FleetChangeSurfaceTests: XCTestCase {
         XCTAssertEqual(macsOnly.computerRows, built.computerRows)
     }
 
+    func testMobilePartStopsWhenMobileFiguresStopLanding() throws {
+        let two = [mobileDay("2026-12-01", figures(managed: 40)),
+                   mobileDay("2026-12-02", figures(managed: 41))]
+        XCTAssertNotNil(MobileChanges.build(
+            summaries: two + [mobileDay("2026-12-10", nil)], format: .whole),
+            "eight days back is still shown, as a patch scan is")
+        XCTAssertNil(MobileChanges.build(
+            summaries: two + [mobileDay("2026-12-11", nil)], format: .whole))
+    }
+
+    /// Agent coverage alone never made a card; beside a mobile part it shows, and Present,
+    /// which shows Macs only, still gets nothing.
+    func testAgentRowsShowBesideAMobilePartWithNoMacPart() throws {
+        func agentDay(_ date: String, _ share: Int, mobile: Int?) throws -> DailySummary {
+            let figures = mobile.map { #","mobile":{"managed":\#($0),"unmanaged":0}"# } ?? ""
+            return try SummaryJSONParser.decode(Data(
+                (#"{"date":"\#(date)","totalDevices":10,"source":"jamf-cli","#
+                    + #""securityAgentCoverage":{"Falcon":\#(share)}\#(figures)}"#).utf8))
+        }
+        XCTAssertNil(OverviewChanges.build(summaries: [
+            try agentDay("2026-12-03", 40, mobile: nil),
+            try agentDay("2026-12-08", 43, mobile: nil),
+        ], format: .standard))
+        let built = try XCTUnwrap(OverviewChanges.build(summaries: [
+            try agentDay("2026-12-03", 40, mobile: 40),
+            try agentDay("2026-12-08", 43, mobile: 41),
+        ], format: .standard))
+        XCTAssertNotNil(built.mobile)
+        XCTAssertEqual(built.agents.map(\.label), ["Falcon"])
+        XCTAssertNil(built.withoutMobile())
+    }
+
     func testDemoCardsCarryAMobilePartWhereTheFleetHasMobileDevices() throws {
         let school = try XCTUnwrap(
             DemoData.overviewChanges(for: DemoData.schoolWorkspace, format: .whole))

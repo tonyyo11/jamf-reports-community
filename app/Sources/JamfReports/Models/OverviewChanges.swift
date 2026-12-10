@@ -53,7 +53,7 @@ struct OverviewChanges: Equatable, Sendable {
     }
 
     /// A patch part from further back than one weekly scan plus a day is not shown: the scan
-    /// has stopped landing, or is on hold.
+    /// has stopped landing, or is on hold. The mobile part has the same limit.
     static let patchMaxAgeDays = 8
 
     /// Each part from the newest summary that has it: Mac counts come every two days, patch
@@ -85,7 +85,7 @@ struct OverviewChanges: Equatable, Sendable {
             agents: agents, mobile: mobile)
     }
 
-    private static func recent(_ day: Date, newest: Date?) -> Bool {
+    fileprivate static func recent(_ day: Date, newest: Date?) -> Bool {
         guard let newest else { return false }
         let days = Calendar.current.dateComponents([.day], from: day, to: newest).day ?? .max
         return days <= patchMaxAgeDays
@@ -191,7 +191,10 @@ struct MobileChanges: Equatable, Sendable {
 
     static func build(summaries: [DailySummary], format: PercentFormat) -> MobileChanges? {
         let sorted = summaries.sorted { $0.date < $1.date }
+        // Mobile figures that stopped landing (the devices are gone, or their collect fails) are
+        // not "since last collect".
         guard let newer = sorted.last(where: { $0.mobile != nil }), let now = newer.mobile,
+              OverviewChanges.recent(newer.parsedDate, newest: sorted.last?.parsedDate),
               let older = sorted.last(where: { $0.date < newer.date && $0.mobile != nil }),
               let was = older.mobile else { return nil }
         let since = FleetInsightInput.safeDate(older.date)
