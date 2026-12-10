@@ -808,7 +808,7 @@ struct SettingsView: View {
                     label: L("Show trend lines on cards"),
                     sub: ManagedPreference.isForced(CardTrendLines.key)
                         ? ManagedPreference.note
-                        : L("A small line on each Overview card and in each metric button on Trends. Off leaves the figure and its change; cards and buttons still open the full chart."),
+                        : L("A small line on each Overview card and in each metric button on Trends. Off leaves the figure and its change; cards and buttons still open their details."),
                     trailing: PNPToggle(isOn: $showsCardTrendLines)
                         .disabled(ManagedPreference.isForced(CardTrendLines.key))
                 )
