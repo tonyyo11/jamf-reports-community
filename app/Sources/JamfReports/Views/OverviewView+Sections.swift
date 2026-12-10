@@ -147,12 +147,6 @@ extension OverviewView {
         workspace.demoMode || trendStore.latestValuesComparable(metric: metric)
     }
 
-    static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
-
     /// "Aug 20" — short by design; the tile caption has little room and the
     /// year is only ambiguous for comparisons more than a year stale, which
     /// the freshness banner already flags.

@@ -44,80 +44,6 @@ extension OverviewView {
         return L("\(names) data is missing or more than \(days) days old — Patch, Updates, and EA dashboards show stale values.")
     }
 
-    /// 2.6 dead-man switch banner — one summary of overdue/failing scheduled
-    /// runs, with a jump to the Automation screen. Only rendered when
-    /// `automationHealthIssues` is non-empty (gated in `body`).
-    var automationHealthBanner: some View {
-        InlineBanner(
-            icon: "clock.badge.xmark",
-            tone: .warn,
-            action: InlineBannerAction(
-                label: L("Open Automation"),
-                icon: "gearshape.2",
-                help: L("Review scheduled runs that are overdue or failing.")
-            ) {
-                navigate(to: .schedules)
-            }
-        ) {
-            Text(automationHealthMessage)
-                .font(.footnote)
-                .foregroundStyle(Theme.Colors.warn)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(automationHealthMessage)
-    }
-
-    private var automationHealthMessage: String {
-        let issues = workspace.automationHealthIssues
-        if issues.contains(where: { $0.kind == .tickerDisabled }) {
-            return L("Automation is off — JamfReports is not allowed to run in the background. Open Automation to fix it.")
-        }
-        let overdue = issues.filter { $0.kind == .overdue }
-        let failing = issues.filter { $0.kind == .failing }
-        // Shared by BOTH branches: the failing branch used to show no timestamp
-        // at all while its overdue sibling did (#213).
-        let formatter = Self.relativeFormatter
-        if let first = overdue.first {
-            let when = first.expectedFire.map {
-                formatter.localizedString(for: $0, relativeTo: Date())
-            } ?? L("on schedule")
-            let last = first.lastRunFinishedAt.map {
-                formatter.localizedString(for: $0, relativeTo: Date())
-            } ?? L("never")
-            let more = overdue.count > 1 ? L(" (+\(overdue.count - 1) more)") : ""
-            if first.isMulti {
-                // Global all-profiles managed agent — label it fleet-wide so a
-                // fresh per-profile operator doesn't read it as this workspace's
-                // own backup/collect.
-                return L("Managed automation (all profiles) — \(WorkspaceStore.fleetWideDisplayName(first.displayName)) should have run \(when); last success \(last)\(more).")
-            }
-            return L("Scheduled run overdue — \(first.displayName) should have run \(when); last success \(last)\(more).")
-        }
-        let more = failing.count > 1 ? L(" (+\(failing.count - 1) more)") : ""
-        guard let firstFailing = failing.first else {
-            return L("A scheduled run failed on its last run\(more) — check Automation.")
-        }
-        // Global all-profiles managed agent — same fleet-wide framing the
-        // overdue branch uses.
-        let name: String
-        if firstFailing.isMulti {
-            name = L("Managed automation (all profiles) — \(WorkspaceStore.fleetWideDisplayName(firstFailing.displayName))")
-        } else {
-            name = firstFailing.displayName
-        }
-        let last = firstFailing.lastRunFinishedAt.map {
-            formatter.localizedString(for: $0, relativeTo: Date())
-        } ?? L("never")
-        // Name the cause when the run recorded an exit code, so the banner
-        // says WHY (401 / 403 / 429 / network) rather than just "failed".
-        if let reason = firstFailing.reason { return L("\(name) can't run\(more). \(reason)") }
-        if let code = firstFailing.lastRunExitCode {
-            return L("\(name) failed \(last)\(more). \(CLIBridge.explainExit(code, operation: L("Last run")))")
-        }
-        return L("\(name) failed on its last run \(last)\(more) — check Automation.")
-    }
-
-
     /// Run the trend-store disk scan (summaries + ea-results) OFF the main
     /// thread, then publish on the main actor. That scan is what froze the UI
     /// when it ran synchronously from `.onAppear`; cached data stays on screen
@@ -152,7 +78,7 @@ extension OverviewView {
         .background(.ultraThinMaterial)
     }
 
-    /// #181: the never-fetched banner's "Collect now". Full first collect via
+    /// #181: the collecting line's "Collect now". Full first collect via
     /// the workspace, then reload the trend store so the banner clears as soon
     /// as the first summary.json lands.
     func runFirstCollect() {

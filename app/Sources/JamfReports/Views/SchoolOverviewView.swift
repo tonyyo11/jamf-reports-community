@@ -17,6 +17,8 @@ struct SchoolOverviewView: View {
     @State private var loadedSource: String?
     @State private var reloads = 0
     @State private var health: OverviewHealth?
+    @State private var collecting = CollectingSignals()
+    @State private var isCollecting = false
 
     private var staleDays: Int { workspace.configState.staleRule.days }
 
@@ -35,6 +37,9 @@ struct SchoolOverviewView: View {
                 if let checklist, !checklist.isComplete {
                     GettingStartedCard(checklist: checklist, onAction: perform)
                 }
+                CollectingLine(
+                    health: health, signals: collecting, isCollecting: isCollecting,
+                    onCollect: collect, navigate: { navigate(to: $0) })
                 OverviewIssuesBlock(health: health) { navigate(to: $0) }
                 if snapshot.devicesDate != nil {
                     SchoolDeviceTiles(
@@ -53,6 +58,7 @@ struct SchoolOverviewView: View {
         }
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
+        .tracksCollecting(into: $collecting)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
@@ -146,13 +152,20 @@ struct SchoolOverviewView: View {
             name: .navigateToTab, object: nil, userInfo: ["tab": tab.rawValue])
     }
 
+    private func collect() {
+        guard !isCollecting else { return }
+        isCollecting = true
+        Task {
+            await workspace.runFirstCollect()
+            reloads += 1
+            isCollecting = false
+        }
+    }
+
     private func perform(_ step: GettingStartedStep) {
         switch step.kind {
         case .collect:
-            Task {
-                await workspace.runFirstCollect()
-                reloads += 1
-            }
+            collect()
         default:
             NotificationCenter.default.post(
                 name: .navigateToTab, object: nil,

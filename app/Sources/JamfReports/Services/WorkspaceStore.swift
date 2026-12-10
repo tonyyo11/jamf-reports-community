@@ -441,6 +441,9 @@ final class WorkspaceStore {
     /// the Overview's issues reload (`overviewHealthLoadKey`). A `--tick` run in another
     /// process is not seen here.
     private(set) var overviewReloadCount = 0
+    /// A background run in another process ended: the Overview's issues and collecting line
+    /// read again.
+    func noteBackgroundRunEnded() { overviewReloadCount += 1 }
     /// `charts.story` of the active workspace.
     var chartStory: ChartStory = .standard
 

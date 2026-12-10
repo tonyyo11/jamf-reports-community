@@ -71,6 +71,8 @@ the excluded-profiles list), the Automation screen carries three operational sec
   run reported failure), or reports "All scheduled runs on time." If the background item
   itself is turned off, this collapses to one **Background item disabled** issue instead —
   see [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) for the exact rules.
+  The same wording leads the Overview's collecting line, which also says when the next run is
+  due or that no schedule is set.
 - **Notifications** — the active profile's opt-in Teams/Slack webhook: enable, choose the
   provider, paste an `https://` URL, pick a full/minimal detail level, and send a test
   card. Scheduled runs post digests, failure alerts, metric alerts, and overdue notices

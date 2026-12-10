@@ -22,6 +22,8 @@ struct ProtectView: View {
     @State private var showingConnect = false
     @State private var proMatch = ProMatchState.pending
     @State private var health: OverviewHealth?
+    @State private var collecting = CollectingSignals()
+    @State private var isCollecting = false
 
     /// The "Jamf Pro match" card ("Jamf School match" on a School workspace): nothing until the
     /// match has run, then either the result or the reason there is none.
@@ -58,6 +60,9 @@ struct ProtectView: View {
                 ScreenLoadingCard(what: L("Jamf Protect data"))
             } else {
                 if asOverview {
+                    CollectingLine(
+                        health: health, signals: collecting, isCollecting: isCollecting,
+                        onCollect: collect, navigate: { navigate(to: $0) })
                     // The Jamf Protect rows would link to this page.
                     OverviewIssuesBlock(health: health, omitLinks: [.protectDashboard]) {
                         navigate(to: $0)
@@ -96,6 +101,7 @@ struct ProtectView: View {
         }
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health, when: asOverview)
+        .tracksCollecting(into: $collecting, when: asOverview)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
         .onChange(of: dataSource) { _, _ in
             // The picked device belongs to the old source; a real host name must not outlive it.
@@ -103,6 +109,17 @@ struct ProtectView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
+        }
+    }
+
+    private func collect() {
+        guard !isCollecting else { return }
+        isCollecting = true
+        Task {
+            // The collect this page's own banner runs: Jamf Protect has its own collect path.
+            await workspace.runTierRefresh([.refresh])
+            reloads += 1
+            isCollecting = false
         }
     }
 

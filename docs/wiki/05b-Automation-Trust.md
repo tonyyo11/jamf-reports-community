@@ -180,8 +180,10 @@ is unregistered on purpose and nothing is reported.
 
 ### Where it surfaces
 
-- **Overview banner** — when any schedule is overdue or failing (or the background item is
-  disabled), the Overview screen shows a banner with an **Open Automation** action.
+- **Overview collecting line** — when any schedule is overdue or failing (or the background
+  item is disabled), the Overview's one-line collecting status says so, with an **Open
+  Automation** action. It keeps saying so while a collect runs or when no data has been
+  collected yet, as a second sentence after that status.
 - **Automation Health section** — the Automation screen lists each overdue/failing schedule
   with its expected-fire and last-run detail, or "All scheduled runs on time."
 
@@ -193,7 +195,7 @@ The health state is recomputed:
   automation policy.
 - When the app **returns to the foreground** (Mac wake / app focus).
 - **Every 30 minutes** while the app stays open, even without a foreground event.
-- On the **Overview screen's refresh** (its banner recomputes with the tab's data).
+- On the **Overview screen's refresh** (its collecting line recomputes with the tab's data).
 - On **every wake of the background item itself** — every five minutes, whether or not the
   app is open, right after any due schedules run.
 

@@ -55,12 +55,17 @@ Overview, Devices and Trends screens and a workbook of its own; see
   to open those Macs in Computers: the list is rebuilt from the same two snapshots, removed
   Macs show as a list above the table, and a note says when a Mac is no longer listed, the
   rule has changed since or a snapshot is gone. Newly failing benchmark rules open Compliance
-  Benchmarks. On a shared
-  workspace it also says when another Mac is mid-run, so Refresh appearing to do nothing
-  reads as "someone else is working" rather than a bug. On a
+  Benchmarks. One
+  line under the title says what is happening with collecting: collecting now, no data
+  collected yet, a scheduled run that is overdue or failing, data that is days old, no
+  schedule set, or collecting on schedule. Behind it are the facts: when the last collect
+  was, the day the figures are from, how many sources came from cache or are missing, when
+  the next run is due, and, on a shared workspace, when another Mac is mid-run, so Refresh
+  appearing to do nothing reads as "someone else is working" rather than a bug. Its buttons
+  are Collect now and Open Automation, shown only where they help. The same line sits on the
+  Jamf School and Jamf Protect-only Overviews. On a
   macOS 27+ host with AI insights enabled, an AI Fleet Insight card turns the same daily
-  digest into a plain-language summary — see [AI Insights](https://github.com/tonyyo11/jamf-reports-community/wiki/03b-AI-Insights). A banner
-  also surfaces when a scheduled run should have fired but didn't — see
+  digest into a plain-language summary — see [AI Insights](https://github.com/tonyyo11/jamf-reports-community/wiki/03b-AI-Insights). The collecting line also says when a scheduled run should have fired but didn't — see
   [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
   Data source: daily summary digest (tier 3) — see [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance).
 - **Fleet Overview** — the workspace selected in the sidebar: its latest summary, issues and
@@ -76,9 +81,9 @@ Overview, Devices and Trends screens and a workbook of its own; see
   history does not go back to the start), and links to the screen behind it. A figure the
   latest day did not measure is listed as **not measured**, and one the workspace has never
   collected is named as **not collected**, so a quiet block is never mistaken for an all clear.
-  The same block shows at the top of every Overview: below the banners on the Jamf Pro
+  The same block shows at the top of every Overview: below the collecting line on the Jamf Pro
   Overview and above its sections (it is not one of the sections you arrange in Customize
-  Overview), under the Getting Started card on the Jamf School Overview, and above the page on
+  Overview), under the collecting line on the Jamf School Overview, and above the page on
   the Overview of a Jamf Protect-only workspace, where Jamf Protect rows do not link back to
   the page you are on. Someone who hid Fleet Overview still sees it there.
   Data source: daily summary digest (tier 3).

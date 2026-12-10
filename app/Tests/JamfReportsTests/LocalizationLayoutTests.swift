@@ -45,6 +45,28 @@ final class LocalizationLayoutTests: XCTestCase {
         return try XCTUnwrap(Bundle(path: path.path))
     }
 
+    /// The collecting line at its fullest: a collect running, a schedule fault behind it, every
+    /// fact and an action. Demo mode only ever shows "on schedule", so this is built by hand.
+    private static var worstCollectingLine: some View {
+        let now = Date()
+        let issue = AutomationHealthIssue(
+            label: "l", displayName: "Daily collect", kind: .overdue, isMulti: false,
+            expectedFire: now.addingTimeInterval(-172_800),
+            lastRunFinishedAt: now.addingTimeInterval(-432_000), lastRunExitCode: nil, reason: nil)
+        let status = CollectingStatus.build(CollectingStatus.Inputs(
+            collecting: true, cacheSource: .fresh, issues: [issue], scheduleCovered: true,
+            summaryWrittenAt: now.addingTimeInterval(-3600), judgedDay: "2026-12-09",
+            sources: ["a": "cache", "b": "absent"], nextDue: now.addingTimeInterval(86_400),
+            peerText: "Another Mac is running collect in this shared workspace about 5 minutes from now.",
+            now: now))
+        return VStack {
+            if let status {
+                CollectingLineRow(status: status, onCollect: {}, onOpenAutomation: {})
+            }
+        }
+        .padding(Theme.Metrics.pagePadH)
+    }
+
     func testEveryTabFitsAtTheMinimumWidthInEveryLanguage() throws {
         let environment = ProcessInfo.processInfo.environment
         let out = URL(fileURLWithPath: environment["JRC_PREVIEW_OUT"]
@@ -76,7 +98,8 @@ final class LocalizationLayoutTests: XCTestCase {
                     ("\(DemoData.schoolWorkspace)-\($0.rawValue)",
                      AnyView(TabPage(tab: $0, onboardingRun: 0)), school)
                 }
-                + [("protect-overview", AnyView(ProtectView(asOverview: true)), workspace)]
+                + [("protect-overview", AnyView(ProtectView(asOverview: true)), workspace),
+                   ("collecting-worst", AnyView(Self.worstCollectingLine), workspace)]
             for (name, view, workspace) in pages {
                 let page = view
                     .environment(workspace)

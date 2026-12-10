@@ -18,7 +18,7 @@ struct OverviewView: View {
     @State var isRunning = false
     /// True while the heavy-tier "Refresh now" prompt's collection is running.
     @State var isRefreshingHeavyTiers = false
-    /// True while the never-fetched banner's "Collect now" first collect runs (#181).
+    /// True while the collecting line's "Collect now" first collect runs (#181).
     @State var isRunningFirstCollect = false
     /// When enabled, "Generate Report" runs a Health Audit before generating so
     /// audit-derived workbook content is current. Shared with GenerateSheet.
@@ -28,9 +28,8 @@ struct OverviewView: View {
     /// toast can surface the first artifact's 12-char short hash. Cleared
     /// after each run completes. PR-15.
     @State var generatedHashes: [String: String] = [:]
-    /// Another Mac's live claim on this workspace, phrased for the banner; see `peerActivityText`.
-    @State private var peerActivity: String?
     @State private var health: OverviewHealth?
+    @State private var collecting = CollectingSignals()
     @State var activitySelection: RecentDeviceRow.ID? = nil
     /// The Customize Overview sheet.
     @State var showCustomize = false
@@ -80,6 +79,7 @@ struct OverviewView: View {
         }
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
+        .tracksCollecting(into: $collecting)
         .onAppear {
             // Kick the summaries + ea-results scan OFF the main thread so
             // navigating to Overview never freezes; cached data stays on screen
@@ -154,48 +154,17 @@ struct OverviewView: View {
                 if !workspace.demoMode, let cl = checklist, !cl.isComplete {
                     GettingStartedCard(checklist: cl, onAction: performStepAction)
                 }
-                // PR-13: shared StaleDataBanner surfaces freshness above
-                // the KPI grid. Suppressed in demo mode (canonical demo
-                // dataset is intentionally static). Renders nothing when
-                // source is .fresh. #181: never-fetched gains a "Collect
-                // now" action that runs the full first collect.
-                if !workspace.demoMode {
-                    StaleDataBanner(
-                        source: trendStore.cacheSource,
-                        onCollect: { runFirstCollect() },
-                        isCollecting: isRunningFirstCollect
-                    )
-                }
+                CollectingLine(
+                    health: health, signals: collecting, isCollecting: isRunningFirstCollect,
+                    onCollect: { runFirstCollect() }, navigate: { navigate(to: $0) })
                 // v2.2.0: heavy-tier (per-device) data missing or older
                 // than a week. Never auto-collected — the button is the
-                // only trigger. Hidden while the never-fetched banner is
-                // up: its "Collect now" already runs every tier, so a
+                // only trigger. Hidden while the collecting line says
+                // nothing is collected yet: its "Collect now" already runs every tier, so a
                 // second prompt would be a redundant warn surface.
                 if !workspace.demoMode, !workspace.staleHeavyTiers.isEmpty,
                    trendStore.cacheSource != .neverFetchedLive {
                     heavyTierStalePrompt
-                }
-                // 2.6 dead-man switch: a scheduled run that should have
-                // fired but produced no artifact surfaces here instead of
-                // silence. One banner summarizing all issues, not N banners.
-                if !workspace.demoMode, !workspace.automationHealthIssues.isEmpty {
-                    automationHealthBanner
-                }
-                // 2.7.0: on a shared workspace, say when another Mac is mid-run.
-                // Without this, Refresh looks like it did nothing — the run is
-                // real, it just belongs to someone else.
-                if let peer = peerActivity {
-                    InlineBanner(icon: "person.2", tone: .info) {
-                        Text(peer)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.Text.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                // R1: these KPI cards render the daily digest, not live
-                // inventory — say so, and flag cached/missing inputs (R4).
-                if !workspace.demoMode, let latest = trendStore.filteredSummaries.last {
-                    ProvenanceBadge(asOf: latest.date, sources: latest.collectionSources)
                 }
                 OverviewIssuesBlock(health: health) { navigate(to: $0) }
                 // DRAFT — needs visual verification at PageScaffold.minSupportedWidth.
@@ -220,34 +189,6 @@ struct OverviewView: View {
                 trendsLoadingOverlay
             }
         }
-        .task(id: PeerActivityKey(profile: workspace.profile, demoMode: workspace.demoMode)) {
-            await pollPeerActivity(profile: workspace.profile, demoMode: workspace.demoMode)
-        }
-    }
-
-    /// Prompt shown when .inventory / .scan data is older than a week.
-    /// A live claim held by another machine, phrased for the operator.
-    ///
-    /// Read off the main actor into `peerActivity` once a minute while the screen is up: the
-    /// claim changes on another Mac's schedule, and a stale "someone is collecting" is worse
-    /// than none, so each pass replaces the text (nil clears it). One small file.
-    private func pollPeerActivity(profile: String, demoMode: Bool) async {
-        while !Task.isCancelled {
-            let text = await Task.detached {
-                Self.peerActivityText(profile: profile, demoMode: demoMode)
-            }.value
-            guard !Task.isCancelled else { return }
-            peerActivity = text
-            try? await Task.sleep(for: .seconds(60))
-        }
-    }
-
-    private nonisolated static func peerActivityText(profile: String, demoMode: Bool) -> String? {
-        guard !demoMode,
-              let claim = SharedWorkspace.readClaim(profile: profile),
-              claim.host.id != SharedWorkspace.currentHost.id,
-              !claim.isExpired(at: Date()) else { return nil }
-        return L("\(claim.host.display) is running \(claim.operation) in this shared workspace \(ReportEngine.approximateAge(until: claim.expiresAt)). Scheduled runs here wait for it; Refresh still works.")
     }
 
     // MARK: - Getting started checklist

@@ -209,7 +209,9 @@ mechanics and presets.
 
 The **Collect now** buttons in the app (on the health strip above every screen and on a
 screen's stale-data banner) re-collect the tiers that are behind, ignoring cadence limits and
-freshness checks. The Overview's first-collect banner runs every tier. Use them when you need
+freshness checks. On the Overviews the stale-data banner is the collecting line, whose Collect
+now runs every tier, and the line also carries the summary date, the cached and missing source
+counts and their tooltip. Other screens keep their own banner and date chip. Use them when you need
 the latest numbers right away.
 
 ## Report-only kinds
