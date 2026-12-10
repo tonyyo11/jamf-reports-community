@@ -584,11 +584,18 @@ final class WorkspaceStore {
             schedules = Self.loadSchedules(baseProfile: id)
                 .filter { $0.isMulti || $0.profile == id }
             Task {
-                do { try await loadConfig() } catch {
-                    configError = error.localizedDescription
-                }
+                await loadConfigReportingError()
                 await refreshAuthStatus()
             }
+        }
+    }
+
+    /// `loadConfig`, with a failure shown on the Config screen. Launch, a profile switch and
+    /// a reload that lands on another profile all need the names, decimals and policy the
+    /// screens read; without it they show the defaults until Config is opened.
+    func loadConfigReportingError() async {
+        do { try await loadConfig() } catch {
+            configError = error.localizedDescription
         }
     }
 
@@ -619,13 +626,20 @@ final class WorkspaceStore {
             connections = connectionStore.load()
             schedules = Self.loadSchedules(baseProfile: ManagedAutomation.managedBaseProfile(
                 profiles: real, policy: AutomationPolicy.current()))
+            var switched = false
             if let next = Self.activeProfile(keeping: profile, in: real), next != profile {
                 profile = next
+                switched = true
             }
             org = Self.org(for: real.first(where: { $0.name == profile }))
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
-            if wasDemo { restoreLiveStateAfterDemo() }
+            if wasDemo {
+                restoreLiveStateAfterDemo()
+            } else if switched {
+                // Only on a switch: a reload on the same profile must keep unsaved Config edits.
+                Task { await loadConfigReportingError() }
+            }
         }
     }
 
@@ -640,9 +654,7 @@ final class WorkspaceStore {
         _savedState = nil
         rebuildCustomEAs()
         Task {
-            do { try await loadConfig() } catch {
-                configError = error.localizedDescription
-            }
+            await loadConfigReportingError()
             await refreshAutomationHealth()
             await refreshDataFreshness()
         }

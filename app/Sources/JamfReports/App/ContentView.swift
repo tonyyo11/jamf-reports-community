@@ -238,6 +238,9 @@ struct ContentView: View {
             .task {
                 // Its own task, so a slow GitHub answer holds up none of the launch work below.
                 Task { await AppUpdateModel.shared.checkIfDue() }
+                // First: nothing else at launch reads config.yaml, and every screen takes
+                // its names, decimals and security policy from it.
+                await workspace.loadConfigReportingError()
                 await workspace.autoUpdateJamfCLIIfNeeded()
                 // PR-24: wire up the background refresh coordinator. The
                 // foreground observer re-checks staleness when the app

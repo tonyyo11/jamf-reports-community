@@ -38,6 +38,45 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         return (store, config)
     }
 
+    /// A reload that lands on another profile reads that profile's config; before, the
+    /// screens kept the previous profile's (or the default) names until Config was opened.
+    func testAReloadThatSwitchesProfileLoadsItsConfig() async throws {
+        let (store, config) = try await makeStore()
+        let other = config.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("typed-other", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try "compliance:\n  baseline_label: Other Baseline\n"
+            .write(to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let listed = [JamfCLIProfile(name: "typed-other", url: "", schedules: 0, status: .ok)]
+        let switching = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            jamfCLIProfileNames: { [] }, discoverProfiles: { listed }, jamfCLIInstallation: { nil })
+        switching.profile = profile
+        XCTAssertNil(switching.complianceBenchmarkLabel)
+        _ = store
+
+        switching.reloadFromDisk()
+        for _ in 0..<200 where switching.complianceBenchmarkLabel == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        XCTAssertEqual(switching.profile, "typed-other")
+        XCTAssertEqual(switching.complianceBenchmarkLabel, "Other Baseline")
+    }
+
+    func testLoadConfigReportingErrorReadsTheNamesTheScreensShow() async throws {
+        let (store, config) = try await makeStore()
+        try "compliance:\n  baseline_label: Typed Baseline\ndisplay:\n  percent_decimals: 0\n"
+            .write(to: config, atomically: true, encoding: .utf8)
+
+        await store.loadConfigReportingError()
+
+        XCTAssertEqual(store.complianceBenchmarkLabel, "Typed Baseline")
+        XCTAssertEqual(store.percentFormat, DisplayConfigLoader.percentFormat(profile: profile))
+        XCTAssertNotEqual(store.percentFormat, .standard)
+        XCTAssertNil(store.configError)
+    }
+
     private func assertRefused(_ store: WorkspaceStore, _ message: String) async {
         do {
             try await store.saveConfig()
