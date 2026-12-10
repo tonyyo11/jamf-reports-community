@@ -163386,82 +163386,82 @@
         }
       }
     },
-    "alerts.rules lists %lld rule but alerts.enabled is not set. Alerts are off unless it is true, so no rule runs." : {
+    "alerts.rules lists %lld rule but alerts.enabled is not set. No alert is sent until it is true; below and above rules still set the levels the Overview's issues use." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules enthält %lld Regel, aber alerts.enabled ist nicht gesetzt. Alarme sind ohne true deaktiviert, daher läuft keine Regel."
+            "value" : "alerts.rules enthält %lld Regel, aber alerts.enabled ist nicht gesetzt. Bis es true ist, wird kein Alarm gesendet; below- und above-Regeln legen weiterhin die Grenzwerte für die Probleme in der Übersicht fest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules incluye %lld regla, pero alerts.enabled no está definido. Las alertas están desactivadas salvo que valga true, así que no se ejecuta ninguna regla."
+            "value" : "alerts.rules incluye %lld regla, pero alerts.enabled no está definido. No se envía ninguna alerta hasta que valga true; las reglas below y above siguen fijando los niveles que usan los problemas del Resumen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules contient %lld règle mais alerts.enabled n’est pas défini. Les alertes sont désactivées sauf si la valeur est true, donc aucune règle ne s’exécute."
+            "value" : "alerts.rules contient %lld règle mais alerts.enabled n’est pas défini. Aucune alerte n’est envoyée tant que la valeur n’est pas true ; les règles below et above fixent toujours les niveaux utilisés par les problèmes de la Vue d'ensemble."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules elenca %lld regola ma alerts.enabled non è impostato. Gli avvisi sono disattivati se non è true, quindi nessuna regola viene eseguita."
+            "value" : "alerts.rules elenca %lld regola ma alerts.enabled non è impostato. Non viene inviato alcun avviso finché non è true; le regole below e above continuano a fissare i livelli usati dai problemi della Panoramica."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rulesに%lld 件のルールがありますが、alerts.enabledが設定されていません。trueにしない限りアラートは無効のため、どのルールも実行されません。"
+            "value" : "alerts.rulesに%lld 件のルールがありますが、alerts.enabledが設定されていません。trueになるまでアラートは送信されません。belowとaboveのルールは、概要の問題が使うレベルを引き続き設定します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules lista %lld regra, mas alerts.enabled não está definido. Os alertas ficam desativados a menos que seja true, então nenhuma regra é executada."
+            "value" : "alerts.rules lista %lld regra, mas alerts.enabled não está definido. Nenhum alerta é enviado até que seja true; as regras below e above ainda definem os níveis que os problemas da Visão geral usam."
           }
         }
       }
     },
-    "alerts.rules lists %lld rules but alerts.enabled is not set. Alerts are off unless it is true, so no rule runs." : {
+    "alerts.rules lists %lld rules but alerts.enabled is not set. No alert is sent until it is true; below and above rules still set the levels the Overview's issues use." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules enthält %lld Regeln, aber alerts.enabled ist nicht gesetzt. Alarme sind ohne true deaktiviert, daher läuft keine Regel."
+            "value" : "alerts.rules enthält %lld Regeln, aber alerts.enabled ist nicht gesetzt. Bis es true ist, wird kein Alarm gesendet; below- und above-Regeln legen weiterhin die Grenzwerte für die Probleme in der Übersicht fest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules incluye %lld reglas, pero alerts.enabled no está definido. Las alertas están desactivadas salvo que valga true, así que no se ejecuta ninguna regla."
+            "value" : "alerts.rules incluye %lld reglas, pero alerts.enabled no está definido. No se envía ninguna alerta hasta que valga true; las reglas below y above siguen fijando los niveles que usan los problemas del Resumen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules contient %lld règles mais alerts.enabled n’est pas défini. Les alertes sont désactivées sauf si la valeur est true, donc aucune règle ne s’exécute."
+            "value" : "alerts.rules contient %lld règles mais alerts.enabled n’est pas défini. Aucune alerte n’est envoyée tant que la valeur n’est pas true ; les règles below et above fixent toujours les niveaux utilisés par les problèmes de la Vue d'ensemble."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules elenca %lld regole ma alerts.enabled non è impostato. Gli avvisi sono disattivati se non è true, quindi nessuna regola viene eseguita."
+            "value" : "alerts.rules elenca %lld regole ma alerts.enabled non è impostato. Non viene inviato alcun avviso finché non è true; le regole below e above continuano a fissare i livelli usati dai problemi della Panoramica."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rulesに%lld 件のルールがありますが、alerts.enabledが設定されていません。trueにしない限りアラートは無効のため、どのルールも実行されません。"
+            "value" : "alerts.rulesに%lld 件のルールがありますが、alerts.enabledが設定されていません。trueになるまでアラートは送信されません。belowとaboveのルールは、概要の問題が使うレベルを引き続き設定します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alerts.rules lista %lld regras, mas alerts.enabled não está definido. Os alertas ficam desativados a menos que seja true, então nenhuma regra é executada."
+            "value" : "alerts.rules lista %lld regras, mas alerts.enabled não está definido. Nenhum alerta é enviado até que seja true; as regras below e above ainda definem os níveis que os problemas da Visão geral usam."
           }
         }
       }

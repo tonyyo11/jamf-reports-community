@@ -525,8 +525,9 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         let found = try rows("alerts:\n" + rules)
         XCTAssertEqual(titles(found), ["alerts.enabled", "alerts.rules[0].lookback_days"])
         XCTAssertEqual(detail(found, "alerts.enabled"),
-                       "alerts.rules lists 3 rules but alerts.enabled is not set. Alerts are off "
-                       + "unless it is true, so no rule runs.")
+                       "alerts.rules lists 3 rules but alerts.enabled is not set. No alert is sent "
+                       + "until it is true; below and above rules still set the levels the "
+                       + "Overview's issues use.")
         XCTAssertEqual(detail(found, "alerts.rules[0].lookback_days"),
                        "\"abc\" is not a whole number of days. The app uses 7.")
         XCTAssertEqual(titles(try rows("alerts:\n  enabled: false\n" + rules)),

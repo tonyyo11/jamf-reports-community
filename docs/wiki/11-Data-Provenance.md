@@ -112,7 +112,9 @@ Feeds these screens:
 
 - **Overview** — all KPI cards and donut charts
 - **Trends** — all timeline charts
-- **Fleet Overview** — the selected workspace's health signals
+- **Fleet Overview** — the selected workspace's health signals, including the issues block,
+  which judges the latest measured day against the history of measured days; a figure a day
+  did not measure is shown as "not measured", never as 0
 - **Stability index** on the Overview
 
 Do not expect these screens to update immediately when a device changes. They reflect the

@@ -77,7 +77,7 @@ extension DemoData {
             return schoolDevice(
                 kind: "IPAD", index: i, model: models[i % models.count],
                 os: "iPadOS \(versions[(i * 3) % versions.count])", managed: managed,
-                supervised: managed && i % 53 != 20, staleEvery: 29, staleAt: 11)
+                supervised: managed && i % 53 != 20, staleEvery: 18, staleAt: 11)
         }
     }
 

@@ -115,6 +115,8 @@ misconfiguration and data-quality issues that would otherwise fail silently.
   than breaking the whole config.
 - `alerts.enabled: true` with no usable webhook (`notify.enabled: true` and an `https://`
   `notify.url`) shows a warning — alerts are configured but cannot be delivered.
+- `alerts.rules` with `alerts.enabled` not set shows a warning: no alert is sent until it is
+  true, though `below` and `above` rules still set the levels Fleet Overview's issues use.
 
 **Data accuracy.** A family of checks that runs whenever the relevant inputs are present:
 

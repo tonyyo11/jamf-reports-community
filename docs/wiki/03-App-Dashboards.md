@@ -67,6 +67,16 @@ Overview, Devices and Trends screens and a workbook of its own; see
   stability trend. Two workspaces can be different Jamf Pro servers, so their figures are
   never averaged or listed together; switch the workspace in the sidebar to see another.
   Figures across workspaces are in the report-group fleet CSV and workbook.
+  An **issues** block lists every watched figure that is over its level: FileVault, patch
+  compliance, stale Macs, stale and jailbroken mobile devices, mobile OS currency and the three
+  Jamf Protect counts (open high-severity alerts, agents disconnected, Macs with signatures
+  behind), each against a built-in level. A `below` or `above` rule you set under `alerts:` on
+  one of these figures replaces the built-in level, whether or not alerts are switched on. Each
+  row says since when ("since Nov 7 · 3 measured days", or "since at least Nov 8" when the
+  history does not go back to the start), and links to the screen behind it. A figure the
+  latest day did not measure is listed as **not measured**, and one the workspace has never
+  collected is named as **not collected**, so a quiet block is never mistaken for an all clear.
+  Only Fleet Overview shows the block so far.
   Data source: daily summary digest (tier 3).
 - **Trends** — historical charts over archived snapshots, including SIP, firewall and
   Gatekeeper lines and, on macOS 27, an AI Trend Insight card that summarises how the

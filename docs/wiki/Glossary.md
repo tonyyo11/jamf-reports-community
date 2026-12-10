@@ -469,11 +469,18 @@ the end, or when the operator retires it. Never installed system-wide
 LaunchDaemons or requested `sudo`, and still doesn't. *see also: Background item
 (ticker).*
 
+### Measured day
+A day whose daily summary holds a figure. Fleet Overview's issues block counts "3 measured
+days" over the days that measured the figure, so a day that did not measure it is skipped, not
+counted as fine. When the day before a run was measured a different way, the row reads
+"measured differently before". *see also: Metric alert.*
+
 ### Metric alert
 An opt-in `alerts:` config rule that compares a daily-summary metric (e.g. `patch_pct`,
 `stale_count`) against a threshold using `below`, `above`, or `drops_more_than`, and
 posts a webhook card the first time it trips in a day. A malformed rule is dropped and
-flagged in Config Doctor rather than breaking the config.
+flagged in Config Doctor rather than breaking the config. A `below` or `above` rule on a
+figure Fleet Overview's issues block watches also sets that figure's level there.
 
 ### Multi-baseline (compliance)
 Support for charting more than one mSCP/STIG `compliance.baselines` entry

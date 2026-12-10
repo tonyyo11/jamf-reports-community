@@ -257,8 +257,11 @@ enum IssueRules {
             rows.append(row(rule, measured: measured, judged: summaries[summaries.count - 1],
                             newest: newest, products: products))
         }
+        // A workspace that never collected a mobile device is not missing its mobile figures.
+        let hasMobile = summaries.contains { $0.mobile != nil }
         let notCollected = IssueFigure.allCases.filter {
             $0.isPresent(in: products) && !measuredFigures.contains($0)
+                && ($0.group != .mobile || hasMobile)
         }
         return (rows, notCollected)
     }

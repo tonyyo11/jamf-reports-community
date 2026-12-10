@@ -51,7 +51,9 @@ The Macs series is **Managed Computers** (it was Managed Devices): its figure an
 Macs only, and mobile devices have their own **Managed mobile devices** series. Device-count
 charts scale to the data, so a small fleet no longer sits flat at the bottom of a 0 to 1,000
 axis. Alert rules can watch the mobile figures too; the metric names are in
-`config.example.yaml` under `alerts`.
+`config.example.yaml` under `alerts`. A `below` or `above` rule also sets the level Fleet
+Overview's issues block uses for that figure, which says since which measured day the figure
+has been over it.
 
 ## Jamf Protect and Security Cloud
 

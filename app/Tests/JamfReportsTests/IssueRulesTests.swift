@@ -94,7 +94,7 @@ final class IssueRulesTests: XCTestCase {
 
     func testNeverMeasuredFigureIsNotCollectedAndDoesNotBlockTheAllClear() {
         let result = health([summary(9, fileVault: 99, patch: 95, stale: 0)])
-        XCTAssertEqual(result.notCollected, [.staleDevices, .onCurrentOS, .jailbroken])
+        XCTAssertTrue(result.notCollected.isEmpty, "no mobile block on any day: Mac-only")
         XCTAssertTrue(result.crossed.isEmpty)
         XCTAssertTrue(result.notMeasured.isEmpty)
         XCTAssertTrue(result.hasApplicableRule)
@@ -107,7 +107,18 @@ final class IssueRulesTests: XCTestCase {
         XCTAssertTrue(result.notCollected.isEmpty)
         let unmeasured = health([summary(9)])
         XCTAssertFalse(unmeasured.hasApplicableRule)
-        XCTAssertEqual(unmeasured.notCollected.count, 6)
+        XCTAssertEqual(unmeasured.notCollected, [.fileVault, .patch, .staleMacs])
+    }
+
+    func testMobileFiguresAreNotCollectedOnlyOnceAMobileBlockWasLoaded() {
+        let withMobile = health([
+            summary(8, fileVault: 99, patch: 95, stale: 0, mobile: mobile(stale: 0, of: 10)),
+            summary(9, fileVault: 99, patch: 95, stale: 0),
+        ])
+        XCTAssertEqual(withMobile.notCollected, [.onCurrentOS, .jailbroken])
+        let macOnly = health([summary(8, fileVault: 99, patch: 95, stale: 0),
+                              summary(9, fileVault: 99, patch: 95, stale: 0)])
+        XCTAssertTrue(macOnly.notCollected.isEmpty)
     }
 
     func testZeroSummaries() {

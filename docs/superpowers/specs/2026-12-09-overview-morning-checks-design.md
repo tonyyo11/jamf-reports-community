@@ -239,7 +239,9 @@ the matching alert figure replaces it.
     from the same environment record the Overview route uses) and the figure was measured on at
     least one day in the loaded history. A rule whose product is present but whose figure was
     never measured is listed in one line, "Not collected in this workspace: …", and does not
-    affect the all-clear.
+    affect the all-clear. A figure of the Mobile group is listed only when at least one loaded
+    summary has a mobile block, so a workspace that never collected a mobile device does not
+    list mobile figures as not collected.
 *   **Row names.** The block has its own translated names (the table's first column). The alert
     labels stay English and untouched, because they are part of the webhook dedup key.
 *   **One comparison.** "Is this value over this level" is one function, called by the block and

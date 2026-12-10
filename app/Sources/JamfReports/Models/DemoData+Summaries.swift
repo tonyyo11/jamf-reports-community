@@ -140,8 +140,11 @@ extension DemoData {
             series[metric]?[safe: i] ?? series[metric]?.last ?? 0
         }
         let mixed = environment.composition != .macsOnly
+        let protect = protectFigures(for: workspace)
         return (0...lastIndex).map { i in
             let newest = i == lastIndex
+            let back = lastIndex - i
+            let olderMobile = mixed && !newest ? olderMobileSummary(back: back) : nil
             let maps = newest ? deviceMaps(forProfileAt: idx, mobile: mixed) : .init()
             let summary = DailySummary(
                 date: trendDates[safe: i] ?? "2026-04-20",
@@ -152,18 +155,51 @@ extension DemoData {
                 osCurrentPct: value(.osCurrent, at: i) - offset,
                 crowdstrikePct: value(.edrAgent, at: i) - offset,
                 patchPct: value(.patch, at: i) - offset,
-                mobileDeviceCount: newest && mixed ? mobileDeviceCount : nil,
-                mobile: newest && mixed ? mobileSummary : nil,
+                mobileDeviceCount: newest && mixed || olderMobile != nil ? mobileDeviceCount : nil,
+                mobile: newest && mixed ? mobileSummary : olderMobile,
                 osMajorCounts: maps.osMajor,
                 modelFamilyCounts: maps.modelFamily,
                 mobileFormFactorCounts: maps.formFactor,
                 lastSeenBuckets: maps.lastSeen,
                 osVersionCounts: maps.osVersion)
-            guard newest else { return summary }
+            guard newest else {
+                return summary.withEnvironment(
+                    products: nil, protect: protect.flatMap { olderProtect($0, back: back) })
+            }
+            // The main workspace's newest run could not judge the agents' last contact (a baseline
+            // under a day old, `ProtectSummaryFigures.Measured`), so that figure is not measured.
+            var figures = protect
+            if idx == 0 { figures?.agent?.disconnected = nil }
             return summary.withEnvironment(
-                products: environment.products.map(\.slotName).sorted(),
-                protect: protectFigures(for: workspace))
+                products: environment.products.map(\.slotName).sorted(), protect: figures)
         }
+    }
+
+    /// The mobile figures of the nine measured days before the newest: OS currency was 21 of
+    /// 25 devices until five days before it and has been under the built-in level since, so
+    /// that row has a dated start. The other figures are the newest day's; the per-platform
+    /// split is only the newest day's.
+    private static func olderMobileSummary(back: Int) -> MobileSummary? {
+        guard back <= 9, var older = mobileSummary, let current = older.osCurrent else { return nil }
+        older.osCurrent = .init(met: back <= 4 ? current.met + back % 2 : 21, of: current.of)
+        older.platforms = nil
+        return older
+    }
+
+    /// The Protect figures of the three days before the newest: one more open high alert on the
+    /// odd ones. Older than that no Protect figure was recorded, so those rows read "since at
+    /// least".
+    private static func olderProtect(
+        _ newest: ProtectSummaryFigures, back: Int
+    ) -> ProtectSummaryFigures? {
+        guard back <= 3 else { return nil }
+        var older = newest
+        if var alerts = older.alerts, back % 2 == 1 {
+            alerts.open += 1
+            alerts.counts?["high", default: 0] += 1
+            older.alerts = alerts
+        }
+        return older
     }
 
     /// meridianedu's weekly summaries: Macs and stale Macs from its trend, then the newest
@@ -176,10 +212,22 @@ extension DemoData {
                 date: trendDates[i], totalDevices: Int((macs[safe: i] ?? 0).rounded()),
                 fileVaultPct: nil, compliancePct: nil,
                 staleCount: stale[safe: i].map { Int($0.rounded()) }, osCurrentPct: nil,
-                crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
+                crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
+                mobile: olderSchoolMobile(back: trendDates.count - 1 - i))
         }
         return older + [schoolSummary].compactMap { $0 }
     }()
+
+    /// The School summary of `back` weeks before the newest: its mobile figures with fewer stale
+    /// iPads, so the stale-device share crossed the built-in level only two weeks ago.
+    private static func olderSchoolMobile(back: Int) -> MobileSummary? {
+        guard back <= 8, var older = schoolSummary?.mobile, let current = older.stale else {
+            return nil
+        }
+        older.stale = back <= 2 ? current - back : current - 4
+        older.platforms = nil
+        return older
+    }
 
     /// The device maps of the profile at `index`: meridian-prod's are `summaryDeviceMaps`;
     /// each later one is those Mac maps scaled to its own Mac count, each map summing to it.

@@ -117,7 +117,11 @@ final class IssuesBlockTextTests: XCTestCase {
     }
 
     func testNotCollectedListsTheFigures() {
-        let result = health([summary(9, fileVault: 99, patch: 95, stale: 0)])
+        // A mobile block that reports no stale, OS or jailbreak figure; a Mac-only workspace names none.
+        let result = health([
+            summary(8, mobile: MobileSummary(managed: 10, unmanaged: 0)),
+            summary(9, fileVault: 99, patch: 95, stale: 0),
+        ])
         XCTAssertEqual(
             IssuesBlockText.notCollected(result.notCollected),
             "Not collected in this workspace: Stale devices, On current OS, Jailbroken devices")

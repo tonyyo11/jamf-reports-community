@@ -284,6 +284,15 @@ rather than failing the whole config — and each ignored rule is surfaced in th
 **Config Doctor** (the Alerts checks), in the logs, and in Run History, so a typo is
 visible rather than a quiet no-op.
 
+### Alert rules and the Overview's issues
+
+Separately from the webhook, a `below` or `above` rule on FileVault, patch compliance, stale
+Macs, the mobile figures or the three Jamf Protect counts also sets the level Fleet Overview's
+issues block judges that figure by, in place of the built-in one, whether or not
+`alerts.enabled` is true. `alerts.enabled` only governs whether a card is sent. A
+`drops_more_than` rule and a rule on any other figure are not shown in the block; they keep
+working for the webhook.
+
 ## Webhook notifications
 
 All of the above — plus routine run digests — reach you through one opt-in webhook per

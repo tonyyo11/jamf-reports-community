@@ -484,7 +484,7 @@ extension ConfigDoctorService {
         if alerts.enabled == nil, !rules.isEmpty {
             rows.append(valueRow(
                 "alerts.enabled",
-                (rules.count == 1 ? L("alerts.rules lists \(rules.count) rule but alerts.enabled is not set. Alerts are off unless it is true, so no rule runs.") : L("alerts.rules lists \(rules.count) rules but alerts.enabled is not set. Alerts are off unless it is true, so no rule runs.")),
+                (rules.count == 1 ? L("alerts.rules lists \(rules.count) rule but alerts.enabled is not set. No alert is sent until it is true; below and above rules still set the levels the Overview's issues use.") : L("alerts.rules lists \(rules.count) rules but alerts.enabled is not set. No alert is sent until it is true; below and above rules still set the levels the Overview's issues use.")),
                 L("Set enabled: true under alerts, or remove the rules.")))
         }
         let typedRules = ((raw["alerts"] as? [String: Any])?["rules"] as? [Any]) ?? []
