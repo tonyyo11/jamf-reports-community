@@ -129,3 +129,13 @@ publishes, newest first), collected since 2.13 as `protect-signature-versions` (
 sources added in 2.13**). Output shapes and exit codes of the commands the app runs are unchanged.
 The catalog (1,798 rows) adds that command's two rows and lists `--list-file` on 287; it is the
 fixture since 2.13 (`commands-1.38.0.json`, replacing `commands-1.35.0.json`).
+
+**v1.39.0 (2026-12-10) — Flag help text and shell completion.** No code change. Flag help on the
+generated Pro and Platform commands now shows flags (`--section GENERAL --section HARDWARE`) where
+it showed URL query strings (`section=GENERAL&section=HARDWARE`), and `--section` on the computer
+and mobile device inventory commands completes its allowed values in the shell (jamf-cli #484);
+`platform audit --actor` help says to pass the value as is. The app reads no help text and no
+completion output. The other change bumps the Go MCP SDK used by `jamf-cli mcp`, which the app
+does not run. No command or flag is renamed, and output shapes, exit codes and error wording of
+the commands the app runs are unchanged. The catalog was not regenerated for this release: the
+fixture stays `commands-1.38.0.json` and `.jamf-cli-tracked-version` stays at v1.38.0.
