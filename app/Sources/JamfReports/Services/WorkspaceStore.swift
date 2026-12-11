@@ -96,6 +96,18 @@ final class WorkspaceStore {
     var pendingChangeFilter: String? = nil
     /// The lists the No prestage count came from (`EnrollmentSafetyNet.Stamps` JSON).
     var pendingSafetyNetStamps: String? = nil
+    /// The query a link asked the Devices list to open with, held until the list applies it.
+    var pendingDeviceQuery: DeviceQuery? = nil
+
+    /// Holds a Devices link's query for the list, and says so when a carried query is refused.
+    func takeDeviceLink(_ userInfo: [AnyHashable: Any]?, destination: Tab) {
+        pendingDeviceQuery = DeviceQuery.pending(from: userInfo, destination: destination)
+        if DeviceQuery.refusedLink(userInfo, destination: destination) {
+            toast = Toast(
+                message: L("That link's device list could not be opened"), style: .warning)
+        }
+    }
+
     /// The lists behind those counts, per snapshot pair, for the session; emptied on a
     /// profile switch. `changeFilterInFlight` holds one comparison per pair.
     @ObservationIgnored var changeFilterCache: [ChangeFilterCacheKey: [ChangeKind: ChangeFilterResult]] = [:]
@@ -565,6 +577,7 @@ final class WorkspaceStore {
 
     func setProfile(_ id: String) {
         pendingAccountNameReduce = nil
+        pendingDeviceQuery = nil
         // An `.error` profile never becomes active: a case variant's paths reach
         // another profile's folder, and Audit and Refresh write there unchecked.
         if profiles.first(where: { $0.name == id })?.status == .error {
@@ -1612,7 +1625,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .overview:          L("Overview")
         case .fleet:             L("Fleet Overview")
-        case .devices:           L("Computers")
+        case .devices:           L("Devices")
         case .deviceLookup:      L("Device Lookup")
         case .trends:            L("Trends")
         case .audit:             L("Health Audit")
@@ -1682,8 +1695,8 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     /// summary (`ReportEngine.writeSchoolSummary`). Fleet Overview stays out until its tiles
     /// read that summary. Applied by `TabVisibility.limited(to:)`, never stored.
     static let schoolTabs: Set<Tab> = [
-        .overview, .schoolDevices, .trends, .reports, .schedules, .runs, .config, .sources,
-        .settings, .onboarding,
+        .overview, .devices, .schoolDevices, .trends, .reports, .schedules, .runs, .config,
+        .sources, .settings, .onboarding,
     ]
 
     /// Tabs the user cannot hide. These are the bones of the app — hiding

@@ -292,3 +292,66 @@ extension AttentionReason {
         }
     }
 }
+
+// MARK: - Old links (temporary, until every sender carries a query)
+
+extension DeviceQuery {
+    /// The query a navigation asks the Devices list to open with: the one it carries, else the
+    /// one its old Computers values mean; nil for another tab or a post with neither.
+    static func pending(from userInfo: [AnyHashable: Any]?, destination: Tab) -> DeviceQuery? {
+        guard destination == .devices else { return nil }
+        if let query = DeviceQuery(userInfo: userInfo) { return query }
+        let filter = DevicesView.DeviceFilter.pending(from: userInfo, destination: destination)
+            .flatMap(DevicesView.DeviceFilter.init(deepLink:))
+        let change = ChangeFilter.pending(from: userInfo, destination: destination)
+            .flatMap(ChangeFilter.init(json:))
+        guard filter != nil || change != nil else { return nil }
+        let stamps = EnrollmentSafetyNet.Stamps.pending(from: userInfo, destination: destination)
+            .flatMap(EnrollmentSafetyNet.Stamps.init(json:))
+        return DeviceQuery(legacy: filter, change: change, stamps: stamps)
+    }
+
+    /// A post to Devices whose carried query was refused (unreadable, or a change list that
+    /// fails its checks), so the user hears why the list did not change.
+    static func refusedLink(_ userInfo: [AnyHashable: Any]?, destination: Tab) -> Bool {
+        destination == .devices && userInfo?[userInfoKey] != nil
+            && DeviceQuery(userInfo: userInfo) == nil
+    }
+
+    /// The query an old Computers link means: Macs only, as that screen listed. A change list
+    /// wins over a filter, as it did there. Security also counts an unescrowed bootstrap token,
+    /// as `securityGapCount` does.
+    init(
+        legacy filter: DevicesView.DeviceFilter?, change: ChangeFilter?,
+        stamps: EnrollmentSafetyNet.Stamps?
+    ) {
+        self.init(platforms: [.macOS])
+        if let change {
+            predicates = [.change(change)]
+            return
+        }
+        let off: (DeviceFact) -> DevicePredicate = { .reading($0, .off) }
+        switch filter ?? .all {
+        case .all: break
+        case .stale: predicates = [.reason(.stale)]
+        case .contactGap: predicates = [.reason(.contactGap)]
+        case .binaryMissing: predicates = [.reason(.noJamfBinary)]
+        case .management:
+            predicates = [.anyOf(AttentionReason.allInOrder.filter {
+                if case .management = $0 { true } else { false }
+            }.map(DevicePredicate.reason))]
+        case .patch: predicates = [.reading(.patchFailures, .some)]
+        case .security:
+            predicates = [.anyOf([.fileVault, .sip, .firewall, .gatekeeper, .bootstrapToken]
+                .map(off))]
+        case .priorityAction: predicates = [.reason(.highRisk)]
+        case .fileVaultOff: predicates = [off(.fileVault)]
+        case .sipOff: predicates = [off(.sip)]
+        case .firewallOff: predicates = [off(.firewall)]
+        case .gatekeeperOff: predicates = [off(.gatekeeper)]
+        case .noPrestage:
+            predicates = [.noPrestage(
+                stamps ?? EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil))]
+        }
+    }
+}

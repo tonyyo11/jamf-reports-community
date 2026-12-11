@@ -15,6 +15,10 @@ extension DeviceListView {
                     .toggleStyle(.button)
                 if !computed.offered.isEmpty { groupPicker(computed) }
                 exportButton(computed)
+                if Self.hasLinkFilters(query), Self.changeFilters(in: query).isEmpty {
+                    Button(L("Show all devices")) { query = Self.showingAll(query) }
+                        .buttonStyle(.link)
+                }
             }
             Text(DeviceListText.filters(
                 computed.query, rule: workspace.configState.staleRule,

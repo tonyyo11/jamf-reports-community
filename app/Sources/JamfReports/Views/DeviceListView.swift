@@ -40,7 +40,18 @@ struct DeviceListView: View {
         }
         // A reload shows the open device as it now is, or the list when it has gone.
         .onChange(of: store.revision) { page = DevicePageView.reopened(page, in: store.devices) }
-        .onChange(of: workspace.profile) { page = nil }
+        // Another workspace: a link's change list or prestage stamps belong to the old one.
+        .onChange(of: workspace.profile) {
+            page = nil
+            query = DeviceQuery()
+        }
+        // A link's query, on appear or when a link arrives while the list is showing.
+        .onChange(of: workspace.pendingDeviceQuery, initial: true) {
+            guard let pending = workspace.pendingDeviceQuery else { return }
+            workspace.pendingDeviceQuery = nil
+            query = pending
+            page = nil
+        }
     }
 
     nonisolated static func pageID(_ page: DevicePageInput) -> String {
@@ -87,6 +98,7 @@ struct DeviceListView: View {
                 }
             }
         } else if let computed {
+            changeBanners(computed)
             filterBar(computed)
             if let shown = computed.query.shown,
                let line = DeviceListText.difference(
@@ -121,6 +133,32 @@ struct DeviceListView: View {
                 ServerLookup(term: term) { page = $0 }
             }
         }
+    }
+
+    /// A "Since last collect" list: what it is and how it can differ from its count.
+    @ViewBuilder private func changeBanners(_ computed: DeviceListComputed) -> some View {
+        ForEach(Self.changeFilters(in: computed.query), id: \.self) { filter in
+            DevicesChangeFilterBanner(
+                filter: filter, result: computed.inputs.changeResults[filter],
+                notInList: computed.inputs.notInList[filter],
+                onClear: { query = Self.showingAll(query) })
+        }
+    }
+
+    nonisolated static func changeFilters(in query: DeviceQuery) -> [ChangeFilter] {
+        query.predicates.compactMap { if case .change(let filter) = $0 { filter } else { nil } }
+    }
+
+    /// Whether a link's filter is in force, which Show all devices clears.
+    nonisolated static func hasLinkFilters(_ query: DeviceQuery) -> Bool {
+        query.predicates.contains { $0 != .needsAttention } || query.shown != nil
+    }
+
+    /// The whole fleet: no platform, filter, search or summary figure; the sort stays.
+    nonisolated static func showingAll(_ query: DeviceQuery) -> DeviceQuery {
+        var all = DeviceQuery(sort: query.sort)
+        if all.sort.column == DeviceSort.reason { all.sort = DeviceQuery().sort }
+        return all
     }
 
     /// A source whose snapshot could not be read: its refusal, above the other sources' rows.

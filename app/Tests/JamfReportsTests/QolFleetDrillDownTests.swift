@@ -78,10 +78,10 @@ final class QolFleetDrillDownTests: XCTestCase {
     func testMetricDrillDownButtonsNameTheirFilter() {
         let fileVault = OverviewView.relatedDestinations(for: .fileVault)
         XCTAssertEqual(fileVault.map(\.filter), [.fileVaultOff])
-        XCTAssertEqual(fileVault.first?.title, "Computers: FileVault off")
+        XCTAssertEqual(fileVault.first?.title, "Devices: FileVault off")
         XCTAssertEqual(OverviewView.relatedDestinations(for: .stale).first?.filter, .stale)
         XCTAssertEqual(OverviewView.relatedDestinations(for: .patch).first?.filter, .patch)
-        XCTAssertEqual(OverviewView.relatedDestinations(for: .osCurrent).first?.title, "Computers")
+        XCTAssertEqual(OverviewView.relatedDestinations(for: .osCurrent).first?.title, "Devices")
         for metric in TrendSeries.Metric.allCases + TrendSeries.Metric.mobileMetrics {
             for destination in OverviewView.relatedDestinations(for: metric) {
                 XCTAssertEqual(destination.userInfo["tab"], destination.tab.rawValue)

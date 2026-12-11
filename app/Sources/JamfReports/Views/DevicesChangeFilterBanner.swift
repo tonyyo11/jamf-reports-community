@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Above the Computers table while a "Since last collect" count is open: what the list is,
+/// Above the Devices list while a "Since last collect" count is open: what the list is,
 /// and every way it can differ from the count (decision 2 of the B2c checklist).
 struct DevicesChangeFilterBanner: View {
     let filter: ChangeFilter
@@ -15,7 +15,7 @@ struct DevicesChangeFilterBanner: View {
     var body: some View {
         InlineBanner(
             icon: "arrow.left.arrow.right", tone: .info,
-            action: .init(label: L("Show all computers"), icon: "xmark", handler: onClear)
+            action: .init(label: L("Show all devices"), icon: "xmark", handler: onClear)
         ) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(Self.title(filter))

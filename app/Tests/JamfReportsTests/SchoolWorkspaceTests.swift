@@ -41,7 +41,7 @@ final class SchoolWorkspaceTests: XCTestCase {
         XCTAssertTrue(school.isVisible(.overview))
         XCTAssertTrue(school.isVisible(.sources))
         XCTAssertTrue(school.isVisible(.reports))
-        XCTAssertFalse(school.isVisible(.devices), "a core tab, but School has its own Devices")
+        XCTAssertTrue(school.isVisible(.devices), "the one Devices list serves School too")
         XCTAssertTrue(school.isVisible(.schoolDevices))
         XCTAssertFalse(school.isVisible(.patch))
         XCTAssertFalse(school.isVisible(.backups), "pro backup is Jamf Pro's")
@@ -128,10 +128,10 @@ final class SchoolWorkspaceTests: XCTestCase {
         store.profiles = [profile("campus", product: .school), profile("prod", product: .pro)]
         store.profile = "campus"
         XCTAssertTrue(store.isSchoolWorkspace)
-        XCTAssertFalse(store.tabVisibility(hiddenRaw: "").isVisible(.devices))
+        XCTAssertTrue(store.tabVisibility(hiddenRaw: "").isVisible(.schoolDevices))
         store.profile = "prod"
         XCTAssertFalse(store.isSchoolWorkspace)
-        XCTAssertTrue(store.tabVisibility(hiddenRaw: "").isVisible(.devices))
+        XCTAssertFalse(store.tabVisibility(hiddenRaw: "").isVisible(.schoolDevices))
     }
 
     // MARK: - Health expectations

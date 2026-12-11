@@ -211,6 +211,7 @@ struct ContentView: View {
                         from: note.userInfo, destination: newTab)
                     workspace.pendingSafetyNetStamps = EnrollmentSafetyNet.Stamps.pending(
                         from: note.userInfo, destination: newTab)
+                    workspace.takeDeviceLink(note.userInfo, destination: newTab)
                     workspace.pendingAuditSection = newTab == .audit
                         ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
                     tab = newTab
@@ -470,7 +471,7 @@ struct TabPage: View {
                 OverviewView()
             }
         case .fleet:             FleetOverviewView()
-        case .devices:           DevicesView()
+        case .devices:           DeviceListView()
         case .deviceLookup:      DeviceLookupView()
         case .trends:            TrendsView()
         case .audit:             AuditView()

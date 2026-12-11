@@ -134,7 +134,7 @@ final class SchoolFleetServiceTests: XCTestCase {
         let pro = TabVisibility().limited(to: SchoolWorkspaceTests.env(.jamfPro))
         XCTAssertTrue(school.isVisible(.schoolDevices))
         XCTAssertFalse(pro.isVisible(.schoolDevices))
-        XCTAssertFalse(school.isVisible(.devices))
+        XCTAssertTrue(school.isVisible(.devices), "the one Devices list serves School too")
     }
 }
 

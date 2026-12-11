@@ -105,10 +105,10 @@ final class TabVisibilityTests: XCTestCase {
         for tab in Tab.allCases { XCTAssertTrue(v.isVisible(tab)) }
     }
 
-    // MARK: - Computers label
+    // MARK: - Devices label
 
-    func testDevicesTabIsLabelledComputersWithPersistedRawValueUnchanged() {
-        XCTAssertEqual(Tab.devices.label, "Computers")
+    func testDevicesTabIsLabelledDevicesWithPersistedRawValueUnchanged() {
+        XCTAssertEqual(Tab.devices.label, "Devices")
         // The raw value is persisted in hiddenTabs and used by deep links.
         XCTAssertEqual(Tab.devices.rawValue, "devices")
     }
