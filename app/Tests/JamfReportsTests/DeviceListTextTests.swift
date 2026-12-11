@@ -37,6 +37,10 @@ final class DeviceListTextTests: XCTestCase {
             + "Jamf School: no check-in for more than 30 days")
         XCTAssertEqual(DeviceListText.staleRule(StaleRule(days: 1), sources: [.jamfSchool]),
                        "Jamf School: no check-in for more than 1 day")
+        XCTAssertEqual(
+            DeviceListText.staleRule(
+                StaleRule(days: 1, basis: [.checkIn]), sources: [.jamfProComputer, .jamfProMobile]),
+            "Macs: no check-in for more than 1 day; Mobile: no inventory update for more than 1 day")
     }
 
     func testOneDateWhenTheSourcesWereCollectedTogether() {
@@ -60,6 +64,15 @@ final class DeviceListTextTests: XCTestCase {
         XCTAssertEqual(DeviceListText.filters(
             DeviceQuery(), rule: rule, sources: [.jamfProComputer], asOf: "as of Dec 9"),
             "All devices · as of Dec 9")
+        let change = ChangeFilter(kind: .joined, currentStamp: "20261019T080000",
+                                  baselineStamp: "20261012T080000")
+        let others = DeviceQuery(predicates: [
+            .needsAttention, .reason(.highRisk), .ageBand(overDays: 30, upToDays: 90),
+            .change(change), .noPrestage(EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)),
+        ])
+        XCTAssertEqual(
+            DeviceListText.filters(others, rule: rule, sources: [.jamfProComputer], asOf: nil),
+            "Needs attention · High risk · No contact for 30 to 90 days · Enrolled · No prestage")
         let query = DeviceQuery(
             platforms: [.macOS],
             predicates: [.reason(.stale), .reading(.fileVault, .off),
@@ -76,11 +89,15 @@ final class DeviceListTextTests: XCTestCase {
             .patchFailures: .neverCollected, .protectAgent: .needsProduct("Jamf Protect"),
             .fileVault: .unreadable("too big"),
         ]
+        let listed = DeviceListText.listedNotCollected(missing, shown: [.name, .fact(.fileVault)])
         XCTAssertEqual(
-            DeviceListText.notCollectedLine(missing, shown: [.name, .fact(.fileVault)]),
+            DeviceListText.notCollectedLine(listed),
             "Not collected in this workspace: Patch failures (never collected), "
             + "Jamf Protect agent (needs Jamf Protect)")
-        XCTAssertNil(DeviceListText.notCollectedLine([:], shown: [.name]))
+        XCTAssertFalse(listed.contains { DeviceListText.isWarning($0.reason) },
+                       "the unreadable fact is drawn, so the line is not a warning")
+        XCTAssertNil(DeviceListText.notCollectedLine(
+            DeviceListText.listedNotCollected([:], shown: [.name])))
         XCTAssertTrue(DeviceListText.isWarning(.unreadable("x")))
         XCTAssertTrue(DeviceListText.isWarning(.collectFailed(dec9)))
         XCTAssertFalse(DeviceListText.isWarning(.turnedOff))
@@ -162,6 +179,18 @@ final class DeviceListTextTests: XCTestCase {
         XCTAssertEqual(DeviceColumnSort.token(
             for: DeviceSort(column: DeviceSort.risk, ascending: true), in: [.name, .os]).column,
             .name, "a sort whose column is not shown marks name")
+    }
+
+    func testASortOnAHiddenFactColumnFallsBackToName() {
+        var query = DeviceQuery()
+        query.sort = DeviceSort(column: DeviceFact.fileVault.rawValue, ascending: false)
+        XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name]).sort,
+                       DeviceSort(column: DeviceSort.name, ascending: true))
+        XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name, .fact(.fileVault)]),
+                       query)
+        query.sort = DeviceSort(column: DeviceSort.reason, ascending: true)
+        XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name]), query,
+                       "only fact sorts follow their column")
     }
 
     func testRowIdsAndTheCollapseRule() {

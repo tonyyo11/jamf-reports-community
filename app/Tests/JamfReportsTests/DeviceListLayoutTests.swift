@@ -31,6 +31,49 @@ final class DeviceListLayoutTests: XCTestCase {
                          school: true, "school-location")
     }
 
+    /// A group over `collapseOver` starts collapsed (its header only), a smaller one open; the
+    /// table draws one column per listed column.
+    func testABigGroupStartsCollapsedAndEveryColumnIsDrawn() async throws {
+        func devices(_ prefix: String, _ count: Int) -> [FleetDevice] {
+            (0..<count).map {
+                FleetDevice(key: "\(prefix)\($0)", source: .jamfProComputer, platform: .macOS,
+                            name: "\(prefix)\($0)", sourceID: "\($0)",
+                            collected: DemoData.referenceDate)
+            }
+        }
+        let big = devices("big", DeviceTable.collapseOver + 5)
+        let small = devices("small", 3)
+        let result = DeviceQueryResult(
+            rows: big + small,
+            groups: [DeviceGroup(name: "Big", rows: big, of: big.count + small.count),
+                     DeviceGroup(name: "Small", rows: small, of: big.count + small.count)],
+            total: big.count + small.count)
+        let columns: [DeviceColumn] = [.name, .platform, .serial, .os]
+        let table = DeviceTable(
+            result: result, columns: columns, field: .department, staleRule: StaleRule(days: 30),
+            sort: .constant(DeviceSort(column: DeviceSort.name, ascending: true)))
+        let controller = NSHostingController(rootView: table.environment(\.colorScheme, .dark))
+        controller.sizingOptions = []
+        let host = controller.view
+        host.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentViewController = controller
+        defer { window.contentViewController = nil }
+        let deadline = Date().addingTimeInterval(10)
+        var view: NSTableView?
+        while Date() < deadline {
+            host.layoutSubtreeIfNeeded()
+            view = Self.tableView(in: host)
+            if let view, view.numberOfRows > 0 { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let drawn = try XCTUnwrap(view, "no table")
+        XCTAssertEqual(drawn.numberOfRows, 1 + 1 + small.count,
+                       "the big group shows its header only, the small one its rows")
+        XCTAssertEqual(drawn.numberOfColumns, columns.count)
+    }
+
     private func render(_ query: DeviceQuery, school: Bool, _ name: String) async throws {
         let width = PageScaffold<EmptyView>.minSupportedWidth
         let workspace = WorkspaceStore(demoMode: true)

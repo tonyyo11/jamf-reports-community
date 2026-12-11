@@ -7,7 +7,7 @@ extension DeviceListView {
     func filterBar(_ computed: DeviceListComputed) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             WrappingRow(spacing: 8) {
-                TextField(L("Search name, serial, user, ID"), text: $query.search)
+                TextField(L("Search name, serial, user, asset tag, ID"), text: $query.search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 240)
                 if computed.platformCounts.count > 1 { platformPicker(computed) }
@@ -64,8 +64,9 @@ extension DeviceListView {
     }
 
     @ViewBuilder private func notCollectedLine(_ computed: DeviceListComputed) -> some View {
-        if let line = DeviceListText.notCollectedLine(store.notCollected, shown: computed.columns) {
-            let warning = store.notCollected.values.contains(where: DeviceListText.isWarning)
+        let listed = DeviceListText.listedNotCollected(store.notCollected, shown: computed.columns)
+        if let line = DeviceListText.notCollectedLine(listed) {
+            let warning = listed.contains { DeviceListText.isWarning($0.reason) }
             Text(line)
                 .font(.footnote)
                 .foregroundStyle(warning ? Theme.Colors.warn : Theme.Text.secondary)
@@ -93,13 +94,20 @@ extension DeviceListView {
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let text = DeviceExport.csv(
-            devices: store.devices, query: computed.query, resolved: computed.inputs)
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            NSWorkspace.shared.activateFileViewerSelecting([url])
-        } catch {
-            exportError = L("Could not save the export: \(error.localizedDescription)")
+        let devices = store.devices
+        let query = computed.query
+        let inputs = computed.inputs
+        Task {
+            // Built off the main actor: a large fleet's file takes long enough to stall the window.
+            let text = await Task.detached(priority: .userInitiated) {
+                DeviceExport.csv(devices: devices, query: query, resolved: inputs)
+            }.value
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            } catch {
+                exportError = L("Could not save the export: \(error.localizedDescription)")
+            }
         }
     }
 }

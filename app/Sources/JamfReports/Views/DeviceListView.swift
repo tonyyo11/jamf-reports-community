@@ -47,7 +47,9 @@ struct DeviceListView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if store.state != .loaded || (computed == nil && !store.devices.isEmpty) {
+        // A result from before the store's last load (another workspace) waits for the new one.
+        if store.state != .loaded
+            || (!store.devices.isEmpty && computed?.revision != store.revision) {
             ProgressView(L("Loading devices…"))
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 40)
@@ -110,14 +112,40 @@ struct DeviceListView: View {
     private func compute() async {
         guard store.state == .loaded else { return }
         let query = query
+        // Typing waits for a pause: a detached pass, once started, runs to its end.
+        if let previous = computed, previous.query.search != query.search {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+        }
+        let revision = store.revision
         let inputs = await store.resolve(query)
         let devices = store.devices
         let noBinary = query.shown?.figure == .staleMacs ? store.staleWithoutBinaryCount() : 0
         let result = await Task.detached(priority: .userInitiated) {
-            DeviceListComputed(devices: devices, query: query, inputs: inputs, noBinary: noBinary)
+            DeviceListComputed(
+                devices: devices, query: query, inputs: inputs, noBinary: noBinary,
+                revision: revision)
         }.value
         guard !Task.isCancelled else { return }
+        let sorted = Self.sortingOnShown(query, columns: result.columns)
+        guard sorted == query else {
+            self.query = sorted
+            return
+        }
         computed = result
+    }
+
+    /// The query sorted by name when it sorts by a fact column that is not drawn (a platform
+    /// change hid it), so the header's arrow and the rows' order agree.
+    nonisolated static func sortingOnShown(
+        _ query: DeviceQuery, columns: [DeviceColumn]
+    ) -> DeviceQuery {
+        guard DeviceFact(rawValue: query.sort.column) != nil,
+              !columns.contains(where: { DeviceColumns.sortColumn($0) == query.sort.column })
+        else { return query }
+        var query = query
+        query.sort = DeviceSort(column: DeviceSort.name, ascending: true)
+        return query
     }
 
     /// The query with Needs attention turned on or off. On, it groups and sorts by reason unless
@@ -154,9 +182,13 @@ struct DeviceListComputed: Sendable {
     /// The sources of the devices on the listed platforms, for the stale wording and the dates.
     let sources: Set<DeviceSource>
     let noBinary: Int
+    /// The store's revision this was worked out from.
+    let revision: Int
 
-    init(devices: [FleetDevice], query: DeviceQuery, inputs: DeviceQueryInputs, noBinary: Int) {
+    init(devices: [FleetDevice], query: DeviceQuery, inputs: DeviceQueryInputs, noBinary: Int,
+         revision: Int) {
         self.query = query
+        self.revision = revision
         self.inputs = inputs
         self.noBinary = noBinary
         result = query.apply(to: devices, resolved: inputs)

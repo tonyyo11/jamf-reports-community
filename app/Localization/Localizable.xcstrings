@@ -1101,16 +1101,16 @@
     },
     "%@ (%@)" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
           }
         },
         "es" : {
@@ -3940,16 +3940,16 @@
     },
     "%@ could not be read: %@" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ could not be read: %2$@"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ konnte nicht gelesen werden: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ could not be read: %2$@"
           }
         },
         "es" : {
@@ -9745,16 +9745,16 @@
     },
     "%@ · %lld of %lld" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld of %3$lld"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %lld von %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld of %3$lld"
           }
         },
         "es" : {
@@ -92320,16 +92320,16 @@
     },
     "Macs: no %@ for more than %lld day" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Macs: no %1$@ for more than %2$lld day"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macs: keine %@ seit mehr als %lld Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Macs: no %1$@ for more than %2$lld day"
           }
         },
         "es" : {
@@ -92366,16 +92366,16 @@
     },
     "Macs: no %@ for more than %lld days" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Macs: no %1$@ for more than %2$lld days"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macs: keine %@ seit mehr als %lld Tagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Macs: no %1$@ for more than %2$lld days"
           }
         },
         "es" : {
@@ -100309,16 +100309,16 @@
     },
     "No contact for %lld to %lld days" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No contact for %1$lld to %2$lld days"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kein Kontakt seit %lld bis %lld Tagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No contact for %1$lld to %2$lld days"
           }
         },
         "es" : {
@@ -133971,42 +133971,42 @@
         }
       }
     },
-    "Search name, serial, user, ID" : {
+    "Search name, serial, user, asset tag, ID" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Name, Seriennummer, Benutzer, ID suchen"
+            "value" : "Name, Seriennummer, Benutzer, Asset-Tag, ID suchen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar nombre, número de serie, usuario, ID"
+            "value" : "Buscar nombre, número de serie, usuario, etiqueta de activo, ID"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechercher nom, numéro de série, utilisateur, ID"
+            "value" : "Rechercher nom, numéro de série, utilisateur, étiquette d’inventaire, ID"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerca nome, numero di serie, utente, ID"
+            "value" : "Cerca nome, numero di serie, utente, asset tag, ID"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名前、シリアル、ユーザ、IDで検索"
+            "value" : "名前、シリアル、ユーザ、アセットタグ、IDで検索"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar nome, número de série, usuário, ID"
+            "value" : "Buscar nome, número de série, usuário, etiqueta de patrimônio, ID"
           }
         }
       }

@@ -160,12 +160,19 @@ enum DeviceListText {
 
     /// "Not collected in this workspace: Patch failures (never collected)": the facts with no
     /// data whose columns the list does not draw. Nil when there are none.
-    static func notCollectedLine(
+    /// The facts not collected in this workspace that are not drawn as a column, in fact order.
+    static func listedNotCollected(
         _ notCollected: [DeviceFact: NotCollectedReason], shown: [DeviceColumn]
-    ) -> String? {
-        let items = DeviceFact.allCases.filter { !shown.contains(.fact($0)) }.compactMap { fact in
-            notCollected[fact].map { L("\(fact.title) (\(reasonText($0)))") }
+    ) -> [(fact: DeviceFact, reason: NotCollectedReason)] {
+        DeviceFact.allCases.filter { !shown.contains(.fact($0)) }.compactMap { fact in
+            notCollected[fact].map { (fact, $0) }
         }
+    }
+
+    static func notCollectedLine(
+        _ listed: [(fact: DeviceFact, reason: NotCollectedReason)]
+    ) -> String? {
+        let items = listed.map { L("\($0.fact.title) (\(reasonText($0.reason)))") }
         guard !items.isEmpty else { return nil }
         return L("Not collected in this workspace: \(items.joined(separator: ", "))")
     }
