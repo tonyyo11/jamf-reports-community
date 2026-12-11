@@ -939,17 +939,17 @@ with that piece to its own design.
     that the Computers and Mobile Devices screens do not show today.
 *   **Performance.** Limits, with the values measured on synthetic Jamf Pro workspaces in an
     optimised build (`-c release` with the test seams compiled in), the median of three runs
-    each in its own process. The store-load limits were first 2 s, 5 s and 8 s; after the
-    loader converted computers across the cores and the store stopped reading each Mac's
-    controls twice, the measured load still missed by up to 4%, so the limits are now the
-    measured values rounded up. First rows on screen are measured with the Devices list.
+    each in its own process. The store load first missed (3.49 s at 6,000 devices); it meets
+    the limits after the loader converts computers across the cores, reads each management
+    section once, and the store stops reading each Mac's controls twice. First rows on screen
+    are measured with the Devices list.
 
     | Measure | 6,000 devices | 15,000 devices | 25,000 devices |
     |---|---|---|---|
-    | Store load after a collect (off the main actor) | 2.2 s (2.07 s) | 5 s (4.97 s) | 8.5 s (8.26 s) |
-    | Applying a query (four queries, three runs) | 20 ms (3–20 ms) | 50 ms (7–40 ms) | 100 ms (11–65 ms) |
+    | Store load after a collect (off the main actor) | 2 s (1.81 s) | 5 s (4.34 s) | 8 s (7.39 s) |
+    | Applying a query (four queries, three runs) | 20 ms (4–17 ms) | 50 ms (8–39 ms) | 100 ms (11–62 ms) |
     | First rows on screen once the store has loaded | 1 s | 2 s | 3 s |
-    | Peak memory added by the store | 250 MB (217 MB) | 600 MB (518 MB) | 1 GB (898–917 MB) |
+    | Peak memory added by the store | 250 MB (217–219 MB) | 600 MB (518 MB) | 1 GB (916–918 MB) |
 
     Nothing but the table runs on the main actor. One figure is measured: a 6,000-Mac snapshot
     is 58 MB and takes 0.27 s and about 220 MB to parse (a Python script standing in for the

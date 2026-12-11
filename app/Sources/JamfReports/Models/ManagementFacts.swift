@@ -49,34 +49,36 @@ struct ManagementFacts: Sendable, Hashable {
     var batteryCapacityPercent: Double?
 
     init(item: [String: Any]) {
-        mdmProfileExpiration = Self.date(Self.at(item, "general", "mdmProfileExpiration"))
-        jamfBinaryVersion = Self.string(Self.at(item, "general", "jamfBinaryVersion"))
+        // Each section is bridged from Foundation once: a cast per field cost a sixth of a
+        // large fleet's load.
+        let general = Self.section(item, "general")
+        let security = Self.section(item, "security")
+        let hardware = Self.section(item, "hardware")
+        mdmProfileExpiration = Self.date(general["mdmProfileExpiration"])
+        jamfBinaryVersion = Self.string(general["jamfBinaryVersion"])
         binaryVersion = jamfBinaryVersion.flatMap(BinaryVersion.init)
-        userApprovedMDM = Self.bool(Self.at(item, "general", "userApprovedMdm"))
-        mdmCapable = Self.bool(Self.at(item, "general", "mdmCapable", "capable"))
-        supervised = Self.bool(Self.at(item, "general", "supervised"))
-        enrolledViaADE = Self.bool(Self.at(item, "general", "enrolledViaAutomatedDeviceEnrollment"))
-        lastCloudBackupDate = Self.date(Self.at(item, "general", "lastCloudBackupDate"))
-        appleEnrollmentType = Self.string(Self.at(item, "general", "appleEnrollmentType"))
-        awaitingConfiguration = Self.bool(Self.at(item, "general", "awaitingConfiguration"))
-        attestationStatus = Self.string(Self.at(item, "security", "attestationStatus"))
-        lastSuccessfulAttestation = Self.date(
-            Self.at(item, "security", "lastSuccessfulAttestation"))
-        recoveryLockEnabled = Self.bool(Self.at(item, "security", "recoveryLockEnabled"))
-        activationLockEnabled = Self.bool(Self.at(item, "security", "activationLockEnabled"))
-        externalBootLevel = Self.string(Self.at(item, "security", "externalBootLevel"))
-        autoLoginDisabled = Self.bool(Self.at(item, "security", "autoLoginDisabled"))
-        remoteDesktopEnabled = Self.bool(Self.at(item, "security", "remoteDesktopEnabled"))
-        lockdownModeEnabled = Self.bool(Self.at(item, "security", "lockdownModeEnabled"))
-        batteryHealth = Self.string(Self.at(item, "hardware", "batteryHealth"))
-        batteryCapacityPercent = Self.number(Self.at(item, "hardware", "batteryCapacityPercent"))
+        userApprovedMDM = Self.bool(general["userApprovedMdm"])
+        mdmCapable = Self.bool(Self.section(general, "mdmCapable")["capable"])
+        supervised = Self.bool(general["supervised"])
+        enrolledViaADE = Self.bool(general["enrolledViaAutomatedDeviceEnrollment"])
+        lastCloudBackupDate = Self.date(general["lastCloudBackupDate"])
+        appleEnrollmentType = Self.string(general["appleEnrollmentType"])
+        awaitingConfiguration = Self.bool(general["awaitingConfiguration"])
+        attestationStatus = Self.string(security["attestationStatus"])
+        lastSuccessfulAttestation = Self.date(security["lastSuccessfulAttestation"])
+        recoveryLockEnabled = Self.bool(security["recoveryLockEnabled"])
+        activationLockEnabled = Self.bool(security["activationLockEnabled"])
+        externalBootLevel = Self.string(security["externalBootLevel"])
+        autoLoginDisabled = Self.bool(security["autoLoginDisabled"])
+        remoteDesktopEnabled = Self.bool(security["remoteDesktopEnabled"])
+        lockdownModeEnabled = Self.bool(security["lockdownModeEnabled"])
+        batteryHealth = Self.string(hardware["batteryHealth"])
+        batteryCapacityPercent = Self.number(hardware["batteryCapacityPercent"])
             .flatMap { $0 >= 0 ? $0 : nil }
     }
 
-    private static func at(_ item: [String: Any], _ path: String...) -> Any? {
-        var node: Any? = item
-        for key in path { node = (node as? [String: Any])?[key] }
-        return node
+    private static func section(_ item: [String: Any], _ key: String) -> [String: Any] {
+        item[key] as? [String: Any] ?? [:]
     }
 
     // `as? Bool` would read a JSON 0 or 1 as a Boolean; only a real JSON boolean counts.

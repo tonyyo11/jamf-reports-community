@@ -551,7 +551,7 @@ extension DeviceInventoryService {
         record.bootstrapToken = first(
             flat, ["security.bootstrapTokenEscrowedStatus", "security.bootstrapTokenEscrowed"])
         // Jamf fills these with false and blanks before the first inventory; none is a reading.
-        if NeverInventoried.isNeverInventoried(computer: item) {
+        if record.neverInventoried {
             record.fileVault = ""
             record.sip = ""
             record.firewall = ""

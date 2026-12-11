@@ -63,6 +63,19 @@ final class ManagementFactsTests: XCTestCase {
         XCTAssertNil(facts.batteryCapacityPercent)
     }
 
+    func testASectionThatIsNotAnObjectReportsNothing() {
+        let facts = ManagementFacts(item: ManagementFixture.row("""
+        {"general": "x", "security": null, "hardware": [1],
+         "other": {"general": {"supervised": true}}}
+        """))
+        XCTAssertEqual(facts, ManagementFacts(item: [:]))
+        let capable = ManagementFacts(item: ManagementFixture.row("""
+        {"general": {"mdmCapable": true, "supervised": true}}
+        """))
+        XCTAssertNil(capable.mdmCapable)
+        XCTAssertEqual(capable.supervised, true)
+    }
+
     /// `computers-macos27.json` is a scrubbed row captured from a macOS 27.3 Mac on a Jamf Cloud
     /// test server, so these values are the ones Jamf sends, not ones written by hand.
     func testReadsTheCapturedMacOS27Row() throws {
