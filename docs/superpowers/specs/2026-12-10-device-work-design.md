@@ -302,7 +302,9 @@ records keep their shape.
 FleetDevice
   key            one tagged identifier per source, matched exactly:
                  "udid:<lowercased>" for Macs and Jamf Pro mobile, "serial:<value>" for Jamf
-                 School, "id:<server ID>" when the preferred value is absent
+                 School, "id:<source>:<server ID>" when the preferred value is absent (Jamf
+                 Pro numbers computers and mobile devices apart, so a server ID alone can
+                 name a Mac and an iPad)
   source         jamfProComputer | jamfProMobile | jamfSchool
   platform       macOS | iPadOS | iOS | tvOS | visionOS | watchOS | unknown
   name, serial, model, osVersion, user, assetTag, enrollmentMethod
