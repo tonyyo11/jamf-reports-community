@@ -1118,7 +1118,8 @@ FleetDeviceStore.load(workspace: String, rules: DeviceRules) async
 FleetDeviceStore.resolve(_ query: DeviceQuery) async -> DeviceQueryInputs
 DeviceInventoryService.recordFromComputer(_:source:..., locations: LocationNames.Maps = .empty)
 ProtectProCorrelation.pairs: [Pair] = []     // Pair { protect: ProtectComputerRow; recordIndex: Int }
-DeviceExport.csv(devices: [FleetDevice], query: DeviceQuery) -> String
+DeviceExport.csv(devices: [FleetDevice], query: DeviceQuery, resolved: DeviceQueryInputs)
+    -> String
     // headers: Name, Platform, Serial, OS, Last contact, User, Model, then each shown fact,
     // then Group (when grouped), Reason (when Needs attention is on), Collected
 Tab.resolving(legacy: String) -> Tab?

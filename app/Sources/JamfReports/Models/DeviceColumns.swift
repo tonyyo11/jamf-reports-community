@@ -1,0 +1,157 @@
+import Foundation
+
+/// A column of the device list and its export.
+enum DeviceColumn: Hashable, Sendable {
+    case name, platform, serial, os, lastContact, user, model, risk, reason
+    case fact(DeviceFact)
+}
+
+/// The column rule (spec section 4) and each cell's text, shared by the table and the export so
+/// the two cannot disagree. Text goes through `L`; the export runs it inside
+/// `Localization.english`.
+enum DeviceColumns {
+    /// Name, serial, OS and last contact always; platform unless the workspace has one; user,
+    /// model, risk and each fact when a device of a listed platform has it; reason with Needs
+    /// attention on.
+    /// Decided over the workspace's devices on the listed platforms, not the matched rows, so
+    /// the columns do not change as filters change.
+    static func shown(devices: [FleetDevice], query: DeviceQuery) -> [DeviceColumn] {
+        let listed = query.platforms.isEmpty
+            ? devices : devices.filter { query.platforms.contains($0.platform) }
+        var columns: [DeviceColumn] = [.name]
+        if Set(devices.map(\.platform)).count > 1 { columns.append(.platform) }
+        columns += [.serial, .os, .lastContact]
+        if listed.contains(where: { $0.user != nil }) { columns.append(.user) }
+        if listed.contains(where: { $0.model != nil }) { columns.append(.model) }
+        if listed.contains(where: { $0.riskLevel != nil }) { columns.append(.risk) }
+        columns += DeviceFact.allCases.filter { fact in
+            listed.contains { $0.readings[fact] != nil }
+        }.map(DeviceColumn.fact)
+        if query.predicates.contains(.needsAttention) { columns.append(.reason) }
+        return columns
+    }
+
+    static func title(_ column: DeviceColumn) -> String {
+        switch column {
+        case .name: L("Name")
+        case .platform: L("Platform")
+        case .serial: L("Serial")
+        case .os: L("OS")
+        case .lastContact: L("Last contact")
+        case .user: L("User")
+        case .model: L("Model")
+        case .risk: L("Risk")
+        case .reason: L("Reason")
+        case .fact(let fact): fact.title
+        }
+    }
+
+    /// The cell's text; "" for a fact the device's platform does not have. An export writes
+    /// dates as `yyyy-MM-dd`, the same on every Mac.
+    static func text(
+        _ column: DeviceColumn, of device: FleetDevice, export: Bool = false
+    ) -> String {
+        switch column {
+        case .name: device.name ?? ""
+        case .platform: device.platform.rawValue
+        case .serial: device.serial ?? ""
+        case .os: device.osVersion ?? ""
+        case .user: device.user ?? ""
+        case .model: device.model ?? ""
+        case .lastContact:
+            device.lastContact.map { lastContactText($0, export: export) } ?? L("Never")
+        case .risk: riskText(device)
+        case .reason: device.reasons.map(\.title).joined(separator: ", ")
+        case .fact(let fact): device.readings[fact].map(readingText) ?? ""
+        }
+    }
+
+    /// The level and score, as the Computers screen's badge shows them ("High · 72").
+    static func riskText(_ device: FleetDevice) -> String {
+        guard let level = device.riskLevel else { return "" }
+        return device.riskScore.map { "\(level.displayLabel) · \($0)" } ?? level.displayLabel
+    }
+
+    static func lastContactText(_ contact: LastContact, export: Bool = false) -> String {
+        let date = export
+            ? day(contact.date) : contact.date.formatted(date: .abbreviated, time: .omitted)
+        return contact.kind == .inventory ? L("\(date) (inventory)") : date
+    }
+
+    /// `yyyy-MM-dd` in the Mac's time zone, for an export.
+    static func day(_ date: Date) -> String {
+        Date.ISO8601FormatStyle(timeZone: .current).year().month().day().format(date)
+    }
+
+    /// A group's name in words: a reason's title, or "Not set" for no value.
+    static func groupTitle(_ name: String, field: DeviceGroupField?) -> String {
+        if name.isEmpty { return L("Not set") }
+        if field == .reason { return AttentionReason.title(forKey: name) ?? name }
+        return name
+    }
+
+    /// Absent is never off or zero: not reported and not collected say so.
+    static func readingText(_ reading: Reading<String>) -> String {
+        switch reading {
+        case .value(FleetDevice.on): L("On")
+        case .value(FleetDevice.off): L("Off")
+        case .value(let value): value
+        case .notReported: L("Not reported")
+        case .notCollected: L("Not collected")
+        }
+    }
+}
+
+extension DeviceFact {
+    var title: String {
+        switch self {
+        case .managed: L("Managed")
+        case .supervised: L("Supervised")
+        case .fileVault: L("FileVault")
+        case .sip: L("SIP")
+        case .firewall: L("Firewall")
+        case .gatekeeper: L("Gatekeeper")
+        case .bootstrapToken: L("Bootstrap token")
+        case .patchFailures: L("Patch failures")
+        case .passcode: L("Passcode")
+        case .dataProtection: L("Data protection")
+        case .activationLock: L("Activation Lock")
+        case .jailbreak: L("Jailbroken")
+        case .sharedIPad: L("Shared iPad")
+        case .enrolType: L("Enrollment type")
+        case .battery: L("Battery")
+        case .capacity: L("Storage")
+        case .protectConnection: L("Jamf Protect connection")
+        case .protectSignatures: L("Jamf Protect signatures")
+        case .protectAgent: L("Jamf Protect agent")
+        }
+    }
+}
+
+extension AttentionReason {
+    /// The reason in words, for the Reason cell, a group header and the export.
+    var title: String {
+        switch self {
+        case .jailbroken: L("Jailbroken")
+        case .noJamfBinary: L("No Jamf binary")
+        case .agentDisconnected: L("Agent disconnected")
+        case .highRisk: L("High risk")
+        case .management(let finding): finding.title
+        case .unmanaged: L("Unmanaged")
+        case .passcode: L("No passcode")
+        case .dataProtection: L("Data protection off")
+        case .neverInventoried: L("Never inventoried")
+        case .contactGap: L("Contact gap")
+        case .stale: L("Stale")
+        case .signaturesBehind: L("Signatures behind")
+        case .agentBehindInstaller: L("Agent behind installer")
+        case .osBehind: L("OS behind")
+        case .updateErrors: L("Update errors")
+        }
+    }
+
+    /// The group name for a `DeviceGroupField.reason` key, in words; nil for an unknown key.
+    static func title(forKey key: String) -> String? {
+        allInOrder.first { $0.key == key }?.title
+    }
+}

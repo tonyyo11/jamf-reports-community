@@ -1,0 +1,103 @@
+import XCTest
+@testable import JamfReports
+
+final class DeviceExportTests: XCTestCase {
+    private let day = Date(timeIntervalSince1970: 1_796_000_000)
+
+    private func device(
+        _ key: String, _ platform: DevicePlatform = .macOS, name: String? = nil,
+        department: String? = nil, reasons: [AttentionReason] = [],
+        fileVault: Reading<String>? = nil, passcode: Reading<String>? = nil
+    ) -> FleetDevice {
+        var device = FleetDevice(
+            key: key, source: platform == .macOS ? .jamfProComputer : .jamfProMobile,
+            platform: platform, name: name ?? key, sourceID: key, collected: day)
+        device.serial = "S-\(key)"
+        device.groups.department = department
+        device.reasons = reasons
+        if let fileVault { device.readings[.fileVault] = fileVault }
+        if let passcode { device.readings[.passcode] = passcode }
+        return device
+    }
+
+    private func lines(_ csv: String) -> [String] {
+        csv.components(separatedBy: "\r\n").filter { !$0.isEmpty }
+    }
+
+    func testRowsFollowTheQueryAndItsOrder() {
+        let devices = [device("b"), device("a"), device("c", .iPadOS)]
+        let csv = DeviceExport.csv(
+            devices: devices, query: DeviceQuery(platforms: [.macOS]), resolved: .none)
+        let rows = lines(csv)
+        XCTAssertEqual(rows.first, "Name,Platform,Serial,OS,Last contact,Collected")
+        XCTAssertEqual(rows.dropFirst().map { $0.components(separatedBy: ",")[0] }, ["a", "b"])
+    }
+
+    func testAGroupedExportListsGroupByGroupWithAGroupColumn() {
+        let devices = [
+            device("a", department: "Sales"), device("b"), device("c", department: "Art"),
+        ]
+        let rows = lines(DeviceExport.csv(
+            devices: devices, query: DeviceQuery(group: .department), resolved: .none))
+        XCTAssertTrue(rows[0].hasSuffix(",Group,Collected"))
+        XCTAssertEqual(rows.dropFirst().map { $0.components(separatedBy: ",")[0] },
+                       ["c", "a", "b"], "groups alphabetically, Not set last")
+        XCTAssertTrue(rows[3].contains(",Not set,"))
+    }
+
+    func testNeedsAttentionAddsTheReasonColumnInWords() {
+        let devices = [device("a", reasons: [.stale, .contactGap]), device("b")]
+        let rows = lines(DeviceExport.csv(
+            devices: devices, query: DeviceQuery(predicates: [.needsAttention], group: .reason),
+            resolved: .none))
+        XCTAssertTrue(rows[0].hasSuffix(",Group,Reason,Collected"), rows[0])
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertTrue(rows[1].contains(",Stale,\"Stale, Contact gap\","), rows[1])
+    }
+
+    /// A change query's devices come from the resolved keys, as on screen.
+    func testAChangeQueryExportsItsResolvedDevices() {
+        let filter = ChangeFilter(
+            kind: .joined, currentStamp: "20261102T060000", baselineStamp: "20261101T060000")
+        var resolved = DeviceQueryInputs()
+        resolved.changeKeys[filter] = ["b"]
+        let rows = lines(DeviceExport.csv(
+            devices: [device("a"), device("b")], query: DeviceQuery(predicates: [.change(filter)]),
+            resolved: resolved))
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertTrue(rows[1].hasPrefix("b,"))
+    }
+
+    /// Readings say not reported and not collected, never off; a typed formula opens as text,
+    /// and a name with a quote and a line break stays one field.
+    func testAbsentReadingsFormulasAndQuotes() {
+        let devices = [
+            device("a", name: "=cmd|' /C calc'!A0", fileVault: .notReported),
+            device("b", name: "Lab \"2\"\r\nB", fileVault: .notCollected(.neverCollected)),
+            device("c", fileVault: .value(FleetDevice.off)),
+        ]
+        let csv = DeviceExport.csv(devices: devices, query: DeviceQuery(), resolved: .none)
+        XCTAssertTrue(csv.contains("\t=cmd"))
+        XCTAssertTrue(csv.contains("\"Lab \"\"2\"\"\r\nB\""))
+        XCTAssertTrue(csv.contains(",Not reported,"))
+        XCTAssertTrue(csv.contains(",Not collected,"))
+        XCTAssertTrue(csv.contains(",Off,"))
+    }
+
+    /// The column rule: a fact shows when a device of a listed platform has it; platform is
+    /// dropped for a one-platform workspace; reason only with Needs attention.
+    func testShownColumnsFollowTheListedPlatforms() {
+        var mac = device("a", fileVault: .value(FleetDevice.on))
+        mac.model = "MacBook Air"
+        let pad = device("b", .iPadOS, passcode: .value(FleetDevice.on))
+        XCTAssertEqual(DeviceColumns.shown(devices: [mac], query: DeviceQuery()),
+                       [.name, .serial, .os, .lastContact, .model, .fact(.fileVault)])
+        XCTAssertEqual(DeviceColumns.shown(devices: [mac, pad], query: DeviceQuery()),
+                       [.name, .platform, .serial, .os, .lastContact, .model,
+                        .fact(.fileVault), .fact(.passcode)])
+        XCTAssertEqual(
+            DeviceColumns.shown(devices: [mac, pad], query: DeviceQuery(
+                platforms: [.iPadOS], predicates: [.needsAttention])),
+            [.name, .platform, .serial, .os, .lastContact, .fact(.passcode), .reason])
+    }
+}
