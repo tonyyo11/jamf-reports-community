@@ -34,11 +34,16 @@ struct StaleDeviceService: Sendable {
         /// 30 / 90 / 180 boundaries (recent 0-30, offline 31-90, inactive 91-180,
         /// dormant 181+); at any other threshold they scale as 1× / 3× / 6×.
         func contains(_ days: Int, staleDays: Int = 30) -> Bool {
+            StaleRule(days: staleDays).band(forDays: days) == band
+        }
+
+        /// The stale rule's age band this tier is.
+        var band: StaleBand {
             switch self {
-            case .recent:   return days <= staleDays
-            case .offline:  return days > staleDays && days <= 3 * staleDays
-            case .inactive: return days > 3 * staleDays && days <= 6 * staleDays
-            case .dormant:  return days > 6 * staleDays
+            case .recent: .recent
+            case .offline: .stale
+            case .inactive: .older
+            case .dormant: .oldest
             }
         }
 

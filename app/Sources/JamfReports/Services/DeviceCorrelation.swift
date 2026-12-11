@@ -73,6 +73,16 @@ struct ProtectProCorrelation: Sendable {
     var duplicates = 0
     var notInPro: [ProtectComputerRow] = []
     var proWithoutProtect: [DeviceInventoryRecord] = []
+    /// Each matched Protect row and the position of its record in the list `build` was given;
+    /// on a duplicate only the first row in file order. `protectIndex` is the row's position in
+    /// `protect`, which `ProtectAgentHealth.macs` follows.
+    var pairs: [Pair] = []
+
+    struct Pair: Sendable {
+        let protect: ProtectComputerRow
+        let protectIndex: Int
+        let recordIndex: Int
+    }
 
     /// Protect computers that carry a UUID or serial: the denominator of the match.
     var identified: Int { protectCount - noIdentifier }
@@ -90,7 +100,7 @@ struct ProtectProCorrelation: Sendable {
         let correlation = DeviceCorrelation(records: pro)
         var result = ProtectProCorrelation(protectCount: protect.count)
         var claimed = Set<Int>()
-        for row in protect {
+        for (index, row) in protect.enumerated() {
             var probe = DeviceInventoryRecord.empty(id: "protect", source: "protect")
             probe.udid = row.uuid
             probe.serial = row.serial ?? ""
@@ -98,6 +108,8 @@ struct ProtectProCorrelation: Sendable {
             case .matched(let position, _):
                 if claimed.insert(position).inserted {
                     result.matched += 1
+                    result.pairs.append(
+                        Pair(protect: row, protectIndex: index, recordIndex: position))
                 } else {
                     result.duplicates += 1
                 }

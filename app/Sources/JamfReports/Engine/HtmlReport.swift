@@ -965,26 +965,22 @@ struct HtmlReport: Sendable {
         buildings: [[String: Any]],
         departments: [[String: Any]]
     ) -> [[String: Any]] {
-        func names(_ rows: [[String: Any]]) -> [String: String] {
-            rows.reduce(into: [:]) { acc, row in
-                guard let id = row["id"].map({ "\($0)" }),
-                      let name = row["name"] as? String, !name.isEmpty else { return }
-                acc[id] = name
-            }
-        }
-        let buildingNames = names(buildings)
-        let departmentNames = names(departments)
+        let buildingNames = LocationNames.idToName(buildings)
+        let departmentNames = LocationNames.idToName(departments)
         guard !buildingNames.isEmpty || !departmentNames.isEmpty else { return inventory }
         return inventory.map { item in
             guard var location = item["userAndLocation"] as? [String: Any] else { return item }
-            func fill(_ key: String, id idKey: String, from lookup: [String: String]) {
+            let names = LocationNames.resolve(
+                departmentID: location["departmentId"].map { "\($0)" },
+                buildingID: location["buildingId"].map { "\($0)" },
+                departments: departmentNames, buildings: buildingNames)
+            func fill(_ key: String, with name: String?) {
                 let named = (location[key] as? String) ?? (location[key + "Name"] as? String)
-                guard (named ?? "").isEmpty, let id = location[idKey].map({ "\($0)" }),
-                      let name = lookup[id] else { return }
+                guard (named ?? "").isEmpty, let name else { return }
                 location[key] = name
             }
-            fill("department", id: "departmentId", from: departmentNames)
-            fill("building", id: "buildingId", from: buildingNames)
+            fill("department", with: names.department)
+            fill("building", with: names.building)
             var resolved = item
             resolved["userAndLocation"] = location
             return resolved

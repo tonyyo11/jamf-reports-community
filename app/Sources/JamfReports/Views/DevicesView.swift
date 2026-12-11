@@ -388,20 +388,15 @@ struct DevicesView: View {
 
     /// The first security agent with a column, which the agent risk factor follows.
     private var configuredAgent: ConfigSecurityAgent? {
-        workspace.configState.securityAgents.first {
-            !$0.column.trimmingCharacters(in: .whitespaces).isEmpty
-        }
+        RiskScoringService.configuredAgent(workspace.configState.securityAgents)
     }
 
     /// The device's status against the tenant's configured security agent, or
     /// nil when no agent is configured / no EA value exists for this device.
     private func agentCheck(for device: DeviceInventoryRecord) -> RiskScoringService.SecurityAgentCheck? {
-        guard !agentStatusLookup.isEmpty, let agent = configuredAgent else { return nil }
-        let keys = [device.serial, device.jamfID ?? "", device.name]
-            .map { $0.lowercased() }
-            .filter { !$0.isEmpty }
-        guard let value = keys.compactMap({ agentStatusLookup[$0] }).first else { return nil }
-        return .init(value: value, connectedValue: agent.connectedValue)
+        guard let agent = configuredAgent else { return nil }
+        return RiskScoringService.agentCheck(
+            for: device, lookup: agentStatusLookup, connectedValue: agent.connectedValue)
     }
 
     private var selectedDevice: DeviceInventoryRecord? {
@@ -1720,9 +1715,8 @@ struct DevicesView: View {
         // Security-agent risk factor: build the per-device EA lookup for the
         // first configured agent. Empty when none configured or no ea-results
         // snapshot exists — the factor then never triggers.
-        let agentColumn = workspace.configState.securityAgents
-            .first { !$0.column.trimmingCharacters(in: .whitespaces).isEmpty }?
-            .column ?? ""
+        let agentColumn = RiskScoringService.configuredAgent(
+            workspace.configState.securityAgents)?.column ?? ""
         guard let lookup = await ScreenLoad.paint(stillCurrent: current, read: {
             demoMode || agentColumn.isEmpty
                 ? [:]

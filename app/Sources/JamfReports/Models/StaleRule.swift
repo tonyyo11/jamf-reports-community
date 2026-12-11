@@ -58,6 +58,11 @@ enum StaleBasis: String, CaseIterable, Sendable {
 }
 
 /// How old the oldest counted date of a Mac is.
+/// An age band of `StaleRule`, at one, three and six times its day count.
+enum StaleBand: String, CaseIterable, Codable, Sendable {
+    case recent, stale, older, oldest
+}
+
 enum StaleAge: Comparable, Sendable, Hashable {
     case days(Int)
     /// A date the source carries for every Mac and this one lacks: it never checked in or
@@ -162,6 +167,36 @@ struct StaleRule: Sendable, Equatable {
     func isStale(_ inputs: StaleInputs, now: Date) -> Bool {
         guard let age = age(of: inputs, now: now) else { return inputs.flag }
         return age > .days(days)
+    }
+
+    // MARK: - Age bands
+
+    /// The band of a day count: recent up to 1x `days`, stale over 1x up to 3x, older over 3x
+    /// up to 6x, oldest over 6x (Offline Outreach's tiers and the list's age filter).
+    func band(forDays age: Int) -> StaleBand {
+        if age <= days { return .recent }
+        if age <= 3 * days { return .stale }
+        if age <= 6 * days { return .older }
+        return .oldest
+    }
+
+    /// `.never` is the oldest band; nil (no date to judge) has none.
+    func band(for age: StaleAge?) -> StaleBand? {
+        switch age {
+        case nil: nil
+        case .never?: .oldest
+        case .days(let count)?: band(forDays: count)
+        }
+    }
+
+    /// The band's day range: over `over`, up to `upTo` (nil: no upper end).
+    func bounds(of band: StaleBand) -> (over: Int, upTo: Int?) {
+        switch band {
+        case .recent: (-1, days)  // a day count is never negative
+        case .stale: (days, 3 * days)
+        case .older: (3 * days, 6 * days)
+        case .oldest: (6 * days, nil)
+        }
     }
 
     // MARK: - Words

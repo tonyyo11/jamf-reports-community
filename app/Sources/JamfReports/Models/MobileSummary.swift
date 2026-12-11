@@ -69,7 +69,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// A device last seen MORE than `staleDays` whole days before `now`: the one stale rule for
     /// the summary, the Health Audit and the Mobile Devices filter.
     static func isStale(lastSeen: Date, staleDays: Int, now: Date) -> Bool {
-        max(0, Int(now.timeIntervalSince(lastSeen) / 86_400)) > staleDays
+        max(0, StaleRule.wholeDays(from: lastSeen, to: now)) > staleDays
     }
 
     /// A device's OS version with the mobile feed slug that judges it ("ios", "tvos",

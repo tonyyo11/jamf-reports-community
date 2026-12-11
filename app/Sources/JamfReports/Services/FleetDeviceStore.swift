@@ -1,0 +1,443 @@
+import Foundation
+
+/// The workspace's devices as `FleetDevice`s, for the device list and every count that opens it.
+/// Collected facts are read off the main actor and kept until a snapshot changes; verdicts are
+/// derived from them and a `DeviceRules` value, again whenever the rules change, by the existing
+/// calculators (`StaleRule`, `RiskScoringService`, `ManagementHealth`, `ContactGap`,
+/// `MobileFinding`, `ProtectAgentHealth`).
+@MainActor
+@Observable
+final class FleetDeviceStore {
+    enum State: Sendable, Equatable { case idle, loading, loaded, failed(String) }
+
+    private(set) var devices: [FleetDevice] = []
+    /// The Mac records the devices were built from, for the change match and prestage check.
+    private(set) var macRecords: [DeviceInventoryRecord] = []
+    /// Newest snapshot date per source.
+    private(set) var collected: [DeviceSource: Date] = [:]
+    /// Why the workspace has no data for a fact.
+    private(set) var notCollected: [DeviceFact: NotCollectedReason] = [:]
+    private(set) var state = State.idle
+    /// How many times facts, and the security agent's lookup, were read from disk; the seam
+    /// tests count through.
+    @ObservationIgnored private(set) var factReads = 0
+    @ObservationIgnored private(set) var lookupReads = 0
+
+    /// The change comparison the Computers screen runs (`WorkspaceStore.resolveChangeFilter`),
+    /// set by the owning `WorkspaceStore`.
+    @ObservationIgnored var resolveChange:
+        (@MainActor (ChangeFilter, StaleRule, SecurityControlPolicy) async -> ChangeFilterResult)?
+
+    @ObservationIgnored private var facts: Facts?
+    @ObservationIgnored private var rules: DeviceRules?
+    @ObservationIgnored private var generation = 0
+
+    /// Where the facts came from: a different value reads them again.
+    struct Source: Sendable, Equatable {
+        var workspace: String
+        var demoMode: Bool
+        var school: Bool
+        /// Jamf Protect is part of the workspace (`EnvironmentProducts`).
+        var protect: Bool
+    }
+
+    /// What was read from disk; rules do not change it.
+    struct Facts: Sendable {
+        var source: Source
+        var stamps: [String: Date]
+        var macRecords: [DeviceInventoryRecord] = []
+        var macCollected: Date?
+        var patchCollected = false
+        var mobile: [FleetDevice] = []
+        var mobileFindings: [String: Set<MobileFinding>] = [:]
+        var school: [FleetDevice] = []
+        /// The School rows `school` was converted from, in the same order, for the stale check.
+        var schoolSources: [SchoolFleetService.Device] = []
+        var collected: [DeviceSource: Date] = [:]
+        var notCollected: [DeviceFact: NotCollectedReason] = [:]
+        var protect: ProtectProCorrelation?
+        var protectHealth: ProtectAgentHealth?
+        /// Why the Protect readings are missing when `protect` is nil.
+        var protectMissing = NotCollectedReason.neverCollected
+        /// The security agent column the lookup was read for, and the lookup.
+        var agentColumn: String?
+        var agentLookup: [String: String] = [:]
+    }
+
+    // MARK: - Load
+
+    /// Reads the workspace's snapshots off the main actor unless the source and the snapshot
+    /// stamps are unchanged, then derives verdicts unless the rules are unchanged too. A change
+    /// of the security agent's column re-reads only its lookup.
+    func load(
+        workspace: String, rules: DeviceRules, demoMode: Bool, products: EnvironmentProducts
+    ) async {
+        let source = Source(
+            workspace: workspace, demoMode: demoMode, school: products.isSchool,
+            protect: products.has(.protect))
+        let generation = self.generation
+        let previous = facts
+        let previousRules = self.rules
+        if previous == nil { state = .loading }
+        let agentColumn = rules.securityAgent?.column
+        let outcome = await Task.detached(priority: .userInitiated) {
+            () -> (facts: Facts, reread: Bool, lookupRead: Bool, devices: [FleetDevice]?) in
+            let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
+            var facts: Facts
+            var reread = false
+            if let previous, previous.source == source, previous.stamps == stamps {
+                facts = previous
+            } else {
+                facts = Self.readFacts(source: source, stamps: stamps)
+                reread = true
+            }
+            let lookupRead = !demoMode && agentColumn != nil
+                && (reread || facts.agentColumn != agentColumn)
+            if reread || facts.agentColumn != agentColumn {
+                facts.agentColumn = agentColumn
+                facts.agentLookup = demoMode || agentColumn == nil ? [:]
+                    : RiskScoringService.agentStatusLookup(
+                        profile: workspace, eaColumn: agentColumn ?? "")
+            }
+            let unchanged = !reread && previousRules == rules
+                && previous?.agentColumn == agentColumn
+            let now = demoMode ? DemoData.referenceDate : Date()
+            return (facts, reread, lookupRead,
+                    unchanged ? nil : Self.derive(facts, rules: rules, now: now))
+        }.value
+        guard generation == self.generation else { return }
+        if outcome.reread { factReads += 1 }
+        if outcome.lookupRead { lookupReads += 1 }
+        facts = outcome.facts
+        self.rules = rules
+        if let derived = outcome.devices { devices = derived }
+        macRecords = outcome.facts.macRecords
+        collected = outcome.facts.collected
+        notCollected = outcome.facts.notCollected
+        state = .loaded
+    }
+
+    /// Called on a profile switch and on the demo-mode toggle: nothing of the previous
+    /// workspace stays, and a load still running is dropped.
+    func clear() {
+        generation += 1
+        facts = nil
+        rules = nil
+        devices = []
+        macRecords = []
+        collected = [:]
+        notCollected = [:]
+        state = .idle
+    }
+
+    // MARK: - Resolve
+
+    /// The device keys a `change` or `noPrestage` predicate names, from the kept Mac records,
+    /// with the functions the Computers screen calls. A set no predicate asks for stays nil.
+    func resolve(_ query: DeviceQuery) async -> DeviceQueryInputs {
+        var inputs = DeviceQueryInputs()
+        let records = macRecords
+        for predicate in Self.flattened(query.predicates) {
+            switch predicate {
+            case .change(let filter):
+                guard let rules, let resolveChange else { continue }
+                let result = await resolveChange(filter, rules.staleRule, rules.securityPolicy)
+                guard case .macs(let keys) = result.outcome else {
+                    inputs.changeKeys = inputs.changeKeys ?? []
+                    continue
+                }
+                let match = ChangeMatch(keys)
+                inputs.changeKeys = (inputs.changeKeys ?? []).union(
+                    records.filter(match.contains).map(FleetDeviceConverters.key(mac:)))
+            case .noPrestage:
+                guard let source = facts?.source else { continue }
+                let keys = await Self.noPrestageSerialKeys(source: source, records: records)
+                inputs.noPrestageKeys = Set(records.filter { record in
+                    HardwareEncryption.serialKey(record.serial).map(keys.contains) ?? false
+                }.map(FleetDeviceConverters.key(mac:)))
+            default: continue
+            }
+        }
+        return inputs
+    }
+
+    private static func flattened(_ predicates: [DevicePredicate]) -> [DevicePredicate] {
+        predicates.flatMap { predicate -> [DevicePredicate] in
+            if case .anyOf(let options) = predicate { return flattened(options) }
+            return [predicate]
+        }
+    }
+
+    /// Moved unchanged from the Computers screen's no-prestage filter: today's safety net, off
+    /// the main actor.
+    private static func noPrestageSerialKeys(
+        source: Source, records: [DeviceInventoryRecord]
+    ) async -> Set<String> {
+        let profile = source.workspace
+        let demo = source.demoMode
+        let net = await Task.detached { () -> EnrollmentSafetyNet? in
+            if demo { return DemoData.safetyNet }
+            guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
+            let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
+                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+            }?.jamfCli?.resolvedMaxCacheAgeHours
+            return EnrollmentSafetyNet.load(
+                dataDir: dataDir, records: records, maxCacheAgeHours: maxAge)
+        }.value
+        return net?.noPrestageKeys ?? []
+    }
+
+    // MARK: - Reading
+
+    /// The snapshot folders whose newest file decides whether facts are read again.
+    nonisolated static let stampKinds = [
+        "computers", "computers-list", "computers_list", "device-compliance",
+        "device_compliance", "patch-device-failures", "patch_device_failures",
+        MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind,
+        "update-device-failures", "protect-computers", ReportEngine.protectSignatureVersionsKind,
+        ReportEngine.protectInstallerKind, "departments", "buildings", "sites",
+        "ea-results", SchoolFleetService.devicesKind, SchoolFleetService.depDevicesKind,
+        "school-locations", SchoolFleetService.deviceDetailKind,
+    ]
+
+    /// Newest file date per kind; an unreadable data folder gives none.
+    nonisolated static func stamps(workspace: String) -> [String: Date] {
+        guard let dataDir = try? WorkspacePaths.dataDir(for: workspace) else { return [:] }
+        var stamps: [String: Date] = [:]
+        for kind in stampKinds {
+            guard let file = FileManager.newestJSONFile(
+                in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { continue }
+            stamps[kind + "/" + file.lastPathComponent] =
+                (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+                    .contentModificationDate ?? .distantPast
+        }
+        return stamps
+    }
+
+    nonisolated static func readFacts(source: Source, stamps: [String: Date]) -> Facts {
+        var facts = Facts(source: source, stamps: stamps)
+        if source.demoMode { return DemoData.fleetDeviceFacts(school: source.school, into: facts) }
+        guard let dataDir = try? WorkspacePaths.dataDir(for: source.workspace) else {
+            let why = "the workspace's data folder could not be read"
+            for fact in DeviceFact.allCases { facts.notCollected[fact] = .unreadable(why) }
+            return facts
+        }
+        let protect = ProtectDashboardService.load(dataDir: dataDir)
+        if source.school {
+            readSchool(into: &facts, dataDir: dataDir, protect: protect)
+        } else {
+            readJamfPro(into: &facts, dataDir: dataDir, protect: protect)
+        }
+        return facts
+    }
+
+    private nonisolated static func readJamfPro(
+        into facts: inout Facts, dataDir: URL, protect: ProtectDashboardService.Snapshot
+    ) {
+        let profile = facts.source.workspace
+        let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
+        // The kind the records' patch failure counts come from.
+        let patch = DeviceInventoryService.sourceDates(profile: profile, demoMode: false)[
+            "patch-device-failures"] != nil
+        let root = ProfileService.workspaceURL(for: profile) ?? dataDir
+        jamfProFacts(
+            into: &facts, inventory: inventory, patchCollected: patch,
+            mobile: MobileFleetService.load(dataDir: dataDir),
+            sites: LocationNames.load(dataDir: dataDir, root: root).sites, protect: protect)
+    }
+
+    /// The Jamf Pro facts from snapshots already read; the demo passes its own.
+    nonisolated static func jamfProFacts(
+        into facts: inout Facts, inventory: DeviceInventorySnapshot, patchCollected: Bool,
+        mobile: MobileFleetService.Snapshot, sites: [String: String],
+        protect: ProtectDashboardService.Snapshot
+    ) {
+        facts.macRecords = inventory.devices
+        facts.macCollected = inventory.generatedDate
+        facts.patchCollected = patchCollected
+        if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
+        if let date = inventory.generatedDate { facts.collected[.jamfProComputer] = date }
+
+        let collected = mobile.snapshotDate ?? Date.distantPast
+        if let date = mobile.snapshotDate { facts.collected[.jamfProMobile] = date }
+        let context = MobileFinding.Context(
+            latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
+            updateErrors: mobile.updateErrors)
+        if mobile.richDevices.isEmpty {
+            facts.mobile = mobile.lightDevices.map {
+                FleetDeviceConverters.device(mobileRow: $0, collected: collected)
+            }
+        } else {
+            for item in mobile.richDevices {
+                let converted = FleetDeviceConverters.device(
+                    mobile: item, collected: collected, context: context, sites: sites)
+                facts.mobile.append(converted.device)
+                facts.mobileFindings[converted.device.key] = converted.findings
+            }
+        }
+        let records = facts.macRecords
+        attachProtectFacts(&facts, protect: protect) {
+            ProtectProCorrelation.build(protect: $0, pro: records)
+        }
+    }
+
+    private nonisolated static func readSchool(
+        into facts: inout Facts, dataDir: URL, protect: ProtectDashboardService.Snapshot
+    ) {
+        schoolFacts(
+            into: &facts, snapshot: SchoolFleetService.load(dataDir: dataDir),
+            locations: SchoolFleetService.loadLocations(dataDir: dataDir), protect: protect)
+    }
+
+    /// The Jamf School facts from a snapshot already read; the demo passes its own.
+    nonisolated static func schoolFacts(
+        into facts: inout Facts, snapshot: SchoolFleetService.Snapshot,
+        locations: [String: String], protect: ProtectDashboardService.Snapshot
+    ) {
+        facts.school = schoolDevices(snapshot, locations: locations)
+        facts.schoolSources = snapshot.devices
+        if let date = snapshot.devicesDate { facts.collected[.jamfSchool] = date }
+        if snapshot.deviceDetail == nil {
+            let reason: NotCollectedReason = snapshot.deviceDetailFailedAt
+                .map { .collectFailed($0) } ?? .neverCollected
+            for fact in [DeviceFact.enrolType, .battery, .capacity] {
+                facts.notCollected[fact] = reason
+            }
+        }
+        let devices = snapshot.devices
+        attachProtectFacts(&facts, protect: protect) {
+            ProtectProCorrelation.build(protect: $0, school: devices)
+        }
+    }
+
+    /// The School devices in snapshot order, so a Protect match's record index is the device's.
+    nonisolated static func schoolDevices(
+        _ snapshot: SchoolFleetService.Snapshot, locations: [String: String]
+    ) -> [FleetDevice] {
+        let byLocation = FleetDeviceConverters.depLocations(
+            snapshot.depDevices, locations: locations)
+        let collected = snapshot.devicesDate ?? Date.distantPast
+        return snapshot.devices.map {
+            FleetDeviceConverters.device(
+                school: $0, collected: collected, detail: snapshot.deviceDetail,
+                detailFailedAt: snapshot.deviceDetailFailedAt,
+                location: $0.serial.isEmpty ? nil : byLocation[$0.serial])
+        }
+    }
+
+    /// The Protect match for the workspace's inventory; nil, with the reason in
+    /// `protectMissing`, when the workspace has no Jamf Protect, its file cannot be read or it
+    /// lists no computers. School devices get their facts here; Macs get theirs
+    /// when verdicts are derived, since the Mac devices are rebuilt then.
+    nonisolated static func attachProtectFacts(
+        _ facts: inout Facts, protect: ProtectDashboardService.Snapshot,
+        correlation: ([ProtectComputerRow]) -> ProtectProCorrelation
+    ) {
+        if !facts.source.protect {
+            facts.protectMissing = .needsProduct(EnvironmentProducts.Product.protect.displayName)
+        } else if protect.unreadableKinds.contains("protect-computers") {
+            facts.protectMissing = .unreadable("protect-computers could not be read")
+        } else if protect.computers.isEmpty {
+            facts.protectMissing = .neverCollected
+        } else {
+            facts.protect = correlation(protect.computers)
+            facts.protectHealth = protect.agentHealth
+        }
+        if facts.protect == nil {
+            for fact in [DeviceFact.protectConnection, .protectSignatures, .protectAgent] {
+                facts.notCollected[fact] = facts.protectMissing
+            }
+        }
+        if facts.source.school {
+            FleetDeviceConverters.attachProtect(
+                &facts.school, correlation: facts.protect, health: facts.protectHealth,
+                missing: facts.protectMissing)
+        }
+    }
+
+    // MARK: - Verdicts
+
+    /// Every device with its verdicts under `rules` as of `now`, the date the screens judge by.
+    /// Macs are converted here because their readings follow the security policy. Each verdict
+    /// is the existing function for its source.
+    nonisolated static func derive(_ facts: Facts, rules: DeviceRules, now: Date) -> [FleetDevice] {
+        let rule = rules.staleRule
+        let records = facts.macRecords
+        var macs = records.map {
+            FleetDeviceConverters.device(
+                mac: $0, collected: facts.macCollected ?? now, policy: rules.securityPolicy,
+                patchCollected: facts.patchCollected)
+        }
+        if !facts.source.school {
+            FleetDeviceConverters.attachProtect(
+                &macs, correlation: facts.protect, health: facts.protectHealth,
+                missing: facts.protectMissing)
+        }
+        let health = ManagementHealth(
+            records: records, rule: rule, warningDays: rules.certWarningDays, now: now)
+        var findings: [String: Set<ManagementHealth.Finding>] = [:]
+        for (finding, figure) in health.figures {
+            for record in figure.records { findings[record.id, default: []].insert(finding) }
+        }
+        for index in macs.indices {
+            let record = records[index]
+            let agentCheck = rules.securityAgent.flatMap {
+                RiskScoringService.agentCheck(
+                    for: record, lookup: facts.agentLookup, connectedValue: $0.connectedValue)
+            }
+            macs[index].riskLevel = RiskScoringService.risk(
+                for: record, agentCheck: agentCheck, policy: rules.securityPolicy,
+                staleRule: rule, now: now).level
+            macs[index].managementFindings = findings[record.id] ?? []
+            macs[index].staleAge = record.isBinaryMissing ? nil : record.staleAge(rule, now: now)
+            var checks = Set<AttentionReason>()
+            if record.isBinaryMissing { checks.insert(.noJamfBinary) }
+            if record.isStale(rule, now: now) { checks.insert(.stale) }
+            if record.neverInventoried { checks.insert(.neverInventoried) }
+            if record.contactGap(rule: rule, gapDays: rules.contactGapDays, now: now) != nil {
+                checks.insert(.contactGap)
+            }
+            macs[index].reasons = AttentionReason.reasons(for: macs[index], checks: checks)
+        }
+        let mobile = facts.mobile.map { device -> FleetDevice in
+            var device = device
+            var checks = Set(
+                (facts.mobileFindings[device.key] ?? []).compactMap(AttentionReason.init(mobile:)))
+            if let seen = device.lastContact?.date {
+                device.staleAge = .days(max(0, StaleRule.wholeDays(from: seen, to: now)))
+                if MobileSummary.isStale(lastSeen: seen, staleDays: rule.days, now: now) {
+                    checks.insert(.stale)
+                }
+            }
+            device.reasons = AttentionReason.reasons(for: device, checks: checks)
+            return device
+        }
+        let school = zip(facts.school, facts.schoolSources).map { device, source -> FleetDevice in
+            var device = device
+            var checks = Set<AttentionReason>()
+            device.staleAge = source.daysSinceCheckin(now: now).map { .days($0) }
+            if source.isStale(atDays: rule.days, now: now) { checks.insert(.stale) }
+            if source.isManaged == false { checks.insert(.unmanaged) }
+            device.reasons = AttentionReason.reasons(for: device, checks: checks)
+            return device
+        }
+        return macs + mobile + school
+    }
+
+    // MARK: - Not collected
+
+    /// Why a fact is not collected when a collect skips its kind. A skip with no closer match
+    /// is "turned off". Exhaustive, so a new skip reason does not compile until it is mapped.
+    nonisolated static func reason(for skip: ReportEngine.CollectSkipReason) -> NotCollectedReason {
+        switch skip {
+        case .platformOnly, .environmentLevel, .schoolNoPlatform, .platformUnavailable,
+             .serverHealthNotOnGateway:
+            .needsPlatformAPI
+        case .noDevices, .notConfigured, .platformChecksInAudit:
+            .neverCollected
+        case .settingsSkipExpensive, .collectSkip, .needsJamfCLI, .tierNotSelected, .notDue,
+             .repeatedTimeouts, .notPermitted, .notOptedIn:
+            .turnedOff
+        }
+    }
+}

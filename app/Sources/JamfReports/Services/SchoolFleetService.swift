@@ -39,7 +39,7 @@ enum SchoolFleetService {
 
         /// Whole days since the last check-in, or nil when it is unknown.
         func daysSinceCheckin(now: Date) -> Int? {
-            lastCheckin.map { max(0, Int(now.timeIntervalSince($0) / 86_400)) }
+            lastCheckin.map { max(0, StaleRule.wholeDays(from: $0, to: now)) }
         }
 
         /// Stale when the last check-in is MORE than `days` days ago, the workspace's
@@ -57,6 +57,8 @@ enum SchoolFleetService {
         let model: String
         let status: String
         let profile: String
+        /// The ADE row's location, matched to `school-locations` names for Group by.
+        var locationId: String? = nil
     }
 
     /// The count fields `SchoolDeviceHealth` reads; nil when a row has none of the right type.
@@ -249,8 +251,23 @@ enum SchoolFleetService {
             name: text(row, "deviceName", "name"),
             model: text(row, "model"),
             status: text(row, "status"),
-            profile: text(row, "profileName")
+            profile: text(row, "profileName"),
+            locationId: Optional(text(row, "locationId")).flatMap { $0.isEmpty ? nil : $0 }
         )
+    }
+
+    /// Location ID to name from the newest `school-locations` snapshot; empty when there is none
+    /// or it cannot be read. The names the workbook's Locations sheet reads.
+    static func loadLocations(dataDir: URL) -> [String: String] {
+        for kind in ["school-locations", "school_locations"] {
+            guard case .rows(let rows, _) = readRows(kind: kind, in: dataDir) else { continue }
+            return rows.reduce(into: [:]) { acc, row in
+                let id = text(row, "id")
+                let name = nonEmpty(text(row, "name"), text(row, "locationName"))
+                if !id.isEmpty, !name.isEmpty { acc[id] = name }
+            }
+        }
+        return [:]
     }
 
     static func overviewRow(from row: [String: Any]) -> OverviewRow? {

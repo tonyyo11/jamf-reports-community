@@ -46,7 +46,9 @@ enum DeviceInventoryService {
             root: root
         ) {
             loadComputersList(computers, root: root, into: &merger, warnings: &warnings,
-                              staleThresholdDays: config.staleDeviceDays, now: now)
+                              staleThresholdDays: config.staleDeviceDays, now: now,
+                              locations: LocationNames.load(
+                                  dataDir: config.jamfCLIDataDir, root: root))
             sourceFiles.append(displayPath(computers, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(computers))
         }
@@ -398,11 +400,13 @@ private extension DeviceInventoryService {
         into merger: inout DeviceRecordMerger,
         warnings: inout [String],
         staleThresholdDays: Int = 30,
-        now: Date = Date()
+        now: Date = Date(),
+        locations: LocationNames.Maps = .empty
     ) {
         for item in jsonArray(from: url, root: root, warnings: &warnings) {
             merger.upsert(recordFromComputer(item, source: url.lastPathComponent,
-                                             staleThresholdDays: staleThresholdDays, now: now))
+                                             staleThresholdDays: staleThresholdDays, now: now,
+                                             locations: locations))
         }
     }
 
@@ -440,7 +444,8 @@ extension DeviceInventoryService {
         _ item: [String: Any],
         source: String,
         staleThresholdDays: Int = 30,
-        now: Date = Date()
+        now: Date = Date(),
+        locations: LocationNames.Maps = .empty
     ) -> DeviceInventoryRecord {
         let flat = flattened(item)
         let name = first(flat, ["general.name", "name", "general.displayName"])
@@ -466,6 +471,13 @@ extension DeviceInventoryService {
         if record.email.isEmpty, record.user.contains("@") { record.email = record.user }
         record.department = first(flat, ["userAndLocation.department", "location.department", "department"])
         record.building = first(flat, ["userAndLocation.building", "location.building", "building"])
+        // `computers list` carries only the IDs; the names come from their snapshots.
+        let names = LocationNames.resolve(
+            departmentID: nilIfEmpty(first(flat, ["userAndLocation.departmentId"])),
+            buildingID: nilIfEmpty(first(flat, ["userAndLocation.buildingId"])),
+            departments: locations.departments, buildings: locations.buildings)
+        if record.department.isEmpty, let name = names.department { record.department = name }
+        if record.building.isEmpty, let name = names.building { record.building = name }
         record.site = first(flat, ["general.site.name", "site.name", "site"])
         record.ipAddress = first(flat, ["general.lastIpAddress", "general.lastReportedIpV4", "general.lastReportedIp", "general.ipAddress", "ipAddress"])
         record.assetTag = first(flat, ["general.assetTag", "assetTag"])
@@ -899,8 +911,19 @@ extension DeviceInventoryService {
             names: ["computers-list", "computers_list", "computers"],
             root: root
         ) else { return nil }
+        let locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
         return jsonArray(from: url, root: root, warnings: &warnings)
-            .map { recordFromComputer($0, source: url.lastPathComponent) }
+            .map { recordFromComputer($0, source: url.lastPathComponent, locations: locations) }
+    }
+
+    /// The rows of the newest snapshot under any of `names`; empty when there is none or it
+    /// cannot be read. For `LocationNames.load`.
+    static func cachedRows(dataDir: URL?, names: [String], root: URL) -> [[String: Any]] {
+        guard let url = latestCachedJSON(dataDir: dataDir, names: names, root: root) else {
+            return []
+        }
+        var warnings: [String] = []
+        return jsonArray(from: url, root: root, warnings: &warnings)
     }
 
     /// One line per source whose rows could not be tied to a single Mac. Counts only: the

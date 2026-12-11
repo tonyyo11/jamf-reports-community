@@ -27,6 +27,10 @@ final class WorkspaceStore {
     /// background. Both views also share the same loaded snapshot.
     let trendStore = TrendStore()
 
+    /// The workspace's devices for the device list and the counts that open it; cleared on a
+    /// profile switch and the demo-mode toggle.
+    let fleetDevices = FleetDeviceStore()
+
     /// Overview score-card selection. Persisted across launches (UserDefaults) —
     /// before v2.2.0 this reset to the default four metrics on every start.
     var selectedScoreCards: [TrendSeries.Metric] {
@@ -539,6 +543,10 @@ final class WorkspaceStore {
         self.jamfCLIVerificationFailed = jamfCLI?.codesignVerified == false
         self.jamfCLISpecProVersion = jamfCLI?.specProVersion
         if isDemo { applyDemoConfig() } else { refreshEnvironmentProducts() }
+        fleetDevices.resolveChange = { [weak self] filter, rule, policy in
+            await self?.resolveChangeFilter(filter, rule: rule, policy: policy)
+                ?? ChangeFilterResult(outcome: .cancelled)
+        }
     }
 
     /// Managed schedules come from the policy; hand-built from the store.
@@ -572,6 +580,7 @@ final class WorkspaceStore {
         profile = id
         authStatus = nil
         changeFilterCache = [:]
+        fleetDevices.clear()
         if !demoMode {
             org = Self.org(for: profiles.first(where: { $0.name == id }))
             // PR-24: a profile switch backfills the new profile's Refresh-tier
@@ -662,6 +671,7 @@ final class WorkspaceStore {
 
     func setDemoMode(_ enabled: Bool) {
         pendingAccountNameReduce = nil
+        fleetDevices.clear()
         UserDefaults.standard.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {
             demoMode = true

@@ -1,0 +1,277 @@
+import Foundation
+
+/// What the device list shows: platforms, predicates, search, grouping, sort and the summary
+/// figure a link carries. The list, the count links and the export all call `apply`, so a count
+/// and the list it opens are the same function over the same data.
+struct DeviceQuery: Codable, Sendable, Equatable {
+    /// Empty: every platform.
+    var platforms: Set<DevicePlatform> = []
+    /// Joined with "and".
+    var predicates: [DevicePredicate] = []
+    var search = ""
+    var group: DeviceGroupField?
+    var sort = DeviceSort(column: DeviceSort.name, ascending: true)
+    var shown: ShownFigure?
+
+    static let userInfoKey = "deviceQuery"
+
+    func apply(to devices: [FleetDevice], resolved: DeviceQueryInputs) -> DeviceQueryResult {
+        let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let rows = devices.filter { device in
+            (platforms.isEmpty || platforms.contains(device.platform))
+                && predicates.allSatisfy { $0.matches(device, resolved: resolved) }
+                && (needle.isEmpty || Self.searchable(device).contains(needle))
+        }
+        let sorted = sort.sorted(rows)
+        guard let group else {
+            return DeviceQueryResult(rows: sorted, groups: nil, total: rows.count)
+        }
+        return DeviceQueryResult(
+            rows: sorted, groups: Self.groups(sorted, by: group), total: rows.count)
+    }
+
+    /// The fields Group by offers: those with at least two distinct non-empty values over the
+    /// whole workspace, so the control does not change as filters change.
+    static func offeredGroupFields(in devices: [FleetDevice]) -> [DeviceGroupField] {
+        [.department, .building, .site, .location].filter { field in
+            Set(devices.compactMap { field.value(of: $0) }).count >= 2
+        }
+    }
+
+    private static func searchable(_ device: FleetDevice) -> String {
+        [device.name, device.serial, device.user, device.assetTag, device.sourceID]
+            .compactMap { $0 }.joined(separator: "\n").lowercased()
+    }
+
+    /// Groups in the field's order (reasons by severity, names alphabetically), "Not set" last.
+    private static func groups(_ rows: [FleetDevice], by field: DeviceGroupField) -> [DeviceGroup] {
+        let byName = Dictionary(grouping: rows) { field.value(of: $0) ?? "" }
+        let names: [String]
+        if field == .reason {
+            names = AttentionReason.allInOrder.map(\.key).filter { byName[$0] != nil }
+        } else {
+            names = byName.keys.filter { !$0.isEmpty }.sorted {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }
+        }
+        return (names + (byName[""] == nil ? [] : [""])).map {
+            DeviceGroup(name: $0, rows: byName[$0] ?? [], of: rows.count)
+        }
+    }
+
+    // MARK: - Links
+
+    /// The tab key beside the query, as JSON, for `.navigateToTab`'s user info.
+    func navigationUserInfo() -> [String: Any] {
+        var info: [String: Any] = ["tab": Tab.devices.rawValue]
+        if let data = try? JSONEncoder().encode(self) {
+            info[Self.userInfoKey] = String(decoding: data, as: UTF8.self)
+        }
+        return info
+    }
+
+    /// Nil without a query, or when a carried `ChangeFilter` fails the stamp checks of
+    /// `ChangeFilter.init?(json:)`: the user info can come from anywhere that posts.
+    init?(userInfo: [AnyHashable: Any]?) {
+        guard let json = userInfo?[Self.userInfoKey] as? String,
+              let decoded = try? JSONDecoder().decode(Self.self, from: Data(json.utf8)),
+              decoded.predicates.allSatisfy(\.changeFiltersAreValid) else { return nil }
+        self = decoded
+    }
+
+    init(
+        platforms: Set<DevicePlatform> = [], predicates: [DevicePredicate] = [],
+        search: String = "",
+        group: DeviceGroupField? = nil,
+        sort: DeviceSort = DeviceSort(column: DeviceSort.name, ascending: true),
+        shown: ShownFigure? = nil
+    ) {
+        (self.platforms, self.predicates, self.search) = (platforms, predicates, search)
+        (self.group, self.sort, self.shown) = (group, sort, shown)
+    }
+}
+
+indirect enum DevicePredicate: Codable, Hashable, Sendable {
+    case needsAttention
+    case reason(AttentionReason)
+    case ageBand(overDays: Int, upToDays: Int?)
+    case reading(DeviceFact, ReadingState)
+    case field(DeviceField, String)
+    case anyOf([DevicePredicate])
+    case change(ChangeFilter)
+    case noPrestage(EnrollmentSafetyNet.Stamps)
+
+    func matches(_ device: FleetDevice, resolved: DeviceQueryInputs) -> Bool {
+        switch self {
+        case .needsAttention: return !device.reasons.isEmpty
+        case .reason(let reason): return device.reasons.contains(reason)
+        case .ageBand(let over, let upTo):
+            switch device.staleAge {
+            case nil: return false
+            case .never?: return upTo == nil
+            case .days(let days)?: return days > over && upTo.map { days <= $0 } ?? true
+            }
+        case .reading(let fact, let state):
+            return device.readings[fact].map(state.matches) ?? false
+        case .field(let field, let value): return field.value(of: device) == value
+        case .anyOf(let options): return options.contains { $0.matches(device, resolved: resolved) }
+        // Matches nothing while its set is still being resolved.
+        case .change: return resolved.changeKeys?.contains(device.key) ?? false
+        case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
+        }
+    }
+
+    fileprivate var changeFiltersAreValid: Bool {
+        switch self {
+        case .change(let filter): filter.json.flatMap(ChangeFilter.init(json:)) != nil
+        case .anyOf(let options): options.allSatisfy(\.changeFiltersAreValid)
+        default: true
+        }
+    }
+}
+
+/// The device sets two predicates need, worked out by `FleetDeviceStore.resolve`; nil while
+/// still being resolved.
+struct DeviceQueryInputs: Sendable, Equatable {
+    var changeKeys: Set<String>?
+    var noPrestageKeys: Set<String>?
+
+    static let none = DeviceQueryInputs()
+}
+
+enum ReadingState: String, Codable, Sendable {
+    case on, off, some, noneOf, notReported, notCollected
+
+    /// `some` and `noneOf` read a count (patch failures): above zero, or zero.
+    func matches(_ reading: Reading<String>) -> Bool {
+        switch (self, reading) {
+        case (.on, .value(let value)): value == FleetDevice.on
+        case (.off, .value(let value)): value == FleetDevice.off
+        case (.some, .value(let value)): Int(value).map { $0 > 0 } ?? false
+        case (.noneOf, .value(let value)): Int(value) == 0
+        case (.notReported, .notReported), (.notCollected, .notCollected): true
+        default: false
+        }
+    }
+}
+
+enum DeviceField: String, Codable, Sendable {
+    case osVersion, model, modelFamily, enrollmentMethod
+
+    func value(of device: FleetDevice) -> String? {
+        switch self {
+        case .osVersion: device.osVersion
+        case .model: device.model
+        case .modelFamily: SummaryDeviceMaps.modelFamily(device.model)
+        case .enrollmentMethod: device.enrollmentMethod
+        }
+    }
+}
+
+enum DeviceGroupField: String, Codable, Sendable {
+    case reason, department, building, site, location
+
+    /// Nil or empty is "Not set". A device is grouped under its first reason.
+    func value(of device: FleetDevice) -> String? {
+        let value: String? = switch self {
+        case .reason: device.reasons.first?.key
+        case .department: device.groups.department
+        case .building: device.groups.building
+        case .site: device.groups.site
+        case .location: device.groups.location
+        }
+        return value.flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
+struct DeviceSort: Codable, Sendable, Equatable {
+    /// One of the column names below, or a `DeviceFact` raw value.
+    var column: String
+    var ascending: Bool
+
+    static let name = "name", platform = "platform", serial = "serial", os = "os"
+    static let lastContact = "lastContact", reason = "reason", user = "user", model = "model"
+
+    /// Missing values sort last either way; ties keep the name, then the key, order.
+    func sorted(_ devices: [FleetDevice]) -> [FleetDevice] {
+        devices.sorted { lhs, rhs in
+            let (a, b) = (sortValue(lhs), sortValue(rhs))
+            switch (a, b) {
+            case (nil, nil): break
+            case (nil, _): return false
+            case (_, nil): return true
+            case let (a?, b?):
+                let order = a.compare(b)
+                if order != .orderedSame { return ascending == (order == .orderedAscending) }
+            }
+            let names = (lhs.name ?? "").localizedStandardCompare(rhs.name ?? "")
+            return names == .orderedSame ? lhs.key < rhs.key : names == .orderedAscending
+        }
+    }
+
+    private enum Value {
+        case text(String), number(Double)
+
+        func compare(_ other: Value) -> ComparisonResult {
+            switch (self, other) {
+            case let (.number(a), .number(b)):
+                a == b ? .orderedSame : (a < b ? .orderedAscending : .orderedDescending)
+            case let (.text(a), .text(b)): a.localizedStandardCompare(b)
+            default: .orderedSame
+            }
+        }
+    }
+
+    private func sortValue(_ device: FleetDevice) -> Value? {
+        func text(_ value: String?) -> Value? { value.flatMap { $0.isEmpty ? nil : .text($0) } }
+        switch column {
+        case Self.name: return text(device.name)
+        case Self.platform: return .text(device.platform.rawValue)
+        case Self.serial: return text(device.serial)
+        case Self.os: return text(device.osVersion)
+        case Self.lastContact:
+            return device.lastContact.map { .number($0.date.timeIntervalSince1970) }
+        case Self.reason:
+            return device.reasons.first
+                .flatMap { AttentionReason.allInOrder.firstIndex(of: $0) }
+                .map { .number(Double($0)) }
+        case Self.user: return text(device.user)
+        case Self.model: return text(device.model)
+        default:
+            guard let fact = DeviceFact(rawValue: column) else { return nil }
+            return device.readings[fact]?.value.map { Double($0).map(Value.number) ?? .text($0) }
+        }
+    }
+}
+
+/// The summary figure a link carries, so the list can state any difference from it.
+struct ShownFigure: Codable, Sendable, Equatable {
+    var count: Int
+    var figure: Figure
+
+    enum Figure: String, Codable, Sendable, Equatable { case staleMacs, other }
+}
+
+struct DeviceQueryResult: Sendable, Equatable {
+    var rows: [FleetDevice]
+    var groups: [DeviceGroup]?
+    var total: Int
+}
+
+struct DeviceGroup: Sendable, Equatable {
+    /// "" is "Not set".
+    var name: String
+    var rows: [FleetDevice]
+    /// The rows the query matched, for "n of N".
+    var of: Int
+}
+
+extension AttentionReason {
+    /// A stable name for a group and a stored value; never shown.
+    var key: String {
+        switch self {
+        case .management(let finding): "management.\(finding.rawValue)"
+        default: "\(self)"
+        }
+    }
+}

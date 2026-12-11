@@ -94,8 +94,8 @@ final class SchoolCapturedShapeTests: XCTestCase {
     func testDEPDevicesFleetReader() throws {
         try assertReads(
             "school-dep-devices",
-            read: ["serialNumber", "deviceName", "model", "status", "profileName"],
-            ignored: ["color", "id", "locationId"]
+            read: ["serialNumber", "deviceName", "model", "status", "profileName", "locationId"],
+            ignored: ["color", "id"]
         ) { String(describing: SchoolFleetService.depDevice(from: $0, index: 0)) }
     }
 

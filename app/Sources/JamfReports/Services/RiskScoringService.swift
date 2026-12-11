@@ -169,6 +169,24 @@ struct RiskScoringService: Sendable {
 
     // MARK: - Security-agent EA lookup
 
+    /// The security agent the risk factor follows: the first configured one with a column.
+    static func configuredAgent(_ agents: [ConfigSecurityAgent]) -> ConfigSecurityAgent? {
+        agents.first { !$0.column.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    /// The device's status against the configured agent's `connectedValue`, from `lookup`
+    /// (`agentStatusLookup`) by serial, Jamf ID, then name; nil with no lookup or no value.
+    static func agentCheck(
+        for device: DeviceInventoryRecord, lookup: [String: String], connectedValue: String
+    ) -> SecurityAgentCheck? {
+        guard !lookup.isEmpty else { return nil }
+        let keys = [device.serial, device.jamfID ?? "", device.name]
+            .map { $0.lowercased() }
+            .filter { !$0.isEmpty }
+        guard let value = keys.compactMap({ lookup[$0] }).first else { return nil }
+        return .init(value: value, connectedValue: connectedValue)
+    }
+
     /// Per-device value lookup for `eaColumn` from the cached ea-results
     /// snapshot. Keys are lowercased device identifiers — serial, computer ID,
     /// computer name, and the alternate-shape `device` field — so callers can

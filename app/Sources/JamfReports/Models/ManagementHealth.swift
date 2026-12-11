@@ -17,7 +17,7 @@ struct ManagementHealth: Sendable {
     }
 
     /// Stable identities; Jamf status strings are data and are never part of a title.
-    enum Finding: String, CaseIterable, Sendable {
+    enum Finding: String, CaseIterable, Codable, Sendable {
         case profileExpired
         /// The three expiring buckets are disjoint.
         case profileExpiringCheckingIn

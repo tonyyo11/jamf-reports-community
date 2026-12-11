@@ -1085,6 +1085,43 @@ struct MobileDeviceGeneral: Decodable, Sendable {
     var sharedIpad: Bool? = nil
     /// GENERAL's UDID, for the Security Cloud match (`externalId`).
     var udid: String? = nil
+    /// GENERAL's site ID, matched to the `sites` snapshot for Group by.
+    var siteId: String? = nil
+}
+
+extension MobileDeviceGeneral {
+    private enum CodingKeys: String, CodingKey {
+        case displayName, serialNumber, osVersion, managed, supervised, lastInventoryUpdateDate
+        case deviceOwnershipType, activationLockEnabled, passcodeCompliant, dataProtectionEnabled
+        case jailbreakDetected, enrollmentMethodPrestage, sharedIpad, udid, siteId
+    }
+
+    /// The synthesized decoding, plus `siteId` read leniently so a numeric ID does not fail the
+    /// row. In an extension so the struct keeps its memberwise initialiser.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            displayName: try values.decodeIfPresent(String.self, forKey: .displayName),
+            serialNumber: try values.decodeIfPresent(String.self, forKey: .serialNumber),
+            osVersion: try values.decodeIfPresent(String.self, forKey: .osVersion),
+            managed: try values.decodeIfPresent(Bool.self, forKey: .managed),
+            supervised: try values.decodeIfPresent(Bool.self, forKey: .supervised),
+            lastInventoryUpdateDate: try values.decodeIfPresent(
+                String.self, forKey: .lastInventoryUpdateDate),
+            deviceOwnershipType: try values.decodeIfPresent(
+                String.self, forKey: .deviceOwnershipType),
+            activationLockEnabled: try values.decodeIfPresent(
+                Bool.self, forKey: .activationLockEnabled),
+            passcodeCompliant: try values.decodeIfPresent(Bool.self, forKey: .passcodeCompliant),
+            dataProtectionEnabled: try values.decodeIfPresent(
+                Bool.self, forKey: .dataProtectionEnabled),
+            jailbreakDetected: try values.decodeIfPresent(String.self, forKey: .jailbreakDetected),
+            enrollmentMethodPrestage: try values.decodeIfPresent(
+                MobileDevicePrestage.self, forKey: .enrollmentMethodPrestage),
+            sharedIpad: try values.decodeIfPresent(Bool.self, forKey: .sharedIpad),
+            udid: try values.decodeIfPresent(String.self, forKey: .udid),
+            siteId: values.lenientText(forKey: .siteId))
+    }
 }
 
 /// ADE prestage detail attached to mobile devices enrolled via Automated Device

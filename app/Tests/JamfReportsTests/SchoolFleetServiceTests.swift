@@ -137,3 +137,23 @@ final class SchoolFleetServiceTests: XCTestCase {
         XCTAssertFalse(school.isVisible(.devices))
     }
 }
+
+extension SchoolFleetServiceTests {
+    func test_depLocationIDsMatchLocationNames() throws {
+        // The captured shapes: both IDs are numbers.
+        try write(SchoolRows.json([
+            SchoolRows.row("school-dep-devices", 1, ["locationId": 4]),
+            SchoolRows.row("school-dep-devices", 2, omitting: ["locationId"]),
+        ]), kind: SchoolFleetService.depDevicesKind)
+        try write(SchoolRows.json([SchoolRows.row("school-locations", 1, [
+            "id": 4, "name": "North Campus",
+        ])]), kind: "school-locations")
+        let snapshot = SchoolFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(snapshot.depDevices.map(\.locationId), ["4", nil])
+        let names = SchoolFleetService.loadLocations(dataDir: dataDir)
+        XCTAssertEqual(names, ["4": "North Campus"])
+        let serial = try XCTUnwrap(snapshot.depDevices.first?.serial)
+        XCTAssertEqual(FleetDeviceConverters.depLocations(snapshot.depDevices, locations: names),
+                       [serial: "North Campus"])
+    }
+}

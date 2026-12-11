@@ -68,6 +68,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- Computers, Offline Outreach, the Overview and the Health Audit show a Mac's department and building names where the `computers` snapshot carries only their IDs, taken from the collected `departments` and `buildings` lists, as the HTML report already did. The Computers CSV export carries them too. A name the Mac's own record gives is kept.
 - The Overview's platform cards are ordered by device count, most first, so an iPad fleet no longer opens on its Macs. macOS comes first on a tie.
 - DDM Blueprints lists a blueprint's declarations as one row that opens to show them, instead of one row per declaration (42 near-identical rows for one blueprint on a test server).
 - Each Overview shows one line about collecting in place of the Jamf Pro Overview's separate stale-data banner, schedule-health banner, shared-workspace banner and summary-date chip. It says whether a collect is running, no data has been collected, a scheduled run is overdue or failing, the data is days old, no schedule is set, or collecting is on schedule, and a schedule problem stays visible while a collect runs. Behind it are when the last collect was, the day the figures are from, cached and missing sources, when the next run is due, and another Mac's run on a shared workspace. Jamf School and Jamf Protect-only Overviews get the line too. Other screens keep their own banners.

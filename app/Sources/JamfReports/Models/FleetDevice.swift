@@ -1,0 +1,139 @@
+import Foundation
+
+/// One device of any source in one shape, for the device list, its counts, the device page and
+/// the export. Each source converts its own record (`FleetDeviceConverters`); the source records
+/// keep their shape. `staleAge`, `riskLevel`, `managementFindings` and `reasons` are verdicts:
+/// they depend on the workspace's rules, and `FleetDeviceStore` derives them again when the rules
+/// change.
+struct FleetDevice: Sendable, Equatable, Identifiable {
+    /// "udid:<lowercased>" for Macs and Jamf Pro mobile, "serial:<value>" for Jamf School,
+    /// "id:<source>:<server ID>" when the preferred value is absent (`fallbackKey`).
+    var key: String
+    var source: DeviceSource
+    var platform: DevicePlatform
+    var name: String?
+    var serial: String?
+    var model: String?
+    var osVersion: String?
+    var user: String?
+    var assetTag: String?
+    var enrollmentMethod: String?
+    var lastContact: LastContact?
+    /// The stale rule's age; nil when the source gives nothing to judge.
+    var staleAge: StaleAge?
+    /// Facts the device's platform has; a fact that does not apply to it is absent.
+    var readings: [DeviceFact: Reading<String>] = [:]
+    /// Macs only, from `RiskScoringService`.
+    var riskLevel: DeviceRisk.Level?
+    /// Macs only: the `ManagementHealth` findings whose Macs include this one.
+    var managementFindings: Set<ManagementHealth.Finding> = []
+    var protect: ProtectFacts?
+    var groups = DeviceGroups()
+    /// Most severe first (`AttentionReason.allInOrder`).
+    var reasons: [AttentionReason] = []
+    var sourceID: String
+    /// The date of the snapshot this device came from.
+    var collected: Date
+
+    var id: String { key }
+
+    /// The key from a server ID. It names the source: Jamf Pro numbers computers and mobile
+    /// devices separately, so one ID can be a Mac and an iPad.
+    static func fallbackKey(_ source: DeviceSource, _ id: String) -> String {
+        "id:\(source.rawValue):\(id)"
+    }
+
+    /// `Reading` values for a fact that is on or off.
+    static let on = "on"
+    static let off = "off"
+
+    static func onOff(_ value: Bool?) -> Reading<String> {
+        value.map { .value($0 ? on : off) } ?? .notReported
+    }
+}
+
+enum DeviceSource: String, Codable, Sendable, CaseIterable {
+    case jamfProComputer, jamfProMobile, jamfSchool
+}
+
+enum DevicePlatform: String, Codable, Sendable, CaseIterable {
+    case macOS, iPadOS, iOS, tvOS, visionOS, watchOS, unknown
+
+    /// The platform word the summary and School rows use ("iPadOS", "macOS"); anything else is
+    /// `unknown`.
+    init(word: String?) {
+        self = word.flatMap { word in
+            Self.allCases.first {
+                $0 != .unknown && $0.rawValue.caseInsensitiveCompare(word) == .orderedSame
+            }
+        } ?? .unknown
+    }
+}
+
+enum DeviceFact: String, Codable, Sendable, CaseIterable {
+    case managed, supervised, fileVault, sip, firewall, gatekeeper, bootstrapToken, patchFailures
+    case passcode, dataProtection, activationLock, jailbreak, sharedIPad
+    case enrolType, battery, capacity
+    case protectConnection, protectSignatures, protectAgent
+}
+
+/// A device's value for one fact: what it reported, that it reported nothing, or that the
+/// workspace holds no data for the fact. Absent is never zero or false.
+enum Reading<Value: Sendable & Equatable>: Sendable, Equatable {
+    case value(Value)
+    case notReported
+    case notCollected(NotCollectedReason)
+
+    var value: Value? {
+        if case .value(let value) = self { return value }
+        return nil
+    }
+}
+
+enum NotCollectedReason: Sendable, Equatable, Hashable {
+    case neverCollected, turnedOff, needsProduct(String), needsPlatformAPI
+    case unreadable(String), collectFailed(Date)
+}
+
+struct LastContact: Sendable, Equatable {
+    enum Kind: String, Sendable, Equatable { case checkIn, inventory }
+
+    var date: Date
+    var kind: Kind
+}
+
+struct ProtectFacts: Sendable, Equatable {
+    var connection: String?
+    var plan: String?
+    var signatures: String?
+    var agentVersion: String?
+    var disconnected = false
+    var signaturesBehind = false
+    var agentBehindInstaller = false
+}
+
+struct DeviceGroups: Sendable, Equatable {
+    var department: String?
+    var building: String?
+    var site: String?
+    var location: String?
+}
+
+/// The workspace settings verdicts depend on. A change derives verdicts again without reading
+/// files, except a change of the security agent's column, which re-reads its lookup.
+struct DeviceRules: Sendable, Equatable {
+    var staleRule: StaleRule
+    var contactGapDays: Int
+    var securityPolicy: SecurityControlPolicy
+    /// `thresholds.cert_warning_days`, for the management findings.
+    var certWarningDays: Int
+    /// The first configured security agent with a column (`RiskScoringService.configuredAgent`).
+    var securityAgent: SecurityAgentSetting?
+    /// Issues-block figures over their level; their reasons sort first.
+    var issueLevels: [IssueFigure: Double] = [:]
+
+    struct SecurityAgentSetting: Sendable, Equatable {
+        var column: String
+        var connectedValue: String
+    }
+}

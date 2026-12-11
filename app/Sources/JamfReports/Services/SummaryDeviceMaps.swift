@@ -213,7 +213,7 @@ enum SummaryDeviceMaps {
     }
 
     private static func wholeDays(from date: Date, to now: Date) -> Int {
-        max(0, Int(now.timeIntervalSince(date) / 86_400))
+        max(0, StaleRule.wholeDays(from: date, to: now))
     }
 
     /// Under one day is 0 whole days, under seven is 1-6; a bucket nobody is in is nil, and no
