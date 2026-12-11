@@ -59,7 +59,8 @@ enum DeviceColumns {
         case .user: device.user ?? ""
         case .model: device.model ?? ""
         case .lastContact:
-            device.lastContact.map { lastContactText($0, export: export) } ?? L("Never")
+            device.lastContact.map { lastContactText($0, export: export) }
+                ?? ageText(device.staleAge)
         case .risk: riskText(device)
         case .reason: device.reasons.map(\.title).joined(separator: ", ")
         case .fact(let fact): device.readings[fact].map(readingText) ?? ""
@@ -76,6 +77,16 @@ enum DeviceColumns {
         let date = export
             ? day(contact.date) : contact.date.formatted(date: .abbreviated, time: .omitted)
         return contact.kind == .inventory ? L("\(date) (inventory)") : date
+    }
+
+    /// With no date: "Never" for a device the source says never checked in, its day count when
+    /// the source gives only that, "Unknown" when it gives nothing.
+    static func ageText(_ age: StaleAge?) -> String {
+        switch age {
+        case .never?: L("Never")
+        case .days(let days)?: days == 1 ? L("\(days) day ago") : L("\(days) days ago")
+        case nil: L("Unknown")
+        }
     }
 
     /// `yyyy-MM-dd` in the Mac's time zone, for an export.

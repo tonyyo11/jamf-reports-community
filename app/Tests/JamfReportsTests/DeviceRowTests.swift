@@ -34,7 +34,17 @@ final class DeviceRowTests: XCTestCase {
         stale.lastContact = LastContact(date: DemoData.referenceDate, kind: .checkIn)
         let text = DeviceColumns.text(.lastContact, of: stale)
         XCTAssertEqual(DeviceCell.contactAccessibilityValue(stale, rule: rule), "Stale, \(text)")
-        XCTAssertEqual(DeviceCell.contactAccessibilityValue(device(), rule: rule), "Never")
+        XCTAssertEqual(DeviceCell.contactAccessibilityValue(device(), rule: rule), "Unknown")
+    }
+
+    /// With no date the cell says what the source gave: never, a day count, or nothing.
+    func testLastContactWithNoDate() {
+        XCTAssertEqual(DeviceColumns.text(.lastContact, of: device(age: .never)), "Never")
+        XCTAssertEqual(DeviceColumns.text(.lastContact, of: device(age: .days(12))),
+                       "12 days ago")
+        XCTAssertEqual(DeviceColumns.text(.lastContact, of: device(age: .days(1))),
+                       "1 day ago")
+        XCTAssertEqual(DeviceColumns.text(.lastContact, of: device()), "Unknown")
     }
 
     func testCellTextPerSourceAndReading() {
