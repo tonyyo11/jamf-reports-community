@@ -1,0 +1,262 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import JamfReports
+
+/// The device page: its decisions (live actions, links, the Now rows) and its renders at the
+/// minimum page width in demo mode. `JRC_PREVIEW_OUT=<folder>` saves each render as a PNG.
+@MainActor
+final class DevicePageRenderTests: XCTestCase {
+    private let dec9 = Date(timeIntervalSince1970: 1_796_774_400)
+
+    // MARK: - Decisions
+
+    func testLiveActionsAreJamfProOnlyAndNeverInDemoMode() {
+        XCTAssertEqual(DevicePageView.liveAction(source: .jamfSchool, demoMode: false, refusal: ""),
+                       .hidden)
+        XCTAssertEqual(
+            DevicePageView.liveAction(source: .jamfProComputer, demoMode: true, refusal: ""),
+            .disabled(DemoData.liveOnlyHelp))
+        XCTAssertNotEqual(
+            DevicePageView.liveAction(source: .jamfProMobile, demoMode: false, refusal: nil),
+            .enabled, "not offered until the gate has answered")
+        XCTAssertEqual(
+            DevicePageView.liveAction(source: .jamfProMobile, demoMode: false, refusal: "no"),
+            .disabled("no"))
+        XCTAssertEqual(
+            DevicePageView.liveAction(source: .jamfProComputer, demoMode: false, refusal: ""),
+            .enabled)
+    }
+
+    func testTheDemoGateRefusesWithoutAskingJamfCLI() async {
+        let refusal = await DevicePageView.gate(profile: "anything", demoMode: true)
+        XCTAssertEqual(refusal, DemoData.liveOnlyHelp)
+    }
+
+    func testOpenInJamfProBuildsTheMobileAndComputerRecords() throws {
+        let workspace = WorkspaceStore(demoMode: true)
+        let mobile = try XCTUnwrap(
+            DevicePageView.consoleURL(source: .jamfProMobile, id: "7", in: workspace))
+        XCTAssertTrue(mobile.path.hasSuffix("mobileDevices.html"), mobile.absoluteString)
+        XCTAssertTrue(mobile.query?.contains("id=7") == true, mobile.absoluteString)
+        let mac = try XCTUnwrap(
+            DevicePageView.consoleURL(source: .jamfProComputer, id: "12", in: workspace))
+        XCTAssertTrue(mac.path.hasSuffix("computers.html"), mac.absoluteString)
+        XCTAssertNil(DevicePageView.consoleURL(source: .jamfSchool, id: "7", in: workspace))
+        XCTAssertNil(DevicePageView.consoleURL(source: .jamfProMobile, id: "x", in: workspace),
+                     "an ID that is not a number builds no link")
+    }
+
+    func testNowRowsSayWhereEachReadingCameFrom() {
+        var mac = FleetDevice(key: "m", source: .jamfProComputer, platform: .macOS, name: "Mac",
+                              sourceID: "1", collected: dec9.addingTimeInterval(-86_400))
+        mac.readings[.fileVault] = .value(FleetDevice.on)
+        mac.readings[.protectAgent] = .notReported
+        mac.readings[.patchFailures] = .notCollected(.neverCollected)
+        let rows = DevicePageView.nowRows(mac, collected: [.jamfProComputer: dec9])
+        XCTAssertEqual(rows.map(\.title), [
+            DeviceFact.fileVault.title, DeviceFact.patchFailures.title,
+            DeviceFact.protectAgent.title,
+        ])
+        XCTAssertEqual(rows[0].source, "Jamf Pro computers")
+        XCTAssertEqual(rows[0].collected, dec9, "the store's date for the source")
+        XCTAssertNil(rows[1].collected, "patch readings come from another snapshot")
+        XCTAssertEqual(rows[1].state, "Not collected: never collected", "says why")
+        XCTAssertEqual(rows[1].source, "Patch status", "not the inventory it is listed with")
+        XCTAssertEqual(rows[2].source, "Jamf Protect")
+        XCTAssertNil(rows[2].collected)
+        XCTAssertEqual(DevicePageView.nowRows(mac, collected: [:])[0].collected,
+                       mac.collected, "the device's own date when the store has none")
+    }
+
+    func testGroupsSkipWhatIsNotSet() {
+        let rows = DevicePageView.groupRows(
+            DeviceGroups(department: "Lab", building: "", site: nil, location: "North"))
+        XCTAssertEqual(rows.map(\.value), ["Lab", "North"])
+    }
+
+    func testALookedUpRecordIsNamedFromItsRows() {
+        let named = DeviceDetail(
+            lookupID: "42", title: "42",
+            sections: [DeviceDetailSection(title: "General", items: [
+                DeviceDetailItem(label: "Serial", value: "C1"),
+                DeviceDetailItem(label: "Computer Name", value: "Lab Mac"),
+            ])], warnings: [])
+        XCTAssertEqual(DevicePageView.title(of: named), "Lab Mac")
+        let bare = DeviceDetail(lookupID: "42", title: "42", sections: [], warnings: [])
+        XCTAssertEqual(DevicePageView.title(of: bare), "42")
+    }
+
+    func testTheFailureCommandNamesTheRightKind() {
+        XCTAssertEqual(DevicePageView.cliCommand(source: .jamfProMobile, profile: "lab", id: "7"),
+                       "jamf-cli -p lab pro mobile-devices get 7")
+        XCTAssertEqual(
+            DevicePageView.cliCommand(source: .jamfProComputer, profile: "lab", id: "-7"),
+            "jamf-cli -p lab pro device -- -7")
+    }
+
+    func testOnlyANumberIsLookedUpOnTheServer() {
+        XCTAssertTrue(DevicePageView.isServerID("42"))
+        for text in ["", "mac-lab", "-7", "4 2", "４２", "C02X"] {
+            XCTAssertFalse(DevicePageView.isServerID(text), text)
+        }
+    }
+
+    func testAFailureSaysWhatJamfCLISaidWithoutItsMarker() {
+        let command = "jamf-cli -p lab pro device 7"
+        XCTAssertEqual(DevicePageView.failureText("[error] 404 not found", profile: "lab",
+                                                  command: command), "404 not found")
+        XCTAssertEqual(DevicePageView.failureText("denied", profile: "lab", command: command),
+                       "denied")
+        for line in [nil, "[error] "] as [String?] {
+            let text = DevicePageView.failureText(line, profile: "lab", command: command)
+            XCTAssertTrue(text.contains(command), "\(String(describing: line)): \(text)")
+        }
+    }
+
+    func testLookUpTriesAComputerThenAMobileDeviceAndKeepsTheFirstFailure() async {
+        let detail = DeviceDetail(lookupID: "7", title: "7", sections: [], warnings: [])
+        var asked: [DeviceSource] = []
+        let (found, failure) = await DevicePageView.lookUp { source in
+            asked.append(source)
+            return source == .jamfProMobile ? .loaded(detail, staleSince: nil) : .failed("no Mac")
+        }
+        XCTAssertEqual(asked, [.jamfProComputer, .jamfProMobile])
+        XCTAssertNil(failure)
+        guard case .lookedUp(_, let source, _)? = found else { return XCTFail("no page") }
+        XCTAssertEqual(source, .jamfProMobile)
+
+        asked = []
+        let (none, first) = await DevicePageView.lookUp { source in
+            asked.append(source)
+            return .failed(source == .jamfProComputer ? "first" : "second")
+        }
+        XCTAssertNil(none)
+        XCTAssertEqual(first, "first")
+        XCTAssertEqual(asked.count, 2)
+
+        let (mac, _) = await DevicePageView.lookUp { _ in .loaded(detail, staleSince: nil) }
+        guard case .lookedUp(_, let macSource, _)? = mac else { return XCTFail("no page") }
+        XCTAssertEqual(macSource, .jamfProComputer, "a computer answer ends the lookup")
+    }
+
+    func testAReloadShowsTheDeviceAsItNowIsOrClosesItsPage() {
+        let old = FleetDevice(key: "k", source: .jamfProComputer, platform: .macOS, name: "Old",
+                              sourceID: "1", collected: dec9)
+        var new = old
+        new.name = "New"
+        guard case .device(let reopened)? = DevicePageView.reopened(.device(old), in: [new]) else {
+            return XCTFail("the device is still listed")
+        }
+        XCTAssertEqual(reopened.name, "New")
+        XCTAssertNil(DevicePageView.reopened(.device(old), in: []), "gone: back to the list")
+        XCTAssertNil(DevicePageView.reopened(nil, in: [new]))
+        let detail = DeviceDetail(lookupID: "1", title: "1", sections: [], warnings: [])
+        guard case .lookedUp? = DevicePageView.reopened(
+            .lookedUp(detail, .jamfProComputer, staleSince: nil), in: []) else {
+            return XCTFail("a looked-up record is not in the store and stays")
+        }
+    }
+
+    func testOpeningAGroupHeaderOpensNothing() {
+        let mac = FleetDevice(key: "k", source: .jamfProComputer, platform: .macOS,
+                              sourceID: "1", collected: dec9)
+        let result = DeviceQueryResult(rows: [mac], groups: nil, total: 1)
+        XCTAssertEqual(DeviceTable.device(DeviceTableRow.device(mac).id, in: result)?.key, "k")
+        XCTAssertNil(DeviceTable.device(DeviceTableRow.notSetID, in: result))
+    }
+
+    func testPageIdsDifferByKind() {
+        let mac = FleetDevice(key: "udid:a", source: .jamfProComputer, platform: .macOS,
+                              sourceID: "1", collected: dec9)
+        let detail = DeviceDetail(lookupID: "1", title: "1", sections: [], warnings: [])
+        let lookedUp = DevicePageInput.lookedUp(detail, .jamfProComputer, staleSince: nil)
+        XCTAssertNotEqual(DeviceListView.pageID(.device(mac)), DeviceListView.pageID(lookedUp))
+        XCTAssertNotEqual(
+            DeviceListView.pageID(.lookedUp(detail, .jamfProComputer, staleSince: nil)),
+            DeviceListView.pageID(.lookedUp(detail, .jamfProMobile, staleSince: nil)))
+    }
+
+    // MARK: - Renders
+
+    func testAMacPage() async throws {
+        try await render(school: false, "mac") { $0.source == .jamfProComputer }
+    }
+
+    func testAMobilePage() async throws {
+        try await render(school: false, "mobile") { $0.source == .jamfProMobile }
+    }
+
+    func testAJamfSchoolPage() async throws {
+        try await render(school: true, "school") { $0.source == .jamfSchool }
+    }
+
+    func testALookedUpPage() async throws {
+        let detail = DeviceDetail(
+            lookupID: "42", title: "42",
+            sections: [DeviceDetailSection(title: "General", items: [
+                DeviceDetailItem(label: "Computer Name", value: "Lab Mac"),
+                DeviceDetailItem(label: "Serial Number", value: "C02LAB0001"),
+            ])], warnings: [])
+        let workspace = WorkspaceStore(demoMode: true)
+        let height = try await host(
+            .lookedUp(detail, .jamfProComputer, staleSince: dec9), workspace, "lookup")
+        XCTAssertGreaterThan(height, 200, "header, banner and the record's section")
+    }
+
+    /// The first demo device `pick` accepts, rendered on its page, which must draw its header
+    /// and a Now row for each reading (an empty page would be short).
+    private func render(
+        school: Bool, _ name: String, pick: (FleetDevice) -> Bool
+    ) async throws {
+        let workspace = WorkspaceStore(demoMode: true)
+        if school { workspace.setProfile(DemoData.schoolWorkspace) }
+        await workspace.loadFleetDevices()
+        let device = try XCTUnwrap(workspace.fleetDevices.devices.first(where: pick),
+                                   "\(name): the demo has no such device")
+        XCTAssertFalse(device.readings.isEmpty, name)
+        let height = try await host(.device(device), workspace, name)
+        // Header and Now card, with about 37 pt for each reading's two lines.
+        XCTAssertGreaterThan(height, 150 + 30 * Double(device.readings.count),
+                             "\(name): \(device.readings.count) readings in \(Int(height)) pt")
+    }
+
+    /// Renders the page at the minimum width and returns the height of its scrolled content.
+    private func host(
+        _ input: DevicePageInput, _ workspace: WorkspaceStore, _ name: String
+    ) async throws -> Double {
+        let width = PageScaffold<EmptyView>.minSupportedWidth
+        let page = DevicePageView(input: input, onBack: {})
+            .environment(workspace)
+            .environment(\.colorScheme, .dark)
+            .background(Theme.Colors.winBG)
+        let controller = NSHostingController(rootView: AnyView(page))
+        controller.sizingOptions = []
+        let view = controller.view
+        view.frame = NSRect(x: 0, y: 0, width: width, height: 1100)
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentViewController = controller
+        defer { window.contentViewController = nil }
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        view.layoutSubtreeIfNeeded()
+        let needed = controller.sizeThatFits(
+            in: NSSize(width: width, height: .greatestFiniteMagnitude)).width
+        if let folder = ProcessInfo.processInfo.environment["JRC_PREVIEW_OUT"],
+           let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?.write(
+                to: URL(fileURLWithPath: folder).appendingPathComponent("device-page-\(name).png"))
+        }
+        XCTAssertLessThanOrEqual(needed, width + 1, "\(name): the page needs \(Int(needed)) pt")
+        let scroll = try XCTUnwrap(Self.scrollView(in: view), "\(name): no scroll view")
+        return Double(scroll.documentView?.frame.height ?? 0)
+    }
+
+    private static func scrollView(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView { return scroll }
+        for child in view.subviews { if let scroll = scrollView(in: child) { return scroll } }
+        return nil
+    }
+}

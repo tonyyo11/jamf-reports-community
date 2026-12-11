@@ -43,14 +43,17 @@ struct DeviceTable: View {
     let field: DeviceGroupField?
     let staleRule: StaleRule
     @Binding var sort: DeviceSort
+    /// A double-click or Return on a device row; a group header opens nothing.
+    var onOpen: (FleetDevice) -> Void = { _ in }
 
     /// A group holding more devices than this starts collapsed.
     static let collapseOver = 25
 
     @State private var expanded: [String: Bool] = [:]
+    @State private var selected: DeviceTableRow.ID?
 
     var body: some View {
-        Table(of: DeviceTableRow.self, sortOrder: sortOrder) {
+        Table(of: DeviceTableRow.self, selection: $selected, sortOrder: sortOrder) {
             TableColumnForEach(columns, id: \.self) { column in
                 TableColumn(DeviceColumns.title(column), sortUsing: DeviceColumnSort(column: column)) {
                     DeviceTableCell(
@@ -72,12 +75,24 @@ struct DeviceTable: View {
                 ForEach(result.rows) { TableRow(DeviceTableRow.device($0)) }
             }
         }
+        // Double-click or Return opens a device; arrow keys only move the selection.
+        .contextMenu(forSelectionType: DeviceTableRow.ID.self, menu: { _ in EmptyView() },
+                     primaryAction: { ids in
+            if let device = ids.first.flatMap({ Self.device($0, in: result) }) { onOpen(device) }
+        })
     }
 
     private var sortOrder: Binding<[DeviceColumnSort]> {
         Binding(
             get: { [DeviceColumnSort.token(for: sort, in: columns)] },
             set: { if let first = $0.first { sort = first.deviceSort } })
+    }
+
+    /// The device a row id names; nil for a group header.
+    nonisolated static func device(
+        _ id: DeviceTableRow.ID, in result: DeviceQueryResult
+    ) -> FleetDevice? {
+        result.rows.first { DeviceTableRow.device($0).id == id }
     }
 
     private func expansion(_ group: DeviceGroup) -> Binding<Bool> {

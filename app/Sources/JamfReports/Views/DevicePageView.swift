@@ -1,0 +1,306 @@
+import SwiftUI
+
+/// What a device page shows: a device of the list, or a Jamf Pro record looked up on the server
+/// by ID (spec section 9).
+enum DevicePageInput: Sendable {
+    case device(FleetDevice)
+    case lookedUp(DeviceDetail, DeviceSource, staleSince: Date?)
+}
+
+/// One device's page, opened inside the Devices screen; Back returns to the list as it was.
+/// It replaces the Computers side panel, the mobile inline card and Device Lookup's result.
+struct DevicePageView: View {
+    @Environment(WorkspaceStore.self) var workspace
+    let input: DevicePageInput
+    let onBack: () -> Void
+
+    /// The server's answer to Refresh from server, shown in place of nothing until asked.
+    @State var live: LiveFetch?
+    @State var refreshing = false
+    /// Nil until the workspace's Jamf Pro gate has been asked; then the refusal, or "" for none.
+    @State var refusal: String?
+
+    var body: some View {
+        PageScaffold(spacing: 14) {
+            backButton
+            switch input {
+            case .device(let device):
+                deviceHeader(device)
+                deviceSections(device)
+            case .lookedUp(let detail, let source, let staleSince):
+                lookedUpHeader(detail, source: source)
+                if let staleSince { StaleDataBanner(source: .stale(at: staleSince)) }
+                Card(padding: 18) {
+                    DeviceDetailSections(detail: detail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .task(id: workspace.overviewHealthLoadKey) {
+            refusal = await Self.gate(profile: workspace.profile, demoMode: workspace.demoMode)
+        }
+    }
+
+    private var backButton: some View {
+        Button(action: onBack) {
+            Label(L("Devices"), systemImage: "chevron.left")
+        }
+        .buttonStyle(.link)
+        .keyboardShortcut("[", modifiers: .command)
+    }
+
+    // MARK: - Decisions, each testable on its own
+
+    enum LiveAction: Equatable {
+        case hidden
+        case disabled(String)
+        case enabled
+    }
+
+    /// Refresh from server and Look up on the server: Jamf Pro devices only, never in demo mode,
+    /// and only when the workspace's gate allows a Jamf Pro command. Unasked is disabled.
+    nonisolated static func liveAction(
+        source: DeviceSource, demoMode: Bool, refusal: String?
+    ) -> LiveAction {
+        guard source != .jamfSchool else { return .hidden }
+        if demoMode { return .disabled(DemoData.liveOnlyHelp) }
+        guard let refusal else { return .disabled(L("Checking the Jamf Pro connection…")) }
+        return refusal.isEmpty ? .enabled : .disabled(refusal)
+    }
+
+    /// The refusal `CLIBridge` would give a device detail call, or "" when it would run.
+    static func gate(profile: String, demoMode: Bool) async -> String {
+        guard !demoMode else { return DemoData.liveOnlyHelp }
+        return await CLIBridge.refusesProCommand(
+            profile: profile, operation: "Device lookup", onLine: nil) ?? ""
+    }
+
+    /// The console record of a Jamf Pro device; Jamf School has no Jamf Pro record.
+    static func consoleURL(source: DeviceSource, id: String, in workspace: WorkspaceStore) -> URL? {
+        switch source {
+        case .jamfProComputer: workspace.consoleURL(forComputerID: id)
+        case .jamfProMobile: workspace.consoleURL(forMobileDeviceID: id)
+        case .jamfSchool: nil
+        }
+    }
+
+    struct NowRow: Equatable {
+        let title: String
+        let state: String
+        let source: String
+        /// Nil when the reading comes from a snapshot whose date the store does not keep.
+        let collected: Date?
+    }
+
+    /// Each reading the device's platform has, with what it said, where it came from and when.
+    /// Jamf Protect and patch readings come from their own snapshots, so they carry no date here.
+    nonisolated static func nowRows(
+        _ device: FleetDevice, collected: [DeviceSource: Date]
+    ) -> [NowRow] {
+        let protect: Set<DeviceFact> = [.protectConnection, .protectSignatures, .protectAgent]
+        return DeviceFact.allCases.filter { device.readings[$0] != nil }.map { fact in
+            let own = !protect.contains(fact) && fact != .patchFailures
+            return NowRow(
+                title: fact.title,
+                state: Self.state(device.readings[fact], fact, of: device),
+                source: protect.contains(fact) ? "Jamf Protect"
+                    : fact == .patchFailures ? L("Patch status")
+                    : DeviceListText.sourceName(device.source),
+                collected: own ? collected[device.source] ?? device.collected : nil)
+        }
+    }
+
+    /// A reading in words; a fact not collected says why, as its list cell's tooltip does.
+    nonisolated static func state(
+        _ reading: Reading<String>?, _ fact: DeviceFact, of device: FleetDevice
+    ) -> String {
+        if case .notCollected(let reason)? = reading {
+            return L("Not collected: \(DeviceListText.reasonText(reason))")
+        }
+        return DeviceColumns.text(.fact(fact), of: device)
+    }
+
+    /// Department, building, site and location, where set.
+    nonisolated static func groupRows(_ groups: DeviceGroups) -> [(title: String, value: String)] {
+        let fields: [(DeviceGroupField, String?)] = [
+            (.department, groups.department), (.building, groups.building),
+            (.site, groups.site), (.location, groups.location),
+        ]
+        return fields.compactMap { field, value in
+            guard let value, !value.isEmpty else { return nil }
+            return (DeviceListText.groupFieldTitle(field), value)
+        }
+    }
+
+    /// A looked-up record's name, from the first naming row it has; its lookup ID otherwise.
+    nonisolated static func title(of detail: DeviceDetail) -> String {
+        let names = ["name", "computer name", "device name", "host name", "hostname",
+                     "display name"]
+        for section in detail.sections {
+            for item in section.items
+            where names.contains(item.label.lowercased()) && !item.value.isEmpty {
+                return item.value
+            }
+        }
+        return detail.lookupID
+    }
+
+    /// Jamf Pro numbers its devices, so only digits are worth asking the server about.
+    nonisolated static func isServerID(_ text: String) -> Bool {
+        !text.isEmpty && text.unicodeScalars.allSatisfy { ("0"..."9").contains($0) }
+    }
+
+    /// The page to show after the store reloads: the open device as it now is, or none when it
+    /// has gone; a looked-up record stays.
+    nonisolated static func reopened(
+        _ page: DevicePageInput?, in devices: [FleetDevice]
+    ) -> DevicePageInput? {
+        guard case .device(let device)? = page else { return page }
+        return devices.first { $0.key == device.key }.map(DevicePageInput.device)
+    }
+
+    /// What a failed call says: jamf-cli's own failure line without its `[error]` marker, else
+    /// the command that shows it.
+    nonisolated static func failureText(
+        _ line: String?, profile: String, command: String
+    ) -> String {
+        if let line {
+            let text = line.hasPrefix("[error] ") ? String(line.dropFirst("[error] ".count)) : line
+            if !text.isEmpty { return text }
+        }
+        return L("jamf-cli could not load this device on profile `\(profile)`. Run `\(command)` in a terminal for the underlying error.")
+    }
+
+    /// The command that shows the underlying error, for a failure message. The ID is quoted like
+    /// the profile, and `--` ends the flags ahead of one that starts with a dash.
+    nonisolated static func cliCommand(
+        source: DeviceSource, profile: String, id: String
+    ) -> String {
+        let word = ProfileName.shellWord(profile)
+        let target = (id.hasPrefix("-") ? "-- " : "") + ProfileName.shellWord(id)
+        return source == .jamfProMobile
+            ? "jamf-cli -p \(word) pro mobile-devices get \(target)"
+            : "jamf-cli -p \(word) pro device \(target)"
+    }
+
+    // MARK: - The server
+
+    enum LiveFetch: Sendable {
+        case loaded(DeviceDetail, staleSince: Date?)
+        case failed(String)
+    }
+
+    /// One Jamf Pro detail call. A nil from the bridge (a refusal, a failed login, a failed call
+    /// with no cached copy) says what jamf-cli said, else the command to run for it.
+    static func fetch(_ source: DeviceSource, id: String, profile: String) async -> LiveFetch {
+        let collector = FailLineCollector()
+        let bridge = CLIBridge()
+        let result = source == .jamfProMobile
+            ? await bridge.mobileDeviceDetailWithProvenance(
+                profile: profile, deviceID: id, onLine: { collector.capture($0) })
+            : await bridge.deviceDetailWithProvenance(
+                profile: profile, deviceID: id, onLine: { collector.capture($0) })
+        guard let result else {
+            let command = cliCommand(source: source, profile: profile, id: id)
+            return .failed(failureText(collector.firstFail(), profile: profile, command: command))
+        }
+        guard let detail = try? DeviceDetail.decode(from: result.data, lookupID: id) else {
+            return .failed(
+                L("Could not decode jamf-cli response for \(id) on profile `\(profile)`."))
+        }
+        let staleSince = result.fromCache ? freshnessTimestamp(for: result.cacheURL) : nil
+        return .loaded(detail, staleSince: staleSince)
+    }
+
+    /// Look up on the server: the text as a Jamf Pro ID, a computer first, then a mobile device;
+    /// the first failure is the one shown. `fetch` is `fetch(_:id:profile:)` outside tests.
+    static func lookUp(
+        using fetch: (DeviceSource) async -> LiveFetch
+    ) async -> (DevicePageInput?, String?) {
+        var failure: String?
+        for source in [DeviceSource.jamfProComputer, .jamfProMobile] {
+            switch await fetch(source) {
+            case .loaded(let detail, let staleSince):
+                return (.lookedUp(detail, source, staleSince: staleSince), nil)
+            case .failed(let message):
+                failure = failure ?? message
+            }
+        }
+        return (nil, failure)
+    }
+
+    func refresh(_ device: FleetDevice) {
+        let action = Self.liveAction(
+            source: device.source, demoMode: workspace.demoMode, refusal: refusal)
+        guard action == .enabled, !refreshing else { return }
+        let profile = workspace.profile
+        refreshing = true
+        Task {
+            let answer = await Self.fetch(device.source, id: device.sourceID, profile: profile)
+            refreshing = false
+            // A workspace switch while the call ran leaves the new workspace's page alone.
+            guard profile == workspace.profile else { return }
+            live = answer
+        }
+    }
+}
+
+/// "Look up <text> on the server", under a search that matched nothing in a Jamf Pro
+/// workspace: the text as a Jamf Pro ID (Device Lookup's ID fallback). Disabled in demo mode.
+struct ServerLookup: View {
+    @Environment(WorkspaceStore.self) var workspace
+    let term: String
+    let onFound: (DevicePageInput) -> Void
+
+    @State private var refusal: String?
+    @State private var looking = false
+    @State private var failure: String?
+    @State private var running: Task<Void, Never>?
+
+    var body: some View {
+        let action = DevicePageView.liveAction(
+            source: .jamfProComputer, demoMode: workspace.demoMode, refusal: refusal)
+        VStack(alignment: .leading, spacing: 6) {
+            let title = looking ? L("Looking up…") : L("Look up “\(term)” on the server")
+            PNPButton(title: title, icon: "magnifyingglass", style: .neutral, size: .sm) {
+                lookUp()
+            }
+            .disabled(action != .enabled || looking)
+            .help(DevicePageView.help(action))
+            if let failure {
+                Text(failure).font(.footnote).foregroundStyle(Theme.Colors.warn)
+                    .textSelection(.enabled)
+            }
+        }
+        .task(id: workspace.overviewHealthLoadKey) {
+            refusal = await DevicePageView.gate(
+                profile: workspace.profile, demoMode: workspace.demoMode)
+        }
+        // A new search drops the old one's answer, even if the same text comes back.
+        .onChange(of: term) {
+            running?.cancel()
+            running = nil
+            looking = false
+            failure = nil
+        }
+        .onDisappear { running?.cancel() }
+    }
+
+    private func lookUp() {
+        let action = DevicePageView.liveAction(
+            source: .jamfProComputer, demoMode: workspace.demoMode, refusal: refusal)
+        guard action == .enabled, !looking else { return }
+        let profile = workspace.profile
+        let asked = term
+        looking = true
+        failure = nil
+        running = Task {
+            let (found, message) = await DevicePageView.lookUp { source in
+                await DevicePageView.fetch(source, id: asked, profile: profile)
+            }
+            guard !Task.isCancelled, profile == workspace.profile else { return }
+            looking = false
+            if let found { onFound(found) } else { failure = message }
+        }
+    }
+}

@@ -362,7 +362,7 @@ struct DeviceLookupView: View {
                     }
                 }
 
-                ForEach(detail.warnings, id: \.self) { warning in
+                ForEach(Array(detail.warnings.enumerated()), id: \.offset) { _, warning in
                     Text(warning)
                         .font(.caption)
                         .foregroundStyle(Theme.Colors.warn)
@@ -605,7 +605,7 @@ internal func freshnessTimestamp(for cacheURL: URL?) -> Date? {
 /// Thread-safe collector for `.fail`-level LogLines produced by `runDeviceDetailProcess`.
 /// Captured into the `@Sendable` `onLine` closure; read back on MainActor after the
 /// await returns. Mirrors the `LogLineCollector` pattern from CLIBridgeCodesignGateTests.
-private final class FailLineCollector: Sendable {
+final class FailLineCollector: Sendable {
     private let first = Mutex<String?>(nil)
 
     func capture(_ line: CLIBridge.LogLine) {

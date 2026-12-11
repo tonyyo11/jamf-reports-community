@@ -9,6 +9,8 @@ struct DeviceListView: View {
     @State var query: DeviceQuery
     @State var computed: DeviceListComputed?
     @State var exportError: String?
+    /// The device page open over the list; the query stays, so Back returns to the same list.
+    @State var page: DevicePageInput?
 
     init(query: DeviceQuery = DeviceQuery()) {
         _query = State(initialValue: query)
@@ -23,6 +25,32 @@ struct DeviceListView: View {
     }
 
     var body: some View {
+        Group {
+            if let page {
+                DevicePageView(input: page, onBack: { self.page = nil })
+                    .id(Self.pageID(page))
+            } else {
+                list
+            }
+        }
+        .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
+        .task(id: ComputeKey(
+            query: query, revision: store.revision, loaded: store.state == .loaded)) {
+            await compute()
+        }
+        // A reload shows the open device as it now is, or the list when it has gone.
+        .onChange(of: store.revision) { page = DevicePageView.reopened(page, in: store.devices) }
+        .onChange(of: workspace.profile) { page = nil }
+    }
+
+    nonisolated static func pageID(_ page: DevicePageInput) -> String {
+        switch page {
+        case .device(let device): "device:\(device.key)"
+        case .lookedUp(let detail, let source, _): "lookup:\(source.rawValue):\(detail.lookupID)"
+        }
+    }
+
+    private var list: some View {
         PageScaffold(spacing: 14) {
             PageHeader(kicker: kicker, title: L("Devices")) { EmptyView() }
             if let exportError {
@@ -33,11 +61,6 @@ struct DeviceListView: View {
             }
             unreadableBanners
             content
-        }
-        .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
-        .task(id: ComputeKey(
-            query: query, revision: store.revision, loaded: store.state == .loaded)) {
-            await compute()
         }
     }
 
@@ -81,7 +104,8 @@ struct DeviceListView: View {
         if computed.result.total > 0 {
             DeviceTable(
                 result: computed.result, columns: computed.columns, field: computed.query.group,
-                staleRule: workspace.configState.staleRule, sort: $query.sort)
+                staleRule: workspace.configState.staleRule, sort: $query.sort,
+                onOpen: { page = .device($0) })
             .frame(minHeight: 430)
         } else if computed.query.predicates.contains(.needsAttention) {
             Text(DeviceListText.nothingToDo(notChecked: DeviceListText.notChecked(
@@ -92,6 +116,10 @@ struct DeviceListView: View {
             Text(L("No device matches these filters"))
                 .font(.callout)
                 .foregroundStyle(Theme.Colors.fg2)
+            let term = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
+            if DevicePageView.isServerID(term), !workspace.environmentProducts.isSchool {
+                ServerLookup(term: term) { page = $0 }
+            }
         }
     }
 

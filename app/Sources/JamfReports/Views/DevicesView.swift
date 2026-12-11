@@ -1102,7 +1102,7 @@ struct DevicesView: View {
                     }
                 }
             }
-            ForEach(detail.warnings, id: \.self) { warning in
+            ForEach(Array(detail.warnings.enumerated()), id: \.offset) { _, warning in
                 Text(warning)
                     .font(.caption)
                     .foregroundStyle(Theme.Colors.warn)
