@@ -118,7 +118,7 @@ enum FleetDeviceConverters {
         detailFailedAt: Date?, location: String?
     ) -> FleetDevice {
         var device = FleetDevice(
-            key: text(school.serial).map { "serial:\($0)" }
+            key: text(school.serial).map { "serial:\($0.lowercased())" }
                 ?? FleetDevice.fallbackKey(.jamfSchool, school.id),
             source: .jamfSchool, platform: DevicePlatform(word: school.platform),
             name: text(school.name), serial: text(school.serial), model: text(school.model),

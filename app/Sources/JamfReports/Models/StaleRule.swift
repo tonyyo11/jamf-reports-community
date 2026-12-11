@@ -57,12 +57,12 @@ enum StaleBasis: String, CaseIterable, Sendable {
     }
 }
 
-/// How old the oldest counted date of a Mac is.
 /// An age band of `StaleRule`, at one, three and six times its day count.
 enum StaleBand: String, CaseIterable, Codable, Sendable {
     case recent, stale, older, oldest
 }
 
+/// How old the oldest counted date of a Mac is.
 enum StaleAge: Comparable, Sendable, Hashable {
     case days(Int)
     /// A date the source carries for every Mac and this one lacks: it never checked in or

@@ -6,7 +6,7 @@ import Foundation
 /// they depend on the workspace's rules, and `FleetDeviceStore` derives them again when the rules
 /// change.
 struct FleetDevice: Sendable, Equatable, Identifiable {
-    /// "udid:<lowercased>" for Macs and Jamf Pro mobile, "serial:<value>" for Jamf School,
+    /// "udid:<lowercased>" for Macs and Jamf Pro mobile, "serial:<lowercased>" for Jamf School,
     /// "id:<source>:<server ID>" when the preferred value is absent (`fallbackKey`).
     var key: String
     var source: DeviceSource
@@ -41,6 +41,18 @@ struct FleetDevice: Sendable, Equatable, Identifiable {
     /// devices separately, so one ID can be a Mac and an iPad.
     static func fallbackKey(_ source: DeviceSource, _ id: String) -> String {
         "id:\(source.rawValue):\(id)"
+    }
+
+    /// `key`, or `key#2`, `key#3`… once `seen` holds it, so two rows with no usable ID, or a
+    /// serial listed twice, stay two devices.
+    static func unique(_ key: String, in seen: inout Set<String>) -> String {
+        var candidate = key
+        var count = 1
+        while !seen.insert(candidate).inserted {
+            count += 1
+            candidate = "\(key)#\(count)"
+        }
+        return candidate
     }
 
     /// `Reading` values for a fact that is on or off.

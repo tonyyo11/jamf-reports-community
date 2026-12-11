@@ -133,7 +133,8 @@ final class FleetDeviceStoreTests: XCTestCase {
     /// collect yet. On disk, so the demo's own Protect data is not read.
     func testProtectAbsenceFollowsTheWorkspaceProducts() async throws {
         let profile = "fleetprotectprof"
-        try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
+        let write = try makeWorkspace(
+            profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
         let store = FleetDeviceStore()
         await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
         XCTAssertEqual(store.devices.first?.readings[.protectConnection],
@@ -144,6 +145,104 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.first?.readings[.protectConnection],
                        .notCollected(.neverCollected))
         XCTAssertEqual(store.notCollected[.protectAgent], .neverCollected)
+
+        try write("{not json", "protect-computers", "20261101T060000")
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: withProtect)
+        XCTAssertEqual(store.notCollected[.protectAgent],
+                       .unreadable("protect-computers could not be read"))
+    }
+
+    /// A `data_dir` the path rules refuse reads nothing, not the default folder's Macs.
+    func testARefusedDataFolderIsUnreadableNotEmpty() async throws {
+        let profile = "fleetrefusedprof"
+        _ = try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try "jamf_cli:\n  data_dir: \"/etc\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertTrue(store.devices.isEmpty)
+        guard case .unreadable = store.notCollected[.fileVault] else {
+            return XCTFail("a folder that cannot be read is not a fleet with no Macs")
+        }
+    }
+
+    /// Every Mac and mobile verdict is the existing function's, device by device.
+    func testEveryVerdictIsTheExistingFunctions() async {
+        let rule = StaleRule(days: 30)
+        let now = DemoData.referenceDate
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let records = store.macRecords
+        let macs = store.devices.filter { $0.source == .jamfProComputer }
+        XCTAssertEqual(macs.count, records.count)
+        let health = ManagementHealth(records: records, rule: rule, warningDays: 30, now: now)
+        for (record, device) in zip(records, macs) {
+            XCTAssertEqual(device.reasons.contains(.contactGap),
+                           record.contactGap(rule: rule, gapDays: 7, now: now) != nil, record.id)
+            XCTAssertEqual(device.reasons.contains(.neverInventoried), record.neverInventoried)
+            XCTAssertEqual(device.reasons.contains(.noJamfBinary), record.isBinaryMissing)
+            let expected = Set(health.figures.filter { $0.value.records.contains {
+                $0.id == record.id } }.map(\.key))
+            XCTAssertEqual(Set(device.managementFindings), expected, record.id)
+        }
+        let mobile = store.devices.filter { $0.source == .jamfProMobile }
+        XCTAssertFalse(mobile.isEmpty)
+        for device in mobile {
+            let stale = device.lastContact.map {
+                MobileSummary.isStale(lastSeen: $0.date, staleDays: rule.days, now: now)
+            } ?? false
+            XCTAssertEqual(device.reasons.contains(.stale), stale, device.key)
+        }
+        XCTAssertTrue(mobile.contains { $0.reasons.contains { $0 != .stale } },
+                      "the demo's mobile findings reach the reasons")
+    }
+
+    /// A later load wins whatever order the two finish in, and a clear drops a load in flight.
+    func testALaterLoadOrAClearDropsAnEarlierLoad() async {
+        let store = FleetDeviceStore()
+        let first = Task { await store.load(
+            workspace: "demo", rules: rules(days: 1), demoMode: true, products: pro) }
+        await Task.yield()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let latest = store.devices
+        await first.value
+        XCTAssertEqual(store.devices, latest)
+
+        store.clear()
+        let dropped = Task { await store.load(
+            workspace: "demo", rules: rules(), demoMode: true, products: pro) }
+        await Task.yield()
+        store.clear()
+        await dropped.value
+        XCTAssertTrue(store.devices.isEmpty)
+        XCTAssertEqual(store.state, .idle)
+    }
+
+    /// Each change filter keeps its own set, so two filters in one query both have to match.
+    func testEachChangeFilterResolvesToItsOwnSet() async throws {
+        let store = FleetDeviceStore()
+        let joined = ChangeFilter(kind: .joined, currentStamp: "20261019T080000",
+                                  baselineStamp: "20261012T080000")
+        var left = joined
+        left.kind = .left
+        let unsettled = await store.resolve(DeviceQuery(predicates: [.change(joined)]))
+        XCTAssertEqual(unsettled.changeKeys[joined], [], "no rules yet settles to nothing")
+
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let records = store.macRecords
+        let first = try XCTUnwrap(records.first)
+        let last = try XCTUnwrap(records.last)
+        store.resolveChange = { filter, _, _ in
+            let record = filter == joined ? first : last
+            return ChangeFilterResult(
+                outcome: .macs([MacKey(jamfID: record.jamfID, serial: record.serial)]))
+        }
+        let inputs = await store.resolve(
+            DeviceQuery(predicates: [.change(joined), .change(left)]))
+        XCTAssertEqual(inputs.changeKeys[joined], [FleetDeviceConverters.key(mac: first)])
+        XCTAssertEqual(inputs.changeKeys[left], [FleetDeviceConverters.key(mac: last)])
+        XCTAssertNil(inputs.noPrestageKeys, "a set no predicate asks for stays absent")
     }
 
     func testClearDropsEverything() async {
@@ -165,7 +264,7 @@ final class FleetDeviceStoreTests: XCTestCase {
                 .map(DemoData.safetyNet.noPrestageKeys.contains) ?? false
         }.map(FleetDeviceConverters.key(mac:)))
         XCTAssertEqual(inputs.noPrestageKeys, expected)
-        XCTAssertNil(inputs.changeKeys, "a set no predicate asks for stays nil")
+        XCTAssertTrue(inputs.changeKeys.isEmpty, "a set no predicate asks for stays absent")
     }
 
     func testSkipReasonsMapToWhyAFactIsMissing() {

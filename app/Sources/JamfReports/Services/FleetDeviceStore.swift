@@ -8,7 +8,7 @@ import Foundation
 @MainActor
 @Observable
 final class FleetDeviceStore {
-    enum State: Sendable, Equatable { case idle, loading, loaded, failed(String) }
+    enum State: Sendable, Equatable { case idle, loading, loaded }
 
     private(set) var devices: [FleetDevice] = []
     /// The Mac records the devices were built from, for the change match and prestage check.
@@ -75,6 +75,8 @@ final class FleetDeviceStore {
         let source = Source(
             workspace: workspace, demoMode: demoMode, school: products.isSchool,
             protect: products.has(.protect))
+        // A later load or a clear() drops this one when it lands, whatever order they finish in.
+        generation += 1
         let generation = self.generation
         let previous = facts
         let previousRules = self.rules
@@ -132,24 +134,25 @@ final class FleetDeviceStore {
 
     // MARK: - Resolve
 
-    /// The device keys a `change` or `noPrestage` predicate names, from the kept Mac records,
-    /// with the functions the Computers screen calls. A set no predicate asks for stays nil.
+    /// The device keys each `change` filter and the `noPrestage` predicate name, from the kept
+    /// Mac records, with the functions the Computers screen calls. Every set a predicate asks
+    /// for is settled, empty when it cannot be worked out; one no predicate asks for is absent.
     func resolve(_ query: DeviceQuery) async -> DeviceQueryInputs {
         var inputs = DeviceQueryInputs()
         let records = macRecords
         for predicate in Self.flattened(query.predicates) {
             switch predicate {
             case .change(let filter):
+                guard inputs.changeKeys[filter] == nil else { continue }
+                inputs.changeKeys[filter] = []
                 guard let rules, let resolveChange else { continue }
                 let result = await resolveChange(filter, rules.staleRule, rules.securityPolicy)
-                guard case .macs(let keys) = result.outcome else {
-                    inputs.changeKeys = inputs.changeKeys ?? []
-                    continue
-                }
+                guard case .macs(let keys) = result.outcome else { continue }
                 let match = ChangeMatch(keys)
-                inputs.changeKeys = (inputs.changeKeys ?? []).union(
+                inputs.changeKeys[filter] = Set(
                     records.filter(match.contains).map(FleetDeviceConverters.key(mac:)))
             case .noPrestage:
+                inputs.noPrestageKeys = inputs.noPrestageKeys ?? []
                 guard let source = facts?.source else { continue }
                 let keys = await Self.noPrestageSerialKeys(source: source, records: records)
                 inputs.noPrestageKeys = Set(records.filter { record in
@@ -263,14 +266,18 @@ final class FleetDeviceStore {
         let context = MobileFinding.Context(
             latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
             updateErrors: mobile.updateErrors)
+        var seen = Set<String>()
         if mobile.richDevices.isEmpty {
             facts.mobile = mobile.lightDevices.map {
-                FleetDeviceConverters.device(mobileRow: $0, collected: collected)
+                var device = FleetDeviceConverters.device(mobileRow: $0, collected: collected)
+                device.key = FleetDevice.unique(device.key, in: &seen)
+                return device
             }
         } else {
             for item in mobile.richDevices {
-                let converted = FleetDeviceConverters.device(
+                var converted = FleetDeviceConverters.device(
                     mobile: item, collected: collected, context: context, sites: sites)
+                converted.device.key = FleetDevice.unique(converted.device.key, in: &seen)
                 facts.mobile.append(converted.device)
                 facts.mobileFindings[converted.device.key] = converted.findings
             }
@@ -317,11 +324,14 @@ final class FleetDeviceStore {
         let byLocation = FleetDeviceConverters.depLocations(
             snapshot.depDevices, locations: locations)
         let collected = snapshot.devicesDate ?? Date.distantPast
+        var seen = Set<String>()
         return snapshot.devices.map {
-            FleetDeviceConverters.device(
+            var device = FleetDeviceConverters.device(
                 school: $0, collected: collected, detail: snapshot.deviceDetail,
                 detailFailedAt: snapshot.deviceDetailFailedAt,
                 location: $0.serial.isEmpty ? nil : byLocation[$0.serial])
+            device.key = FleetDevice.unique(device.key, in: &seen)
+            return device
         }
     }
 

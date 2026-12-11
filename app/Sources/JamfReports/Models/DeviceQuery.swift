@@ -116,7 +116,7 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         case .field(let field, let value): return field.value(of: device) == value
         case .anyOf(let options): return options.contains { $0.matches(device, resolved: resolved) }
         // Matches nothing while its set is still being resolved.
-        case .change: return resolved.changeKeys?.contains(device.key) ?? false
+        case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false
         case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
         }
     }
@@ -133,7 +133,8 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
 /// The device sets two predicates need, worked out by `FleetDeviceStore.resolve`; nil while
 /// still being resolved.
 struct DeviceQueryInputs: Sendable, Equatable {
-    var changeKeys: Set<String>?
+    /// Each `change` filter's devices; a filter still being resolved is absent.
+    var changeKeys: [ChangeFilter: Set<String>] = [:]
     var noPrestageKeys: Set<String>?
 
     static let none = DeviceQueryInputs()

@@ -138,4 +138,24 @@ final class FleetDeviceConvertersTests: XCTestCase {
                       ConfigSecurityAgent(name: "B", column: "EDR", connectedValue: "y")]
         XCTAssertEqual(RiskScoringService.configuredAgent(agents)?.name, "B")
     }
+
+    func testATakenKeyGainsACount() {
+        var seen = Set<String>()
+        XCTAssertEqual(FleetDevice.unique("id:jamfProMobile:", in: &seen), "id:jamfProMobile:")
+        XCTAssertEqual(FleetDevice.unique("id:jamfProMobile:", in: &seen), "id:jamfProMobile:#2")
+        XCTAssertEqual(FleetDevice.unique("id:jamfProMobile:", in: &seen), "id:jamfProMobile:#3")
+        XCTAssertEqual(FleetDevice.unique("serial:abc", in: &seen), "serial:abc")
+    }
+
+    func testSchoolSerialsListedTwiceStayTwoDevices() {
+        let device = { (id: String, serial: String) in
+            SchoolFleetService.Device(
+                id: id, name: "iPad", serial: serial, model: "iPad", os: "iPadOS 18",
+                isManaged: true, isSupervised: true, lastCheckin: nil, inTrash: false)
+        }
+        var snapshot = SchoolFleetService.Snapshot()
+        snapshot.devices = [device("1", "ABC"), device("2", "abc")]
+        let keys = FleetDeviceStore.schoolDevices(snapshot, locations: [:]).map(\.key)
+        XCTAssertEqual(keys, ["serial:abc", "serial:abc#2"])
+    }
 }
