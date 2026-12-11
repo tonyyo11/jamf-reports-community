@@ -1,0 +1,118 @@
+import SwiftUI
+
+/// One cell of a device row, for any platform: the list's `Table` columns and any stack that
+/// lists devices draw this, so every list shows a device the same way. The text is
+/// `DeviceColumns.text`; the colour and the spoken value are the static functions below.
+struct DeviceCell: View {
+    let column: DeviceColumn
+    let device: FleetDevice
+    let staleRule: StaleRule
+
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        switch column {
+        case .lastContact: lastContact
+        case .risk: risk
+        case .fact(let fact) where device.readings[fact] == nil:
+            Text(verbatim: "")
+                .accessibilityLabel(L("Does not apply to this platform"))
+        default:
+            Text(DeviceColumns.text(column, of: device))
+                .lineLimit(1)
+                .foregroundStyle(column == .name ? Theme.Colors.fg : Theme.Text.secondary)
+        }
+    }
+
+    private var lastContact: some View {
+        let tone = Self.contactTone(device, rule: staleRule)
+        return HStack(spacing: 4) {
+            if tone != .normal {
+                Image(systemName: "clock.badge.exclamationmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Self.color(tone, contrast: contrast))
+                    .accessibilityHidden(true)
+            }
+            Mono(text: DeviceColumns.text(.lastContact, of: device),
+                 color: Self.color(tone, contrast: contrast))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue(Self.contactAccessibilityValue(device, rule: staleRule))
+    }
+
+    @ViewBuilder private var risk: some View {
+        if let level = device.riskLevel {
+            Pill(text: Self.riskPillText(level), tone: Self.riskTone(for: level))
+                .help(Self.priorityRiskBadgeText(device))
+        }
+    }
+
+    // MARK: - Last contact
+
+    enum ContactTone: Equatable { case normal, warn, danger }
+
+    /// Warn when the device is stale, danger at six times the stale days (the oldest band).
+    static func contactTone(_ device: FleetDevice, rule: StaleRule) -> ContactTone {
+        guard device.reasons.contains(.stale) else { return .normal }
+        return rule.band(for: device.staleAge) == .oldest ? .danger : .warn
+    }
+
+    static func color(_ tone: ContactTone, contrast: ColorSchemeContrast) -> Color {
+        switch tone {
+        case .normal: Theme.Text.tertiary(contrast)
+        case .warn: Theme.Colors.warn
+        case .danger: Theme.Colors.danger
+        }
+    }
+
+    /// The date led by "Stale", so the state is not carried by colour alone (as
+    /// `SchoolDevicesView.checkinAccessibilityValue` reads a School row).
+    static func contactAccessibilityValue(_ device: FleetDevice, rule: StaleRule) -> String {
+        let text = DeviceColumns.text(.lastContact, of: device)
+        return contactTone(device, rule: rule) == .normal ? text : L("Stale, \(text)")
+    }
+
+    // MARK: - Risk (copies of the Computers screen's, over `FleetDevice`, until Group 5)
+
+    static func riskTone(for level: DeviceRisk.Level) -> Pill.Tone {
+        switch level {
+        case .clean: .teal
+        case .low: .muted
+        case .medium: .gold
+        case .high: .warn
+        case .critical: .danger
+        }
+    }
+
+    static func riskPillText(_ level: DeviceRisk.Level) -> String { level.displayLabel }
+
+    /// The level and the score ("High · 72"); the level alone without a score.
+    static func priorityRiskBadgeText(_ device: FleetDevice) -> String {
+        DeviceColumns.riskText(device)
+    }
+}
+
+#if DEBUG
+#Preview("Device cells") {
+    let rule = StaleRule(days: 30)
+    var stale = FleetDevice(
+        key: "a", source: .jamfProComputer, platform: .macOS, name: "Design-MBP-14",
+        sourceID: "12", collected: DemoData.referenceDate)
+    stale.serial = "C02XK1ZZJGH5"
+    stale.osVersion = "15.6"
+    stale.staleAge = .days(200)
+    stale.reasons = [.stale]
+    stale.riskLevel = .high
+    stale.riskScore = 72
+    stale.lastContact = LastContact(
+        date: DemoData.referenceDate.addingTimeInterval(-200 * 86_400), kind: .checkIn)
+    stale.readings[.fileVault] = .value(FleetDevice.off)
+    let columns: [DeviceColumn] = [.name, .serial, .os, .lastContact, .risk, .fact(.fileVault)]
+    return HStack(spacing: 12) {
+        ForEach(columns, id: \.self) { DeviceCell(column: $0, device: stale, staleRule: rule) }
+    }
+    .padding()
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .preferredColorScheme(.dark)
+}
+#endif

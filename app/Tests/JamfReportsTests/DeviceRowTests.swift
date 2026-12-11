@@ -1,0 +1,60 @@
+import XCTest
+@testable import JamfReports
+
+final class DeviceRowTests: XCTestCase {
+    private let rule = StaleRule(days: 30)
+
+    private func device(
+        _ source: DeviceSource = .jamfProComputer, age: StaleAge? = nil, stale: Bool = false
+    ) -> FleetDevice {
+        var device = FleetDevice(
+            key: "k", source: source, platform: source == .jamfProComputer ? .macOS : .iPadOS,
+            name: "Lab", sourceID: "1", collected: DemoData.referenceDate)
+        device.staleAge = age
+        device.reasons = stale ? [.stale] : []
+        return device
+    }
+
+    /// Warn when stale, danger past six times the stale days; a device that is not stale stays
+    /// plain however old its date.
+    func testLastContactToneFollowsTheBands() {
+        XCTAssertEqual(DeviceCell.contactTone(device(age: .days(31), stale: true), rule: rule),
+                       .warn)
+        XCTAssertEqual(DeviceCell.contactTone(device(age: .days(180), stale: true), rule: rule),
+                       .warn, "exactly 6x is not past it")
+        XCTAssertEqual(DeviceCell.contactTone(device(age: .days(181), stale: true), rule: rule),
+                       .danger)
+        XCTAssertEqual(DeviceCell.contactTone(device(age: .never, stale: true), rule: rule),
+                       .danger)
+        XCTAssertEqual(DeviceCell.contactTone(device(age: .days(400)), rule: rule), .normal)
+    }
+
+    func testTheSpokenValueLeadsWithStale() {
+        var stale = device(age: .days(40), stale: true)
+        stale.lastContact = LastContact(date: DemoData.referenceDate, kind: .checkIn)
+        let text = DeviceColumns.text(.lastContact, of: stale)
+        XCTAssertEqual(DeviceCell.contactAccessibilityValue(stale, rule: rule), "Stale, \(text)")
+        XCTAssertEqual(DeviceCell.contactAccessibilityValue(device(), rule: rule), "Never")
+    }
+
+    func testCellTextPerSourceAndReading() {
+        var mac = device()
+        mac.readings[.fileVault] = .notReported
+        mac.readings[.patchFailures] = .value("3")
+        mac.riskLevel = .high
+        mac.riskScore = 72
+        mac.lastContact = LastContact(date: DemoData.referenceDate, kind: .inventory)
+        XCTAssertEqual(DeviceColumns.text(.fact(.fileVault), of: mac), "Not reported")
+        XCTAssertEqual(DeviceColumns.text(.fact(.patchFailures), of: mac), "3")
+        XCTAssertEqual(DeviceColumns.text(.fact(.passcode), of: mac), "", "not this platform")
+        XCTAssertEqual(DeviceCell.priorityRiskBadgeText(mac), "High · 72")
+        XCTAssertTrue(DeviceColumns.text(.lastContact, of: mac, export: true)
+            .hasSuffix(" (inventory)"))
+        XCTAssertEqual(DeviceCell.riskTone(for: .critical), .danger)
+
+        var pad = device(.jamfProMobile)
+        pad.readings[.passcode] = .notCollected(.neverCollected)
+        XCTAssertEqual(DeviceColumns.text(.fact(.passcode), of: pad), "Not collected")
+        XCTAssertEqual(DeviceColumns.text(.platform, of: pad), "iPadOS")
+    }
+}
