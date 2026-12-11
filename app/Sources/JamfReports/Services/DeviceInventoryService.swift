@@ -98,13 +98,12 @@ enum DeviceInventoryService {
         let staleRule = StaleRule(days: config.staleDeviceDays, basis: config.staleBasis)
         // Scored once per device: scoring reads several values, and the sort compares many
         // times. The Devices screen re-scores with the security agent's status.
-        let devices = merger.records
-            .map { restatingStale($0, rule: staleRule, now: now) }
-            .map {
-                let risk = RiskScoringService.risk(
-                    for: $0, policy: policy, staleRule: staleRule, now: now)
-                return (record: $0, score: risk.score)
-            }
+        let devices = concurrentMap(merger.records) {
+            let record = restatingStale($0, rule: staleRule, now: now)
+            let risk = RiskScoringService.risk(
+                for: record, policy: policy, staleRule: staleRule, now: now)
+            return (record: record, score: risk.score)
+        }
             .sorted { lhs, rhs in
                 if lhs.score != rhs.score { return lhs.score > rhs.score }
                 return lhs.record.displayName
@@ -415,11 +414,13 @@ private extension DeviceInventoryService {
         locations: LocationNames.Maps = .empty
     ) -> Bool {
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
-        for item in rows {
-            merger.upsert(recordFromComputer(item, source: url.lastPathComponent,
-                                             staleThresholdDays: staleThresholdDays, now: now,
-                                             locations: locations))
+        let source = url.lastPathComponent
+        // Converted across the cores, merged in file order: the merge assigns record IDs.
+        let records = concurrentMap(rows) {
+            recordFromComputer($0, source: source, staleThresholdDays: staleThresholdDays,
+                               now: now, locations: locations)
         }
+        for record in records { merger.upsert(record) }
         return true
     }
 
@@ -451,6 +452,36 @@ private extension DeviceInventoryService {
         }
         return true
     }
+}
+
+extension DeviceInventoryService {
+    /// `transform` over `items` across the cores, in `items` order. `transform` reads its
+    /// argument and immutable values only: it runs on several threads at once.
+    static func concurrentMap<Element, Result>(
+        _ items: [Element], _ transform: @escaping (Element) -> Result
+    ) -> [Result] {
+        let count = items.count
+        guard count > 0 else { return [] }
+        let chunks = min(count, ProcessInfo.processInfo.activeProcessorCount * 4)
+        var results = [Result?](repeating: nil, count: count)
+        results.withUnsafeMutableBufferPointer { buffer in
+            let shared = ConcurrentMapInput(items: items, buffer: buffer, transform: transform)
+            DispatchQueue.concurrentPerform(iterations: chunks) { chunk in
+                for index in (chunk * count / chunks)..<((chunk + 1) * count / chunks) {
+                    shared.buffer[index] = shared.transform(shared.items[index])
+                }
+            }
+        }
+        return results.compactMap { $0 }
+    }
+}
+
+/// `concurrentMap`'s input across threads. Unchecked: `items` is only read, each `buffer` slot
+/// is written by one chunk, and nothing reads `buffer` until every chunk has finished.
+private struct ConcurrentMapInput<Element, Result>: @unchecked Sendable {
+    let items: [Element]
+    let buffer: UnsafeMutableBufferPointer<Result?>
+    let transform: (Element) -> Result
 }
 
 // MARK: - Record mapping
