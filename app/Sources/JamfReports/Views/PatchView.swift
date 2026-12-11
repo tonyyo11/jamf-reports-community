@@ -214,9 +214,19 @@ struct PatchView: View {
                 label: L("Devices With Failures"),
                 value: "\(snapshot.devicesWithFailures)",
                 sub: L("Requiring attention"),
-                fillsHeight: true
+                fillsHeight: true,
+                action: snapshot.devicesWithFailures > 0 ? {
+                    Self.failuresQuery(snapshot.devicesWithFailures).open()
+                } : nil,
+                actionHint: L("Opens Devices, listing the Macs with a failed patch")
             )
         }
+    }
+
+    /// The Macs with a failed patch, carrying the count the tile shows.
+    nonisolated static func failuresQuery(_ count: Int) -> DeviceQuery {
+        DeviceQuery(platforms: [.macOS], predicates: [.reading(.patchFailures, .some)],
+                    shown: ShownFigure(count: count, figure: .other))
     }
 
     /// Rows in the PNG export, which draws every row it is given into a fixed-height image.

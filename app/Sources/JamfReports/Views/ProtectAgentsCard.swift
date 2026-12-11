@@ -5,14 +5,15 @@ import SwiftUI
 struct ProtectAgentsCard: View {
     let health: ProtectAgentHealth
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(WorkspaceStore.self) private var workspace
 
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Protect agents"))
-                row(L("Signatures behind"), health.signaturesBehind)
-                row(L("Agent behind the installer"), health.agentBehind)
-                row(L("Disconnected for more than a day"), health.disconnected)
+                row(L("Signatures behind"), health.signaturesBehind, .signaturesBehind)
+                row(L("Agent behind the installer"), health.agentBehind, .agentBehindInstaller)
+                row(L("Disconnected for more than a day"), health.disconnected, .agentDisconnected)
                 reasons
                 if health.agentBehind.share != nil {
                     Text(Self.heldBackText)
@@ -23,7 +24,31 @@ struct ProtectAgentsCard: View {
         }
     }
 
-    private func row(_ title: String, _ finding: ProtectAgentHealth.Finding) -> some View {
+    /// The Macs behind a count, carrying it; nil with none, or on a Jamf Protect-only workspace,
+    /// which has no device list.
+    nonisolated static func query(
+        _ finding: ProtectAgentHealth.Finding, _ reason: AttentionReason, opensDeviceList: Bool
+    ) -> DeviceQuery? {
+        guard opensDeviceList, let met = finding.share?.met, met > 0 else { return nil }
+        return DeviceQuery(platforms: [.macOS], predicates: [.reason(reason)],
+                           shown: ShownFigure(count: met, figure: .other))
+    }
+
+    @ViewBuilder
+    private func row(
+        _ title: String, _ finding: ProtectAgentHealth.Finding, _ reason: AttentionReason
+    ) -> some View {
+        if let query = Self.query(finding, reason, opensDeviceList: workspace.opensDeviceList) {
+            Button { query.open() } label: { rowContent(title, finding) }
+                .buttonStyle(.plain)
+                .help(L("Open Devices filtered to these Macs."))
+                .accessibilityHint(L("Opens Devices filtered to these Macs."))
+        } else {
+            rowContent(title, finding)
+        }
+    }
+
+    private func rowContent(_ title: String, _ finding: ProtectAgentHealth.Finding) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(title)
@@ -40,6 +65,7 @@ struct ProtectAgentsCard: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder

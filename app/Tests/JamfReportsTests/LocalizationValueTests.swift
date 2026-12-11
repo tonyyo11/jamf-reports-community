@@ -52,7 +52,7 @@ final class LocalizationValueTests: XCTestCase {
     func testAppFindingsRouteByCategoryWhateverTheirName() {
         let names = ["Geräte mit fehlgeschlagenen Befehlen", "Contact gap name", "Mobile name"]
         let categories = ["Command health", "Contact gap", MobileFinding.category]
-        let tabs: [Tab] = [.devices, .devices, .mobileFleet]
+        let tabs: [Tab] = [.devices, .devices, .devices]
         for (index, category) in categories.enumerated() {
             let finding = AuditFinding(
                 name: names[index], affected: 1, category: category,

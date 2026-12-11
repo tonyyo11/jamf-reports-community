@@ -49,7 +49,9 @@ final class ManagementCardTests: XCTestCase {
         let approved = row(card, "finding.notUserApproved")
         XCTAssertEqual(approved?.value, "1 of 2 Macs")
         XCTAssertEqual(approved?.tone, .gap)
-        XCTAssertTrue(approved?.opensComputers ?? false)
+        XCTAssertEqual(approved?.opens, DeviceQuery(
+            platforms: [.macOS], predicates: [.reason(.management(.notUserApproved))],
+            shown: ShownFigure(count: 1, figure: .other)))
         XCTAssertEqual(card?.gaps.map(\.id), ["finding.notUserApproved"])
     }
 
@@ -59,7 +61,7 @@ final class ManagementCardTests: XCTestCase {
                            "finding.notUserApproved")
         XCTAssertEqual(approved?.value, "0 of 1 Macs")
         XCTAssertEqual(approved?.tone, .neutral)
-        XCTAssertFalse(approved?.opensComputers ?? true)
+        XCTAssertNil(approved?.opens)
     }
 
     func testToggleReportsNotReportedAsManagedLessEvaluated() {

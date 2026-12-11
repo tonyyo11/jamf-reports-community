@@ -1606,6 +1606,7 @@ private struct AffectedBar: View {
 struct FindingDetailPopover: View {
     let finding: AuditFinding
     let tone: Pill.Tone
+    @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -1645,14 +1646,14 @@ struct FindingDetailPopover: View {
                     if let destination = auditActionDestination(for: finding) {
                         PNPButton(title: destination.label, icon: "arrow.right", size: .sm) {
                             dismiss()
-                            NotificationCenter.default.post(
-                                name: .navigateToTab,
-                                object: nil,
-                                userInfo: ["tab": destination.tab.rawValue]
-                                    .merging(finding.mobileFilter.map {
-                                        [MobileFinding.userInfoKey: $0]
-                                    } ?? [:]) { $1 }
-                            )
+                            if let query = auditActionQuery(
+                                for: finding, isSchool: workspace.isSchoolWorkspace) {
+                                query.open()
+                            } else {
+                                NotificationCenter.default.post(
+                                    name: .navigateToTab, object: nil,
+                                    userInfo: ["tab": destination.tab.rawValue])
+                            }
                         }
                         .help("Open the screen with the records behind this finding.")
                     }
@@ -1940,13 +1941,22 @@ private extension AuditFinding {
     }
 }
 
+/// The devices behind a finding the app computes: a mobile finding's devices, or the Macs with a
+/// contact gap (every gap kind, so no count is carried). Nil for jamf-cli's counts.
+func auditActionQuery(for finding: AuditFinding, isSchool: Bool) -> DeviceQuery? {
+    if let mobile = finding.mobileFilter.flatMap(MobileFinding.init(rawValue:)) {
+        return mobile.query(shown: finding.affected, isSchool: isSchool)
+    }
+    guard finding.category.lowercased() == "contact gap" else { return nil }
+    return DeviceQuery(platforms: [.macOS], predicates: [.reason(.contactGap)])
+}
+
 /// Maps a finding to the screen that can show its underlying records. The app's own findings
 /// go by their English category, since their names are translated; jamf-cli's go by name
 /// first, category as fallback. Internal (not private) for tests.
 func auditActionDestination(for finding: AuditFinding) -> (label: String, tab: Tab)? {
     switch finding.category {
-    case MobileFinding.category: return (L("Mobile Devices"), .mobileFleet)
-    case "Command health", "Contact gap": return (L("Computers"), .devices)
+    case MobileFinding.category, "Command health", "Contact gap": return (L("Devices"), .devices)
     default: break
     }
     let name = finding.name.lowercased()
@@ -1965,10 +1975,10 @@ func auditActionDestination(for finding: AuditFinding) -> (label: String, tab: T
     }
     if name.contains("extension attribute") { return (L("Extension Attributes"), .extensionAttributes) }
     if name.contains("group") { return (L("Groups & Searches"), .groupInventory) }
-    if name.contains("mdm command") { return (L("Computers"), .devices) }
+    if name.contains("mdm command") { return (L("Devices"), .devices) }
     switch finding.category.lowercased() {
     case "security": return (L("Security Posture"), .securityPosture)
-    case "contact gap": return (L("Computers"), .devices)
+    case "contact gap": return (L("Devices"), .devices)
     case "compliance": return (L("Compliance Posture"), .compliancePosture)
     case "hygiene": return (L("Policies & Profiles"), .policyProfile)
     default: return nil

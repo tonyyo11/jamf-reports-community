@@ -111128,46 +111128,6 @@
         }
       }
     },
-    "Open Computers" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Ordinateurs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータを開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Computadores"
-          }
-        }
-      }
-    },
     "Open Computers for host-level status, or Config to adjust tracked agent columns." : {
       "localizations" : {
         "de" : {
@@ -111244,86 +111204,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Computadores no Jamf Pro"
-          }
-        }
-      }
-    },
-    "Open Computers on the Management filter." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer mit dem Filter „Verwaltung“ öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Ordenadores con el filtro Administración."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Ordinateurs avec le filtre Gestion."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer con il filtro Gestione."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「管理」フィルタでコンピュータを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Computadores com o filtro Gerenciamento."
-          }
-        }
-      }
-    },
-    "Open Computers on the No prestage filter." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer mit dem Filter „Kein PreStage“ öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Ordenadores con el filtro Sin PreStage."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Ordinateurs avec le filtre Aucun PreStage."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer con il filtro Nessun PreStage."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「PreStageなし」フィルタでコンピュータを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Computadores com o filtro Sem PreStage."
           }
         }
       }
@@ -111528,46 +111408,6 @@
         }
       }
     },
-    "Open Computers to see which Macs have a security gap." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“, um zu sehen, welche Macs eine Sicherheitslücke haben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores para ver qué Mac tienen una brecha de seguridad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs pour voir quels Mac présentent une faille de sécurité."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer per vedere quali Mac presentano una lacuna di sicurezza."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セキュリティ上の問題があるMacを確認するには、コンピュータを開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores para ver quais Macs têm uma lacuna de segurança."
-          }
-        }
-      }
-    },
     "Open Data Sources" : {
       "localizations" : {
         "de" : {
@@ -111648,6 +111488,86 @@
         }
       }
     },
+    "Open Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräte öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Appareils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスを開く"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Dispositivos"
+          }
+        }
+      }
+    },
+    "Open Devices filtered to these Macs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräte, auf diese Macs gefiltert, öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos filtrado por estos Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Appareils filtré sur ces Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi filtrato per questi Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの Mac で絞り込んだデバイスを開きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos filtrado por estes Macs."
+          }
+        }
+      }
+    },
     "Open Devices filtered to these devices." : {
       "localizations" : {
         "de" : {
@@ -111684,6 +111604,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre Dispositivos filtrado por estes dispositivos."
+          }
+        }
+      }
+    },
+    "Open Devices to see which Macs have a security gap." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“, um zu sehen, welche Macs eine Sicherheitslücke haben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para ver qué Mac tienen una brecha de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils pour voir quels Mac présentent une faille de sécurité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi per vedere quali Mac presentano una lacuna di sicurezza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティ上の問題があるMacを確認するには、デバイスを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para ver quais Macs têm uma lacuna de segurança."
           }
         }
       }
@@ -113648,162 +113608,82 @@
         }
       }
     },
-    "Opens Computers on the Management filter." : {
+    "Opens Devices filtered to these Macs." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet Computer mit dem Filter „Verwaltung“."
+            "value" : "Öffnet Geräte, auf diese Macs gefiltert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Ordenadores con el filtro Administración."
+            "value" : "Abre Dispositivos filtrado por estos Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Ordinateurs avec le filtre Gestion."
+            "value" : "Ouvre Appareils filtré sur ces Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apre Computer con il filtro Gestione."
+            "value" : "Apre Dispositivi filtrato per questi Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「管理」フィルタでコンピュータを開きます。"
+            "value" : "これらの Mac で絞り込んだデバイスを開きます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Computadores com o filtro Gerenciamento."
+            "value" : "Abre Dispositivos filtrado por estes Macs."
           }
         }
       }
     },
-    "Opens Computers on the No prestage filter." : {
+    "Opens Devices, every Mac in the latest inventory" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet Computer mit dem Filter „Kein PreStage“."
+            "value" : "Öffnet Geräte mit jedem Mac im neuesten Inventar"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Ordenadores con el filtro Sin PreStage."
+            "value" : "Abre Dispositivos con todos los Mac del inventario más reciente"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Ordinateurs avec le filtre Aucun PreStage."
+            "value" : "Ouvre Appareils avec chaque Mac du dernier inventaire"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apre Computer con il filtro Nessun PreStage."
+            "value" : "Apre Dispositivi con ogni Mac dell’inventario più recente"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「PreStageなし」フィルタでコンピュータを開きます。"
+            "value" : "最新のインベントリのすべての Mac をデバイスで開きます"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Computadores com o filtro Sem PreStage."
-          }
-        }
-      }
-    },
-    "Opens Computers, every Mac in the latest inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet Computer mit jedem Mac im neuesten Inventar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Ordenadores con todos los Mac del inventario más reciente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Ordinateurs avec chaque Mac du dernier inventaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apre Computer con ogni Mac dell’inventario più recente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のインベントリのすべての Mac をコンピュータで開きます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Computadores com todos os Macs do inventário mais recente"
-          }
-        }
-      }
-    },
-    "Opens Computers, listing the Macs whose inventory reads %@ off" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet Computer mit den Macs, deren Inventar %@ als aus meldet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Ordenadores con los Mac cuyo inventario indica %@ desactivado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Ordinateurs avec les Mac dont l’inventaire indique %@ désactivé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apre Computer con i Mac il cui inventario indica %@ disattivato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インベントリで %@ がオフの Mac をコンピュータで表示します"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Computadores com os Macs cujo inventário indica %@ desligado"
+            "value" : "Abre Dispositivos com todos os Macs do inventário mais recente"
           }
         }
       }
@@ -113844,6 +113724,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre Dispositivos com todos os dispositivos do inventário mais recente"
+          }
+        }
+      }
+    },
+    "Opens Devices, listing the Macs whose inventory reads %@ off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Geräte mit den Macs, deren Inventar %@ als aus meldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos con los Mac cuyo inventario indica %@ desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Appareils avec les Mac dont l’inventaire indique %@ désactivé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre Dispositivi con i Mac il cui inventario indica %@ disattivato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インベントリで %@ がオフの Mac をデバイスで表示します"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos com os Macs cujo inventário indica %@ desligado"
+          }
+        }
+      }
+    },
+    "Opens Devices, listing the Macs with a failed patch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Geräte mit den Macs mit einem fehlgeschlagenen Patch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos con los Mac con un parche fallido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Appareils avec les Mac ayant un correctif en échec"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre Dispositivi con i Mac con una patch non riuscita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチが失敗した Mac をデバイスで表示します"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos com os Macs com um patch com falha"
           }
         }
       }

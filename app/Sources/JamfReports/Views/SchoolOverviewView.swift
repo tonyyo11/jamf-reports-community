@@ -44,11 +44,10 @@ struct SchoolOverviewView: View {
                     onCollect: collect, navigate: { navigate(to: $0) })
                 OverviewIssuesBlock(health: health) { navigate(to: $0) }
                 if snapshot.devicesDate != nil {
-                    SchoolDeviceTiles(
-                        values: .make(
-                            snapshot: snapshot, staleDays: staleDays,
-                            now: workspace.demoMode ? DemoData.referenceDate : Date()),
-                        filters: [.all], opens: openDevices)
+                    let values = SchoolTileValues.make(
+                        snapshot: snapshot, staleDays: staleDays,
+                        now: workspace.demoMode ? DemoData.referenceDate : Date())
+                    SchoolDeviceTiles(values: values) { values.query($0).open() }
                 }
                 if let changes {
                     OverviewChangesCard(
@@ -152,12 +151,6 @@ struct SchoolOverviewView: View {
             connected: connected, collected: loaded.isDetected,
             scheduled: scheduled, reported: reported)
         loadedSource = source
-    }
-
-    /// Only the unfiltered list opens from here: the Devices screen's filters are its own.
-    private func openDevices(_ filter: SchoolDevicesView.Filter) {
-        NotificationCenter.default.post(
-            name: .navigateToTab, object: nil, userInfo: ["tab": Tab.schoolDevices.rawValue])
     }
 
     private func navigate(to tab: Tab) {

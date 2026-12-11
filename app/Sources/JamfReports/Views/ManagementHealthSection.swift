@@ -58,15 +58,11 @@ struct ManagementHealthSection: View {
                 id: "safetyNet.noPrestage", title: EnrollmentSafetyNet.noPrestageTitle,
                 value: count == 1 ? L("1 Mac") : L("\(count) Macs"),
                 tone: count > 0 ? .gap : .neutral,
-                breakdown: net.noPrestageSerialsLine, opensComputers: count > 0)
-            if count > 0 {
-                Button { openNoPrestage(net.stamps) } label: { rowContent(row) }
-                    .buttonStyle(.plain)
-                    .help(L("Open Computers on the No prestage filter."))
-                    .accessibilityHint(L("Opens Computers on the No prestage filter."))
-            } else {
-                rowContent(row)
-            }
+                breakdown: net.noPrestageSerialsLine,
+                opens: count > 0 ? DeviceQuery(
+                    platforms: [.macOS], predicates: [.noPrestage(net.stamps)],
+                    shown: ShownFigure(count: count, figure: .other)) : nil)
+            rowView(row)
         }
         if net.section == .judged {
             let count = net.setupStartedDevices.count
@@ -74,15 +70,9 @@ struct ManagementHealthSection: View {
                 id: "safetyNet.setupStarted", title: EnrollmentSafetyNet.setupStartedTitle,
                 value: count == 1 ? L("1 Mac") : L("\(count) Macs"),
                 tone: count > 0 ? .gap : .neutral,
-                breakdown: net.setupStartedSerialsLine, opensComputers: false))
+                breakdown: net.setupStartedSerialsLine))
         }
         ForEach(net.factLines, id: \.self) { line in noteText(line) }
-    }
-
-    private func openNoPrestage(_ stamps: EnrollmentSafetyNet.Stamps) {
-        var info = DevicesView.DeviceFilter.noPrestage.navigationUserInfo()
-        info[EnrollmentSafetyNet.Stamps.userInfoKey] = stamps.json
-        NotificationCenter.default.post(name: .navigateToTab, object: nil, userInfo: info)
     }
 
     private func noteText(_ note: String) -> some View {
@@ -105,11 +95,11 @@ struct ManagementHealthSection: View {
 
     @ViewBuilder
     private func rowView(_ row: ManagementCard.Row) -> some View {
-        if row.opensComputers {
-            Button(action: openComputers) { rowContent(row) }
+        if let query = row.opens {
+            Button { query.open() } label: { rowContent(row) }
                 .buttonStyle(.plain)
-                .help(L("Open Computers on the Management filter."))
-                .accessibilityHint(L("Opens Computers on the Management filter."))
+                .help(L("Open Devices filtered to these Macs."))
+                .accessibilityHint(L("Opens Devices filtered to these Macs."))
         } else {
             rowContent(row)
         }
@@ -130,7 +120,7 @@ struct ManagementHealthSection: View {
                 Spacer()
                 Text(row.value).font(.footnote.monospacedDigit())
                     .foregroundStyle(Theme.Colors.fg2)
-                if row.opensComputers {
+                if row.opens != nil {
                     Image(systemName: "chevron.right")
                         .font(.caption2).foregroundStyle(Theme.Text.tertiary(contrast))
                         .accessibilityHidden(true)
@@ -147,12 +137,6 @@ struct ManagementHealthSection: View {
         .padding(.horizontal, 16).padding(.vertical, 8)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-
-    private func openComputers() {
-        NotificationCenter.default.post(
-            name: .navigateToTab, object: nil,
-            userInfo: DevicesView.DeviceFilter.management.navigationUserInfo())
     }
 
     static func pillText(_ tone: ManagementCard.Tone) -> String {

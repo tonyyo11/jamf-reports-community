@@ -55,6 +55,23 @@ struct SchoolTileValues: Equatable, Sendable {
     let stale: Int
     let staleDays: Int
 
+    /// A tile's devices in the device list, carrying its count. No platform: a School workspace
+    /// holds only School devices.
+    func query(_ filter: SchoolDevicesView.Filter) -> DeviceQuery {
+        func shown(_ count: Int?) -> ShownFigure? {
+            count.map { ShownFigure(count: $0, figure: .other) }
+        }
+        switch filter {
+        case .all: return DeviceQuery(shown: shown(total))
+        case .managed:
+            return DeviceQuery(predicates: [.reading(.managed, .on)], shown: shown(managed?.met))
+        case .unmanaged: return DeviceQuery(predicates: [.reading(.managed, .off)])
+        case .supervised:
+            return DeviceQuery(predicates: [.reading(.supervised, .on)], shown: shown(supervised?.met))
+        case .stale: return DeviceQuery(predicates: [.reason(.stale)], shown: shown(stale))
+        }
+    }
+
     /// The platform words a School device's OS gives (`SchoolFleetService.Device.platform`).
     static let knownPlatforms: Set<String> = ["iOS", "iPadOS", "macOS", "tvOS", "visionOS"]
 

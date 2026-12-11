@@ -83,8 +83,11 @@ struct FleetOverviewView: View {
                 value: row.summary.map { "\($0.totalDevices)" } ?? "--",
                 sub: L("Latest successful summary"),
                 fillsHeight: true,
-                action: row.summary == nil ? nil : { openComputers(.all) },
-                actionHint: L("Opens Computers, every Mac in the latest inventory")
+                action: row.summary.map { summary in {
+                    DeviceQuery(platforms: [.macOS], shown: ShownFigure(
+                        count: summary.totalDevices, figure: .other)).open()
+                } },
+                actionHint: L("Opens Devices, every Mac in the latest inventory")
             )
             StatTile(
                 label: L("Stability"),
@@ -317,11 +320,6 @@ struct FleetOverviewView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label): \(percentFormat.text(value, missing: L("no data")))")
-    }
-
-    private func openComputers(_ filter: DevicesView.DeviceFilter) {
-        NotificationCenter.default.post(
-            name: .navigateToTab, object: nil, userInfo: filter.navigationUserInfo())
     }
 
     private func navigate(to tab: Tab) {

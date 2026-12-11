@@ -134,7 +134,7 @@ struct SecurityPostureView: View {
     /// report them.
     /// The list counts device rows, the tile Jamf's security report, so the hint says which.
     static func controlDrillHint(_ control: SecurityControl, notReported: Int) -> String {
-        let base = L("Opens Computers, listing the Macs whose inventory reads \(control.displayName) off")
+        let base = L("Opens Devices, listing the Macs whose inventory reads \(control.displayName) off")
         return notReported > 0 ? L("\(base); \(notReported) not reported are not listed") : base
     }
 
@@ -278,8 +278,11 @@ struct SecurityPostureView: View {
                 sub: snapshot.hasTotal ? L("Across active and recently inactive")
                     : L("Not reported"),
                 fillsHeight: true,
-                action: { openComputers(.all) },
-                actionHint: L("Opens Computers, every Mac in the latest inventory")
+                action: {
+                    DeviceQuery(platforms: [.macOS], shown: snapshot.hasTotal
+                        ? ShownFigure(count: snapshot.totalDevices, figure: .other) : nil).open()
+                },
+                actionHint: L("Opens Devices, every Mac in the latest inventory")
             )
         }
     }
@@ -299,7 +302,9 @@ struct SecurityPostureView: View {
                 // The tile is the share with the control on; the rows are the Macs that read
                 // off, the rest of the Macs that report it. A control the policy ignores has
                 // no gap to list.
-                action: counted ? { openComputers(.off(control)) } : nil,
+                action: counted ? {
+                    DeviceQuery(platforms: [.macOS], predicates: [.reading(control.fact, .off)]).open()
+                } : nil,
                 actionHint: counted ? Self.controlDrillHint(
                     control, notReported: snapshot.fleetCounts.controls[control]?.notReported ?? 0)
                     : nil
@@ -382,25 +387,10 @@ struct SecurityPostureView: View {
     private func exposureRows(_ exposure: ExploitedExposure) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(exposure.exposed.prefix(Self.exposureRowLimit), id: \.version) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("macOS \(row.version)")
-                        .font(.footnote.weight(.semibold))
-                        .frame(minWidth: 96, alignment: .leading)
-                    Text(row.macs == 1 ? L("\(row.macs) Mac") : L("\(row.macs) Macs"))
-                        .font(Theme.Fonts.mono(11, weight: .semibold))
-                        .frame(minWidth: 64, alignment: .trailing)
-                    Text(Self.cveList(row.cves))
-                        .font(Theme.Fonts.mono(11))
-                        .foregroundStyle(Theme.Colors.danger)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    if let fixed = row.fixedIn {
-                        Text(Self.updateAdvice(fixed))
-                            .font(.caption)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    }
-                }
+                Button { Self.exposureQuery(row).open() } label: { exposureRow(row) }
+                    .buttonStyle(.plain)
+                    .help(L("Open \(Tab.devices.label)"))
+                    .accessibilityHint(L("Opens \(Tab.devices.label)"))
             }
             if exposure.exposed.count > Self.exposureRowLimit {
                 let more = exposure.exposed.count - Self.exposureRowLimit
@@ -409,6 +399,29 @@ struct SecurityPostureView: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
+    }
+
+    private func exposureRow(_ row: ExploitedExposure.Version) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("macOS \(row.version)")
+                .font(.footnote.weight(.semibold))
+                .frame(minWidth: 96, alignment: .leading)
+            Text(row.macs == 1 ? L("\(row.macs) Mac") : L("\(row.macs) Macs"))
+                .font(Theme.Fonts.mono(11, weight: .semibold))
+                .frame(minWidth: 64, alignment: .trailing)
+            Text(Self.cveList(row.cves))
+                .font(Theme.Fonts.mono(11))
+                .foregroundStyle(Theme.Colors.danger)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            if let fixed = row.fixedIn {
+                Text(Self.updateAdvice(fixed))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        }
+        .contentShape(Rectangle())
     }
 
     nonisolated static let exposureRowLimit = 6
@@ -451,19 +464,26 @@ struct SecurityPostureView: View {
     /// Takes the reader from the P0 and P1 counts to the Macs with a security gap.
     private var openDevicesRow: some View {
         HStack {
-            Text("Open Computers to see which Macs have a security gap.")
+            Text("Open Devices to see which Macs have a security gap.")
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
             Spacer()
-            PNPButton(title: L("Open Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
-                openComputers(.security)
+            PNPButton(title: L("Open Devices"), icon: Tab.devices.sfSymbol, size: .sm) {
+                Self.securityGapQuery.open()
             }
         }
     }
 
-    private func openComputers(_ filter: DevicesView.DeviceFilter) {
-        NotificationCenter.default.post(
-            name: .navigateToTab, object: nil, userInfo: filter.navigationUserInfo())
+    /// Macs with any control or the bootstrap token reading off, as `securityGapCount` counts.
+    nonisolated static let securityGapQuery = DeviceQuery(
+        platforms: [.macOS],
+        predicates: [.anyOf((SecurityControl.allCases.map(\.fact) + [.bootstrapToken])
+            .map { .reading($0, .off) })])
+
+    /// The Macs on one exposed version, carrying their count.
+    nonisolated static func exposureQuery(_ row: ExploitedExposure.Version) -> DeviceQuery {
+        DeviceQuery(platforms: [.macOS], predicates: [.field(.osVersion, row.version)],
+                    shown: ShownFigure(count: row.macs, figure: .other))
     }
 
     private func actionTile(level: String, count: Int?, caption: String,

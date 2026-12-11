@@ -13,8 +13,8 @@ struct ManagementCard: Sendable, Equatable {
         let tone: Tone
         /// Jamf's own values, as given, one line.
         var breakdown: String?
-        /// A gap or warning with Macs behind it opens Computers on the Management filter.
-        var opensComputers = false
+        /// A gap or warning with Macs behind it opens those Macs in the device list.
+        var opens: DeviceQuery?
     }
 
     var gaps: [Row] = []
@@ -100,7 +100,9 @@ struct ManagementCard: Sendable, Equatable {
         return Row(
             id: "finding.\(finding.rawValue)", title: title,
             value: L("\(figure.count) of \(figure.evaluated) Macs"), tone: tone,
-            breakdown: breakdown, opensComputers: marked)
+            breakdown: breakdown, opens: marked ? DeviceQuery(
+                platforms: [.macOS], predicates: [.reason(.management(finding))],
+                shown: ShownFigure(count: figure.count, figure: .other)) : nil)
     }
 
     private static func valuesRow(

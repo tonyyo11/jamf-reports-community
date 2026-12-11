@@ -192,4 +192,76 @@ final class CountLinkParityTests: XCTestCase {
             XCTAssertNil(sentence(query, listed: listed), key)
         }
     }
+
+    // MARK: - Other screens (3b)
+
+    private func schoolStore() async -> FleetDeviceStore {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "school-demo", rules: rules, demoMode: true,
+                         products: EnvironmentProducts(products: [.jamfSchool], composition: .unknown))
+        return store
+    }
+
+    func testSchoolTilesListTheirCount() async throws {
+        let store = await schoolStore()
+        let values = SchoolTileValues.make(
+            snapshot: DemoData.schoolSnapshot, staleDays: rule.days, now: now)
+        let managed = try XCTUnwrap(values.managed?.met)
+        let supervised = try XCTUnwrap(values.supervised?.met)
+        let expected: [(SchoolDevicesView.Filter, [DevicePredicate], Int)] = [
+            (.all, [], values.total), (.managed, [.reading(.managed, .on)], managed),
+            (.supervised, [.reading(.supervised, .on)], supervised),
+            (.stale, [.reason(.stale)], values.stale),
+        ]
+        for (filter, predicates, count) in expected {
+            let query = values.query(filter)
+            XCTAssertEqual(query.platforms, [], "a School workspace holds only School devices")
+            XCTAssertEqual(query.predicates, predicates, "\(filter)")
+            XCTAssertEqual(query.shown, ShownFigure(count: count, figure: .other), "\(filter)")
+            let listed = await listed(query, in: store)
+            XCTAssertEqual(listed, count, "\(filter)")
+            XCTAssertNil(sentence(query, listed: listed), "\(filter)")
+        }
+    }
+
+    func testSecurityPostureLinksNameTheirMacs() {
+        XCTAssertEqual(SecurityControl.allCases.map(\.fact),
+                       [.fileVault, .sip, .firewall, .gatekeeper])
+        XCTAssertEqual(SecurityPostureView.securityGapQuery, DeviceQuery(
+            platforms: [.macOS],
+            predicates: [.anyOf([.fileVault, .sip, .firewall, .gatekeeper, .bootstrapToken]
+                .map { .reading($0, .off) })]),
+            "the same Macs an old Security link listed")
+        let row = ExploitedExposure.Version(version: "15.6", macs: 4, cves: [], fixedIn: nil)
+        XCTAssertEqual(SecurityPostureView.exposureQuery(row), DeviceQuery(
+            platforms: [.macOS], predicates: [.field(.osVersion, "15.6")],
+            shown: ShownFigure(count: 4, figure: .other)))
+    }
+
+    func testPatchFailuresAndProtectAgentsCarryTheirCount() {
+        XCTAssertEqual(PatchView.failuresQuery(3), DeviceQuery(
+            platforms: [.macOS], predicates: [.reading(.patchFailures, .some)],
+            shown: ShownFigure(count: 3, figure: .other)))
+        let finding = ProtectAgentHealth.Finding(
+            share: MobileSummary.Share(met: 2, of: 9), baseline: nil, notEvaluated: nil)
+        XCTAssertEqual(
+            ProtectAgentsCard.query(finding, .agentDisconnected, opensDeviceList: true),
+            DeviceQuery(platforms: [.macOS], predicates: [.reason(.agentDisconnected)],
+                        shown: ShownFigure(count: 2, figure: .other)))
+        XCTAssertNil(ProtectAgentsCard.query(finding, .agentDisconnected, opensDeviceList: false),
+                     "a Jamf Protect-only workspace has no device list")
+        let none = ProtectAgentHealth.Finding(
+            share: MobileSummary.Share(met: 0, of: 9), baseline: nil, notEvaluated: nil)
+        XCTAssertNil(ProtectAgentsCard.query(none, .agentDisconnected, opensDeviceList: true))
+    }
+
+    func testAContactGapFindingOpensEveryContactGap() {
+        let finding = AuditFinding(name: "Checked in, no inventory", affected: 3,
+                                   category: "Contact gap", recommendation: "", severity: "WARNING")
+        XCTAssertEqual(auditActionQuery(for: finding, isSchool: false),
+                       DeviceQuery(platforms: [.macOS], predicates: [.reason(.contactGap)]))
+        let other = AuditFinding(name: "Patch compliance gap", affected: 3, category: "Patch",
+                                 recommendation: "", severity: "WARNING")
+        XCTAssertNil(auditActionQuery(for: other, isSchool: false))
+    }
 }

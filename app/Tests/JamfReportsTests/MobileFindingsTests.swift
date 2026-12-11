@@ -345,11 +345,14 @@ final class MobileFindingsTests: XCTestCase {
         XCTAssertNil(MobileFinding.pending(from: ["tab": "mobileFleet"], destination: .mobileFleet))
     }
 
-    func testEveryMobileFindingRoutesToMobileDevicesWhateverItsWords() throws {
+    func testEveryMobileFindingRoutesToItsDevicesWhateverItsWords() throws {
         let (snapshot, context) = try loaded()
         let list = mobileDevicesFindings(snapshot, context: context)
         for item in list {
-            XCTAssertEqual(auditActionDestination(for: item)?.tab, .mobileFleet, item.name)
+            XCTAssertEqual(auditActionDestination(for: item)?.tab, .devices, item.name)
+            let mobile = try XCTUnwrap(item.mobileFilter.flatMap(MobileFinding.init(rawValue:)))
+            XCTAssertEqual(auditActionQuery(for: item, isSchool: false),
+                           mobile.query(shown: item.affected), item.name)
         }
         XCTAssertEqual(
             auditActionDestination(for: AuditFinding(

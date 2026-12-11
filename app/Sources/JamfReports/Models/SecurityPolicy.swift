@@ -4,6 +4,16 @@ import Foundation
 enum SecurityControl: String, CaseIterable, Sendable {
     case fileVault = "filevault", sip, firewall, gatekeeper
 
+    /// The device reading the control is judged on.
+    var fact: DeviceFact {
+        switch self {
+        case .fileVault: .fileVault
+        case .sip: .sip
+        case .firewall: .firewall
+        case .gatekeeper: .gatekeeper
+        }
+    }
+
     var displayName: String {
         switch self {
         case .fileVault: L("FileVault")
