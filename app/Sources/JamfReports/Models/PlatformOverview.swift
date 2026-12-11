@@ -175,3 +175,17 @@ private extension PlatformOverview.Platform {
             onCurrentRelease: onCurrentRelease, securityGaps: securityGaps)
     }
 }
+
+extension PlatformOverview.Platform {
+    /// The platform's devices in the device list.
+    var query: DeviceQuery { DeviceQuery(platforms: [DevicePlatform(word: name)]) }
+
+    /// A version row's devices, carrying its count; the pooled "or older" bar opens nothing.
+    func query(for version: Version) -> DeviceQuery? {
+        guard version.key != PlatformOverview.otherKey, version.orOlder == nil else { return nil }
+        var query = query
+        query.predicates = [.field(.osMajor, version.key)]
+        query.shown = ShownFigure(count: version.count, figure: .other)
+        return query
+    }
+}

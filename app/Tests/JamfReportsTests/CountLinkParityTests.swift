@@ -136,4 +136,52 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
             EnvironmentProducts(products: [.jamfSchool], composition: .unknown)))
     }
+
+    func testVersionRowsOpenTheirMajor() async throws {
+        let store = await demoStore()
+        let overview = DemoData.platformOverview(for: "demo")
+        let mac = try XCTUnwrap(overview.platforms.first(where: \.isMac))
+        var linked = 0
+        for version in mac.versions {
+            guard let query = mac.query(for: version) else {
+                XCTAssertTrue(version.key == PlatformOverview.otherKey || version.orOlder != nil)
+                continue
+            }
+            XCTAssertEqual(query.platforms, [.macOS])
+            XCTAssertEqual(query.predicates, [.field(.osMajor, version.key)])
+            XCTAssertEqual(query.shown, ShownFigure(count: version.count, figure: .other))
+            linked += 1
+        }
+        XCTAssertGreaterThan(linked, 0)
+        // The demo summary stands for a larger fleet than the demo inventory, so they differ.
+        let fifteen = try XCTUnwrap(mac.versions.first { $0.key == "macOS 15" })
+        let query = try XCTUnwrap(mac.query(for: fifteen))
+        let count = await listed(query, in: store)
+        XCTAssertEqual(count, 6)
+        XCTAssertEqual(
+            sentence(query, listed: count),
+            "The Overview shows 385, counted when data was collected. "
+                + "This list shows 6 from the device inventory.")
+        let onFifteen = store.devices.filter { $0.platform == .macOS && $0.osVersion?.hasPrefix("15") == true }
+        XCTAssertEqual(onFifteen.count, 6, "the major matches every 15.x, not one version")
+    }
+
+    func testSchoolVersionRowsMatchSchoolDevices() async throws {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "school-demo", rules: rules, demoMode: true,
+                         products: EnvironmentProducts(products: [.jamfSchool], composition: .unknown))
+        let map = try XCTUnwrap(DemoData.schoolSummary?.osMajorCounts)
+        XCTAssertEqual(map.count, 5)
+        for (key, count) in map {
+            // A School card's row: its platform, its major, its count.
+            let platform = PlatformOverview.Platform(
+                name: String(key.split(separator: " ")[0]), devices: count,
+                versions: [], adoption: [], versionsSeen: 1, versionsPooled: 0,
+                modelFamilies: nil, onCurrentRelease: nil, securityGaps: nil)
+            let query = try XCTUnwrap(platform.query(for: .init(key: key, count: count, percent: 100)))
+            let listed = await listed(query, in: store)
+            XCTAssertEqual(listed, count, key)
+            XCTAssertNil(sentence(query, listed: listed), key)
+        }
+    }
 }

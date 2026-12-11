@@ -31,13 +31,17 @@ struct PlatformOverviewSection: View {
     /// The platform's devices; nil where the workspace has no device list.
     private func query(for platform: PlatformOverview.Platform) -> DeviceQuery? {
         guard workspace.opensDeviceList else { return nil }
-        return DeviceQuery(platforms: [DevicePlatform(word: platform.name)])
+        return platform.query
     }
 }
 
 private struct PlatformOverviewCard: View {
     let platform: PlatformOverview.Platform
     let opens: DeviceQuery?
+
+    private func versionQuery(_ version: PlatformOverview.Platform.Version) -> DeviceQuery? {
+        opens == nil ? nil : platform.query(for: version)
+    }
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -48,7 +52,7 @@ private struct PlatformOverviewCard: View {
                 tiles
                 Text("OS versions")
                     .font(.headline)
-                PlatformVersionBars(versions: platform.versions)
+                PlatformVersionBars(versions: platform.versions, opens: versionQuery)
                 Text("Version adoption over time")
                     .font(.headline)
                 PlatformAdoptionChart(platform: platform)
@@ -105,6 +109,8 @@ private struct PlatformOverviewCard: View {
 /// share. The majors the adoption chart pools as Other end in one "N or older" bar.
 private struct PlatformVersionBars: View {
     let versions: [PlatformOverview.Platform.Version]
+    /// A row's device list; nil leaves the row as text.
+    let opens: (PlatformOverview.Platform.Version) -> DeviceQuery?
     @Environment(\.percentFormat) private var percentFormat
 
     private func label(_ version: PlatformOverview.Platform.Version) -> String {
@@ -115,31 +121,43 @@ private struct PlatformVersionBars: View {
         let colors = Theme.ChartColors.colors(forVersions: versions.map(\.key))
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(versions.enumerated()), id: \.element.key) { index, version in
-                HStack(spacing: 10) {
-                    Text(verbatim: label(version))
-                        .font(.callout)
-                        .foregroundStyle(Theme.Colors.fg2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(width: 150, alignment: .leading)
-                    GeometryReader { geometry in
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(colors[index])
-                            .frame(width: max(2, geometry.size.width * version.percent / 100))
-                    }
-                    .frame(height: 10)
-                    Text(verbatim: "\(version.count) · \(percentFormat.text(version.percent))")
-                        .font(Theme.Fonts.mono(11, weight: .semibold))
-                        .foregroundStyle(Theme.Colors.fg)
-                        .lineLimit(1)
-                        .frame(minWidth: 96, alignment: .trailing)
+                if let query = opens(version) {
+                    Button(action: query.open) { row(version, color: colors[index]) }
+                        .buttonStyle(.plain)
+                        .help(L("Open \(Tab.devices.label)"))
+                        .accessibilityHint(L("Opens \(Tab.devices.label)"))
+                } else {
+                    row(version, color: colors[index])
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(version.count == 1
-                    ? L("\(label(version)): \(version.count) device, \(percentFormat.text(version.percent))")
-                    : L("\(label(version)): \(version.count) devices, \(percentFormat.text(version.percent))"))
             }
         }
+    }
+
+    private func row(_ version: PlatformOverview.Platform.Version, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: label(version))
+                .font(.callout)
+                .foregroundStyle(Theme.Colors.fg2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: 150, alignment: .leading)
+            GeometryReader { geometry in
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(color)
+                    .frame(width: max(2, geometry.size.width * version.percent / 100))
+            }
+            .frame(height: 10)
+            Text(verbatim: "\(version.count) · \(percentFormat.text(version.percent))")
+                .font(Theme.Fonts.mono(11, weight: .semibold))
+                .foregroundStyle(Theme.Colors.fg)
+                .lineLimit(1)
+                .frame(minWidth: 96, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(version.count == 1
+            ? L("\(label(version)): \(version.count) device, \(percentFormat.text(version.percent))")
+            : L("\(label(version)): \(version.count) devices, \(percentFormat.text(version.percent))"))
+        .contentShape(Rectangle())
     }
 }
 
