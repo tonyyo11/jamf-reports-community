@@ -129,6 +129,46 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.count, 2)
     }
 
+    /// Every file a loader reads is watched: a loose snapshot in the data folder, which the
+    /// inventory loader also reads, and a SOFA cache, whose name never changes.
+    func testFilesOutsideTheKindFoldersReadAgain() async throws {
+        let profile = "fleetloosefiles"
+        _ = try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
+        let data = try WorkspacePaths.dataDir(for: profile)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.devices.count, 1)
+
+        try Data(#"[{"id":"1","general":{"name":"Lab"}},{"id":"2","general":{"name":"Two"}}]"#
+            .utf8).write(to: data.appendingPathComponent("computers_20261102T060000.json"))
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.factReads, 2)
+        XCTAssertEqual(store.devices.count, 2)
+
+        let sofa = data.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: sofa.appendingPathComponent("ios_data_feed.json"))
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.factReads, 3)
+    }
+
+    /// With nothing on disk or in the rules changed, a new day still reads again: the inventory
+    /// loader counts a Mac's check-in days when it reads.
+    func testANewDayReadsAgain() async throws {
+        let profile = "fleetnewday"
+        _ = try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
+        let day = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-11T12:00:00Z"))
+        let store = FleetDeviceStore()
+        store.clock = { day }
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        store.clock = { day.addingTimeInterval(3_600) }
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.factReads, 1, "same day")
+        store.clock = { day.addingTimeInterval(86_400) }
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.factReads, 2, "the next day")
+    }
+
     /// Absent Protect readings say why: no Jamf Protect in the workspace, or Protect with no
     /// collect yet. On disk, so the demo's own Protect data is not read.
     func testProtectAbsenceFollowsTheWorkspaceProducts() async throws {
@@ -198,22 +238,30 @@ final class FleetDeviceStoreTests: XCTestCase {
                       "the demo's mobile findings reach the reasons")
     }
 
-    /// A later load wins whatever order the two finish in, and a clear drops a load in flight.
-    func testALaterLoadOrAClearDropsAnEarlierLoad() async {
+    /// The first load is held after its read until a second load, or a clear, has landed:
+    /// the order a screen's quick rules changes can finish in.
+    func testALoadThatLandsLateIsDropped() async {
         let store = FleetDeviceStore()
-        let first = Task { await store.load(
+        let gate = LoadGate()
+        store.beforeLanding = { await gate.pass() }
+        let late = Task { await store.load(
             workspace: "demo", rules: rules(days: 1), demoMode: true, products: pro) }
-        await Task.yield()
+        await gate.waitUntilHeld()
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         let latest = store.devices
-        await first.value
-        XCTAssertEqual(store.devices, latest)
+        XCTAssertFalse(latest.isEmpty)
+        gate.release()
+        await late.value
+        XCTAssertEqual(store.devices, latest, "the earlier load does not overwrite the later")
 
         store.clear()
+        let cleared = LoadGate()
+        store.beforeLanding = { await cleared.pass() }
         let dropped = Task { await store.load(
             workspace: "demo", rules: rules(), demoMode: true, products: pro) }
-        await Task.yield()
+        await cleared.waitUntilHeld()
         store.clear()
+        cleared.release()
         await dropped.value
         XCTAssertTrue(store.devices.isEmpty)
         XCTAssertEqual(store.state, .idle)
@@ -273,5 +321,33 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(FleetDeviceStore.reason(for: .notConfigured), .neverCollected)
         XCTAssertEqual(FleetDeviceStore.reason(for: .collectSkip), .turnedOff)
         XCTAssertEqual(FleetDeviceStore.reason(for: .notOptedIn), .turnedOff)
+    }
+}
+
+/// Holds the first load that reaches it until `release()`; later loads pass straight through.
+@MainActor
+private final class LoadGate {
+    private var held: CheckedContinuation<Void, Never>?
+    private var waiter: CheckedContinuation<Void, Never>?
+    private var calls = 0
+
+    func pass() async {
+        calls += 1
+        guard calls == 1 else { return }
+        await withCheckedContinuation { continuation in
+            held = continuation
+            waiter?.resume()
+            waiter = nil
+        }
+    }
+
+    func waitUntilHeld() async {
+        guard held == nil else { return }
+        await withCheckedContinuation { waiter = $0 }
+    }
+
+    func release() {
+        held?.resume()
+        held = nil
     }
 }

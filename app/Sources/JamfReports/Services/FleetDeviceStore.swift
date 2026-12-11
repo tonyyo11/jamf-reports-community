@@ -28,7 +28,16 @@ final class FleetDeviceStore {
     @ObservationIgnored var resolveChange:
         (@MainActor (ChangeFilter, StaleRule, SecurityControlPolicy) async -> ChangeFilterResult)?
 
+    /// Awaited after a load's read and before it lands: tests hold a load here to finish
+    /// another first.
+    @ObservationIgnored var beforeLanding: (@MainActor () async -> Void)?
+
+    /// The date verdicts are judged at outside demo mode; tests set it.
+    @ObservationIgnored var clock: @Sendable () -> Date = { Date() }
+
     @ObservationIgnored private var facts: Facts?
+    /// When the current verdicts were judged: a new day reads and judges again, so ages move.
+    @ObservationIgnored private var derivedAt: Date?
     @ObservationIgnored private var rules: DeviceRules?
     @ObservationIgnored private var generation = 0
 
@@ -80,6 +89,8 @@ final class FleetDeviceStore {
         let generation = self.generation
         let previous = facts
         let previousRules = self.rules
+        let now = demoMode ? DemoData.referenceDate : clock()
+        let sameDay = derivedAt.map { Calendar.current.isDate($0, inSameDayAs: now) } ?? false
         if previous == nil { state = .loading }
         let agentColumn = rules.securityAgent?.column
         let outcome = await Task.detached(priority: .userInitiated) {
@@ -87,7 +98,8 @@ final class FleetDeviceStore {
             let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
             var facts: Facts
             var reread = false
-            if let previous, previous.source == source, previous.stamps == stamps {
+            // The inventory loader counts check-in days when it reads, so a new day reads again.
+            if let previous, previous.source == source, previous.stamps == stamps, sameDay {
                 facts = previous
             } else {
                 facts = Self.readFacts(source: source, stamps: stamps)
@@ -103,16 +115,19 @@ final class FleetDeviceStore {
             }
             let unchanged = !reread && previousRules == rules
                 && previous?.agentColumn == agentColumn
-            let now = demoMode ? DemoData.referenceDate : Date()
             return (facts, reread, lookupRead,
                     unchanged ? nil : Self.derive(facts, rules: rules, now: now))
         }.value
+        await beforeLanding?()
         guard generation == self.generation else { return }
         if outcome.reread { factReads += 1 }
         if outcome.lookupRead { lookupReads += 1 }
         facts = outcome.facts
         self.rules = rules
-        if let derived = outcome.devices { devices = derived }
+        if let derived = outcome.devices {
+            devices = derived
+            derivedAt = now
+        }
         macRecords = outcome.facts.macRecords
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
@@ -125,6 +140,7 @@ final class FleetDeviceStore {
         generation += 1
         facts = nil
         rules = nil
+        derivedAt = nil
         devices = []
         macRecords = []
         collected = [:]
@@ -197,7 +213,8 @@ final class FleetDeviceStore {
         "computers", "computers-list", "computers_list", "device-compliance",
         "device_compliance", "patch-device-failures", "patch_device_failures",
         MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind,
-        "update-device-failures", "protect-computers", ReportEngine.protectSignatureVersionsKind,
+        "classic-ios-profiles", "update-device-failures", "protect-computers",
+        ReportEngine.protectSignatureVersionsKind,
         ReportEngine.protectInstallerKind, "departments", "buildings", "sites",
         "ea-results", SchoolFleetService.devicesKind, SchoolFleetService.depDevicesKind,
         "school-locations", SchoolFleetService.deviceDetailKind,
@@ -210,11 +227,26 @@ final class FleetDeviceStore {
         for kind in stampKinds {
             guard let file = FileManager.newestJSONFile(
                 in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { continue }
-            stamps[kind + "/" + file.lastPathComponent] =
-                (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
-                    .contentModificationDate ?? .distantPast
+            stamps[kind + "/" + file.lastPathComponent] = modified(file)
+        }
+        // The Mac inventory as its loader finds it, loose files in the data folder included.
+        let inventory = DeviceInventoryService.sourceDates(profile: workspace, demoMode: false)
+        for (kind, date) in inventory {
+            stamps["inventory:" + kind] = date
+        }
+        // SOFA caches keep one name per platform, so every file's date counts.
+        let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
+        for file in (try? FileManager.default.contentsOfDirectory(
+            at: sofa, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where file.pathExtension == "json" {
+            stamps["sofa/" + file.lastPathComponent] = modified(file)
         }
         return stamps
+    }
+
+    private nonisolated static func modified(_ file: URL) -> Date {
+        (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate ?? .distantPast
     }
 
     nonisolated static func readFacts(source: Source, stamps: [String: Date]) -> Facts {
