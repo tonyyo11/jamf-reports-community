@@ -75,6 +75,8 @@ struct DeviceTable: View {
                 ForEach(result.rows) { TableRow(DeviceTableRow.device($0)) }
             }
         }
+        // Group names repeat across fields (a Department and a Building both "North").
+        .onChange(of: field) { expanded = [:] }
         // Double-click or Return opens a device; arrow keys only move the selection.
         .contextMenu(forSelectionType: DeviceTableRow.ID.self, menu: { _ in EmptyView() },
                      primaryAction: { ids in

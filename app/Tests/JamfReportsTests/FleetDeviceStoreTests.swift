@@ -198,6 +198,11 @@ final class FleetDeviceStoreTests: XCTestCase {
                          products: proOnly)
         let mac = try XCTUnwrap(store.devices.first)
         XCTAssertEqual(mac.staleAge, .days(7))
+        // The file was just written, so its modified time is today: the stamp is shown instead.
+        let stamp = try XCTUnwrap(FileManager.snapshotDate(
+            of: URL(fileURLWithPath: "computers_20261101T060000.json")))
+        XCTAssertEqual(mac.collected, stamp, "the date its ages are judged at")
+        XCTAssertEqual(store.collected[.jamfProComputer], stamp)
         XCTAssertTrue(mac.reasons.contains(.stale))
         XCTAssertNotNil(mac.riskScore)
 

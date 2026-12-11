@@ -91,8 +91,7 @@ extension DevicePageView {
     }
 
     @ViewBuilder private func refreshSection(_ device: FleetDevice) -> some View {
-        let action = Self.liveAction(
-            source: device.source, demoMode: workspace.demoMode, refusal: refusal)
+        let action = Self.refreshAction(device, demoMode: workspace.demoMode, refusal: refusal)
         if action != .hidden {
             section(L("From the server")) {
                 PNPButton(title: refreshing ? L("Refreshing…") : L("Refresh from server"),
@@ -137,8 +136,7 @@ extension DevicePageView {
         let record = workspace.fleetDevices.macRecords.first {
             ($0.jamfID ?? $0.id) == device.sourceID
         }
-        let text = record.map(DevicesView.contactText) ?? ""
-        return text.isEmpty ? nil : text
+        return record?.contactDate.map(ISO8601Time.string)
     }
 
     private func section<Content: View>(

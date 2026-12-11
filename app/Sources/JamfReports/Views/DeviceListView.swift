@@ -11,9 +11,12 @@ struct DeviceListView: View {
     @State var exportError: String?
     /// The device page open over the list; the query stays, so Back returns to the same list.
     @State var page: DevicePageInput?
+    /// The query a link opened the list with, until the user narrows it.
+    @State var linked: DeviceQuery?
 
     init(query: DeviceQuery = DeviceQuery()) {
         _query = State(initialValue: query)
+        _linked = State(initialValue: query)
     }
 
     var store: FleetDeviceStore { workspace.fleetDevices }
@@ -44,12 +47,14 @@ struct DeviceListView: View {
         .onChange(of: workspace.profile) {
             page = nil
             query = DeviceQuery()
+            linked = nil
         }
         // A link's query, on appear or when a link arrives while the list is showing.
         .onChange(of: workspace.pendingDeviceQuery, initial: true) {
             guard let pending = workspace.pendingDeviceQuery else { return }
             workspace.pendingDeviceQuery = nil
             query = pending
+            linked = pending
             page = nil
         }
     }
@@ -100,7 +105,7 @@ struct DeviceListView: View {
         } else if let computed {
             changeBanners(computed)
             filterBar(computed)
-            if let shown = computed.query.shown,
+            if let shown = computed.query.shown, Self.isAsLinked(computed.query, linked),
                let line = DeviceListText.difference(
                 shown, listed: computed.result.total, noBinary: computed.noBinary) {
                 Text(line)
@@ -119,7 +124,7 @@ struct DeviceListView: View {
                 staleRule: workspace.configState.staleRule, sort: $query.sort,
                 onOpen: { page = .device($0) })
             .frame(minHeight: 430)
-        } else if computed.query.predicates.contains(.needsAttention) {
+        } else if Self.onlyNeedsAttention(computed.query) {
             Text(DeviceListText.nothingToDo(notChecked: DeviceListText.notChecked(
                 notCollected: store.notCollected, unreadable: store.unreadable)))
                 .font(.callout)
@@ -143,6 +148,20 @@ struct DeviceListView: View {
                 notInList: computed.inputs.notInList[filter],
                 onClear: { query = Self.showingAll(query) })
         }
+    }
+
+    /// An empty list means "nothing to do" only when Needs attention is all that narrows it.
+    nonisolated static func onlyNeedsAttention(_ query: DeviceQuery) -> Bool {
+        query.predicates == [.needsAttention] && query.platforms.isEmpty
+            && query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A link's figure is compared with the list only while the list is still the link's:
+    /// a search, platform or filter added on top makes the gap the user's own.
+    nonisolated static func isAsLinked(_ query: DeviceQuery, _ linked: DeviceQuery?) -> Bool {
+        guard let linked else { return false }
+        return query.platforms == linked.platforms && query.predicates == linked.predicates
+            && query.search == linked.search
     }
 
     nonisolated static func changeFilters(in query: DeviceQuery) -> [ChangeFilter] {

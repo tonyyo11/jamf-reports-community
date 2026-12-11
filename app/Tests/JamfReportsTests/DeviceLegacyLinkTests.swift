@@ -220,6 +220,43 @@ final class DeviceLegacyLinkTests: XCTestCase {
         XCTAssertNil(workspace.pendingDeviceQuery, "a switch drops the old workspace's link")
     }
 
+    /// "No device needs attention" only when Needs attention alone narrows the list: a search
+    /// or platform on top that matches nothing says so, and keeps Look up on the server.
+    func testAnEmptyListSaysNothingToDoOnlyForNeedsAttentionAlone() {
+        var query = DeviceQuery(predicates: [.needsAttention])
+        XCTAssertTrue(DeviceListView.onlyNeedsAttention(query))
+        query.search = "  "
+        XCTAssertTrue(DeviceListView.onlyNeedsAttention(query), "blank search narrows nothing")
+        query.search = "zzz"
+        XCTAssertFalse(DeviceListView.onlyNeedsAttention(query))
+        query.search = ""
+        query.platforms = [.iOS]
+        XCTAssertFalse(DeviceListView.onlyNeedsAttention(query))
+        XCTAssertFalse(DeviceListView.onlyNeedsAttention(
+            DeviceQuery(predicates: [.needsAttention, .reason(.stale)])))
+        XCTAssertFalse(DeviceListView.onlyNeedsAttention(DeviceQuery()))
+    }
+
+    /// A link's figure is compared with the list only while the list is still the link's.
+    func testTheDifferenceLineIsOnlyForTheLinksOwnList() {
+        let link = DeviceQuery(legacy: .stale, change: nil, stamps: nil)
+        XCTAssertTrue(DeviceListView.isAsLinked(link, link))
+        var sorted = link
+        sorted.sort = DeviceSort(column: DeviceSort.name, ascending: false)
+        sorted.group = .department
+        XCTAssertTrue(DeviceListView.isAsLinked(sorted, link), "sort and group change no count")
+        var searched = link
+        searched.search = "lab"
+        XCTAssertFalse(DeviceListView.isAsLinked(searched, link))
+        var narrowed = link
+        narrowed.predicates.append(.needsAttention)
+        XCTAssertFalse(DeviceListView.isAsLinked(narrowed, link))
+        var widened = link
+        widened.platforms = []
+        XCTAssertFalse(DeviceListView.isAsLinked(widened, link))
+        XCTAssertFalse(DeviceListView.isAsLinked(link, nil), "no link, no line")
+    }
+
     func testShowAllDevicesClearsALinkButKeepsTheSort() {
         var query = DeviceQuery(legacy: .security, change: nil, stamps: nil)
         query.search = "lab"

@@ -37,7 +37,7 @@ struct DeviceCell: View {
         return HStack(spacing: 4) {
             if tone != .normal {
                 Image(systemName: "clock.badge.exclamationmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(Theme.Fonts.caption.weight(.semibold))
                     .foregroundStyle(Self.color(tone, contrast: contrast))
                     .accessibilityHidden(true)
             }

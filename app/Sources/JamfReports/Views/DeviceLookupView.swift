@@ -1,5 +1,4 @@
 import SwiftUI
-import Synchronization
 
 /// Single-device lookup screen. Search by serial, hostname/display name, asset
 /// tag, or any identifier `jamf-cli pro device <id>` (computers) or
@@ -574,8 +573,6 @@ struct DeviceLookupView: View {
     }
 }
 
-// MARK: - FailLineCollector
-
 /// Returns the freshness timestamp for a device-detail cache URL (T-15 fix).
 ///
 /// Prefers the per-cache `.meta` sidecar written by `CLIBridge.writeDeviceDetailFreshnessSidecar`
@@ -600,18 +597,4 @@ internal func freshnessTimestamp(for cacheURL: URL?) -> Date? {
     // Sidecar absent or unparseable — fall back to filesystem mtime.
     let values = try? cacheURL.resourceValues(forKeys: [.contentModificationDateKey])
     return values?.contentModificationDate
-}
-
-/// Thread-safe collector for `.fail`-level LogLines produced by `runDeviceDetailProcess`.
-/// Captured into the `@Sendable` `onLine` closure; read back on MainActor after the
-/// await returns. Mirrors the `LogLineCollector` pattern from CLIBridgeCodesignGateTests.
-final class FailLineCollector: Sendable {
-    private let first = Mutex<String?>(nil)
-
-    func capture(_ line: CLIBridge.LogLine) {
-        guard line.level == .fail else { return }
-        first.withLock { if $0 == nil { $0 = line.text } }
-    }
-
-    func firstFail() -> String? { first.withLock { $0 } }
 }

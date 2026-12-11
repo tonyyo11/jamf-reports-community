@@ -28,6 +28,18 @@ final class DevicePageRenderTests: XCTestCase {
             .enabled)
     }
 
+    func testRefreshNeedsAJamfProID() {
+        var device = FleetDevice(key: "p", source: .jamfProMobile, platform: .iOS, name: "Pad",
+                                 sourceID: "12", collected: DemoData.referenceDate)
+        XCTAssertEqual(DevicePageView.refreshAction(device, demoMode: false, refusal: ""),
+                       .enabled)
+        device.sourceID = ""
+        XCTAssertEqual(DevicePageView.refreshAction(device, demoMode: false, refusal: ""),
+                       .disabled("This device has no Jamf Pro ID"))
+        XCTAssertEqual(DevicePageView.refreshAction(device, demoMode: true, refusal: ""),
+                       .disabled(DemoData.liveOnlyHelp), "demo mode says why first")
+    }
+
     func testTheDemoGateRefusesWithoutAskingJamfCLI() async {
         let refusal = await DevicePageView.gate(profile: "anything", demoMode: true)
         XCTAssertEqual(refusal, DemoData.liveOnlyHelp)

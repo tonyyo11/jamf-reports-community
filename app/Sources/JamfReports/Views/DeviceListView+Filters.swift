@@ -106,12 +106,15 @@ extension DeviceListView {
         let query = computed.query
         let inputs = computed.inputs
         Task {
-            // Built off the main actor: a large fleet's file takes long enough to stall the window.
-            let text = await Task.detached(priority: .userInitiated) {
-                DeviceExport.csv(devices: devices, query: query, resolved: inputs)
+            // Built and written off the main actor: a large fleet's file would stall the window.
+            let written = await Task.detached(priority: .userInitiated) {
+                Result {
+                    try DeviceExport.csv(devices: devices, query: query, resolved: inputs)
+                        .write(to: url, atomically: true, encoding: .utf8)
+                }
             }.value
             do {
-                try text.write(to: url, atomically: true, encoding: .utf8)
+                try written.get()
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             } catch {
                 exportError = L("Could not save the export: \(error.localizedDescription)")

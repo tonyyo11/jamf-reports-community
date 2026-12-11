@@ -416,6 +416,8 @@ private extension DeviceInventoryService {
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
         let source = url.lastPathComponent
         // Converted across the cores, merged in file order: the merge assigns record IDs.
+        // Safe across threads: the shared formatters are only read (DateFormatter is thread-safe
+        // since macOS 10.9), and each row builds its own record.
         let records = concurrentMap(rows) {
             recordFromComputer($0, source: source, staleThresholdDays: staleThresholdDays,
                                now: now, locations: locations)

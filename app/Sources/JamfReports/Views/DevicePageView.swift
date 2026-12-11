@@ -19,6 +19,7 @@ struct DevicePageView: View {
     @State var refreshing = false
     /// Nil until the workspace's Jamf Pro gate has been asked; then the refusal, or "" for none.
     @State var refusal: String?
+    @State var refreshTask: Task<Void, Never>?
 
     var body: some View {
         PageScaffold(spacing: 14) {
@@ -37,8 +38,11 @@ struct DevicePageView: View {
             }
         }
         .task(id: workspace.overviewHealthLoadKey) {
+            // Only a listed Jamf Pro device offers Refresh, so only it needs the gate.
+            guard case .device(let device) = input, device.source != .jamfSchool else { return }
             refusal = await Self.gate(profile: workspace.profile, demoMode: workspace.demoMode)
         }
+        .onDisappear { refreshTask?.cancel() }
     }
 
     private var backButton: some View {
@@ -66,6 +70,15 @@ struct DevicePageView: View {
         if demoMode { return .disabled(DemoData.liveOnlyHelp) }
         guard let refusal else { return .disabled(L("Checking the Jamf Pro connection…")) }
         return refusal.isEmpty ? .enabled : .disabled(refusal)
+    }
+
+    /// Refresh from server: `liveAction`, and a device with no Jamf Pro ID has nothing to ask.
+    nonisolated static func refreshAction(
+        _ device: FleetDevice, demoMode: Bool, refusal: String?
+    ) -> LiveAction {
+        let action = liveAction(source: device.source, demoMode: demoMode, refusal: refusal)
+        guard action == .enabled, device.sourceID.isEmpty else { return action }
+        return .disabled(L("This device has no Jamf Pro ID"))
     }
 
     /// The refusal `CLIBridge` would give a device detail call, or "" when it would run.
@@ -230,16 +243,15 @@ struct DevicePageView: View {
     }
 
     func refresh(_ device: FleetDevice) {
-        let action = Self.liveAction(
-            source: device.source, demoMode: workspace.demoMode, refusal: refusal)
+        let action = Self.refreshAction(device, demoMode: workspace.demoMode, refusal: refusal)
         guard action == .enabled, !refreshing else { return }
         let profile = workspace.profile
         refreshing = true
-        Task {
+        refreshTask = Task {
             let answer = await Self.fetch(device.source, id: device.sourceID, profile: profile)
             refreshing = false
-            // A workspace switch while the call ran leaves the new workspace's page alone.
-            guard profile == workspace.profile else { return }
+            // Left the page, or switched workspace, while the call ran: drop the answer.
+            guard !Task.isCancelled, profile == workspace.profile else { return }
             live = answer
         }
     }
