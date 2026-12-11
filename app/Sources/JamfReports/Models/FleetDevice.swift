@@ -2,9 +2,9 @@ import Foundation
 
 /// One device of any source in one shape, for the device list, its counts, the device page and
 /// the export. Each source converts its own record (`FleetDeviceConverters`); the source records
-/// keep their shape. `staleAge`, `riskLevel`, `managementFindings` and `reasons` are verdicts:
-/// they depend on the workspace's rules, and `FleetDeviceStore` derives them again when the rules
-/// change.
+/// keep their shape. `staleAge`, `riskLevel`, `riskScore`, `managementFindings` and `reasons` are
+/// verdicts: they depend on the workspace's rules, and `FleetDeviceStore` derives them again when
+/// the rules change.
 struct FleetDevice: Sendable, Equatable, Identifiable {
     /// "udid:<lowercased>" for Macs and Jamf Pro mobile, "serial:<lowercased>" for Jamf School,
     /// "id:<source>:<server ID>" when the preferred value is absent (`fallbackKey`).
@@ -25,6 +25,8 @@ struct FleetDevice: Sendable, Equatable, Identifiable {
     var readings: [DeviceFact: Reading<String>] = [:]
     /// Macs only, from `RiskScoringService`.
     var riskLevel: DeviceRisk.Level?
+    /// The risk score beside the level, for the Computers screen's badge ("High · 72").
+    var riskScore: Int?
     /// Macs only: the `ManagementHealth` findings whose Macs include this one.
     var managementFindings: Set<ManagementHealth.Finding> = []
     var protect: ProtectFacts?

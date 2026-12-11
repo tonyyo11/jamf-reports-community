@@ -52,6 +52,13 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertTrue(store.devices.contains { !$0.reasons.isEmpty })
         XCTAssertTrue(store.devices.filter { $0.source == .jamfProComputer }
             .allSatisfy { $0.riskLevel != nil })
+        // The score beside the level is the scorer's, for the risk badge.
+        let record = DemoData.deviceSnapshot.devices[0]
+        let risk = RiskScoringService.risk(
+            for: FleetDeviceStore.judged(record), agentCheck: nil, policy: .default,
+            staleRule: StaleRule(days: 30), now: DemoData.referenceDate)
+        let first = store.devices.first { $0.key == FleetDeviceConverters.key(mac: record) }
+        XCTAssertEqual(first?.riskScore, risk.score)
     }
 
     func testTheSchoolDemoHasSchoolDevicesOnly() async {
@@ -85,8 +92,9 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.factReads, 2, "another source reads again")
     }
 
-    /// The store's stale verdicts are the screens' own: the Computers count and the School
-    /// devices' check, judged at the same date.
+    /// The store's stale verdicts are the screens' own calculators: in demo mode both judge at
+    /// the reference date, so the counts match. On disk they differ by date only: the screens
+    /// judge at today, the store at the snapshot date (`testMacsAreJudgedAtTheirSnapshotDate`).
     func testStaleVerdictsMatchTheScreens() async {
         let rule = StaleRule(days: 30)
         let now = DemoData.referenceDate
@@ -152,21 +160,69 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.factReads, 3)
     }
 
-    /// With nothing on disk or in the rules changed, a new day still reads again: the inventory
-    /// loader counts a Mac's check-in days when it reads.
-    func testANewDayReadsAgain() async throws {
-        let profile = "fleetnewday"
-        _ = try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
-        let day = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-11T12:00:00Z"))
+    /// On disk, a Mac is judged at its `computers` snapshot's collect date, not today: a
+    /// check-in a week before the collect is 7 days old however long ago the collect ran.
+    func testMacsAreJudgedAtTheirSnapshotDate() async throws {
+        let profile = "fleetsnapshotdate"
+        let write = try makeWorkspace(profile, computers: """
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"2026-10-25T06:00:00Z","reportDate":"2026-10-25T06:00:00Z"}}]
+            """)
         let store = FleetDeviceStore()
-        store.clock = { day }
+        await store.load(workspace: profile, rules: rules(days: 5), demoMode: false,
+                         products: proOnly)
+        let mac = try XCTUnwrap(store.devices.first)
+        XCTAssertEqual(mac.staleAge, .days(7))
+        XCTAssertTrue(mac.reasons.contains(.stale))
+        XCTAssertNotNil(mac.riskScore)
+
+        // A compliance snapshot collected later with a day count for the same Mac: the dated
+        // check-in still decides, at the computers snapshot's date.
+        try write(#"[{"id":"1","name":"Lab","serial":"C1","days_since_contact":20}]"#,
+                  "device-compliance", "20261105T060000")
+        await store.load(workspace: profile, rules: rules(days: 5), demoMode: false,
+                         products: proOnly)
+        XCTAssertEqual(store.devices.count, 1)
+        XCTAssertEqual(store.devices.first?.staleAge, .days(7))
+    }
+
+    /// A Mac known only by jamf-cli's day count keeps that count: it was counted at its own
+    /// collect, so it needs no date to be judged at.
+    func testADayCountWithNoDateIsKept() async throws {
+        let profile = "fleetdaycount"
+        let write = try makeWorkspace(profile, computers: "[]")
+        try write(#"[{"id":"2","name":"B","serial":"S2","days_since_contact":12}]"#,
+                  "device-compliance", "20261105T060000")
+        let store = FleetDeviceStore()
         await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
-        store.clock = { day.addingTimeInterval(3_600) }
-        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
-        XCTAssertEqual(store.factReads, 1, "same day")
-        store.clock = { day.addingTimeInterval(86_400) }
-        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
-        XCTAssertEqual(store.factReads, 2, "the next day")
+        XCTAssertEqual(store.devices.first?.staleAge, .days(12))
+    }
+
+    /// Each source is judged at its own date: moving one source's date moves only its ages.
+    func testEachSourceIsJudgedAtItsOwnDate() {
+        let source = FleetDeviceStore.Source(
+            workspace: "demo", demoMode: false, school: false, protect: false)
+        var facts = DemoData.fleetDeviceFacts(
+            school: false, into: FleetDeviceStore.Facts(source: source, stamps: [:]))
+        let day = DemoData.referenceDate
+        facts.judgedAt = [.jamfProComputer: day, .jamfProMobile: day]
+        let before = FleetDeviceStore.derive(facts, rules: rules())
+        facts.judgedAt[.jamfProMobile] = day.addingTimeInterval(10 * 86_400)
+        let after = FleetDeviceStore.derive(facts, rules: rules())
+
+        func ages(_ devices: [FleetDevice], _ platform: DeviceSource) -> [Int] {
+            devices.filter { $0.source == platform }.compactMap {
+                if case .days(let days) = $0.staleAge { return days }
+                return nil
+            }
+        }
+        XCTAssertEqual(ages(after, .jamfProComputer), ages(before, .jamfProComputer))
+        XCTAssertFalse(ages(before, .jamfProMobile).isEmpty)
+        XCTAssertEqual(ages(after, .jamfProMobile), ages(before, .jamfProMobile).map { $0 + 10 })
+
+        // A source with no snapshot date is judged when the facts were read.
+        facts.judgedAt = [:]
+        XCTAssertEqual(FleetDeviceStore.judgedAt(.jamfProMobile, in: facts), facts.readAt)
     }
 
     /// Absent Protect readings say why: no Jamf Protect in the workspace, or Protect with no

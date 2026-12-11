@@ -1013,6 +1013,7 @@ struct FleetDevice: Sendable, Equatable, Identifiable   // id == key
     staleAge: StaleAge?                // derived; nil for a Mac with no Jamf binary
     readings: [DeviceFact: Reading<String>]
     riskLevel: DeviceRisk.Level?       // derived by the store, Macs only (RiskScoringService)
+    riskScore: Int?                    // the same call's score, for the risk badge
     managementFindings: Set<ManagementHealth.Finding>   // derived by the store, Macs only
     protect: ProtectFacts?
     groups: DeviceGroups

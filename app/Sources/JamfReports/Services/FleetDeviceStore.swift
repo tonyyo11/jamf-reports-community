@@ -32,12 +32,7 @@ final class FleetDeviceStore {
     /// another first.
     @ObservationIgnored var beforeLanding: (@MainActor () async -> Void)?
 
-    /// The date verdicts are judged at outside demo mode; tests set it.
-    @ObservationIgnored var clock: @Sendable () -> Date = { Date() }
-
     @ObservationIgnored private var facts: Facts?
-    /// When the current verdicts were judged: a new day reads and judges again, so ages move.
-    @ObservationIgnored private var derivedAt: Date?
     @ObservationIgnored private var rules: DeviceRules?
     @ObservationIgnored private var generation = 0
 
@@ -71,6 +66,11 @@ final class FleetDeviceStore {
         /// The security agent column the lookup was read for, and the lookup.
         var agentColumn: String?
         var agentLookup: [String: String] = [:]
+        /// The date each source's devices are judged at: its snapshot's collect date, so a count
+        /// taken at collect time and the list opened later agree (spec section 3, "As of when").
+        var judgedAt: [DeviceSource: Date] = [:]
+        /// When the facts were read: the date a source with no snapshot date is judged at.
+        var readAt = Date()
     }
 
     // MARK: - Load
@@ -89,8 +89,6 @@ final class FleetDeviceStore {
         let generation = self.generation
         let previous = facts
         let previousRules = self.rules
-        let now = demoMode ? DemoData.referenceDate : clock()
-        let sameDay = derivedAt.map { Calendar.current.isDate($0, inSameDayAs: now) } ?? false
         if previous == nil { state = .loading }
         let agentColumn = rules.securityAgent?.column
         let outcome = await Task.detached(priority: .userInitiated) {
@@ -98,8 +96,7 @@ final class FleetDeviceStore {
             let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
             var facts: Facts
             var reread = false
-            // The inventory loader counts check-in days when it reads, so a new day reads again.
-            if let previous, previous.source == source, previous.stamps == stamps, sameDay {
+            if let previous, previous.source == source, previous.stamps == stamps {
                 facts = previous
             } else {
                 facts = Self.readFacts(source: source, stamps: stamps)
@@ -116,7 +113,7 @@ final class FleetDeviceStore {
             let unchanged = !reread && previousRules == rules
                 && previous?.agentColumn == agentColumn
             return (facts, reread, lookupRead,
-                    unchanged ? nil : Self.derive(facts, rules: rules, now: now))
+                    unchanged ? nil : Self.derive(facts, rules: rules))
         }.value
         await beforeLanding?()
         guard generation == self.generation else { return }
@@ -124,10 +121,7 @@ final class FleetDeviceStore {
         if outcome.lookupRead { lookupReads += 1 }
         facts = outcome.facts
         self.rules = rules
-        if let derived = outcome.devices {
-            devices = derived
-            derivedAt = now
-        }
+        if let derived = outcome.devices { devices = derived }
         macRecords = outcome.facts.macRecords
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
@@ -140,7 +134,6 @@ final class FleetDeviceStore {
         generation += 1
         facts = nil
         rules = nil
-        derivedAt = nil
         devices = []
         macRecords = []
         collected = [:]
@@ -244,6 +237,18 @@ final class FleetDeviceStore {
         return stamps
     }
 
+    /// The collect date of the newest snapshot of the first kind that has one: the filename
+    /// stamp, as `FileManager.snapshotDate` reads it.
+    private nonisolated static func snapshotStamp(dataDir: URL, kinds: [String]) -> Date? {
+        for kind in kinds {
+            if let file = FileManager.newestJSONFile(
+                in: dataDir.appendingPathComponent(kind, isDirectory: true)) {
+                return FileManager.snapshotDate(of: file)
+            }
+        }
+        return nil
+    }
+
     private nonisolated static func modified(_ file: URL) -> Date {
         (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
             .contentModificationDate ?? .distantPast
@@ -258,6 +263,13 @@ final class FleetDeviceStore {
             return facts
         }
         let protect = ProtectDashboardService.load(dataDir: dataDir)
+        let mobileKinds = [MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind]
+        if let date = snapshotStamp(dataDir: dataDir, kinds: mobileKinds) {
+            facts.judgedAt[.jamfProMobile] = date
+        }
+        if let date = snapshotStamp(dataDir: dataDir, kinds: [SchoolFleetService.devicesKind]) {
+            facts.judgedAt[.jamfSchool] = date
+        }
         if source.school {
             readSchool(into: &facts, dataDir: dataDir, protect: protect)
         } else {
@@ -271,9 +283,12 @@ final class FleetDeviceStore {
     ) {
         let profile = facts.source.workspace
         let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
+        let dates = DeviceInventoryService.sourceDates(profile: profile, demoMode: false)
         // The kind the records' patch failure counts come from.
-        let patch = DeviceInventoryService.sourceDates(profile: profile, demoMode: false)[
-            "patch-device-failures"] != nil
+        let patch = dates["patch-device-failures"] != nil
+        if let date = dates["computers"] ?? dates["device-compliance"] {
+            facts.judgedAt[.jamfProComputer] = date
+        }
         let root = ProfileService.workspaceURL(for: profile) ?? dataDir
         jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: patch,
@@ -399,12 +414,31 @@ final class FleetDeviceStore {
 
     // MARK: - Verdicts
 
-    /// Every device with its verdicts under `rules` as of `now`, the date the screens judge by.
-    /// Macs are converted here because their readings follow the security policy. Each verdict
-    /// is the existing function for its source.
-    nonisolated static func derive(_ facts: Facts, rules: DeviceRules, now: Date) -> [FleetDevice] {
+    /// The date a source's devices are judged at: the demo's reference date, else the source's
+    /// snapshot date, else when the facts were read.
+    nonisolated static func judgedAt(_ source: DeviceSource, in facts: Facts) -> Date {
+        if facts.source.demoMode { return DemoData.referenceDate }
+        return facts.judgedAt[source] ?? facts.readAt
+    }
+
+    /// The Mac record as the store judges it: a check-in day count is dropped when the record
+    /// has the date, since the loader counted it against its own clock, so `StaleRule` judges the
+    /// date at the snapshot date. A count with no date (jamf-cli's `days_since_contact`) counts
+    /// from its own collect and stays.
+    nonisolated static func judged(_ record: DeviceInventoryRecord) -> DeviceInventoryRecord {
+        guard record.checkInDate != nil else { return record }
+        var record = record
+        record.daysSinceContact = nil
+        return record
+    }
+
+    /// Every device with its verdicts under `rules`, each source judged at its snapshot date
+    /// (`judgedAt`). Macs are converted here because their readings follow the security policy.
+    /// Each verdict is the existing function for its source.
+    nonisolated static func derive(_ facts: Facts, rules: DeviceRules) -> [FleetDevice] {
         let rule = rules.staleRule
-        let records = facts.macRecords
+        let records = facts.macRecords.map(judged)
+        let now = judgedAt(.jamfProComputer, in: facts)
         var macs = records.map {
             FleetDeviceConverters.device(
                 mac: $0, collected: facts.macCollected ?? now, policy: rules.securityPolicy,
@@ -427,9 +461,11 @@ final class FleetDeviceStore {
                 RiskScoringService.agentCheck(
                     for: record, lookup: facts.agentLookup, connectedValue: $0.connectedValue)
             }
-            macs[index].riskLevel = RiskScoringService.risk(
+            let risk = RiskScoringService.risk(
                 for: record, agentCheck: agentCheck, policy: rules.securityPolicy,
-                staleRule: rule, now: now).level
+                staleRule: rule, now: now)
+            macs[index].riskLevel = risk.level
+            macs[index].riskScore = risk.score
             macs[index].managementFindings = findings[record.id] ?? []
             macs[index].staleAge = record.isBinaryMissing ? nil : record.staleAge(rule, now: now)
             var checks = Set<AttentionReason>()
@@ -441,24 +477,26 @@ final class FleetDeviceStore {
             }
             macs[index].reasons = AttentionReason.reasons(for: macs[index], checks: checks)
         }
+        let mobileNow = judgedAt(.jamfProMobile, in: facts)
         let mobile = facts.mobile.map { device -> FleetDevice in
             var device = device
             var checks = Set(
                 (facts.mobileFindings[device.key] ?? []).compactMap(AttentionReason.init(mobile:)))
             if let seen = device.lastContact?.date {
-                device.staleAge = .days(max(0, StaleRule.wholeDays(from: seen, to: now)))
-                if MobileSummary.isStale(lastSeen: seen, staleDays: rule.days, now: now) {
+                device.staleAge = .days(max(0, StaleRule.wholeDays(from: seen, to: mobileNow)))
+                if MobileSummary.isStale(lastSeen: seen, staleDays: rule.days, now: mobileNow) {
                     checks.insert(.stale)
                 }
             }
             device.reasons = AttentionReason.reasons(for: device, checks: checks)
             return device
         }
+        let schoolNow = judgedAt(.jamfSchool, in: facts)
         let school = zip(facts.school, facts.schoolSources).map { device, source -> FleetDevice in
             var device = device
             var checks = Set<AttentionReason>()
-            device.staleAge = source.daysSinceCheckin(now: now).map { .days($0) }
-            if source.isStale(atDays: rule.days, now: now) { checks.insert(.stale) }
+            device.staleAge = source.daysSinceCheckin(now: schoolNow).map { .days($0) }
+            if source.isStale(atDays: rule.days, now: schoolNow) { checks.insert(.stale) }
             if source.isManaged == false { checks.insert(.unmanaged) }
             device.reasons = AttentionReason.reasons(for: device, checks: checks)
             return device
