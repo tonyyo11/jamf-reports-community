@@ -198,6 +198,70 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.first?.staleAge, .days(12))
     }
 
+    /// A snapshot over the read limit is unreadable, with the loader's own refusal, and the
+    /// other snapshots still list their devices.
+    func testAnOversizeSnapshotIsUnreadableAndTheOthersStillList() async throws {
+        let profile = "fleetoversize"
+        let write = try makeWorkspace(profile, computers: "[]")
+        try write(#"[{"id":"2","name":"B","serial":"S2","days_since_contact":3}]"#,
+                  "device-compliance", "20261101T060000")
+        let computers = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("computers/computers_20261101T060000.json")
+        // A sparse file one byte past the inventory limit, so the test writes almost nothing.
+        let handle = try FileHandle(forWritingTo: computers)
+        try handle.truncate(atOffset: UInt64(BoundedFile.inventoryLimit) + 1)
+        try handle.close()
+
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let why = try XCTUnwrap(store.unreadable[.jamfProComputer])
+        XCTAssertTrue(why.contains("larger than"), why)
+        XCTAssertEqual(store.devices.map(\.serial), ["S2"])
+    }
+
+    /// The change comparison and its Macs not in today's list are kept beside the keys, for
+    /// the banner.
+    func testResolveKeepsTheChangeResultAndTheMacsNotInTheList() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let record = DemoData.deviceSnapshot.devices[0]
+        let gone = MacKey(jamfID: "999999", serial: "GONE")
+        let result = ChangeFilterResult(outcome: .macs([
+            MacKey(jamfID: record.jamfID, serial: record.serial), gone]))
+        store.resolveChange = { _, _, _ in result }
+        let filter = ChangeFilter(
+            kind: .joined, currentStamp: "20261102T060000", baselineStamp: "20261101T060000")
+        let inputs = await store.resolve(DeviceQuery(predicates: [.change(filter)]))
+        XCTAssertEqual(inputs.changeResults[filter], result)
+        XCTAssertEqual(inputs.notInList[filter], 1)
+        XCTAssertEqual(inputs.changeKeys[filter], [FleetDeviceConverters.key(mac: record)])
+    }
+
+    /// The rules order each device's reasons: a reason over its level comes first.
+    func testReasonsFollowTheRulesOrder() async {
+        var over = rules()
+        over.overLevel = [.staleMacs]
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: over, demoMode: true, products: pro)
+        let order = over.reasonOrder
+        XCTAssertEqual(order.first, .stale)
+        for device in store.devices {
+            XCTAssertEqual(device.reasons, order.filter(Set(device.reasons).contains), device.key)
+        }
+        // The demo has no Mac both stale and with another reason, so check the pair directly.
+        let mac = FleetDevice(
+            key: "k", source: .jamfProComputer, platform: .macOS, sourceID: "1",
+            collected: DemoData.referenceDate)
+        XCTAssertEqual(
+            AttentionReason.reasons(for: mac, checks: [.contactGap, .stale], order: order),
+            [.stale, .contactGap])
+        XCTAssertEqual(
+            AttentionReason.reasons(for: mac, checks: [.contactGap, .stale]),
+            [.contactGap, .stale])
+        let inputs = await store.resolve(DeviceQuery())
+        XCTAssertEqual(inputs.reasonOrder.first, .stale)
+    }
+
     /// Each source is judged at its own date: moving one source's date moves only its ages.
     func testEachSourceIsJudgedAtItsOwnDate() {
         let source = FleetDeviceStore.Source(

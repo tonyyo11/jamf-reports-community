@@ -22,7 +22,8 @@ enum AttentionReason: Codable, Hashable, Sendable {
     /// `FleetDeviceStore`); the device adds its risk level, management findings and Protect
     /// facts.
     static func reasons(
-        for device: FleetDevice, checks: Set<AttentionReason>
+        for device: FleetDevice, checks: Set<AttentionReason>,
+        order: [AttentionReason] = allInOrder
     ) -> [AttentionReason] {
         var found = checks
         if let level = device.riskLevel, level >= .high { found.insert(.highRisk) }
@@ -34,7 +35,7 @@ enum AttentionReason: Codable, Hashable, Sendable {
             if protect.signaturesBehind { found.insert(.signaturesBehind) }
             if protect.agentBehindInstaller { found.insert(.agentBehindInstaller) }
         }
-        return allInOrder.filter(found.contains)
+        return order.filter(found.contains)
     }
 
     /// The reason a mobile finding is; `stale` is judged by the store with the rules.

@@ -22,12 +22,13 @@ struct DeviceQuery: Codable, Sendable, Equatable {
                 && predicates.allSatisfy { $0.matches(device, resolved: resolved) }
                 && (needle.isEmpty || Self.searchable(device).contains(needle))
         }
-        let sorted = sort.sorted(rows)
+        let sorted = sort.sorted(rows, reasonOrder: resolved.reasonOrder)
         guard let group else {
             return DeviceQueryResult(rows: sorted, groups: nil, total: rows.count)
         }
         return DeviceQueryResult(
-            rows: sorted, groups: Self.groups(sorted, by: group), total: rows.count)
+            rows: sorted, groups: Self.groups(sorted, by: group, order: resolved.reasonOrder),
+            total: rows.count)
     }
 
     /// The fields Group by offers: those with at least two distinct non-empty values over the
@@ -44,11 +45,13 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     }
 
     /// Groups in the field's order (reasons by severity, names alphabetically), "Not set" last.
-    private static func groups(_ rows: [FleetDevice], by field: DeviceGroupField) -> [DeviceGroup] {
+    private static func groups(
+        _ rows: [FleetDevice], by field: DeviceGroupField, order: [AttentionReason]
+    ) -> [DeviceGroup] {
         let byName = Dictionary(grouping: rows) { field.value(of: $0) ?? "" }
         let names: [String]
         if field == .reason {
-            names = AttentionReason.allInOrder.map(\.key).filter { byName[$0] != nil }
+            names = order.map(\.key).filter { byName[$0] != nil }
         } else {
             names = byName.keys.filter { !$0.isEmpty }.sorted {
                 $0.localizedStandardCompare($1) == .orderedAscending
@@ -135,7 +138,12 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
 struct DeviceQueryInputs: Sendable, Equatable {
     /// Each `change` filter's devices; a filter still being resolved is absent.
     var changeKeys: [ChangeFilter: Set<String>] = [:]
+    /// Each `change` filter's comparison and its Macs not in today's list, for the banner.
+    var changeResults: [ChangeFilter: ChangeFilterResult] = [:]
+    var notInList: [ChangeFilter: Int] = [:]
     var noPrestageKeys: Set<String>?
+    /// The order reasons group and sort in (`DeviceRules.reasonOrder`).
+    var reasonOrder = AttentionReason.allInOrder
 
     static let none = DeviceQueryInputs()
 }
@@ -194,9 +202,11 @@ struct DeviceSort: Codable, Sendable, Equatable {
     static let lastContact = "lastContact", reason = "reason", user = "user", model = "model"
 
     /// Missing values sort last either way; ties keep the name, then the key, order.
-    func sorted(_ devices: [FleetDevice]) -> [FleetDevice] {
+    func sorted(
+        _ devices: [FleetDevice], reasonOrder: [AttentionReason] = AttentionReason.allInOrder
+    ) -> [FleetDevice] {
         devices.sorted { lhs, rhs in
-            let (a, b) = (sortValue(lhs), sortValue(rhs))
+            let (a, b) = (sortValue(lhs, reasonOrder), sortValue(rhs, reasonOrder))
             switch (a, b) {
             case (nil, nil): break
             case (nil, _): return false
@@ -223,7 +233,7 @@ struct DeviceSort: Codable, Sendable, Equatable {
         }
     }
 
-    private func sortValue(_ device: FleetDevice) -> Value? {
+    private func sortValue(_ device: FleetDevice, _ reasonOrder: [AttentionReason]) -> Value? {
         func text(_ value: String?) -> Value? { value.flatMap { $0.isEmpty ? nil : .text($0) } }
         switch column {
         case Self.name: return text(device.name)
@@ -234,7 +244,7 @@ struct DeviceSort: Codable, Sendable, Equatable {
             return device.lastContact.map { .number($0.date.timeIntervalSince1970) }
         case Self.reason:
             return device.reasons.first
-                .flatMap { AttentionReason.allInOrder.firstIndex(of: $0) }
+                .flatMap { reasonOrder.firstIndex(of: $0) }
                 .map { .number(Double($0)) }
         case Self.user: return text(device.user)
         case Self.model: return text(device.model)

@@ -79,6 +79,28 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertEqual(DeviceQuery.offeredGroupFields(in: [device("x", department: "A")]), [])
     }
 
+    /// A reason whose issues-block figure is over its level groups and sorts first; each part
+    /// keeps the severity order.
+    func testAReasonOverItsLevelComesFirst() throws {
+        let devices = [device("a", reasons: [.stale]), device("b", reasons: [.noJamfBinary])]
+        var resolved = DeviceQueryInputs()
+        func groups(_ query: DeviceQuery) -> [String] {
+            query.apply(to: devices, resolved: resolved).groups?.map(\.name) ?? []
+        }
+        func sorted() -> [String] {
+            DeviceQuery(sort: DeviceSort(column: DeviceSort.reason, ascending: true))
+                .apply(to: devices, resolved: resolved).rows.map(\.key)
+        }
+        let byReason = DeviceQuery(group: .reason)
+        XCTAssertEqual(groups(byReason), ["noJamfBinary", "stale"])
+        XCTAssertEqual(sorted(), ["b", "a"])
+        resolved.reasonOrder = DeviceRules(
+            staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+            certWarningDays: 30, overLevel: [.staleMacs]).reasonOrder
+        XCTAssertEqual(groups(byReason), ["stale", "noJamfBinary"])
+        XCTAssertEqual(sorted(), ["a", "b"])
+    }
+
     func testSortPutsMissingValuesLastBothWays() {
         let devices = [
             device("b", name: "Bravo"), device("n", name: ""), device("a", name: "Alpha"),

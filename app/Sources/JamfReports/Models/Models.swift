@@ -714,6 +714,9 @@ struct DeviceInventorySnapshot: Sendable {
     var staleDays = 30
     var staleBasis: [StaleBasis] = StaleBasis.default
     var contactGapDays = ContactGap.defaultDays
+    /// Kinds whose newest file exists but could not be read or parsed (an oversize file, bad
+    /// JSON, a link), each with the warning that says why; never shown as no devices.
+    var unreadable: [String: String] = [:]
 
     static let empty = DeviceInventorySnapshot(
         devices: [], patchTitles: [], sourceFiles: [], warnings: [],

@@ -39,16 +39,20 @@ enum DeviceInventoryService {
         var merger = DeviceRecordMerger()
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
+        var unreadable: [String: String] = [:]
 
         if let computers = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
             names: ["computers-list", "computers_list", "computers"],
             root: root
         ) {
-            loadComputersList(computers, root: root, into: &merger, warnings: &warnings,
-                              staleThresholdDays: config.staleDeviceDays, now: now,
-                              locations: LocationNames.load(
-                                  dataDir: config.jamfCLIDataDir, root: root))
+            let before = warnings.count
+            if !loadComputersList(computers, root: root, into: &merger, warnings: &warnings,
+                                  staleThresholdDays: config.staleDeviceDays, now: now,
+                                  locations: LocationNames.load(
+                                      dataDir: config.jamfCLIDataDir, root: root)) {
+                unreadable["computers"] = refusal(warnings, since: before)
+            }
             sourceFiles.append(displayPath(computers, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(computers))
         }
@@ -58,8 +62,11 @@ enum DeviceInventoryService {
             names: ["device-compliance", "device_compliance"],
             root: root
         ) {
-            loadDeviceCompliance(compliance, root: root, into: &merger, warnings: &warnings,
-                                 staleThresholdDays: config.staleDeviceDays, now: now)
+            let before = warnings.count
+            if !loadDeviceCompliance(compliance, root: root, into: &merger, warnings: &warnings,
+                                     staleThresholdDays: config.staleDeviceDays, now: now) {
+                unreadable["device-compliance"] = refusal(warnings, since: before)
+            }
             sourceFiles.append(displayPath(compliance, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(compliance))
         }
@@ -69,7 +76,10 @@ enum DeviceInventoryService {
             names: ["patch-device-failures", "patch_device_failures"],
             root: root
         ) {
-            loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings)
+            let before = warnings.count
+            if !loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
+                unreadable["patch-device-failures"] = refusal(warnings, since: before)
+            }
             sourceFiles.append(displayPath(patchFailures, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(patchFailures))
         }
@@ -116,7 +126,8 @@ enum DeviceInventoryService {
             securityPolicy: policy,
             staleDays: config.staleDeviceDays,
             staleBasis: staleRule.basis,
-            contactGapDays: config.contactGapDays
+            contactGapDays: config.contactGapDays,
+            unreadable: unreadable
         )
     }
 
@@ -402,12 +413,14 @@ private extension DeviceInventoryService {
         staleThresholdDays: Int = 30,
         now: Date = Date(),
         locations: LocationNames.Maps = .empty
-    ) {
-        for item in jsonArray(from: url, root: root, warnings: &warnings) {
+    ) -> Bool {
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
+        for item in rows {
             merger.upsert(recordFromComputer(item, source: url.lastPathComponent,
                                              staleThresholdDays: staleThresholdDays, now: now,
                                              locations: locations))
         }
+        return true
     }
 
     static func loadDeviceCompliance(
@@ -417,11 +430,13 @@ private extension DeviceInventoryService {
         warnings: inout [String],
         staleThresholdDays: Int = 30,
         now: Date = Date()
-    ) {
-        for item in jsonArray(from: url, root: root, warnings: &warnings) {
+    ) -> Bool {
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
+        for item in rows {
             merger.upsert(recordFromCompliance(item, source: url.lastPathComponent,
                                                staleThresholdDays: staleThresholdDays, now: now))
         }
+        return true
     }
 
     static func loadPatchFailures(
@@ -429,10 +444,12 @@ private extension DeviceInventoryService {
         root: URL,
         into merger: inout DeviceRecordMerger,
         warnings: inout [String]
-    ) {
-        for item in jsonArray(from: url, root: root, warnings: &warnings) {
+    ) -> Bool {
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
+        for item in rows {
             merger.upsert(recordFromPatchFailure(item, source: url.lastPathComponent))
         }
+        return true
     }
 }
 
@@ -612,13 +629,29 @@ private extension DeviceInventoryService {
         root: URL,
         warnings: inout [String]
     ) -> [[String: Any]] {
+        jsonRows(from: url, root: root, warnings: &warnings) ?? []
+    }
+
+    /// The warning a failed read just added (the size refusal, a parse failure), or a plain
+    /// sentence when it added none.
+    static func refusal(_ warnings: [String], since count: Int) -> String {
+        warnings.count > count ? warnings[warnings.count - 1] : L("The snapshot could not be read")
+    }
+
+    /// The rows in `url`; nil when the file could not be read or parsed, so a caller can tell
+    /// an unreadable snapshot from an empty one.
+    static func jsonRows(
+        from url: URL,
+        root: URL,
+        warnings: inout [String]
+    ) -> [[String: Any]]? {
         guard let file = validatedFile(url, root: root),
               let data = readData(file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings) else {
-            return []
+            return nil
         }
         guard let object = try? JSONSerialization.jsonObject(with: data) else {
             warnings.append("Could not parse \(url.lastPathComponent)")
-            return []
+            return nil
         }
         if let rows = object as? [[String: Any]] { return rows }
         if let dict = object as? [String: Any] {

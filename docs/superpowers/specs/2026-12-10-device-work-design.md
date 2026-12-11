@@ -335,6 +335,8 @@ FleetDeviceStore   (Services/FleetDeviceStore.swift, @MainActor, @Observable)
                  check can run on them
   collected      newest snapshot date per source
   notCollected   reason per fact the workspace has no data for (section 2)
+  unreadable     per source, the loader's refusal when its snapshot could not be read (over
+                 the read limit, or not JSON); the other sources still list their devices
   state          idle | loading | loaded | failed(message)
   load(workspace:rules:)   async; reads off the main actor; does nothing when the snapshot
                            stamps and the rules are both unchanged
@@ -1041,7 +1043,8 @@ struct DeviceRules: Sendable, Equatable
     staleRule: StaleRule; contactGapDays: Int; securityPolicy: SecurityControlPolicy
     certWarningDays: Int                   // thresholds.cert_warning_days, for management findings
     securityAgents: the security-agent setting DevicesView.agentCheck(for:) reads today
-    issueLevels: [IssueFigure: Double]
+    overLevel: Set<IssueFigure>            // the issues block's crossed figures
+    var reasonOrder: [AttentionReason]     // AttentionReason.order(overLevel:)
 
 // Sources/Models/AttentionReason.swift
 enum AttentionReason: Codable, Hashable     // severity order given by `allInOrder`
@@ -1071,7 +1074,12 @@ indirect enum DevicePredicate: Codable, Hashable
     needsAttention, reason(AttentionReason), ageBand(overDays: Int, upToDays: Int?),
     reading(DeviceFact, ReadingState), field(DeviceField, String), anyOf([DevicePredicate]),
     change(ChangeFilter), noPrestage(EnrollmentSafetyNet.Stamps)
-struct DeviceQueryInputs: Sendable    { changeKeys: Set<String>?; noPrestageKeys: Set<String>? }
+struct DeviceQueryInputs: Sendable
+    changeKeys: [ChangeFilter: Set<String>]              // a filter being resolved is absent
+    changeResults: [ChangeFilter: ChangeFilterResult]    // for the change banner
+    notInList: [ChangeFilter: Int]                       // Macs the change names, not listed
+    noPrestageKeys: Set<String>?
+    reasonOrder: [AttentionReason]                       // DeviceRules.reasonOrder
 enum ReadingState: String, Codable    { on, off, some, noneOf, notReported, notCollected }
 enum DeviceField: String, Codable     { osVersion, model, modelFamily, enrollmentMethod }
 enum DeviceGroupField: String, Codable { reason, department, building, site, location }

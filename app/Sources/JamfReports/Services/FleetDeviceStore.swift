@@ -17,6 +17,9 @@ final class FleetDeviceStore {
     private(set) var collected: [DeviceSource: Date] = [:]
     /// Why the workspace has no data for a fact.
     private(set) var notCollected: [DeviceFact: NotCollectedReason] = [:]
+    /// Sources whose snapshot exists but could not be read, with why; the list says so and
+    /// lists the other sources.
+    private(set) var unreadable: [DeviceSource: String] = [:]
     private(set) var state = State.idle
     /// How many times facts, and the security agent's lookup, were read from disk; the seam
     /// tests count through.
@@ -59,6 +62,7 @@ final class FleetDeviceStore {
         var schoolSources: [SchoolFleetService.Device] = []
         var collected: [DeviceSource: Date] = [:]
         var notCollected: [DeviceFact: NotCollectedReason] = [:]
+        var unreadable: [DeviceSource: String] = [:]
         var protect: ProtectProCorrelation?
         var protectHealth: ProtectAgentHealth?
         /// Why the Protect readings are missing when `protect` is nil.
@@ -125,6 +129,7 @@ final class FleetDeviceStore {
         macRecords = outcome.facts.macRecords
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
+        unreadable = outcome.facts.unreadable
         state = .loaded
     }
 
@@ -138,6 +143,7 @@ final class FleetDeviceStore {
         macRecords = []
         collected = [:]
         notCollected = [:]
+        unreadable = [:]
         state = .idle
     }
 
@@ -148,6 +154,7 @@ final class FleetDeviceStore {
     /// for is settled, empty when it cannot be worked out; one no predicate asks for is absent.
     func resolve(_ query: DeviceQuery) async -> DeviceQueryInputs {
         var inputs = DeviceQueryInputs()
+        inputs.reasonOrder = rules?.reasonOrder ?? AttentionReason.allInOrder
         let records = macRecords
         for predicate in Self.flattened(query.predicates) {
             switch predicate {
@@ -156,8 +163,10 @@ final class FleetDeviceStore {
                 inputs.changeKeys[filter] = []
                 guard let rules, let resolveChange else { continue }
                 let result = await resolveChange(filter, rules.staleRule, rules.securityPolicy)
+                inputs.changeResults[filter] = result
                 guard case .macs(let keys) = result.outcome else { continue }
                 let match = ChangeMatch(keys)
+                inputs.notInList[filter] = match.unmatchedCount(in: records)
                 inputs.changeKeys[filter] = Set(
                     records.filter(match.contains).map(FleetDeviceConverters.key(mac:)))
             case .noPrestage:
@@ -258,7 +267,7 @@ final class FleetDeviceStore {
         var facts = Facts(source: source, stamps: stamps)
         if source.demoMode { return DemoData.fleetDeviceFacts(school: source.school, into: facts) }
         guard let dataDir = try? WorkspacePaths.dataDir(for: source.workspace) else {
-            let why = "the workspace's data folder could not be read"
+            let why = L("The workspace's data folder could not be read")
             for fact in DeviceFact.allCases { facts.notCollected[fact] = .unreadable(why) }
             return facts
         }
@@ -306,6 +315,18 @@ final class FleetDeviceStore {
         facts.macCollected = inventory.generatedDate
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
+        let macs = inventory.unreadable
+        if let why = macs["computers"] ?? macs["device-compliance"] {
+            facts.unreadable[.jamfProComputer] = why
+        }
+        if let why = inventory.unreadable["patch-device-failures"] {
+            facts.notCollected[.patchFailures] = .unreadable(why)
+        }
+        let mobileOnDisk = mobile.sourceDates[MobileFleetService.deviceKind] != nil
+            || mobile.sourceDates[MobileFleetService.legacyInventoryKind] != nil
+        if mobileOnDisk && !mobile.inventoryCollected {
+            facts.unreadable[.jamfProMobile] = L("The mobile device snapshot could not be read")
+        }
         if let date = inventory.generatedDate { facts.collected[.jamfProComputer] = date }
 
         let collected = mobile.snapshotDate ?? Date.distantPast
@@ -351,6 +372,9 @@ final class FleetDeviceStore {
         facts.school = schoolDevices(snapshot, locations: locations)
         facts.schoolSources = snapshot.devices
         if let date = snapshot.devicesDate { facts.collected[.jamfSchool] = date }
+        if snapshot.unreadable.contains(SchoolFleetService.devicesKind) {
+            facts.unreadable[.jamfSchool] = L("The School device snapshot could not be read")
+        }
         if snapshot.deviceDetail == nil {
             let reason: NotCollectedReason = snapshot.deviceDetailFailedAt
                 .map { .collectFailed($0) } ?? .neverCollected
@@ -437,6 +461,7 @@ final class FleetDeviceStore {
     /// Each verdict is the existing function for its source.
     nonisolated static func derive(_ facts: Facts, rules: DeviceRules) -> [FleetDevice] {
         let rule = rules.staleRule
+        let order = rules.reasonOrder
         let records = facts.macRecords.map(judged)
         let now = judgedAt(.jamfProComputer, in: facts)
         var macs = records.map {
@@ -475,7 +500,8 @@ final class FleetDeviceStore {
             if record.contactGap(rule: rule, gapDays: rules.contactGapDays, now: now) != nil {
                 checks.insert(.contactGap)
             }
-            macs[index].reasons = AttentionReason.reasons(for: macs[index], checks: checks)
+            macs[index].reasons = AttentionReason.reasons(
+                for: macs[index], checks: checks, order: order)
         }
         let mobileNow = judgedAt(.jamfProMobile, in: facts)
         let mobile = facts.mobile.map { device -> FleetDevice in
@@ -488,7 +514,7 @@ final class FleetDeviceStore {
                     checks.insert(.stale)
                 }
             }
-            device.reasons = AttentionReason.reasons(for: device, checks: checks)
+            device.reasons = AttentionReason.reasons(for: device, checks: checks, order: order)
             return device
         }
         let schoolNow = judgedAt(.jamfSchool, in: facts)
@@ -498,7 +524,7 @@ final class FleetDeviceStore {
             device.staleAge = source.daysSinceCheckin(now: schoolNow).map { .days($0) }
             if source.isStale(atDays: rule.days, now: schoolNow) { checks.insert(.stale) }
             if source.isManaged == false { checks.insert(.unmanaged) }
-            device.reasons = AttentionReason.reasons(for: device, checks: checks)
+            device.reasons = AttentionReason.reasons(for: device, checks: checks, order: order)
             return device
         }
         return macs + mobile + school

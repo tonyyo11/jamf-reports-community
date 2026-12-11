@@ -143,8 +143,12 @@ struct DeviceRules: Sendable, Equatable {
     var certWarningDays: Int
     /// The first configured security agent with a column (`RiskScoringService.configuredAgent`).
     var securityAgent: SecurityAgentSetting?
-    /// Issues-block figures over their level; their reasons sort first.
-    var issueLevels: [IssueFigure: Double] = [:]
+    /// Issues-block figures over their level, as the issues block judged them
+    /// (`OverviewHealth.crossed`); their reasons sort first.
+    var overLevel: Set<IssueFigure> = []
+
+    /// The reason order these rules give (`AttentionReason.order(overLevel:)`).
+    var reasonOrder: [AttentionReason] { AttentionReason.order(overLevel: overLevel) }
 
     struct SecurityAgentSetting: Sendable, Equatable {
         var column: String
