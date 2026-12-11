@@ -10,7 +10,8 @@ struct MobileOverviewCard: View {
     let formFactors: [String: Int]?
     /// "Daily summary 2026-10-28": which snapshot the figures come from.
     let subtitle: String
-    let onOpen: () -> Void
+    /// Nil where the workspace has no device list.
+    let onOpen: (() -> Void)?
     let onOpenAudit: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
@@ -26,9 +27,11 @@ struct MobileOverviewCard: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
                     Spacer(minLength: 8)
-                    PNPButton(title: L("Open"), icon: "chevron.right", size: .sm, action: onOpen)
-                        .help(L("Open \(Tab.devices.label)"))
-                        .accessibilityLabel(L("Open \(Tab.devices.label)"))
+                    if let onOpen {
+                        PNPButton(title: L("Open"), icon: "chevron.right", size: .sm, action: onOpen)
+                            .help(L("Open \(Tab.devices.label)"))
+                            .accessibilityLabel(L("Open \(Tab.devices.label)"))
+                    }
                 }
                 // Two columns fit a half-width card at the minimum window width.
                 EqualHeightTileGrid(minTileWidth: 120, spacing: 10, idealColumns: 2) {
@@ -38,7 +41,7 @@ struct MobileOverviewCard: View {
                                 tile: tile, opens: Tab.audit.label, action: onOpenAudit)
                         } else if let query = tile.query, workspace.opensDeviceList {
                             MobileAttentionButton(
-                                tile: tile, opens: Tab.devices.label, action: query.open)
+                                tile: tile, opens: Tab.devices.label, action: { query.open() })
                         } else {
                             MobileOverviewTileView(tile: tile)
                         }

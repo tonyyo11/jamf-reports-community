@@ -387,12 +387,18 @@ extension OverviewView {
         }
     }
 
-    /// The drill-down's buttons on this workspace: no device list where it has none.
     func relatedDestinations(
         _ metric: TrendSeries.Metric, latest: Double?
     ) -> [RelatedDestination] {
-        Self.relatedDestinations(for: metric, shown: latest.map { Int($0.rounded()) })
-            .filter { $0.query == nil || workspace.opensDeviceList }
+        Self.relatedDestinations(metric, latest: latest, opensDeviceList: workspace.opensDeviceList)
+    }
+
+    /// The drill-down's buttons on a workspace: no device list where it has none.
+    nonisolated static func relatedDestinations(
+        _ metric: TrendSeries.Metric, latest: Double?, opensDeviceList: Bool
+    ) -> [RelatedDestination] {
+        relatedDestinations(for: metric, shown: latest.map { Int($0.rounded()) })
+            .filter { $0.query == nil || opensDeviceList }
     }
 
     /// Every list here holds the devices the metric is about or its complement, and the button's

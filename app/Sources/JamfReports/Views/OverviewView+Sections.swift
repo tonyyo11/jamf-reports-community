@@ -80,7 +80,8 @@ extension OverviewView {
                     formFactors: workspace.demoMode
                         ? DemoData.mobileFormFactorCounts : latest?.mobileFormFactorCounts,
                     subtitle: subtitle,
-                    onOpen: { DeviceQuery(platforms: DevicePlatform.mobile).open() },
+                    onOpen: workspace.opensDeviceList
+                        ? { DeviceQuery(platforms: DevicePlatform.mobile).open() } : nil,
                     onOpenAudit: {
                         navigate(to: .audit, userInfo: [
                             MobileDevicesSection.userInfoKey: MobileDevicesSection.anchorID])

@@ -131,6 +131,14 @@ final class CountLinkParityTests: XCTestCase {
     func testAJamfProtectOnlyWorkspaceOffersNoDeviceList() {
         let protect = EnvironmentProducts(products: [.protect], composition: .unknown)
         XCTAssertFalse(WorkspaceStore.opensDeviceList(protect))
+        // A drill-down keeps its other screens and drops every Devices link.
+        let offered = OverviewView.relatedDestinations(
+            .protectDisconnected, latest: 3, opensDeviceList: false)
+        XCTAssertEqual(offered.map(\.tab), [.protectDashboard])
+        XCTAssertTrue(OverviewView.relatedDestinations(
+            .protectDisconnected, latest: 3, opensDeviceList: true).contains { $0.tab == .devices })
+        XCTAssertTrue(OverviewView.relatedDestinations(
+            .fileVault, latest: 90, opensDeviceList: false).isEmpty)
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
             EnvironmentProducts(products: [.jamfPro, .protect], composition: .macsOnly)))
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
