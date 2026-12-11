@@ -264,6 +264,27 @@ final class RiskScoringServiceTests: XCTestCase {
         XCTAssertEqual(DeviceRisk.Level.from(score: 100), .critical)
     }
 
+    /// The device list reads each Mac's controls once and hands them to the scorer; the score
+    /// must equal the one the scorer reads for itself, under a workspace's own words too.
+    func testPassedReadingsScoreLikeTheScorersOwn() {
+        let policy = SecurityControlPolicy(
+            onValues: [.firewall: ["Pass"]], offValues: [.firewall: ["Fail"], .sip: ["Enabled"]])
+        let values = ["Encrypted", "Not encrypted", "Enabled", "Disabled", "Pass", "Fail", "", "1/2"]
+        for (index, value) in values.enumerated() {
+            // Each control gets a different value, so a reading handed to the wrong control shows.
+            func at(_ offset: Int) -> String { values[(index + offset) % values.count] }
+            let record = statusRecord(
+                fileVault: value, sip: at(1), firewall: at(2), gatekeeper: at(3))
+            let own = RiskScoringService.risk(
+                for: record, policy: policy, staleRule: Self.rule, now: Date())
+            let passed = RiskScoringService.risk(
+                for: record, readings: policy.readings(of: record), policy: policy,
+                staleRule: Self.rule, now: Date())
+            XCTAssertEqual(passed.score, own.score, value)
+            XCTAssertEqual(passed.triggered.map(\.factor), own.triggered.map(\.factor), value)
+        }
+    }
+
     // MARK: - Staleness follows the workspace's stale rule
 
     private func staleTriggered(

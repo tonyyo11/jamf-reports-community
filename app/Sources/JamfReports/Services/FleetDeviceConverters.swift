@@ -8,11 +8,13 @@ enum FleetDeviceConverters {
     // MARK: - Jamf Pro computers
 
     /// `patchCollected` is false when no patch-failure snapshot was read, so a Mac's patch
-    /// failures are not collected rather than none.
+    /// failures are not collected rather than none. `readings` are the controls' readings when
+    /// the caller has already read them; nil reads them here.
     static func device(
         mac record: DeviceInventoryRecord, collected: Date, policy: SecurityControlPolicy,
-        patchCollected: Bool
+        patchCollected: Bool, readings: [SecurityControl: Bool?]? = nil
     ) -> FleetDevice {
+        let controls = readings ?? policy.readings(of: record)
         var device = FleetDevice(
             key: key(mac: record), source: .jamfProComputer, platform: .macOS,
             name: text(record.name), serial: text(record.serial),
@@ -29,10 +31,10 @@ enum FleetDeviceConverters {
         device.readings = [
             .managed: FleetDevice.onOff(BinaryMissing.managed(record.managedState)),
             .supervised: FleetDevice.onOff(record.management?.supervised),
-            .fileVault: FleetDevice.onOff(policy.reading(record.fileVault, for: .fileVault)),
-            .sip: FleetDevice.onOff(policy.reading(record.sip, for: .sip)),
-            .firewall: FleetDevice.onOff(policy.reading(record.firewall, for: .firewall)),
-            .gatekeeper: FleetDevice.onOff(policy.reading(record.gatekeeper, for: .gatekeeper)),
+            .fileVault: FleetDevice.onOff(controls[.fileVault] ?? nil),
+            .sip: FleetDevice.onOff(controls[.sip] ?? nil),
+            .firewall: FleetDevice.onOff(controls[.firewall] ?? nil),
+            .gatekeeper: FleetDevice.onOff(controls[.gatekeeper] ?? nil),
             .bootstrapToken: FleetDevice.onOff(
                 SecurityControlPolicy.reading(record.bootstrapToken)),
             .patchFailures: patchCollected

@@ -157,14 +157,15 @@ struct RiskScoringService: Sendable {
     /// workspace's `staleRule`.
     static func risk(
         for record: DeviceInventoryRecord,
+        readings: [SecurityControl: Bool?]? = nil,
         agentCheck: SecurityAgentCheck? = nil,
         policy: SecurityControlPolicy,
         staleRule: StaleRule,
         now: Date
     ) -> DeviceRisk {
         score(input: .from(
-            record: record, agentCheck: agentCheck, policy: policy, staleRule: staleRule,
-            now: now))
+            record: record, readings: readings, agentCheck: agentCheck, policy: policy,
+            staleRule: staleRule, now: now))
     }
 
     // MARK: - Security-agent EA lookup
@@ -242,15 +243,20 @@ extension RiskScoringService.Input {
     ///
     /// A control scores only when the workspace's policy calls it a failure: a
     /// warning, an ignored control or an unmeasured value is not a risk point.
+    /// `readings` are the controls' readings when the caller has already read them
+    /// (`SecurityControlPolicy.readings(of:)`); nil reads them here.
     static func from(
         record: DeviceInventoryRecord,
+        readings: [SecurityControl: Bool?]? = nil,
         agentCheck: RiskScoringService.SecurityAgentCheck? = nil,
         policy: SecurityControlPolicy,
         staleRule: StaleRule,
         now: Date
     ) -> Self {
         func passes(_ control: SecurityControl, _ value: String) -> Bool {
-            policy.verdict(for: control, value: value, hardwareEncrypted: record.hardwareEncrypted)
+            let reading = readings?[control] ?? policy.reading(value, for: control)
+            return policy.verdict(
+                for: control, reading: reading, hardwareEncrypted: record.hardwareEncrypted)
                 != .fail
         }
         return Self(

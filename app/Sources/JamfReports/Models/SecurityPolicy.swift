@@ -434,6 +434,17 @@ struct SecurityControlPolicy: Sendable, Equatable, Decodable {
         return Self.builtInReading(text)
     }
 
+    /// A Mac's four control readings, read once where both the device list and the risk score
+    /// need them.
+    func readings(of record: DeviceInventoryRecord) -> [SecurityControl: Bool?] {
+        [
+            .fileVault: reading(record.fileVault, for: .fileVault),
+            .sip: reading(record.sip, for: .sip),
+            .firewall: reading(record.firewall, for: .firewall),
+            .gatekeeper: reading(record.gatekeeper, for: .gatekeeper),
+        ]
+    }
+
     private static func builtInReading(_ text: String) -> Bool? {
         if text.isEmpty || unknownMarkers.contains(where: { text.contains($0) }) { return nil }
         if let partitions = partitionReading(text) { return partitions }

@@ -464,10 +464,11 @@ final class FleetDeviceStore {
         let order = rules.reasonOrder
         let records = facts.macRecords.map(judged)
         let now = judgedAt(.jamfProComputer, in: facts)
-        var macs = records.map {
+        let readings = records.map(rules.securityPolicy.readings(of:))
+        var macs = zip(records, readings).map {
             FleetDeviceConverters.device(
                 mac: $0, collected: facts.macCollected ?? now, policy: rules.securityPolicy,
-                patchCollected: facts.patchCollected)
+                patchCollected: facts.patchCollected, readings: $1)
         }
         if !facts.source.school {
             FleetDeviceConverters.attachProtect(
@@ -487,8 +488,8 @@ final class FleetDeviceStore {
                     for: record, lookup: facts.agentLookup, connectedValue: $0.connectedValue)
             }
             let risk = RiskScoringService.risk(
-                for: record, agentCheck: agentCheck, policy: rules.securityPolicy,
-                staleRule: rule, now: now)
+                for: record, readings: readings[index], agentCheck: agentCheck,
+                policy: rules.securityPolicy, staleRule: rule, now: now)
             macs[index].riskLevel = risk.level
             macs[index].riskScore = risk.score
             macs[index].managementFindings = findings[record.id] ?? []
