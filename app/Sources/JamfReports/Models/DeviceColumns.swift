@@ -24,11 +24,33 @@ enum DeviceColumns {
         if listed.contains(where: { $0.user != nil }) { columns.append(.user) }
         if listed.contains(where: { $0.model != nil }) { columns.append(.model) }
         if listed.contains(where: { $0.riskLevel != nil }) { columns.append(.risk) }
+        // A fact not collected for any listed device is not drawn; the not-collected line names it.
         columns += DeviceFact.allCases.filter { fact in
-            listed.contains { $0.readings[fact] != nil }
+            listed.contains { device in
+                switch device.readings[fact] {
+                case nil, .notCollected?: false
+                default: true
+                }
+            }
         }.map(DeviceColumn.fact)
         if query.predicates.contains(.needsAttention) { columns.append(.reason) }
         return columns
+    }
+
+    /// The `DeviceSort.column` a table column sorts by.
+    static func sortColumn(_ column: DeviceColumn) -> String {
+        switch column {
+        case .name: DeviceSort.name
+        case .platform: DeviceSort.platform
+        case .serial: DeviceSort.serial
+        case .os: DeviceSort.os
+        case .lastContact: DeviceSort.lastContact
+        case .user: DeviceSort.user
+        case .model: DeviceSort.model
+        case .risk: DeviceSort.risk
+        case .reason: DeviceSort.reason
+        case .fact(let fact): fact.rawValue
+        }
     }
 
     static func title(_ column: DeviceColumn) -> String {
@@ -94,9 +116,13 @@ enum DeviceColumns {
         Date.ISO8601FormatStyle(timeZone: .current).year().month().day().format(date)
     }
 
-    /// A group's name in words: a reason's title, or "Not set" for no value.
+    /// A group's name in words: a reason's title, or "Not set" for no value. A School device
+    /// outside Automated Device Enrollment has no location, so that group says why.
     static func groupTitle(_ name: String, field: DeviceGroupField?) -> String {
-        if name.isEmpty { return L("Not set") }
+        if name.isEmpty {
+            return field == .location
+                ? L("Not set: not in Automated Device Enrollment or no location") : L("Not set")
+        }
         if field == .reason { return AttentionReason.title(forKey: name) ?? name }
         return name
     }

@@ -41,6 +41,29 @@ final class FleetDeviceStoreTests: XCTestCase {
         return write
     }
 
+    /// `{noBinary}`: Macs with no Jamf binary that the stale rule alone calls stale, judged at
+    /// the snapshot date. A stale Mac with its binary is not one of them.
+    func testStaleWithoutBinaryCountsOnlyMacsWithNoBinary() async throws {
+        let profile = "fleetnobinary"
+        _ = try makeWorkspace(profile, computers: """
+            [{"id":"1","general":{"name":"Ghost","lastCheckIn":null,"reportDate":null,\
+            "remoteManagement":{"managed":false}},"hardware":{"serialNumber":"C1"}},
+            {"id":"2","general":{"name":"Old","lastCheckIn":"2026-09-01T06:00:00Z",\
+            "reportDate":"2026-09-01T06:00:00Z","remoteManagement":{"managed":true}},\
+            "hardware":{"serialNumber":"C2"}},
+            {"id":"3","general":{"name":"New","lastCheckIn":"2026-10-30T06:00:00Z",\
+            "reportDate":"2026-10-30T06:00:00Z","remoteManagement":{"managed":true}},\
+            "hardware":{"serialNumber":"C3"}}]
+            """)
+        let store = FleetDeviceStore()
+        XCTAssertEqual(store.staleWithoutBinaryCount(), 0, "nothing loaded")
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.devices.count, 3)
+        XCTAssertEqual(store.staleWithoutBinaryCount(), 1)
+        XCTAssertFalse(try XCTUnwrap(store.devices.first { $0.name == "Ghost" })
+            .reasons.contains(.stale), "the list leaves it out of Stale")
+    }
+
     func testTheDemoFillsEveryJamfProSourceWithTheScreensCounts() async {
         let store = FleetDeviceStore()
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)

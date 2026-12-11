@@ -104,7 +104,7 @@ struct DeviceRisk: Sendable, Equatable {
             }
         }
 
-        private var sortKey: Int {
+        var sortKey: Int {
             switch self {
             case .clean: return 0
             case .low: return 1

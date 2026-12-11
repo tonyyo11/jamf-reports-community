@@ -100,4 +100,17 @@ final class DeviceExportTests: XCTestCase {
                 platforms: [.iPadOS], predicates: [.needsAttention])),
             [.name, .platform, .serial, .os, .lastContact, .fact(.passcode), .reason])
     }
+
+    /// A fact not collected for any listed device draws no column; one device with a value
+    /// draws it, and the others show "Not collected" in it.
+    func testAFactNotCollectedForEveryListedDeviceIsNotDrawn() {
+        let missing = Reading<String>.notCollected(.neverCollected)
+        let a = device("a", fileVault: missing)
+        let b = device("b", fileVault: missing)
+        XCTAssertFalse(DeviceColumns.shown(devices: [a, b], query: DeviceQuery())
+            .contains(.fact(.fileVault)))
+        let c = device("c", fileVault: .notReported)
+        XCTAssertTrue(DeviceColumns.shown(devices: [a, b, c], query: DeviceQuery())
+            .contains(.fact(.fileVault)), "not reported is collected")
+    }
 }

@@ -68,4 +68,14 @@ final class DeviceRowTests: XCTestCase {
         XCTAssertEqual(DeviceColumns.text(.fact(.passcode), of: pad), "Not collected")
         XCTAssertEqual(DeviceColumns.text(.platform, of: pad), "iPadOS")
     }
+
+    func testANotCollectedCellSaysWhy() {
+        var pad = device(.jamfProMobile)
+        pad.readings[.passcode] = .notCollected(.needsProduct("Jamf Protect"))
+        pad.readings[.supervised] = .notReported
+        XCTAssertEqual(DeviceCell.notCollectedHelp(.fact(.passcode), pad),
+                       "Not collected: needs Jamf Protect")
+        XCTAssertEqual(DeviceCell.notCollectedHelp(.fact(.supervised), pad), "")
+        XCTAssertEqual(DeviceCell.notCollectedHelp(.name, pad), "")
+    }
 }

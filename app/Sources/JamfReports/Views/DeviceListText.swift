@@ -1,0 +1,219 @@
+import Foundation
+
+/// The device list's sentences, as pure functions so each is tested without a view.
+enum DeviceListText {
+    /// "Engineering · 12 of 40": the group's name and its rows out of the rows the query matched.
+    static func groupHeader(_ group: DeviceGroup, field: DeviceGroupField?) -> String {
+        let title = DeviceColumns.groupTitle(group.name, field: field)
+        return L("\(title) · \(group.rows.count) of \(group.of)")
+    }
+
+    // MARK: - Filters in force
+
+    /// The query in words, then the collect dates: "Stale: Macs: no check-in for more than 30
+    /// days · as of Dec 9".
+    static func filters(
+        _ query: DeviceQuery, rule: StaleRule, sources: Set<DeviceSource>, asOf: String?
+    ) -> String {
+        var parts = query.platforms.sorted { $0.rawValue < $1.rawValue }.map(platformName)
+        parts += query.predicates.map { words($0, rule: rule, sources: sources) }
+        let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !search.isEmpty { parts.append(L("Search: \(search)")) }
+        if parts.isEmpty { parts.append(L("All devices")) }
+        if let asOf { parts.append(asOf) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func words(_ predicate: DevicePredicate, rule: StaleRule, sources: Set<DeviceSource>) -> String {
+        switch predicate {
+        case .needsAttention: L("Needs attention")
+        case .reason(.stale): L("Stale: \(staleRule(rule, sources: sources))")
+        case .reason(let reason): reason.title
+        case .ageBand(let over, let upTo?): L("No contact for \(over) to \(upTo) days")
+        case .ageBand(let over, nil): L("No contact for over \(over) days")
+        case .reading(let fact, let state): L("\(fact.title): \(stateText(state))")
+        case .field(let field, let value): L("\(fieldTitle(field)): \(value)")
+        case .anyOf(let options):
+            L("Any of: \(options.map { words($0, rule: rule, sources: sources) }.joined(separator: ", "))")
+        case .change(let filter): filter.kind.label
+        case .noPrestage: L("No prestage")
+        }
+    }
+
+    /// The stale rule per source listed: "Macs: no check-in or inventory update for more than 30
+    /// days; Mobile: no inventory update for more than 30 days".
+    static func staleRule(_ rule: StaleRule, sources: Set<DeviceSource>) -> String {
+        let days = rule.days
+        let one = days == 1
+        return DeviceSource.allCases.filter(sources.contains).map { source in
+            switch source {
+            case .jamfProComputer:
+                one ? L("Macs: no \(rule.basisPhrase) for more than \(days) day")
+                    : L("Macs: no \(rule.basisPhrase) for more than \(days) days")
+            case .jamfProMobile:
+                one ? L("Mobile: no inventory update for more than \(days) day")
+                    : L("Mobile: no inventory update for more than \(days) days")
+            case .jamfSchool:
+                one ? L("Jamf School: no check-in for more than \(days) day")
+                    : L("Jamf School: no check-in for more than \(days) days")
+            }
+        }.joined(separator: "; ")
+    }
+
+    /// "as of Dec 9" when the listed sources were collected the same day, else each source's
+    /// date: "Macs as of Dec 9, mobile as of Dec 7". Nil with no collect date.
+    static func asOf(_ collected: [DeviceSource: Date], sources: Set<DeviceSource>) -> String? {
+        let dates = DeviceSource.allCases.filter(sources.contains).compactMap { source in
+            collected[source].map { (source, $0) }
+        }
+        guard let first = dates.first else { return nil }
+        if dates.allSatisfy({ Calendar.current.isDate($0.1, inSameDayAs: first.1) }) {
+            return L("as of \(day(first.1))")
+        }
+        return dates.map { source, date in
+            switch source {
+            case .jamfProComputer: L("Macs as of \(day(date))")
+            case .jamfProMobile: L("mobile as of \(day(date))")
+            case .jamfSchool: L("Jamf School as of \(day(date))")
+            }
+        }.joined(separator: ", ")
+    }
+
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    static func stateText(_ state: ReadingState) -> String {
+        switch state {
+        case .on: L("On")
+        case .off: L("Off")
+        case .some: L("Some")
+        case .noneOf: L("None")
+        case .notReported: L("Not reported")
+        case .notCollected: L("Not collected")
+        }
+    }
+
+    static func fieldTitle(_ field: DeviceField) -> String {
+        switch field {
+        case .osVersion: L("OS")
+        case .model: L("Model")
+        case .modelFamily: L("Model family")
+        case .enrollmentMethod: L("Enrollment method")
+        }
+    }
+
+    static func groupFieldTitle(_ field: DeviceGroupField) -> String {
+        switch field {
+        case .reason: L("Reason")
+        case .department: L("Department")
+        case .building: L("Building")
+        case .site: L("Site")
+        case .location: L("Location")
+        }
+    }
+
+    // MARK: - Platforms and sources
+
+    /// The workspace's platforms with their device counts, in a fixed order.
+    static func platformCounts(_ devices: [FleetDevice]) -> [(platform: DevicePlatform, count: Int)] {
+        let counts = Dictionary(grouping: devices, by: \.platform).mapValues(\.count)
+        return DevicePlatform.allCases.compactMap { platform in
+            counts[platform].map { (platform, $0) }
+        }
+    }
+
+    /// The platform's own name ("iPadOS"); "Other" for a platform the source did not name.
+    static func platformName(_ platform: DevicePlatform) -> String {
+        platform == .unknown ? L("Other") : platform.rawValue
+    }
+
+    static func sourceName(_ source: DeviceSource) -> String {
+        switch source {
+        case .jamfProComputer: L("Jamf Pro computers")
+        case .jamfProMobile: L("Jamf Pro mobile devices")
+        case .jamfSchool: L("Jamf School devices")
+        }
+    }
+
+    // MARK: - Not collected
+
+    static func reasonText(_ reason: NotCollectedReason) -> String {
+        switch reason {
+        case .neverCollected: L("never collected")
+        case .turnedOff: L("turned off")
+        case .needsProduct(let product): L("needs \(product)")
+        case .needsPlatformAPI: L("needs the Platform API")
+        case .unreadable: L("could not be read")
+        case .collectFailed(let date):
+            L("collect failed \(date.formatted(date: .abbreviated, time: .omitted))")
+        }
+    }
+
+    /// A reason the line shows as a warning, not as an ordinary absence.
+    static func isWarning(_ reason: NotCollectedReason) -> Bool {
+        switch reason {
+        case .unreadable, .collectFailed: true
+        default: false
+        }
+    }
+
+    /// "Not collected in this workspace: Patch failures (never collected)": the facts with no
+    /// data whose columns the list does not draw. Nil when there are none.
+    static func notCollectedLine(
+        _ notCollected: [DeviceFact: NotCollectedReason], shown: [DeviceColumn]
+    ) -> String? {
+        let items = DeviceFact.allCases.filter { !shown.contains(.fact($0)) }.compactMap { fact in
+            notCollected[fact].map { L("\(fact.title) (\(reasonText($0)))") }
+        }
+        guard !items.isEmpty else { return nil }
+        return L("Not collected in this workspace: \(items.joined(separator: ", "))")
+    }
+
+    // MARK: - Needs attention
+
+    /// The facts a reason reads that a workspace can lack: Jamf Protect's. Every other reason
+    /// reads its source's own rows.
+    static let attentionFacts: [DeviceFact] = [.protectConnection, .protectSignatures, .protectAgent]
+
+    /// What the attention check could not judge: each fact a reason reads that was not
+    /// collected, and each source that could not be read.
+    static func notChecked(
+        notCollected: [DeviceFact: NotCollectedReason], unreadable: [DeviceSource: String]
+    ) -> [String] {
+        let facts = attentionFacts.compactMap { fact in
+            notCollected[fact].map { L("\(fact.title) (\(reasonText($0)))") }
+        }
+        let sources = DeviceSource.allCases.filter { unreadable[$0] != nil }.map {
+            L("\(sourceName($0)) (could not be read)")
+        }
+        return facts + sources
+    }
+
+    static func nothingToDo(notChecked: [String]) -> String {
+        guard !notChecked.isEmpty else { return L("No device needs attention") }
+        let list = notChecked.joined(separator: ", ")
+        return L("No device needs attention among the checks that ran. Not checked: \(list)")
+    }
+
+    // MARK: - A summary figure and its list
+
+    /// Shown under the filter line when a link's summary figure and the list's count differ.
+    static func difference(_ shown: ShownFigure, listed: Int, noBinary: Int) -> String? {
+        guard shown.count != listed else { return nil }
+        switch shown.figure {
+        case .staleMacs:
+            let overview = L("The Overview counts \(shown.count) from compliance data, including Macs with no Jamf binary.")
+            let list = listed == 1
+                ? L("This list shows \(listed) stale Mac from the device inventory.")
+                : L("This list shows \(listed) stale Macs from the device inventory.")
+            let more = noBinary == 1
+                ? L("\(noBinary) more is out of contact with no Jamf binary and is listed under that reason.")
+                : L("\(noBinary) more are out of contact with no Jamf binary and are listed under that reason.")
+            return [overview, list, more].joined(separator: " ")
+        case .other:
+            return [L("The Overview shows \(shown.count), counted when data was collected."),
+                    L("This list shows \(listed) from the device inventory.")].joined(separator: " ")
+        }
+    }
+}

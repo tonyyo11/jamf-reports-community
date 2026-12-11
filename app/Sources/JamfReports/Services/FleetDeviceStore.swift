@@ -21,6 +21,8 @@ final class FleetDeviceStore {
     /// lists the other sources.
     private(set) var unreadable: [DeviceSource: String] = [:]
     private(set) var state = State.idle
+    /// Raised whenever `devices` is replaced, so a view keys its work on it instead of the array.
+    private(set) var revision = 0
     /// How many times facts, and the security agent's lookup, were read from disk; the seam
     /// tests count through.
     @ObservationIgnored private(set) var factReads = 0
@@ -125,7 +127,10 @@ final class FleetDeviceStore {
         if outcome.lookupRead { lookupReads += 1 }
         facts = outcome.facts
         self.rules = rules
-        if let derived = outcome.devices { devices = derived }
+        if let derived = outcome.devices {
+            devices = derived
+            revision += 1
+        }
         macRecords = outcome.facts.macRecords
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
@@ -140,11 +145,22 @@ final class FleetDeviceStore {
         facts = nil
         rules = nil
         devices = []
+        revision += 1
         macRecords = []
         collected = [:]
         notCollected = [:]
         unreadable = [:]
         state = .idle
+    }
+
+    /// Macs with no Jamf binary that the stale rule alone would call stale, judged at their
+    /// snapshot date: the list leaves them out of Stale, the summary's stale count does not.
+    func staleWithoutBinaryCount() -> Int {
+        guard let facts, let rule = rules?.staleRule else { return 0 }
+        let now = Self.judgedAt(.jamfProComputer, in: facts)
+        return macRecords.filter {
+            $0.isBinaryMissing && rule.isStale(Self.judged($0).staleInputs, now: now)
+        }.count
     }
 
     // MARK: - Resolve

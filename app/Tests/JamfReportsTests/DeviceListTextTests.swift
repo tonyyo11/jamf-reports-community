@@ -1,0 +1,178 @@
+import XCTest
+@testable import JamfReports
+
+/// The device list's sentences and the small rules beside them (spec sections 2 to 7).
+@MainActor
+final class DeviceListTextTests: XCTestCase {
+    private func device(
+        _ key: String, _ platform: DevicePlatform = .macOS, source: DeviceSource = .jamfProComputer
+    ) -> FleetDevice {
+        FleetDevice(key: key, source: source, platform: platform, name: key, sourceID: key,
+                    collected: Date())
+    }
+
+    private let dec9 = Date(timeIntervalSince1970: 1_796_817_600)  // 2026-12-09 12:00 UTC
+
+    func testGroupHeadersNameTheGroupAndItsShare() {
+        let rows = [device("a"), device("b")]
+        XCTAssertEqual(DeviceListText.groupHeader(
+            DeviceGroup(name: "Engineering", rows: rows, of: 40), field: .department),
+            "Engineering · 2 of 40")
+        XCTAssertEqual(DeviceListText.groupHeader(
+            DeviceGroup(name: "", rows: rows, of: 2), field: .department), "Not set · 2 of 2")
+        XCTAssertEqual(DeviceListText.groupHeader(
+            DeviceGroup(name: "", rows: rows, of: 2), field: .location),
+            "Not set: not in Automated Device Enrollment or no location · 2 of 2")
+        XCTAssertEqual(DeviceListText.groupHeader(
+            DeviceGroup(name: AttentionReason.stale.key, rows: rows, of: 9), field: .reason),
+            "Stale · 2 of 9")
+    }
+
+    func testTheStaleRuleIsWordedPerSource() {
+        let rule = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        XCTAssertEqual(
+            DeviceListText.staleRule(rule, sources: [.jamfSchool, .jamfProComputer, .jamfProMobile]),
+            "Macs: no check-in or inventory update for more than 30 days; "
+            + "Mobile: no inventory update for more than 30 days; "
+            + "Jamf School: no check-in for more than 30 days")
+        XCTAssertEqual(DeviceListText.staleRule(StaleRule(days: 1), sources: [.jamfSchool]),
+                       "Jamf School: no check-in for more than 1 day")
+    }
+
+    func testOneDateWhenTheSourcesWereCollectedTogether() {
+        let dec7 = dec9.addingTimeInterval(-2 * 86_400)
+        let day9 = DeviceListText.day(dec9)
+        XCTAssertEqual(DeviceListText.asOf(
+            [.jamfProComputer: dec9, .jamfProMobile: dec9.addingTimeInterval(60)],
+            sources: [.jamfProComputer, .jamfProMobile]), "as of \(day9)")
+        XCTAssertEqual(DeviceListText.asOf(
+            [.jamfProComputer: dec9, .jamfProMobile: dec7],
+            sources: [.jamfProComputer, .jamfProMobile]),
+            "Macs as of \(day9), mobile as of \(DeviceListText.day(dec7))")
+        XCTAssertEqual(DeviceListText.asOf(
+            [.jamfProComputer: dec9, .jamfProMobile: dec7], sources: [.jamfProComputer]),
+            "as of \(day9)", "only the listed sources' dates")
+        XCTAssertNil(DeviceListText.asOf([:], sources: [.jamfProComputer]))
+    }
+
+    func testTheFiltersInForceInWords() {
+        let rule = StaleRule(days: 30)
+        XCTAssertEqual(DeviceListText.filters(
+            DeviceQuery(), rule: rule, sources: [.jamfProComputer], asOf: "as of Dec 9"),
+            "All devices · as of Dec 9")
+        let query = DeviceQuery(
+            platforms: [.macOS],
+            predicates: [.reason(.stale), .reading(.fileVault, .off),
+                         .anyOf([.field(.osVersion, "15.6"), .ageBand(overDays: 90, upToDays: nil)])],
+            search: " lab ")
+        XCTAssertEqual(
+            DeviceListText.filters(query, rule: rule, sources: [.jamfProComputer], asOf: nil),
+            "macOS · Stale: Macs: no check-in for more than 30 days · FileVault: Off · "
+            + "Any of: OS: 15.6, No contact for over 90 days · Search: lab")
+    }
+
+    func testOnlyUndrawnFactsAreListedAsNotCollected() {
+        let missing: [DeviceFact: NotCollectedReason] = [
+            .patchFailures: .neverCollected, .protectAgent: .needsProduct("Jamf Protect"),
+            .fileVault: .unreadable("too big"),
+        ]
+        XCTAssertEqual(
+            DeviceListText.notCollectedLine(missing, shown: [.name, .fact(.fileVault)]),
+            "Not collected in this workspace: Patch failures (never collected), "
+            + "Jamf Protect agent (needs Jamf Protect)")
+        XCTAssertNil(DeviceListText.notCollectedLine([:], shown: [.name]))
+        XCTAssertTrue(DeviceListText.isWarning(.unreadable("x")))
+        XCTAssertTrue(DeviceListText.isWarning(.collectFailed(dec9)))
+        XCTAssertFalse(DeviceListText.isWarning(.turnedOff))
+    }
+
+    /// "No device needs attention" only when every check could run; otherwise what was not
+    /// checked and why, unreadable sources included.
+    func testNothingToDoSaysWhatWasNotChecked() {
+        XCTAssertEqual(DeviceListText.nothingToDo(notChecked: DeviceListText.notChecked(
+            notCollected: [.patchFailures: .neverCollected], unreadable: [:])),
+            "No device needs attention", "patch failures are no attention reason")
+        let notChecked = DeviceListText.notChecked(
+            notCollected: [.protectConnection: .needsProduct("Jamf Protect")],
+            unreadable: [.jamfProMobile: "over the limit"])
+        XCTAssertEqual(DeviceListText.nothingToDo(notChecked: notChecked),
+                       "No device needs attention among the checks that ran. Not checked: "
+                       + "Jamf Protect connection (needs Jamf Protect), "
+                       + "Jamf Pro mobile devices (could not be read)")
+    }
+
+    func testTheDifferenceSentenceFollowsTheFigure() {
+        let stale = ShownFigure(count: 12, figure: .staleMacs)
+        XCTAssertNil(DeviceListText.difference(stale, listed: 12, noBinary: 3))
+        XCTAssertEqual(
+            DeviceListText.difference(stale, listed: 9, noBinary: 3),
+            "The Overview counts 12 from compliance data, including Macs with no Jamf binary. "
+            + "This list shows 9 stale Macs from the device inventory. 3 more are out of "
+            + "contact with no Jamf binary and are listed under that reason.")
+        XCTAssertEqual(
+            DeviceListText.difference(stale, listed: 1, noBinary: 1),
+            "The Overview counts 12 from compliance data, including Macs with no Jamf binary. "
+            + "This list shows 1 stale Mac from the device inventory. 1 more is out of contact "
+            + "with no Jamf binary and is listed under that reason.")
+        XCTAssertEqual(
+            DeviceListText.difference(ShownFigure(count: 5, figure: .other), listed: 4, noBinary: 0),
+            "The Overview shows 5, counted when data was collected. "
+            + "This list shows 4 from the device inventory.")
+    }
+
+    func testPlatformCountsInAFixedOrder() {
+        let devices = [device("a", .iPadOS, source: .jamfSchool), device("b"), device("c"),
+                       device("d", .unknown, source: .jamfSchool)]
+        let counts = DeviceListText.platformCounts(devices)
+        XCTAssertEqual(counts.map(\.platform), [.macOS, .iPadOS, .unknown])
+        XCTAssertEqual(counts.map(\.count), [2, 1, 1])
+        XCTAssertEqual(DeviceListText.platformName(.unknown), "Other")
+    }
+
+    /// Needs attention groups and sorts by reason unless the user chose otherwise, and turning
+    /// it off undoes only what it set.
+    func testNeedsAttentionGroupsAndSortsByReasonByDefault() {
+        let on = DeviceListView.needsAttention(true, in: DeviceQuery())
+        XCTAssertEqual(on.predicates, [.needsAttention])
+        XCTAssertEqual(on.group, .reason)
+        XCTAssertEqual(on.sort, DeviceSort(column: DeviceSort.reason, ascending: true))
+        XCTAssertEqual(DeviceListView.needsAttention(false, in: on), DeviceQuery())
+
+        let chosen = DeviceQuery(group: .department, sort: DeviceSort(column: "os", ascending: false))
+        let kept = DeviceListView.needsAttention(true, in: chosen)
+        XCTAssertEqual(kept.group, .department)
+        XCTAssertEqual(kept.sort, chosen.sort)
+        XCTAssertEqual(DeviceListView.needsAttention(false, in: kept), chosen)
+        XCTAssertEqual(DeviceListView.needsAttention(true, in: on).predicates, [.needsAttention],
+                       "never added twice")
+    }
+
+    /// Each column sorts the query by its own `DeviceSort` column, and the table's token for a
+    /// sort finds that column again.
+    func testEveryColumnMapsToItsSortAndBack() {
+        let columns: [DeviceColumn] = [.name, .platform, .serial, .os, .lastContact, .user,
+                                       .model, .risk, .reason] + DeviceFact.allCases.map { .fact($0) }
+        let sorts = columns.map(DeviceColumns.sortColumn)
+        XCTAssertEqual(Set(sorts).count, columns.count, "no two columns share a sort")
+        for column in columns {
+            let sort = DeviceColumnSort(column: column, order: .reverse).deviceSort
+            XCTAssertFalse(sort.ascending)
+            XCTAssertEqual(DeviceColumnSort.token(for: sort, in: columns).column, column)
+        }
+        XCTAssertEqual(DeviceColumnSort.token(
+            for: DeviceSort(column: DeviceSort.risk, ascending: true), in: [.name, .os]).column,
+            .name, "a sort whose column is not shown marks name")
+    }
+
+    func testRowIdsAndTheCollapseRule() {
+        let rows = (0..<26).map { device("d\($0)") }
+        let notSet = DeviceTableRow.header(DeviceGroup(name: "", rows: [], of: 0))
+        XCTAssertEqual(notSet.id, DeviceTableRow.notSetID)
+        XCTAssertEqual(DeviceTableRow.header(DeviceGroup(name: "notset", rows: [], of: 0)).id,
+                       "group:notset", "a group named like the token keeps its own id")
+        XCTAssertEqual(DeviceTableRow.device(device("k")).id, "device:k")
+        XCTAssertTrue(DeviceTable.startsExpanded(
+            DeviceGroup(name: "x", rows: Array(rows.prefix(25)), of: 26)))
+        XCTAssertFalse(DeviceTable.startsExpanded(DeviceGroup(name: "x", rows: rows, of: 26)))
+    }
+}

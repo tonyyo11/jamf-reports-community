@@ -1,4 +1,6 @@
+import AppKit
 import Darwin
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -72,6 +74,86 @@ final class DeviceListPerformanceTests: XCTestCase {
             print("[perf] \(profile): parallel conversion of \(rows.count) rows equal: \(equal)")
             XCTAssertTrue(equal, String(profile))
         }
+    }
+
+    /// First rows on screen once the store has loaded: `apply`, then the table hosted until its
+    /// `NSTableView` has built a row view. Then one group of 20,000 rows, expanded as a click
+    /// would, until its rows exist. Opt-in through `JRC_DEVICE_ROWS=<profile>[,<profile>…]`.
+    func testFirstRowsOnScreen() async throws {
+        let profiles = (ProcessInfo.processInfo.environment["JRC_DEVICE_ROWS"] ?? "")
+            .split(separator: ",").map(String.init)
+        try XCTSkipIf(profiles.isEmpty, "Set JRC_DEVICE_ROWS to measure")
+        var products = EnvironmentProducts.demo
+        products.products = [.jamfPro]
+        for profile in profiles {
+            let store = FleetDeviceStore()
+            await store.load(
+                workspace: profile, rules: DeviceRules(
+                    staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+                    certWarningDays: 30, securityAgent: nil),
+                demoMode: false, products: products)
+            let devices = store.devices
+            for (name, query) in [("all", DeviceQuery()),
+                                  ("by department", DeviceQuery(group: .department))] {
+                let clock = ContinuousClock.now
+                let result = query.apply(to: devices, resolved: await store.resolve(query))
+                let applied = ContinuousClock.now - clock
+                let table = try Self.host(result: result, devices: devices, query: query)
+                let rows = ContinuousClock.now - clock
+                print("[perf] \(profile) first rows \(name): \(rows) (apply \(applied)), "
+                      + "\(table.numberOfRows) table rows")
+            }
+            let big = Array(devices.prefix(20_000))
+            let group = DeviceQueryResult(
+                rows: big, groups: [DeviceGroup(name: "One group", rows: big, of: big.count)],
+                total: big.count)
+            let table = try Self.host(
+                result: group, devices: devices, query: DeviceQuery(group: .department))
+            let clock = ContinuousClock.now
+            (table as? NSOutlineView)?.expandItem(nil, expandChildren: true)
+            try Self.spin(until: "the group's rows") { table.numberOfRows > 1 }
+            print("[perf] \(profile) expand a \(big.count)-row group: "
+                  + "\(ContinuousClock.now - clock), \(table.numberOfRows) table rows")
+        }
+    }
+
+    /// Hosts the table in a window and waits until it has built its first row view.
+    private static func host(
+        result: DeviceQueryResult, devices: [FleetDevice], query: DeviceQuery
+    ) throws -> NSTableView {
+        let table = DeviceTable(
+            result: result, columns: DeviceColumns.shown(devices: devices, query: query),
+            field: query.group, staleRule: StaleRule(days: 30), sort: .constant(query.sort))
+        let host = NSHostingView(rootView: table.frame(width: 1200, height: 700))
+        host.frame = NSRect(x: 0, y: 0, width: 1200, height: 700)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.contentView = host
+        var found: NSTableView?
+        try spin(until: "a row view") {
+            host.layoutSubtreeIfNeeded()
+            found = found ?? tableView(in: host)
+            guard let found, found.numberOfRows > 0 else { return false }
+            return found.view(atColumn: 0, row: 0, makeIfNecessary: false) != nil
+        }
+        return try XCTUnwrap(found)
+    }
+
+    private static func spin(until what: String, _ done: () -> Bool) throws {
+        let deadline = Date().addingTimeInterval(60)
+        while !done() {
+            guard Date() < deadline else {
+                throw NSError(domain: "DeviceListPerformanceTests", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "Timed out waiting for \(what)"])
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+        }
+    }
+
+    private static func tableView(in view: NSView) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        for child in view.subviews { if let table = tableView(in: child) { return table } }
+        return nil
     }
 
     /// The process's footprint now and its peak so far, as Activity Monitor counts memory.

@@ -1,0 +1,105 @@
+import AppKit
+import SwiftUI
+
+/// The bar above the table: search, platform, Needs attention, Group by and Export, then the
+/// filters in force and what this workspace did not collect, in words.
+extension DeviceListView {
+    func filterBar(_ computed: DeviceListComputed) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WrappingRow(spacing: 8) {
+                TextField(L("Search name, serial, user, ID"), text: $query.search)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 240)
+                if computed.platformCounts.count > 1 { platformPicker(computed) }
+                Toggle(L("Needs attention"), isOn: needsAttention)
+                    .toggleStyle(.button)
+                if !computed.offered.isEmpty { groupPicker(computed) }
+                exportButton(computed)
+            }
+            Text(DeviceListText.filters(
+                computed.query, rule: workspace.configState.staleRule,
+                sources: computed.sources,
+                asOf: DeviceListText.asOf(store.collected, sources: computed.sources)))
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            notCollectedLine(computed)
+        }
+    }
+
+    private func platformPicker(_ computed: DeviceListComputed) -> some View {
+        let total = computed.platformCounts.reduce(0) { $0 + $1.count }
+        return Picker(L("Platform"), selection: platform) {
+            Text(L("All platforms (\(total))")).tag(DevicePlatform?.none)
+            ForEach(computed.platformCounts, id: \.platform) { entry in
+                Text(L("\(DeviceListText.platformName(entry.platform)) (\(entry.count))"))
+                    .tag(DevicePlatform?.some(entry.platform))
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    /// With Needs attention on, the first choice is the reason grouping; off, no grouping.
+    private func groupPicker(_ computed: DeviceListComputed) -> some View {
+        let attention = query.predicates.contains(.needsAttention)
+        return Picker(L("Group by"), selection: $query.group) {
+            Text(attention ? L("Reason") : L("None"))
+                .tag(attention ? DeviceGroupField?.some(.reason) : nil)
+            ForEach(computed.offered, id: \.self) { field in
+                Text(DeviceListText.groupFieldTitle(field)).tag(DeviceGroupField?.some(field))
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    private func exportButton(_ computed: DeviceListComputed) -> some View {
+        PNPButton(title: L("Export CSV"), icon: "square.and.arrow.up", style: .neutral) {
+            export(computed)
+        }
+        .disabled(workspace.demoMode || computed.result.total == 0)
+        .help(workspace.demoMode
+              ? DemoData.liveOnlyHelp : L("Export the listed devices to a CSV file"))
+    }
+
+    @ViewBuilder private func notCollectedLine(_ computed: DeviceListComputed) -> some View {
+        if let line = DeviceListText.notCollectedLine(store.notCollected, shown: computed.columns) {
+            let warning = store.notCollected.values.contains(where: DeviceListText.isWarning)
+            Text(line)
+                .font(.footnote)
+                .foregroundStyle(warning ? Theme.Colors.warn : Theme.Text.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var platform: Binding<DevicePlatform?> {
+        Binding(
+            get: { query.platforms.count == 1 ? query.platforms.first : nil },
+            set: { query.platforms = $0.map { [$0] } ?? [] })
+    }
+
+    private var needsAttention: Binding<Bool> {
+        Binding(
+            get: { query.predicates.contains(.needsAttention) },
+            set: { query = Self.needsAttention($0, in: query) })
+    }
+
+    /// The save panel is the user's consent for that path, as on every other export.
+    private func export(_ computed: DeviceListComputed) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = ExportNaming.filename(
+            kind: "devices", profile: workspace.profile, ext: "csv")
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let text = DeviceExport.csv(
+            devices: store.devices, query: computed.query, resolved: computed.inputs)
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } catch {
+            exportError = L("Could not save the export: \(error.localizedDescription)")
+        }
+    }
+}

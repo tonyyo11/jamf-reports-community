@@ -21,7 +21,15 @@ struct DeviceCell: View {
             Text(DeviceColumns.text(column, of: device))
                 .lineLimit(1)
                 .foregroundStyle(column == .name ? Theme.Colors.fg : Theme.Text.secondary)
+                .help(Self.notCollectedHelp(column, device))
         }
+    }
+
+    /// Why a "Not collected" cell has no value; empty for any other cell.
+    static func notCollectedHelp(_ column: DeviceColumn, _ device: FleetDevice) -> String {
+        guard case .fact(let fact) = column, case .notCollected(let reason)? = device.readings[fact]
+        else { return "" }
+        return L("Not collected: \(DeviceListText.reasonText(reason))")
     }
 
     private var lastContact: some View {

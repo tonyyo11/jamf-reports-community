@@ -131,4 +131,21 @@ final class DeviceQueryTests: XCTestCase {
         let planted = DeviceQuery(predicates: [.anyOf([.change(bad)])]).navigationUserInfo()
         XCTAssertNil(DeviceQuery(userInfo: planted), "a stamp that is not a stamp is refused")
     }
+
+    /// Risk sorts by level, then score within the level; a Mac with no rating sorts last.
+    func testRiskSortsByLevelThenScore() {
+        func rated(_ key: String, _ level: DeviceRisk.Level?, _ score: Int?) -> FleetDevice {
+            var mac = device(key)
+            mac.riskLevel = level
+            mac.riskScore = score
+            return mac
+        }
+        let devices = [rated("low", .low, 5), rated("none", nil, nil), rated("crit", .critical, 30),
+                       rated("high2", .high, 22), rated("high1", .high, 18), rated("med", .medium, nil)]
+        func order(_ ascending: Bool) -> [String] {
+            DeviceSort(column: DeviceSort.risk, ascending: ascending).sorted(devices).map(\.key)
+        }
+        XCTAssertEqual(order(false), ["crit", "high2", "high1", "med", "low", "none"])
+        XCTAssertEqual(order(true), ["low", "med", "high1", "high2", "crit", "none"])
+    }
 }
