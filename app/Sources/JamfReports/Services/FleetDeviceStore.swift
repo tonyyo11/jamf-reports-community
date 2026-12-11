@@ -27,6 +27,7 @@ final class FleetDeviceStore {
     /// tests count through.
     @ObservationIgnored private(set) var factReads = 0
     @ObservationIgnored private(set) var lookupReads = 0
+    @ObservationIgnored private var noBinaryCount: (revision: Int, count: Int)?
 
     /// The change comparison the Computers screen runs (`WorkspaceStore.resolveChangeFilter`),
     /// set by the owning `WorkspaceStore`.
@@ -155,12 +156,16 @@ final class FleetDeviceStore {
 
     /// Macs with no Jamf binary that the stale rule alone would call stale, judged at their
     /// snapshot date: the list leaves them out of Stale, the summary's stale count does not.
+    /// Counted once per load: the list asks on every recount while it shows that figure.
     func staleWithoutBinaryCount() -> Int {
+        if let cached = noBinaryCount, cached.revision == revision { return cached.count }
         guard let facts, let rule = rules?.staleRule else { return 0 }
         let now = Self.judgedAt(.jamfProComputer, in: facts)
-        return macRecords.filter {
+        let count = macRecords.filter {
             $0.isBinaryMissing && rule.isStale(Self.judged($0).staleInputs, now: now)
         }.count
+        noBinaryCount = (revision, count)
+        return count
     }
 
     // MARK: - Resolve

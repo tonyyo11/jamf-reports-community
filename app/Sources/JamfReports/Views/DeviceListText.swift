@@ -160,6 +160,20 @@ enum DeviceListText {
 
     /// "Not collected in this workspace: Patch failures (never collected)": the facts with no
     /// data whose columns the list does not draw. Nil when there are none.
+    /// Each undrawn fact some device holds as not collected, with the first reason met.
+    static func notCollected(
+        in devices: [FleetDevice], shown: [DeviceColumn]
+    ) -> [DeviceFact: NotCollectedReason] {
+        var found: [DeviceFact: NotCollectedReason] = [:]
+        for device in devices {
+            for (fact, reading) in device.readings
+            where found[fact] == nil && !shown.contains(.fact(fact)) {
+                if case .notCollected(let reason) = reading { found[fact] = reason }
+            }
+        }
+        return found
+    }
+
     /// The facts not collected in this workspace that are not drawn as a column, in fact order.
     static func listedNotCollected(
         _ notCollected: [DeviceFact: NotCollectedReason], shown: [DeviceColumn]

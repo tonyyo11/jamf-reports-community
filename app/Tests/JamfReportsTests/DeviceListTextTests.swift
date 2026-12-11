@@ -57,6 +57,26 @@ final class DeviceListTextTests: XCTestCase {
             [.jamfProComputer: dec9, .jamfProMobile: dec7], sources: [.jamfProComputer]),
             "as of \(day9)", "only the listed sources' dates")
         XCTAssertNil(DeviceListText.asOf([:], sources: [.jamfProComputer]))
+        XCTAssertEqual(DeviceListText.asOf(
+            [.jamfProComputer: dec9, .jamfSchool: dec7], sources: [.jamfProComputer, .jamfSchool]),
+            "Macs as of \(day9), Jamf School as of \(DeviceListText.day(dec7))")
+        XCTAssertEqual(DeviceListText.asOf([.jamfSchool: dec7], sources: [.jamfSchool]),
+                       "as of \(DeviceListText.day(dec7))")
+    }
+
+    /// Choosing a platform redraws the columns: a fact only the Macs report goes with them.
+    func testChangingThePlatformChangesTheColumns() {
+        var mac = FleetDevice(key: "m", source: .jamfProComputer, platform: .macOS, name: "Mac",
+                              sourceID: "1", collected: dec9)
+        mac.readings[.fileVault] = .value(FleetDevice.on)
+        let pad = FleetDevice(key: "p", source: .jamfProMobile, platform: .iPadOS, name: "Pad",
+                              sourceID: "2", collected: dec9)
+        var query = DeviceQuery()
+        XCTAssertTrue(DeviceColumns.shown(devices: [mac, pad], query: query)
+            .contains(.fact(.fileVault)))
+        query.platforms = [.iPadOS]
+        XCTAssertFalse(DeviceColumns.shown(devices: [mac, pad], query: query)
+            .contains(.fact(.fileVault)))
     }
 
     func testTheFiltersInForceInWords() {
@@ -179,6 +199,17 @@ final class DeviceListTextTests: XCTestCase {
         XCTAssertEqual(DeviceColumnSort.token(
             for: DeviceSort(column: DeviceSort.risk, ascending: true), in: [.name, .os]).column,
             .name, "a sort whose column is not shown marks name")
+    }
+
+    func testAListedDeviceNamesAFactItLacks() {
+        var pad = FleetDevice(key: "p", source: .jamfSchool, platform: .iPadOS, name: "Pad",
+                              sourceID: "1", collected: DemoData.referenceDate)
+        pad.readings[.battery] = .notCollected(.collectFailed(dec9))
+        pad.readings[.managed] = .value(FleetDevice.on)
+        let found = DeviceListText.notCollected(in: [pad], shown: [.name])
+        XCTAssertEqual(found, [.battery: .collectFailed(dec9)])
+        XCTAssertTrue(DeviceListText.notCollected(in: [pad], shown: [.fact(.battery)]).isEmpty,
+                      "a drawn column says it in its cells")
     }
 
     func testASortOnAHiddenFactColumnFallsBackToName() {

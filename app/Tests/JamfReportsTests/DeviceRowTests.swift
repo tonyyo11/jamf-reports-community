@@ -45,6 +45,7 @@ final class DeviceRowTests: XCTestCase {
                        "12 days ago")
         XCTAssertEqual(DeviceColumns.text(.lastContact, of: device(age: .days(1))),
                        "1 day ago")
+        XCTAssertEqual(DeviceColumns.text(.lastContact, of: device(age: .days(0))), "Today")
         XCTAssertEqual(DeviceColumns.text(.lastContact, of: device()), "Unknown")
     }
 

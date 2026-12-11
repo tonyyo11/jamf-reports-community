@@ -62,6 +62,8 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.staleWithoutBinaryCount(), 1)
         XCTAssertFalse(try XCTUnwrap(store.devices.first { $0.name == "Ghost" })
             .reasons.contains(.stale), "the list leaves it out of Stale")
+        store.clear()
+        XCTAssertEqual(store.staleWithoutBinaryCount(), 0, "the count of the cleared load is gone")
     }
 
     func testTheDemoFillsEveryJamfProSourceWithTheScreensCounts() async {

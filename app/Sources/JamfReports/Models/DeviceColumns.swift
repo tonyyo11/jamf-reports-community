@@ -102,10 +102,12 @@ enum DeviceColumns {
     }
 
     /// With no date: "Never" for a device the source says never checked in, its day count when
-    /// the source gives only that, "Unknown" when it gives nothing.
+    /// the source gives only that ("Today" for 0, as the older screens say), "Unknown" when it
+    /// gives nothing.
     static func ageText(_ age: StaleAge?) -> String {
         switch age {
         case .never?: L("Never")
+        case .days(0)?: L("Today")
         case .days(let days)?: days == 1 ? L("\(days) day ago") : L("\(days) days ago")
         case nil: L("Unknown")
         }

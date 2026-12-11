@@ -182,6 +182,8 @@ struct DeviceListComputed: Sendable {
     /// The sources of the devices on the listed platforms, for the stale wording and the dates.
     let sources: Set<DeviceSource>
     let noBinary: Int
+    /// Facts some listed device holds as not collected, when no column draws them.
+    let deviceNotCollected: [DeviceFact: NotCollectedReason]
     /// The store's revision this was worked out from.
     let revision: Int
 
@@ -193,6 +195,7 @@ struct DeviceListComputed: Sendable {
         self.noBinary = noBinary
         result = query.apply(to: devices, resolved: inputs)
         columns = DeviceColumns.shown(devices: devices, query: query)
+        deviceNotCollected = DeviceListText.notCollected(in: result.rows, shown: columns)
         offered = DeviceQuery.offeredGroupFields(in: devices)
         platformCounts = DeviceListText.platformCounts(devices)
         sources = Set(devices.lazy

@@ -64,7 +64,11 @@ extension DeviceListView {
     }
 
     @ViewBuilder private func notCollectedLine(_ computed: DeviceListComputed) -> some View {
-        let listed = DeviceListText.listedNotCollected(store.notCollected, shown: computed.columns)
+        // The workspace's reasons first; a listed device's own reason names a fact it lacks.
+        let reasons = store.notCollected.merging(computed.deviceNotCollected) { workspace, _ in
+            workspace
+        }
+        let listed = DeviceListText.listedNotCollected(reasons, shown: computed.columns)
         if let line = DeviceListText.notCollectedLine(listed) {
             let warning = listed.contains { DeviceListText.isWarning($0.reason) }
             Text(line)
