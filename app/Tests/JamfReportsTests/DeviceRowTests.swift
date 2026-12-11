@@ -1,6 +1,7 @@
 import XCTest
 @testable import JamfReports
 
+@MainActor
 final class DeviceRowTests: XCTestCase {
     private let rule = StaleRule(days: 30)
 
