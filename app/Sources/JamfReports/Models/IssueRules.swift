@@ -83,6 +83,34 @@ enum IssueFigure: String, CaseIterable, Sendable {
         }
     }
 
+    /// The device list behind a crossed row; nil for alerts, which are not devices, and for stale
+    /// Macs on Jamf School. A count carries the figure shown; a share does not, because a
+    /// percentage cannot be compared with a list count. On current OS opens the devices behind.
+    func query(shown count: Int?, in products: EnvironmentProducts) -> DeviceQuery? {
+        let mobile: Set<DevicePlatform> = products.isSchool ? [] : DevicePlatform.mobile
+        func list(
+            _ platforms: Set<DevicePlatform>, _ predicate: DevicePredicate,
+            _ figure: ShownFigure.Figure? = nil
+        ) -> DeviceQuery {
+            DeviceQuery(
+                platforms: platforms, predicates: [predicate],
+                shown: figure.flatMap { kind in count.map { ShownFigure(count: $0, figure: kind) } })
+        }
+        switch self {
+        case .fileVault: return list([.macOS], .reading(.fileVault, .off))
+        case .patch: return list([.macOS], .reading(.patchFailures, .some))
+        case .staleMacs:
+            return products.isSchool ? nil : list([.macOS], .reason(.stale), .staleMacs)
+        case .staleDevices: return list(mobile, .reason(.stale), .other)
+        case .onCurrentOS: return list(mobile, .reason(.osBehind))
+        case .jailbroken: return list(mobile, .reason(.jailbroken), .other)
+        case .protectDisconnected: return list([.macOS], .reason(.agentDisconnected), .other)
+        case .protectSignaturesBehind:
+            return list([.macOS], .reason(.signaturesBehind), .other)
+        case .protectHighAlerts: return nil
+        }
+    }
+
     var displayName: String {
         switch self {
         case .fileVault: L("FileVault")
@@ -176,6 +204,8 @@ struct IssueRow: Sendable, Equatable, Identifiable {
     let measuredDays: Int
     let ageKind: IssueAgeKind?
     let link: Tab?
+    /// The device list the row opens, ahead of `link`; nil for a row that is not devices.
+    var query: DeviceQuery? = nil
 }
 
 /// What the issues block and the collecting line read, built once off the main actor.
@@ -279,7 +309,10 @@ enum IssueRules {
                 key: rule.key, figure: rule.figure, comparison: rule.comparison, level: rule.level,
                 value: reading?.value, count: reading?.count, total: reading?.total, state: state,
                 runStart: start, measuredDays: days, ageKind: kind,
-                link: rule.figure.link(in: products))
+                link: rule.figure.link(in: products),
+                query: rule.figure.query(
+                    shown: reading?.count ?? reading.map { Int($0.value.rounded()) },
+                    in: products))
         }
         guard newest.summary.date == judged.date else {
             return make(.notMeasured(lastMeasured: newest.summary.date), reading: nil)

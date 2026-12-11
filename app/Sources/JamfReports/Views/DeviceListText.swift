@@ -15,7 +15,9 @@ enum DeviceListText {
     static func filters(
         _ query: DeviceQuery, rule: StaleRule, sources: Set<DeviceSource>, asOf: String?
     ) -> String {
-        var parts = query.platforms.sorted { $0.rawValue < $1.rawValue }.map(platformName)
+        // Every platform but macOS is what a mobile count opens: one word, not six names.
+        var parts = query.platforms == DevicePlatform.mobile ? [L("Mobile")]
+            : query.platforms.sorted { $0.rawValue < $1.rawValue }.map(platformName)
         parts += query.predicates.map { words($0, rule: rule, sources: sources) }
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         if !search.isEmpty { parts.append(L("Search: \(search)")) }

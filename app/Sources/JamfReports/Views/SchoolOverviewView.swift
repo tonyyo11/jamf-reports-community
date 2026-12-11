@@ -56,7 +56,7 @@ struct SchoolOverviewView: View {
                         today: workspace.demoMode
                             ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()))
                 }
-                PlatformOverviewSection(overview: platforms, isSchool: true)
+                PlatformOverviewSection(overview: platforms)
                 if let health = SchoolDeviceHealth(snapshot, scanTurnedOff: scanTurnedOff) {
                     SchoolDeviceHealthCard(health: health)
                 }

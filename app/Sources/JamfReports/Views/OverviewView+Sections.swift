@@ -80,7 +80,7 @@ extension OverviewView {
                     formFactors: workspace.demoMode
                         ? DemoData.mobileFormFactorCounts : latest?.mobileFormFactorCounts,
                     subtitle: subtitle,
-                    onOpen: { navigate(to: .mobileFleet) },
+                    onOpen: { DeviceQuery(platforms: DevicePlatform.mobile).open() },
                     onOpenAudit: {
                         navigate(to: .audit, userInfo: [
                             MobileDevicesSection.userInfoKey: MobileDevicesSection.anchorID])
@@ -104,10 +104,8 @@ extension OverviewView {
             sub: caption,
             sparkValues: showsCardTrendLines ? spark : nil,
             sparkColor: Color(hex: sparkMetric.colorHex),
-            // The total adds mobile devices, which Computers does not list, so only a fleet
-            // with none opens there.
-            action: mobile == nil ? { navigate(to: .devices, userInfo: DevicesView.DeviceFilter.all.navigationUserInfo()) } : nil,
-            actionHint: L("Opens Computers, every Mac in the latest inventory"),
+            action: workspace.opensDeviceList ? { DeviceQuery().open() } : nil,
+            actionHint: L("Opens Devices, every device in the latest inventory"),
             footer: DevicePlatformBreakdown
                 .build(computers: computers, mobile: mobile, formFactors: formFactors)
                 .map { AnyView(DevicePlatformBar(breakdown: $0)) }

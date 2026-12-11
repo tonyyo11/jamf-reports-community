@@ -90,6 +90,7 @@ struct MobileDevicesSection: View {
     let findings: [AuditFinding]
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(WorkspaceStore.self) private var workspace
     @State private var selected: AuditFinding?
 
     var body: some View {
@@ -136,18 +137,17 @@ struct MobileDevicesSection: View {
 
     @ViewBuilder
     private func countView(_ finding: AuditFinding) -> some View {
-        if finding.affected > 0, let filter = finding.mobileFilter {
+        if finding.affected > 0, workspace.opensDeviceList,
+           let mobile = finding.mobileFilter.flatMap(MobileFinding.init(rawValue:)) {
             Button {
-                NotificationCenter.default.post(
-                    name: .navigateToTab, object: nil,
-                    userInfo: ["tab": Tab.mobileFleet.rawValue, MobileFinding.userInfoKey: filter])
+                mobile.query(shown: finding.affected, isSchool: workspace.isSchoolWorkspace).open()
             } label: {
                 Text(finding.affectedDisplay).font(.footnote.monospacedDigit()).underline()
             }
             .buttonStyle(.plain)
             .accessibilityLabel(
-                "\(finding.affectedDisplay) devices: \(finding.name). Open Mobile Devices.")
-            .help("Open Mobile Devices filtered to these devices.")
+                "\(finding.affectedDisplay) devices: \(finding.name). Open Devices.")
+            .help("Open Devices filtered to these devices.")
         } else {
             Text(finding.affectedDisplay).font(.footnote.monospacedDigit())
         }

@@ -4368,48 +4368,48 @@
         }
       }
     },
-    "%@ devices: %@. Open Mobile Devices." : {
+    "%@ devices: %@. Open Devices." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Geräte: %@. Mobile Geräte öffnen."
+            "value" : "%1$@ Geräte: %2$@. Geräte öffnen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ devices: %2$@. Open Mobile Devices."
+            "value" : "%1$@ devices: %2$@. Open Devices."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ dispositivos: %@. Abra Dispositivos móviles."
+            "value" : "%1$@ dispositivos: %2$@. Abra Dispositivos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ appareils : %@. Ouvrez Appareils mobiles."
+            "value" : "%1$@ appareils : %2$@. Ouvrez Appareils."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ dispositivi: %@. Aprire Dispositivi mobili."
+            "value" : "%1$@ dispositivi: %2$@. Aprire Dispositivi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@デバイス: %2$@。“モバイルデバイス”を開いてください。"
+            "value" : "%1$@デバイス: %2$@。“デバイス”を開いてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ dispositivos: %@. Abra Dispositivos móveis."
+            "value" : "%1$@ dispositivos: %2$@. Abra Dispositivos."
           }
         }
       }
@@ -111648,6 +111648,46 @@
         }
       }
     },
+    "Open Devices filtered to these devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräte, auf diese Geräte gefiltert, öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos filtrado por estos dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Appareils filtré sur ces appareils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi filtrato per questi dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのデバイスで絞り込んだデバイスを開きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos filtrado por estes dispositivos."
+          }
+        }
+      }
+    },
     "Open Full Computer Inventory" : {
       "localizations" : {
         "de" : {
@@ -112004,86 +112044,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Itens de Início"
-          }
-        }
-      }
-    },
-    "Open Mobile Devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mobilgeräte öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Dispositivos móviles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Appareils mobiles"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Dispositivi mobili"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モバイルデバイスを開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Dispositivos móveis"
-          }
-        }
-      }
-    },
-    "Open Mobile Devices filtered to these devices." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mobilgeräte, auf diese Geräte gefiltert, öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Dispositivos móviles filtrado por estos dispositivos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Appareils mobiles filtré sur ces appareils."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Dispositivi mobili filtrato per questi dispositivi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "これらのデバイスで絞り込んだモバイルデバイスを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Dispositivos móveis filtrado por estes dispositivos."
           }
         }
       }
@@ -113848,6 +113808,46 @@
         }
       }
     },
+    "Opens Devices, every device in the latest inventory" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Geräte mit jedem Gerät im neuesten Inventar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos con todos los dispositivos del inventario más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Appareils avec chaque appareil du dernier inventaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre Dispositivi con ogni dispositivo dell’inventario più recente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のインベントリのすべてのデバイスをデバイスで開きます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Dispositivos com todos os dispositivos do inventário mais recente"
+          }
+        }
+      }
+    },
     "Opens Devices, showing %@" : {
       "localizations" : {
         "de" : {
@@ -113884,46 +113884,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre Dispositivos com %@"
-          }
-        }
-      }
-    },
-    "Opens Health Audit" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet die Integritätsprüfung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Auditoría de estado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Audit de santé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apre Controllo di integrità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ヘルス監査を開きます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre a Auditoria de integridade"
           }
         }
       }

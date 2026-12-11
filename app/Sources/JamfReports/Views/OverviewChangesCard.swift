@@ -8,6 +8,7 @@ struct OverviewChangesCard: View {
     /// Today's date as the summaries write it; the card names the day when it differs.
     let today: String
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(WorkspaceStore.self) private var workspace
 
     var body: some View {
         Card(padding: 18) {
@@ -60,7 +61,8 @@ struct OverviewChangesCard: View {
     private func rows(_ rows: [OverviewChanges.Row]) -> some View {
         EqualHeightTileGrid(minTileWidth: 180, spacing: 8) {
             ForEach(rows) { row in
-                if let info = Self.navigation(for: row) {
+                if let info = Self.navigation(for: row),
+                   row.filter == nil || workspace.opensDeviceList {
                     Button {
                         NotificationCenter.default.post(
                             name: .navigateToTab, object: nil, userInfo: info)
@@ -80,7 +82,9 @@ struct OverviewChangesCard: View {
 
     /// The `.navigateToTab` post for a row; nil for a row that is text only.
     static func navigation(for row: OverviewChanges.Row) -> [String: String]? {
-        if let filter = row.filter { return filter.navigationUserInfo() }
+        if let filter = row.filter {
+            return DeviceQuery(platforms: [.macOS], predicates: [.change(filter)]).navigationUserInfo()
+        }
         return row.opens.map { ["tab": $0.rawValue] }
     }
 

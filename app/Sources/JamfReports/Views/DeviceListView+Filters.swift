@@ -33,11 +33,17 @@ extension DeviceListView {
 
     private func platformPicker(_ computed: DeviceListComputed) -> some View {
         let total = computed.platformCounts.reduce(0) { $0 + $1.count }
-        return Picker(L("Platform"), selection: platform) {
-            Text(L("All platforms (\(total))")).tag(DevicePlatform?.none)
+        // A mobile count's link opens several platforms at once; the menu names that choice.
+        let mobile = computed.platformCounts.filter { DevicePlatform.mobile.contains($0.platform) }
+        return Picker(L("Platform"), selection: $query.platforms) {
+            Text(L("All platforms (\(total))")).tag(Set<DevicePlatform>())
+            if query.platforms == DevicePlatform.mobile {
+                Text(L("\(L("Mobile")) (\(mobile.reduce(0) { $0 + $1.count }))"))
+                    .tag(DevicePlatform.mobile)
+            }
             ForEach(computed.platformCounts, id: \.platform) { entry in
                 Text(L("\(DeviceListText.platformName(entry.platform)) (\(entry.count))"))
-                    .tag(DevicePlatform?.some(entry.platform))
+                    .tag(Set([entry.platform]))
             }
         }
         .pickerStyle(.menu)
@@ -80,12 +86,6 @@ extension DeviceListView {
                 .foregroundStyle(warning ? Theme.Colors.warn : Theme.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var platform: Binding<DevicePlatform?> {
-        Binding(
-            get: { query.platforms.count == 1 ? query.platforms.first : nil },
-            set: { query.platforms = $0.map { [$0] } ?? [] })
     }
 
     private var needsAttention: Binding<Bool> {

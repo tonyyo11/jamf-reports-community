@@ -84,9 +84,11 @@ enum IssuesBlockText {
         !omit.contains(tab) && visibility.navigationRefusal(to: tab) == nil
     }
 
-    /// The row's link only when its screen can be reached; otherwise the row is plain text.
+    /// The row's link only when its screen can be reached; otherwise the row is plain text. A
+    /// row with a device list opens Devices, unless the workspace has no device list.
     static func link(_ row: IssueRow, reachable: (Tab) -> Bool) -> Tab? {
-        row.link.flatMap { reachable($0) ? $0 : nil }
+        if row.query != nil, reachable(.devices) { return .devices }
+        return row.link.flatMap { reachable($0) ? $0 : nil }
     }
 }
 
@@ -151,7 +153,9 @@ struct IssuesBlock: View {
             }
             Spacer(minLength: 8)
             if let link {
-                PNPButton(title: link.label, icon: "arrow.right", size: .sm) { navigate(link) }
+                PNPButton(title: link.label, icon: "arrow.right", size: .sm) {
+                    if link == .devices, let query = row.query { query.open() } else { navigate(link) }
+                }
                     .help("Opens \(link.label).")
             }
         }

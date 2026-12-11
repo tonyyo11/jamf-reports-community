@@ -1,0 +1,139 @@
+import XCTest
+@testable import JamfReports
+
+/// A linked count and the list it opens: the list's count equals the figure shown, or the list
+/// says why it differs. Each case asserts the exact count listed and the exact sentence.
+@MainActor
+final class CountLinkParityTests: XCTestCase {
+    private let rule = StaleRule(days: 30)
+    private let now = DemoData.referenceDate
+
+    private var rules: DeviceRules {
+        DeviceRules(staleRule: rule, contactGapDays: 7, securityPolicy: .default,
+                    certWarningDays: 30, securityAgent: nil)
+    }
+
+    private func demoStore() async -> FleetDeviceStore {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules, demoMode: true, products: .demo)
+        return store
+    }
+
+    private func listed(_ query: DeviceQuery, in store: FleetDeviceStore) async -> Int {
+        query.apply(to: store.devices, resolved: await store.resolve(query)).total
+    }
+
+    /// The sentence the list shows under its filter line for `query`.
+    private func sentence(_ query: DeviceQuery, listed: Int, noBinary: Int = 0) -> String? {
+        query.shown.flatMap { DeviceListText.difference($0, listed: listed, noBinary: noBinary) }
+    }
+
+    // MARK: - Stale Macs: the one figure counted from different data
+
+    /// Two Macs out of contact; one has no Jamf binary. The summary counts both, the list one.
+    private func staleFixture() throws -> [FleetDevice] {
+        let base = try XCTUnwrap(DemoData.deviceSnapshot.devices.first)
+        let old = now.addingTimeInterval(-90 * 86_400)
+        func mac(_ id: String, _ change: (inout DeviceInventoryRecord) -> Void) -> DeviceInventoryRecord {
+            var record = base
+            (record.id, record.jamfID, record.udid, record.serial) = (id, id, "UDID-\(id)", "SER\(id)")
+            (record.carriesDates, record.checkInDate, record.inventoryDate) = (true, old, old)
+            (record.contactDate, record.daysSinceContact) = (old, 90)
+            change(&record)
+            return record
+        }
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: true, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        facts.macRecords = [
+            mac("9101") { _ in },
+            mac("9102") { r in
+                (r.checkInDate, r.daysSinceContact, r.lastContact) = (nil, nil, "")
+                (r.managedState, r.neverInventoried) = ("Unmanaged", true)
+            },
+        ]
+        facts.judgedAt[.jamfProComputer] = now
+        return FleetDeviceStore.derive(facts, rules: rules)
+    }
+
+    func testStaleMacsDifferWhenAMacHasNoJamfBinary() throws {
+        let products = EnvironmentProducts(products: [.jamfPro], composition: .macsOnly)
+        let query = try XCTUnwrap(IssueFigure.staleMacs.query(shown: 2, in: products))
+        let count = query.apply(to: try staleFixture(), resolved: .none).total
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(
+            sentence(query, listed: count, noBinary: 1),
+            "The Overview counts 2 from compliance data, including Macs with no Jamf binary. "
+                + "This list shows 1 stale Mac from the device inventory. "
+                + "1 more is out of contact with no Jamf binary and is listed under that reason.")
+    }
+
+    func testStaleMacsAgreeWhenEveryStaleMacHasABinary() throws {
+        let products = EnvironmentProducts(products: [.jamfPro], composition: .macsOnly)
+        let query = try XCTUnwrap(IssueFigure.staleMacs.query(shown: 1, in: products))
+        let count = query.apply(to: try staleFixture(), resolved: .none).total
+        XCTAssertEqual(count, 1)
+        XCTAssertNil(sentence(query, listed: count))
+    }
+
+    // MARK: - The Overview's links on the demo fleet
+
+    func testTheDevicesTileAndPlatformCardsOpenTheirPlatforms() async {
+        let store = await demoStore()
+        let all = await listed(DeviceQuery(), in: store)
+        let macs = await listed(DeviceQuery(platforms: [.macOS]), in: store)
+        let mobile = await listed(DeviceQuery(platforms: DevicePlatform.mobile), in: store)
+        XCTAssertEqual(all, store.devices.count)
+        XCTAssertEqual(macs + mobile, all, "every device is a Mac or a mobile device")
+        XCTAssertEqual(macs, store.macRecords.count)
+    }
+
+    func testMobileFindingsCarryTheirCountAndListThoseDevices() async throws {
+        let store = await demoStore()
+        let summary = try XCTUnwrap(DemoData.mobileSummary)
+        let jailbroken = try XCTUnwrap(summary.jailbroken)
+        let query = MobileFinding.jailbreak.query(shown: jailbroken)
+        XCTAssertEqual(query.platforms, DevicePlatform.mobile)
+        XCTAssertEqual(query.predicates, [.reason(.jailbroken)])
+        let count = await listed(query, in: store)
+        XCTAssertEqual(count, jailbroken)
+        XCTAssertNil(sentence(query, listed: count))
+        XCTAssertEqual(MobileFinding.stale.query(shown: 3, isSchool: true).platforms, [],
+                       "a School workspace holds only School devices")
+    }
+
+    func testIssueRowsAgreeWithTheirListOrSayWhy() async throws {
+        let store = await demoStore()
+        let summary = try XCTUnwrap(DemoData.mobileSummary)
+        let jailbroken = try XCTUnwrap(summary.jailbroken)
+        let query = try XCTUnwrap(IssueFigure.jailbroken.query(shown: jailbroken, in: .demo))
+        let count = await listed(query, in: store)
+        XCTAssertEqual(count, jailbroken)
+        XCTAssertNil(sentence(query, listed: count))
+        let off = DeviceQuery(shown: ShownFigure(count: count + 2, figure: .other))
+        XCTAssertEqual(
+            sentence(off, listed: count),
+            "The Overview shows \(count + 2), counted when data was collected. "
+                + "This list shows \(count) from the device inventory.")
+    }
+
+    func testMobileCardLinesOpenTheDevicesBehindThem() throws {
+        let summary = try XCTUnwrap(DemoData.mobileSummary)
+        let tiles = summary.overviewTiles(format: .standard, formFactors: nil)
+        let mobile = DevicePlatform.mobile
+        XCTAssertEqual(tiles.map(\.query), [
+            DeviceQuery(platforms: mobile),
+            DeviceQuery(platforms: mobile, predicates: [.reason(.osBehind)]),
+            DeviceQuery(platforms: mobile, predicates: [.reason(.passcode)]),
+        ] + (tiles.count > 3 ? [nil] : []), "Needs attention opens the Health Audit")
+    }
+
+    func testAJamfProtectOnlyWorkspaceOffersNoDeviceList() {
+        let protect = EnvironmentProducts(products: [.protect], composition: .unknown)
+        XCTAssertFalse(WorkspaceStore.opensDeviceList(protect))
+        XCTAssertTrue(WorkspaceStore.opensDeviceList(
+            EnvironmentProducts(products: [.jamfPro, .protect], composition: .macsOnly)))
+        XCTAssertTrue(WorkspaceStore.opensDeviceList(
+            EnvironmentProducts(products: [.jamfSchool], composition: .unknown)))
+    }
+}

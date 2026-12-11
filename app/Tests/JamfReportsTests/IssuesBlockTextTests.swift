@@ -156,13 +156,30 @@ final class IssuesBlockTextTests: XCTestCase {
 
     func testLinkOnlyWhenTheScreenIsReachable() throws {
         let row = try firstRow(.fileVault, health([summary(9, fileVault: 80)]))
-        XCTAssertEqual(IssuesBlockText.link(row) { _ in true }, .securityPosture)
+        XCTAssertEqual(IssuesBlockText.link(row) { _ in true }, .devices, "the Macs behind it")
+        XCTAssertEqual(IssuesBlockText.link(row) { $0 != .devices }, .securityPosture,
+                       "no device list (Jamf Protect only): its screen")
         XCTAssertNil(IssuesBlockText.link(row) { _ in false })
         let school = EnvironmentProducts(products: [.jamfSchool], composition: .unknown)
         let stale = try XCTUnwrap(OverviewHealth.build(
             summaries: [summary(9, total: 40, stale: 3)], rules: [], products: school, now: now
         ).crossed.first)
         XCTAssertNil(IssuesBlockText.link(stale) { _ in true }, "School has no screen for it")
+    }
+
+    func testDeviceRowsCarryTheirListAndCountsCarryTheFigure() throws {
+        let fileVault = try firstRow(.fileVault, health([summary(9, fileVault: 80)]))
+        XCTAssertEqual(fileVault.query, DeviceQuery(
+            platforms: [.macOS], predicates: [.reading(.fileVault, .off)]), "a share: no figure")
+        let stale = try firstRow(.staleMacs, health([summary(9, total: 40, stale: 3)]))
+        XCTAssertEqual(stale.query, DeviceQuery(
+            platforms: [.macOS], predicates: [.reason(.stale)],
+            shown: ShownFigure(count: 3, figure: .staleMacs)))
+        let school = EnvironmentProducts(products: [.jamfSchool], composition: .unknown)
+        XCTAssertNil(IssueFigure.staleMacs.query(shown: 3, in: school))
+        XCTAssertEqual(IssueFigure.staleDevices.query(shown: 4, in: school)?.platforms, [],
+                       "a School workspace holds only School devices")
+        XCTAssertNil(IssueFigure.protectHighAlerts.query(shown: 2, in: school), "alerts, not devices")
     }
 
     func testARowReadsAsOneSentence() throws {

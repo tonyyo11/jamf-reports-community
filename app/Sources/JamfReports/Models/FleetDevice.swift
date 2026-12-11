@@ -73,6 +73,9 @@ enum DeviceSource: String, Codable, Sendable, CaseIterable {
 enum DevicePlatform: String, Codable, Sendable, CaseIterable {
     case macOS, iPadOS, iOS, tvOS, visionOS, watchOS, unknown
 
+    /// Every platform but macOS: what a mobile count opens.
+    static let mobile = Set(allCases).subtracting([.macOS])
+
     /// The platform word the summary and School rows use ("iPadOS", "macOS"); anything else is
     /// `unknown`.
     init(word: String?) {

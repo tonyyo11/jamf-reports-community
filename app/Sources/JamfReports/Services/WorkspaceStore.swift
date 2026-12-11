@@ -1430,6 +1430,14 @@ final class WorkspaceStore {
         TabVisibility.parse(hiddenRaw).limited(to: environmentProducts)
     }
 
+    /// Whether a count may open the device list. Devices is a core tab, so only the product
+    /// decides: a Jamf Protect-only workspace has none.
+    var opensDeviceList: Bool { Self.opensDeviceList(environmentProducts) }
+
+    nonisolated static func opensDeviceList(_ products: EnvironmentProducts) -> Bool {
+        TabVisibility.parse("").limited(to: products).navigationRefusal(to: .devices) == nil
+    }
+
     /// The products and device types of the active environment; the demo workspace's own in demo
     /// mode (`DemoData.environmentProducts(for:)`). A School
     /// profile whose config.yaml cannot be read is still School, and the Platform API login of a

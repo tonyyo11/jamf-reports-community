@@ -65,12 +65,18 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     // MARK: - Links
 
     /// The tab key beside the query, as JSON, for `.navigateToTab`'s user info.
-    func navigationUserInfo() -> [String: Any] {
-        var info: [String: Any] = ["tab": Tab.devices.rawValue]
+    func navigationUserInfo() -> [String: String] {
+        var info = ["tab": Tab.devices.rawValue]
         if let data = try? JSONEncoder().encode(self) {
             info[Self.userInfoKey] = String(decoding: data, as: UTF8.self)
         }
         return info
+    }
+
+    /// Opens the device list with this query. Senders check `WorkspaceStore.opensDeviceList`.
+    @MainActor func open() {
+        NotificationCenter.default.post(
+            name: .navigateToTab, object: nil, userInfo: navigationUserInfo())
     }
 
     /// Nil without a query, or when a carried `ChangeFilter` fails the stamp checks of

@@ -9,10 +9,18 @@ struct MobileOverviewTile: Identifiable, Equatable, Sendable {
     let caption: String
     /// True for the Needs attention line, which opens the Health Audit.
     var opensAudit = false
+    /// The devices behind the line, opened in the device list.
+    var query: DeviceQuery? = nil
 
     var id: String { label }
 
     static var unreported: String { L("Not reported") }
+
+    func opening(_ query: DeviceQuery) -> Self {
+        var copy = self
+        copy.query = query
+        return copy
+    }
     static let dash = "—"
 }
 
@@ -25,17 +33,20 @@ extension MobileSummary {
     /// Needs attention, which is left out when it is 0. `formFactors` is the same summary's
     /// `mobileFormFactorCounts`.
     func overviewTiles(format: PercentFormat, formFactors: [String: Int]?) -> [MobileOverviewTile] {
+        let mobile = DevicePlatform.mobile
         var tiles = [
-            Self.devicesTile(formFactors, managed: managed),
+            Self.devicesTile(formFactors, managed: managed)
+                .opening(DeviceQuery(platforms: mobile)),
+            // A share opens the devices that keep it down.
             Self.shareTile(L("OS current"), osCurrent, format: format) {
                 $0.of == 1 ? L("\($0.met) of \($0.of) device with a listed version")
                     : L("\($0.met) of \($0.of) devices with a listed version")
-            },
+            }.opening(DeviceQuery(platforms: mobile, predicates: [.reason(.osBehind)])),
             Self.shareTile(L("Passcode compliant"), passcode, format: format) {
                 // "0 of 1 device reporting" read as nothing reporting; the count is compliant.
                 $0.of == 1 ? L("\($0.met) of \($0.of) reporting device")
                     : L("\($0.met) of \($0.of) reporting devices")
-            },
+            }.opening(DeviceQuery(platforms: mobile, predicates: [.reason(.passcode)])),
         ]
         if let attention = needsAttentionTile { tiles.append(attention) }
         return tiles

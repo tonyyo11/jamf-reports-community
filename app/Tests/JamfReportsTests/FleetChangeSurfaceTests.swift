@@ -275,8 +275,8 @@ final class FleetChangeSurfaceTests: XCTestCase {
         XCTAssertNil(built.benchmarkRow?.opens, "0 rules opens nothing")
         let info = try XCTUnwrap(OverviewChangesCard.navigation(for: try XCTUnwrap(byLabel["Enrolled"])))
         XCTAssertEqual(info["tab"], Tab.devices.rawValue)
-        XCTAssertEqual(info[ChangeFilter.userInfoKey].flatMap(ChangeFilter.init(json:)),
-                       byLabel["Enrolled"]?.filter)
+        XCTAssertEqual(DeviceQuery(userInfo: info)?.predicates,
+                       byLabel["Enrolled"].flatMap(\.filter).map { [.change($0)] })
         XCTAssertNil(OverviewChangesCard.navigation(for: try XCTUnwrap(byLabel["Went stale"])))
     }
 

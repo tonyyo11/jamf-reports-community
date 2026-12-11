@@ -109,7 +109,7 @@ struct FleetOverviewView: View {
         }
 
         stabilityTrendCard(for: row)
-        PlatformOverviewSection(overview: row.platforms, isSchool: row.isSchool)
+        PlatformOverviewSection(overview: row.platforms)
         FleetDeviceMapsSection(summary: row.summary)
         summaryDetailsCard(for: row)
     }

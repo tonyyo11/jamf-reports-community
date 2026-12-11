@@ -2,19 +2,18 @@ import Charts
 import SwiftUI
 
 /// The cross-platform overview (`PlatformOverview`): one card per platform with its counts, OS
-/// breakdown and version adoption over time, and the button that opens its device list. Jamf
-/// Pro opens Computers or Mobile Devices; Jamf School opens School Devices for every platform.
-/// Draws nothing when the newest summary has no OS map.
+/// breakdown and version adoption over time, and the button that opens its devices in the
+/// device list. Draws nothing when the newest summary has no OS map.
 struct PlatformOverviewSection: View {
     let overview: PlatformOverview
-    let isSchool: Bool
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(WorkspaceStore.self) private var workspace
 
     var body: some View {
         if !overview.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(overview.platforms, id: \.name) { platform in
-                    PlatformOverviewCard(platform: platform, opens: tab(for: platform))
+                    PlatformOverviewCard(platform: platform, opens: query(for: platform))
                 }
                 if overview.platformsOmitted > 0 {
                     Text("\(overview.platforms.count) of \(overview.platforms.count + overview.platformsOmitted) shown")
@@ -29,15 +28,16 @@ struct PlatformOverviewSection: View {
         }
     }
 
-    private func tab(for platform: PlatformOverview.Platform) -> Tab {
-        if isSchool { return .schoolDevices }
-        return platform.isMac ? .devices : .mobileFleet
+    /// The platform's devices; nil where the workspace has no device list.
+    private func query(for platform: PlatformOverview.Platform) -> DeviceQuery? {
+        guard workspace.opensDeviceList else { return nil }
+        return DeviceQuery(platforms: [DevicePlatform(word: platform.name)])
     }
 }
 
 private struct PlatformOverviewCard: View {
     let platform: PlatformOverview.Platform
-    let opens: Tab
+    let opens: DeviceQuery?
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -64,12 +64,11 @@ private struct PlatformOverviewCard: View {
         HStack {
             SectionHeader(title: platform.name)
             Spacer(minLength: 8)
-            PNPButton(title: L("View all \(platform.name) devices"), icon: opens.sfSymbol,
-                      size: .sm) {
-                NotificationCenter.default.post(
-                    name: .navigateToTab, object: nil, userInfo: ["tab": opens.rawValue])
+            if let opens {
+                PNPButton(title: L("View all \(platform.name) devices"),
+                          icon: Tab.devices.sfSymbol, size: .sm) { opens.open() }
+                    .help(L("Open \(Tab.devices.label)"))
             }
-            .help(L("Open \(opens.label)"))
         }
     }
 

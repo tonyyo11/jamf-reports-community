@@ -105,11 +105,13 @@ extension OverviewView {
                     HStack {
                         detailHint(for: metric)
                         Spacer()
-                        ForEach(Self.relatedDestinations(for: metric)) { destination in
+                        ForEach(relatedDestinations(metric, latest: values.last)) { destination in
                             PNPButton(
                                 title: destination.title, icon: destination.tab.sfSymbol, size: .sm
                             ) {
-                                navigate(to: destination.tab, userInfo: destination.userInfo)
+                                if let query = destination.query { query.open() } else {
+                                    navigate(to: destination.tab)
+                                }
                             }
                             .help(destination.help)
                         }
@@ -143,8 +145,10 @@ extension OverviewView {
                             .font(.footnote)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                         Spacer()
-                        PNPButton(title: L("Open all Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
-                            navigate(to: .devices)
+                        if workspace.opensDeviceList {
+                            PNPButton(title: L("Open all Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
+                                DeviceQuery(platforms: [.macOS]).open()
+                            }
                         }
                     }
                 }
@@ -343,72 +347,113 @@ extension OverviewView {
             .foregroundStyle(Theme.Text.tertiary(contrast))
     }
 
-    /// A metric drill-down's buttons: where it leads, and the Computers filter that lists the
-    /// Macs behind the metric when there is one.
+    /// A metric drill-down's buttons: where it leads, and the device list behind the metric
+    /// when there is one.
     struct RelatedDestination: Identifiable, Equatable {
         let tab: Tab
-        let filter: DevicesView.DeviceFilter?
-        var id: String { "\(tab.rawValue)|\(filter?.rawValue ?? "")" }
+        let query: DeviceQuery?
+        var id: String { "\(tab.rawValue)|\(label ?? "")" }
 
-        init(_ tab: Tab, filter: DevicesView.DeviceFilter? = nil) {
+        init(_ tab: Tab, query: DeviceQuery? = nil) {
             self.tab = tab
-            self.filter = filter
+            self.query = query
         }
 
-        /// The `.navigateToTab` post; a filter rides only on a post to Computers.
-        var userInfo: [String: String] {
-            filter?.navigationUserInfo() ?? ["tab": tab.rawValue]
+        /// The list's one condition in words ("Stale", "FileVault off"); nil for a whole platform.
+        var label: String? {
+            switch query?.predicates.first {
+            case nil: nil
+            case .reason(let reason)?: reason.title
+            case .reading(.patchFailures, _)?: L("Patch")
+            case .reading(.fileVault, .off)?: L("FileVault off")
+            case .reading(.sip, .off)?: L("SIP off")
+            case .reading(.firewall, .off)?: L("Firewall off")
+            case .reading(.gatekeeper, .off)?: L("Gatekeeper off")
+            case .reading(.managed, .off)?: L("Not managed")
+            case .reading(.supervised, .off)?: L("Not supervised")
+            case let predicate?:
+                DeviceListText.words(predicate, rule: StaleRule(days: 30), sources: [])
+            }
         }
 
         var title: String {
-            guard let filter, filter != .all else { return tab.label }
-            return L("\(tab.label): \(filter.label)")
+            guard let label else { return tab.label }
+            return L("\(tab.label): \(label)")
         }
 
         var help: String {
-            guard let filter, filter != .all else { return L("Opens \(tab.label)") }
-            return L("Opens \(tab.label), filtered to \(filter.label)")
+            guard let label else { return L("Opens \(tab.label)") }
+            return L("Opens \(tab.label), filtered to \(label)")
         }
     }
 
-    /// Every filter here lists the Macs the metric is about or its complement (Computers has
-    /// no filter for Macs that are on a current macOS or have an agent installed), and the
-    /// button's title names the filter, so none claims to open the metric's own set.
-    nonisolated static func relatedDestinations(
-        for metric: TrendSeries.Metric
+    /// The drill-down's buttons on this workspace: no device list where it has none.
+    func relatedDestinations(
+        _ metric: TrendSeries.Metric, latest: Double?
     ) -> [RelatedDestination] {
+        Self.relatedDestinations(for: metric, shown: latest.map { Int($0.rounded()) })
+            .filter { $0.query == nil || workspace.opensDeviceList }
+    }
+
+    /// Every list here holds the devices the metric is about or its complement, and the button's
+    /// title names the condition. A count carries the figure shown (`shown`); a share does not.
+    nonisolated static func relatedDestinations(
+        for metric: TrendSeries.Metric, shown: Int? = nil
+    ) -> [RelatedDestination] {
+        let mobile = DevicePlatform.mobile
+        func devices(
+            _ platforms: Set<DevicePlatform>, _ predicate: DevicePredicate? = nil,
+            counted figure: ShownFigure.Figure? = nil
+        ) -> RelatedDestination {
+            RelatedDestination(.devices, query: DeviceQuery(
+                platforms: platforms, predicates: predicate.map { [$0] } ?? [],
+                shown: figure.flatMap { kind in shown.map { ShownFigure(count: $0, figure: kind) } }))
+        }
+        let off: (DeviceFact) -> DevicePredicate = { .reading($0, .off) }
         switch metric {
         case .stability:
-            [.init(.trends), .init(.audit)]
+            return [.init(.trends), .init(.audit)]
         case .stale:
-            [.init(.devices, filter: .stale)]
+            return [devices([.macOS], .reason(.stale), counted: .staleMacs)]
         case .patch:
-            [.init(.devices, filter: .patch)]
+            return [devices([.macOS], .reading(.patchFailures, .some))]
         case .fileVault:
-            [.init(.devices, filter: .fileVaultOff)]
+            return [devices([.macOS], off(.fileVault))]
         case .activeDevices, .osCurrent, .managedDevices:
-            [.init(.devices, filter: .all)]
+            return [devices([.macOS])]
         case .compliance, .securityScore, .mscpBandTrend:
-            [.init(.securityPosture), .init(.compliancePosture)]
+            return [.init(.securityPosture), .init(.compliancePosture)]
         case .edrAgent, .agent:
-            [.init(.devices, filter: .all), .init(.config)]
-        case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
-             .mobileDataProtection, .mobileStale, .mobileJailbroken:
-            [.init(.mobileFleet)]
-        case .protectComputers, .protectMatched, .protectOpenAlerts,
-             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
-            [.init(.protectDashboard)]
+            return [devices([.macOS]), .init(.config)]
+        case .mobileManaged: return [devices(mobile, off(.managed))]
+        case .mobileSupervised: return [devices(mobile, off(.supervised))]
+        case .mobilePasscode: return [devices(mobile, .reason(.passcode))]
+        case .mobileDataProtection: return [devices(mobile, .reason(.dataProtection))]
+        case .mobileOSCurrent: return [devices(mobile, .reason(.osBehind))]
+        case .mobileStale: return [devices(mobile, .reason(.stale), counted: .other)]
+        case .mobileJailbroken: return [devices(mobile, .reason(.jailbroken), counted: .other)]
+        case .protectDisconnected:
+            return [.init(.protectDashboard),
+                    devices([.macOS], .reason(.agentDisconnected), counted: .other)]
+        case .protectSignaturesBehind:
+            return [.init(.protectDashboard),
+                    devices([.macOS], .reason(.signaturesBehind), counted: .other)]
+        case .protectAgentBehind:
+            return [.init(.protectDashboard),
+                    devices([.macOS], .reason(.agentBehindInstaller), counted: .other)]
+        case .protectComputers, .protectMatched, .protectOpenAlerts:
+            return [.init(.protectDashboard)]
         case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
-            [.init(.sources)]
+            return [.init(.sources)]
         case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
              .appInstallersAtLevel, .patchPoliciesAtLevel:
-            [.init(.audit)]
+            return [.init(.audit)]
         case .sip:
-            [.init(.securityPosture), .init(.devices, filter: .sipOff)]
+            return [.init(.securityPosture), devices([.macOS], off(.sip))]
         case .firewall:
-            [.init(.securityPosture), .init(.devices, filter: .firewallOff)]
+            return [.init(.securityPosture), devices([.macOS], off(.firewall))]
         case .gatekeeper:
-            [.init(.securityPosture), .init(.devices, filter: .gatekeeperOff)]
+            return [.init(.securityPosture), devices([.macOS], off(.gatekeeper))]
         }
     }
 

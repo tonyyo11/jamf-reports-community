@@ -105,7 +105,9 @@ final class OverviewIssuesPlacementTests: XCTestCase {
     }
 
     func testNoLinkForAScreenTheSidebarHides() throws {
-        let row = try crossedRow(.fileVault, products: pro)
+        // A device row opens Devices, a core tab no one can hide; alerts open Jamf Protect.
+        let products = EnvironmentProducts(products: [.jamfPro, .protect], composition: .macsOnly)
+        let row = try crossedRow(.protectHighAlerts, products: products)
         let target = try XCTUnwrap(row.link)
         let shown = TabVisibility()
         let hidden = TabVisibility(hidden: [target])

@@ -213,6 +213,15 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
 
     // MARK: - Navigation
 
+    /// The devices behind the finding in the device list, carrying the count shown. Jamf
+    /// School devices are every device of a School workspace, so no platform is set there.
+    func query(shown count: Int, isSchool: Bool = false) -> DeviceQuery {
+        DeviceQuery(
+            platforms: isSchool ? [] : DevicePlatform.mobile,
+            predicates: [.reason(AttentionReason(mobile: self) ?? .stale)],
+            shown: ShownFigure(count: count, figure: .other))
+    }
+
     /// The `.navigateToTab` userInfo key that carries a filter's raw value.
     static let userInfoKey = "mobileFilter"
 

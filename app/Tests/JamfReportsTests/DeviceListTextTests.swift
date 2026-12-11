@@ -102,6 +102,9 @@ final class DeviceListTextTests: XCTestCase {
             DeviceListText.filters(query, rule: rule, sources: [.jamfProComputer], asOf: nil),
             "macOS · Stale: Macs: no check-in for more than 30 days · FileVault: Off · "
             + "Any of: OS: 15.6, No contact for over 90 days · Search: lab")
+        XCTAssertEqual(DeviceListText.filters(
+            DeviceQuery(platforms: DevicePlatform.mobile, predicates: [.reason(.jailbroken)]),
+            rule: rule, sources: [.jamfProMobile], asOf: nil), "Mobile · Jailbroken")
     }
 
     func testOnlyUndrawnFactsAreListedAsNotCollected() {

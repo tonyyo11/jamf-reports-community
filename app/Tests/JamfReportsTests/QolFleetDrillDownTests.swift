@@ -75,20 +75,27 @@ final class QolFleetDrillDownTests: XCTestCase {
         }
     }
 
-    func testMetricDrillDownButtonsNameTheirFilter() {
-        let fileVault = OverviewView.relatedDestinations(for: .fileVault)
-        XCTAssertEqual(fileVault.map(\.filter), [.fileVaultOff])
+    func testMetricDrillDownButtonsNameTheirList() {
+        let fileVault = OverviewView.relatedDestinations(for: .fileVault, shown: 4)
+        XCTAssertEqual(fileVault.map(\.query), [DeviceQuery(
+            platforms: [.macOS], predicates: [.reading(.fileVault, .off)])], "a share carries no figure")
         XCTAssertEqual(fileVault.first?.title, "Devices: FileVault off")
-        XCTAssertEqual(OverviewView.relatedDestinations(for: .stale).first?.filter, .stale)
-        XCTAssertEqual(OverviewView.relatedDestinations(for: .patch).first?.filter, .patch)
+        XCTAssertEqual(
+            OverviewView.relatedDestinations(for: .stale, shown: 7).first?.query,
+            DeviceQuery(platforms: [.macOS], predicates: [.reason(.stale)],
+                        shown: ShownFigure(count: 7, figure: .staleMacs)))
+        XCTAssertEqual(
+            OverviewView.relatedDestinations(for: .mobileJailbroken, shown: 2).first?.query,
+            DeviceQuery(platforms: DevicePlatform.mobile, predicates: [.reason(.jailbroken)],
+                        shown: ShownFigure(count: 2, figure: .other)))
+        XCTAssertEqual(OverviewView.relatedDestinations(for: .patch).first?.query?.predicates,
+                       [.reading(.patchFailures, .some)])
         XCTAssertEqual(OverviewView.relatedDestinations(for: .osCurrent).first?.title, "Devices")
         for metric in TrendSeries.Metric.allCases + TrendSeries.Metric.mobileMetrics {
             for destination in OverviewView.relatedDestinations(for: metric) {
-                XCTAssertEqual(destination.userInfo["tab"], destination.tab.rawValue)
-                if destination.filter == nil {
-                    XCTAssertNil(destination.userInfo[DevicesView.DeviceFilter.userInfoKey])
-                }
+                XCTAssertEqual(destination.query != nil, destination.tab == .devices, "\(metric)")
             }
         }
     }
+
 }
