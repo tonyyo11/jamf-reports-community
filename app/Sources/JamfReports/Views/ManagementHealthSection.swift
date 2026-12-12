@@ -59,9 +59,7 @@ struct ManagementHealthSection: View {
                 value: count == 1 ? L("1 Mac") : L("\(count) Macs"),
                 tone: count > 0 ? .gap : .neutral,
                 breakdown: net.noPrestageSerialsLine,
-                opens: count > 0 ? DeviceQuery(
-                    platforms: [.macOS], predicates: [.noPrestage(net.stamps)],
-                    shown: ShownFigure(count: count, figure: .other)) : nil)
+                opens: net.noPrestageQuery)
             rowView(row)
         }
         if net.section == .judged {

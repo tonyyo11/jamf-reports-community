@@ -264,4 +264,42 @@ final class CountLinkParityTests: XCTestCase {
                                  recommendation: "", severity: "WARNING")
         XCTAssertNil(auditActionQuery(for: other, isSchool: false))
     }
+
+    func testNoPrestageRowListsItsMacs() async throws {
+        let net = DemoData.safetyNet
+        let query = try XCTUnwrap(net.noPrestageQuery)
+        XCTAssertEqual(query.predicates, [.noPrestage(net.stamps)])
+        let listed = await listed(query, in: await demoStore())
+        XCTAssertEqual(listed, net.noPrestageDevices.count)
+        XCTAssertNil(sentence(query, listed: listed))
+        XCTAssertNil(EnrollmentSafetyNet(section: .judged).noPrestageQuery, "no Macs, no link")
+    }
+
+    func testTheSecurityGapLinkListsTheMacsWithAGap() async {
+        let listed = await listed(SecurityPostureView.securityGapQuery, in: await demoStore())
+        XCTAssertEqual(listed, DemoData.deviceSnapshot.securityGapCount)
+    }
+
+    /// The summary counts the whole fleet and the demo list holds a sample, so each version
+    /// row lists some of its Macs (its version text matches theirs) and says why it differs.
+    func testExposedVersionsListMacsOnThatVersion() async throws {
+        let store = await demoStore()
+        let exposure = try XCTUnwrap(DemoData.securityPostureSnapshot.exposure)
+        XCTAssertFalse(exposure.exposed.isEmpty)
+        for row in exposure.exposed {
+            let query = SecurityPostureView.exposureQuery(row)
+            let listed = await listed(query, in: store)
+            XCTAssertGreaterThan(listed, 0, row.version)
+            XCTAssertEqual(listed == row.macs, sentence(query, listed: listed) == nil, row.version)
+        }
+    }
+
+    func testASchoolMobileAuditFindingOpensEverySchoolDevice() {
+        let finding = AuditFinding(name: "Stale", affected: 3, category: MobileFinding.category,
+                                   recommendation: "", severity: "WARNING",
+                                   mobileFilter: MobileFinding.stale.rawValue)
+        XCTAssertEqual(auditActionQuery(for: finding, isSchool: true)?.platforms, [])
+        XCTAssertEqual(auditActionQuery(for: finding, isSchool: false)?.platforms,
+                       DevicePlatform.mobile)
+    }
 }

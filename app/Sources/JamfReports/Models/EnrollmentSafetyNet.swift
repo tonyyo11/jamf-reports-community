@@ -101,6 +101,14 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
     /// The serial keys finding A lists, for the Computers filter.
     var noPrestageKeys: Set<String> { Set(noPrestageDevices.compactMap(\.key)) }
 
+    /// Finding A's Macs on Devices, carrying the row's count; nil when there are none.
+    var noPrestageQuery: DeviceQuery? {
+        let count = noPrestageDevices.count
+        guard count > 0 else { return nil }
+        return DeviceQuery(platforms: [.macOS], predicates: [.noPrestage(stamps)],
+                           shown: ShownFigure(count: count, figure: .other))
+    }
+
     /// The privileges to name when jamf-cli names none.
     static let devicesPrivilege = "Read Device Enrollment Program Instances"
     static let scopePrivilege = "Read Computer PreStage Enrollments"
