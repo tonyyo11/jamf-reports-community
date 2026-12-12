@@ -374,7 +374,7 @@ struct PatchView: View {
                                 $0 == 1 ? L("\($0) device with patch failures")
                                     : L("\($0) devices with patch failures")
                             } ?? L("No failure scan collected"))
-                            .countHelp(.patchTitleFailures)
+                            .countHelp(.patchFailures(failureCount))
                     }
                     .width(min: 60, ideal: 60)
                 }

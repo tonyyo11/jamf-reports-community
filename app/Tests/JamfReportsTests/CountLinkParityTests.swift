@@ -324,4 +324,22 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(Set(expected.keys), Set(CountHelp.allCases))
         for help in CountHelp.allCases { XCTAssertEqual(help.text, expected[help], "\(help)") }
     }
+
+    /// The counts that get a reason only sometimes: the server's findings, the one device row
+    /// or tile on a School card, and a Patch cell that holds a number.
+    func testConditionalCountsSayWhyOnlyWhenTheyAreDeviceCounts() {
+        let server = AuditFinding(name: "Unused policies", affected: 4, category: "Policies",
+                                  recommendation: "", severity: "WARNING")
+        let contactGap = AuditFinding(name: "Checked in, no inventory", affected: 3,
+                                      category: "Contact gap", recommendation: "",
+                                      severity: "WARNING")
+        XCTAssertEqual(CountHelp.auditAffected(server), .serverAuditAffected)
+        XCTAssertNil(CountHelp.auditAffected(contactGap), "the app's finding opens its Macs")
+        XCTAssertEqual(SchoolDeviceHealth.Item.allCases.compactMap(CountHelp.schoolHealth),
+                       [.adeNotEnrolled])
+        XCTAssertEqual(CountHelp.inJamfSchool(resource: "Devices"), .schoolInJamfSchool)
+        XCTAssertNil(CountHelp.inJamfSchool(resource: "Users"))
+        XCTAssertEqual(CountHelp.patchFailures(0), .patchTitleFailures)
+        XCTAssertNil(CountHelp.patchFailures(nil), "a dash for no failure scan is not a count")
+    }
 }

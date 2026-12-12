@@ -13,6 +13,26 @@ enum CountHelp: CaseIterable, Sendable {
     case serverAuditAffected
     case deploymentHealth, blueprintRow, groupMembers, schoolInJamfSchool
 
+    /// The server audit's findings; the app's own findings open their devices.
+    static func auditAffected(_ finding: AuditFinding) -> CountHelp? {
+        auditActionQuery(for: finding, isSchool: false) == nil ? .serverAuditAffected : nil
+    }
+
+    /// Only the purchased-not-enrolled row counts devices; the rest count users, groups, classes.
+    static func schoolHealth(_ item: SchoolDeviceHealth.Item) -> CountHelp? {
+        item == .adeNotEnrolled ? .adeNotEnrolled : nil
+    }
+
+    /// jamf-cli's own "Devices" label: the one device count on the "In Jamf School" card.
+    static func inJamfSchool(resource: String) -> CountHelp? {
+        resource == "Devices" ? .schoolInJamfSchool : nil
+    }
+
+    /// A dash for no failure scan is not a count.
+    static func patchFailures(_ count: Int?) -> CountHelp? {
+        count == nil ? nil : .patchTitleFailures
+    }
+
     var text: String {
         switch self {
         case .complianceBand, .benchmarkDevices, .ddmBucket, .extensionAttributeValue,
@@ -37,8 +57,8 @@ enum CountHelp: CaseIterable, Sendable {
 }
 
 extension View {
-    /// The reason a count is not linked, as a tooltip and a VoiceOver hint.
-    func countHelp(_ help: CountHelp) -> some View {
-        self.help(help.text).accessibilityHint(help.text)
+    /// The reason a count is not linked, as a tooltip and a VoiceOver hint; nil adds neither.
+    func countHelp(_ help: CountHelp?) -> some View {
+        self.help(help?.text ?? "").accessibilityHint(help?.text ?? "")
     }
 }
