@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v3.json
+# CodeRabbit PR review. A second reviewer outside the Claude toolchain that writes and
+# triages most of this repo, and a first pass on community PRs from forks.
+version: 3
+language: en-US
+
+reviews:
+  behavior:
+    profile: chill
+    path_filters:
+      - "!app/Package.resolved"
+      - "!app/Tests/JamfReportsTests/Fixtures/**"
+      - "!**/*.png"
+    code_guidelines:
+      filePatterns:
+        - "CLAUDE.md"
+        - "AGENTS.md"
+  auto_review:
+    drafts: false
+    # Most PRs target the release branch (dev/x-y-z) and upper gh-stack layers target
+    # the layer below; without this only PRs into main get reviewed.
+    base_branches:
+      - ".*"
+    # Dependabot PRs carry this label.
+    labels:
+      - "!dependencies"
+  output:
+    summary:
+      # The default rewrites the PR description; keep the summary in CodeRabbit's own comment.
+      placement: walkthrough
