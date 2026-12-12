@@ -280,6 +280,9 @@ struct OSDistribution: Identifiable, Sendable {
     let pct: Double
     let colorHex: UInt32
     let current: Bool
+    /// The release the row counts ("15.4", `OSVersionName.normalized`), for its Devices link;
+    /// nil for a pooled "Other" row, which opens nothing.
+    var release: String? = nil
 }
 
 // MARK: - Security agents

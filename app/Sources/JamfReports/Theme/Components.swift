@@ -502,6 +502,8 @@ struct StatTile: View {
     var actionHint: String? = nil
     /// Drawn under the caption and trend line, inside the tile (the Devices tile's platform bar).
     var footer: AnyView? = nil
+    /// The tile whose list is showing, when tiles choose between lists on one screen.
+    var selected: Bool = false
 
     @State private var hovering = false
 
@@ -569,8 +571,10 @@ struct StatTile: View {
         .background(Theme.Colors.winBG2)
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous)
-                .strokeBorder(hovering ? Theme.Colors.gold.opacity(0.7) : Theme.Colors.hairlineStrong,
-                              lineWidth: hovering ? 1 : 0.5)
+                .strokeBorder(
+                    Self.outlined(hovering: hovering, selected: selected)
+                        ? Theme.Colors.gold.opacity(selected ? 1 : 0.7) : Theme.Colors.hairlineStrong,
+                    lineWidth: Self.outlined(hovering: hovering, selected: selected) ? 1 : 0.5)
         )
         .overlay(alignment: .topTrailing) {
             // An overlay, so an actionable tile is laid out exactly as an inert one.
@@ -585,6 +589,12 @@ struct StatTile: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fullAccessibilityLabel)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// A gold outline while hovered or selected, so a click on a tile visibly changes something.
+    nonisolated static func outlined(hovering: Bool, selected: Bool) -> Bool {
+        hovering || selected
     }
 
     private var fullAccessibilityLabel: String {

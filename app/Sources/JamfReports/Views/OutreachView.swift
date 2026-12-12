@@ -152,7 +152,8 @@ struct OutreachView: View {
                     // The table lists the Offline, Inactive and Dormant tiers; Recent is not
                     // stale and has no list here.
                     action: tier == .recent ? nil : { selectedTier = tier },
-                    actionHint: L("Shows the \(tier.label) computers in the table below")
+                    actionHint: L("Shows the \(tier.label) computers in the table below"),
+                    selected: tier != .recent && tier == selectedTier
                 )
                 .overlay(
                     // Color accent on left edge for each tier

@@ -174,6 +174,8 @@ enum DeviceField: String, Codable, Sendable {
     case osVersion, model, modelFamily, enrollmentMethod
     /// "macOS 15": the platform and major, as the summary's OS maps key a version row.
     case osMajor
+    /// "15.4": the release, with "15.4.0" read as "15.4" as the macOS Distribution rows count it.
+    case osRelease
 
     func value(of device: FleetDevice) -> String? {
         switch self {
@@ -183,6 +185,7 @@ enum DeviceField: String, Codable, Sendable {
         case .enrollmentMethod: device.enrollmentMethod
         case .osMajor:
             SummaryDeviceMaps.osMajorKey(platform: device.platform.rawValue, version: device.osVersion)
+        case .osRelease: device.osVersion.map(OSVersionName.normalized)
         }
     }
 }

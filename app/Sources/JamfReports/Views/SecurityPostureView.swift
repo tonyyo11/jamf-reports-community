@@ -420,6 +420,10 @@ struct SecurityPostureView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
+            // Every row opens Devices; the arrow says so, as on the other linked rows.
+            Image(systemName: "chevron.right")
+                    .font(.caption2).foregroundStyle(Theme.Text.tertiary(contrast))
+                    .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
     }

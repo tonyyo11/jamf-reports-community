@@ -435,6 +435,39 @@ final class CountLinkParityTests: XCTestCase {
             + "device inventory.")
     }
 
+    /// A macOS Distribution row opens the Macs on its release ("15.4" takes "15.4.0" too) with
+    /// the row's count; a gap from the device store gets the list's sentence. The pooled row
+    /// and a workspace with no device list open nothing.
+    func testOSDistributionRowsOpenTheirRelease() throws {
+        var devices = derived(try contactRecords())
+        let versions = ["15.4", "15.4.0", "15.4.1"]
+        for index in devices.indices { devices[index].osVersion = versions[index % 3] }
+        let row = OSDistribution(version: "macOS 15.4", count: 3, pct: 60, colorHex: 0,
+                                 current: true, release: "15.4")
+        let query = try XCTUnwrap(OverviewView.osReleaseQuery(row, opensDeviceList: true))
+        let rows = query.apply(to: devices, resolved: .none).rows
+        XCTAssertEqual(rows.count, 2, "15.4 and 15.4.0, not 15.4.1")
+        XCTAssertEqual(query.shown, ShownFigure(count: 3, figure: .other))
+        XCTAssertNotNil(DeviceListText.difference(
+            try XCTUnwrap(query.shown), listed: rows.count, noBinary: 0))
+        let other = OSDistribution(version: "Other (2 versions)", count: 4, pct: 40,
+                                   colorHex: 0, current: false)
+        XCTAssertNil(OverviewView.osReleaseQuery(other, opensDeviceList: true))
+        XCTAssertNil(OverviewView.osReleaseQuery(row, opensDeviceList: false))
+        let built = OverviewLiveDataLoader.osDistribution(
+            counts: ["26.7.0": 2, "26.7": 1, "15.4": 1, "14.7": 1], latestByMajor: [:], limit: 2)
+        XCTAssertEqual(built.rows.map(\.release), ["26.7", nil], "the pooled row has no release")
+        XCTAssertTrue(DemoData.osDistribution.allSatisfy { $0.release != nil })
+        XCTAssertEqual(DemoData.osDistribution.first?.release, "15.4")
+    }
+
+    /// A tile outlines while hovered or while its list is showing (Offline Outreach's tiers).
+    func testATileOutlinesWhenSelected() {
+        XCTAssertTrue(StatTile.outlined(hovering: false, selected: true))
+        XCTAssertTrue(StatTile.outlined(hovering: true, selected: false))
+        XCTAssertFalse(StatTile.outlined(hovering: false, selected: false))
+    }
+
     /// V2: Group by shows while Needs attention groups by reason, so the grouping can be turned
     /// off, even in a workspace with no department, building or site values.
     func testGroupByOffersTheReasonWhileNeedsAttentionIsOn() {

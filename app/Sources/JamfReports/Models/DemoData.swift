@@ -163,7 +163,8 @@ enum DemoData {
         let colors = ChartPalette.hexes(for: .version, keys: rows.map(\.version), scheme: .dark)
         return zip(rows, colors).map { row, hex in
             OSDistribution(version: row.version, count: row.count, pct: row.pct,
-                           colorHex: hex, current: row.current)
+                           colorHex: hex, current: row.current,
+                           release: String(row.version.dropFirst("macOS ".count)))
         }
     }()
 

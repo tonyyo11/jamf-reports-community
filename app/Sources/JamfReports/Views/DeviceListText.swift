@@ -105,7 +105,7 @@ enum DeviceListText {
 
     static func fieldTitle(_ field: DeviceField) -> String {
         switch field {
-        case .osVersion, .osMajor: L("OS")
+        case .osVersion, .osMajor, .osRelease: L("OS")
         case .model: L("Model")
         case .modelFamily: L("Model family")
         case .enrollmentMethod: L("Enrollment method")

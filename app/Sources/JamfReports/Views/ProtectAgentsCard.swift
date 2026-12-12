@@ -39,7 +39,7 @@ struct ProtectAgentsCard: View {
         _ title: String, _ finding: ProtectAgentHealth.Finding, _ reason: AttentionReason
     ) -> some View {
         if let query = Self.query(finding, reason, opensDeviceList: workspace.opensDeviceList) {
-            Button { query.open() } label: { rowContent(title, finding) }
+            Button { query.open() } label: { rowContent(title, finding, linked: true) }
                 .buttonStyle(.plain)
                 .help(L("Open Devices filtered to these Macs."))
                 .accessibilityHint(L("Opens Devices filtered to these Macs."))
@@ -48,7 +48,9 @@ struct ProtectAgentsCard: View {
         }
     }
 
-    private func rowContent(_ title: String, _ finding: ProtectAgentHealth.Finding) -> some View {
+    private func rowContent(
+        _ title: String, _ finding: ProtectAgentHealth.Finding, linked: Bool = false
+    ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(title)
@@ -58,6 +60,11 @@ struct ProtectAgentsCard: View {
                 Text(Self.value(finding))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Theme.Colors.fg)
+                if linked {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2).foregroundStyle(Theme.Text.tertiary(contrast))
+                        .accessibilityHidden(true)
+                }
             }
             if let caption = Self.caption(finding) {
                 Text(caption)

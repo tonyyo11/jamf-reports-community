@@ -331,7 +331,8 @@ enum OverviewLiveDataLoader {
         var rows: [OSDistribution] = zip(shown, colors).map { entry, color -> OSDistribution in
             let current = SOFAFeedService.isCurrent(entry.key, latestByMajor: latestByMajor) == true
             return OSDistribution(version: "macOS \(entry.key)", count: entry.value,
-                                  pct: pct(entry.value), colorHex: color, current: current)
+                                  pct: pct(entry.value), colorHex: color, current: current,
+                                  release: entry.key)
         }
         let otherCount = total - shown.reduce(0) { $0 + $1.value }
         if otherCount > 0 {

@@ -19,18 +19,23 @@ extension DeviceListView {
                     groupPicker(computed)
                 }
                 exportButton(computed)
+            }
+            // Beside the filters it clears, so the bar above keeps to one row at the usual width.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(DeviceListText.filters(
+                    computed.query, rule: workspace.configState.staleRule,
+                    sources: computed.sources,
+                    asOf: DeviceListText.asOf(store.collected, sources: computed.sources)))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.Text.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if Self.hasLinkFilters(query), Self.changeFilters(in: query).isEmpty {
                     Button(L("Show all devices")) { query = Self.showingAll(query) }
                         .buttonStyle(.link)
+                        .font(.footnote)
+                        .fixedSize()
                 }
             }
-            Text(DeviceListText.filters(
-                computed.query, rule: workspace.configState.staleRule,
-                sources: computed.sources,
-                asOf: DeviceListText.asOf(store.collected, sources: computed.sources)))
-                .font(.footnote)
-                .foregroundStyle(Theme.Text.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if let note = DeviceListText.reasonGroupingNote(computed.query.group) {
                 Text(note).font(.footnote).foregroundStyle(Theme.Text.secondary)
             }

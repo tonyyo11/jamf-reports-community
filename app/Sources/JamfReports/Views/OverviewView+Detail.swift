@@ -132,12 +132,30 @@ extension OverviewView {
             Card(padding: Theme.Metrics.cardPad) {
                 VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
                     ForEach(osRows) { item in
-                        detailProgressRow(
+                        let row = detailProgressRow(
                             label: item.version,
                             value: item.pct,
                             trailing: "\(item.count) · \(percentFormat.text(item.pct))",
                             color: Color(hex: item.colorHex)
                         )
+                        if let query = Self.osReleaseQuery(
+                            item, opensDeviceList: workspace.opensDeviceList) {
+                            Button { query.open() } label: {
+                                HStack(spacing: 6) {
+                                    row
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                                        .accessibilityHidden(true)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(L("Open Devices filtered to these Macs."))
+                            .accessibilityHint(L("Opens Devices filtered to these Macs."))
+                        } else {
+                            row
+                        }
                     }
                     Divider().background(Theme.Colors.hairline)
                     HStack {
@@ -155,6 +173,15 @@ extension OverviewView {
                 }
             }
         }
+    }
+
+    /// A macOS Distribution row's Devices link: the Macs on that release, carrying the row's
+    /// count. The row counts the inventory summary, the list the device store, so a gap gets
+    /// the list's usual sentence. Nil for a pooled row or with no device list.
+    static func osReleaseQuery(_ row: OSDistribution, opensDeviceList: Bool) -> DeviceQuery? {
+        guard opensDeviceList, let release = row.release else { return nil }
+        return DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, release)],
+                           shown: ShownFigure(count: row.count, figure: .other))
     }
 
     private var failingRulesDetail: some View {
