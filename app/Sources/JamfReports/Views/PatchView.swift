@@ -194,6 +194,7 @@ struct PatchView: View {
                 sub: L("Weighted across all devices"),
                 fillsHeight: true
             )
+            .countHelp(.patchFleetCompliance)
             StatTile(
                 label: L("Compliant Titles"),
                 value: "\(snapshot.compliantTitleCount)",
@@ -358,6 +359,7 @@ struct PatchView: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .monospacedDigit()
                             .accessibilityLabel("\(title.onLatest) devices on latest version, \(title.total) total devices")
+                            .countHelp(.patchOnLatest)
                     }
                     .width(min: 74, ideal: 74)
 
@@ -372,6 +374,7 @@ struct PatchView: View {
                                 $0 == 1 ? L("\($0) device with patch failures")
                                     : L("\($0) devices with patch failures")
                             } ?? L("No failure scan collected"))
+                            .countHelp(.patchTitleFailures)
                     }
                     .width(min: 60, ideal: 60)
                 }

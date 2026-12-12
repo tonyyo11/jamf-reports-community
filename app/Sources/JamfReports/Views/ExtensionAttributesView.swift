@@ -425,6 +425,7 @@ struct ExtensionAttributesView: View {
                 .font(Theme.Fonts.mono(11))
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .monospacedDigit()
+                .countHelp(.extensionAttributeValue)
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 4)
@@ -467,6 +468,7 @@ struct ExtensionAttributesView: View {
                     }
                     .frame(height: min(220, max(120, CGFloat(distribution.top.count * 24))))
                     .accessibilityLabel("Value distribution for \(eaName) extension attribute")
+                    .countHelp(.extensionAttributeValue)
                     .accessibilityChartDescriptor(
                         BarDistributionChartDescriptor(
                             title: L("Value distribution for \(eaName) extension attribute"),

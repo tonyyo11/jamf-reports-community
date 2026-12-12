@@ -435,6 +435,7 @@ struct CompliancePostureView: View {
                         .font(Theme.Fonts.mono(12, weight: .semibold))
                         .foregroundStyle(Theme.Colors.fg2)
                         .monospacedDigit()
+                        .countHelp(.complianceBand)
                     Text(percentFormat.text(band.pct))
                         .font(Theme.Fonts.mono(11))
                         .foregroundStyle(Theme.Text.tertiary(contrast))

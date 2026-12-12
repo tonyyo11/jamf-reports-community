@@ -28898,6 +28898,46 @@
         }
       }
     },
+    "A difference between two days' totals. The devices behind it are not recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Différence entre les totaux de deux jours. Les appareils concernés ne sont pas enregistrés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diferencia entre los totales de dos días. Los dispositivos que la forman no se registran."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Differenz zwischen den Summen zweier Tage. Die zugehörigen Geräte werden nicht gespeichert."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diferença entre os totais de dois dias. Os dispositivos por trás dela não são registrados."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Differenza tra i totali di due giorni. I dispositivi che la compongono non vengono registrati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2日間の合計の差です。対象のデバイスは記録されていません。"
+          }
+        }
+      }
+    },
     "A duplicate-serials snapshot exists but couldn't be read — see Settings → Logging for the collect warning." : {
       "localizations" : {
         "de" : {
@@ -30060,6 +30100,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Um provedor de sincronização criou estes arquivos quando duas máquinas gravaram o mesmo arquivo. Eles são ignorados na leitura dos dados, mas a presença deles indica que algo além deste Mac está gravando aqui."
+          }
+        }
+      }
+    },
+    "A total from the server. No device rows are collected for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total fourni par le serveur. Aucune ligne d'appareil n'est collectée pour celui-ci."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un total del servidor. No se recopilan filas de dispositivos para él."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Summe vom Server. Dafür werden keine Gerätezeilen erfasst."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um total do servidor. Nenhuma linha de dispositivo é coletada para ele."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un totale dal server. Non vengono raccolte righe di dispositivi per esso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーからの合計です。デバイスの行は収集されません。"
           }
         }
       }
@@ -47785,6 +47865,46 @@
         }
       }
     },
+    "Collected data holds each device's total, not which rules it failed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données collectées contiennent le total de chaque appareil, pas les règles en échec."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos recopilados incluyen el total de cada dispositivo, no qué reglas incumplió."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die erfassten Daten enthalten die Summe je Gerät, nicht welche Regeln fehlschlugen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados coletados trazem o total de cada dispositivo, não quais regras falharam."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dati raccolti contengono il totale di ogni dispositivo, non quali regole non ha superato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集したデータにはデバイスごとの合計があり、どのルールに失敗したかはありません。"
+          }
+        }
+      }
+    },
     "Collected data · Extension Attributes" : {
       "localizations" : {
         "de" : {
@@ -57093,6 +57213,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contagens"
+          }
+        }
+      }
+    },
+    "Counts device-and-title pairs, not devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte des paires appareil-titre, pas des appareils."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta pares de dispositivo y título, no dispositivos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt Paare aus Gerät und Titel, keine Geräte."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta pares de dispositivo e título, não dispositivos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta coppie dispositivo-titolo, non dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスではなく、デバイスとタイトルの組を数えます。"
+          }
+        }
+      }
+    },
+    "Counts failed checks. A Mac with two gaps counts twice." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte les vérifications en échec. Un Mac avec deux écarts compte deux fois."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta las comprobaciones fallidas. Un Mac con dos carencias cuenta dos veces."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt fehlgeschlagene Prüfungen. Ein Mac mit zwei Lücken zählt doppelt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta as verificações com falha. Um Mac com duas lacunas conta duas vezes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta i controlli non superati. Un Mac con due lacune conta due volte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗したチェックを数えます。不備が2つあるMacは2回数えます。"
           }
         }
       }
@@ -151708,6 +151908,46 @@
         }
       }
     },
+    "The server returns a number, not devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur renvoie un nombre, pas des appareils."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor devuelve un número, no dispositivos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server liefert eine Zahl, keine Geräte."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor retorna um número, não dispositivos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server restituisce un numero, non dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーが返すのは数値で、デバイスではありません。"
+          }
+        }
+      }
+    },
     "The snapshot could not be read" : {
       "localizations" : {
         "de" : {
@@ -152402,6 +152642,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estes Macs fazem check-in, mas a Última atualização de inventário está mais de %lld dias atrás do Último contato. Execute sudo jamf recon no Mac e verifique o escopo da política que envia o inventário."
+          }
+        }
+      }
+    },
+    "These are purchased devices that have not enrolled, so they are not in the device list." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce sont des appareils achetés qui n'ont pas effectué d'inscription ; ils ne figurent donc pas dans la liste des appareils."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son dispositivos comprados que no han completado la inscripción, por lo que no están en la lista de dispositivos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind gekaufte Geräte ohne Registrierung, daher fehlen sie in der Geräteliste."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "São dispositivos comprados que não fizeram a inscrição, por isso não estão na lista de dispositivos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sono dispositivi acquistati che non hanno completato la registrazione, quindi non sono nell'elenco dei dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済みで登録されていないデバイスのため、デバイス一覧にはありません。"
           }
         }
       }
@@ -153328,6 +153608,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O host do gateway desta conexão é desconhecido, então o Jamf Reports não pode registrar perfis nele. Adicione os perfis pela configuração inicial."
+          }
+        }
+      }
+    },
+    "This count cannot open a device list yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nombre ne peut pas encore ouvrir une liste d'appareils."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este recuento aún no puede abrir una lista de dispositivos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Anzahl kann noch keine Geräteliste öffnen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta contagem ainda não pode abrir uma lista de dispositivos."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo conteggio non può ancora aprire un elenco di dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この件数からはまだデバイス一覧を開けません。"
           }
         }
       }

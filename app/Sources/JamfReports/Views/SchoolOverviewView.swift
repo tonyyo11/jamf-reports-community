@@ -93,6 +93,8 @@ struct SchoolOverviewView: View {
                         StatTile(label: row.resource, value: row.value.isEmpty ? "—" : row.value,
                                  sub: row.section == row.resource ? nil : row.section,
                                  fillsHeight: true)
+                            // jamf-cli's own label: the one device count on the card.
+                            .help(row.resource == "Devices" ? CountHelp.schoolInJamfSchool.text : "")
                     }
                 }
             }

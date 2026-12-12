@@ -186,6 +186,7 @@ struct UpdatesView: View {
                 sub: errorDevicesSubtitle,
                 fillsHeight: true
             )
+            .countHelp(.updateErrors)
             StatTile(
                 label: L("Plans Completed"),
                 value: "\(plansCompleted)",

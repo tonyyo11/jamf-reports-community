@@ -46,6 +46,7 @@ private struct SchoolDeviceHealthRow: View {
                 Text(item.title)
                 Spacer(minLength: 12)
                 Text(value).monospacedDigit().foregroundStyle(.secondary)
+                    .help(item == .adeNotEnrolled ? CountHelp.adeNotEnrolled.text : "")
             }
             if let breakdown {
                 Text(breakdown).font(.caption).foregroundStyle(.secondary)

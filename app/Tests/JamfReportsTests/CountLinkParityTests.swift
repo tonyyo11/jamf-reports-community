@@ -302,4 +302,26 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(auditActionQuery(for: finding, isSchool: false)?.platforms,
                        DevicePlatform.mobile)
     }
+
+    /// Each count that opens no list says why, in the design's words.
+    func testEveryUnlinkedCountSaysWhy() {
+        let notYet = "This count cannot open a device list yet."
+        let server = "A total from the server. No device rows are collected for it."
+        let pairs = "Counts device-and-title pairs, not devices."
+        let expected: [CountHelp: String] = [
+            .complianceBand: notYet, .benchmarkDevices: notYet, .ddmBucket: notYet,
+            .extensionAttributeValue: notYet, .updateErrors: notYet, .commandHealth: notYet,
+            .duplicateSerials: notYet, .patchTitleFailures: notYet,
+            .adeNotEnrolled: "These are purchased devices that have not enrolled, so they are not in the device list.",
+            .mobileChange: "A difference between two days' totals. The devices behind it are not recorded.",
+            .benchmarkRuleFailures: "Collected data holds each device's total, not which rules it failed.",
+            .patchOnLatest: pairs, .patchFleetCompliance: pairs,
+            .securityActionItems: "Counts failed checks. A Mac with two gaps counts twice.",
+            .serverAuditAffected: "The server returns a number, not devices.",
+            .deploymentHealth: server, .blueprintRow: server, .groupMembers: server,
+            .schoolInJamfSchool: server,
+        ]
+        XCTAssertEqual(Set(expected.keys), Set(CountHelp.allCases))
+        for help in CountHelp.allCases { XCTAssertEqual(help.text, expected[help], "\(help)") }
+    }
 }

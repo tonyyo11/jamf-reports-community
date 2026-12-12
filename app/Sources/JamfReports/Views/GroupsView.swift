@@ -309,6 +309,7 @@ private struct GroupTableCard: View {
 
             TableColumn("Members") { wrapper in
                 Text(wrapper.detail.memberCount.map(String.init) ?? "—")
+                    .countHelp(.groupMembers)
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(Theme.Text.secondary)

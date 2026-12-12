@@ -52,13 +52,14 @@ struct OverviewChangesCard: View {
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
-                    rows(mobile.rows)
+                    rows(mobile.rows, unlinked: .mobileChange)
                 }
             }
         }
     }
 
-    private func rows(_ rows: [OverviewChanges.Row]) -> some View {
+    /// `unlinked` explains the rows that open nothing, when they are device counts.
+    private func rows(_ rows: [OverviewChanges.Row], unlinked: CountHelp? = nil) -> some View {
         EqualHeightTileGrid(minTileWidth: 180, spacing: 8) {
             ForEach(rows) { row in
                 if let info = Self.navigation(for: row),
@@ -73,6 +74,8 @@ struct OverviewChangesCard: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(row.filter != nil
                         ? L("Show these Macs") : L("Open Compliance Benchmarks"))
+                } else if let unlinked {
+                    rowContent(row, linked: false).countHelp(unlinked)
                 } else {
                     rowContent(row, linked: false)
                 }

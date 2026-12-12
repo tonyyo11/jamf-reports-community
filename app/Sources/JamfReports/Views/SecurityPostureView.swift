@@ -495,6 +495,7 @@ struct SecurityPostureView: View {
                     .font(Theme.Fonts.serif(actionTileSize, weight: .bold))
                     .foregroundStyle(Theme.Colors.fg)
                     .monospacedDigit()
+                    .countHelp(.securityActionItems)
             }
             Text(caption)
                 .font(.caption)

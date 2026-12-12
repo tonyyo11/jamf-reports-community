@@ -422,6 +422,7 @@ struct ComplianceBenchmarksView: View {
         .padding(.vertical, 3)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(rule.rule), \(failed) failing of \(total)")
+        .countHelp(.benchmarkRuleFailures)
     }
 
     private static func deviceCounter(label: String, value: Int, color: Color) -> some View {
@@ -434,6 +435,7 @@ struct ComplianceBenchmarksView: View {
                 .font(Theme.Fonts.mono(20, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .monospacedDigit()
+                .countHelp(.benchmarkDevices)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)

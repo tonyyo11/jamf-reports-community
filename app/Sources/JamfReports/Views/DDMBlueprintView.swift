@@ -268,17 +268,20 @@ struct DDMBlueprintView: View {
                 DDMBlueprintView.declarationCounter(
                     label: L("DDM enabled"),
                     value: fleetCounts?.enabled, color: Theme.Colors.tealBright)
+                    .countHelp(.ddmBucket)
                 DDMBlueprintView.declarationCounter(
                     label: L("Macs in inventory"),
                     value: fleetCounts?.total, color: Theme.Colors.fgMuted)
                 DDMBlueprintView.declarationCounter(
                     label: L("Reported"), value: deviceSnapshot.ddmReportedCount,
                     color: Theme.Colors.ok)
+                    .countHelp(.ddmBucket)
                 DDMBlueprintView.declarationCounter(
                     label: L("Declaration failures"),
                     value: deviceSnapshot.failingDeclarationCount,
                     color: deviceSnapshot.failingDeclarationCount > 0
                         ? Theme.Colors.danger : Theme.Colors.ok)
+                    .countHelp(.ddmBucket)
             }
         }
     }
@@ -626,17 +629,17 @@ struct DDMBlueprintView: View {
                 .font(Theme.Fonts.mono(11, weight: .semibold))
                 .foregroundStyle(stateColor)
                 .frame(width: 120, alignment: .trailing)
-            Text(Self.countText(blueprint.succeeded, "ok"))
+            Text(Self.countText(blueprint.succeeded, "ok")).countHelp(.blueprintRow)
                 .font(Theme.Fonts.mono(11))
                 .foregroundStyle(Theme.Colors.ok)
                 .frame(width: 70, alignment: .trailing)
                 .monospacedDigit()
-            Text(Self.countText(blueprint.failed, "failed"))
+            Text(Self.countText(blueprint.failed, "failed")).countHelp(.blueprintRow)
                 .font(Theme.Fonts.mono(11, weight: .semibold))
                 .foregroundStyle(failColor)
                 .frame(width: 80, alignment: .trailing)
                 .monospacedDigit()
-            Text(Self.countText(blueprint.pending, "pending"))
+            Text(Self.countText(blueprint.pending, "pending")).countHelp(.blueprintRow)
                 .font(Theme.Fonts.mono(11, weight: .semibold))
                 .foregroundStyle(pendingColor)
                 .frame(width: 90, alignment: .trailing)

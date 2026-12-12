@@ -646,6 +646,8 @@ struct AuditView: View {
                                 tone: pillTone(f.severity),
                                 displayText: f.affectedDisplay
                             )
+                            .help(auditActionQuery(for: f, isSchool: false) == nil
+                                  ? CountHelp.serverAuditAffected.text : "")
                         }
                         .width(min: 80, ideal: 90, max: 120)
                         TableColumn("Recommendation") { f in
@@ -751,6 +753,7 @@ struct AuditView: View {
                             text: L("\(duplicateSerials.affectedRecordCount) records affected"),
                             tone: .warn
                         )
+                        .countHelp(.duplicateSerials)
                     }
                     .padding(16)
                     Divider().background(Theme.Colors.hairline)
@@ -825,6 +828,7 @@ struct AuditView: View {
                                 .foregroundStyle(Theme.Colors.fg)
                             Spacer()
                             Text(finding.affectedDisplay).font(.footnote.monospacedDigit())
+                                .countHelp(.commandHealth)
                             Button { selectedCommandFinding = finding } label: {
                                 Image(systemName: "info.circle")
                             }

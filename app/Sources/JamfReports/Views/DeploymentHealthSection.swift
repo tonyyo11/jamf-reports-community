@@ -79,6 +79,7 @@ struct DeploymentHealthSection: View {
                                           inScope: entry.inScope, levels: card.levels,
                                           percentFormat: percentFormat))
                             .font(.footnote.monospacedDigit())
+                            .countHelp(.deploymentHealth)
                             .foregroundStyle(Theme.Colors.fg2)
                             .textSelection(.enabled)
                         Spacer(minLength: 0)
