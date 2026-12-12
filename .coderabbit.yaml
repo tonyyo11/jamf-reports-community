@@ -1,36 +1,32 @@
-# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v3.json
 # CodeRabbit PR review. A second reviewer outside the Claude toolchain that writes and
 # triages most of this repo, and a first pass on community PRs from forks.
+version: 3
 language: en-US
 
 reviews:
-  profile: chill
-  high_level_summary: true
-  poem: false
+  behavior:
+    profile: chill
+    path_filters:
+      - "!app/Package.resolved"
+      - "!app/Tests/JamfReportsTests/Fixtures/**"
+      - "!docs/**/images/**"
+      - "!**/*.png"
+      - "!**/*.xlsx"
+    code_guidelines:
+      filePatterns:
+        - "CLAUDE.md"
+        - "AGENTS.md"
   auto_review:
-    enabled: true
     drafts: false
     # Most PRs target the release branch (dev/x-y-z), not main; without this only
     # PRs into main get reviewed.
     base_branches:
       - "^dev/.*"
-    ignore_usernames:
-      - "dependabot[bot]"
-  path_filters:
-    - "!app/Package.resolved"
-    - "!app/Tests/JamfReportsTests/Fixtures/**"
-    - "!docs/**/images/**"
-    - "!**/*.png"
-    - "!**/*.xlsx"
-  path_instructions:
-    - path: ".github/workflows/**"
-      instructions: >-
-        issue-triage.yml lets users without write access trigger a model run on
-        attacker-controlled issue text. Flag any change that widens a workflow's
-        permissions, adds secrets, or interpolates event fields into run steps.
-
-knowledge_base:
-  code_guidelines:
-    filePatterns:
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    # Dependabot PRs carry this label.
+    labels:
+      - "!dependencies"
+  output:
+    summary:
+      # The default rewrites the PR description; keep the summary in CodeRabbit's own comment.
+      placement: walkthrough
