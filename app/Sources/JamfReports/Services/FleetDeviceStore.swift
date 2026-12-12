@@ -440,6 +440,9 @@ final class FleetDeviceStore {
         _ facts: inout Facts, protect: ProtectDashboardService.Snapshot,
         correlation: ([ProtectComputerRow]) -> ProtectProCorrelation
     ) {
+        // A School workspace without Jamf Protect lists no Protect facts at all: "needs Jamf
+        // Protect" read as a gap on every School list (decision log 2026-12-12, spec section 2).
+        if facts.source.school && !facts.source.protect { return }
         if !facts.source.protect {
             facts.protectMissing = .needsProduct(EnvironmentProducts.Product.protect.displayName)
         } else if protect.unreadableKinds.contains("protect-computers") {

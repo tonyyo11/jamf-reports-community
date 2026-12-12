@@ -319,6 +319,22 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(FleetDeviceStore.judgedAt(.jamfProMobile, in: facts), facts.readAt)
     }
 
+    /// A School workspace without Jamf Protect records no Protect facts, so its list says
+    /// nothing about Protect; a Jamf Pro workspace without it still says "needs Jamf Protect".
+    func testSchoolWithoutProtectListsNoProtectFacts() {
+        let empty = ProtectDashboardService.Snapshot.empty
+        func facts(school: Bool) -> FleetDeviceStore.Facts {
+            var facts = FleetDeviceStore.Facts(source: .init(
+                workspace: "w", demoMode: false, school: school, protect: false), stamps: [:])
+            FleetDeviceStore.attachProtectFacts(
+                &facts, protect: empty, correlation: { _ in ProtectProCorrelation() })
+            return facts
+        }
+        XCTAssertTrue(facts(school: true).notCollected.isEmpty)
+        XCTAssertEqual(facts(school: false).notCollected[.protectAgent],
+                       .needsProduct("Jamf Protect"))
+    }
+
     /// Absent Protect readings say why: no Jamf Protect in the workspace, or Protect with no
     /// collect yet. On disk, so the demo's own Protect data is not read.
     func testProtectAbsenceFollowsTheWorkspaceProducts() async throws {

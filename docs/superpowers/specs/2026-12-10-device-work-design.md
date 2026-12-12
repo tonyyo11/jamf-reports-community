@@ -1422,6 +1422,10 @@ One row per count. Each change replaces a `DeviceFilter`, a `Tab.mobileFleet` or
     (`DemoData+Mobile.swift:17,29,40`, `DemoData+Security.swift:482`,
     `MobileFleetView.swift:153`) call it there. The label of `fleet` is "Fleet"; `schoolTabs`
     gains `fleet`. Every count links.
+*   **Added after Group 3 (2026-12-12)**: a per-reason filter on the Devices list. Grouped by
+    reason, Needs attention lists each device under its first reason only, so the full set for
+    one reason opens today only from that reason's Overview tile. Design it with this group's
+    links; Group 3 left it out.
 
 ##### 20. Tests for Group 4
 
