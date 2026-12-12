@@ -234,24 +234,28 @@ struct OutreachView: View {
         }
     }
 
+    /// The store's devices by key, for drawing a record with the Devices list's own cells; a
+    /// key the store repeats keeps its first device (the store makes keys unique anyway).
+    static func listedByKey(_ devices: [FleetDevice]) -> [String: FleetDevice] {
+        Dictionary(devices.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
     private var devicesTable: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Computers"), trailing: L("\(selectedTier.label) tier"))
                 if let devices = snapshot.devicesByTier[selectedTier], !devices.isEmpty {
-                    // The Devices list's own cells where the store holds the Mac; a Mac it
-                    // does not hold yet keeps the record's cells.
-                    let listed = Dictionary(
-                        workspace.fleetDevices.devices.map { ($0.key, $0) },
-                        uniquingKeysWith: { first, _ in first })
+                    let listed = Self.listedByKey(workspace.fleetDevices.devices)
                     Table(devices) {
                         TableColumn("Device") { device in
                             if let row = listed[FleetDeviceConverters.key(mac: device)] {
                                 DeviceCell(column: .name, device: row, staleRule: staleRule)
-                                    .accessibilityLabel("\(device.displayName), device name")
+                                    .accessibilityLabel(
+                                        "\(row.name ?? device.displayName), device name")
                             } else {
+                                // The shared cell's look, so a Mac the store lacks reads the same.
                                 Text(device.displayName)
-                                    .font(.callout.weight(.medium))
+                                    .lineLimit(1)
                                     .foregroundStyle(Theme.Colors.fg)
                                     .accessibilityLabel("\(device.displayName), device name")
                             }
@@ -263,8 +267,8 @@ struct OutreachView: View {
                                 DeviceCell(column: .serial, device: row, staleRule: staleRule)
                             } else {
                                 Text(device.displaySerial)
-                                    .font(Theme.Fonts.mono(11))
-                                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                                    .lineLimit(1)
+                                    .foregroundStyle(Theme.Text.secondary)
                             }
                         }
                         .width(min: 110, ideal: 110)

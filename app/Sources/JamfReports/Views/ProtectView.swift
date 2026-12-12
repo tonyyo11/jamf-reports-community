@@ -733,8 +733,8 @@ struct ProtectView: View {
                 if !computers.isEmpty {
                     LazyVStack(spacing: 0) {
                         computerHeaderRow
-                        ForEach(Array(computers.enumerated()), id: \.offset) { index, computer in
-                            computerRow(computer, isLast: index == computers.count - 1)
+                        ForEach(computers.indices, id: \.self) { index in
+                            computerRow(computers[index], isLast: index == computers.count - 1)
                         }
                     }
                 }

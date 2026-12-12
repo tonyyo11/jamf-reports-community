@@ -374,6 +374,18 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(rows.map(\.serial), ["S1", "S3", "S2"])
     }
 
+    /// Outreach's lookup: a stored Mac is found, a missing one is not, and a repeated key keeps
+    /// the first device.
+    func testOutreachLookupFindsStoredMacsByKey() throws {
+        let devices = derived(try contactRecords())
+        var repeated = try XCTUnwrap(devices.last)
+        repeated.name = "second"
+        let listed = OutreachView.listedByKey(devices + [repeated])
+        XCTAssertEqual(listed.count, devices.count)
+        XCTAssertEqual(listed[repeated.key]?.name, devices.last?.name)
+        XCTAssertNil(listed["udid:missing"])
+    }
+
     /// Outreach finds each Mac's list row by key, so its records must keep the identity the
     /// store keys on (the demo store holds only the inventory Macs, so it cannot show this).
     func testOutreachRecordsKeepTheKeyTheStoreListsThemUnder() throws {
