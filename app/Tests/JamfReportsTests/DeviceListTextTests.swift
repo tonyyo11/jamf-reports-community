@@ -16,16 +16,16 @@ final class DeviceListTextTests: XCTestCase {
     func testGroupHeadersNameTheGroupAndItsShare() {
         let rows = [device("a"), device("b")]
         XCTAssertEqual(DeviceListText.groupHeader(
-            DeviceGroup(name: "Engineering", rows: rows, of: 40), field: .department),
-            "Engineering · 2 of 40")
+            DeviceGroup(name: "Engineering", rows: rows), field: .department),
+            "Engineering · 2")
         XCTAssertEqual(DeviceListText.groupHeader(
-            DeviceGroup(name: "", rows: rows, of: 2), field: .department), "Not set · 2 of 2")
+            DeviceGroup(name: "", rows: rows), field: .department), "Not set · 2")
         XCTAssertEqual(DeviceListText.groupHeader(
-            DeviceGroup(name: "", rows: rows, of: 2), field: .location),
-            "Not set: not in Automated Device Enrollment or no location · 2 of 2")
+            DeviceGroup(name: "", rows: rows), field: .location),
+            "Not set: not in Automated Device Enrollment or no location · 2")
         XCTAssertEqual(DeviceListText.groupHeader(
-            DeviceGroup(name: AttentionReason.stale.key, rows: rows, of: 9), field: .reason),
-            "Stale · 2 of 9")
+            DeviceGroup(name: AttentionReason.stale.key, rows: rows), field: .reason),
+            "Stale · 2")
     }
 
     func testTheStaleRuleIsWordedPerSource() {
@@ -163,9 +163,16 @@ final class DeviceListTextTests: XCTestCase {
     func testPlatformCountsInAFixedOrder() {
         let devices = [device("a", .iPadOS, source: .jamfSchool), device("b"), device("c"),
                        device("d", .unknown, source: .jamfSchool)]
-        let counts = DeviceListText.platformCounts(devices)
+        let counts = DeviceListText.platformCounts(devices, listed: devices)
         XCTAssertEqual(counts.map(\.platform), [.macOS, .iPadOS, .unknown])
         XCTAssertEqual(counts.map(\.count), [2, 1, 1])
+        // Under a filter the counts are the list's; a platform it leaves empty stays at 0.
+        let filtered = DeviceListText.platformCounts(devices, listed: [devices[1]])
+        XCTAssertEqual(filtered.map(\.platform), [.macOS, .iPadOS, .unknown])
+        XCTAssertEqual(filtered.map(\.count), [1, 0, 0])
+        XCTAssertEqual(DeviceListText.reasonGroupingNote(.reason),
+                       "Each device is listed under its first reason.")
+        XCTAssertNil(DeviceListText.reasonGroupingNote(.department))
         XCTAssertEqual(DeviceListText.platformName(.unknown), "Other")
     }
 
@@ -229,13 +236,13 @@ final class DeviceListTextTests: XCTestCase {
 
     func testRowIdsAndTheCollapseRule() {
         let rows = (0..<26).map { device("d\($0)") }
-        let notSet = DeviceTableRow.header(DeviceGroup(name: "", rows: [], of: 0))
+        let notSet = DeviceTableRow.header(DeviceGroup(name: "", rows: []))
         XCTAssertEqual(notSet.id, DeviceTableRow.notSetID)
-        XCTAssertEqual(DeviceTableRow.header(DeviceGroup(name: "notset", rows: [], of: 0)).id,
+        XCTAssertEqual(DeviceTableRow.header(DeviceGroup(name: "notset", rows: [])).id,
                        "group:notset", "a group named like the token keeps its own id")
         XCTAssertEqual(DeviceTableRow.device(device("k")).id, "device:k")
         XCTAssertTrue(DeviceTable.startsExpanded(
-            DeviceGroup(name: "x", rows: Array(rows.prefix(25)), of: 26)))
-        XCTAssertFalse(DeviceTable.startsExpanded(DeviceGroup(name: "x", rows: rows, of: 26)))
+            DeviceGroup(name: "x", rows: Array(rows.prefix(25)))))
+        XCTAssertFalse(DeviceTable.startsExpanded(DeviceGroup(name: "x", rows: rows)))
     }
 }

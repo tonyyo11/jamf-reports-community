@@ -285,7 +285,13 @@ struct DeviceListComputed: Sendable {
         columns = DeviceColumns.shown(devices: devices, query: query)
         deviceNotCollected = DeviceListText.notCollected(in: result.rows, shown: columns)
         offered = DeviceQuery.offeredGroupFields(in: devices)
-        platformCounts = DeviceListText.platformCounts(devices)
+        // The menu counts what every filter but the platform keeps (the list itself when no
+        // platform is chosen), so "All platforms" matches the list.
+        var anyPlatform = query
+        anyPlatform.platforms = []
+        platformCounts = DeviceListText.platformCounts(
+            devices, listed: query.platforms.isEmpty
+                ? result.rows : anyPlatform.apply(to: devices, resolved: inputs).rows)
         sources = Set(devices.lazy
             .filter { query.platforms.isEmpty || query.platforms.contains($0.platform) }
             .map(\.source))

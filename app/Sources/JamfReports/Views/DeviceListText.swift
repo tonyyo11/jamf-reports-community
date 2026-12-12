@@ -2,10 +2,16 @@ import Foundation
 
 /// The device list's sentences, as pure functions so each is tested without a view.
 enum DeviceListText {
-    /// "Engineering · 12 of 40": the group's name and its rows out of the rows the query matched.
+    /// "Engineering · 12": the group's name and its rows. The list's total is in the page's
+    /// kicker; "12 of 40" read as 40 devices in the group.
     static func groupHeader(_ group: DeviceGroup, field: DeviceGroupField?) -> String {
         let title = DeviceColumns.groupTitle(group.name, field: field)
-        return L("\(title) · \(group.rows.count) of \(group.of)")
+        return L("\(title) · \(group.rows.count)")
+    }
+
+    /// Under the filter line while grouped by reason: a device with two reasons is in one group.
+    static func reasonGroupingNote(_ group: DeviceGroupField?) -> String? {
+        group == .reason ? L("Each device is listed under its first reason.") : nil
     }
 
     // MARK: - Filters in force
@@ -118,12 +124,15 @@ enum DeviceListText {
 
     // MARK: - Platforms and sources
 
-    /// The workspace's platforms with their device counts, in a fixed order.
-    static func platformCounts(_ devices: [FleetDevice]) -> [(platform: DevicePlatform, count: Int)] {
-        let counts = Dictionary(grouping: devices, by: \.platform).mapValues(\.count)
-        return DevicePlatform.allCases.compactMap { platform in
-            counts[platform].map { (platform, $0) }
-        }
+    /// Every platform the workspace has, in a fixed order, with how many of `listed` (the
+    /// devices every filter but the platform keeps) are on it; 0 keeps a chosen platform in
+    /// its own menu.
+    static func platformCounts(
+        _ workspace: [FleetDevice], listed: [FleetDevice]
+    ) -> [(platform: DevicePlatform, count: Int)] {
+        let present = Set(workspace.map(\.platform))
+        let counts = Dictionary(grouping: listed, by: \.platform).mapValues(\.count)
+        return DevicePlatform.allCases.filter(present.contains).map { ($0, counts[$0] ?? 0) }
     }
 
     /// The platform's own name ("iPadOS"); "Other" for a platform the source did not name.

@@ -31,6 +31,9 @@ extension DeviceListView {
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let note = DeviceListText.reasonGroupingNote(computed.query.group) {
+                Text(note).font(.footnote).foregroundStyle(Theme.Text.secondary)
+            }
             notCollectedLine(computed)
         }
     }

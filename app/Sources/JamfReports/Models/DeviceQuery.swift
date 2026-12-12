@@ -58,7 +58,7 @@ struct DeviceQuery: Codable, Sendable, Equatable {
             }
         }
         return (names + (byName[""] == nil ? [] : [""])).map {
-            DeviceGroup(name: $0, rows: byName[$0] ?? [], of: rows.count)
+            DeviceGroup(name: $0, rows: byName[$0] ?? [])
         }
     }
 
@@ -289,8 +289,6 @@ struct DeviceGroup: Sendable, Equatable {
     /// "" is "Not set".
     var name: String
     var rows: [FleetDevice]
-    /// The rows the query matched, for "n of N".
-    var of: Int
 }
 
 extension AttentionReason {

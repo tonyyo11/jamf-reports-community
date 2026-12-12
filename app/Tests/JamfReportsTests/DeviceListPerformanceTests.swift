@@ -105,7 +105,7 @@ final class DeviceListPerformanceTests: XCTestCase {
             }
             let big = Array(devices.prefix(20_000))
             let group = DeviceQueryResult(
-                rows: big, groups: [DeviceGroup(name: "One group", rows: big, of: big.count)],
+                rows: big, groups: [DeviceGroup(name: "One group", rows: big)],
                 total: big.count)
             let table = try Self.host(
                 result: group, devices: devices, query: DeviceQuery(group: .department))

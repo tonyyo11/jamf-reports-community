@@ -45,8 +45,8 @@ final class DeviceListLayoutTests: XCTestCase {
         let small = devices("small", 3)
         let result = DeviceQueryResult(
             rows: big + small,
-            groups: [DeviceGroup(name: "Big", rows: big, of: big.count + small.count),
-                     DeviceGroup(name: "Small", rows: small, of: big.count + small.count)],
+            groups: [DeviceGroup(name: "Big", rows: big),
+                     DeviceGroup(name: "Small", rows: small)],
             total: big.count + small.count)
         let columns: [DeviceColumn] = [.name, .platform, .serial, .os]
         let table = DeviceTable(

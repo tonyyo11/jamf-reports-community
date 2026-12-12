@@ -74,7 +74,7 @@ final class DeviceQueryTests: XCTestCase {
         ]
         let result = DeviceQuery(group: .department).apply(to: devices, resolved: .none)
         XCTAssertEqual(try XCTUnwrap(result.groups).map(\.name), ["Finance", "Sales", ""])
-        XCTAssertEqual(result.groups?.first?.of, 3)
+        XCTAssertEqual(result.groups?.map(\.rows.count), [1, 1, 1])
         XCTAssertEqual(DeviceQuery.offeredGroupFields(in: devices), [.department])
         XCTAssertEqual(DeviceQuery.offeredGroupFields(in: [device("x", department: "A")]), [])
     }
