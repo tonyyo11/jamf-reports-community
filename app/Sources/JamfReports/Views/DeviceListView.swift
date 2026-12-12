@@ -107,7 +107,8 @@ struct DeviceListView: View {
             filterBar(computed)
             if let shown = computed.query.shown, Self.isAsLinked(computed.query, linked),
                let line = DeviceListText.difference(
-                shown, listed: computed.result.total, noBinary: computed.noBinary) {
+                shown, listed: computed.result.total, noBinary: computed.noBinary,
+                undated: computed.undated) {
                 Text(line)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg2)
@@ -171,9 +172,11 @@ struct DeviceListView: View {
         query.predicates.compactMap { if case .change(let filter) = $0 { filter } else { nil } }
     }
 
-    /// Whether a link's filter is in force, which Show all devices clears.
+    /// Whether a link's filter is in force, which Show all devices clears. A platform counts:
+    /// the Overview's mobile tile opens on one, and the button was missing only there.
     nonisolated static func hasLinkFilters(_ query: DeviceQuery) -> Bool {
-        query.predicates.contains { $0 != .needsAttention } || query.shown != nil
+        !query.platforms.isEmpty || query.predicates.contains { $0 != .needsAttention }
+            || query.shown != nil
     }
 
     /// The whole fleet: no platform, filter, search or summary figure; the sort stays.
@@ -270,6 +273,8 @@ struct DeviceListComputed: Sendable {
     /// The sources of the devices on the listed platforms, for the stale wording and the dates.
     let sources: Set<DeviceSource>
     let noBinary: Int
+    /// Macs with no usable contact date, for the Active tile's difference sentence.
+    let undated: Int
     /// Facts some listed device holds as not collected, when no column draws them.
     let deviceNotCollected: [DeviceFact: NotCollectedReason]
     /// The store's revision this was worked out from.
@@ -281,6 +286,7 @@ struct DeviceListComputed: Sendable {
         self.revision = revision
         self.inputs = inputs
         self.noBinary = noBinary
+        undated = query.shown?.figure == .activeMacs ? Self.undatedMacs(devices) : 0
         result = query.apply(to: devices, resolved: inputs)
         columns = DeviceColumns.shown(devices: devices, query: query)
         deviceNotCollected = DeviceListText.notCollected(in: result.rows, shown: columns)
@@ -295,5 +301,15 @@ struct DeviceListComputed: Sendable {
         sources = Set(devices.lazy
             .filter { query.platforms.isEmpty || query.platforms.contains($0.platform) }
             .map(\.source))
+    }
+
+    /// Macs the stale rule cannot age: no contact date, a date in the future, or no Jamf binary.
+    /// The Overview's Active tile counts them (they are not stale); the list's age band cannot.
+    static func undatedMacs(_ devices: [FleetDevice]) -> Int {
+        devices.filter { device in
+            guard device.platform == .macOS else { return false }
+            if case .days(let days)? = device.staleAge { return days < 0 }
+            return device.staleAge == nil
+        }.count
     }
 }

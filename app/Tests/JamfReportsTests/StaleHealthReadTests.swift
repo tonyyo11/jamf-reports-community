@@ -49,6 +49,35 @@ final class StaleHealthReadTests: XCTestCase {
         }
     }
 
+    /// A switch empties every per-workspace field of the banner's model at once, before the
+    /// new workspace's evaluation lands: the last workspace's failing sources stayed on screen.
+    func testASwitchClearsTheLastWorkspacesBannerState() throws {
+        try useTemporaryRoot(creating: ["alpha", "beta"])
+        try StateFileStore(directory: WorkspacePaths.stateDir(for: "alpha"))
+            .record(.landed, report: "overview", at: Date())
+        let store = makeStore()
+        store.profile = "alpha"
+        let model = AutomationHealthModel.shared
+        model.freshnessIssues = WorkspaceStore.evaluateFreshness(
+            profile: "alpha", resolveAuth: { _ in nil })
+        XCTAssertFalse(model.freshnessIssues.isEmpty, "precondition: alpha has issues")
+        model.evaluatedProfile = "alpha"
+        model.nextScheduledRun = Date()
+        model.scheduleCovered = true
+        model.sharedConfigKeys = ["k"]
+        model.automationFolderRefused = true
+        addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
+
+        store.setProfile("beta")
+        XCTAssertTrue(model.freshnessIssues.isEmpty)
+        XCTAssertNil(model.evaluatedProfile)
+        XCTAssertNil(model.nextScheduledRun)
+        XCTAssertFalse(model.scheduleCovered)
+        XCTAssertTrue(model.sharedConfigKeys.isEmpty)
+        XCTAssertFalse(model.automationFolderRefused)
+        XCTAssertTrue(model.attentionItems.isEmpty)
+    }
+
     // MARK: - Data freshness
 
     /// Alpha has collected once, so its other kinds read as never landed; beta has never

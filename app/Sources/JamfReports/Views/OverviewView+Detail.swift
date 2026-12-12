@@ -432,7 +432,7 @@ extension OverviewView {
         case .activeDevices:
             // The tile counts the Macs in contact within the stale days, not every Mac.
             return [devices(
-                [.macOS], .ageBand(overDays: -1, upToDays: staleDays), counted: .other)]
+                [.macOS], .ageBand(overDays: -1, upToDays: staleDays), counted: .activeMacs)]
         case .osCurrent, .managedDevices:
             return [devices([.macOS])]
         case .compliance, .securityScore, .mscpBandTrend:

@@ -409,8 +409,30 @@ final class CountLinkParityTests: XCTestCase {
         let query = try XCTUnwrap(destination.query)
         let rows = query.apply(to: derived(try contactRecords()), resolved: .none).rows
         XCTAssertEqual(rows.compactMap(\.serial).sorted(), ["S1", "S3"])
-        XCTAssertEqual(query.shown, ShownFigure(count: 2, figure: .other))
+        XCTAssertEqual(query.shown, ShownFigure(count: 2, figure: .activeMacs))
         XCTAssertEqual(destination.title, "Devices: In contact within 30 days")
+    }
+
+    /// The Active tile counts every Mac that is not stale; the list leaves out Macs it cannot
+    /// age (no date, a date in the future, no Jamf binary), and its sentence says so.
+    func testActiveDifferenceNamesTheMacsWithNoUsableContactDate() throws {
+        var devices = derived(try contactRecords())
+        var future = try XCTUnwrap(devices.first)
+        future.key = "future"; future.staleAge = .days(-20_540)
+        var undated = future
+        undated.key = "undated"; undated.staleAge = nil
+        devices += [future, undated]
+        XCTAssertEqual(DeviceListComputed.undatedMacs(devices), 2)
+        let shown = ShownFigure(count: 5, figure: .activeMacs)
+        XCTAssertEqual(
+            DeviceListText.difference(shown, listed: 2, noBinary: 0, undated: 2),
+            "The Overview counts 5 as active, every Mac that is not stale. This list shows 2 Macs "
+            + "with a contact date in that time. 2 more have no usable contact date: none, one in "
+            + "the future, or no Jamf binary.")
+        XCTAssertEqual(
+            DeviceListText.difference(shown, listed: 2, noBinary: 0, undated: 0),
+            "The Overview shows 5, counted when data was collected. This list shows 2 from the "
+            + "device inventory.")
     }
 
     /// V2: Group by shows while Needs attention groups by reason, so the grouping can be turned

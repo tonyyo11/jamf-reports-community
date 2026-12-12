@@ -9625,16 +9625,16 @@
     },
     "%@ · %lld" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld"
           }
         },
         "es" : {
@@ -18657,6 +18657,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais %lld estão sem contato e sem o binário do Jamf e aparecem sob esse motivo."
+          }
+        }
+      }
+    },
+    "%lld more has no usable contact date: none, one in the future, or no Jamf binary." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weiterer hat kein verwendbares Kontaktdatum: keines, eines in der Zukunft oder kein Jamf-Binary."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tiene una fecha de contacto utilizable: ninguna, una en el futuro o sin el binario de Jamf."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld autre n’a pas de date de contact exploitable : aucune, une date future ou pas de binaire Jamf."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld altro non ha una data di contatto utilizzabile: nessuna, una nel futuro o nessun binario Jamf."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかに %lld 台は使用できる接続日がありません（日付なし、未来の日付、または Jamf バイナリなし）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não tem uma data de contato utilizável: nenhuma, uma no futuro ou sem o binário do Jamf."
+          }
+        }
+      }
+    },
+    "%lld more have no usable contact date: none, one in the future, or no Jamf binary." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weitere haben kein verwendbares Kontaktdatum: keines, eines in der Zukunft oder kein Jamf-Binary."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tienen una fecha de contacto utilizable: ninguna, una en el futuro o sin el binario de Jamf."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld autres n’ont pas de date de contact exploitable : aucune, une date future ou pas de binaire Jamf."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri %lld non hanno una data di contatto utilizzabile: nessuna, una nel futuro o nessun binario Jamf."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかに %lld 台は使用できる接続日がありません（日付なし、未来の日付、または Jamf バイナリなし）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não têm uma data de contato utilizável: nenhuma, uma no futuro ou sem o binário do Jamf."
           }
         }
       }
@@ -148518,6 +148598,46 @@
         }
       }
     },
+    "The Overview counts %lld as active, every Mac that is not stale." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Übersicht zählt %lld als aktiv, also jeden Mac, der nicht veraltet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vista general cuenta %lld como activos: todos los Mac que no están obsoletos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’aperçu compte %lld actifs : chaque Mac qui n’est pas obsolète."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La panoramica conta %lld come attivi: ogni Mac che non è obsoleto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要では、長期未接続でないすべての Mac を %lld 台のアクティブとして数えています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A visão geral conta %lld como ativos: todo Mac que não está desatualizado."
+          }
+        }
+      }
+    },
     "The Overview counts %lld from compliance data, including Macs with no Jamf binary." : {
       "localizations" : {
         "de" : {
@@ -154026,6 +154146,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este é o backup mais recente com arquivos."
+          }
+        }
+      }
+    },
+    "This list shows %lld Mac with a contact date in that time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Liste zeigt %lld Mac mit einem Kontaktdatum in diesem Zeitraum."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista muestra %lld Mac con una fecha de contacto en ese periodo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette liste affiche %lld Mac avec une date de contact dans cette période."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo elenco mostra %lld Mac con una data di contatto in quel periodo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この一覧には、その期間内に接続日がある Mac が %lld 台表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista mostra %lld Mac com uma data de contato nesse período."
+          }
+        }
+      }
+    },
+    "This list shows %lld Macs with a contact date in that time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Liste zeigt %lld Macs mit einem Kontaktdatum in diesem Zeitraum."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista muestra %lld Mac con una fecha de contacto en ese periodo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette liste affiche %lld Mac avec une date de contact dans cette période."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo elenco mostra %lld Mac con una data di contatto in quel periodo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この一覧には、その期間内に接続日がある Mac が %lld 台表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista mostra %lld Macs com uma data de contato nesse período."
           }
         }
       }

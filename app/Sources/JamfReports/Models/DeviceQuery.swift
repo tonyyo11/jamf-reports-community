@@ -276,7 +276,7 @@ struct ShownFigure: Codable, Sendable, Equatable {
     var count: Int
     var figure: Figure
 
-    enum Figure: String, Codable, Sendable, Equatable { case staleMacs, other }
+    enum Figure: String, Codable, Sendable, Equatable { case staleMacs, activeMacs, other }
 }
 
 struct DeviceQueryResult: Sendable, Equatable {

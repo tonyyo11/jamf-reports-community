@@ -267,5 +267,7 @@ final class DeviceLegacyLinkTests: XCTestCase {
         XCTAssertFalse(DeviceListView.hasLinkFilters(all))
         XCTAssertFalse(DeviceListView.hasLinkFilters(DeviceQuery(predicates: [.needsAttention])),
                        "Needs attention has its own toggle")
+        XCTAssertTrue(DeviceListView.hasLinkFilters(DeviceQuery(platforms: DevicePlatform.mobile)),
+                      "the Overview's mobile tile opens on a platform alone")
     }
 }

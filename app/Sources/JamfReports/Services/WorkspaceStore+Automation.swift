@@ -246,6 +246,20 @@ final class AutomationHealthModel {
 
     /// Set by the banner's Open Run History: the log Run History selects, then clears.
     var openRunLogRequested: String?
+
+    /// Empties what describes one workspace, so a switch never shows the last one's failing
+    /// sources, schedules or attention items until the new evaluation lands. Left alone:
+    /// `isRemediating` (a collect in flight ends on its own) and the one-shot open requests.
+    func clearWorkspaceState() {
+        issues = []
+        evaluatedProfile = nil
+        nextScheduledRun = nil
+        scheduleCovered = false
+        freshnessIssues = []
+        sharedConfigKeys = []
+        automationFolderRefused = false
+        attentionItems = []
+    }
 }
 
 // MARK: - Managed automation wiring

@@ -590,8 +590,10 @@ final class WorkspaceStore {
             return
         }
         guard ProfileService.isValid(id) else { return }
+        let switched = id != profile
         profile = id
         authStatus = nil
+        if switched { refreshWorkspaceHealth() }
         changeFilterCache = [:]
         fleetDevices.clear()
         if !demoMode {
@@ -609,6 +611,16 @@ final class WorkspaceStore {
                 await loadConfigReportingError()
                 await refreshAuthStatus()
             }
+        }
+    }
+
+    /// The banner's state described the last workspace until the next refresh pass: empty it
+    /// now and evaluate the new one (demo mode empties it in the passes themselves).
+    private func refreshWorkspaceHealth() {
+        AutomationHealthModel.shared.clearWorkspaceState()
+        Task {
+            await refreshAutomationHealth()
+            await refreshDataFreshness()
         }
     }
 
@@ -661,6 +673,7 @@ final class WorkspaceStore {
             } else if switched {
                 // Only on a switch: a reload on the same profile must keep unsaved Config edits.
                 Task { await loadConfigReportingError() }
+                refreshWorkspaceHealth()
             }
         }
     }
@@ -695,11 +708,7 @@ final class WorkspaceStore {
             // The health strip reads a shared model that only the refresh
             // passes reset. Without this, the live tenant's failing kinds and
             // overdue schedules stayed on screen through the whole demo.
-            AutomationHealthModel.shared.issues = []
-            AutomationHealthModel.shared.freshnessIssues = []
-            AutomationHealthModel.shared.sharedConfigKeys = []
-            AutomationHealthModel.shared.automationFolderRefused = false
-            AutomationHealthModel.shared.attentionItems = []
+            AutomationHealthModel.shared.clearWorkspaceState()
             // The live config stayed loaded: its agent name and benchmark labelled
             // demo screens, and Config's Save reused the real YAML document.
             applyDemoConfig()
