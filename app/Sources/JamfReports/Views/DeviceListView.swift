@@ -123,7 +123,10 @@ struct DeviceListView: View {
                 result: computed.result, columns: computed.columns, field: computed.query.group,
                 staleRule: workspace.configState.staleRule, sort: $query.sort,
                 onOpen: { page = .device($0) })
-            .frame(minHeight: 430)
+            // Every row up to a screenful, as the other page tables size (a fixed height
+            // stopped a tall window at about 15 rows); group headers count as rows.
+            .pageTableHeight(
+                rows: computed.result.rows.count + (computed.result.groups?.count ?? 0))
         } else if Self.onlyNeedsAttention(computed.query) {
             Text(DeviceListText.nothingToDo(notChecked: DeviceListText.notChecked(
                 notCollected: store.notCollected, unreadable: store.unreadable)))

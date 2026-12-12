@@ -23,7 +23,7 @@ struct StaleBasisControls: View {
                 value: gapDays, range: ContactGap.dayRange, suffix: "days",
                 label: L("Contact gap days"),
                 help: L("How far a Mac's check-in or inventory may lag its last contact."))
-            FieldHelp(text: L("The Health Audit and Computers flag a Mac MDM still reaches when its last check-in, or its last inventory, is more than this many days behind its last contact."))
+            FieldHelp(text: L("The Health Audit and Devices flag a Mac MDM still reaches when its last check-in, or its last inventory, is more than this many days behind its last contact."))
         }
         .padding(.bottom, 12)
     }

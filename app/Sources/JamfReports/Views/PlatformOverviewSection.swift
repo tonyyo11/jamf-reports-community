@@ -30,8 +30,13 @@ struct PlatformOverviewSection: View {
 
     /// The platform's devices; nil where the workspace has no device list.
     private func query(for platform: PlatformOverview.Platform) -> DeviceQuery? {
-        guard workspace.opensDeviceList else { return nil }
-        return platform.query
+        Self.query(for: platform, opensDeviceList: workspace.opensDeviceList)
+    }
+
+    static func query(
+        for platform: PlatformOverview.Platform, opensDeviceList: Bool
+    ) -> DeviceQuery? {
+        opensDeviceList ? platform.query : nil
     }
 }
 

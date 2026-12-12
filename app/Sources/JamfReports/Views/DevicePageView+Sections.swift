@@ -136,7 +136,7 @@ extension DevicePageView {
         let record = workspace.fleetDevices.macRecords.first {
             ($0.jamfID ?? $0.id) == device.sourceID
         }
-        return record?.contactDate.map(ISO8601Time.string)
+        return record?.contactDate.map { $0.formatted(date: .abbreviated, time: .omitted) }
     }
 
     private func section<Content: View>(
@@ -195,7 +195,7 @@ struct DeviceDetailSections: View {
                                 .font(.caption)
                                 .foregroundStyle(Theme.Text.secondary)
                                 .frame(width: 150, alignment: .leading)
-                            Text(item.value)
+                            Text(Self.shown(item.value))
                                 .font(.footnote)
                                 .foregroundStyle(Theme.Colors.fg2)
                                 .textSelection(.enabled)
@@ -208,5 +208,13 @@ struct DeviceDetailSections: View {
                 Text(warning).font(.caption).foregroundStyle(Theme.Colors.warn)
             }
         }
+    }
+
+    /// The server's "no value" ("N/A", or blank, which the parser writes as "N/A") reads as
+    /// the device list's "Not reported", so one device does not show two answers.
+    static func shown(_ value: String) -> String {
+        let text = value.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty || text.caseInsensitiveCompare("N/A") == .orderedSame
+            ? L("Not reported") : value
     }
 }

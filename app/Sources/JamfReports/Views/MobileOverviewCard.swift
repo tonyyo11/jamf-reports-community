@@ -16,6 +16,10 @@ struct MobileOverviewCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
 
+    static func query(_ tile: MobileOverviewTile, opensDeviceList: Bool) -> DeviceQuery? {
+        opensDeviceList ? tile.query : nil
+    }
+
     var body: some View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
@@ -39,7 +43,8 @@ struct MobileOverviewCard: View {
                         if tile.opensAudit {
                             MobileAttentionButton(
                                 tile: tile, opens: Tab.audit.label, action: onOpenAudit)
-                        } else if let query = tile.query, workspace.opensDeviceList {
+                        } else if let query = Self.query(
+                            tile, opensDeviceList: workspace.opensDeviceList) {
                             MobileAttentionButton(
                                 tile: tile, opens: Tab.devices.label, action: { query.open() })
                         } else {

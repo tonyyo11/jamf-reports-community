@@ -31,6 +31,7 @@ enum DeviceListText {
         case .needsAttention: L("Needs attention")
         case .reason(.stale): L("Stale: \(staleRule(rule, sources: sources))")
         case .reason(let reason): reason.title
+        case .ageBand(let over, let upTo?) where over < 0: L("In contact within \(upTo) days")
         case .ageBand(let over, let upTo?): L("No contact for \(over) to \(upTo) days")
         case .ageBand(let over, nil): L("No contact for over \(over) days")
         case .reading(let fact, let state): L("\(fact.title): \(stateText(state))")

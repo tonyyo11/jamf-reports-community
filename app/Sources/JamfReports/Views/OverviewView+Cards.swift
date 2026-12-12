@@ -234,8 +234,9 @@ extension OverviewView {
                     Spacer()
                     Pill(text: recentCountLabel, tone: .muted)
                     Button {
-                        if workspace.opensDeviceList {
-                            Self.recentActivityQuery.open()
+                        if let query = Self.recentActivityLink(
+                            opensDeviceList: workspace.opensDeviceList) {
+                            query.open()
                         } else {
                             drill = .recentActivity
                         }
@@ -263,6 +264,11 @@ extension OverviewView {
     /// Every Mac, newest contact first: the whole list the card's rows begin.
     static let recentActivityQuery = DeviceQuery(
         platforms: [.macOS], sort: DeviceSort(column: DeviceSort.lastContact, ascending: false))
+
+    /// Nil where the workspace has no device list: "View all" drills into the card instead.
+    static func recentActivityLink(opensDeviceList: Bool) -> DeviceQuery? {
+        opensDeviceList ? recentActivityQuery : nil
+    }
 
     private var recentCountLabel: String {
         let fleet = workspace.demoMode ? DemoData.totalDevices : overviewFleetCount

@@ -141,13 +141,14 @@ extension OverviewView {
                     }
                     Divider().background(Theme.Colors.hairline)
                     HStack {
-                        Text("Computers lists every Mac; its macOS card filters the table by version.")
+                        Text("Devices lists every Mac and filters them by macOS version.")
                             .font(.footnote)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                         Spacer()
-                        if workspace.opensDeviceList {
-                            PNPButton(title: L("Open all Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
-                                DeviceQuery(platforms: [.macOS]).open()
+                        if let query = Self.allMacsQuery(
+                            opensDeviceList: workspace.opensDeviceList) {
+                            PNPButton(title: L("Open all Macs"), icon: Tab.devices.sfSymbol, size: .sm) {
+                                query.open()
                             }
                         }
                     }
@@ -228,11 +229,11 @@ extension OverviewView {
                     )
                     Divider().background(Theme.Colors.hairline)
                     HStack {
-                        Text("Open Computers for host-level status, or Config to adjust tracked agent columns.")
+                        Text("Open Devices for host-level status, or Config to adjust tracked agent columns.")
                             .font(.footnote)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                         Spacer()
-                        PNPButton(title: L("Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
+                        PNPButton(title: L("Devices"), icon: Tab.devices.sfSymbol, size: .sm) {
                             navigate(to: .devices)
                         }
                         PNPButton(title: L("Config"), icon: Tab.config.sfSymbol, size: .sm) {
@@ -305,28 +306,28 @@ extension OverviewView {
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
             workspace.configState.staleRule.usesDefaultBasis
-                ? L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d. Open Computers to inspect records contributing to this count.")
-                : L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d (\(workspace.configState.staleRule.basisPhrase)). Open Computers to inspect records contributing to this count.")
+                ? L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d. Open Devices to inspect records contributing to this count.")
+                : L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d (\(workspace.configState.staleRule.basisPhrase)). Open Devices to inspect records contributing to this count.")
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")
                 : L("Open Health Audit for controls, findings, and recommendations.")
         case .fileVault:
-            L("Open Computers to inspect FileVault state on individual Macs.")
+            L("Open Devices to inspect FileVault state on individual Macs.")
         case .osCurrent:
-            L("Open Computers to inspect macOS versions and filter inventory.")
+            L("Open Devices to inspect macOS versions and filter inventory.")
         case .edrAgent, .agent:
-            L("Open Computers or Config to review security-agent tracking.")
+            L("Open Devices or Config to review security-agent tracking.")
         case .stale:
-            L("Open Computers to focus on stale inventory records.")
+            L("Open Devices to focus on stale inventory records.")
         case .patch:
-            L("Open Computers to review computers with patch failures.")
+            L("Open Devices to review Macs with patch failures.")
         case .securityScore:
             L("Weighted composite from Security Posture. Open that tab to see the breakdown.")
         case .mscpBandTrend:
             L("Per-baseline mSCP compliance band trends over time. Open Compliance Posture for current distribution.")
         case .managedDevices:
-            L("Historical Mac count. Open Computers to inspect current records.")
+            L("Historical Mac count. Open Devices to inspect current records.")
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken:
             L("Open Mobile Devices to inspect current records.")
@@ -390,21 +391,24 @@ extension OverviewView {
     func relatedDestinations(
         _ metric: TrendSeries.Metric, latest: Double?
     ) -> [RelatedDestination] {
-        Self.relatedDestinations(metric, latest: latest, opensDeviceList: workspace.opensDeviceList)
+        Self.relatedDestinations(
+            metric, latest: latest, opensDeviceList: workspace.opensDeviceList,
+            staleDays: workspace.configState.staleRule.days)
     }
 
     /// The drill-down's buttons on a workspace: no device list where it has none.
     nonisolated static func relatedDestinations(
-        _ metric: TrendSeries.Metric, latest: Double?, opensDeviceList: Bool
+        _ metric: TrendSeries.Metric, latest: Double?, opensDeviceList: Bool, staleDays: Int
     ) -> [RelatedDestination] {
-        relatedDestinations(for: metric, shown: latest.map { Int($0.rounded()) })
+        relatedDestinations(
+            for: metric, shown: latest.map { Int($0.rounded()) }, staleDays: staleDays)
             .filter { $0.query == nil || opensDeviceList }
     }
 
     /// Every list here holds the devices the metric is about or its complement, and the button's
     /// title names the condition. A count carries the figure shown (`shown`); a share does not.
     nonisolated static func relatedDestinations(
-        for metric: TrendSeries.Metric, shown: Int? = nil
+        for metric: TrendSeries.Metric, shown: Int? = nil, staleDays: Int = 30
     ) -> [RelatedDestination] {
         let mobile = DevicePlatform.mobile
         func devices(
@@ -425,7 +429,11 @@ extension OverviewView {
             return [devices([.macOS], .reading(.patchFailures, .some))]
         case .fileVault:
             return [devices([.macOS], off(.fileVault))]
-        case .activeDevices, .osCurrent, .managedDevices:
+        case .activeDevices:
+            // The tile counts the Macs in contact within the stale days, not every Mac.
+            return [devices(
+                [.macOS], .ageBand(overDays: -1, upToDays: staleDays), counted: .other)]
+        case .osCurrent, .managedDevices:
             return [devices([.macOS])]
         case .compliance, .securityScore, .mscpBandTrend:
             return [.init(.securityPosture), .init(.compliancePosture)]

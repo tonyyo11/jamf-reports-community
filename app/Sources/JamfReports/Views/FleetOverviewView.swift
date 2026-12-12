@@ -160,10 +160,10 @@ struct FleetOverviewView: View {
                         navigate(to: .overview)
                     }
                     .help("Open the Overview tab.")
-                    PNPButton(title: L("Computers"), icon: Tab.devices.sfSymbol, size: .sm) {
+                    PNPButton(title: L("Devices"), icon: Tab.devices.sfSymbol, size: .sm) {
                         navigate(to: .devices)
                     }
-                    .help("Open the Computers tab.")
+                    .help("Open the Devices tab.")
                     PNPButton(title: L("Runs"), icon: Tab.runs.sfSymbol, size: .sm) {
                         navigate(to: .runs)
                     }

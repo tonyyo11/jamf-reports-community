@@ -1019,82 +1019,94 @@
         }
       }
     },
-    "%@ %lld more has no Jamf binary and is listed on Computers under Binary missing." : {
+    "%@ %lld more has no Jamf binary and is listed on Devices under Binary missing." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld weiterer Mac hat keine Jamf-Binary und wird unter „Computer“ bei „Binary fehlt“ aufgeführt."
+            "value" : "%@ %lld weiterer Mac hat keine Jamf-Binary und wird unter „Geräte“ bei „Binary fehlt“ aufgeführt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld more has no Jamf binary and is listed on Devices under Binary missing."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld más no tiene el binario de Jamf y aparece en Ordenadores, en Binario ausente."
+            "value" : "%@ %lld más no tiene el binario de Jamf y aparece en Dispositivos, en Binario ausente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld autre n’a pas le binaire Jamf et figure dans Ordinateurs sous Binaire manquant."
+            "value" : "%@ %lld autre n’a pas le binaire Jamf et figure dans Appareils sous Binaire manquant."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld altro non ha il binario Jamf ed è elencato in Computer sotto Binario mancante."
+            "value" : "%@ %lld altro non ha il binario Jamf ed è elencato in Dispositivi sotto Binario mancante."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ほか%lld台はJamfバイナリがなく、コンピュータの“バイナリなし”に一覧表示されています。"
+            "value" : "%@ ほか%lld台はJamfバイナリがなく、デバイスの“バイナリなし”に一覧表示されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Mais %lld não tem o binário do Jamf e está listado em Computadores, em Binário ausente."
+            "value" : "%@ Mais %lld não tem o binário do Jamf e está listado em Dispositivos, em Binário ausente."
           }
         }
       }
     },
-    "%@ %lld more have no Jamf binary and are listed on Computers under Binary missing." : {
+    "%@ %lld more have no Jamf binary and are listed on Devices under Binary missing." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld weitere Macs haben keine Jamf-Binary und werden unter „Computer“ bei „Binary fehlt“ aufgeführt."
+            "value" : "%@ %lld weitere Macs haben keine Jamf-Binary und werden unter „Geräte“ bei „Binary fehlt“ aufgeführt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld more have no Jamf binary and are listed on Devices under Binary missing."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld más no tienen el binario de Jamf y aparecen en Ordenadores, en Binario ausente."
+            "value" : "%@ %lld más no tienen el binario de Jamf y aparecen en Dispositivos, en Binario ausente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld autres n’ont pas le binaire Jamf et figurent dans Ordinateurs sous Binaire manquant."
+            "value" : "%@ %lld autres n’ont pas le binaire Jamf et figurent dans Appareils sous Binaire manquant."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld altri non hanno il binario Jamf e sono elencati in Computer sotto Binario mancante."
+            "value" : "%@ %lld altri non hanno il binario Jamf e sono elencati in Dispositivi sotto Binario mancante."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ほか%lld台はJamfバイナリがなく、コンピュータの“バイナリなし”に一覧表示されています。"
+            "value" : "%@ ほか%lld台はJamfバイナリがなく、デバイスの“バイナリなし”に一覧表示されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Mais %lld não têm o binário do Jamf e estão listados em Computadores, em Binário ausente."
+            "value" : "%@ Mais %lld não têm o binário do Jamf e estão listados em Dispositivos, em Binário ausente."
           }
         }
       }
@@ -28900,10 +28912,10 @@
     },
     "A difference between two days' totals. The devices behind it are not recorded." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Différence entre les totaux de deux jours. Les appareils concernés ne sont pas enregistrés."
+            "value" : "Differenz zwischen den Summen zweier Tage. Die zugehörigen Geräte werden nicht gespeichert."
           }
         },
         "es" : {
@@ -28912,16 +28924,10 @@
             "value" : "Diferencia entre los totales de dos días. Los dispositivos que la forman no se registran."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Differenz zwischen den Summen zweier Tage. Die zugehörigen Geräte werden nicht gespeichert."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diferença entre os totais de dois dias. Os dispositivos por trás dela não são registrados."
+            "value" : "Différence entre les totaux de deux jours. Les appareils concernés ne sont pas enregistrés."
           }
         },
         "it" : {
@@ -28934,6 +28940,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2日間の合計の差です。対象のデバイスは記録されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diferença entre os totais de dois dias. Os dispositivos por trás dela não são registrados."
           }
         }
       }
@@ -30106,10 +30118,10 @@
     },
     "A total from the server. No device rows are collected for it." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Total fourni par le serveur. Aucune ligne d'appareil n'est collectée pour celui-ci."
+            "value" : "Eine Summe vom Server. Dafür werden keine Gerätezeilen erfasst."
           }
         },
         "es" : {
@@ -30118,16 +30130,10 @@
             "value" : "Un total del servidor. No se recopilan filas de dispositivos para él."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Summe vom Server. Dafür werden keine Gerätezeilen erfasst."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um total do servidor. Nenhuma linha de dispositivo é coletada para ele."
+            "value" : "Total fourni par le serveur. Aucune ligne d'appareil n'est collectée pour celui-ci."
           }
         },
         "it" : {
@@ -30140,6 +30146,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "サーバーからの合計です。デバイスの行は収集されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um total do servidor. Nenhuma linha de dispositivo é coletada para ele."
           }
         }
       }
@@ -47867,10 +47879,10 @@
     },
     "Collected data holds each device's total, not which rules it failed." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les données collectées contiennent le total de chaque appareil, pas les règles en échec."
+            "value" : "Die erfassten Daten enthalten die Summe je Gerät, nicht welche Regeln fehlschlugen."
           }
         },
         "es" : {
@@ -47879,16 +47891,10 @@
             "value" : "Los datos recopilados incluyen el total de cada dispositivo, no qué reglas incumplió."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die erfassten Daten enthalten die Summe je Gerät, nicht welche Regeln fehlschlugen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados coletados trazem o total de cada dispositivo, não quais regras falharam."
+            "value" : "Les données collectées contiennent le total de chaque appareil, pas les règles en échec."
           }
         },
         "it" : {
@@ -47901,6 +47907,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "収集したデータにはデバイスごとの合計があり、どのルールに失敗したかはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados coletados trazem o total de cada dispositivo, não quais regras falharam."
           }
         }
       }
@@ -50473,46 +50485,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Computadores e dispositivos móveis no resumo diário mais recente."
-          }
-        }
-      }
-    },
-    "Computers lists every Mac; its macOS card filters the table by version." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer listet jeden Mac auf; die macOS-Karte filtert die Tabelle nach Version."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordenadores muestra todos los Mac; su tarjeta de macOS filtra la tabla por versión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordinateurs liste chaque Mac ; sa carte macOS filtre le tableau par version."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer elenca ogni Mac; la scheda macOS filtra la tabella per versione."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータにはすべての Mac が表示されます。macOS カードで表をバージョン別に絞り込めます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computadores lista todos os Macs; o cartão do macOS filtra a tabela por versão."
           }
         }
       }
@@ -57219,10 +57191,10 @@
     },
     "Counts device-and-title pairs, not devices." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compte des paires appareil-titre, pas des appareils."
+            "value" : "Zählt Paare aus Gerät und Titel, keine Geräte."
           }
         },
         "es" : {
@@ -57231,16 +57203,10 @@
             "value" : "Cuenta pares de dispositivo y título, no dispositivos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zählt Paare aus Gerät und Titel, keine Geräte."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conta pares de dispositivo e título, não dispositivos."
+            "value" : "Compte des paires appareil-titre, pas des appareils."
           }
         },
         "it" : {
@@ -57254,15 +57220,21 @@
             "state" : "translated",
             "value" : "デバイスではなく、デバイスとタイトルの組を数えます。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta pares de dispositivo e título, não dispositivos."
+          }
         }
       }
     },
     "Counts failed checks. A Mac with two gaps counts twice." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compte les vérifications en échec. Un Mac avec deux écarts compte deux fois."
+            "value" : "Zählt fehlgeschlagene Prüfungen. Ein Mac mit zwei Lücken zählt doppelt."
           }
         },
         "es" : {
@@ -57271,16 +57243,10 @@
             "value" : "Cuenta las comprobaciones fallidas. Un Mac con dos carencias cuenta dos veces."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zählt fehlgeschlagene Prüfungen. Ein Mac mit zwei Lücken zählt doppelt."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conta as verificações com falha. Um Mac com duas lacunas conta duas vezes."
+            "value" : "Compte les vérifications en échec. Un Mac avec deux écarts compte deux fois."
           }
         },
         "it" : {
@@ -57293,6 +57259,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失敗したチェックを数えます。不備が2つあるMacは2回数えます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta as verificações com falha. Um Mac com duas lacunas conta duas vezes."
           }
         }
       }
@@ -63187,6 +63159,46 @@
         }
       }
     },
+    "Devices lists every Mac and filters them by macOS version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Geräte“ listet jeden Mac auf und filtert nach macOS-Version."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos muestra todos los Mac y los filtra por versión de macOS."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils liste chaque Mac et les filtre par version de macOS."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi elenca ogni Mac e li filtra per versione di macOS."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスにはすべての Mac が表示され、macOS のバージョンで絞り込めます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos lista todos os Macs e os filtra por versão do macOS."
+          }
+        }
+      }
+    },
     "Devices on latest" : {
       "localizations" : {
         "de" : {
@@ -67999,82 +68011,88 @@
         }
       }
     },
-    "Excludes devices stale beyond %lldd (%@). Open Computers to inspect records contributing to this count." : {
+    "Excludes devices stale beyond %lldd (%@). Open Devices to inspect records contributing to this count." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schließt Geräte aus, die länger als %lld T veraltet sind (%@). Öffnen Sie „Computer“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+            "value" : "Schließt Geräte aus, die länger als %lld T veraltet sind (%@). Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Excludes devices stale beyond %1$lldd (%2$@). Open Devices to inspect records contributing to this count."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excluye los dispositivos obsoletos desde hace más de %lld d (%@). Abra Ordenadores para revisar los registros que forman este recuento."
+            "value" : "Excluye los dispositivos obsoletos desde hace más de %lld d (%@). Abra Dispositivos para revisar los registros que forman este recuento."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exclut les appareils obsolètes depuis plus de %lld j (%@). Ouvrez Ordinateurs pour examiner les enregistrements qui composent ce total."
+            "value" : "Exclut les appareils obsolètes depuis plus de %lld j (%@). Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esclude i dispositivi obsoleti da oltre %lld g (%@). Aprire Computer per esaminare i record che contribuiscono a questo conteggio."
+            "value" : "Esclude i dispositivi obsoleti da oltre %lld g (%@). Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld日を超えて長期未接続のデバイスを除外します（%@）。この件数に含まれるレコードは「コンピュータ」で確認できます。"
+            "value" : "%lld日を超えて長期未接続のデバイスを除外します（%@）。この件数に含まれるレコードは「デバイス」で確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exclui dispositivos desatualizados há mais de %lld d (%@). Abra Computadores para inspecionar os registros que compõem esta contagem."
+            "value" : "Exclui dispositivos desatualizados há mais de %lld d (%@). Abra Dispositivos para inspecionar os registros que compõem esta contagem."
           }
         }
       }
     },
-    "Excludes devices stale beyond %lldd. Open Computers to inspect records contributing to this count." : {
+    "Excludes devices stale beyond %lldd. Open Devices to inspect records contributing to this count." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schließt Geräte aus, die länger als %lld T veraltet sind. Öffnen Sie „Computer“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+            "value" : "Schließt Geräte aus, die länger als %lld T veraltet sind. Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excluye los dispositivos obsoletos desde hace más de %lld d. Abra Ordenadores para revisar los registros que forman este recuento."
+            "value" : "Excluye los dispositivos obsoletos desde hace más de %lld d. Abra Dispositivos para revisar los registros que forman este recuento."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exclut les appareils obsolètes depuis plus de %lld j. Ouvrez Ordinateurs pour examiner les enregistrements qui composent ce total."
+            "value" : "Exclut les appareils obsolètes depuis plus de %lld j. Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esclude i dispositivi obsoleti da oltre %lld g. Aprire Computer per esaminare i record che contribuiscono a questo conteggio."
+            "value" : "Esclude i dispositivi obsoleti da oltre %lld g. Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld日を超えて長期未接続のデバイスを除外します。この件数に含まれるレコードは「コンピュータ」で確認できます。"
+            "value" : "%lld日を超えて長期未接続のデバイスを除外します。この件数に含まれるレコードは「デバイス」で確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exclui dispositivos desatualizados há mais de %lld d. Abra Computadores para inspecionar os registros que compõem esta contagem."
+            "value" : "Exclui dispositivos desatualizados há mais de %lld d. Abra Dispositivos para inspecionar os registros que compõem esta contagem."
           }
         }
       }
@@ -79773,42 +79791,42 @@
         }
       }
     },
-    "Historical Mac count. Open Computers to inspect current records." : {
+    "Historical Mac count. Open Devices to inspect current records." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Historische Mac-Anzahl. Öffnen Sie „Computer“, um aktuelle Datensätze zu prüfen."
+            "value" : "Historische Mac-Anzahl. Öffnen Sie „Geräte“, um aktuelle Datensätze zu prüfen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recuento histórico de Mac. Abra Ordenadores para ver los registros actuales."
+            "value" : "Recuento histórico de Mac. Abra Dispositivos para ver los registros actuales."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nombre historique de Mac. Ouvrez Ordinateurs pour consulter les enregistrements actuels."
+            "value" : "Nombre historique de Mac. Ouvrez Appareils pour consulter les enregistrements actuels."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Numero storico di Mac. Aprire Computer per esaminare i record attuali."
+            "value" : "Numero storico di Mac. Aprire Dispositivi per esaminare i record attuali."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "過去のMac台数です。現在のレコードを確認するにはコンピュータを開いてください。"
+            "value" : "過去のMac台数です。現在のレコードを確認するにはデバイスを開いてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contagem histórica de Macs. Abra Computadores para ver os registros atuais."
+            "value" : "Contagem histórica de Macs. Abra Dispositivos para ver os registros atuais."
           }
         }
       }
@@ -81090,6 +81108,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Em andamento"
+          }
+        }
+      }
+    },
+    "In contact within %lld days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakt innerhalb von %lld Tagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con contacto en los últimos %lld días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact dans les %lld derniers jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contatto negli ultimi %lld giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日以内に接続あり"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com contato nos últimos %lld dias"
           }
         }
       }
@@ -111328,46 +111386,6 @@
         }
       }
     },
-    "Open Computers for host-level status, or Config to adjust tracked agent columns." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“ für den Status einzelner Hosts oder die Konfiguration, um die verfolgten Agent-Spalten anzupassen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores para ver el estado de cada equipo o Configuración para ajustar las columnas de agentes que se siguen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs pour consulter l’état au niveau des hôtes, ou Config pour ajuster les colonnes d’agents suivis."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer per lo stato a livello di host o Config per modificare le colonne degli agenti monitorati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホストレベルの状況はコンピュータで、追跡するエージェント列の調整は構成で確認できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores para ver o status por host ou Config para ajustar as colunas de agentes monitorados."
-          }
-        }
-      }
-    },
     "Open Computers in Jamf Pro" : {
       "localizations" : {
         "de" : {
@@ -111404,206 +111422,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Computadores no Jamf Pro"
-          }
-        }
-      }
-    },
-    "Open Computers or Config to review security-agent tracking." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“ oder die Konfiguration, um die Verfolgung von Sicherheitsagents zu prüfen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores o Configuración para revisar el seguimiento de los agentes de seguridad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs ou Config pour vérifier le suivi des agents de sécurité."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer o Config per rivedere il monitoraggio degli agenti di sicurezza."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セキュリティエージェントの追跡を確認するには、コンピュータまたは構成を開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores ou Config para revisar o monitoramento de agentes de segurança."
-          }
-        }
-      }
-    },
-    "Open Computers to focus on stale inventory records." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“, um veraltete Inventardatensätze zu filtern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores para ver los registros de inventario obsoletos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs pour cibler les enregistrements d’inventaire obsolètes."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer per concentrarti sui record di inventario obsoleti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長期未接続のインベントリレコードを絞り込むには、コンピュータを開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores para focar nos registros de inventário desatualizados."
-          }
-        }
-      }
-    },
-    "Open Computers to inspect FileVault state on individual Macs." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“, um den FileVault-Status einzelner Macs zu prüfen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores para inspeccionar el estado de FileVault en cada Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs pour inspecter l’état de FileVault sur chaque Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer per verificare lo stato di FileVault sui singoli Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各MacのFileVaultの状態を確認するには、コンピュータを開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores para inspecionar o estado do FileVault em cada Mac."
-          }
-        }
-      }
-    },
-    "Open Computers to inspect macOS versions and filter inventory." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“, um macOS-Versionen zu prüfen und das Inventar zu filtern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores para inspeccionar las versiones de macOS y filtrar el inventario."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs pour inspecter les versions de macOS et filtrer l’inventaire."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer per esaminare le versioni di macOS e filtrare l’inventario."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSバージョンの確認やインベントリの絞り込みは、コンピュータで行えます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores para inspecionar as versões do macOS e filtrar o inventário."
-          }
-        }
-      }
-    },
-    "Open Computers to review computers with patch failures." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Computer“, um Computer mit Patch-Fehlern zu prüfen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores para revisar los ordenadores con fallos de parches."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Ordinateurs pour examiner les ordinateurs ayant des échecs de correctif."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer per rivedere i computer con errori di patch."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチ失敗のあるコンピュータを確認するには、コンピュータを開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Computadores para revisar os computadores com falhas de patch."
           }
         }
       }
@@ -111804,6 +111622,246 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre Dispositivos filtrado por estes dispositivos."
+          }
+        }
+      }
+    },
+    "Open Devices for host-level status, or Config to adjust tracked agent columns." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“ für den Status einzelner Hosts oder die Konfiguration, um die verfolgten Agent-Spalten anzupassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para ver el estado de cada equipo o Configuración para ajustar las columnas de agentes que se siguen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils pour consulter l’état au niveau des hôtes, ou Config pour ajuster les colonnes d’agents suivis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi per lo stato a livello di host o Config per modificare le colonne degli agenti monitorati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストレベルの状況はデバイスで、追跡するエージェント列の調整は構成で確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para ver o status por host ou Config para ajustar as colunas de agentes monitorados."
+          }
+        }
+      }
+    },
+    "Open Devices or Config to review security-agent tracking." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“ oder die Konfiguration, um die Verfolgung von Sicherheitsagents zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos o Configuración para revisar el seguimiento de los agentes de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils ou Config pour vérifier le suivi des agents de sécurité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi o Config per rivedere il monitoraggio degli agenti di sicurezza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティエージェントの追跡を確認するには、デバイスまたは構成を開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos ou Config para revisar o monitoramento de agentes de segurança."
+          }
+        }
+      }
+    },
+    "Open Devices to focus on stale inventory records." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“, um veraltete Inventardatensätze zu filtern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para ver los registros de inventario obsoletos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils pour cibler les enregistrements d’inventaire obsolètes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi per concentrarti sui record di inventario obsoleti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長期未接続のインベントリレコードを絞り込むには、デバイスを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para focar nos registros de inventário desatualizados."
+          }
+        }
+      }
+    },
+    "Open Devices to inspect FileVault state on individual Macs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“, um den FileVault-Status einzelner Macs zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para inspeccionar el estado de FileVault en cada Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils pour inspecter l’état de FileVault sur chaque Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi per verificare lo stato di FileVault sui singoli Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各MacのFileVaultの状態を確認するには、デバイスを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para inspecionar o estado do FileVault em cada Mac."
+          }
+        }
+      }
+    },
+    "Open Devices to inspect macOS versions and filter inventory." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“, um macOS-Versionen zu prüfen und das Inventar zu filtern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para inspeccionar las versiones de macOS y filtrar el inventario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils pour inspecter les versions de macOS et filtrer l’inventaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi per esaminare le versioni di macOS e filtrare l’inventario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSバージョンの確認やインベントリの絞り込みは、デバイスで行えます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para inspecionar as versões do macOS e filtrar o inventário."
+          }
+        }
+      }
+    },
+    "Open Devices to review Macs with patch failures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Geräte“, um Macs mit Patch-Fehlern zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para revisar los Mac con fallos de parches."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Appareils pour examiner les Mac ayant des échecs de correctif."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Dispositivi per rivedere i Mac con errori di patch."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチ失敗のある Mac を確認するには、デバイスを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Dispositivos para revisar os Macs com falhas de patch."
           }
         }
       }
@@ -112528,42 +112586,42 @@
         }
       }
     },
-    "Open all Computers" : {
+    "Open all Macs" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Computer öffnen"
+            "value" : "Alle Macs öffnen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir todos los Ordenadores"
+            "value" : "Abrir todos los Mac"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir tous les Ordinateurs"
+            "value" : "Ouvrir tous les Mac"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri tutti i Computer"
+            "value" : "Apri tutti i Mac"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてのコンピュータを開く"
+            "value" : "すべての Mac を開く"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir todos os Computadores"
+            "value" : "Abrir todos os Macs"
           }
         }
       }
@@ -112848,42 +112906,42 @@
         }
       }
     },
-    "Open the Computers tab." : {
+    "Open the Devices tab." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den Tab „Computer“ öffnen."
+            "value" : "Den Tab „Geräte“ öffnen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra la pestaña Ordenadores."
+            "value" : "Abra la pestaña Dispositivos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir l’onglet Ordinateurs."
+            "value" : "Ouvrir l’onglet Appareils."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri la scheda Computer."
+            "value" : "Apri la scheda Dispositivi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンピュータのタブを開きます。"
+            "value" : "デバイスのタブを開きます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre a aba Computadores."
+            "value" : "Abre a aba Dispositivos."
           }
         }
       }
@@ -148060,42 +148118,42 @@
         }
       }
     },
-    "The Health Audit and Computers flag a Mac MDM still reaches when its last check-in, or its last inventory, is more than this many days behind its last contact." : {
+    "The Health Audit and Devices flag a Mac MDM still reaches when its last check-in, or its last inventory, is more than this many days behind its last contact." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Integritätsprüfung und Computer markieren einen Mac, den MDM noch erreicht, wenn sein letzter Check-in oder sein letztes Inventar mehr als so viele Tage hinter dem letzten Kontakt liegt."
+            "value" : "Die Integritätsprüfung und „Geräte“ markieren einen Mac, den MDM noch erreicht, wenn sein letzter Check-in oder sein letztes Inventar mehr als so viele Tage hinter dem letzten Kontakt liegt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Auditoría de estado y Ordenadores señalan un Mac al que MDM aún llega cuando su último registro de actividad, o su último inventario, lleva más de este número de días de retraso respecto a su último contacto."
+            "value" : "La Auditoría de estado y Dispositivos señalan un Mac al que MDM aún llega cuando su último registro de actividad, o su último inventario, lleva más de este número de días de retraso respecto a su último contacto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Audit de santé et Ordinateurs signalent un Mac que le MDM joint encore lorsque son dernier signalement, ou son dernier inventaire, a plus de jours de retard que ce nombre sur son dernier contact."
+            "value" : "L’Audit de santé et Appareils signalent un Mac que le MDM joint encore lorsque son dernier signalement, ou son dernier inventaire, a plus de jours de retard que ce nombre sur son dernier contact."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il Controllo di integrità e Computer segnalano un Mac ancora raggiunto da MDM quando il suo ultimo check-in, o l’ultimo inventario, è indietro di più di questo numero di giorni rispetto all’ultimo contatto."
+            "value" : "Il Controllo di integrità e Dispositivi segnalano un Mac ancora raggiunto da MDM quando il suo ultimo check-in, o l’ultimo inventario, è indietro di più di questo numero di giorni rispetto all’ultimo contatto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ヘルス監査とコンピュータでは、最終チェックインまたは最終インベントリが最終接続よりこの日数を超えて遅れているMacのうち、MDMがまだ到達できるものにフラグが付きます。"
+            "value" : "ヘルス監査とデバイスでは、最終チェックインまたは最終インベントリが最終接続よりこの日数を超えて遅れているMacのうち、MDMがまだ到達できるものにフラグが付きます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A Auditoria de integridade e Computadores sinalizam um Mac que o MDM ainda alcança quando o último check-in, ou o último inventário, está mais de tantos dias atrás do último contato."
+            "value" : "A Auditoria de integridade e Dispositivos sinalizam um Mac que o MDM ainda alcança quando o último check-in, ou o último inventário, está mais de tantos dias atrás do último contato."
           }
         }
       }
@@ -151910,10 +151968,10 @@
     },
     "The server returns a number, not devices." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le serveur renvoie un nombre, pas des appareils."
+            "value" : "Der Server liefert eine Zahl, keine Geräte."
           }
         },
         "es" : {
@@ -151922,16 +151980,10 @@
             "value" : "El servidor devuelve un número, no dispositivos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server liefert eine Zahl, keine Geräte."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O servidor retorna um número, não dispositivos."
+            "value" : "Le serveur renvoie un nombre, pas des appareils."
           }
         },
         "it" : {
@@ -151944,6 +151996,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "サーバーが返すのは数値で、デバイスではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor retorna um número, não dispositivos."
           }
         }
       }
@@ -152648,10 +152706,10 @@
     },
     "These are purchased devices that have not enrolled, so they are not in the device list." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce sont des appareils achetés qui n'ont pas effectué d'inscription ; ils ne figurent donc pas dans la liste des appareils."
+            "value" : "Das sind gekaufte Geräte ohne Registrierung, daher fehlen sie in der Geräteliste."
           }
         },
         "es" : {
@@ -152660,16 +152718,10 @@
             "value" : "Son dispositivos comprados que no han completado la inscripción, por lo que no están en la lista de dispositivos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das sind gekaufte Geräte ohne Registrierung, daher fehlen sie in der Geräteliste."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "São dispositivos comprados que não fizeram a inscrição, por isso não estão na lista de dispositivos."
+            "value" : "Ce sont des appareils achetés qui n'ont pas effectué d'inscription ; ils ne figurent donc pas dans la liste des appareils."
           }
         },
         "it" : {
@@ -152682,6 +152734,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購入済みで登録されていないデバイスのため、デバイス一覧にはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "São dispositivos comprados que não fizeram a inscrição, por isso não estão na lista de dispositivos."
           }
         }
       }
@@ -153614,10 +153672,10 @@
     },
     "This count cannot open a device list yet." : {
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce nombre ne peut pas encore ouvrir une liste d'appareils."
+            "value" : "Diese Anzahl kann noch keine Geräteliste öffnen."
           }
         },
         "es" : {
@@ -153626,16 +153684,10 @@
             "value" : "Este recuento aún no puede abrir una lista de dispositivos."
           }
         },
-        "de" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Anzahl kann noch keine Geräteliste öffnen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta contagem ainda não pode abrir uma lista de dispositivos."
+            "value" : "Ce nombre ne peut pas encore ouvrir une liste d'appareils."
           }
         },
         "it" : {
@@ -153648,6 +153700,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この件数からはまだデバイス一覧を開けません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta contagem ainda não pode abrir uma lista de dispositivos."
           }
         }
       }
@@ -154452,42 +154510,42 @@
         }
       }
     },
-    "This screen renders the once-a-day summary digest, not live inventory. Per-device truth lives on the Computers, Patch, Updates, and posture screens." : {
+    "This screen renders the once-a-day summary digest, not live inventory. Per-device truth lives on the Devices, Patch, Updates, and posture screens." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Ansicht zeigt die einmal täglich erstellte Zusammenfassung, nicht das Live-Inventar. Die Daten pro Gerät finden Sie in den Ansichten „Computer“, „Patch“, „Updates“ und den Sicherheitsstatus-Ansichten."
+            "value" : "Diese Ansicht zeigt die einmal täglich erstellte Zusammenfassung, nicht das Live-Inventar. Die Daten pro Gerät finden Sie in den Ansichten „Geräte“, „Patch“, „Updates“ und den Sicherheitsstatus-Ansichten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta pantalla muestra el resumen diario, no el inventario en directo. La información real por dispositivo está en las pantallas Ordenadores, Parches, Actualizaciones y de postura."
+            "value" : "Esta pantalla muestra el resumen diario, no el inventario en directo. La información real por dispositivo está en las pantallas Dispositivos, Parches, Actualizaciones y de postura."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet écran affiche le résumé quotidien, pas l’inventaire en direct. La vérité appareil par appareil se trouve dans les écrans Ordinateurs, Correctifs, Mises à jour et posture."
+            "value" : "Cet écran affiche le résumé quotidien, pas l’inventaire en direct. La vérité appareil par appareil se trouve dans les écrans Appareils, Correctifs, Mises à jour et posture."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa schermata mostra il riepilogo giornaliero, non l’inventario in tempo reale. I dati per singolo dispositivo si trovano nelle schermate Computer, Patch, Aggiornamenti e postura."
+            "value" : "Questa schermata mostra il riepilogo giornaliero, non l’inventario in tempo reale. I dati per singolo dispositivo si trovano nelle schermate Dispositivi, Patch, Aggiornamenti e postura."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この画面には、ライブのインベントリではなく、1日1回のサマリーダイジェストが表示されます。デバイスごとの最新の状態は、コンピュータ、パッチ、アップデート、セキュリティ状況の各画面で確認できます。"
+            "value" : "この画面には、ライブのインベントリではなく、1日1回のサマリーダイジェストが表示されます。デバイスごとの最新の状態は、デバイス、パッチ、アップデート、セキュリティ状況の各画面で確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta tela exibe o resumo diário, não o inventário em tempo real. A verdade por dispositivo está nas telas Computadores, Patch, Atualizações e de postura."
+            "value" : "Esta tela exibe o resumo diário, não o inventário em tempo real. A verdade por dispositivo está nas telas Dispositivos, Patch, Atualizações e de postura."
           }
         }
       }

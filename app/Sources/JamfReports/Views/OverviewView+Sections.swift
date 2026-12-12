@@ -68,6 +68,19 @@ extension OverviewView {
         }
     }
 
+    /// The Overview's device-list links; nil where the workspace has no device list.
+    static func mobileListQuery(opensDeviceList: Bool) -> DeviceQuery? {
+        opensDeviceList ? DeviceQuery(platforms: DevicePlatform.mobile) : nil
+    }
+
+    static func devicesTileQuery(opensDeviceList: Bool) -> DeviceQuery? {
+        opensDeviceList ? DeviceQuery() : nil
+    }
+
+    static func allMacsQuery(opensDeviceList: Bool) -> DeviceQuery? {
+        opensDeviceList ? DeviceQuery(platforms: [.macOS]) : nil
+    }
+
     var mobileDevicesSection: some View {
         let latest = trendStore.filteredSummaries.last
         let subtitle = workspace.demoMode
@@ -80,8 +93,8 @@ extension OverviewView {
                     formFactors: workspace.demoMode
                         ? DemoData.mobileFormFactorCounts : latest?.mobileFormFactorCounts,
                     subtitle: subtitle,
-                    onOpen: workspace.opensDeviceList
-                        ? { DeviceQuery(platforms: DevicePlatform.mobile).open() } : nil,
+                    onOpen: Self.mobileListQuery(opensDeviceList: workspace.opensDeviceList)
+                        .map { query in { query.open() } },
                     onOpenAudit: {
                         navigate(to: .audit, userInfo: [
                             MobileDevicesSection.userInfoKey: MobileDevicesSection.anchorID])
@@ -105,7 +118,8 @@ extension OverviewView {
             sub: caption,
             sparkValues: showsCardTrendLines ? spark : nil,
             sparkColor: Color(hex: sparkMetric.colorHex),
-            action: workspace.opensDeviceList ? { DeviceQuery().open() } : nil,
+            action: Self.devicesTileQuery(opensDeviceList: workspace.opensDeviceList)
+                .map { query in { query.open() } },
             actionHint: L("Opens Devices, every device in the latest inventory"),
             footer: DevicePlatformBreakdown
                 .build(computers: computers, mobile: mobile, formFactors: formFactors)

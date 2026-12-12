@@ -55,8 +55,8 @@ struct OutreachView: View {
         let missing = snapshot.binaryMissingCount
         guard missing > 0 else { return bucketed }
         return missing == 1
-            ? L("\(bucketed) \(missing) more has no Jamf binary and is listed on Computers under Binary missing.")
-            : L("\(bucketed) \(missing) more have no Jamf binary and are listed on Computers under Binary missing.")
+            ? L("\(bucketed) \(missing) more has no Jamf binary and is listed on Devices under Binary missing.")
+            : L("\(bucketed) \(missing) more have no Jamf binary and are listed on Devices under Binary missing.")
     }
 
     /// The stale rule the tiers follow: the configured window over the dates `stale_basis` lists.

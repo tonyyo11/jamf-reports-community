@@ -135,12 +135,23 @@ struct MobileDevicesSection: View {
         .padding(.horizontal, 16).padding(.vertical, 8)
     }
 
+    /// The devices behind a mobile finding's count; nil for none or with no device list.
+    static func countQuery(
+        _ finding: AuditFinding, isSchool: Bool, opensDeviceList: Bool
+    ) -> DeviceQuery? {
+        guard finding.affected > 0, opensDeviceList,
+              let mobile = finding.mobileFilter.flatMap(MobileFinding.init(rawValue:))
+        else { return nil }
+        return mobile.query(shown: finding.affected, isSchool: isSchool)
+    }
+
     @ViewBuilder
     private func countView(_ finding: AuditFinding) -> some View {
-        if finding.affected > 0, workspace.opensDeviceList,
-           let mobile = finding.mobileFilter.flatMap(MobileFinding.init(rawValue:)) {
+        if let query = Self.countQuery(
+            finding, isSchool: workspace.isSchoolWorkspace,
+            opensDeviceList: workspace.opensDeviceList) {
             Button {
-                mobile.query(shown: finding.affected, isSchool: workspace.isSchoolWorkspace).open()
+                query.open()
             } label: {
                 Text(finding.affectedDisplay).font(.footnote.monospacedDigit()).underline()
             }

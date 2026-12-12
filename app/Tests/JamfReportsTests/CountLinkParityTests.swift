@@ -133,12 +133,13 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertFalse(WorkspaceStore.opensDeviceList(protect))
         // A drill-down keeps its other screens and drops every Devices link.
         let offered = OverviewView.relatedDestinations(
-            .protectDisconnected, latest: 3, opensDeviceList: false)
+            .protectDisconnected, latest: 3, opensDeviceList: false, staleDays: 30)
         XCTAssertEqual(offered.map(\.tab), [.protectDashboard])
         XCTAssertTrue(OverviewView.relatedDestinations(
-            .protectDisconnected, latest: 3, opensDeviceList: true).contains { $0.tab == .devices })
+            .protectDisconnected, latest: 3, opensDeviceList: true, staleDays: 30)
+            .contains { $0.tab == .devices })
         XCTAssertTrue(OverviewView.relatedDestinations(
-            .fileVault, latest: 90, opensDeviceList: false).isEmpty)
+            .fileVault, latest: 90, opensDeviceList: false, staleDays: 30).isEmpty)
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
             EnvironmentProducts(products: [.jamfPro, .protect], composition: .macsOnly)))
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
@@ -396,6 +397,66 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertFalse(outreach.isEmpty)
         for record in outreach {
             XCTAssertTrue(keys.contains(FleetDeviceConverters.key(mac: record)), record.name)
+        }
+    }
+
+    // MARK: - Visual pass of beta 2893
+
+    /// V1: the Active tile lists the Macs in contact within the stale days, not every Mac.
+    func testActiveTileListsTheMacsInContactWithinTheStaleDays() throws {
+        let destination = try XCTUnwrap(
+            OverviewView.relatedDestinations(for: .activeDevices, shown: 2, staleDays: 30).first)
+        let query = try XCTUnwrap(destination.query)
+        let rows = query.apply(to: derived(try contactRecords()), resolved: .none).rows
+        XCTAssertEqual(rows.compactMap(\.serial).sorted(), ["S1", "S3"])
+        XCTAssertEqual(query.shown, ShownFigure(count: 2, figure: .other))
+        XCTAssertEqual(destination.title, "Devices: In contact within 30 days")
+    }
+
+    /// V2: Group by shows while Needs attention groups by reason, so the grouping can be turned
+    /// off, even in a workspace with no department, building or site values.
+    func testGroupByOffersTheReasonWhileNeedsAttentionIsOn() {
+        XCTAssertEqual(DeviceListView.groupChoices(offered: [], attention: true), [.reason])
+        XCTAssertEqual(DeviceListView.groupChoices(offered: [], attention: false), [])
+        XCTAssertEqual(DeviceListView.groupChoices(offered: [.site], attention: true),
+                       [.reason, .site])
+    }
+
+    /// V7: the server's "no value" reads as the device list's "Not reported".
+    func testTheServerSectionSaysNotReportedForNoValue() {
+        XCTAssertEqual(DeviceDetailSections.shown("N/A"), "Not reported")
+        XCTAssertEqual(DeviceDetailSections.shown("n/a "), "Not reported")
+        XCTAssertEqual(DeviceDetailSections.shown(""), "Not reported")
+        XCTAssertEqual(DeviceDetailSections.shown("Encrypted"), "Encrypted")
+    }
+
+    /// V8: each Overview link into the device list opens nothing where the workspace has none.
+    func testOverviewDeviceListLinksFollowTheGate() throws {
+        let platform = try XCTUnwrap(DemoData.platformOverview(for: "demo").platforms.first)
+        let tile = MobileOverviewTile(label: "Stale", value: "2", caption: "", query: DeviceQuery())
+        let finding = AuditFinding(name: "Stale", affected: 2, category: "Mobile",
+                                   recommendation: "", severity: "WARNING",
+                                   mobileFilter: MobileFinding.stale.rawValue)
+        let filtered = OverviewChanges.Row(
+            label: "Enrolled", value: "2",
+            filter: ChangeFilter(kind: .joined, currentStamp: "b", baselineStamp: "a"),
+            id: "joined")
+        for opens in [false, true] {
+            let links: [String: DeviceQuery?] = [
+                "Devices tile": OverviewView.devicesTileQuery(opensDeviceList: opens),
+                "Mobile card": OverviewView.mobileListQuery(opensDeviceList: opens),
+                "Open all Macs": OverviewView.allMacsQuery(opensDeviceList: opens),
+                "View all": OverviewView.recentActivityLink(opensDeviceList: opens),
+                "Platform card": PlatformOverviewSection.query(
+                    for: platform, opensDeviceList: opens),
+                "Mobile tile": MobileOverviewCard.query(tile, opensDeviceList: opens),
+                "Mobile finding": MobileDevicesSection.countQuery(
+                    finding, isSchool: false, opensDeviceList: opens),
+            ]
+            for (site, query) in links { XCTAssertEqual(query != nil, opens, site) }
+            XCTAssertEqual(
+                OverviewChangesCard.navigation(for: filtered, opensDeviceList: opens) != nil,
+                opens, "changes row")
         }
     }
 }

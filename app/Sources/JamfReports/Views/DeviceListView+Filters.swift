@@ -13,7 +13,11 @@ extension DeviceListView {
                 if computed.platformCounts.count > 1 { platformPicker(computed) }
                 Toggle(L("Needs attention"), isOn: needsAttention)
                     .toggleStyle(.button)
-                if !computed.offered.isEmpty { groupPicker(computed) }
+                if !Self.groupChoices(
+                    offered: computed.offered,
+                    attention: query.predicates.contains(.needsAttention)).isEmpty {
+                    groupPicker(computed)
+                }
                 exportButton(computed)
                 if Self.hasLinkFilters(query), Self.changeFilters(in: query).isEmpty {
                     Button(L("Show all devices")) { query = Self.showingAll(query) }
@@ -50,14 +54,22 @@ extension DeviceListView {
         .fixedSize()
     }
 
-    /// With Needs attention on, the first choice is the reason grouping; off, no grouping.
+    /// The groupings besides None: the reason while Needs attention is on (which turns it on,
+    /// so it must be possible to turn off), then the fields with values. Empty hides the menu.
+    nonisolated static func groupChoices(
+        offered: [DeviceGroupField], attention: Bool
+    ) -> [DeviceGroupField] {
+        (attention ? [.reason] : []) + offered
+    }
+
     private func groupPicker(_ computed: DeviceListComputed) -> some View {
-        let attention = query.predicates.contains(.needsAttention)
+        let choices = Self.groupChoices(
+            offered: computed.offered, attention: query.predicates.contains(.needsAttention))
         return Picker(L("Group by"), selection: $query.group) {
-            Text(attention ? L("Reason") : L("None"))
-                .tag(attention ? DeviceGroupField?.some(.reason) : nil)
-            ForEach(computed.offered, id: \.self) { field in
-                Text(DeviceListText.groupFieldTitle(field)).tag(DeviceGroupField?.some(field))
+            Text(L("None")).tag(DeviceGroupField?.none)
+            ForEach(choices, id: \.self) { field in
+                Text(DeviceListText.groupFieldTitle(field))
+                    .tag(DeviceGroupField?.some(field))
             }
         }
         .pickerStyle(.menu)
