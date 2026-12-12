@@ -6,8 +6,7 @@ import Foundation
 struct FleetWorkspaceOverview: Sendable {
     let profile: String
     let summary: DailySummary?
-    var summaries: [DailySummary] = []
-    /// A Jamf School workspace; the platform section reads it.
+    /// A Jamf School workspace; the total tile reads it.
     var isSchool = false
     /// Built off the main actor with `summaries` (`PlatformOverview.build`).
     var platforms: PlatformOverview = .empty
@@ -84,7 +83,7 @@ extension WorkspaceStore {
             return (summaries, PlatformOverview.build(summaries))
         }.value
         return FleetWorkspaceOverview(
-            profile: name, summary: summaries.last, summaries: summaries, isSchool: isSchool,
+            profile: name, summary: summaries.last, isSchool: isSchool,
             platforms: platforms)
     }
 
@@ -92,7 +91,7 @@ extension WorkspaceStore {
     private func demoFleetOverview() -> FleetWorkspaceOverview {
         let summaries = DemoData.fleetSummaries(for: profile)
         return FleetWorkspaceOverview(
-            profile: profile, summary: summaries.last, summaries: summaries,
+            profile: profile, summary: summaries.last,
             isSchool: DemoData.environmentProducts(for: profile).isSchool,
             platforms: DemoData.platformOverview(for: profile))
     }

@@ -148,7 +148,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
         XCTAssertEqual(overview.summary?.date, summary.date)
         XCTAssertEqual(overview.summary?.totalDevices, summary.totalDevices)
         XCTAssertEqual(overview.summary?.mobile, summary.mobile)
-        XCTAssertEqual(overview.summaries.map(\.date), DemoData.trendDates)
+        XCTAssertFalse(overview.platforms.platforms.isEmpty, "the School summary builds the sections")
         XCTAssertNotNil(overview.summary?.osMajorCounts)
     }
 

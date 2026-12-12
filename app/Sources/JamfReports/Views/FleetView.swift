@@ -20,6 +20,12 @@ struct FleetView: View {
             ? overview?.shown(for: workspace.profile) : nil
     }
 
+    /// The workspace, a collect or background run ending, and Refresh. No percent format: Fleet
+    /// draws no percentage.
+    private var loadKey: String {
+        "\(workspace.fleetOverviewLoadKey)|\(workspace.overviewReloadCount)|\(reloads)"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -43,9 +49,7 @@ struct FleetView: View {
                                 trailing: Theme.Metrics.pagePadH))
         }
         .background(Theme.Colors.winBG)
-        .task(id: "\(workspace.overviewHealthLoadKey)|\(reloads)") {
-            await load()
-        }
+        .task(id: loadKey) { await load() }
     }
 
     private var header: some View {
@@ -72,15 +76,15 @@ struct FleetView: View {
     @ViewBuilder
     private func workspaceDetail(_ row: FleetWorkspaceOverview) -> some View {
         if let summary = row.summary {
+            let query = Self.totalQuery(summary, isSchool: row.isSchool)
             StatTile(
-                label: L("Macs"),
+                label: row.isSchool ? L("Devices") : L("Macs"),
                 value: "\(summary.totalDevices)",
                 sub: L("Latest successful summary"),
-                action: {
-                    DeviceQuery(platforms: [.macOS], shown: ShownFigure(
-                        count: summary.totalDevices, figure: .other)).open()
-                },
-                actionHint: L("Opens Devices, every Mac in the latest inventory")
+                action: { query.open() },
+                actionHint: row.isSchool
+                    ? L("Opens Devices, every device in the latest inventory")
+                    : L("Opens Devices, every Mac in the latest inventory")
             )
             PlatformOverviewSection(overview: row.platforms)
             FleetDeviceMapsSection(summary: summary)
@@ -93,6 +97,13 @@ struct FleetView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    /// The total tile's list: every Mac on Jamf Pro; every device on Jamf School, whose summary
+    /// total counts School devices and holds no Macs.
+    static func totalQuery(_ summary: DailySummary, isSchool: Bool) -> DeviceQuery {
+        DeviceQuery(platforms: isSchool ? [] : [.macOS],
+                    shown: ShownFigure(count: summary.totalDevices, figure: .other))
     }
 
     private func navigate(to tab: Tab) {

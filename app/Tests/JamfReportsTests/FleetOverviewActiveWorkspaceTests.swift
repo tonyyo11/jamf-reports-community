@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import JamfReports
 
-/// Fleet Overview shows the active workspace only: two workspaces can be different Jamf Pro
+/// Fleet shows the active workspace only: two workspaces can be different Jamf Pro
 /// servers, so it never reads another profile's summaries.
 @MainActor
 final class FleetOverviewActiveWorkspaceTests: XCTestCase {
@@ -52,20 +52,30 @@ final class FleetOverviewActiveWorkspaceTests: XCTestCase {
         XCTAssertEqual(overview.summary?.totalDevices, 45)
     }
 
-    /// Demo mode gives the stability trend the Overview's whole history, not one point, and
-    /// the latest day is the summary the tiles show.
+    /// Demo mode reads the demo's own summaries: the latest day is the summary the tiles show,
+    /// and the platform sections are the demo's.
     func testDemoFleetOverviewCarriesTheDemoHistory() async throws {
         let store = WorkspaceStore(
             demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
         let overview = await store.loadFleetOverview(readSummaries: { _ in
             XCTFail("demo mode never reads a workspace"); return []
         })
-        XCTAssertEqual(overview.summaries.count, DemoData.trendDates.count)
-        XCTAssertEqual(overview.summaries.map(\.date), DemoData.trendDates)
-        XCTAssertEqual(overview.summary?.date, overview.summaries.last?.date)
+        XCTAssertEqual(overview.summary?.date, DemoData.trendDates.last)
         XCTAssertNotNil(overview.summary?.mobileFormFactorCounts, "the latest day has the device maps")
-        XCTAssertNil(overview.summaries.first?.mobileFormFactorCounts)
-        XCTAssertGreaterThan(overview.summaries.compactMap(\.stabilityIndex).count, 1)
+        XCTAssertEqual(overview.platforms, DemoData.platformOverview(for: store.profile))
+    }
+
+    /// A Jamf School workspace gets Fleet because its platform sections build from the School
+    /// summary's OS map; its total tile opens every device, not Macs.
+    func testASchoolSummaryBuildsFleetsPlatformSections() async throws {
+        let store = makeStore(active: "alpha")
+        let json = #"{"date":"2026-10-18","totalDevices":5,"source":"jamf-cli-school","osMajorCounts":{"iPadOS 18":3,"iOS 18":2}}"#
+        let summary = try JSONDecoder().decode(DailySummary.self, from: Data(json.utf8))
+        let overview = await store.loadFleetOverview(readSummaries: { _ in [summary] })
+        XCTAssertEqual(Set(overview.platforms.platforms.map(\.name)), ["iPadOS", "iOS"])
+        XCTAssertEqual(FleetView.totalQuery(summary, isSchool: true).platforms, [])
+        XCTAssertEqual(FleetView.totalQuery(summary, isSchool: false).platforms, [.macOS])
+        XCTAssertEqual(FleetView.totalQuery(summary, isSchool: true).shown?.count, 5)
     }
 
     // MARK: - Fixtures
