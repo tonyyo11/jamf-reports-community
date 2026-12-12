@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit PR review. A second reviewer outside the Claude toolchain that writes and
+# triages most of this repo, and a first pass on community PRs from forks.
+language: en-US
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+    # Most PRs target the release branch (dev/x-y-z), not main; without this only
+    # PRs into main get reviewed.
+    base_branches:
+      - "^dev/.*"
+    ignore_usernames:
+      - "dependabot[bot]"
+  path_filters:
+    - "!app/Package.resolved"
+    - "!app/Tests/JamfReportsTests/Fixtures/**"
+    - "!docs/**/images/**"
+    - "!**/*.png"
+    - "!**/*.xlsx"
+  path_instructions:
+    - path: ".github/workflows/**"
+      instructions: >-
+        issue-triage.yml lets users without write access trigger a model run on
+        attacker-controlled issue text. Flag any change that widens a workflow's
+        permissions, adds secrets, or interpolates event fields into run steps.
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - "CLAUDE.md"
+      - "AGENTS.md"
