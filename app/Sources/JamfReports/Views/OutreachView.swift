@@ -42,6 +42,7 @@ struct OutreachView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -238,19 +239,33 @@ struct OutreachView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Computers"), trailing: L("\(selectedTier.label) tier"))
                 if let devices = snapshot.devicesByTier[selectedTier], !devices.isEmpty {
+                    // The Devices list's own cells where the store holds the Mac; a Mac it
+                    // does not hold yet keeps the record's cells.
+                    let listed = Dictionary(
+                        workspace.fleetDevices.devices.map { ($0.key, $0) },
+                        uniquingKeysWith: { first, _ in first })
                     Table(devices) {
                         TableColumn("Device") { device in
-                            Text(device.displayName)
-                                .font(.callout.weight(.medium))
-                                .foregroundStyle(Theme.Colors.fg)
-                                .accessibilityLabel("\(device.displayName), device name")
+                            if let row = listed[FleetDeviceConverters.key(mac: device)] {
+                                DeviceCell(column: .name, device: row, staleRule: staleRule)
+                                    .accessibilityLabel("\(device.displayName), device name")
+                            } else {
+                                Text(device.displayName)
+                                    .font(.callout.weight(.medium))
+                                    .foregroundStyle(Theme.Colors.fg)
+                                    .accessibilityLabel("\(device.displayName), device name")
+                            }
                         }
                         .width(min: 140, ideal: 140)
 
                         TableColumn("Serial") { device in
-                            Text(device.displaySerial)
-                                .font(Theme.Fonts.mono(11))
-                                .foregroundStyle(Theme.Text.tertiary(contrast))
+                            if let row = listed[FleetDeviceConverters.key(mac: device)] {
+                                DeviceCell(column: .serial, device: row, staleRule: staleRule)
+                            } else {
+                                Text(device.displaySerial)
+                                    .font(Theme.Fonts.mono(11))
+                                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                            }
                         }
                         .width(min: 110, ideal: 110)
 

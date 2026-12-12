@@ -234,7 +234,11 @@ extension OverviewView {
                     Spacer()
                     Pill(text: recentCountLabel, tone: .muted)
                     Button {
-                        drill = .recentActivity
+                        if workspace.opensDeviceList {
+                            Self.recentActivityQuery.open()
+                        } else {
+                            drill = .recentActivity
+                        }
                     } label: {
                         Text("View all")
                             .font(.caption.weight(.medium))
@@ -255,6 +259,10 @@ extension OverviewView {
             }
         }
     }
+
+    /// Every Mac, newest contact first: the whole list the card's rows begin.
+    static let recentActivityQuery = DeviceQuery(
+        platforms: [.macOS], sort: DeviceSort(column: DeviceSort.lastContact, ascending: false))
 
     private var recentCountLabel: String {
         let fleet = workspace.demoMode ? DemoData.totalDevices : overviewFleetCount

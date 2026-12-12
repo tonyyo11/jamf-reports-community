@@ -726,20 +726,15 @@ struct ProtectView: View {
     private var computersCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(
-                    title: L("Computers"),
-                    trailing: snapshot.computers.count > 50
-                        ? L("Showing 50 of \(snapshot.computers.count)") : nil)
+                SectionHeader(title: L("Computers"))
 
-                let displayedComputers = Array(snapshot.computers.prefix(50))
-
-                if !displayedComputers.isEmpty {
-                    VStack(spacing: 0) {
+                // Every computer, lazily: a large Protect tenant lists thousands.
+                let computers = snapshot.computers
+                if !computers.isEmpty {
+                    LazyVStack(spacing: 0) {
                         computerHeaderRow
-                        ForEach(
-                            Array(displayedComputers.enumerated()), id: \.offset
-                        ) { index, computer in
-                            computerRow(computer, isLast: index == displayedComputers.count - 1)
+                        ForEach(Array(computers.enumerated()), id: \.offset) { index, computer in
+                            computerRow(computer, isLast: index == computers.count - 1)
                         }
                     }
                 }

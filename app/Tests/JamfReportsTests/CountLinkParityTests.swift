@@ -342,4 +342,48 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(CountHelp.patchFailures(0), .patchTitleFailures)
         XCTAssertNil(CountHelp.patchFailures(nil), "a dash for no failure scan is not a count")
     }
+
+    // MARK: - 3d: the shared row
+
+    /// Three Macs that checked in 1, 40 and 5 days ago, with UDIDs as a live inventory has.
+    private func contactRecords() throws -> [DeviceInventoryRecord] {
+        let base = try XCTUnwrap(DemoData.deviceSnapshot.devices.first)
+        return [("1", 1), ("2", 40), ("3", 5)].map { id, days in
+            var record = base
+            let date = now.addingTimeInterval(-Double(days) * 86_400)
+            (record.id, record.jamfID, record.udid, record.serial) = (id, id, "UDID-\(id)", "S\(id)")
+            (record.carriesDates, record.checkInDate, record.inventoryDate) = (true, date, date)
+            (record.contactDate, record.daysSinceContact, record.stale) = (date, days, days > 30)
+            return record
+        }
+    }
+
+    private func derived(_ records: [DeviceInventoryRecord]) -> [FleetDevice] {
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: true, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        facts.macRecords = records
+        facts.judgedAt[.jamfProComputer] = now
+        return FleetDeviceStore.derive(facts, rules: rules)
+    }
+
+    /// "View all" on Recent Activity lists every Mac, the newest contact first.
+    func testRecentActivityViewAllListsEveryMacNewestFirst() throws {
+        let devices = derived(try contactRecords())
+        let rows = OverviewView.recentActivityQuery.apply(to: devices, resolved: .none).rows
+        XCTAssertEqual(rows.map(\.serial), ["S1", "S3", "S2"])
+    }
+
+    /// Outreach finds each Mac's list row by key, so its records must keep the identity the
+    /// store keys on (the demo store holds only the inventory Macs, so it cannot show this).
+    func testOutreachRecordsKeepTheKeyTheStoreListsThemUnder() throws {
+        let records = try contactRecords()
+        let keys = Set(derived(records).map(\.key))
+        let outreach = StaleDeviceService.snapshot(from: records, staleDays: rule.days)
+            .devicesByTier.values.flatMap { $0 }
+        XCTAssertFalse(outreach.isEmpty)
+        for record in outreach {
+            XCTAssertTrue(keys.contains(FleetDeviceConverters.key(mac: record)), record.name)
+        }
+    }
 }
