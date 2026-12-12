@@ -1641,7 +1641,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     var label: String {
         switch self {
         case .overview:          L("Overview")
-        case .fleet:             L("Fleet Overview")
+        case .fleet:             L("Fleet")
         case .devices:           L("Devices")
         case .deviceLookup:      L("Device Lookup")
         case .trends:            L("Trends")
@@ -1709,11 +1709,11 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     /// The tabs a Jamf School workspace keeps (2.10): it collects only School data, which no
     /// Jamf Pro screen reads, so it keeps its own Overview and Devices and the screens about the
     /// workspace, its reports and its automation, and Trends, which charts the School daily
-    /// summary (`ReportEngine.writeSchoolSummary`). Fleet Overview stays out until its tiles
-    /// read that summary. Applied by `TabVisibility.limited(to:)`, never stored.
+    /// summary (`ReportEngine.writeSchoolSummary`), and Fleet, whose platform section builds
+    /// from that summary. Applied by `TabVisibility.limited(to:)`, never stored.
     static let schoolTabs: Set<Tab> = [
-        .overview, .devices, .schoolDevices, .trends, .reports, .schedules, .runs, .config,
-        .sources, .settings, .onboarding,
+        .overview, .fleet, .devices, .schoolDevices, .trends, .reports, .schedules, .runs,
+        .config, .sources, .settings, .onboarding,
     ]
 
     /// Tabs the user cannot hide. These are the bones of the app — hiding

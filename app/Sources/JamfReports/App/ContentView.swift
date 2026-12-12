@@ -470,7 +470,7 @@ struct TabPage: View {
             } else {
                 OverviewView()
             }
-        case .fleet:             FleetOverviewView()
+        case .fleet:             FleetView()
         case .devices:           DeviceListView()
         case .deviceLookup:      DeviceLookupView()
         case .trends:            TrendsView()

@@ -5,9 +5,9 @@ import Charts
 
 // Tests for chart accessibility wiring.
 //
-// Container labels: TrendsView and FleetOverviewView expose `nonisolated static`
+// Container labels: TrendsView exposes `nonisolated static`
 // label helpers (`metricTrendChartLabel`, `complianceTrendChartLabel`,
-// `multilineComparisonChartLabel`, `stabilityChartLabel`) that the views apply
+// `multilineComparisonChartLabel`) that the views apply
 // via `.accessibilityLabel(...)` on their Chart containers. These tests assert
 // the production helpers directly.
 //
@@ -46,11 +46,6 @@ final class ChartsA11yTests: XCTestCase {
         let label = TrendsView.comparisonChartLabel(["FileVault", "Firewall", "Patch compliance"])
         XCTAssertTrue(label.hasPrefix("Comparison of FileVault, Firewall"), label)
         XCTAssertTrue(label.hasSuffix("and Patch compliance"), label)
-    }
-
-    func testStabilityChartLabel() {
-        // FleetOverviewView stability chart container label.
-        XCTAssertEqual(FleetOverviewView.stabilityChartLabel, "Fleet stability trend over time")
     }
 
     // MARK: - AXChartDescriptor wiring assertions

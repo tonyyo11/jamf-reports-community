@@ -361,7 +361,7 @@ With `--output json`, a failing exit (any code, 7 included) prints jamf-cli's er
 
 #### Key views (a map, not a list; `Views/` and `Tab.navGroups` in `WorkspaceStore.swift` are the current set)
 
-Core: `Sidebar`, `Titlebar`, `OverviewView`, `FleetOverviewView` (the sidebar workspace only),
+Core: `Sidebar`, `Titlebar`, `OverviewView`, `FleetView` (the sidebar workspace only),
 `DevicesView` (label "Computers" since 2.11), `DeviceLookupView`, `TrendsView`, `ReportsView`,
 `BackupsView`, `AutomationView`, `RunsView`, `ConfigView`, `CustomizeView`, `SourcesView`,
 `AuditView`, `OnboardingView`, `SettingsView`. A Jamf School workspace swaps in

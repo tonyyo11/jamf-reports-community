@@ -123,9 +123,9 @@ extension DemoData {
 
     private static func rounded(_ values: [Double]) -> [Double] { values.map { $0.rounded() } }
 
-    // MARK: - Fleet Overview
+    // MARK: - Fleet
 
-    /// `workspace`'s daily summaries, oldest first, for Fleet Overview. meridian-prod's are the
+    /// `workspace`'s daily summaries, oldest first, for Fleet. meridian-prod's are the
     /// Overview's fleet; each later Jamf Pro workspace is a smaller variation with one week
     /// less history. The newest day carries the device maps, mobile figures, products and
     /// Protect figures its environment has; meridianedu's are its School summaries.

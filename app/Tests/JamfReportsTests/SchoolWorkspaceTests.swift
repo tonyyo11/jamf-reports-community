@@ -43,6 +43,7 @@ final class SchoolWorkspaceTests: XCTestCase {
         XCTAssertTrue(school.isVisible(.reports))
         XCTAssertTrue(school.isVisible(.devices), "the one Devices list serves School too")
         XCTAssertTrue(school.isVisible(.schoolDevices))
+        XCTAssertTrue(school.isVisible(.fleet), "Fleet's platform section reads the School summary")
         XCTAssertFalse(school.isVisible(.patch))
         XCTAssertFalse(school.isVisible(.backups), "pro backup is Jamf Pro's")
         XCTAssertFalse(school.isVisible(.protectDashboard))

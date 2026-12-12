@@ -26,7 +26,7 @@ final class LightModeRenderTests: XCTestCase {
         _ = BackupsView().environment(workspace)
         _ = SourcesView().environment(workspace)
         _ = CustomizeView().environment(workspace)
-        _ = FleetOverviewView().environment(workspace)
+        _ = FleetView().environment(workspace)
         _ = RunsView().environment(workspace)
         _ = SettingsView().environment(workspace)
     }

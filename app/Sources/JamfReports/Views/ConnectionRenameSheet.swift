@@ -29,7 +29,7 @@ struct ConnectionRenameSheet: View {
                 .font(Theme.Fonts.serif(22, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .accessibilityAddTraits(.isHeader)
-            Text("Names and labels are shown in the sidebar and Fleet Overview. The jamf-cli profiles and workspaces keep their names.")
+            Text("Names and labels are shown in the sidebar and on Fleet. The jamf-cli profiles and workspaces keep their names.")
                 .font(.callout)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)

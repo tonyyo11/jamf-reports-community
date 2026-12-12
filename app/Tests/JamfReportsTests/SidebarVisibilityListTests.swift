@@ -39,7 +39,7 @@ final class SidebarVisibilityListTests: XCTestCase {
             environment: SchoolWorkspaceTests.env(.jamfSchool)).flatMap(\.tabs)
         XCTAssertEqual(Set(school), Tab.schoolTabs.filter { !$0.isCoreTab })
         XCTAssertFalse(school.contains(.schoolDevices), "Devices is the School core tab")
-        XCTAssertFalse(school.contains(.fleet))
+        XCTAssertTrue(school.contains(.fleet), "a School workspace has Fleet, and may hide it")
         XCTAssertFalse(school.contains(.protectDashboard))
         let withProtect = SettingsView.toggleableGroups(
             environment: SchoolWorkspaceTests.env(.jamfSchool, .protect))

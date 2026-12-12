@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which products each demo workspace holds, as a `profiles:` block would name them. The tabs,
-/// the Environment card, the Protect screen, Trends and Fleet Overview all read these, so the
+/// the Environment card, the Protect screen, Trends and Fleet all read these, so the
 /// workspace picked in demo mode changes them as a live environment would. Reads no disk.
 extension DemoData {
 

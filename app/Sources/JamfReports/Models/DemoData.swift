@@ -257,7 +257,7 @@ enum DemoData {
 
     /// Macs in the demo profile at `index` of `cliProfiles`: meridian-prod is the
     /// 524-Mac fleet every demo screen describes, and each later profile is 37
-    /// smaller. Fleet Overview's cards and the profile menu both read this.
+    /// smaller. Fleet's cards and the profile menu both read this.
     static func deviceCount(forProfileAt index: Int) -> Int {
         max(totalDevices - index * 37, 0)
     }

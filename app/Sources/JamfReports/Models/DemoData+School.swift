@@ -1,13 +1,13 @@
 import Foundation
 
 /// meridianedu, the demo Jamf School environment: one district fleet the School Overview, School
-/// Devices, Trends and Fleet Overview all read through the live readers, so they cannot
+/// Devices, Trends and Fleet all read through the live readers, so they cannot
 /// disagree. Its Mac count is the sidebar's for that workspace. Reads no disk.
 extension DemoData {
 
     static let schoolWorkspace = "meridianedu"
 
-    /// The district's Macs: the sidebar and Fleet Overview count for meridianedu.
+    /// The district's Macs: the sidebar and Fleet count for meridianedu.
     static var schoolMacCount: Int {
         deviceCount(forProfileAt: cliProfiles.firstIndex { $0.name == schoolWorkspace } ?? 1)
     }

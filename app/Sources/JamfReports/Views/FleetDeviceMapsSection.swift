@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Fleet Overview's device tiles (mobile spec M6) from the latest summary's maps. Draws
+/// Fleet's device tiles (mobile spec M6) from the latest summary's maps. Draws
 /// nothing for a summary that carries none of them.
 struct FleetDeviceMapsSection: View {
     let summary: DailySummary?

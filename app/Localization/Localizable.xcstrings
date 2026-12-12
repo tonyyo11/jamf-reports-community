@@ -23853,9 +23853,6 @@
         }
       }
     },
-    "%lld%%" : {
-      "shouldTranslate" : false
-    },
     "%lld%% of %lld compared devices have a failure count that doesn't match their failure list length." : {
       "localizations" : {
         "de" : {
@@ -50009,46 +50006,6 @@
         }
       }
     },
-    "Composite index" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zusammengesetzter Index"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Índice compuesto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indice composite"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indice composito"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "総合指数"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Índice composto"
-          }
-        }
-      }
-    },
     "Composite of compliance and stale-device pressure (patch data not collected)." : {
       "localizations" : {
         "de" : {
@@ -58311,46 +58268,6 @@
         }
       }
     },
-    "Current macOS" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuelles macOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS actuel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS corrente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のmacOS"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS atual"
-          }
-        }
-      }
-    },
     "Current release" : {
       "localizations" : {
         "de" : {
@@ -63279,46 +63196,6 @@
         }
       }
     },
-    "Devices on latest" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geräte mit aktueller Version"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos en la última versión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appareils à jour"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivi aggiornati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のデバイス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos na versão mais recente"
-          }
-        }
-      }
-    },
     "Devices requiring attention" : {
       "localizations" : {
         "de" : {
@@ -65158,46 +65035,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EAs com resultados"
-          }
-        }
-      }
-    },
-    "EDR Agent" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EDR-Agent"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agente EDR"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent EDR"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agente EDR"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EDRエージェント"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agente EDR"
           }
         }
       }
@@ -74704,46 +74541,6 @@
         }
       }
     },
-    "Fleet Overview" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flottenübersicht"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resumen de la flota"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vue d’ensemble du parc"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Panoramica del parco"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フリート概要"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visão geral da frota"
-          }
-        }
-      }
-    },
     "Fleet compliance bands" : {
       "localizations" : {
         "de" : {
@@ -74900,46 +74697,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Números da frota para um período, com início, fim e variação. Cada valor traz a data de origem."
-          }
-        }
-      }
-    },
-    "Fleet stability trend over time" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilitätstrend der Flotte im Zeitverlauf"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendencia de estabilidad de la flota a lo largo del tiempo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendance de stabilité du parc au fil du temps"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andamento della stabilità del parco dispositivi nel tempo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フリート安定性トレンド"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendência de estabilidade da frota ao longo do tempo"
           }
         }
       }
@@ -96550,42 +96307,42 @@
         }
       }
     },
-    "Names and labels are shown in the sidebar and Fleet Overview. The jamf-cli profiles and workspaces keep their names." : {
+    "Names and labels are shown in the sidebar and on Fleet. The jamf-cli profiles and workspaces keep their names." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Namen und Bezeichnungen erscheinen in der Seitenleiste und in der Flottenübersicht. Die jamf-cli-Profile und Arbeitsbereiche behalten ihre Namen."
+            "value" : "Namen und Bezeichnungen erscheinen in der Seitenleiste und unter „Flotte“. Die jamf-cli-Profile und Arbeitsbereiche behalten ihre Namen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres y las etiquetas se muestran en la barra lateral y en el resumen de la flota. Los perfiles de jamf-cli y los espacios de trabajo conservan sus nombres."
+            "value" : "Los nombres y las etiquetas se muestran en la barra lateral y en Flota. Los perfiles de jamf-cli y los espacios de trabajo conservan sus nombres."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms et libellés s’affichent dans la barre latérale et la vue d’ensemble du parc. Les profils jamf-cli et les espaces de travail conservent leurs noms."
+            "value" : "Les noms et libellés s’affichent dans la barre latérale et dans Parc. Les profils jamf-cli et les espaces de travail conservent leurs noms."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nomi ed etichette vengono mostrati nella barra laterale e nella Panoramica del parco. I profili jamf-cli e gli spazi di lavoro mantengono i propri nomi."
+            "value" : "Nomi ed etichette vengono mostrati nella barra laterale e in Parco dispositivi. I profili jamf-cli e gli spazi di lavoro mantengono i propri nomi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名前とラベルは、サイドバーとフリート概要に表示されます。jamf-cliのプロファイルとワークスペースの名前は変わりません。"
+            "value" : "名前とラベルは、サイドバーとフリートに表示されます。jamf-cliのプロファイルとワークスペースの名前は変わりません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nomes e rótulos aparecem na barra lateral e na Visão geral da frota. Os perfis e espaços de trabalho do jamf-cli mantêm seus nomes."
+            "value" : "Nomes e rótulos aparecem na barra lateral e em Frota. Os perfis e espaços de trabalho do jamf-cli mantêm seus nomes."
           }
         }
       }
@@ -104989,46 +104746,6 @@
         }
       }
     },
-    "No trend summaries yet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch keine Trend-Zusammenfassungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay resúmenes de tendencias"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun résumé de tendances pour l’instant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun riepilogo di tendenza al momento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "トレンドのサマリはまだありません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ainda não há resumos de tendência"
-          }
-        }
-      }
-    },
     "No trigger" : {
       "localizations" : {
         "de" : {
@@ -110898,46 +110615,6 @@
         }
       }
     },
-    "One daily summary so far" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bisher eine Tageszusammenfassung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por ahora, un resumen diario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un seul résumé quotidien pour l’instant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finora un solo riepilogo giornaliero"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日次サマリーはまだ1件です"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Até agora, um resumo diário"
-          }
-        }
-      }
-    },
     "One environment has one MDM" : {
       "localizations" : {
         "de" : {
@@ -113026,46 +112703,6 @@
         }
       }
     },
-    "Open the Devices tab." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den Tab „Geräte“ öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra la pestaña Dispositivos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir l’onglet Appareils."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri la scheda Dispositivi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスのタブを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre a aba Dispositivos."
-          }
-        }
-      }
-    },
     "Open the Generated Reports folder in Finder" : {
       "localizations" : {
         "de" : {
@@ -113102,46 +112739,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir a pasta Generated Reports no Finder"
-          }
-        }
-      }
-    },
-    "Open the Overview tab." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den Tab „Übersicht“ öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra la pestaña Resumen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir l’onglet Vue d’ensemble."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri la scheda Panoramica."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "概要のタブを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre a aba Visão geral."
           }
         }
       }
@@ -113222,86 +112819,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abra o README e o guia de configuração no GitHub."
-          }
-        }
-      }
-    },
-    "Open the Runs tab." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den Tab „Läufe“ öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra la pestaña Ejecuciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir l’onglet Exécutions."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri la scheda Esecuzioni."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行のタブを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre a aba Execuções."
-          }
-        }
-      }
-    },
-    "Open the Schedules tab." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den Tab „Zeitpläne“ öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra la pestaña Programaciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir l’onglet Planifications."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri la scheda Pianificazioni."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スケジュールのタブを開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre a aba Agendamentos."
           }
         }
       }
@@ -113542,46 +113059,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abra as notas de versão no GitHub. Nada é baixado."
-          }
-        }
-      }
-    },
-    "Open the relevant surface." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den zugehörigen Bereich öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra la pantalla correspondiente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez l’écran concerné."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri la schermata pertinente."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "該当する画面を開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra a tela correspondente."
           }
         }
       }
@@ -131327,47 +130804,6 @@
         }
       }
     },
-    "Runs" : {
-      "comment" : "Button. Noun: opens Run History.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Läufe"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ejecuciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exécutions"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esecuzioni"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Execuções"
-          }
-        }
-      }
-    },
     "Runs at %@:00" : {
       "localizations" : {
         "de" : {
@@ -134231,46 +133667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As execuções agendadas publicam neste webhook resumos, alertas de falha, alertas de métricas e avisos de atraso."
-          }
-        }
-      }
-    },
-    "Schedules" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeitpläne"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programaciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planifications"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pianificazioni"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スケジュール"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agendamentos"
           }
         }
       }
@@ -143429,92 +142825,6 @@
         }
       }
     },
-    "Stability" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilität"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidade"
-          }
-        }
-      }
-    },
-    "Stability %@, %@ percent" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilität %@, %@ Prozent"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stability %1$@, %2$@ percent"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidad %@, %@ por ciento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilité %@, %@ pour cent"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilità %@, %@ percento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性%@、%@パーセント"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidade %@, %@ por cento"
-          }
-        }
-      }
-    },
     "Stability Index" : {
       "localizations" : {
         "de" : {
@@ -143551,166 +142861,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Índice de estabilidade"
-          }
-        }
-      }
-    },
-    "Stability Trend" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilitätstrend"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendencia de estabilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendance de stabilité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andamento della stabilità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性トレンド"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendência de estabilidade"
-          }
-        }
-      }
-    },
-    "Stability history is built from daily summary snapshots written by each collect run." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Stabilitätsverlauf wird aus den täglichen Zusammenfassungs-Snapshots gebildet, die jeder Erfassungslauf schreibt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El historial de estabilidad se construye a partir de las instantáneas de resumen diario que escribe cada ejecución de recopilación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’historique de stabilité est construit à partir des instantanés de synthèse quotidiens écrits par chaque exécution de collecte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La cronologia della stabilità si basa sugli snapshot di riepilogo giornalieri scritti da ogni esecuzione di raccolta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性履歴は、各収集実行が書き込む日次サマリースナップショットから作成されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O histórico de estabilidade é montado a partir dos snapshots de resumo diário gravados por cada coleta."
-          }
-        }
-      }
-    },
-    "Stability unknown" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilität unbekannt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidad desconocida"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilité inconnue"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilità sconosciuta"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性は不明"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidade desconhecida"
-          }
-        }
-      }
-    },
-    "Stability: no data" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilität: keine Daten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidad: sin datos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilité : aucune donnée"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stabilità: nessun dato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安定性: データなし"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estabilidade: sem dados"
           }
         }
       }
@@ -143953,46 +143103,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macs desatualizados"
-          }
-        }
-      }
-    },
-    "Stale after %lld days" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Veraltet nach %lld Tagen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obsoleto tras %lld días"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obsolète après %lld jours"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obsoleto dopo %lld giorni"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld日で長期未接続"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desatualizado após %lld dias"
           }
         }
       }
@@ -146221,46 +145331,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resumo"
-          }
-        }
-      }
-    },
-    "Summary Details" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details der Zusammenfassung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalles del resumen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détails du résumé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dettagli del riepilogo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サマリーの詳細"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalhes do resumo"
           }
         }
       }
@@ -152408,46 +151478,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As %1$lld primeiras de %2$lld regras com falha concentram %3$@ de todas as falhas."
-          }
-        }
-      }
-    },
-    "The trend line starts once a second day's summary is written." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Trendlinie beginnt, sobald die Zusammenfassung eines zweiten Tages geschrieben ist."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La línea de tendencia empieza cuando se escribe el resumen de un segundo día."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La courbe de tendance commence dès que le résumé d’un deuxième jour est écrit."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La linea di tendenza inizia quando viene scritto il riepilogo di un secondo giorno."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2日目のサマリーが書き込まれると、トレンドラインが表示されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A linha de tendência começa quando o resumo de um segundo dia é gravado."
           }
         }
       }
@@ -164022,47 +163052,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avisos"
-          }
-        }
-      }
-    },
-    "Watch" : {
-      "comment" : "Status word for a stability score between 70 and 84. Means: keep an eye on it.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beobachten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En observación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À surveiller"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Da osservare"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "注意"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atenção"
           }
         }
       }
@@ -177153,46 +176142,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "nenhum benchmark em platform.compliance_benchmarks pode ser coletado: "
-          }
-        }
-      }
-    },
-    "no data" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "keine Daten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sin datos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aucune donnée"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nessun dato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データなし"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sem dados"
           }
         }
       }

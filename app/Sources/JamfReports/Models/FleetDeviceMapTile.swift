@@ -1,6 +1,6 @@
 import Foundation
 
-/// One Fleet Overview "last seen" tile from the daily summary's `lastSeenBuckets` (mobile spec
+/// One Fleet "last seen" tile from the daily summary's `lastSeenBuckets` (mobile spec
 /// M6); the other maps are drawn per platform (`PlatformOverview`). A half the summary lacks
 /// draws no tile, and a bucket nobody is in draws no row (absent, never 0).
 struct FleetDeviceMapTile: Equatable, Sendable {

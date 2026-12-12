@@ -604,6 +604,7 @@ the filter line, chosen by the figure:
 | Summary figure | Sentence when the counts differ |
 |---|---|
 | Stale Macs | "The Overview counts {shown} from compliance data, including Macs with no Jamf binary. This list shows {listed} stale Macs from the device inventory. {noBinary} more are out of contact with no Jamf binary and are listed under that reason." `{noBinary}` is the number of Macs for which `isBinaryMissing` is true and the stale rule alone would say stale. The three numbers are shown even when they do not add up, because the two are counted from different collected data. |
+| A Fleet count | "Fleet shows {shown}, counted when data was collected. This list shows {listed} from the device inventory." For a Mac last-seen band it adds "{noBinary} more have no Jamf binary and are listed under that reason.", where `{noBinary}` counts the Macs with no Jamf binary in that band (the summary counts them, the list does not). Added 2026-12-12. |
 | Any other | "The Overview shows {shown}, counted when data was collected. This list shows {listed} from the device inventory." |
 
 **Linked.**
@@ -616,7 +617,7 @@ the filter line, chosen by the figure:
 | Patch issues count (Overview) and Patch Compliance "Devices With Failures" | Mac + `reading(patchFailures, some)`, with the shown figure |
 | Mobile card: managed, supervised, passcode, activation lock, jailbroken, per-finding counts, enrolment method, OS versions | platform + the matching `reading`, `reason` or `field` |
 | "Since last collect" Mac rows | `change(ChangeFilter)` (as today) |
-| Fleet: platform cards, model families, OS versions, supervision, enrolment method, encryption, last-seen bands | platform + `field`, `reading` or `ageBand` |
+| Fleet: platform cards, OS versions, supervision, enrolment method, encryption, last-seen bands | platform + `field`, `reading`, `ageBand` or `neverSeen` |
 | Actively Exploited Vulnerabilities, per version | Mac + `field(osVersion)` |
 | School tiles: managed, supervised, stale | School + `reading` or `reason(stale)` |
 | Health Audit: contact gap, each management finding, no prestage | Mac + `reason` or `noPrestage(stamps)`; a management row opens that row's Macs, not the union of all findings |
@@ -632,10 +633,10 @@ the filter line, chosen by the figure:
 | "Since last collect" mobile rows | "A difference between two days' totals. The devices behind it are not recorded." |
 | Per-rule failing counts on the benchmark path | "Collected data holds each device's total, not which rules it failed." |
 | Patch titles "On Latest n / N", Fleet Compliance % | "Counts device-and-title pairs, not devices." |
-| Security Posture action items P0 and P1 | "Counts failed checks. A Mac with two gaps counts twice." |
+| Security Posture action items P0 and P1; Fleet platform cards "Security gaps" | "Counts failed checks. A Mac with two gaps counts twice." |
 | Health Audit "Affected" from the server audit | "The server returns a number, not devices." |
 | Deployment health, blueprint rows, group member counts, Jamf School "In Jamf School" tiles | "A total from the server. No device rows are collected for it." |
-| Classes, users, groups, plans, alerts, titles | none: they are not device counts |
+| Classes, users, groups, plans, alerts, titles; Fleet platform cards "Model families" | none: they are not device counts |
 
 ### 8. The Fleet screen
 
@@ -645,8 +646,10 @@ versions), supervision, enrolment method, encryption, and the last-seen bands. E
 is linked (section 7). Its shares are drawn as they are today.
 
 *   **Leaves Fleet:** the issues block (it is on the Overview since 2.13), the Stability tile
-    and its trend card (Stability stays a Trends figure), and the Stale and Patch tiles (they
-    are Overview score cards).
+    and its trend card (Stability stays a Trends figure), the Stale and Patch tiles (they
+    are Overview score cards), and the Summary Details card (its shares are the Overview's
+    score figures). The Macs tile stays only while the platform bar is hidden (fewer than two
+    platforms), so a Mac-only workspace keeps its total. Decided 2026-12-12.
 *   **Jamf School** gets Fleet. `PlatformOverview` already builds from a School summary; the
     School-only cards (supervision, managed) read the device store.
 *   A Jamf Protect-only workspace has no Fleet entry.
@@ -1418,9 +1421,10 @@ One row per count. Each change replaces a `DeviceFilter`, a `Tab.mobileFleet` or
     `MobileFleetView.makeDemoSnapshot()`, `makeDemoDevice` and `makeDemoProfiles` move to an
     extension of `DemoData` in `DemoData+Mobile.swift`; the renamed view type is `FleetView`;
     `stabilityWord`, `stabilityPillText` and `stabilityAccessibilityLabel`
-    (`FleetOverviewView.swift:359-378`) go with the Stability tile; its callers
+    (`FleetOverviewView.swift:359-378`) go with the Stability tile; their only other caller is
+    `FleetOverviewStabilityTests`. `makeDemoSnapshot`'s callers
     (`DemoData+Mobile.swift:17,29,40`, `DemoData+Security.swift:482`,
-    `MobileFleetView.swift:153`) call it there. The label of `fleet` is "Fleet"; `schoolTabs`
+    `DemoData+Devices.swift:16`, `MobileFleetView.swift:153`) call it in its new place. The label of `fleet` is "Fleet"; `schoolTabs`
     gains `fleet`. Every count links.
 *   **Added after Group 3 (2026-12-12)**: a per-reason filter on the Devices list. Grouped by
     reason, Needs attention lists each device under its first reason only, so the full set for

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Fleet Overview shows: the active workspace's daily summaries. Two workspaces can be
+/// What Fleet shows: the active workspace's daily summaries. Two workspaces can be
 /// different Jamf Pro servers, so the screen never reads another profile; cross-environment
 /// figures exist only in the report-group exports (`FleetReportEmitter`, `FleetWorkbookEmitter`).
 struct FleetWorkspaceOverview: Sendable {
@@ -11,9 +11,6 @@ struct FleetWorkspaceOverview: Sendable {
     var isSchool = false
     /// Built off the main actor with `summaries` (`PlatformOverview.build`).
     var platforms: PlatformOverview = .empty
-    /// The issues block's rows, built with `summaries` off the main actor.
-    var health: OverviewHealth = OverviewHealth.build(
-        summaries: [], rules: [], products: EnvironmentProducts(products: [], composition: .unknown))
 
     /// This overview when it was loaded for `profile`, else nil: a load that finished after
     /// the sidebar moved to another workspace must not show under that workspace's name.
@@ -23,7 +20,7 @@ struct FleetWorkspaceOverview: Sendable {
 }
 
 extension WorkspaceStore {
-    /// Changes with the sidebar profile, so switching it reloads Fleet Overview.
+    /// Changes with the sidebar profile, so switching it reloads Fleet.
     var fleetOverviewLoadKey: String { "\(demoMode)|\(profile)" }
 
     /// `fleetOverviewLoadKey` plus what changes the issues without a profile switch: the percent
@@ -82,27 +79,21 @@ extension WorkspaceStore {
         if demoMode { return demoFleetOverview() }
         let name = profile
         let isSchool = isSchoolWorkspace
-        let products = environmentProducts
-        let (summaries, platforms, health) = await Task.detached(priority: .utility) {
+        let (summaries, platforms) = await Task.detached(priority: .utility) {
             let summaries = readSummaries(name)
-            return (
-                summaries, PlatformOverview.build(summaries),
-                Self.overviewHealth(profile: name, summaries: summaries, products: products))
+            return (summaries, PlatformOverview.build(summaries))
         }.value
         return FleetWorkspaceOverview(
             profile: name, summary: summaries.last, summaries: summaries, isSchool: isSchool,
-            platforms: platforms, health: health)
+            platforms: platforms)
     }
 
-    /// The demo workspace's own summaries (`DemoData.fleetSummaries(for:)`); every demo trend
-    /// date is a summary, so the stability trend has the Overview's history, not one point.
+    /// The demo workspace's own summaries (`DemoData.fleetSummaries(for:)`).
     private func demoFleetOverview() -> FleetWorkspaceOverview {
         let summaries = DemoData.fleetSummaries(for: profile)
         return FleetWorkspaceOverview(
             profile: profile, summary: summaries.last, summaries: summaries,
             isSchool: DemoData.environmentProducts(for: profile).isSchool,
-            platforms: DemoData.platformOverview(for: profile),
-            health: OverviewHealth.build(
-                summaries: summaries, rules: [], products: environmentProducts))
+            platforms: DemoData.platformOverview(for: profile))
     }
 }

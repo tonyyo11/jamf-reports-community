@@ -180,7 +180,6 @@ final class PercentFormatTests: XCTestCase {
             "Services/DeviceInventoryService.swift": 1,
             // Chart y-axis ticks (0, 25, 50, 75, 100).
             "Views/TrendsSupport.swift": 1,
-            "Views/FleetOverviewView.swift": 1,
             // The workbook's `0.0%` number format code.
             "Engine/OOXMLWriter.swift": 1,
             // jamf-cli's own `compliance_pct` text ("67%"), rebuilt for the patch-status row the
