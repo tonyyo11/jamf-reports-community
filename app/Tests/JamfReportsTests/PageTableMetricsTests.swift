@@ -46,10 +46,10 @@ final class PageTableMetricsTests: XCTestCase {
     func testATwoRowTableHoldsItsHeaderInsetsAndRows() {
         let needed: CGFloat = 27 + 5 + 2 * 23 + 9
         XCTAssertGreaterThanOrEqual(
-            PageTableMetrics.contentHeight(rows: 2, rowHeight: MobileFleetView.profileRowHeight),
+            PageTableMetrics.contentHeight(rows: 2, rowHeight: FleetView.profileRowHeight),
             needed)
         XCTAssertGreaterThanOrEqual(
-            MobileFleetView.tableHeight(rows: 2, rowHeight: MobileFleetView.profileRowHeight,
+            FleetView.tableHeight(rows: 2, rowHeight: FleetView.profileRowHeight,
                                         cap: 280), needed)
     }
 }

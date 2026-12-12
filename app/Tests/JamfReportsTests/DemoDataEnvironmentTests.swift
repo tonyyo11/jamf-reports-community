@@ -144,7 +144,6 @@ final class DemoDataEnvironmentTests: XCTestCase {
         let overview = await store(edu).loadFleetOverview(readSummaries: { _ in
             XCTFail("demo mode never reads a workspace"); return []
         })
-        XCTAssertTrue(overview.isSchool)
         XCTAssertEqual(overview.summary?.date, summary.date)
         XCTAssertEqual(overview.summary?.totalDevices, summary.totalDevices)
         XCTAssertEqual(overview.summary?.mobile, summary.mobile)

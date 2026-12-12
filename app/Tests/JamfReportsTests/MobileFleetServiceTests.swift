@@ -1104,17 +1104,17 @@ final class MobileFleetServiceTests: XCTestCase {
     /// A short list sizes the table to its rows, so no blank striped rows
     /// trail it; a long one stops at the cap and scrolls.
     func testTableHeightFitsItsRowsUpToTheCap() {
-        let row = MobileFleetView.deviceRowHeight
-        let three = MobileFleetView.tableHeight(rows: 3, rowHeight: row, cap: 430)
+        let row = FleetView.deviceRowHeight
+        let three = FleetView.tableHeight(rows: 3, rowHeight: row, cap: 430)
         let chrome = PageTableMetrics.headerHeight + PageTableMetrics.rowInsets
         XCTAssertEqual(three, chrome + 3 * row)
         XCTAssertLessThan(three, 430)
         XCTAssertEqual(
-            MobileFleetView.tableHeight(rows: 4, rowHeight: row, cap: 430) - three, row
+            FleetView.tableHeight(rows: 4, rowHeight: row, cap: 430) - three, row
         )
-        XCTAssertEqual(MobileFleetView.tableHeight(rows: 50, rowHeight: row, cap: 430), 430)
+        XCTAssertEqual(FleetView.tableHeight(rows: 50, rowHeight: row, cap: 430), 430)
         XCTAssertEqual(
-            MobileFleetView.tableHeight(rows: 8, rowHeight: MobileFleetView.profileRowHeight,
+            FleetView.tableHeight(rows: 8, rowHeight: FleetView.profileRowHeight,
                                         cap: 280),
             chrome + 8 * 24
         )
@@ -1124,16 +1124,16 @@ final class MobileFleetServiceTests: XCTestCase {
     /// collapsing to the header alone.
     func testTableHeightKeepsOneRowWhenEmpty() {
         XCTAssertEqual(
-            MobileFleetView.tableHeight(rows: 0, rowHeight: 26, cap: 430),
-            MobileFleetView.tableHeight(rows: 1, rowHeight: 26, cap: 430)
+            FleetView.tableHeight(rows: 0, rowHeight: 26, cap: 430),
+            FleetView.tableHeight(rows: 1, rowHeight: 26, cap: 430)
         )
     }
 
     /// A device with no supervision state is "Unknown", not "Unsupervised".
     func testDetailPillSaysUnknownWhenSupervisionIsMissing() {
-        XCTAssertEqual(MobileFleetView.supervisionPill(true).text, "Supervised")
-        XCTAssertEqual(MobileFleetView.supervisionPill(false).text, "Unsupervised")
-        XCTAssertEqual(MobileFleetView.supervisionPill(nil).text, "Unknown")
-        XCTAssertEqual(MobileFleetView.supervisionPill(nil).tone, .muted)
+        XCTAssertEqual(FleetView.supervisionPill(true).text, "Supervised")
+        XCTAssertEqual(FleetView.supervisionPill(false).text, "Unsupervised")
+        XCTAssertEqual(FleetView.supervisionPill(nil).text, "Unknown")
+        XCTAssertEqual(FleetView.supervisionPill(nil).tone, .muted)
     }
 }

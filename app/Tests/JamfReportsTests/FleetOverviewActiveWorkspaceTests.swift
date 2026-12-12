@@ -66,16 +66,13 @@ final class FleetOverviewActiveWorkspaceTests: XCTestCase {
     }
 
     /// A Jamf School workspace gets Fleet because its platform sections build from the School
-    /// summary's OS map; its total tile opens every device, not Macs.
+    /// summary's OS map.
     func testASchoolSummaryBuildsFleetsPlatformSections() async throws {
         let store = makeStore(active: "alpha")
-        let json = #"{"date":"2026-10-18","totalDevices":5,"source":"jamf-cli-school","osMajorCounts":{"iPadOS 18":3,"iOS 18":2}}"#
+        let json = #"{"date":"2026-10-18","totalDevices":0,"source":"jamf-cli","osMajorCounts":{"iPadOS 18":3,"iOS 18":2}}"#
         let summary = try JSONDecoder().decode(DailySummary.self, from: Data(json.utf8))
         let overview = await store.loadFleetOverview(readSummaries: { _ in [summary] })
         XCTAssertEqual(Set(overview.platforms.platforms.map(\.name)), ["iPadOS", "iOS"])
-        XCTAssertEqual(FleetView.totalQuery(summary, isSchool: true).platforms, [])
-        XCTAssertEqual(FleetView.totalQuery(summary, isSchool: false).platforms, [.macOS])
-        XCTAssertEqual(FleetView.totalQuery(summary, isSchool: true).shown?.count, 5)
     }
 
     // MARK: - Fixtures

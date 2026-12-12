@@ -308,7 +308,7 @@ final class OverviewMobileSectionTests: XCTestCase {
 
     func testTheDemoDevicesLineCountsTheSameDevicesAsMobileDevices() throws {
         let forms = try XCTUnwrap(DemoData.mobileFormFactorCounts)
-        let snapshot = MobileFleetView.makeDemoSnapshot()
+        let snapshot = DemoData.makeDemoSnapshot()
         XCTAssertEqual(forms.values.reduce(0, +), snapshot.richDevices.count)
         XCTAssertEqual(forms["iPad"], snapshot.iPadCount)
         XCTAssertEqual(forms["iPhone"], snapshot.iPhoneCount)
@@ -348,7 +348,7 @@ final class OverviewMobileSectionTests: XCTestCase {
     /// The demo section counts the same 25 devices the Mobile Devices screen lists.
     func testDemoFiguresMatchTheDemoMobileDevices() throws {
         let summary = try XCTUnwrap(DemoData.mobileSummary)
-        let devices = MobileFleetView.makeDemoSnapshot().richDevices
+        let devices = DemoData.makeDemoSnapshot().richDevices
 
         XCTAssertEqual(devices.count, DemoData.mobileDeviceCount)
         XCTAssertEqual(summary.managed, devices.filter { $0.general?.managed == true }.count)

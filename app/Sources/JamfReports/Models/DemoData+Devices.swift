@@ -13,7 +13,7 @@ extension DemoData {
         } else {
             FleetDeviceStore.jamfProFacts(
                 into: &facts, inventory: deviceSnapshot, patchCollected: true,
-                mobile: MobileFleetView.makeDemoSnapshot(), sites: [:], protect: protectSnapshot)
+                mobile: DemoData.makeDemoSnapshot(), sites: [:], protect: protectSnapshot)
         }
         return facts
     }

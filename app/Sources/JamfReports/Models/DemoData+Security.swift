@@ -479,7 +479,7 @@ extension DemoData {
     /// the same rules the screen filters with. The iOS feed is the newest of each demo version;
     /// no update scan ran, so that finding is left out.
     static var mobileAuditFindings: [AuditFinding] {
-        mobileDevicesFindings(MobileFleetView.makeDemoSnapshot(), context: mobileFindingContext)
+        mobileDevicesFindings(DemoData.makeDemoSnapshot(), context: mobileFindingContext)
     }
 
     /// What the demo's Mobile Devices filters and Audit findings judge devices against.

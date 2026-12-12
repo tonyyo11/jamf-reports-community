@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The active workspace's fleet: what it is made of, from its latest summary. Another workspace
-/// can be a different Jamf Pro server, so this screen never shows two; the sidebar profile
-/// switcher changes what it shows. The issues, stale and patch figures are on the Overview, and
-/// stability is a Trends figure.
+/// The active workspace's fleet: what it is made of. The platform bar, platform cards and
+/// last-seen bands read its latest summary; the encryption, supervision, enrolment and School
+/// cards read `FleetDeviceStore`, so each count opens the devices it counts. Another workspace
+/// can be a different Jamf Pro server, so this screen never shows two. The issues, stale and
+/// patch figures are on the Overview, and stability is a Trends figure.
 struct FleetView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
@@ -13,6 +14,10 @@ struct FleetView: View {
     /// The `fleetOverviewLoadKey` `overview` was read for.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// The store-backed counts and the store revision they were worked out for.
+    @State private var counts: (revision: Int, value: FleetCounts)?
+
+    private var store: FleetDeviceStore { workspace.fleetDevices }
 
     /// The loaded overview, only while it was read for the current profile and demo mode.
     private var current: FleetWorkspaceOverview? {
@@ -20,8 +25,8 @@ struct FleetView: View {
             ? overview?.shown(for: workspace.profile) : nil
     }
 
-    /// The workspace, a collect or background run ending, and Refresh. No percent format: Fleet
-    /// draws no percentage.
+    /// The workspace, a collect or background run ending, and Refresh. No percent format: the
+    /// percentages are formatted as they are drawn.
     private var loadKey: String {
         "\(workspace.fleetOverviewLoadKey)|\(workspace.overviewReloadCount)|\(reloads)"
     }
@@ -50,6 +55,8 @@ struct FleetView: View {
         }
         .background(Theme.Colors.winBG)
         .task(id: loadKey) { await load() }
+        .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
+        .task(id: "\(store.revision)|\(store.state == .loaded)") { await computeCounts() }
     }
 
     private var header: some View {
@@ -76,17 +83,9 @@ struct FleetView: View {
     @ViewBuilder
     private func workspaceDetail(_ row: FleetWorkspaceOverview) -> some View {
         if let summary = row.summary {
-            let query = Self.totalQuery(summary, isSchool: row.isSchool)
-            StatTile(
-                label: row.isSchool ? L("Devices") : L("Macs"),
-                value: "\(summary.totalDevices)",
-                sub: L("Latest successful summary"),
-                action: { query.open() },
-                actionHint: row.isSchool
-                    ? L("Opens Devices, every device in the latest inventory")
-                    : L("Opens Devices, every Mac in the latest inventory")
-            )
+            totalTile(Self.totalTile(summary))
             PlatformOverviewSection(overview: row.platforms)
+            FleetStoreCards(counts: currentCounts)
             FleetDeviceMapsSection(summary: summary)
         } else {
             Card(padding: 18) {
@@ -99,11 +98,64 @@ struct FleetView: View {
         }
     }
 
-    /// The total tile's list: every Mac on Jamf Pro; every device on Jamf School, whose summary
-    /// total counts School devices and holds no Macs.
-    static func totalQuery(_ summary: DailySummary, isSchool: Bool) -> DeviceQuery {
-        DeviceQuery(platforms: isSchool ? [] : [.macOS],
-                    shown: ShownFigure(count: summary.totalDevices, figure: .other))
+    /// The counts, only while they were worked out for the store's current devices.
+    private var currentCounts: FleetCounts? {
+        guard store.state == .loaded, let counts, counts.revision == store.revision else {
+            return nil
+        }
+        return counts.value
+    }
+
+    /// The fleet's total tile. Two platforms or more: every device, with the platform bar. One
+    /// platform: Macs, or every device when the fleet has no Mac. Both products' summaries
+    /// count Macs in `totalDevices` and every other platform in `mobileDeviceCount`.
+    struct TotalTile: Equatable {
+        var label: String
+        var count: Int
+        var query: DeviceQuery
+        var breakdown: DevicePlatformBreakdown?
+    }
+
+    static func totalTile(_ summary: DailySummary) -> TotalTile {
+        let macs = summary.totalDevices
+        let total = macs + (summary.mobileDeviceCount ?? 0)
+        let breakdown = DevicePlatformBreakdown.build(
+            computers: macs, mobile: summary.mobileDeviceCount,
+            formFactors: summary.mobileFormFactorCounts)
+        let macsOnly = breakdown == nil && macs > 0
+        let count = macsOnly ? macs : total
+        return TotalTile(
+            label: macsOnly ? L("Macs") : L("Devices"), count: count,
+            query: DeviceQuery(platforms: macsOnly ? [.macOS] : [],
+                               shown: ShownFigure(count: count, figure: .other)),
+            breakdown: breakdown)
+    }
+
+    private func totalTile(_ tile: TotalTile) -> some View {
+        StatTile(
+            label: tile.label,
+            value: "\(tile.count)",
+            sub: L("Latest successful summary"),
+            action: { tile.query.open() },
+            actionHint: tile.query.platforms == [.macOS]
+                ? L("Opens Devices, every Mac in the latest inventory")
+                : L("Opens Devices, every device in the latest inventory"),
+            footer: tile.breakdown.map { AnyView(DevicePlatformBar(breakdown: $0)) }
+        )
+    }
+
+    /// Works the store's devices into the cards off the main actor; a later revision cancels
+    /// this one before it lands.
+    private func computeCounts() async {
+        guard store.state == .loaded else { return }
+        let revision = store.revision
+        let devices = store.devices
+        let isSchool = workspace.isSchoolWorkspace
+        let value = await Task.detached(priority: .userInitiated) {
+            FleetCounts(devices: devices, isSchool: isSchool)
+        }.value
+        guard !Task.isCancelled, revision == store.revision else { return }
+        counts = (revision, value)
     }
 
     private func navigate(to tab: Tab) {

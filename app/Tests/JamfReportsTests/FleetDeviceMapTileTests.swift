@@ -52,7 +52,7 @@ final class FleetDeviceMapTileTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(maps.modelFamily).values.reduce(0, +), DemoData.totalDevices)
         XCTAssertEqual(try XCTUnwrap(maps.lastSeen?.computers).total, DemoData.totalDevices)
         XCTAssertEqual(try XCTUnwrap(maps.formFactor).values.reduce(0, +),
-                       MobileFleetView.makeDemoSnapshot().richDevices.count)
+                       DemoData.makeDemoSnapshot().richDevices.count)
         XCTAssertEqual(DemoData.totalDevices, 524)
     }
 }

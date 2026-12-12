@@ -1,0 +1,164 @@
+import XCTest
+@testable import JamfReports
+
+/// Fleet's store-backed cards: each row's count is its own query over the store's devices, and
+/// the rows agree with the calculators the Mobile and School screens use.
+@MainActor
+final class FleetCountsTests: XCTestCase {
+    private func device(
+        _ key: String, _ platform: DevicePlatform = .iPadOS,
+        managed: Bool?, supervised: Bool?, method: String? = nil
+    ) -> FleetDevice {
+        var device = FleetDevice(
+            key: key, source: platform == .macOS ? .jamfProComputer : .jamfProMobile,
+            platform: platform, name: key, enrollmentMethod: method, sourceID: key,
+            collected: Date())
+        device.readings[.managed] = FleetDevice.onOff(managed)
+        device.readings[.supervised] = FleetDevice.onOff(supervised)
+        return device
+    }
+
+    private func counts(_ rows: [FleetCountRow]) -> [String: Int] {
+        Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.count) })
+    }
+
+    func testSupervisionFollowsTheRoleRuleOnMobileOnly() {
+        let devices = [
+            device("a", managed: true, supervised: true),
+            device("b", managed: true, supervised: false),
+            device("c", managed: false, supervised: true),
+            device("d", managed: false, supervised: nil),
+            device("e", managed: nil, supervised: true),
+            device("f", managed: true, supervised: nil),
+            device("mac", .macOS, managed: true, supervised: true),
+        ]
+        let rows = FleetCounts.supervisionRows(devices)
+        XCTAssertEqual(counts(rows), [
+            "Supervised": 1, "Unsupervised": 1, "Unknown": 2,
+            "Unmanaged": 2,
+        ], "unmanaged wins over a supervised flag; unmanaged with supervision not reported "
+            + "counts only as Unmanaged; the Mac is left out")
+        XCTAssertEqual(rows.map(\.count).reduce(0, +), 6, "the rows sum to the mobile devices")
+        for row in rows {
+            XCTAssertEqual(row.query.apply(to: devices, resolved: .none).total, row.count)
+            XCTAssertEqual(row.query.shown?.count, row.count)
+        }
+    }
+
+    func testEnrollmentRowsLinkOnTheRawValueForMobileOnly() {
+        let devices = [
+            device("a", managed: true, supervised: true, method: "Institutional"),
+            device("b", managed: true, supervised: true, method: "Institutional"),
+            device("c", managed: true, supervised: false, method: "UserEnrollment"),
+            device("mac", .macOS, managed: true, supervised: nil, method: "Institutional"),
+        ]
+        let rows = FleetCounts.enrollmentRows(devices)
+        XCTAssertEqual(rows.map(\.id), ["Institutional", "UserEnrollment"])
+        XCTAssertEqual(rows.map(\.count), [2, 1], "the Mac with the same value is left out")
+        XCTAssertEqual(rows.first?.label, "ADE / Institutional")
+        XCTAssertEqual(rows.first?.query.predicates, [.field(.enrollmentMethod, "Institutional")])
+    }
+
+    func testEncryptionCountsOnOffAndNotReportedAndSaysWhenNotCollected() {
+        var on = device("on", .macOS, managed: true, supervised: nil)
+        on.readings[.fileVault] = .value(FleetDevice.on)
+        var off = device("off", .macOS, managed: true, supervised: nil)
+        off.readings[.fileVault] = .value(FleetDevice.off)
+        var silent = device("silent", .macOS, managed: true, supervised: nil)
+        silent.readings[.fileVault] = .notReported
+        let ipad = device("ipad", managed: true, supervised: true)
+        guard case .rows(let rows, let total)? = FleetCounts(
+            devices: [on, off, silent, ipad], isSchool: false).fileVault else {
+            return XCTFail("Macs give FileVault rows")
+        }
+        XCTAssertEqual(rows.map(\.count), [1, 1, 1])
+        XCTAssertEqual(total, 3, "Macs only")
+
+        var unread = on
+        unread.readings[.fileVault] = .notCollected(.neverCollected)
+        guard case .notCollected(let line)? = FleetCounts(
+            devices: [unread], isSchool: false).fileVault else {
+            return XCTFail("a fact no Mac holds says so")
+        }
+        XCTAssertTrue(line.contains("never collected"), line)
+        XCTAssertNil(FleetCounts(devices: [ipad], isSchool: false).fileVault, "no Macs, no card")
+    }
+
+    func testSchoolSupervisedLeavesOutAnUnmanagedSupervisedDevice() throws {
+        let devices = [
+            device("a", managed: true, supervised: true),
+            device("b", managed: false, supervised: true),
+            device("c", managed: true, supervised: false),
+            device("d", managed: nil, supervised: nil),
+        ]
+        let school = try XCTUnwrap(FleetCounts(devices: devices, isSchool: true).school)
+        XCTAssertEqual(school.managed.count, 2)
+        XCTAssertEqual(school.managedReporting, 3)
+        XCTAssertEqual(school.supervised.count, 1)
+        XCTAssertEqual(school.supervisedReporting, 2, "managed devices reporting supervision")
+        XCTAssertNil(FleetCounts(devices: devices, isSchool: true).supervision)
+    }
+
+    /// The bar with two platforms or more; one platform shows Macs, or every device when the
+    /// fleet has no Mac, never "Macs 0". Jamf School summaries count Macs the same way.
+    func testTheTotalTileShowsTheBarOrTheOnePlatform() throws {
+        func summary(_ macs: Int, _ mobile: Int?, _ forms: String) throws -> DailySummary {
+            let mobileJSON = mobile.map { #","mobileDeviceCount":\#($0)"# } ?? ""
+            let json = #"{"date":"2026-10-18","totalDevices":\#(macs),"source":"jamf-cli""#
+                + mobileJSON + #","mobileFormFactorCounts":{\#(forms)}}"#
+            return try JSONDecoder().decode(DailySummary.self, from: Data(json.utf8))
+        }
+        let mixed = FleetView.totalTile(try summary(10, 5, #""iPad":5"#))
+        XCTAssertEqual(mixed.label, "Devices")
+        XCTAssertEqual(mixed.count, 15)
+        XCTAssertEqual(mixed.query.platforms, [])
+        XCTAssertEqual(mixed.breakdown?.segments.map(\.key), ["Mac", "iPad"])
+
+        let macs = FleetView.totalTile(try summary(10, nil, ""))
+        XCTAssertNil(macs.breakdown)
+        XCTAssertEqual(macs.label, "Macs")
+        XCTAssertEqual(macs.query.platforms, [.macOS])
+        XCTAssertEqual(macs.query.shown?.count, 10)
+
+        let ipads = FleetView.totalTile(try summary(0, 5, #""iPad":5"#))
+        XCTAssertNil(ipads.breakdown)
+        XCTAssertEqual(ipads.label, "Devices")
+        XCTAssertEqual(ipads.count, 5)
+        XCTAssertEqual(ipads.query.platforms, [])
+    }
+
+    // MARK: - Parity with the screens' own calculators, through the real store
+
+    func testDemoMobileRowsMatchTheMobileScreen() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: Self.rules, demoMode: true,
+                         products: .demo)
+        let snapshot = DemoData.makeDemoSnapshot()
+        let supervision = counts(FleetCounts.supervisionRows(store.devices))
+        for slice in snapshot.supervisionBreakdown {
+            XCTAssertEqual(supervision[slice.role.rawValue], slice.count, slice.label)
+        }
+        let enrollment = FleetCounts.enrollmentRows(store.devices)
+            .map { (method: $0.label, count: $0.count) }
+        XCTAssertEqual(enrollment.map(\.method), snapshot.enrollmentMethodDistribution.map(\.method))
+        XCTAssertEqual(enrollment.map(\.count), snapshot.enrollmentMethodDistribution.map(\.count))
+    }
+
+    func testDemoSchoolRowsMatchTheSchoolTiles() async throws {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: Self.rules, demoMode: true,
+                         products: DemoData.environmentProducts(for: DemoData.schoolWorkspace))
+        let school = try XCTUnwrap(FleetCounts(devices: store.devices, isSchool: true).school)
+        let devices = DemoData.schoolSnapshot.devices
+        func filtered(_ filter: SchoolDevicesView.Filter) -> Int {
+            SchoolDevicesView.filtered(devices, filter: filter, query: "", staleDays: 30,
+                                       now: DemoData.referenceDate).count
+        }
+        XCTAssertEqual(school.managed.count, filtered(.managed))
+        XCTAssertEqual(school.supervised.count, filtered(.supervised))
+    }
+
+    private static let rules = DeviceRules(
+        staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+        certWarningDays: 30, securityAgent: nil)
+}

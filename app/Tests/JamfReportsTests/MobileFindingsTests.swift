@@ -467,7 +467,7 @@ final class MobileFindingsTests: XCTestCase {
     // MARK: - Demo
 
     func testTheDemoFindingsAreTheDemoFleetsCounts() {
-        let snapshot = MobileFleetView.makeDemoSnapshot()
+        let snapshot = DemoData.makeDemoSnapshot()
         let context = DemoData.mobileFindingContext
         let list = DemoData.mobileAuditFindings
         XCTAssertNil(finding(.updateErrors, in: list), "the demo has no update scan")

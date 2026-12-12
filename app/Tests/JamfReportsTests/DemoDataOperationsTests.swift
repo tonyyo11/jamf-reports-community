@@ -188,7 +188,7 @@ final class DemoDataOperationsTests: XCTestCase {
     /// Supervised devices are the ADE ones, each with its prestage; the
     /// personal devices are user-enrolled and never supervised.
     func testDemoMobileEnrollmentAgreesWithSupervision() {
-        let snapshot = MobileFleetView.makeDemoSnapshot()
+        let snapshot = DemoData.makeDemoSnapshot()
         let counts = Dictionary(
             snapshot.supervisionBreakdown.map { ($0.role, $0.count) },
             uniquingKeysWith: { first, _ in first })
@@ -217,7 +217,7 @@ final class DemoDataOperationsTests: XCTestCase {
     /// Every device was inventoried in the week before the demo's "now", and
     /// carries Meridian names, serials and addresses.
     func testDemoMobileDevicesAreMeridianDevicesFromTheDemoWeek() {
-        let snapshot = MobileFleetView.makeDemoSnapshot()
+        let snapshot = DemoData.makeDemoSnapshot()
         let parser = ISO8601DateFormatter()
         let weekBefore = DemoData.referenceDate.addingTimeInterval(-7 * 86_400)
 

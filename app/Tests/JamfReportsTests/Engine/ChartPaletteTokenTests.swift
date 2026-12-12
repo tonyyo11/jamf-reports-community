@@ -13,9 +13,9 @@ final class ChartPaletteTokenTests: XCTestCase {
 
     func testSupervisionDonutUsesTheValidatedPair() {
         typealias Role = MobileFleetService.SupervisionRole
-        XCTAssertEqual(hex(MobileFleetView.supervisionColor(for: Role.supervised)), 0x3987E5)
-        XCTAssertEqual(hex(MobileFleetView.supervisionColor(for: Role.unsupervised)), 0xD95926)
-        XCTAssertEqual(hex(MobileFleetView.supervisionColor(for: Role.unmanaged)), 0x8E8E93)
+        XCTAssertEqual(hex(FleetView.supervisionColor(for: Role.supervised)), 0x3987E5)
+        XCTAssertEqual(hex(FleetView.supervisionColor(for: Role.unsupervised)), 0xD95926)
+        XCTAssertEqual(hex(FleetView.supervisionColor(for: Role.unmanaged)), 0x8E8E93)
     }
 
     func testSeverityLowUsesTheBrightTeal() {

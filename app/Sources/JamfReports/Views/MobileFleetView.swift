@@ -150,121 +150,7 @@ struct MobileFleetView: View {
         selectedDeviceID = nil
     }
 
-    private static let demoSnapshot: MobileFleetService.Snapshot = makeDemoSnapshot()
-
-    // nonisolated: evaluated from the static-let initializer, which Swift 6.0
-    // treats as a nonisolated context (6.1+ tolerates the isolated call).
-    // Internal so the demo tests can check the fleet it builds.
-    nonisolated static func makeDemoSnapshot() -> MobileFleetService.Snapshot {
-        let devices: [MobileDeviceInventoryItem] =
-            (1...DemoData.mobileDeviceCount).map(makeDemoDevice)
-        let profiles: [MobileConfigProfileRow] = makeDemoProfiles()
-        return MobileFleetService.Snapshot(
-            isDetected: true,
-            lightDevices: [],
-            richDevices: devices,
-            profiles: profiles,
-            sourceFile: nil,
-            snapshotDate: DemoData.referenceDate
-        )
-    }
-
-    private nonisolated static let demoOSVersions: [String] = ["18.2.1", "18.1.1", "17.6.1"]
-
-    /// Each demo device's owner: username, first name and department. The
-    /// iPhones belong to the Devices screen's Mac users, in their departments.
-    private nonisolated static let demoOwners: [(user: String, first: String, dept: String)] = [
-        ("a.thompson", "Amara", "Clinical"), ("k.okafor", "Kofi", "Clinical"),
-        ("s.nguyen", "Sofia", "Clinical"), ("t.walsh", "Tomas", "Clinical"),
-        ("e.moreau", "Elena", "Research"), ("h.bauer", "Hanna", "Clinical"),
-        ("n.patel", "Nikhil", "Operations"), ("c.alvarez", "Carmen", "Clinical"),
-        ("g.lindqvist", "Greta", "Research"), ("o.haddad", "Omar", "Engineering"),
-        ("w.zhang", "Wei", "Clinical"), ("y.sato", "Yuki", "Clinical"),
-        ("f.rossi", "Francesca", "Operations"), ("i.kovac", "Ivan", "IT"),
-        ("v.mehta", "Vikram", "Finance"), ("j.silva", "Joana", "Engineering"),
-        ("r.chen", "Rui", "Design"), ("d.kim", "Daniel", "Finance"),
-        ("m.rodriguez", "Marco", "IT"), ("l.vasquez", "Lucia", "Operations"),
-        ("p.tanaka", "Peter", "Research"), ("b.singh", "Bina", "Engineering"),
-        ("u.dimitrov", "Uma", "IT"), ("z.cohen", "Zara", "Finance"),
-        ("q.ibrahim", "Qadir", "Operations"),
-    ]
-
-    /// Supervised devices came through Automated Device Enrollment with the
-    /// iPad or iPhone prestage. The rest are personal devices their owners
-    /// enrolled (i = 5, 15, 25 User Enrollment; 10 and 20 account-driven, and
-    /// since unenrolled), so none of them reads as supervised.
-    private nonisolated static func makeDemoDevice(index i: Int) -> MobileDeviceInventoryItem {
-        let isIPad = i <= 15
-        let kind = isIPad ? "iPad" : "iPhone"
-        let supervised = i % 5 != 0
-        let owner = demoOwners[(i - 1) % demoOwners.count]
-        let number = String(format: "%02d", isIPad ? i : i - 15)
-        let displayName = supervised
-            ? "MERIDIAN-\(kind.uppercased())-\(number)"
-            : "\(owner.first)'s \(kind)"
-        let serial = isIPad
-            ? "DMPW" + String(0x3A10 + i * 0x2F, radix: 16, uppercase: true) + "Q1GH"
-            : "F2LX" + String(0x51C0 + i * 0x3B, radix: 16, uppercase: true) + "N0DV"
-        // Inventoried in the week before the demo's "now", never after it.
-        let age = TimeInterval((i % 7) * 86_400 + (i * 37 % 300 + 20) * 60)
-        let lastUpdate = ISO8601Time.string(DemoData.referenceDate.addingTimeInterval(-age))
-        let ownership = supervised
-            ? "Institutional"
-            : (i % 10 == 0 ? "AccountDrivenUserEnrollment" : "UserEnrollment")
-        let prestage: MobileDevicePrestage? = supervised
-            ? MobileDevicePrestage(
-                mobileDevicePrestageId: isIPad ? "1" : "2",
-                profileName: isIPad ? L("Meridian iPad ADE") : L("Meridian iPhone ADE"))
-            : nil
-        let general = MobileDeviceGeneral(
-            displayName: displayName,
-            serialNumber: serial,
-            osVersion: demoOSVersions[i % 3],
-            managed: i % 10 != 0,
-            supervised: supervised,
-            lastInventoryUpdateDate: lastUpdate,
-            deviceOwnershipType: ownership,
-            activationLockEnabled: i % 6 != 0,
-            passcodeCompliant: i % 8 != 0,
-            dataProtectionEnabled: true,
-            jailbreakDetected: L("None"),
-            enrollmentMethodPrestage: prestage
-        )
-        let userLoc = MobileDeviceUserLocation(
-            username: owner.user,
-            emailAddress: L("\(owner.user)@meridian.health"),
-            department: owner.dept,
-            building: i % 2 == 0 ? L("Meridian East") : L("HQ")
-        )
-        let apps: [MobileDeviceApplication] = (0..<((i * 3) % 12)).map { idx in
-            MobileDeviceApplication(identifier: "com.demo.app\(idx)", name: L("Demo App \(idx)"))
-        }
-        return MobileDeviceInventoryItem(
-            mobileDeviceId: "\(1000 + i)",
-            deviceType: kind,
-            general: general,
-            userAndLocation: userLoc,
-            applications: apps
-        )
-    }
-
-    private nonisolated static func makeDemoProfiles() -> [MobileConfigProfileRow] {
-        let raw: [(String, String, String)] = [
-            ("1", "Corporate WiFi", "Network"), ("2", "MDM Enrollment", "Device"),
-            ("3", "Email Configuration", "Exchange"), ("4", "Security Baseline", "Security"),
-            ("5", "App Restrictions", "Restrictions"), ("6", "VPN Access", "Network"),
-            ("7", "Compliance Policy", "Security"), ("8", "Certificate Authority", "Certificate"),
-        ]
-        return raw.map { tuple in
-            MobileConfigProfileRow(
-                id: AnyCodable(tuple.0),
-                name: tuple.1,
-                category: tuple.2,
-                site: L("Default"),
-                description: nil
-            )
-        }
-    }
+    private static let demoSnapshot: MobileFleetService.Snapshot = DemoData.makeDemoSnapshot()
 
     // MARK: - Sections
 
@@ -422,7 +308,7 @@ struct MobileFleetView: View {
                 outerRadius: .ratio(sliceOuterRatio(for: slice.role)),
                 angularInset: 1.6
             )
-            .foregroundStyle(Self.supervisionColor(for: slice.role))
+            .foregroundStyle(FleetView.supervisionColor(for: slice.role))
             .opacity(sliceOpacity(for: slice.role))
             .accessibilityLabel(slice.role.label)
             .accessibilityValue("\(slice.count) devices")
@@ -470,7 +356,7 @@ struct MobileFleetView: View {
                 } label: {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(Self.supervisionColor(for: slice.role))
+                            .fill(FleetView.supervisionColor(for: slice.role))
                             .opacity(sliceOpacity(for: slice.role))
                             .frame(width: 12, height: 12)
                         Text(slice.label)
@@ -556,28 +442,6 @@ struct MobileFleetView: View {
             .fixedSize()
             .accessibilityLabel("Filter devices by a Health Audit finding")
             .help("Show only the devices behind a Health Audit finding.")
-        }
-    }
-
-    /// Blue vs orange stays apart for color-blind readers; warn is a status color, not a series.
-    static func supervisionColor(for role: MobileFleetService.SupervisionRole) -> Color {
-        switch role {
-        case .supervised: return Theme.ChartColors.supervised
-        case .unsupervised: return Theme.ChartColors.unsupervised
-        // A mid grey rather than a hairline tone: at 12% white the slice
-        // almost vanished, and selected it read dimmer than the dimmed ones.
-        case .unmanaged: return Theme.Colors.fgMuted
-        case .unknown: return Theme.Colors.fgMuted.opacity(0.45)
-        }
-    }
-
-    /// The detail header's supervision pill. A device whose state the snapshot lacks is
-    /// unknown, not unsupervised.
-    static func supervisionPill(_ supervised: Bool?) -> (text: String, tone: Pill.Tone) {
-        switch supervised {
-        case true?: (L("Supervised"), .teal)
-        case false?: (L("Unsupervised"), .warn)
-        case nil: (L("Unknown"), .muted)
         }
     }
 
@@ -824,7 +688,7 @@ struct MobileFleetView: View {
                 .font(.callout)
                 // Every matching row, so an Audit count above a screenful can all be seen: the
                 // table takes its rows' height up to the page's and scrolls inside after that.
-                .pageTableHeight(rows: rows.count, rowHeight: Self.deviceRowHeight)
+                .pageTableHeight(rows: rows.count, rowHeight: FleetView.deviceRowHeight)
             }
         }
     }
@@ -885,7 +749,7 @@ struct MobileFleetView: View {
                         .textSelection(.enabled)
                     }
                     Spacer()
-                    let supervision = Self.supervisionPill(device.general?.supervised)
+                    let supervision = FleetView.supervisionPill(device.general?.supervised)
                     Pill(text: supervision.text, tone: supervision.tone)
                 }
                 deviceDetailSection(L("Management"), rows: [
@@ -1010,24 +874,11 @@ struct MobileFleetView: View {
         // A Table has no height of its own inside the page's ScrollView; without this
         // it collapses under the header. Sized to its rows up to 280 pt; rows past
         // that scroll in place.
-        .frame(height: Self.tableHeight(
-            rows: rows.count, rowHeight: Self.profileRowHeight, cap: 280))
+        .frame(height: FleetView.tableHeight(
+            rows: rows.count, rowHeight: FleetView.profileRowHeight, cap: 280))
     }
 
     // MARK: - Helpers
-
-    /// The devices table's rows hold a Type pill, which makes them 26 pt.
-    nonisolated static let deviceRowHeight: CGFloat = 26
-    /// Text-only rows; 24 pt is the table's own row height.
-    nonisolated static let profileRowHeight: CGFloat = 24
-
-    /// A table's height for `rows` rows, at most `cap`. Past the last row the
-    /// table draws empty striped rows that read as blank devices, so it stops
-    /// at the rows it has; an empty list keeps one row's height under its
-    /// header. Larger text makes rows taller than this, and they scroll.
-    nonisolated static func tableHeight(rows: Int, rowHeight: CGFloat, cap: CGFloat) -> CGFloat {
-        min(cap, PageTableMetrics.contentHeight(rows: rows, rowHeight: rowHeight))
-    }
 
     /// The rows the devices table can list before its 50-row cap: inventory rows
     /// in the active supervision bucket when inventory details exist, list rows

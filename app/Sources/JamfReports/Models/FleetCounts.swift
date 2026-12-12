@@ -1,0 +1,168 @@
+import Foundation
+
+/// One linked row of a Fleet card. Its count is its query's own `apply(...).total` over the
+/// store's devices, so a row and the Devices list it opens are the same function.
+struct FleetCountRow: Sendable, Equatable, Identifiable {
+    /// A stable value (a role, a raw enrolment method); never shown.
+    let id: String
+    let label: String
+    let count: Int
+    let query: DeviceQuery
+
+    init(id: String, label: String, query: DeviceQuery, in devices: [FleetDevice]) {
+        let count = query.apply(to: devices, resolved: DeviceQueryInputs.none).total
+        var query = query
+        query.shown = ShownFigure(count: count, figure: .other)
+        self.id = id
+        self.label = label
+        self.count = count
+        self.query = query
+    }
+}
+
+/// A store-backed card: its rows over `total` devices in scope, or the Group 2 line saying the
+/// fact was not collected. A card with no device in scope is not drawn.
+enum FleetCard: Sendable, Equatable {
+    case rows([FleetCountRow], total: Int)
+    case notCollected(String)
+}
+
+/// Fleet's store-backed cards, worked out off the main actor from `FleetDeviceStore.devices`.
+struct FleetCounts: Sendable, Equatable {
+    var fileVault: FleetCard?
+    var dataProtection: FleetCard?
+    var supervision: FleetCard?
+    var enrollment: FleetCard?
+    var school: SchoolCounts?
+
+    /// Managed and Supervised as the School Devices tiles count them, with the devices
+    /// reporting each (the percentages' denominators).
+    struct SchoolCounts: Sendable, Equatable {
+        var managed: FleetCountRow
+        var managedReporting: Int
+        var supervised: FleetCountRow
+        var supervisedReporting: Int
+    }
+
+    init(devices: [FleetDevice], isSchool: Bool) {
+        if isSchool {
+            school = Self.school(devices)
+        } else {
+            fileVault = Self.card(.fileVault, platforms: [.macOS], devices) {
+                Self.onOffRows(.fileVault, platforms: [.macOS], devices)
+            }
+            dataProtection = Self.card(.dataProtection, platforms: DevicePlatform.mobile, devices) {
+                Self.onOffRows(.dataProtection, platforms: DevicePlatform.mobile, devices)
+            }
+            supervision = Self.card(.managed, platforms: DevicePlatform.mobile, devices) {
+                Self.supervisionRows(devices)
+            }
+            let mobile = Self.inScope(DevicePlatform.mobile, devices)
+            enrollment = mobile.isEmpty
+                ? nil : .rows(Self.enrollmentRows(devices), total: mobile.count)
+        }
+    }
+
+    static let mobileScope = DevicePlatform.mobile
+
+    /// Nil with no device in scope; the not-collected line when every device in scope holds
+    /// `fact` as not collected; otherwise the rows.
+    static func card(
+        _ fact: DeviceFact, platforms: Set<DevicePlatform>, _ devices: [FleetDevice],
+        rows: () -> [FleetCountRow]
+    ) -> FleetCard? {
+        let scoped = inScope(platforms, devices)
+        guard !scoped.isEmpty else { return nil }
+        let reasons = scoped.map { device -> NotCollectedReason? in
+            if case .notCollected(let reason)? = device.readings[fact] { return reason }
+            return nil
+        }
+        if let first = reasons.first ?? nil, reasons.allSatisfy({ $0 != nil }),
+           let line = DeviceListText.notCollectedLine([(fact, first)]) {
+            return .notCollected(line)
+        }
+        return .rows(rows(), total: scoped.count)
+    }
+
+    static func inScope(_ platforms: Set<DevicePlatform>, _ devices: [FleetDevice]) -> [FleetDevice] {
+        devices.filter { platforms.contains($0.platform) }
+    }
+
+    /// On, off and not reported, each linked.
+    static func onOffRows(
+        _ fact: DeviceFact, platforms: Set<DevicePlatform>, _ devices: [FleetDevice]
+    ) -> [FleetCountRow] {
+        [(ReadingState.on, L("On")), (.off, L("Off")), (.notReported, L("Not reported"))]
+            .map { state, label in
+                FleetCountRow(
+                    id: state.rawValue, label: label,
+                    query: DeviceQuery(platforms: platforms, predicates: [.reading(fact, state)]),
+                    in: devices)
+            }
+    }
+
+    /// `MobileFleetService.supervisionRole`'s buckets over the mobile devices: unmanaged wins,
+    /// and a device with management or (when managed) supervision not reported is Unknown. The
+    /// four rows add up to the mobile devices whose management was collected.
+    static func supervisionRows(_ devices: [FleetDevice]) -> [FleetCountRow] {
+        let managed = DevicePredicate.reading(.managed, .on)
+        let managedUnknown = DevicePredicate.reading(.managed, .notReported)
+        let rows: [(MobileFleetService.SupervisionRole, [DevicePredicate])] = [
+            (.supervised, [managed, .reading(.supervised, .on)]),
+            (.unsupervised, [managed, .reading(.supervised, .off)]),
+            (.unmanaged, [.reading(.managed, .off)]),
+            (.unknown, [.anyOf([managedUnknown, .reading(.supervised, .notReported)]),
+                        .anyOf([managedUnknown, managed])]),
+        ]
+        return rows.map { role, predicates in
+            FleetCountRow(
+                id: role.rawValue, label: supervisionLabel(role),
+                query: DeviceQuery(platforms: mobileScope, predicates: predicates), in: devices)
+        }
+    }
+
+    static func supervisionLabel(_ role: MobileFleetService.SupervisionRole) -> String {
+        switch role {
+        case .supervised: L("Supervised")
+        case .unsupervised: L("Unsupervised")
+        case .unmanaged: L("Unmanaged")
+        case .unknown: L("Unknown")
+        }
+    }
+
+    /// One row per raw `deviceOwnershipType` the mobile devices report, linked on that raw value
+    /// (Macs fill the same field), most devices first.
+    static func enrollmentRows(_ devices: [FleetDevice]) -> [FleetCountRow] {
+        let methods = Set(inScope(mobileScope, devices).compactMap(\.enrollmentMethod))
+        return methods.map { raw in
+            FleetCountRow(
+                id: raw, label: MobileFleetService.Snapshot.enrollmentMethodLabel(for: raw),
+                query: DeviceQuery(
+                    platforms: mobileScope, predicates: [.field(.enrollmentMethod, raw)]),
+                in: devices)
+        }
+        .sorted { $0.count != $1.count ? $0.count > $1.count : $0.label < $1.label }
+    }
+
+    /// The School tiles' rule (`SchoolDevicesView.filtered`): Managed is managed on; Supervised
+    /// is managed and supervised, over managed devices reporting supervision.
+    static func school(_ devices: [FleetDevice]) -> SchoolCounts? {
+        guard !devices.isEmpty else { return nil }
+        let managed = DevicePredicate.reading(.managed, .on)
+        let total = { (predicates: [DevicePredicate]) in
+            DeviceQuery(predicates: predicates)
+                .apply(to: devices, resolved: DeviceQueryInputs.none).total
+        }
+        return SchoolCounts(
+            managed: FleetCountRow(
+                id: "managed", label: L("Managed"),
+                query: DeviceQuery(predicates: [managed]), in: devices),
+            managedReporting: total([.anyOf([managed, .reading(.managed, .off)])]),
+            supervised: FleetCountRow(
+                id: "supervised", label: L("Supervised"),
+                query: DeviceQuery(predicates: [managed, .reading(.supervised, .on)]),
+                in: devices),
+            supervisedReporting: total([
+                managed, .anyOf([.reading(.supervised, .on), .reading(.supervised, .off)])]))
+    }
+}
