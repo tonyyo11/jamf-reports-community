@@ -616,10 +616,6 @@ struct ExtensionAttributesView: View {
 
 // MARK: - Chart export snapshot view
 
-/// Fixed-size view rendered to PNG by `ImageRenderer`. Stands alone — no
-/// environment dependencies — so it renders correctly off-screen. Visual
-/// contract matches `TrendsView`'s ChartExportView: 848×448, light slate
-/// background, serif title, monospaced stats footer.
 extension ExtensionAttributeService.Snapshot.ValueDistribution {
     /// The value charts' count axis, on screen and in the PNG, padded past the longest bar: an
     /// axis ending on the longest bar left out that bar's tick label, and the PNG's count labels
@@ -629,6 +625,10 @@ extension ExtensionAttributeService.Snapshot.ValueDistribution {
     }
 }
 
+/// Fixed-size view rendered to PNG by `ImageRenderer`. Stands alone — no
+/// environment dependencies — so it renders correctly off-screen. Visual
+/// contract matches `TrendsView`'s ChartExportView: 848×448, light slate
+/// background, serif title, monospaced stats footer.
 private struct BarChartExportView: View {
     let distribution: ExtensionAttributeService.Snapshot.ValueDistribution
     let totalDevices: Int
