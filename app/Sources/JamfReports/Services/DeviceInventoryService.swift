@@ -225,7 +225,7 @@ fileprivate extension DeviceInventoryService {
             dataDir.appendingPathComponent($0, isDirectory: true)
         }
         return folders.filter(isLink).map {
-            "Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Computers reads "
+            "Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Devices reads "
                 + "only real folders, since another Mac on a shared folder could plant a link. "
                 + "Replace it with the folder itself."
         }

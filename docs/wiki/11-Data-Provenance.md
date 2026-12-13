@@ -28,13 +28,13 @@ Tier 1 kinds include:
 
 Feeds these screens:
 
-- **Computers** table and detail panel (what jamf-cli collected; a risk rating counts a Mac
+- **Devices** list and device page (what jamf-cli collected; a risk rating counts a Mac
   as stale by your `stale_device_days` and `stale_basis`)
 - The workbook's **Fleet Drift** sheet, which compares the `computers` snapshots of two
   different days
 - **Groups & Searches** (member counts and descriptions come from the collected groups
   list, the unused flag from the Health Audit's Analyze Groups result)
-- **Device Lookup**
+- The device page's **Refresh from server**, which reads one device again and saves the answer
 - Failure drawers in **Patch Compliance** and **OS Updates**
 - **Extension Attributes** coverage and value distributions, and the custom EA and EA
   Warnings tabs in the workbook (read from `ea-results`, not from a CSV)
@@ -108,12 +108,18 @@ summary may omit the `collectionSources` map the morning collect recorded.
 
 This is not live data. It is a snapshot of the fleet state at the time of collection.
 
+The Devices list and the device page never show a missing value as zero or off. A reading
+is one of three things: a value the device reported (On, Off, or the value itself), **Not
+reported** (the source was read and this device gave nothing for it), or **Not collected**
+(the workspace holds no data for it: never collected, turned off, needing a product or the
+Platform API, unreadable, or a failed collect). A real 0 is a reported value.
+
 Feeds these screens:
 
 - **Overview** — all KPI cards and donut charts
 - **Trends** — all timeline charts
-- **Fleet Overview** — the selected workspace's health signals, including the issues block,
-  which judges the latest measured day against the history of measured days; a figure a day
+- **Overview issues block** — the selected workspace's health signals, judging the latest
+  measured day against the history of measured days; a figure a day
   did not measure is shown as "not measured", never as 0
 - **Stability index** on the Overview
 
@@ -126,7 +132,7 @@ None of the three tiers above populate without a jamf-cli connection. A workspac
 jamf-cli missing or never authenticated shows only what an earlier collect left in its
 cache; every screen in this document stays empty until jamf-cli is connected and
 collecting. There is no CSV mode (retired in 2.11): a CSV export is no longer merged into
-**Computers** or read for workbook tabs, and the `csv-inbox` folder is ignored. See
+**Devices** or read for workbook tabs, and the `csv-inbox` folder is ignored. See
 [App Onboarding → Running without jamf-cli credentials](https://github.com/tonyyo11/jamf-reports-community/wiki/02-App-Onboarding#running-without-jamf-cli-credentials)
 for how onboarding works before real credentials exist.
 
@@ -174,7 +180,7 @@ screen that reads it. Per-source success and failure counts are kept in the work
 state files. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
-**Patch Compliance, Security Posture, OS Updates, and Computers** each show a row of
+**Patch Compliance, Security Posture and OS Updates** each show a row of
 per-kind freshness chips — one per raw jamf-cli kind that screen reads, showing the age of
 the newest on-disk snapshot for that kind. A kind the screen expects but has never
 collected renders a distinct red "never" chip rather than silently omitting it, so a

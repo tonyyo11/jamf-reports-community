@@ -289,7 +289,7 @@ visible rather than a quiet no-op.
 ### Alert rules and the Overview's issues
 
 Separately from the webhook, a `below` or `above` rule on FileVault, patch compliance, stale
-Macs, the mobile figures or the three Jamf Protect counts also sets the level Fleet Overview's
+Macs, the mobile figures or the three Jamf Protect counts also sets the level the Overview's
 issues block judges that figure by, in place of the built-in one, whether or not
 `alerts.enabled` is true. `alerts.enabled` only governs whether a card is sent. A
 `drops_more_than` rule and a rule on any other figure are not shown in the block; they keep

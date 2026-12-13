@@ -2,10 +2,9 @@
 
 The app organizes its screens into sidebar groups. This page is a tour of each group.
 Every non-core screen can be hidden from **Settings → Sidebar Visibility**; the core
-screens (Overview, Computers, Data Sources, Settings) cannot be hidden. The sidebar also
+screens (Overview, Devices, Data Sources, Settings) cannot be hidden. The sidebar also
 follows the workspace's products: Compliance Benchmarks appears only with a Platform API
-profile, Jamf Protect only with Jamf Protect connected, and Mobile Devices only where the
-environment has mobile devices. A Jamf School workspace and a Protect-only workspace show a
+profile, and Jamf Protect only with Jamf Protect connected. A Jamf School workspace and a Protect-only workspace show a
 shorter list.
 
 Most screenshots here use the app's demo data. The ones captioned "Test server" come from a
@@ -60,7 +59,7 @@ Overview, Devices and Trends screens and a workbook of its own; see
   still retrying.
   The counts are stored in each day's summary, so they match the Fleet Drift tab of that
   day's workbook; a count the collect could not take reads "Not measured". Click a count
-  to open those Macs in Computers: the list is rebuilt from the same two snapshots, removed
+  to open those Macs in Devices: the list is rebuilt from the same two snapshots, removed
   Macs show as a list above the table, and a note says when a Mac is no longer listed, the
   rule has changed since or a snapshot is gone. Newly failing benchmark rules open Compliance
   Benchmarks. One
@@ -76,11 +75,7 @@ Overview, Devices and Trends screens and a workbook of its own; see
   digest into a plain-language summary — see [AI Insights](https://github.com/tonyyo11/jamf-reports-community/wiki/03b-AI-Insights). The collecting line also says when a scheduled run should have fired but didn't — see
   [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
   Data source: daily summary digest (tier 3) — see [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance).
-- **Fleet Overview** — the workspace selected in the sidebar: its latest summary, issues and
-  stability trend. Two workspaces can be different Jamf Pro servers, so their figures are
-  never averaged or listed together; switch the workspace in the sidebar to see another.
-  Figures across workspaces are in the report-group fleet CSV and workbook.
-  An **issues** block lists every watched figure that is over its level: FileVault, patch
+- **Issues** — on every Overview, an **issues** block lists every watched figure that is over its level: FileVault, patch
   compliance, stale Macs, stale and jailbroken mobile devices, mobile OS currency and the three
   Jamf Protect counts (open high-severity alerts, agents disconnected, Macs with signatures
   behind), each against a built-in level. A `below` or `above` rule you set under `alerts:` on
@@ -89,11 +84,13 @@ Overview, Devices and Trends screens and a workbook of its own; see
   history does not go back to the start), and links to the screen behind it. A figure the
   latest day did not measure is listed as **not measured**, and one the workspace has never
   collected is named as **not collected**, so a quiet block is never mistaken for an all clear.
-  The same block shows at the top of every Overview: below the collecting line on the Jamf Pro
+  It shows at the top of every Overview: below the collecting line on the Jamf Pro
   Overview and above its sections (it is not one of the sections you arrange in Customize
   Overview), under the collecting line on the Jamf School Overview, and above the page on
   the Overview of a Jamf Protect-only workspace, where Jamf Protect rows do not link back to
-  the page you are on. Someone who hid Fleet Overview still sees it there.
+  the page you are on. Two workspaces can be different Jamf Pro servers, so their figures are
+  never averaged or listed together; figures across workspaces are in the report-group fleet
+  CSV and workbook.
   Data source: daily summary digest (tier 3).
 - **Trends** — historical charts over archived snapshots, including SIP, firewall and
   Gatekeeper lines and, on macOS 27, an AI Trend Insight card that summarises how the
@@ -148,7 +145,7 @@ Where it shows:
 
 - **Health Audit**: a Management health card with a count for each finding below, out of the
   Macs that reported that field.
-- **Computers**: a **Management** filter, and a Management section in the detail panel.
+- **Devices**: the management findings are attention reasons you can filter on, and a Jamf Pro Mac's page lists its own.
 - **Workbook**: a **Management Health** tab after Check-in Health. The tabs after it move one
   place to the right.
 - **HTML report**: Needs attention gets a sentence for Macs with an expired MDM profile and
@@ -185,11 +182,11 @@ holds:
 
 - **Enrolled, in no prestage**: enrolled Macs no computer prestage holds, so a wipe will not
   bring them back under management. The first 10 serials show, then "N of M"; the count opens
-  Computers with a **No prestage** filter. If the data behind the count has since been replaced,
+  Devices with a **No prestage** filter. If the data behind the count has since been replaced,
   the list says so and shows today's.
 - **Setup started in the last 30 days, no Jamf Pro record**: Macs Jamf pushed the enrollment
   profile to in the last 30 days that have no Jamf Pro record, because enrollment did not finish
-  or the record was deleted. They are listed, not linked, since Computers has no record of them.
+  or the record was deleted. They are listed, not linked, since Devices has no record of them.
   A Mac is listed only when the inventory was collected after the push.
 - Counts with no judgement: Macs assigned and never enrolled, enrolled Macs not on this
   server's Automated Device Enrollment list, and devices that are not Macs.
@@ -204,35 +201,35 @@ A Jamf School workspace gets a Device health card instead; see
 
 ## Fleet
 
-![Computers](images/devices.png)
+- **Devices** — every device in the workspace on every platform (Macs, iPhone, iPad, Apple TV,
+  Vision Pro), one row each. Search by name, serial, user, asset tag or ID; filter by platform,
+  Needs attention and one attention reason (each shows its device count); group by reason,
+  department, building, site or location; sort by any column; export the list to CSV. Lines
+  above the list say which sources could not be read and what reading the Mac inventory
+  skipped. Links from other screens (Fleet rows and Since last collect counts, for example)
+  open the list already filtered, and **Show all devices** clears it.
+  Data source: the collected inventory of every platform (tier 1); the table shows what
+  jamf-cli collected, and no CSV export is merged in.
+- **Device page** — double-click a device. It shows the device's readings with their source and
+  date, its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a Jamf
+  Pro device, **Refresh from server**, which reads that device again and saves the answer.
+  A Jamf Pro Mac's page adds **What to do** (each risk factor with its points and remediation,
+  the steps for a Mac without the Jamf binary, and management fields with certificate and
+  contact-gap steps), its failed patch titles, and the DDM and MDM command lines from the
+  device scan. FileVault off on a hardware-encrypted Mac reads "Off
+  (hardware-encrypted)" and, under a policy that lowers it, adds no risk points. A value Jamf
+  did not collect shows neutral, not red.
+- **Fleet** — what the fleet is made of: the device count with a platform bar, a section for
+  each platform, encryption (FileVault on Macs, data protection on mobile devices),
+  supervision and enrollment method for mobile devices, and the last-seen tiles. Each row, bar
+  segment and count opens Devices filtered to the devices it counts. A Jamf School workspace
+  has Fleet and Devices too.
+  The Overview's stale figure and the Devices list can differ: the Overview counts stale Macs
+  from compliance data, including Macs with no Jamf binary, and the list counts from the
+  device inventory and lists those Macs under their own reason. The list says so when you open
+  it from the figure.
+  Data source: the same collected inventory (tier 1).
 
-![Computers on a test server](images/live/computers.png)
-*Test server: a Jamf Pro NFR server with four virtual Macs.* Serials and user names blurred.
-
-- **Computers** — the computer inventory table with search, sort, and a Priority Action
-  filter. The detail panel shows a per-device risk breakdown. Freshness chips show the
-  age of each underlying data source (a red "never" chip flags a kind that's never been
-  collected), and a "Collect now" banner appears when the cache is stale.
-  FileVault off on a hardware-encrypted Mac reads "Off (hardware-encrypted)" and, under a
-  policy that lowers it, adds no risk points. A value Jamf did not collect shows neutral,
-  not red.
-  A **Management** filter lists the Macs with a management finding, and the detail panel has a
-  Management section with that Mac's values and what to do (see **Management health** below).
-  Data source: per-device snapshots of computers and mobile-device inventory (tier 1).
-  The table shows what jamf-cli collected; a CSV export is no longer merged in.
-- **School Devices** (labelled **Devices**) — a Jamf School workspace's devices with
-  Managed, Unmanaged and Stale filters and the DEP devices below. Shown only on a Jamf School
-  workspace.
-  Data source: `school-devices` and `school-dep-devices` (tier 1).
-
-![Mobile Devices](images/mobile-fleet.png)
-
-- **Mobile Devices** — iOS/iPadOS device counts, compliance signals, OS-version
-  distribution, and a device/profile inventory.
-  Data source: `mobile-devices-list` (one fetch with the General, Hardware, Security and
-  User and Location sections, tier 1) and profiles (tier 2).
-- **Device Lookup** — find one device by serial, hostname, asset tag, or ID.
-  Data source: per-device snapshot of computer detail from `pro device <id>` (tier 1).
 ![Jamf Protect on a test server](images/live/jamf-protect.png)
 *Test server: a Jamf Pro NFR server with four virtual Macs.*
 
@@ -312,7 +309,7 @@ A Jamf School workspace gets a Device health card instead; see
   identifier with the Macs where each is inactive or invalid, and pending or
   failed DDM software updates — all from the weekly per-device scan. On a
   Platform API profile the blueprint deployment sections appear as well. Per-Mac
-  detail is in Computers; failed and stuck MDM commands are in Health Audit →
+  detail is on the device page in Devices; failed and stuck MDM commands are in Health Audit →
   Command health.
   Data source: per-device `pro declarative-device-management status-items` (`pro ddm-status`
   before jamf-cli 1.29) (tier 1); Jamf Platform API

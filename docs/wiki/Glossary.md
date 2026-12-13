@@ -366,7 +366,7 @@ switch.*
 ### Binary missing
 A Mac that has never checked in and that Jamf lists as unmanaged or has never inventoried
 (an enrolled Mac, such as a "DEP - <serial>" record, with no Jamf binary). It is not stale and
-not a contact gap; Computers, Offline Outreach and the HTML report list it apart. *see also:
+not a contact gap; Devices, Offline Outreach and the HTML report list it apart. *see also:
 Contact gap, Stale device.*
 
 ### Claim
@@ -405,7 +405,7 @@ reports. Five EA types: `boolean`, `percentage`, `version`, `text`, `date`.
 A screen in the app sidebar. Screens are grouped into Reports, Posture,
 Operations, Fleet, Automation, Configuration, and System. Each non-core
 screen is toggleable in Settings → Sidebar Visibility; the core screens
-(Overview, Computers, Data Sources, Settings) cannot be hidden.
+(Overview, Devices, Data Sources, Settings) cannot be hidden.
 
 ### Days-to-50 / Days-to-90
 For a patch title, the number of days from its release date to the first day its
@@ -420,6 +420,18 @@ grace window) with no recorded run is flagged overdue; a schedule that ran but r
 failure is flagged failing. Surfaces on the Overview banner and the Automation screen's
 Automation Health section.
 
+### Device page
+One device's page, opened by double-clicking it in Devices: its readings with their source
+and date, its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a
+Jamf Pro device, **Refresh from server**. A Jamf Pro Mac's page adds What to do, its failed
+patch titles and the DDM and MDM command lines from the device scan. *see also: Devices.*
+
+### Devices
+The one list of every device in a workspace, on every platform (it replaces the separate
+Computers, Device Lookup, Mobile Devices and Jamf School Devices screens). Search, filter by
+platform or attention reason, group, sort and export to CSV. *see also: Device page, Fleet,
+Needs attention.*
+
 ### Environment
 What one workspace is: a Jamf Pro or Jamf School profile plus the add-on profiles named in the
 `profiles:` block of `config.yaml` — a Platform API profile for the same Jamf Pro, a Jamf
@@ -428,8 +440,14 @@ Protect-only environment. The Data Sources **Environment card** shows and edits 
 **Merge another workspace into this one** folds a Platform API workspace for the same server
 into the Jamf Pro one. *see also: Workspace.*
 
+### Fleet
+The screen that shows what the fleet is made of: device count and platform bar, a section for
+each platform, encryption, supervision, enrollment method and last-seen tiles. Each count
+opens Devices filtered to the devices it counts. It replaces Fleet Overview; the issues list
+and score cards are on the Overview. *see also: Devices.*
+
 ### Freshness chip
-A per-kind indicator (Patch Compliance, Security Posture, OS Updates, Computers) showing
+A per-kind indicator (Patch Compliance, Security Posture, OS Updates) showing
 the age of the newest on-disk snapshot for a raw jamf-cli kind that screen reads. A kind
 the screen expects but has never collected shows a distinct red "never" chip rather than
 silently vanishing.
@@ -470,7 +488,7 @@ LaunchDaemons or requested `sudo`, and still doesn't. *see also: Background item
 (ticker).*
 
 ### Measured day
-A day whose daily summary holds a figure. Fleet Overview's issues block counts "3 measured
+A day whose daily summary holds a figure. The Overview's issues block counts "3 measured
 days" over the days that measured the figure, so a day that did not measure it is skipped, not
 counted as fine. When the day before a run was measured a different way, the row reads
 "measured differently before". *see also: Metric alert.*
@@ -480,7 +498,7 @@ An opt-in `alerts:` config rule that compares a daily-summary metric (e.g. `patc
 `stale_count`) against a threshold using `below`, `above`, or `drops_more_than`, and
 posts a webhook card the first time it trips in a day. A malformed rule is dropped and
 flagged in Config Doctor rather than breaking the config. A `below` or `above` rule on a
-figure Fleet Overview's issues block watches also sets that figure's level there.
+figure the Overview's issues block watches also sets that figure's level there.
 
 ### Multi-baseline (compliance)
 Support for charting more than one mSCP/STIG `compliance.baselines` entry
@@ -491,7 +509,9 @@ is configured. *see also: mSCP, Compliance Band.*
 ### Needs attention
 An item in the health strip for a warning a run logged that you have to act on, such as a
 rejected webhook or a skipped Protect backup. It clears itself when the next run's check
-passes; **Dismiss** hides it on this Mac until it happens again.
+passes; **Dismiss** hides it on this Mac until it happens again. In Devices, **Needs
+attention** is a filter: the devices with at least one attention reason (stale, no Jamf
+binary, jailbroken, a management finding and so on), which you can narrow to one reason.
 
 ### Notify detail
 The `notify.detail` config setting (`full` | `minimal`) controlling how much a webhook
@@ -606,7 +626,9 @@ A device with a date older than the configured stale threshold
 `contact` (Last Contact), default `[check_in]`. The device is stale when any listed date is more
 than the threshold old, in whole days; a device at exactly the threshold is not stale. A date a
 device has never had counts as older than any number of days, except Last Contact, which is
-ignored when missing.
+ignored when missing. The Overview counts stale Macs from compliance data, including Macs
+with no Jamf binary; Devices counts from the device inventory and lists a Mac with no binary
+under its own reason, so the two figures can differ.
 Outreach dashboard tiers further bucket by that stale age into Recent (0–30d) / Offline
 (31–90d) / Inactive (91–180d) / Dormant (180d+). *see also: contact gap, recon.*
 
@@ -679,7 +701,7 @@ short trailing kicker for counts like "50 of 200 shown".
 
 ### Sidebar
 The app's navigation rail. Groups: Reports, Posture, Operations, Fleet,
-Automation, Configuration, System. Core screens (Overview, Computers, Data
+Automation, Configuration, System. Core screens (Overview, Devices, Data
 Sources, Settings) are pinned and cannot be hidden.
 
 ### StatTile

@@ -21,7 +21,7 @@ in the repository, with example files ready to upload to Jamf Pro.
 | `defaultTrendRange` | String | `W4` | The range Overview and Trends open on. |
 | `groupSmallOSVersions` | Boolean | `true` | Show the six macOS versions with the most Macs, and the newest, on the version donuts, with the rest in one Other slice. |
 | `cardTrendLines` | Boolean | `true` | The small trend line on each Overview card and in each metric button on Trends. `false` leaves the figure and its change. |
-| `hiddenTabs` | String | empty | Sidebar tabs to hide. |
+| `hiddenTabs` | String | empty | Sidebar tabs to hide. Core tabs (Overview, Devices, Data Sources, Settings) cannot be hidden: the names `deviceLookup`, `mobileFleet` and `schoolDevices` from earlier versions now mean Devices and have no effect. |
 
 A managed value always takes effect. Its control in the app is locked and says "Set by your
 organization's configuration profile", and the app never writes that key itself.

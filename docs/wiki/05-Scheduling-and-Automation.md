@@ -260,7 +260,7 @@ the same schedule until it finishes.
 
 **Manual collects and the background item.** The app takes the same lock for every collect
 you start: Refresh, Collect now, the health strip's action, Generate with fresh data,
-Archive now, Device Lookup and setup. If a scheduled run holds it, the app says "A
+Archive now, a device page's Refresh from server and setup. If a scheduled run holds it, the app says "A
 scheduled run is in progress — try again when it finishes" and starts nothing. A scheduled
 run that comes due while you collect waits for the next wake, and the overdue banner does
 not call it missed. The app's own automatic re-collects (the hourly repair and the

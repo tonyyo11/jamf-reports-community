@@ -424,8 +424,8 @@ What stays, and why:
 - the username columns of the patch and update failure reports, because the Patch and OS
   Updates screens show them
 
-The copy of a Device Lookup result kept on disk is reduced the same way; the screen itself
-shows the live answer.
+The copy of a device's server answer kept on disk, which the device page's **Refresh from
+server** writes, is reduced the same way; the page itself shows the live answer.
 
 **An organization that wants the names kept sets `jamf_cli.keep_account_names: true`.** On a
 shared folder that setting must be confirmed on each Mac in **Health Audit → Config** before it
@@ -435,7 +435,7 @@ Config Doctor says which applies and warns when names are kept on shared storage
 **Snapshots saved before 2.12 are reduced the same way, on this Mac's own disk.** After each
 collect, the app removes the same fields, and purchasing details other than the PO date, from
 the computer, mobile device, status report and enrollment snapshots saved earlier, the copies
-retention moved to the workspace's own archive, and Device Lookup's saved copies, newest first.
+retention moved to the workspace's own archive, and the saved copies of a device's server answer, newest first.
 It runs on the time left in the run's scan budget (`jamf_cli.scan_budget_minutes`), and a
 checked list in the data folder's `state` lets the next collect continue where it stopped. Each
 file keeps its date; a link, a second hard link, a file over the read limit and a file that is

@@ -65,9 +65,9 @@ Earlier builds could connect Jamf School to a Jamf Pro workspace, which wrote a
 again and the School profile is not used; Config Doctor warns about it. Set
 `school_cli.enabled: false` there and set Jamf School up as its own workspace.
 
-A Jamf School workspace shows only the screens that apply to it: Overview, Devices, Trends,
+A Jamf School workspace shows only the screens that apply to it: Overview, Devices, Fleet, Trends,
 Generated, Automation, Run History, Config, Data Sources and Settings, plus Jamf
-Protect and Backups while Protect is connected (a School workspace backs up Protect alone). The Jamf Pro screens, Fleet Overview included, leave the
+Protect and Backups while Protect is connected (a School workspace backs up Protect alone). The Jamf Pro screens leave the
 sidebar while it is the active workspace (your own hidden-tab choices are kept for the
 others), and Settings › Sidebar Visibility lists only the screens the workspace has. The rest
 of the dashboards in [Dashboards](https://github.com/tonyyo11/jamf-reports-community/wiki/03-App-Dashboards)
@@ -82,9 +82,16 @@ are Jamf Pro surfaces. On a School workspace:
   devices on a current OS and, with Jamf Protect connected, its three counts, plus any `below` or `above` rule you set under
   `alerts:` on those figures. See
   [App Dashboards](https://github.com/tonyyo11/jamf-reports-community/wiki/03-App-Dashboards).
-- **Devices** lists the devices Jamf School manages (name, serial, model, OS, managed,
-  supervised, last check-in) with counts by platform, Managed, Unmanaged and Stale filters
-  and a search. Devices waiting in Automated Device Enrollment are listed below them.
+  The Automated Device Enrollment table (serial, name, model, status, profile) is on the
+  Overview, shown when the workspace has devices waiting in enrollment.
+- **Devices** lists every device Jamf School manages, in the same list and with the same
+  search (name, serial, user, asset tag or ID; not model or OS), platform filter, Needs
+  attention filter, grouping, sort and CSV export as a Jamf Pro workspace. Double-click a
+  device for its **device page**: its readings with their source and date, its attention
+  reasons and its groups. A School device's page has no What to do, patch titles or DDM and
+  MDM scan lines (those are for a Jamf Pro Mac), and no Refresh from server.
+- **Fleet** shows what the School fleet is made of, a section for each platform; each count
+  opens Devices filtered to the devices it counts.
 - **Config** keeps Thresholds (only the stale threshold), Output and the From file tab.
 - Generate opens on the School template and offers the workbook only. Data Sources lists the
   `jamf-cli school` commands a collect runs. The health banner and launch checks no longer
