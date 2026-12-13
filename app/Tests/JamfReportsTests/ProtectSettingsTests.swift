@@ -89,14 +89,14 @@ final class ProtectSettingsTests: XCTestCase {
         XCTAssertNil(reduce(ReportEngine.protectConfigFreezeKind, #"{"configFreeze":0}"#))
     }
 
-    func testRetentionSavesTheDateNotTextAfterIt() throws {
+    func testRetentionDropsADateWithTextAfterIt() throws {
         let json = #"{"database":{"log":{"numberOfDays":3}},"#
             + #""updated":"2026-12-01T10:00:00Z x=secret"}"#
         let data = try XCTUnwrap(ReportEngine.reducingProtect(
             kind: ReportEngine.protectDataRetentionKind, data: Data(json.utf8)))
         let text = String(decoding: data, as: UTF8.self)
         XCTAssertFalse(text.contains("secret"), text)
-        XCTAssertTrue(text.contains(#""updated":"2026-12-01T10:00:00Z""#), text)
+        XCTAssertFalse(text.contains("updated"), text)
     }
 
     func testTheMatrixGatesAndRegistersTheThreeKinds() {

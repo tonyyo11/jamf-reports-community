@@ -168,9 +168,8 @@ extension ReportEngine {
                 ("coldAlertDays", days(cold)), ("databaseLogRecordCount", count(log)),
                 ("databaseAlertRecordCount", count(alert)),
             ] { if let value { out[key] = value } }
-            // The parser accepts text after a date, so the date is saved, never the string.
-            if let updated = (root["updated"] as? String).flatMap(ISO8601Time.parse) {
-                out["updated"] = ISO8601Time.string(updated)
+            if let updated = (root["updated"] as? String).flatMap(ISO8601Time.strictText) {
+                out["updated"] = updated
             }
             kept = out
         default:

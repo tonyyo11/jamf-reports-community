@@ -280,7 +280,7 @@ extension ServerHealthReduction {
         let answered = merged["historyError"] == nil || merged["historyError"] is NSNull
         let rows = answered ? merged["history"].flatMap(ReportEngine.listRows(of:)) : nil
         let date = ((rows?.first as? [String: Any])?["date"] as? String)
-            .flatMap(ISO8601Time.parse).map(ISO8601Time.string)
+            .flatMap(ISO8601Time.strictText)
         // A newest row with no readable date says nothing about when: not read.
         kept["historyRead"] = rows != nil && (rows?.isEmpty == true || date != nil)
         if let date { kept["lastChanged"] = date }

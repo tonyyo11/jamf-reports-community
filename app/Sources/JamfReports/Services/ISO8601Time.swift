@@ -14,4 +14,16 @@ enum ISO8601Time {
 
     /// UTC, seconds precision: `2026-10-29T12:34:56Z`.
     static func string(_ date: Date) -> String { date.formatted(.iso8601) }
+
+
+    /// `text` trimmed, when it is a timestamp and nothing else (the zone may be left off);
+    /// nil otherwise. `parse` accepts text after a date, so a value kept for saving is checked
+    /// here, and kept as written so no fraction is rounded.
+    static func strictText(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?$"#
+        guard trimmed.range(of: pattern, options: .regularExpression) != nil,
+              parse(trimmed) ?? parse(trimmed + "Z") != nil else { return nil }
+        return trimmed
+    }
 }
