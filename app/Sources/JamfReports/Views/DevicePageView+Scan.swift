@@ -70,20 +70,24 @@ extension DevicePageView {
         return hasLines ? .lines : .hidden
     }
 
-    /// Reads the scan's snapshots for a listed Jamf Pro Mac; nil in demo mode or for any other
-    /// device, so nothing is drawn until a read lands.
+    /// Reads the scan's snapshots for a listed Jamf Pro Mac; none in demo mode or for any other
+    /// device. A reload of the same Mac keeps its sections until the new read lands; a load that
+    /// was cancelled or overtaken leaves the newer one in place.
     func loadScan(for device: FleetDevice) async {
-        scan = nil
+        let owner = "\(workspace.profile)|\(device.key)"
+        if scan?.owner != owner { scan = nil }
         guard device.source == .jamfProComputer, !workspace.demoMode else { return }
         let profile = workspace.profile
-        scan = await ScreenLoad.paint(stillCurrent: { profile == workspace.profile }) {
+        if let read = await ScreenLoad.paint(stillCurrent: { profile == workspace.profile }, read: {
             ScanSnapshots(ddm: DDMDeviceStatusService.load(profile: profile),
                           health: MDMCommandHealthService.load(profile: profile))
+        }) {
+            scan = (owner, read)
         }
     }
 
     @ViewBuilder func scanSections(_ device: FleetDevice) -> some View {
-        if let scan, device.source == .jamfProComputer {
+        if let scan = scan?.snapshots, device.source == .jamfProComputer {
             let m = Self.scanSectionModel(
                 ddm: scan.ddm, health: scan.health, jamfID: device.sourceID)
             let ddmCollected = scan.ddm.isDetected || scan.ddm.readFailed

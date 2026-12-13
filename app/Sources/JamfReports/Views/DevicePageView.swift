@@ -18,7 +18,7 @@ struct DevicePageView: View {
     @State var live: LiveFetch?
     @State var refreshing = false
     /// The device scan's snapshots for a Jamf Pro Mac; nil until read, and in demo mode.
-    @State var scan: ScanSnapshots?
+    @State var scan: (owner: String, snapshots: ScanSnapshots)?
     /// Nil until the workspace's Jamf Pro gate has been asked; then the refusal, or "" for none.
     @State var refusal: String?
     @State var refreshTask: Task<Void, Never>?
@@ -190,23 +190,25 @@ struct DevicePageView: View {
     ) -> String {
         if let line {
             let text = line.hasPrefix("[error] ") ? String(line.dropFirst("[error] ".count)) : line
-            if !text.isEmpty { return plainCause(text) }
+            if !text.isEmpty {
+                let cause = plainCause(text)
+                return cause == text ? text : cause + "\n" + text
+            }
         }
         return L("jamf-cli could not load this device on profile `\(profile)`. Run `\(command)` in a terminal for the underlying error.")
     }
 
-    /// A failure in plain words when it names a known cause (moved from Device Lookup), else
-    /// the line as jamf-cli wrote it.
+    /// A failure in plain words when it names an authentication or network cause (moved from
+    /// Device Lookup), else the line as jamf-cli wrote it. Whole words only, so a device ID
+    /// such as 4012 is not read as a 401.
     nonisolated static func plainCause(_ message: String) -> String {
         let lower = message.lowercased()
-        if lower.contains("401") || lower.contains("unauthorized") {
+        if lower.contains(/\b401\b/) || lower.contains("unauthorized") {
             return L("Authentication failed — check your jamf-cli profile token.")
         }
-        if lower.contains("timeout") || lower.contains("connection") || lower.contains("network") {
+        let network = /\b(timed out|timeout|connection refused|network is unreachable|no such host)\b/
+        if lower.contains(network) {
             return L("Network unreachable — check your connection to Jamf Pro.")
-        }
-        if lower.contains("decode") || lower.contains("parse") {
-            return L("Cached data may be stale — run Collect to refresh.")
         }
         return message
     }

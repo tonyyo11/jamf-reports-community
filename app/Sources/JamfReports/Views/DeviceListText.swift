@@ -16,8 +16,6 @@ enum DeviceListText {
 
     // MARK: - Filters in force
 
-    /// The query in words, then the collect dates: "Stale: Macs: no check-in for more than 30
-    /// days · as of Dec 9".
     /// The warning lines the Devices list and Fleet show above their content: each source that
     /// could not be read, then what reading the Mac inventory skipped or could not parse.
     static func problemLines(unreadable: [DeviceSource: String], warnings: [String]) -> [String] {
@@ -26,6 +24,8 @@ enum DeviceListText {
         } + warnings
     }
 
+    /// The query in words, then the collect dates: "Stale: Macs: no check-in for more than 30
+    /// days · as of Dec 9".
     static func filters(
         _ query: DeviceQuery, rule: StaleRule, sources: Set<DeviceSource>, asOf: String?
     ) -> String {

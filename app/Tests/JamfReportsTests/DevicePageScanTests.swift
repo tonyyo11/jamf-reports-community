@@ -74,5 +74,9 @@ final class DevicePageScanTests: XCTestCase {
         XCTAssertEqual(shown(false, true, other: true, lines: true), .lines)
         XCTAssertEqual(shown(false, true, other: true, lines: false), .hidden,
                        "collected, but no row for this Mac")
+        XCTAssertEqual(shown(true, true, other: false, lines: true), .unreadable,
+                       "a failed read wins over anything detected")
+        XCTAssertEqual(shown(false, false, other: true, lines: false), .notCollected,
+                       "the other snapshot failed to read: it still counts as collected")
     }
 }

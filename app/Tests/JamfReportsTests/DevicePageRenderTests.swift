@@ -277,9 +277,12 @@ final class DevicePageRenderTests: XCTestCase {
         let command = "jamf-cli pro computers get 7"
         XCTAssertEqual(DevicePageView.failureText("[error] HTTP 401 Unauthorized", profile: "lab",
                                                   command: command),
-                       "Authentication failed — check your jamf-cli profile token.")
+                       "Authentication failed — check your jamf-cli profile token.\n"
+                           + "HTTP 401 Unauthorized", "the cause, then jamf-cli's own line")
         XCTAssertEqual(DevicePageView.plainCause("dial tcp: connection refused"),
                        "Network unreachable — check your connection to Jamf Pro.")
-        XCTAssertEqual(DevicePageView.plainCause("404 not found"), "404 not found")
+        for line in ["device 4012 not found", "could not decode the response", "404 not found"] {
+            XCTAssertEqual(DevicePageView.plainCause(line), line, line)
+        }
     }
 }

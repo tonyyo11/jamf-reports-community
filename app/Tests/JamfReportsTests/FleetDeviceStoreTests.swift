@@ -49,20 +49,21 @@ final class FleetDeviceStoreTests: XCTestCase {
         let source = FleetDeviceStore.Source(
             workspace: "t", demoMode: false, school: false, protect: false)
         var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
-        let inventory = DeviceInventorySnapshot(
+        var inventory = DeviceInventorySnapshot(
             devices: [], patchTitles: [], sourceFiles: [],
-            warnings: ["Could not parse computers.json"], generatedAt: "", generatedDate: nil,
-            isDemo: false)
+            warnings: ["Could not parse computers.json", "computers.json is too large"],
+            generatedAt: "", generatedDate: nil, isDemo: false)
+        inventory.unreadable = ["computers": "computers.json is too large"]
         FleetDeviceStore.jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: true, mobile: .empty, sites: [:],
             protect: .empty)
-        XCTAssertEqual(facts.readWarnings, ["Could not parse computers.json"])
+        XCTAssertEqual(facts.readWarnings, ["Could not parse computers.json"],
+                       "the refusal is said once, by the unreadable line")
         let lines = DeviceListText.problemLines(
-            unreadable: [.jamfProMobile: "bad JSON"], warnings: facts.readWarnings)
-        XCTAssertEqual(lines, ["Jamf Pro mobile devices could not be read: bad JSON",
+            unreadable: facts.unreadable, warnings: facts.readWarnings)
+        XCTAssertEqual(lines, ["Jamf Pro computers could not be read: computers.json is too large",
                                "Could not parse computers.json"])
-        XCTAssertEqual(FleetCounts(devices: [], isSchool: false,
-                                   unreadable: [.jamfProMobile: "bad JSON"],
+        XCTAssertEqual(FleetCounts(devices: [], isSchool: false, unreadable: facts.unreadable,
                                    warnings: facts.readWarnings).unreadable, lines)
     }
 
@@ -73,6 +74,9 @@ final class FleetDeviceStoreTests: XCTestCase {
         _ = try makeWorkspace(profile, computers: """
             [{"id":"1","general":{"name":"Ghost","lastCheckIn":null,"reportDate":null,\
             "remoteManagement":{"managed":false}},"hardware":{"serialNumber":"C1"}},
+            {"id":"2","general":{"name":"Old","lastCheckIn":"2026-09-01T06:00:00Z",\
+            "reportDate":"2026-09-01T06:00:00Z","remoteManagement":{"managed":true}},\
+            "hardware":{"serialNumber":"C2"}},
             {"id":"3","general":{"name":"New","lastCheckIn":"2026-10-30T06:00:00Z",\
             "reportDate":"2026-10-30T06:00:00Z","remoteManagement":{"managed":true}},\
             "hardware":{"serialNumber":"C3"}}]
@@ -87,13 +91,16 @@ final class FleetDeviceStoreTests: XCTestCase {
         }
         let ghost = try XCTUnwrap(store.macGuidance(sourceID: "1"))
         XCTAssertTrue(DevicePageView.hasGuidance(ghost), "no binary: the steps show")
+        let old = try XCTUnwrap(store.macGuidance(sourceID: "2"))
+        XCTAssertFalse(old.risk.triggered.isEmpty, "the stale Mac has a factor to compare")
+        XCTAssertTrue(DevicePageView.hasGuidance(old), "a risk factor shows the section")
         let new = try XCTUnwrap(store.macGuidance(sourceID: "3"))
+        var record = new.record
+        record.management = nil
         let quiet = FleetDeviceStore.MacGuidance(
-            record: new.record, risk: DeviceRisk(score: 0, level: .clean, triggered: []),
+            record: record, risk: DeviceRisk(score: 0, level: .clean, triggered: []),
             certWarningDays: new.certWarningDays, now: new.now)
-        XCTAssertEqual(DevicePageView.hasGuidance(quiet), new.record.management.map {
-            !ManagementDetail.rows($0, now: new.now).isEmpty
-        } ?? false, "with no factor and a binary, only management fields show it")
+        XCTAssertFalse(DevicePageView.hasGuidance(quiet), "no factor, a binary, no management")
         XCTAssertNil(store.macGuidance(sourceID: "9"), "not a listed Mac")
         store.clear()
         XCTAssertNil(store.macGuidance(sourceID: "1"), "gone with the load")

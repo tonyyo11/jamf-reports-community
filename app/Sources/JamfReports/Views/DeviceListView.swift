@@ -37,6 +37,10 @@ struct DeviceListView: View {
             }
         }
         .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
+        // The Refresh command rereads the cached snapshots, as the Computers screen's did.
+        .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
+            Task { await workspace.loadFleetDevices() }
+        }
         .task(id: ComputeKey(
             query: query, revision: store.revision, loaded: store.state == .loaded)) {
             await compute()
@@ -190,7 +194,7 @@ struct DeviceListView: View {
     @ViewBuilder private var unreadableBanners: some View {
         let lines = DeviceListText.problemLines(
             unreadable: store.unreadable, warnings: store.readWarnings)
-        ForEach(lines, id: \.self) { line in
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
             InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
                 Text(line)
                     .font(.footnote)

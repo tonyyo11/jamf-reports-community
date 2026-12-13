@@ -43408,46 +43408,6 @@
         }
       }
     },
-    "Cached data may be stale — run Collect to refresh." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zwischengespeicherte Daten sind möglicherweise veraltet — zum Aktualisieren „Erfassen“ ausführen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los datos en caché pueden estar obsoletos: ejecute Recopilar para actualizarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les données en cache sont peut-être obsolètes : lancez une collecte pour les actualiser."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I dati in cache potrebbero essere obsoleti — eseguire Raccogli per aggiornare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャッシュデータは古い可能性があります。“収集”を実行して更新してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados em cache podem estar desatualizados — execute Coletar para atualizar."
-          }
-        }
-      }
-    },
     "Cadence" : {
       "localizations" : {
         "de" : {

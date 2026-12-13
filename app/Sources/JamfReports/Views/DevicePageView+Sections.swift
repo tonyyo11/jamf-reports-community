@@ -16,7 +16,8 @@ extension DevicePageView {
                     if let model = device.model { fact(L("Model"), model) }
                     if let os = device.osVersion { fact(L("OS"), os) }
                     if device.source == .jamfProMobile, let ownership = device.enrollmentMethod {
-                        fact(L("Ownership"), ownership)
+                        fact(L("Ownership"),
+                             MobileFleetService.Snapshot.enrollmentMethodLabel(for: ownership))
                     }
                     if let serial = device.serial {
                         fact(L("Serial"), serial, copy: L("serial number"))
@@ -145,7 +146,7 @@ extension DevicePageView {
     /// The listed Mac's inventory record; nil for any other device.
     private func macRecord(_ device: FleetDevice) -> DeviceInventoryRecord? {
         guard device.source == .jamfProComputer else { return nil }
-        return workspace.fleetDevices.macRecords.first { ($0.jamfID ?? $0.id) == device.sourceID }
+        return workspace.fleetDevices.macRecord(sourceID: device.sourceID)
     }
 
     /// The Mac's Jamf Pro Last Contact, a different date from the list's check-in.

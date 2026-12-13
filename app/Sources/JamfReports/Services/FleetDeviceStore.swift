@@ -22,6 +22,8 @@ final class FleetDeviceStore {
     private(set) var unreadable: [DeviceSource: String] = [:]
     /// What reading the Mac inventory skipped or could not parse, as the inventory reports it.
     private(set) var readWarnings: [String] = []
+    /// `macRecords` positions by Jamf Pro ID, built on first use after each assignment.
+    @ObservationIgnored private var macRecordIndex: [String: Int]?
     private(set) var state = State.idle
     /// Raised whenever `devices` is replaced, so a view keys its work on it instead of the array.
     private(set) var revision = 0
@@ -137,6 +139,7 @@ final class FleetDeviceStore {
             revision += 1
         }
         macRecords = outcome.facts.macRecords
+        macRecordIndex = nil
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
         unreadable = outcome.facts.unreadable
@@ -153,6 +156,7 @@ final class FleetDeviceStore {
         devices = []
         revision += 1
         macRecords = []
+        macRecordIndex = nil
         collected = [:]
         notCollected = [:]
         unreadable = [:]
@@ -375,7 +379,6 @@ final class FleetDeviceStore {
         protect: ProtectDashboardService.Snapshot
     ) {
         facts.macRecords = inventory.devices
-        facts.readWarnings = inventory.warnings
         facts.macCollected = inventory.generatedDate
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
@@ -383,6 +386,9 @@ final class FleetDeviceStore {
         if let why = macs["computers"] ?? macs["device-compliance"] {
             facts.unreadable[.jamfProComputer] = why
         }
+        // The refusal is also the inventory's last warning; the unreadable line already says it.
+        let refusals = Set(macs.values)
+        facts.readWarnings = inventory.warnings.filter { !refusals.contains($0) }
         if let why = inventory.unreadable["patch-device-failures"] {
             facts.notCollected[.patchFailures] = .unreadable(why)
         }
@@ -513,10 +519,6 @@ final class FleetDeviceStore {
         return facts.judgedAt[source] ?? facts.readAt
     }
 
-    /// The Mac record as the store judges it: a check-in day count is dropped when the record
-    /// has the date, since the loader counted it against its own clock, so `StaleRule` judges the
-    /// date at the snapshot date. A count with no date (jamf-cli's `days_since_contact`) counts
-    /// from its own collect and stays.
     /// One Mac's risk rating: the list's level and score, and the device page's factors.
     nonisolated static func macRisk(
         _ record: DeviceInventoryRecord, readings: [SecurityControl: Bool?], facts: Facts,
@@ -534,9 +536,7 @@ final class FleetDeviceStore {
     /// What the device page shows for a listed Jamf Pro Mac: its record as the list judged it,
     /// its risk, and the rules' certificate window and judging date; nil before a load.
     func macGuidance(sourceID: String) -> MacGuidance? {
-        guard let facts, let rules,
-              let raw = facts.macRecords.first(where: { ($0.jamfID ?? $0.id) == sourceID })
-        else { return nil }
+        guard let facts, let rules, let raw = macRecord(sourceID: sourceID) else { return nil }
         let record = Self.judged(raw)
         let now = Self.judgedAt(.jamfProComputer, in: facts)
         let risk = Self.macRisk(
@@ -546,6 +546,16 @@ final class FleetDeviceStore {
                            now: now)
     }
 
+    /// A listed Mac's record by its Jamf Pro ID, the first when IDs repeat.
+    func macRecord(sourceID: String) -> DeviceInventoryRecord? {
+        let index = macRecordIndex ?? macRecords.indices.reduce(into: [String: Int]()) {
+            let id = macRecords[$1].jamfID ?? macRecords[$1].id
+            if $0[id] == nil { $0[id] = $1 }
+        }
+        macRecordIndex = index
+        return index[sourceID].map { macRecords[$0] }
+    }
+
     struct MacGuidance {
         let record: DeviceInventoryRecord
         let risk: DeviceRisk
@@ -553,6 +563,10 @@ final class FleetDeviceStore {
         let now: Date
     }
 
+    /// The Mac record as the store judges it: a check-in day count is dropped when the record
+    /// has the date, since the loader counted it against its own clock, so `StaleRule` judges the
+    /// date at the snapshot date. A count with no date (jamf-cli's `days_since_contact`) counts
+    /// from its own collect and stays.
     nonisolated static func judged(_ record: DeviceInventoryRecord) -> DeviceInventoryRecord {
         guard record.checkInDate != nil else { return record }
         var record = record
