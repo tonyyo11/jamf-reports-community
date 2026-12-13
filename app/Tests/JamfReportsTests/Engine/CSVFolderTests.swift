@@ -180,7 +180,8 @@ final class CSVFolderTests: XCTestCase {
 
     func testATabWithOnlyImagesWritesNoFile() throws {
         let workbook = Workbook()
-        workbook.addSheet("Charts").insertImage(row: 0, col: 0, data: Data([1]), filename: "a.png")
+        workbook.addSheet("Charts")
+            .insertImage(row: 0, col: 0, data: Data([1]), filename: "a.png", description: "a")
         workbook.addSheet("Data").write("x", row: 0, col: 0)
         let folder = scratchURL("images_csv")
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }

@@ -97,7 +97,7 @@ final class EngineCorrectnessTests: XCTestCase {
 
         let wb = Workbook()
         let ws = wb.addSheet("Charts")
-        ws.insertImage(row: 0, col: 0, data: pngData, filename: "chart.png")
+        ws.insertImage(row: 0, col: 0, data: pngData, filename: "chart.png", description: "Test chart")
 
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + ".xlsx")

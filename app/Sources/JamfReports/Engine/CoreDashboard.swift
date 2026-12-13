@@ -601,7 +601,9 @@ struct CoreDashboard: Sendable {
         ) else { return }
 
         row += 1
-        ws.insertImage(row: row, col: 0, data: png, filename: "patch_velocity.png")
+        ws.insertImage(
+            row: row, col: 0, data: png, filename: "patch_velocity.png",
+            description: "Line chart of adoption over time for the lowest-adoption patch titles.")
         row += 20
     }
 

@@ -66,6 +66,7 @@ versions in this repository map to git tags.
 - A [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) guide: a read-only API role and client, the packages and install policy, the app's settings profile, pre-approving the background item, first launch, checking the install, updating and removal, with Jamf Pro screenshots.
 - `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
 - Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
+- Each chart in the workbook carries a short description for screen readers (the picture's alt text), such as "Line chart of fleet size over time, in Macs."
 
 ### Changed
 

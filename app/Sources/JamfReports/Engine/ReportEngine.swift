@@ -1472,7 +1472,8 @@ struct ReportEngine: Sendable {
                                                        format: config.percentFormat,
                                                        story: config.chartStory),
                     asOf: ChartRenderer.newestPointDate([series])) {
-                    ws.insertImage(row: embedRow, col: 0, data: png, filename: "fleet_trend.png")
+                    ws.insertImage(row: embedRow, col: 0, data: png, filename: "fleet_trend.png",
+                                   description: "Line chart of fleet size over time, in Macs.")
                     embedRow += 20
                     writePNG(png, kind: "fleet-trend", profile: profile, to: pngOutputDir)
                 }
@@ -1508,7 +1509,9 @@ struct ReportEngine: Sendable {
                                                        format: config.percentFormat,
                                                        story: config.chartStory),
                     asOf: ChartRenderer.newestPointDate(secSeries)) {
-                    ws.insertImage(row: embedRow, col: 0, data: png, filename: "security_trend.png")
+                    ws.insertImage(
+                        row: embedRow, col: 0, data: png, filename: "security_trend.png",
+                        description: "Line chart of security controls over time, in % of Macs.")
                     embedRow += 20
                     writePNG(png, kind: "security-trend", profile: profile, to: pngOutputDir)
                 }
@@ -1530,7 +1533,9 @@ struct ReportEngine: Sendable {
                                                            format: config.percentFormat,
                                                            story: config.chartStory),
                         asOf: ChartRenderer.newestPointDate([series])) {
-                        ws.insertImage(row: embedRow, col: 0, data: png, filename: "stale_trend.png")
+                        ws.insertImage(
+                            row: embedRow, col: 0, data: png, filename: "stale_trend.png",
+                            description: "Line chart of stale Macs over time.")
                         embedRow += 20
                         writePNG(png, kind: "stale-trend", profile: profile, to: pngOutputDir)
                     }
@@ -1545,7 +1550,8 @@ struct ReportEngine: Sendable {
                                                 yLabel: OSAdoptionChart.yLabel,
                                                 footnote: os.footnote,
                                                 asOf: os.asOf) {
-                ws.insertImage(row: embedRow, col: 0, data: png, filename: "os_adoption.png")
+                ws.insertImage(row: embedRow, col: 0, data: png, filename: "os_adoption.png",
+                               description: "Chart of macOS version adoption over time.")
                 embedRow += 20
                 writePNG(png, kind: "os-adoption", profile: profile, to: pngOutputDir)
             }
@@ -1623,7 +1629,8 @@ struct ReportEngine: Sendable {
             if let png = ChartRenderer.donutChart(slices: slices, title: donutTitle, footer: footer,
                                                   asOf: eaResultsDate) {
                 let fname = "mscp-donut-\(idx).png"
-                ws.insertImage(row: embedRow, col: 0, data: png, filename: fname)
+                ws.insertImage(row: embedRow, col: 0, data: png, filename: fname,
+                               description: "Donut chart: \(donutTitle).")
                 embedRow += 20
                 writePNG(png, kind: "mscp-donut-\(sanitizeForFilename(result.name))",
                          profile: profile, to: pngOutputDir)
@@ -1652,7 +1659,8 @@ struct ReportEngine: Sendable {
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,
             asOf: points.map(\.date).max()) {
-            ws.insertImage(row: embedRow, col: 0, data: png, filename: "mscp-band-trend.png")
+            ws.insertImage(row: embedRow, col: 0, data: png, filename: "mscp-band-trend.png",
+                           description: "Stacked area chart: \(trendTitle).")
             embedRow += 20
             writePNG(png, kind: "mscp-band-trend", profile: profile, to: pngOutputDir)
         }

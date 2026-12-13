@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZIPFoundation
 @testable import JamfReports
 
 // MARK: - ChartWiringTests
@@ -240,6 +241,39 @@ final class ChartWiringTests: XCTestCase {
         let images = try chartImages(charts)
         XCTAssertFalse(images.contains("os_adoption.png"))
         XCTAssertTrue(images.contains("fleet_trend.png"), "the rest of the Charts tab stays")
+    }
+
+    /// Every chart picture in the written workbook carries alt text for screen readers.
+    func testEveryEmbeddedChartHasADescription() throws {
+        let tmp = try tempDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try writeSummary(makeSummary(date: "2026-01-01", staleCount: 10), to: tmp)
+        try writeSummary(makeSummary(date: "2026-02-01", staleCount: 8), to: tmp)
+        var config = ReportConfig()
+        var charts = ChartsConfig()
+        var dss = DeviceStateTrendConfig()
+        dss.enabled = true
+        charts.deviceStateTrend = dss
+        config.charts = charts
+        let workbook = Workbook()
+        ReportEngine(config: config, dataDir: tmp)
+            .renderChartSheet(workbook: workbook, summariesDir: tmp)
+        let url = tmp.appendingPathComponent("charts.xlsx")
+        try workbook.write(to: url)
+
+        let archive = try Archive(url: url, accessMode: .read)
+        var pictures = 0
+        var described = 0
+        for entry in archive where entry.path.hasPrefix("xl/drawings/drawing") {
+            var data = Data()
+            _ = try archive.extract(entry) { data.append($0) }
+            let xml = String(decoding: data, as: UTF8.self)
+            pictures += xml.components(separatedBy: "<xdr:pic>").count - 1
+            let descr = try NSRegularExpression(pattern: #"<xdr:cNvPr [^>]*descr="[^"]+""#)
+            described += descr.numberOfMatches(in: xml, range: NSRange(xml.startIndex..., in: xml))
+        }
+        XCTAssertGreaterThanOrEqual(pictures, 2, "fleet and stale trends at least")
+        XCTAssertEqual(described, pictures)
     }
 
     /// File names of the images `renderChartSheet` embeds for two summaries.

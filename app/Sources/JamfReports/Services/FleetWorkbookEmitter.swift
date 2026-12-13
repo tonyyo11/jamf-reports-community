@@ -89,7 +89,8 @@ enum FleetWorkbookEmitter {
         if let png = ChartRenderer.barChart(data: bar, yAxis: .percent,
                                             title: "FileVault % by Profile", yLabel: "Percent of Macs") {
             ws.insertImage(row: head + model.universal.count + 3 + notes.count, col: 0,
-                           data: png, filename: "fleet-fv-by-profile.png")
+                           data: png, filename: "fleet-fv-by-profile.png",
+                           description: "Bar chart of FileVault percent by profile.")
         }
     }
 
@@ -138,7 +139,9 @@ enum FleetWorkbookEmitter {
             colors: present.map { controlColor($0.key) })
         if let png = ChartRenderer.barChart(data: bar, yAxis: .percent,
                                             title: "Fleet Security Posture", yLabel: "Percent of Macs") {
-            ws.insertImage(row: controls.count + 3, col: 0, data: png, filename: "fleet-posture.png")
+            ws.insertImage(
+                row: controls.count + 3, col: 0, data: png, filename: "fleet-posture.png",
+                description: "Bar chart of fleet security controls, in percent of Macs.")
         }
     }
 
@@ -190,11 +193,13 @@ enum FleetWorkbookEmitter {
         if let png = ChartRenderer.donutChart(
             slices: slices, title: group.baseline, footer: "Total devices: \(b.total)") {
             ws.insertImage(row: startRow, col: 3, data: png,
-                           filename: "fleet-bands-\(ExportNaming.sanitize(group.baseline)).png")
+                           filename: "fleet-bands-\(ExportNaming.sanitize(group.baseline)).png",
+                           description: "Donut chart of \(group.baseline) compliance bands.")
         }
         if group.series.count >= 2, let png = bandStackplot(group) {
             ws.insertImage(row: row + 1, col: 0, data: png,
-                           filename: "fleet-bandtrend-\(ExportNaming.sanitize(group.baseline)).png")
+                           filename: "fleet-bandtrend-\(ExportNaming.sanitize(group.baseline)).png",
+                           description: "Area chart of \(group.baseline) bands over time.")
             // reserve ~26 rows for the embedded stackplot before the next baseline block
             row += 26
         }
@@ -238,7 +243,9 @@ enum FleetWorkbookEmitter {
             ws.write(pct(t.securityScore), row: r, col: 8, format: .cell)
         }
         if model.trend.count >= 2, let png = trendLine(model) {
-            ws.insertImage(row: model.trend.count + 3, col: 0, data: png, filename: "fleet-trend.png")
+            ws.insertImage(
+                row: model.trend.count + 3, col: 0, data: png, filename: "fleet-trend.png",
+                description: "Line chart of fleet security controls over time.")
         }
     }
 

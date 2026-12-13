@@ -115,6 +115,8 @@ struct ImageEmbed: Sendable {
     let filename: String
     let xScale: Double
     let yScale: Double
+    /// Alt text for screen readers, written as the picture's `descr`.
+    let description: String
     /// Set for a logo: drawn at this height with its own aspect ratio, not stretched over a
     /// fixed block of cells as a chart is.
     var fixedHeightEMU: Int? = nil
@@ -201,11 +203,11 @@ final class Worksheet: @unchecked Sendable {
         freezePane = FreezePane(row: row, col: col)
     }
 
-    func insertImage(row: Int, col: Int, data: Data, filename: String,
+    func insertImage(row: Int, col: Int, data: Data, filename: String, description: String,
                      xScale: Double = 1.0, yScale: Double = 1.0) {
         imageEmbeds.append(ImageEmbed(
             row: row, col: col, data: data, filename: filename,
-            xScale: xScale, yScale: yScale
+            xScale: xScale, yScale: yScale, description: description
         ))
     }
 
@@ -217,7 +219,7 @@ final class Worksheet: @unchecked Sendable {
         let imageEnd = imageEmbeds.filter { $0.row == 0 }.map { $0.col + 3 }.max() ?? 0
         imageEmbeds.append(ImageEmbed(
             row: 0, col: max(titleEnd, imageEnd) + 2, data: data, filename: filename,
-            xScale: 1.0, yScale: 1.0, fixedHeightEMU: 457_200))
+            xScale: 1.0, yScale: 1.0, description: "Organization logo", fixedHeightEMU: 457_200))
     }
 
     /// Cells de-duplicated by `(row, col)`, keeping the LAST write — matching
@@ -819,7 +821,8 @@ final class Workbook: @unchecked Sendable {
                 xml += "<xdr:row>\(embed.row+15)</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>"
             }
             xml += "<xdr:pic><xdr:nvPicPr>"
-            xml += "<xdr:cNvPr id=\"\(idx+2)\" name=\"Image \(idx+1)\"/>"
+            xml += "<xdr:cNvPr id=\"\(idx+2)\" name=\"Image \(idx+1)\""
+            xml += " descr=\"\(xmlEscape(embed.description))\"/>"
             xml += "<xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr>"
             xml += "</xdr:nvPicPr><xdr:blipFill>"
             xml += "<a:blip r:embed=\"rId\(idx+1)\"/>"
