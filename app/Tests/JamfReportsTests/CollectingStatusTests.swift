@@ -239,4 +239,11 @@ final class CollectingStatusTests: XCTestCase {
             status?.sentence,
             "Collecting now. Daily collect can't run. No login.. figures as of 2026-12-09")
     }
+
+    /// A summary written after the line's clock read is "now", never "in 23 seconds".
+    func testAWriteTimeAfterNowReadsAsNow() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(CollectingStatus.relative(now.addingTimeInterval(23), now: now),
+                       CollectingStatus.relative(now, now: now))
+    }
 }
