@@ -3,8 +3,8 @@ import Foundation
 extension CoreDashboard {
 
     // MARK: - Management Health
-    // Source: the `computers` snapshot through `ManagementHealth`, and the newest
-    // `device-enrollment-instances` snapshot through `EnrollmentTokenSnapshot`.
+    // Source: the `computers` and per-Mac section snapshots through `ManagementHealth`, and the
+    // newest `device-enrollment-instances` snapshot through `EnrollmentTokenSnapshot`.
 
     func writeManagementHealth() throws {
         let names = ["computers", "computers-list", "computers_list"]
@@ -18,7 +18,9 @@ extension CoreDashboard {
             computers = try loadManagementComputers(names, unreadable: &unreadable)
             health = ManagementReport.health(
                 computers: computers, rule: config.staleRule, warningDays: warningDays, now: now,
-                serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
+                serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
+                sections: MacSectionFacts.load(dataDir: dataDir, now: now),
+                diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
             if health == nil { throw CoreDashboardError.noCachedData(names: names) }
         } catch {
             // The safety net has rows of its own, so a fleet with no computers still gets them.

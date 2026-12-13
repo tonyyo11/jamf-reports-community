@@ -64,6 +64,9 @@ extension ReportEngine {
         "app-installers-deployments": "1.35.0",
         "patch-policies": "1.35.0",
         "patch-title-configurations": "1.38.0",
+        computerCertificatesKind: "1.38.0",
+        computerLocalAccountsKind: "1.38.0",
+        computerStorageKind: "1.38.0",
     ]
 
     /// Whether `installed` can serve `kind`: always for a kind with no entry.

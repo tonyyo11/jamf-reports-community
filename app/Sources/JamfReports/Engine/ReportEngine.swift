@@ -1966,6 +1966,10 @@ struct ReportEngine: Sendable {
         "ddm-status",
         "blueprint-status",
         "computers",
+        // Per-Mac sections Management Health reads (jamf-cli 1.38.0+), reduced before disk.
+        computerCertificatesKind,
+        computerLocalAccountsKind,
+        computerStorageKind,
         "policies",
         "scripts",
         "packages",
@@ -3364,6 +3368,13 @@ struct ReportEngine: Sendable {
              "blueprint-status"),
             (["-p", profile, "pro", "computers", "list",
               "--section", computerInventorySections, "--output", "json"], "computers"),
+            // jamf-cli 1.38.0+: one section each, reduced to counts and dates before disk.
+            (["-p", profile, "pro", "computers", "list", "--section", "CERTIFICATES",
+              "--output", "json"], computerCertificatesKind),
+            (["-p", profile, "pro", "computers", "list", "--section", "LOCAL_USER_ACCOUNTS",
+              "--output", "json"], computerLocalAccountsKind),
+            (["-p", profile, "pro", "computers", "list", "--section", "STORAGE",
+              "--output", "json"], computerStorageKind),
             // `pro policies` has never existed (1.24 and 1.28 verified); the Classic
             // API command is the only policy list. The on-disk kind stays "policies".
             (["-p", profile, "pro", "classic-policies", "list", "--output", "json"],
@@ -3913,6 +3924,16 @@ struct ReportEngine: Sendable {
             // Always reduced, whatever `keep_account_names` says: nothing here is a person.
             guard let reduced = ServerHealthReduction.reduce(
                 kind: kind, payload: payload, now: collectStart) else {
+                onLine(.init(timestamp: Date(), level: .warn,
+                    text: "[warn] \(kind): unexpected payload shape — snapshot not saved"))
+                stateStore?.record(
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                return KindCollectResult(outcome: outcome, saved: false)
+            }
+            saved = reduced
+        } else if inventorySectionKinds.contains(kind) {
+            // Always reduced, whatever `keep_account_names` says: no account field is kept.
+            guard let reduced = MacSectionReduction.reduce(kind: kind, payload: payload) else {
                 onLine(.init(timestamp: Date(), level: .warn,
                     text: "[warn] \(kind): unexpected payload shape — snapshot not saved"))
                 stateStore?.record(

@@ -546,6 +546,9 @@ struct ThresholdsConfig: Decodable, Sendable {
     var resolvedCriticalDisk: Int { criticalDiskPercent ?? 90 }
     var resolvedWarningDisk: Int { warningDiskPercent ?? 80 }
     var resolvedCertWarningDays: Int { certWarningDays ?? 90 }
+    var resolvedDiskLevels: ManagementHealth.DiskLevels {
+        .init(warning: resolvedWarningDisk, critical: resolvedCriticalDisk)
+    }
     var resolvedProfileErrorWarning: Int { profileErrorWarning ?? 10 }
     var resolvedStaleBasis: [StaleBasis] { staleBasis?.resolved ?? StaleBasis.default }
 

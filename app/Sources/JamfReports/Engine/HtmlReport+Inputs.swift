@@ -181,7 +181,9 @@ extension HtmlReport {
             ?? ManagementHealth.defaultWarningDays
         inputs.management = ManagementReport.health(
             computers: inputs.computers, rule: config.staleRule, warningDays: warningDays,
-            now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
+            now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
+            sections: MacSectionFacts.load(dataDir: dataDir, now: now),
+            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

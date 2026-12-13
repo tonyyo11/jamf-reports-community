@@ -10,7 +10,7 @@ final class CountLinkParityTests: XCTestCase {
 
     private var rules: DeviceRules {
         DeviceRules(staleRule: rule, contactGapDays: 7, securityPolicy: .default,
-                    certWarningDays: 30, securityAgent: nil)
+                    certWarningDays: 30, diskLevels: .defaults, securityAgent: nil)
     }
 
     private func demoStore() async -> FleetDeviceStore {
@@ -206,6 +206,7 @@ final class CountLinkParityTests: XCTestCase {
         facts.judgedAt[.jamfProComputer] = now
         let devices = FleetDeviceStore.derive(facts, rules: DeviceRules(
             staleRule: rule, contactGapDays: 7, securityPolicy: .default, certWarningDays: 30,
+            diskLevels: .defaults,
             securityAgent: nil))
         let rows = try XCTUnwrap(FleetDeviceMapTile.tiles(lastSeenSummaryWith(summary)).first)
             .rows

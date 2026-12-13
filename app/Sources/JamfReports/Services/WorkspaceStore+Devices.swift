@@ -10,6 +10,7 @@ extension WorkspaceStore {
             securityPolicy: securityPolicy,
             certWarningDays: max(
                 Int(configState.certWarningDays) ?? ManagementHealth.defaultWarningDays, 1),
+            diskLevels: configState.diskLevels,
             securityAgent: agent.map {
                 .init(column: $0.column, connectedValue: $0.connectedValue)
             },

@@ -157,7 +157,8 @@ final class CollectionTierLookupTests: XCTestCase {
         }
     }
 
-    /// Scan tier: exactly the two `--scan-failures` per-device fan-out queries.
+    /// Scan tier: the two `--scan-failures` queries, the per-device scan and the three per-Mac
+    /// section lists, which change slowly.
     /// Pinned so no additional expensive commands creep into the daily automation
     /// path and so daily (refresh+inventory) vs weekly (scan) stays expressible
     /// via `--tiers`.
@@ -167,6 +168,9 @@ final class CollectionTierLookupTests: XCTestCase {
             "update-device-failures",
             "ddm-device-status",
             "mdm-command-health",
+            "computer-certificates",
+            "computer-local-accounts",
+            "computer-storage",
         ]
         // Every expected kind must be in .scan.
         for kind in expectedScan {
@@ -175,14 +179,14 @@ final class CollectionTierLookupTests: XCTestCase {
                 "\(kind) must be in the Scan tier"
             )
         }
-        // The .scan set must contain ONLY those four kinds — no extras.
+        // The .scan set must contain ONLY those seven kinds — no extras.
         let actualScan = Set(CollectionTier.mappedKinds.filter {
             CollectionTier.tier(forReport: $0) == .scan
         })
         XCTAssertEqual(
             actualScan, expectedScan,
             "Scan tier must contain exactly patch-device-failures, update-device-failures, " +
-            "ddm-device-status, and mdm-command-health. " +
+            "ddm-device-status, mdm-command-health and the three per-Mac section kinds. " +
             "Extra: \(actualScan.subtracting(expectedScan).sorted()). " +
             "Missing: \(expectedScan.subtracting(actualScan).sorted())."
         )

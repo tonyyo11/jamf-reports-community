@@ -32,7 +32,8 @@ final class ManagementHealthTests: XCTestCase {
     }
 
     private func health(_ records: [DeviceInventoryRecord], window: Int = 90) -> ManagementHealth {
-        ManagementHealth(records: records, rule: rule, warningDays: window, now: now)
+        ManagementHealth(records: records, rule: rule, warningDays: window, now: now,
+                         sections: .empty, diskLevels: .defaults)
     }
 
     private func expiring(_ id: String, days: Int, checkIn: Int?) -> DeviceInventoryRecord {
@@ -68,7 +69,8 @@ final class ManagementHealthTests: XCTestCase {
         // Contact-only basis: a Mac with no Last Contact has an unknown age, not an old one.
         let list = [expiring("a", days: 10, checkIn: nil)]
         let result = ManagementHealth(
-            records: list, rule: StaleRule(days: 30, basis: [.contact]), warningDays: 90, now: now)
+            records: list, rule: StaleRule(days: 30, basis: [.contact]), warningDays: 90, now: now,
+            sections: .empty, diskLevels: .defaults)
         XCTAssertEqual(result.figures[.profileExpiringCheckInUnknown]?.count, 1)
         XCTAssertEqual(result.figures[.profileExpiringStale]?.count, 0)
         XCTAssertEqual(result.figures[.profileExpiringCheckingIn]?.count, 0)
@@ -125,7 +127,8 @@ final class ManagementHealthTests: XCTestCase {
         _ records: [DeviceInventoryRecord], server: String
     ) -> ManagementHealth {
         ManagementHealth(records: records, rule: rule, now: now,
-                         serverVersion: BinaryVersion(server))
+                         serverVersion: BinaryVersion(server), sections: .empty,
+                         diskLevels: .defaults)
     }
 
     func testBinaryComparedWithTheServerCountsOnlyMacsBelowIt() {

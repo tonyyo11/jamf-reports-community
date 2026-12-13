@@ -239,7 +239,7 @@ final class ManagementHealthReportsTests: XCTestCase {
         XCTAssertNil(dash.workbook.sheet(named: "Management Health"))
         let health = ManagementHealth(
             records: bareFleet.map { DeviceInventoryService.recordFromComputer($0, source: "t") },
-            rule: StaleRule(days: 30), now: Date())
+            rule: StaleRule(days: 30), now: Date(), sections: .empty, diskLevels: .defaults)
         XCTAssertFalse(health.judgedAnything)
         XCTAssertFalse(health.judgedGapsOrWarnings)
         XCTAssertNil(ManagementCard.build(health: health, tokens: .empty))

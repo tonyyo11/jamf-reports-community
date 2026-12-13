@@ -17,7 +17,7 @@ final class DeviceListPerformanceTests: XCTestCase {
         try XCTSkipIf(profiles.isEmpty, "Set JRC_DEVICE_PERF to measure")
         let rules = DeviceRules(
             staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
-            certWarningDays: 30, securityAgent: nil)
+            certWarningDays: 30, diskLevels: .defaults, securityAgent: nil)
         var products = EnvironmentProducts.demo
         products.products = [.jamfPro]
         for profile in profiles {
@@ -90,7 +90,7 @@ final class DeviceListPerformanceTests: XCTestCase {
             await store.load(
                 workspace: profile, rules: DeviceRules(
                     staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
-                    certWarningDays: 30, securityAgent: nil),
+                    certWarningDays: 30, diskLevels: .defaults, securityAgent: nil),
                 demoMode: false, products: products)
             let devices = store.devices
             for (name, query) in [("all", DeviceQuery()),

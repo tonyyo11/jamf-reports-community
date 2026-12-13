@@ -1366,13 +1366,14 @@ struct AuditView: View {
         let warningDays = max(Int(workspace.configState.certWarningDays)
                               ?? ManagementHealth.defaultWarningDays, 1)
         let hasJamfPro = workspace.environmentProducts.has(.jamfPro)
+        let diskLevels = workspace.configState.diskLevels
         let card = await Task.detached(priority: .userInitiated) {
             let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
             }?.jamfCli?.resolvedMaxCacheAgeHours
             return ManagementCard.load(
                 profile: profile, inventory: inventory, warningDays: warningDays,
-                hasJamfPro: hasJamfPro, maxCacheAgeHours: maxAge)
+                diskLevels: diskLevels, hasJamfPro: hasJamfPro, maxCacheAgeHours: maxAge)
         }.value
         guard !superseded() else { return }
         managementCard = card

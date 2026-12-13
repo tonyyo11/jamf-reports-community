@@ -1,0 +1,422 @@
+[
+  {
+    "id": "1",
+    "udid": "synthetic-udid-2",
+    "general": null,
+    "diskEncryption": null,
+    "localUserAccounts": null,
+    "purchasing": null,
+    "printers": null,
+    "storage": {
+      "bootDriveAvailableSpaceMegabytes": 105000,
+      "disks": [
+        {
+          "id": "10",
+          "device": "disk0",
+          "model": "synthetic-model-0",
+          "revision": "synthetic-revision-0",
+          "serialNumber": "synthetic-diskSerial-0",
+          "sizeMegabytes": 510000,
+          "smartStatus": "Verified",
+          "type": "SSD",
+          "partitions": [
+            {
+              "name": "synthetic-partitionName-0",
+              "sizeMegabytes": 500000,
+              "availableMegabytes": 105000,
+              "partitionType": "BOOT",
+              "percentUsed": 79,
+              "fileVault2State": "ENCRYPTED",
+              "fileVault2ProgressPercent": 100,
+              "lvmManaged": false
+            },
+            {
+              "name": "synthetic-recoveryName-0",
+              "sizeMegabytes": 5000,
+              "availableMegabytes": 4000,
+              "partitionType": "RECOVERY",
+              "percentUsed": 20,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        },
+        {
+          "id": "20",
+          "device": "disk4",
+          "model": "synthetic-externalModel-0",
+          "revision": "synthetic-externalRevision-0",
+          "serialNumber": "synthetic-externalSerial-0",
+          "sizeMegabytes": 2000000,
+          "smartStatus": "Not Supported",
+          "type": "USB",
+          "partitions": [
+            {
+              "name": "synthetic-externalName-0",
+              "sizeMegabytes": 2000000,
+              "availableMegabytes": 10,
+              "partitionType": "OTHER",
+              "percentUsed": 99,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        }
+      ]
+    },
+    "applications": null,
+    "userAndLocation": null,
+    "configurationProfiles": null,
+    "services": null,
+    "hardware": null,
+    "certificates": null,
+    "attachments": null,
+    "packageReceipts": null,
+    "security": null,
+    "operatingSystem": null,
+    "licensedSoftware": null,
+    "softwareUpdates": null,
+    "groupMemberships": null,
+    "extensionAttributes": null,
+    "contentCaching": null,
+    "ibeacons": null
+  },
+  {
+    "id": "2",
+    "udid": "synthetic-udid-4",
+    "general": null,
+    "diskEncryption": null,
+    "localUserAccounts": null,
+    "purchasing": null,
+    "printers": null,
+    "storage": {
+      "bootDriveAvailableSpaceMegabytes": 100000,
+      "disks": [
+        {
+          "id": "11",
+          "device": "disk0",
+          "model": "synthetic-model-1",
+          "revision": "synthetic-revision-1",
+          "serialNumber": "synthetic-diskSerial-1",
+          "sizeMegabytes": 510000,
+          "smartStatus": "Verified",
+          "type": "SSD",
+          "partitions": [
+            {
+              "name": "synthetic-partitionName-1",
+              "sizeMegabytes": 500000,
+              "availableMegabytes": 100000,
+              "partitionType": "BOOT",
+              "percentUsed": 80,
+              "fileVault2State": "ENCRYPTED",
+              "fileVault2ProgressPercent": 100,
+              "lvmManaged": false
+            },
+            {
+              "name": "synthetic-recoveryName-1",
+              "sizeMegabytes": 5000,
+              "availableMegabytes": 4000,
+              "partitionType": "RECOVERY",
+              "percentUsed": 20,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        },
+        {
+          "id": "21",
+          "device": "disk4",
+          "model": "synthetic-externalModel-1",
+          "revision": "synthetic-externalRevision-1",
+          "serialNumber": "synthetic-externalSerial-1",
+          "sizeMegabytes": 2000000,
+          "smartStatus": "Not Supported",
+          "type": "USB",
+          "partitions": [
+            {
+              "name": "synthetic-externalName-1",
+              "sizeMegabytes": 2000000,
+              "availableMegabytes": 10,
+              "partitionType": "OTHER",
+              "percentUsed": 99,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        }
+      ]
+    },
+    "applications": null,
+    "userAndLocation": null,
+    "configurationProfiles": null,
+    "services": null,
+    "hardware": null,
+    "certificates": null,
+    "attachments": null,
+    "packageReceipts": null,
+    "security": null,
+    "operatingSystem": null,
+    "licensedSoftware": null,
+    "softwareUpdates": null,
+    "groupMemberships": null,
+    "extensionAttributes": null,
+    "contentCaching": null,
+    "ibeacons": null
+  },
+  {
+    "id": "3",
+    "udid": "synthetic-udid-6",
+    "general": null,
+    "diskEncryption": null,
+    "localUserAccounts": null,
+    "purchasing": null,
+    "printers": null,
+    "storage": {
+      "bootDriveAvailableSpaceMegabytes": 110000,
+      "disks": [
+        {
+          "id": "12",
+          "device": "disk0",
+          "model": "synthetic-model-2",
+          "revision": "synthetic-revision-2",
+          "serialNumber": "synthetic-diskSerial-2",
+          "sizeMegabytes": 1010000,
+          "smartStatus": "Verified",
+          "type": "SSD",
+          "partitions": [
+            {
+              "name": "synthetic-partitionName-2",
+              "sizeMegabytes": 1000000,
+              "availableMegabytes": 110000,
+              "partitionType": "BOOT",
+              "percentUsed": 89,
+              "fileVault2State": "ENCRYPTED",
+              "fileVault2ProgressPercent": 100,
+              "lvmManaged": false
+            },
+            {
+              "name": "synthetic-recoveryName-2",
+              "sizeMegabytes": 5000,
+              "availableMegabytes": 4000,
+              "partitionType": "RECOVERY",
+              "percentUsed": 20,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        },
+        {
+          "id": "22",
+          "device": "disk4",
+          "model": "synthetic-externalModel-2",
+          "revision": "synthetic-externalRevision-2",
+          "serialNumber": "synthetic-externalSerial-2",
+          "sizeMegabytes": 2000000,
+          "smartStatus": "Not Supported",
+          "type": "USB",
+          "partitions": [
+            {
+              "name": "synthetic-externalName-2",
+              "sizeMegabytes": 2000000,
+              "availableMegabytes": 10,
+              "partitionType": "OTHER",
+              "percentUsed": 99,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        }
+      ]
+    },
+    "applications": null,
+    "userAndLocation": null,
+    "configurationProfiles": null,
+    "services": null,
+    "hardware": null,
+    "certificates": null,
+    "attachments": null,
+    "packageReceipts": null,
+    "security": null,
+    "operatingSystem": null,
+    "licensedSoftware": null,
+    "softwareUpdates": null,
+    "groupMemberships": null,
+    "extensionAttributes": null,
+    "contentCaching": null,
+    "ibeacons": null
+  },
+  {
+    "id": "4",
+    "udid": "synthetic-udid-8",
+    "general": null,
+    "diskEncryption": null,
+    "localUserAccounts": null,
+    "purchasing": null,
+    "printers": null,
+    "storage": {
+      "bootDriveAvailableSpaceMegabytes": 25000,
+      "disks": [
+        {
+          "id": "13",
+          "device": "disk0",
+          "model": "synthetic-model-3",
+          "revision": "synthetic-revision-3",
+          "serialNumber": "synthetic-diskSerial-3",
+          "sizeMegabytes": 260000,
+          "smartStatus": "Verified",
+          "type": "SSD",
+          "partitions": [
+            {
+              "name": "synthetic-partitionName-3",
+              "sizeMegabytes": 250000,
+              "availableMegabytes": 25000,
+              "partitionType": "BOOT",
+              "percentUsed": 90,
+              "fileVault2State": "ENCRYPTED",
+              "fileVault2ProgressPercent": 100,
+              "lvmManaged": false
+            },
+            {
+              "name": "synthetic-recoveryName-3",
+              "sizeMegabytes": 5000,
+              "availableMegabytes": 4000,
+              "partitionType": "RECOVERY",
+              "percentUsed": 20,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        },
+        {
+          "id": "23",
+          "device": "disk4",
+          "model": "synthetic-externalModel-3",
+          "revision": "synthetic-externalRevision-3",
+          "serialNumber": "synthetic-externalSerial-3",
+          "sizeMegabytes": 2000000,
+          "smartStatus": "Not Supported",
+          "type": "USB",
+          "partitions": [
+            {
+              "name": "synthetic-externalName-3",
+              "sizeMegabytes": 2000000,
+              "availableMegabytes": 10,
+              "partitionType": "OTHER",
+              "percentUsed": 99,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        }
+      ]
+    },
+    "applications": null,
+    "userAndLocation": null,
+    "configurationProfiles": null,
+    "services": null,
+    "hardware": null,
+    "certificates": null,
+    "attachments": null,
+    "packageReceipts": null,
+    "security": null,
+    "operatingSystem": null,
+    "licensedSoftware": null,
+    "softwareUpdates": null,
+    "groupMemberships": null,
+    "extensionAttributes": null,
+    "contentCaching": null,
+    "ibeacons": null
+  },
+  {
+    "id": "5",
+    "udid": "synthetic-udid-10",
+    "general": null,
+    "diskEncryption": null,
+    "localUserAccounts": null,
+    "purchasing": null,
+    "printers": null,
+    "storage": {
+      "bootDriveAvailableSpaceMegabytes": 25000,
+      "disks": [
+        {
+          "id": "14",
+          "device": "disk0",
+          "model": "synthetic-model-4",
+          "revision": "synthetic-revision-4",
+          "serialNumber": "synthetic-diskSerial-4",
+          "sizeMegabytes": 510000,
+          "smartStatus": "Verified",
+          "type": "SSD",
+          "partitions": [
+            {
+              "name": "synthetic-partitionName-4",
+              "sizeMegabytes": 500000,
+              "availableMegabytes": 25000,
+              "partitionType": "BOOT",
+              "percentUsed": null,
+              "fileVault2State": "ENCRYPTED",
+              "fileVault2ProgressPercent": 100,
+              "lvmManaged": false
+            },
+            {
+              "name": "synthetic-recoveryName-4",
+              "sizeMegabytes": 5000,
+              "availableMegabytes": 4000,
+              "partitionType": "RECOVERY",
+              "percentUsed": 20,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        },
+        {
+          "id": "24",
+          "device": "disk4",
+          "model": "synthetic-externalModel-4",
+          "revision": "synthetic-externalRevision-4",
+          "serialNumber": "synthetic-externalSerial-4",
+          "sizeMegabytes": 2000000,
+          "smartStatus": "Not Supported",
+          "type": "USB",
+          "partitions": [
+            {
+              "name": "synthetic-externalName-4",
+              "sizeMegabytes": 2000000,
+              "availableMegabytes": 10,
+              "partitionType": "OTHER",
+              "percentUsed": 99,
+              "fileVault2State": "UNKNOWN",
+              "fileVault2ProgressPercent": null,
+              "lvmManaged": false
+            }
+          ]
+        }
+      ]
+    },
+    "applications": null,
+    "userAndLocation": null,
+    "configurationProfiles": null,
+    "services": null,
+    "hardware": null,
+    "certificates": null,
+    "attachments": null,
+    "packageReceipts": null,
+    "security": null,
+    "operatingSystem": null,
+    "licensedSoftware": null,
+    "softwareUpdates": null,
+    "groupMemberships": null,
+    "extensionAttributes": null,
+    "contentCaching": null,
+    "ibeacons": null
+  }
+]

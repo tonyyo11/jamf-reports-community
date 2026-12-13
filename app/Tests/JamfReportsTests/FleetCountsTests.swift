@@ -252,7 +252,7 @@ final class FleetCountsTests: XCTestCase {
 
     private static let rules = DeviceRules(
         staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
-        certWarningDays: 30, securityAgent: nil)
+        certWarningDays: 30, diskLevels: .defaults, securityAgent: nil)
 
     /// Every source unreadable leaves the store loaded with no devices: Fleet draws the warning
     /// lines and no store card. An unreadable data folder names no source, so its one reason

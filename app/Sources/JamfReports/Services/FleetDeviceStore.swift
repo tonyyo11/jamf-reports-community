@@ -62,6 +62,8 @@ final class FleetDeviceStore {
         var source: Source
         var stamps: [String: Date]
         var macRecords: [DeviceInventoryRecord] = []
+        /// The per-Mac section snapshots the management findings join to `macRecords`.
+        var macSections = MacSectionFacts.empty
         var macCollected: Date?
         var patchCollected = false
         var mobile: [FleetDevice] = []
@@ -285,6 +287,8 @@ final class FleetDeviceStore {
         ReportEngine.protectInstallerKind, "departments", "buildings", "sites",
         "ea-results", SchoolFleetService.devicesKind, SchoolFleetService.depDevicesKind,
         "school-locations", SchoolFleetService.deviceDetailKind,
+        ReportEngine.computerCertificatesKind, ReportEngine.computerLocalAccountsKind,
+        ReportEngine.computerStorageKind,
     ]
 
     /// Newest file date per kind; an unreadable data folder gives none.
@@ -368,6 +372,7 @@ final class FleetDeviceStore {
             facts.judgedAt[.jamfProComputer] = date
         }
         let root = ProfileService.workspaceURL(for: profile) ?? dataDir
+        facts.macSections = MacSectionFacts.load(dataDir: dataDir)
         jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: patch,
             mobile: MobileFleetService.load(dataDir: dataDir),
@@ -616,7 +621,8 @@ final class FleetDeviceStore {
                 missing: facts.protectMissing)
         }
         let health = ManagementHealth(
-            records: records, rule: rule, warningDays: rules.certWarningDays, now: now)
+            records: records, rule: rule, warningDays: rules.certWarningDays, now: now,
+            sections: facts.macSections, diskLevels: rules.diskLevels)
         var findings: [String: Set<ManagementHealth.Finding>] = [:]
         for (finding, figure) in health.figures {
             for record in figure.records { findings[record.id, default: []].insert(finding) }

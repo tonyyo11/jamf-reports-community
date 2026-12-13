@@ -1,6 +1,7 @@
 import Foundation
 
-/// What the `computers` snapshot says about how each managed Mac is managed: one calculation
+/// What the `computers` snapshot, and the per-Mac section snapshots (`MacSectionFacts`), say
+/// about how each managed Mac is managed: one calculation
 /// every surface reads. Each figure is "the Macs that match, of the Macs that reported the
 /// field"; a finding no Mac can be judged on has no figure, never 0 of 0.
 ///
@@ -33,17 +34,28 @@ struct ManagementHealth: Sendable {
         case attestationProblem
         case batteryNeedsService
         case batteryLowCapacity
+        /// From `MacSectionFacts`; the two certificate buckets are disjoint, expired first.
+        case identityCertExpired
+        case identityCertExpiring
+        case multipleLocalAdmins
+        case adminWithoutFileVault
+        /// Disjoint: at or past the warning level and under critical, or at or past critical.
+        case bootVolumeWarning
+        case bootVolumeCritical
 
         var kind: Kind {
             switch self {
-            case .profileExpired, .notUserApproved, .notMDMCapable: .gap
+            case .profileExpired, .notUserApproved, .notMDMCapable, .identityCertExpired,
+                 .bootVolumeCritical: .gap
             case .profileExpiringCheckingIn, .profileExpiringCheckInUnknown,
-                 .attestationProblem: .warning
+                 .attestationProblem, .identityCertExpiring, .adminWithoutFileVault,
+                 .bootVolumeWarning: .warning
             // Already on the stale list, and it cannot renew until it checks in: a count here,
             // not a second place to chase the same Mac.
             case .profileExpiringStale: .neutral
             case .binaryBehind, .notSupervised, .notEnrolledViaADE, .attested,
-                 .attestationPending, .batteryNeedsService, .batteryLowCapacity: .neutral
+                 .attestationPending, .batteryNeedsService, .batteryLowCapacity,
+                 .multipleLocalAdmins: .neutral
             }
         }
 
@@ -63,6 +75,12 @@ struct ManagementHealth: Sendable {
             case .attestationProblem: L("Attestation problem")
             case .batteryNeedsService: L("Battery needs service")
             case .batteryLowCapacity: L("Battery capacity under 80%")
+            case .identityCertExpired: L("Identity certificate expired")
+            case .identityCertExpiring: L("Identity certificate expiring")
+            case .multipleLocalAdmins: L("More than one local admin")
+            case .adminWithoutFileVault: L("Admin without FileVault access")
+            case .bootVolumeWarning: L("Boot volume at warning")
+            case .bootVolumeCritical: L("Boot volume at critical")
             }
         }
     }
@@ -85,6 +103,14 @@ struct ManagementHealth: Sendable {
     }
 
     static let defaultWarningDays = 90
+
+    /// `thresholds.warning_disk_percent` and `critical_disk_percent`, which also set the disk
+    /// EA bands; `defaults` is config.yaml's, for a workspace with no thresholds block.
+    struct DiskLevels: Sendable, Equatable {
+        var warning: Int
+        var critical: Int
+        static let defaults = DiskLevels(warning: 80, critical: 90)
+    }
     static let batteryCapacityFloor = 80.0
     /// Battery states that are not a service need.
     private static let batteryOK: Set<String> = ["NORMAL", "UNSUPPORTED", "UNKNOWN"]
@@ -96,6 +122,9 @@ struct ManagementHealth: Sendable {
     let managedCount: Int
     /// What "Jamf binary behind" compared each Mac with; nil when it has no figure.
     let binaryBaseline: BinaryBaseline?
+    /// The section facts the certificate, admin and boot-volume findings were judged on, so a
+    /// surface prints the value a Mac was judged by.
+    let sections: MacSectionFacts
 
     /// The server's version when it is known, else the newest any managed Mac reports.
     enum BinaryBaseline: Sendable, Hashable {
@@ -156,7 +185,7 @@ struct ManagementHealth: Sendable {
     init(
         records: [DeviceInventoryRecord], rule: StaleRule,
         warningDays: Int = ManagementHealth.defaultWarningDays, now: Date,
-        serverVersion: BinaryVersion? = nil
+        serverVersion: BinaryVersion? = nil, sections: MacSectionFacts, diskLevels: DiskLevels
     ) {
         let managed = records.filter {
             !$0.isBinaryMissing && !BinaryMissing.isUnmanaged($0.managedState)
@@ -169,6 +198,10 @@ struct ManagementHealth: Sendable {
         Self.addFlags(managed, &figures)
         Self.addAttestation(managed, &figures, &breakdowns)
         Self.addBattery(managed, &figures, &breakdowns)
+        Self.addCertificates(managed, sections, warningDays, now, &figures)
+        Self.addAccounts(managed, sections, &figures)
+        Self.addBootVolume(managed, sections, diskLevels, &figures)
+        self.sections = sections
         func values(_ breakdown: Breakdown, _ field: (ManagementFacts) -> String?) {
             let reported = managed.filter { $0.management.flatMap(field) != nil }
             let grouped = Dictionary(grouping: reported) { $0.management.flatMap(field) ?? "" }
@@ -305,6 +338,87 @@ struct ManagementHealth: Sendable {
                 },
                 evaluated: capacity.count)
         }
+    }
+
+    // MARK: - Section findings
+
+    /// The Mac's identity certificates; nil when the certificates section did not report it.
+    func identityCertificates(_ record: DeviceInventoryRecord) -> MacSectionFacts.Certificates? {
+        record.numericJamfID.flatMap { sections.certificates[$0] }
+    }
+
+    func accounts(_ record: DeviceInventoryRecord) -> MacSectionFacts.Accounts? {
+        record.numericJamfID.flatMap { sections.accounts[$0] }
+    }
+
+    func bootPercentUsed(_ record: DeviceInventoryRecord) -> Double? {
+        record.numericJamfID.flatMap { sections.bootPercentUsed[$0] }
+    }
+
+    /// Expired when any identity certificate's expiry is past; else expiring when one falls in
+    /// the warning window. A Mac with neither and an identity certificate it could not date is
+    /// not evaluated: it cannot be called clear.
+    private static func addCertificates(
+        _ managed: [DeviceInventoryRecord], _ sections: MacSectionFacts, _ warningDays: Int,
+        _ now: Date, _ figures: inout [Finding: Figure]
+    ) {
+        let horizon = now.addingTimeInterval(Double(warningDays) * 86_400)
+        var expired: [DeviceInventoryRecord] = [], expiring: [DeviceInventoryRecord] = []
+        var evaluated = 0
+        for record in managed {
+            guard let certs = record.numericJamfID.flatMap({ sections.certificates[$0] })
+            else { continue }
+            if certs.identityExpiries.contains(where: { $0 < now }) {
+                expired.append(record)
+            } else if certs.identityExpiries.contains(where: { $0 <= horizon }) {
+                expiring.append(record)
+            } else if certs.identityUnknown {
+                continue
+            }
+            evaluated += 1
+        }
+        guard evaluated > 0 else { return }
+        figures[.identityCertExpired] = Figure(records: expired, evaluated: evaluated)
+        figures[.identityCertExpiring] = Figure(records: expiring, evaluated: evaluated)
+    }
+
+    private static func addAccounts(
+        _ managed: [DeviceInventoryRecord], _ sections: MacSectionFacts,
+        _ figures: inout [Finding: Figure]
+    ) {
+        let reported = managed.compactMap { record in
+            record.numericJamfID.flatMap { sections.accounts[$0] }.map { (record, $0) }
+        }
+        let admins = reported.filter { $0.1.admins != nil }
+        if !admins.isEmpty {
+            figures[.multipleLocalAdmins] = Figure(
+                records: admins.filter { $0.1.admins.map { $0 > 1 } == true }.map(\.0),
+                evaluated: admins.count)
+        }
+        let fileVault = reported.filter { $0.1.adminsWithoutFileVault != nil }
+        if !fileVault.isEmpty {
+            figures[.adminWithoutFileVault] = Figure(
+                records: fileVault.filter { $0.1.adminsWithoutFileVault.map { $0 > 0 } == true }
+                    .map(\.0),
+                evaluated: fileVault.count)
+        }
+    }
+
+    /// Percent used against the configured levels, compared as numbers: 79.9 is under 80.
+    private static func addBootVolume(
+        _ managed: [DeviceInventoryRecord], _ sections: MacSectionFacts, _ levels: DiskLevels,
+        _ figures: inout [Finding: Figure]
+    ) {
+        let reported = managed.compactMap { record in
+            record.numericJamfID.flatMap { sections.bootPercentUsed[$0] }.map { (record, $0) }
+        }
+        guard !reported.isEmpty else { return }
+        let warning = Double(levels.warning), critical = Double(levels.critical)
+        figures[.bootVolumeCritical] = Figure(
+            records: reported.filter { $0.1 >= critical }.map(\.0), evaluated: reported.count)
+        figures[.bootVolumeWarning] = Figure(
+            records: reported.filter { $0.1 >= warning && $0.1 < critical }.map(\.0),
+            evaluated: reported.count)
     }
 
     private static func toggles(_ managed: [DeviceInventoryRecord]) -> [Toggle: OnOff] {

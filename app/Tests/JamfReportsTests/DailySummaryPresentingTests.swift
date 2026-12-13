@@ -31,6 +31,8 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.modelFamilyCounts", "DailySummary.mobileFormFactorCounts",
         "DailySummary.lastSeenBuckets", "DailySummary.jamfProNotificationCount",
         "DailySummary.lapsPendingCount", "DailySummary.adeSyncFailingCount",
+        "DailySummary.macsIdentityCertExpiringCount", "DailySummary.macsMultipleAdminsCount",
+        "DailySummary.macsLowDiskCount",
         "DailySummary.appInstallersHealth", "DailySummary.patchPolicyHealth",
         "DailySummary.changes",
         "MSCPBandCounts.pass", "MSCPBandCounts.low", "MSCPBandCounts.medLow",
@@ -196,6 +198,7 @@ final class DailySummaryPresentingTests: XCTestCase {
             ].map { ($0.0, CredentialExpiryEntry(
                 expires: plant("expires-\($0.1)"), asOf: plant("asof"))) }),
             jamfProNotificationCount: 1, lapsPendingCount: 1, adeSyncFailingCount: 1,
+            macsIdentityCertExpiringCount: 1, macsMultipleAdminsCount: 1, macsLowDiskCount: 1,
             appInstallersHealth: group, patchPolicyHealth: group,
             changes: changes(),
             staleRule: RecordedStaleRule(key: "30d:\(plant("basis"))"),

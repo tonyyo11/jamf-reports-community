@@ -111,6 +111,16 @@ struct ConfigState: Equatable, Sendable {
                   basis: staleBasis)
     }
 
+    /// The boot-volume levels the screen's disk thresholds describe.
+    var diskLevels: ManagementHealth.DiskLevels {
+        let defaults = ManagementHealth.DiskLevels.defaults
+        func level(_ text: String, _ fallback: Int) -> Int {
+            Int(text.trimmingCharacters(in: .whitespaces)) ?? fallback
+        }
+        return .init(warning: level(warningDiskPercent, defaults.warning),
+                     critical: level(criticalDiskPercent, defaults.critical))
+    }
+
     /// The contact gap the screen shows: whole days from 1 to 365, else the default.
     var contactGapDaysValue: Int {
         Int(contactGapDays.trimmingCharacters(in: .whitespaces))

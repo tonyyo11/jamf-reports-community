@@ -189,25 +189,29 @@ struct ManagementCard: Sendable, Equatable {
     /// `hasJamfPro`: the environment has Jamf Pro, the only product whose ADE list is read.
     nonisolated static func load(
         profile: String, inventory: DeviceInventorySnapshot, warningDays: Int,
-        hasJamfPro: Bool = false, maxCacheAgeHours: Int? = nil, now: Date = Date()
+        diskLevels: ManagementHealth.DiskLevels, hasJamfPro: Bool = false,
+        maxCacheAgeHours: Int? = nil, now: Date = Date()
     ) -> ManagementCard? {
         // A data folder that cannot be resolved is a read failure, not "not collected".
         load(dataDir: try? WorkspacePaths.dataDir(for: profile), inventory: inventory,
-             warningDays: warningDays, hasJamfPro: hasJamfPro,
+             warningDays: warningDays, diskLevels: diskLevels, hasJamfPro: hasJamfPro,
              maxCacheAgeHours: maxCacheAgeHours, now: now)
     }
 
     /// `load(profile:...)` over an explicit data folder; nil is a folder that did not resolve.
     nonisolated static func load(
         dataDir: URL?, inventory: DeviceInventorySnapshot, warningDays: Int,
-        hasJamfPro: Bool = false, maxCacheAgeHours: Int? = nil, now: Date = Date()
+        diskLevels: ManagementHealth.DiskLevels, hasJamfPro: Bool = false,
+        maxCacheAgeHours: Int? = nil, now: Date = Date()
     ) -> ManagementCard? {
         let health = inventory.devices.contains { $0.management != nil }
             ? ManagementHealth(
                 records: inventory.devices,
                 rule: StaleRule(days: inventory.staleDays, basis: inventory.staleBasis),
                 warningDays: warningDays, now: now,
-                serverVersion: ManagementHealth.serverVersion(dataDir: dataDir))
+                serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
+                sections: MacSectionFacts.load(dataDir: dataDir, now: now),
+                diskLevels: diskLevels)
             : nil
         let tokens = dataDir.map {
             EnrollmentTokenSnapshot.load(dataDir: $0, warningDays: warningDays, now: now)

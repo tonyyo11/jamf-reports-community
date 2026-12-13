@@ -78,6 +78,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
              // Server health (wave A): credential expiries as text, and the notification count.
              serverCredentialExpiries, jamfProNotificationCount, lapsPendingCount,
              adeSyncFailingCount,
+             // Management Health's per-Mac section findings (batch 2), Jamf Pro only.
+             macsIdentityCertExpiringCount, macsMultipleAdminsCount, macsLowDiskCount,
              // Deployment health (wave C): rows judged and at a level, with the levels used.
              appInstallersHealth, patchPolicyHealth,
              // Wave B2: what changed since the newest earlier-day snapshot.
@@ -221,6 +223,11 @@ struct DailySummary: Codable, Identifiable, Sendable {
     private(set) var lapsPendingCount: Int?
     /// ADE instances whose newest sync is failing; set only when that kind landed.
     private(set) var adeSyncFailingCount: Int?
+    /// Management Health's "Identity certificate expiring", "More than one local admin" and
+    /// boot volume at warning or critical Macs (`ManagementSummaryFigures`); nil until measured.
+    private(set) var macsIdentityCertExpiringCount: Int?
+    private(set) var macsMultipleAdminsCount: Int?
+    private(set) var macsLowDiskCount: Int?
     /// App Installers deployments as judged on this day; nil unless the kind landed that day.
     private(set) var appInstallersHealth: DeploymentSummaryGroup?
     /// Patch policies as judged on this day; nil unless the kind landed that day.
@@ -351,7 +358,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         products added: [String]?, protect: ProtectSummaryFigures?,
         securityCloud: SecurityCloudSummaryFigures? = nil,
         serverHealth: ServerHealthSummaryFigures? = nil,
-        deployments: [DeploymentHealth.Source: DeploymentSummaryGroup]? = nil
+        deployments: [DeploymentHealth.Source: DeploymentSummaryGroup]? = nil,
+        management: ManagementSummaryFigures? = nil
     ) -> DailySummary {
         var resolved = self
         if let added { resolved.products = Array(Set(products ?? []).union(added)).sorted() }
@@ -390,6 +398,12 @@ struct DailySummary: Codable, Identifiable, Sendable {
         if let count = serverHealth?.notificationCount { resolved.jamfProNotificationCount = count }
         if let count = serverHealth?.lapsPendingCount { resolved.lapsPendingCount = count }
         if let count = serverHealth?.adeSyncFailingCount { resolved.adeSyncFailingCount = count }
+        // Each count this run measured replaces the earlier one; one it did not keeps it.
+        if let count = management?.identityCertExpiringCount {
+            resolved.macsIdentityCertExpiringCount = count
+        }
+        if let count = management?.multipleAdminsCount { resolved.macsMultipleAdminsCount = count }
+        if let count = management?.lowDiskCount { resolved.macsLowDiskCount = count }
         // Each group this run measured replaces that group only; the other keeps its own.
         if let group = deployments?[.appInstallers] { resolved.appInstallersHealth = group }
         if let group = deployments?[.patchPolicy] { resolved.patchPolicyHealth = group }
@@ -467,6 +481,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
             jamfProNotificationCount: jamfProNotificationCount ?? older.jamfProNotificationCount,
             lapsPendingCount: lapsPendingCount ?? older.lapsPendingCount,
             adeSyncFailingCount: adeSyncFailingCount ?? older.adeSyncFailingCount,
+            macsIdentityCertExpiringCount: macsIdentityCertExpiringCount
+                ?? older.macsIdentityCertExpiringCount,
+            macsMultipleAdminsCount: macsMultipleAdminsCount ?? older.macsMultipleAdminsCount,
+            macsLowDiskCount: macsLowDiskCount ?? older.macsLowDiskCount,
             appInstallersHealth: appInstallersHealth ?? older.appInstallersHealth,
             patchPolicyHealth: patchPolicyHealth ?? older.patchPolicyHealth,
             changes: changes.map { $0.filling(from: older.changes) } ?? older.changes,
@@ -558,6 +576,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
         jamfProNotificationCount: Int? = nil,
         lapsPendingCount: Int? = nil,
         adeSyncFailingCount: Int? = nil,
+        macsIdentityCertExpiringCount: Int? = nil,
+        macsMultipleAdminsCount: Int? = nil,
+        macsLowDiskCount: Int? = nil,
         appInstallersHealth: DeploymentSummaryGroup? = nil,
         patchPolicyHealth: DeploymentSummaryGroup? = nil,
         changes: FleetChangeSummary? = nil,
@@ -624,6 +645,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
         self.jamfProNotificationCount = jamfProNotificationCount
         self.lapsPendingCount = lapsPendingCount
         self.adeSyncFailingCount = adeSyncFailingCount
+        self.macsIdentityCertExpiringCount = macsIdentityCertExpiringCount
+        self.macsMultipleAdminsCount = macsMultipleAdminsCount
+        self.macsLowDiskCount = macsLowDiskCount
         self.appInstallersHealth = appInstallersHealth
         self.patchPolicyHealth = patchPolicyHealth
         self.osVersionCounts = osVersionCounts
@@ -706,6 +730,11 @@ struct DailySummary: Codable, Identifiable, Sendable {
         lapsPendingCount = try container.decodeIfPresent(Int.self, forKey: .lapsPendingCount)
         adeSyncFailingCount = try container.decodeIfPresent(
             Int.self, forKey: .adeSyncFailingCount)
+        macsIdentityCertExpiringCount = try container.decodeIfPresent(
+            Int.self, forKey: .macsIdentityCertExpiringCount)
+        macsMultipleAdminsCount = try container.decodeIfPresent(
+            Int.self, forKey: .macsMultipleAdminsCount)
+        macsLowDiskCount = try container.decodeIfPresent(Int.self, forKey: .macsLowDiskCount)
         // A malformed group reads as absent: it must not hide the rest of the day.
         appInstallersHealth = (try? container.decodeIfPresent(
             DeploymentSummaryGroup.self, forKey: .appInstallersHealth)) ?? nil
@@ -777,6 +806,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(jamfProNotificationCount, forKey: .jamfProNotificationCount)
         try container.encodeIfPresent(lapsPendingCount, forKey: .lapsPendingCount)
         try container.encodeIfPresent(adeSyncFailingCount, forKey: .adeSyncFailingCount)
+        try container.encodeIfPresent(
+            macsIdentityCertExpiringCount, forKey: .macsIdentityCertExpiringCount)
+        try container.encodeIfPresent(macsMultipleAdminsCount, forKey: .macsMultipleAdminsCount)
+        try container.encodeIfPresent(macsLowDiskCount, forKey: .macsLowDiskCount)
         try container.encodeIfPresent(appInstallersHealth, forKey: .appInstallersHealth)
         try container.encodeIfPresent(patchPolicyHealth, forKey: .patchPolicyHealth)
         try container.encodeIfPresent(changes, forKey: .changes)
@@ -828,7 +861,9 @@ extension DailySummary {
             .flatMap { [$0.judged, $0.atWarning, $0.atCritical, $0.minimumInScope] }
         // Built in steps: one long `+` chain is too slow for the Swift 6.1 type checker.
         let singles: [Int?] = [protectComputerCount, protectOpenAlerts, securityCloudDeviceCount,
-                               jamfProNotificationCount, lapsPendingCount, adeSyncFailingCount]
+                               jamfProNotificationCount, lapsPendingCount, adeSyncFailingCount,
+                               macsIdentityCertExpiringCount, macsMultipleAdminsCount,
+                               macsLowDiskCount]
         var counts: [Int] = singles.compactMap { $0 }
         counts += maps
         counts += pairs

@@ -118,6 +118,7 @@ extension ReportEngine {
         "advanced-mobile-device-searches": .mobile, "classic-ios-profiles": .mobile,
         "security": .mac, "inventory-summary": .mac, "device-compliance": .mac,
         "computers": .mac, "patch-status": .mac, "patch-device-failures": .mac,
+        computerCertificatesKind: .mac, computerLocalAccountsKind: .mac, computerStorageKind: .mac,
         patchReleaseDatesKind: .mac, "policy-status": .mac, "classic-macos-profiles": .mac,
         "app-status": .both, "software-installs": .mac, "computer-extension-attributes": .mac,
         "ea-results": .mac, "profile-status": .both, "compliance-devices": .both,

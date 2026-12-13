@@ -29,7 +29,8 @@ final class ManagementProductGateTests: XCTestCase {
         // No Mac was read from it: the inventory is empty and the reader had nothing to warn of.
         let inventory = DeviceInventorySnapshot.empty
         XCTAssertNil(
-            ManagementCard.load(dataDir: dir, inventory: inventory, warningDays: 90), kind)
+            ManagementCard.load(
+                dataDir: dir, inventory: inventory, warningDays: 90, diskLevels: .defaults), kind)
         let dash = CoreDashboard(
             config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook())
         XCTAssertThrowsError(try dash.writeManagementHealth(), kind)
@@ -68,7 +69,7 @@ final class ManagementProductGateTests: XCTestCase {
             }
             let rules = DeviceRules(
                 staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
-                certWarningDays: 30, securityAgent: nil)
+                certWarningDays: 30, diskLevels: .defaults, securityAgent: nil)
             return FleetDeviceStore.derive(facts, rules: rules)
         }
         let workspaces = [
@@ -105,7 +106,8 @@ final class ManagementProductGateTests: XCTestCase {
         var record = DeviceInventoryRecord.empty(id: "a", source: "test")
         record.managedState = "Managed"
         let health = ManagementHealth(
-            records: [record], rule: StaleRule(days: 30), now: Date())
+            records: [record], rule: StaleRule(days: 30), now: Date(), sections: .empty,
+            diskLevels: .defaults)
         XCTAssertFalse(health.judgedAnything)
         XCTAssertFalse(health.needsAttention(record))
     }
@@ -124,14 +126,17 @@ final class ManagementProductGateTests: XCTestCase {
             kind: "device-enrollment-instances", dataDir: dir, at: GoldenFleetClock.anchorNoon(),
             rows: [["name": "Placeholder", "tokenExpirationDate": text]])
         let card = ManagementCard.load(
-            dataDir: dir, inventory: .empty, warningDays: 90, now: now)
+            dataDir: dir, inventory: .empty, warningDays: 90, diskLevels: .defaults, now: now)
         XCTAssertEqual(card?.tokens.count, 1)
         XCTAssertEqual(card?.tokens.first?.tone, .warning)
-        XCTAssertNil(ManagementCard.load(dataDir: dir, inventory: .empty, warningDays: 90,
-                                         now: now)?.inventoryNote)
+        XCTAssertNil(ManagementCard.load(
+            dataDir: dir, inventory: .empty, warningDays: 90, diskLevels: .defaults,
+            now: now)?.inventoryNote)
         // An unresolved folder reads as could not be read, never as not collected.
         XCTAssertEqual(
-            ManagementCard.load(dataDir: nil, inventory: .empty, warningDays: 90)?.tokenNote,
+            ManagementCard.load(
+                dataDir: nil, inventory: .empty, warningDays: 90, diskLevels: .defaults
+            )?.tokenNote,
             "Automated Device Enrollment token: could not be read")
     }
 
@@ -140,8 +145,10 @@ final class ManagementProductGateTests: XCTestCase {
         let dir = try dataDir(holding: ReportEngine.adeDevicesKind)
         let inventory = DeviceInventorySnapshot.empty
         XCTAssertNil(ManagementCard.load(
-            dataDir: dir, inventory: inventory, warningDays: 90, hasJamfPro: false))
+            dataDir: dir, inventory: inventory, warningDays: 90, diskLevels: .defaults,
+            hasJamfPro: false))
         XCTAssertNotNil(ManagementCard.load(
-            dataDir: dir, inventory: inventory, warningDays: 90, hasJamfPro: true)?.safetyNet)
+            dataDir: dir, inventory: inventory, warningDays: 90, diskLevels: .defaults,
+            hasJamfPro: true)?.safetyNet)
     }
 }

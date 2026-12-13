@@ -157,3 +157,18 @@ sit under `forward`. `protect data-retention get`: `{database{log{recordCount, n
 alert{recordCount, numberOfDays}}, cold{alert{numberOfDays}}, updated}` (`updated` was `""`).
 `protect config-freeze get`: `{configFreeze}`. The app keeps each destination's `enabled`, the
 day and record counts, a parseable `updated` and `configFreeze`.
+
+`pro computers list --section CERTIFICATES|LOCAL_USER_ACCOUNTS|STORAGE --output json` (1.38.0,
+a Jamf Pro test server): a list of `{id, udid, general, …}` rows with every section but the one
+asked for `null`. `certificates[]`: `{commonName, identity, expirationDate, username,
+lifecycleStatus, certificateStatus, subjectName, serialNumber, sha1Fingerprint, issuedDate}`
+(`identity` true and false both seen). `localUserAccounts[]`: `{uid, userGuid, username, fullName, admin,
+userAccountType, homeDirectory, homeDirectorySizeMb, fileVault2Enabled, password…,
+…AzureActiveDirectoryId}`.
+`storage`: `{bootDriveAvailableSpaceMegabytes, disks[]}`; the test server returned `null` and `[]`
+for every Mac, so `disks[]{id, device, model, revision, serialNumber, sizeMegabytes, smartStatus,
+type, partitions[]{name, sizeMegabytes, availableMegabytes, partitionType (BOOT, RECOVERY,
+OTHER), percentUsed, fileVault2State, fileVault2ProgressPercent, lvmManaged}}` is from the Jamf
+Pro API schema, not captured. The app keeps `id`, `udid`, each certificate's `expirationDate`,
+`identity`, `lifecycleStatus` and `certificateStatus`, account counts, and the first `BOOT`
+partition's size and percent used with the boot drive's free space.

@@ -175,6 +175,7 @@ names are the ones Run History and the health strip use.
 | Report area | Data sources | Jamf Pro API role (direct) | Jamf Account integration (Platform API) |
 |---|---|---|---|
 | Fleet inventory and security | `security`, `inventory-summary`, `device-compliance`, `computers`, `software-installs`, `duplicate-serials` | Read Computers | Inventory > Devices |
+| Management Health per-Mac sections (jamf-cli 1.38.0 or later, weekly scan) | `computer-certificates`, `computer-local-accounts`, `computer-storage` | Read Computers | Inventory > Devices |
 | Mobile devices | `mobile-devices-list` | Read Mobile Devices | Inventory > Devices |
 | Patch management | `patch-status`, `patch-device-failures`, `patch-release-dates` | Read Patch Management Software Titles; Read Patch Policies; Read Computers; Read Mobile Devices | App lifecycle management > Patch titles; App lifecycle management > Patch policies; Inventory > Devices |
 | Software updates | `update-status`, `update-device-failures` | Read Managed Software Updates; Read Computers; Read Mobile Devices | Deployment > Software updates; Inventory > Devices |

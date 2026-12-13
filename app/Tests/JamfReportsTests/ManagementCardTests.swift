@@ -25,7 +25,8 @@ final class ManagementCardTests: XCTestCase {
     }
 
     private func health(_ records: [DeviceInventoryRecord]) -> ManagementHealth {
-        ManagementHealth(records: records, rule: rule, now: now)
+        ManagementHealth(
+            records: records, rule: rule, now: now, sections: .empty, diskLevels: .defaults)
     }
 
     private func row(_ card: ManagementCard?, _ id: String) -> ManagementCard.Row? {
@@ -95,7 +96,8 @@ final class ManagementCardTests: XCTestCase {
             mac("b") { $0.binaryVersion = BinaryVersion("11.33.0") },
         ]
         let health = ManagementHealth(records: list, rule: StaleRule(days: 30), now: Date(),
-                                      serverVersion: BinaryVersion("11.34.0"))
+                                      serverVersion: BinaryVersion("11.34.0"),
+                                      sections: .empty, diskLevels: .defaults)
         let card = ManagementCard.build(health: health, tokens: .empty)
         XCTAssertEqual(row(card, "finding.binaryBehind")?.title,
                        "Jamf binary behind the server version (11.34)")
@@ -262,7 +264,7 @@ final class ManagementCardTests: XCTestCase {
         var snapshot = DeviceInventorySnapshot.empty
         snapshot.warnings = ["Could not read computers.json"]
         let card = ManagementCard.load(
-            profile: "", inventory: snapshot, warningDays: 90)
+            profile: "", inventory: snapshot, warningDays: 90, diskLevels: .defaults)
         XCTAssertEqual(card?.inventoryNote, "Computers snapshot: could not be read")
         XCTAssertEqual(card?.tokenNote,
                        "Automated Device Enrollment token: could not be read")
@@ -308,7 +310,8 @@ final class ManagementCardTests: XCTestCase {
             devices: [], patchTitles: [], sourceFiles: [], warnings: ["could not read"],
             generatedAt: "", generatedDate: nil, isDemo: false)
         let card = try XCTUnwrap(ManagementCard.load(
-            dataDir: dataDir, inventory: unread, warningDays: 90, hasJamfPro: true, now: now))
+            dataDir: dataDir, inventory: unread, warningDays: 90, diskLevels: .defaults,
+            hasJamfPro: true, now: now))
         let net = try XCTUnwrap(card.safetyNet)
         XCTAssertEqual(net.section, .notJudged("Not judged: inventory could not be read"))
         XCTAssertNil(net.neverEnrolled)

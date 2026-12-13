@@ -155,6 +155,9 @@ struct DeviceRules: Sendable, Equatable {
     var securityPolicy: SecurityControlPolicy
     /// `thresholds.cert_warning_days`, for the management findings.
     var certWarningDays: Int
+    /// `thresholds.warning_disk_percent` and `critical_disk_percent`, for the boot-volume
+    /// findings.
+    var diskLevels: ManagementHealth.DiskLevels
     /// The first configured security agent with a column (`RiskScoringService.configuredAgent`).
     var securityAgent: SecurityAgentSetting?
     /// Issues-block figures over their level, as the issues block judged them

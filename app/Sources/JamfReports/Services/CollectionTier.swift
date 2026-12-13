@@ -177,6 +177,11 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         // Daily automation runs refresh+inventory; scan runs weekly only.
         "patch-device-failures":          .scan,
         "update-device-failures":         .scan,
+        // One list call each, but every Mac's section: weekly is enough for certificate,
+        // admin and boot-drive findings.
+        "computer-certificates":          .scan,
+        "computer-local-accounts":        .scan,
+        "computer-storage":               .scan,
 
         // 2.8.0 per-device scan phase: one or two jamf-cli calls per Mac.
         "ddm-device-status":              .scan,

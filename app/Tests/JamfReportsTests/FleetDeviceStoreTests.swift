@@ -13,7 +13,7 @@ final class FleetDeviceStoreTests: XCTestCase {
     private func rules(days: Int = 30, agent: String? = nil) -> DeviceRules {
         DeviceRules(
             staleRule: StaleRule(days: days), contactGapDays: 7, securityPolicy: .default,
-            certWarningDays: 30,
+            certWarningDays: 30, diskLevels: .defaults,
             securityAgent: agent.map { .init(column: $0, connectedValue: "Yes") })
     }
 
@@ -490,7 +490,9 @@ final class FleetDeviceStoreTests: XCTestCase {
         let records = store.macRecords
         let macs = store.devices.filter { $0.source == .jamfProComputer }
         XCTAssertEqual(macs.count, records.count)
-        let health = ManagementHealth(records: records, rule: rule, warningDays: 30, now: now)
+        let health = ManagementHealth(
+            records: records, rule: rule, warningDays: 30, now: now, sections: .empty,
+            diskLevels: .defaults)
         for (record, device) in zip(records, macs) {
             XCTAssertEqual(device.reasons.contains(.contactGap),
                            record.contactGap(rule: rule, gapDays: 7, now: now) != nil, record.id)

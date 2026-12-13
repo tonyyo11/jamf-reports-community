@@ -5,7 +5,7 @@ import XCTest
 final class DemoDataManagementTests: XCTestCase {
     private let health = ManagementHealth(
         records: DemoData.outreachRecords, rule: StaleRule(days: 30),
-        now: DemoData.referenceDate)
+        now: DemoData.referenceDate, sections: .empty, diskLevels: .defaults)
 
     func testTheCardIsJudgedOverTheWholeDemoFleet() {
         XCTAssertEqual(DemoData.outreachRecords.count, 524)
@@ -47,7 +47,7 @@ final class DemoDataManagementTests: XCTestCase {
     func testComputersDemoFiguresMatchTheCardForTheSameMacs() {
         let computers = ManagementHealth(
             records: DemoData.deviceSnapshot.devices, rule: StaleRule(days: 30), warningDays: 90,
-            now: DemoData.referenceDate)
+            now: DemoData.referenceDate, sections: .empty, diskLevels: .defaults)
         let serials = Set(DemoData.deviceSnapshot.devices.map(\.serial))
         XCTAssertEqual(serials.count, 8)
         func held(_ health: ManagementHealth) -> [ManagementHealth.Finding: Set<String>] {
@@ -64,7 +64,8 @@ final class DemoDataManagementTests: XCTestCase {
 
     func testTheRealClockWouldJudgeTheDemoDifferently() {
         let real = ManagementHealth(
-            records: DemoData.outreachRecords, rule: StaleRule(days: 30), now: Date())
+            records: DemoData.outreachRecords, rule: StaleRule(days: 30), now: Date(),
+            sections: .empty, diskLevels: .defaults)
         XCTAssertNotEqual(
             real.figures[.profileExpired]?.count, health.figures[.profileExpired]?.count)
     }

@@ -133,7 +133,7 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertEqual(sorted(), ["b", "a"])
         resolved.reasonOrder = DeviceRules(
             staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
-            certWarningDays: 30, overLevel: [.staleMacs]).reasonOrder
+            certWarningDays: 30, diskLevels: .defaults, overLevel: [.staleMacs]).reasonOrder
         XCTAssertEqual(groups(byReason), ["stale", "noJamfBinary"])
         XCTAssertEqual(sorted(), ["a", "b"])
     }

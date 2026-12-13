@@ -1019,3 +1019,17 @@ is not saved. The "Protect Settings" tab (`SheetID.protectSettings`, after Prote
 the Jamf School workbook with Protect) shows the three sections; a kind that did not land reads
 "Not collected", a figure the payload left out "Not reported", and the tab is skipped when none
 landed. No summary field, alert or config key.
+**Per-Mac sections (2.13).** `pro computers list --section CERTIFICATES`, `LOCAL_USER_ACCOUNTS`
+and `STORAGE` are three Jamf Pro kinds (`computer-certificates`, `computer-local-accounts`,
+`computer-storage`; `ReportEngine.inventorySectionKinds`), matrix rows after `computers`, scan tier
+(weekly; one list call each, not in `expensivePerDeviceKinds`), `.mac`, jamf-cli 1.38.0, optional
+in `collect_skip`, nothing on Jamf School, privilege Read Computers as `computers`. Separate kinds,
+not more sections on `computers`, so `reducingComputers` and `keep_account_names` never touch them:
+`MacSectionReduction` always runs in `saveCollectedPayload`. Rows keep `id` (as text) and `udid`,
+plus certificates `{expirationDate (ISO8601Time.strictText), identity, lifecycleStatus,
+certificateStatus}`, accounts `{accounts, admins, adminsWithoutFileVault}` (no counts when an
+`admin` is not a Boolean; no `adminsWithoutFileVault` when an admin's `fileVault2Enabled` is not)
+and storage `{bootDriveAvailableSpaceMegabytes, bootPartitionSizeMegabytes, bootPercentUsed}` from
+the first `BOOT` partition; the `disks` list, names, usernames, serials, fingerprints and home
+folders never reach disk. A `null` section saves the row's IDs only (not reported). A payload that
+is not a list of objects each with an `id` is not saved: `[warn] <kind>: unexpected payload shape`.

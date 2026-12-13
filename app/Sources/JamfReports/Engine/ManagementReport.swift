@@ -8,7 +8,8 @@ enum ManagementReport {
     /// The health of the Macs in a raw `computers` snapshot; nil with no rows or no field judged.
     static func health(
         computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
-        serverVersion: BinaryVersion? = nil
+        serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
+        diskLevels: ManagementHealth.DiskLevels
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         let records = computers.map {
@@ -16,7 +17,7 @@ enum ManagementReport {
         }
         let health = ManagementHealth(
             records: records, rule: rule, warningDays: warningDays, now: now,
-            serverVersion: serverVersion)
+            serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
         return health.judgedAnything ? health : nil
     }
 
@@ -26,7 +27,8 @@ enum ManagementReport {
         let finding: Finding
         /// What Jamf reported for it, as the value appears in the sheet.
         let value: String
-        /// Days until the profile expires (negative once expired); nil for other findings.
+        /// Days until the profile or identity certificate expires (negative once expired); nil
+        /// for other findings.
         let days: Int?
     }
 
@@ -41,25 +43,44 @@ enum ManagementReport {
             let records = (health.figures[finding]?.records ?? []).sorted {
                 ($0.name, $0.serial) < ($1.name, $1.serial)
             }
-            return records.map { record in
-                let expiry = record.management?.mdmProfileExpiration
-                let days = expiry.flatMap {
-                    calendar.dateComponents(
-                        [.day], from: today, to: calendar.startOfDay(for: $0)).day
-                }
-                switch finding {
-                case .profileExpired, .profileExpiringCheckingIn, .profileExpiringCheckInUnknown:
-                    return DetailRow(
-                        record: record, finding: finding,
-                        value: expiry.map { CoreDashboard.dayText($0) } ?? "", days: days)
-                case .attestationProblem:
-                    return DetailRow(
-                        record: record, finding: finding,
-                        value: record.management?.attestationStatus ?? "", days: nil)
-                default:
-                    return DetailRow(record: record, finding: finding, value: "No", days: nil)
-                }
+            return records.map { detailRow($0, finding, health, today: today, calendar: calendar) }
+        }
+    }
+
+    private static func detailRow(
+        _ record: DeviceInventoryRecord, _ finding: Finding, _ health: ManagementHealth,
+        today: Date, calendar: Calendar
+    ) -> DetailRow {
+        func dated(_ expiry: Date?) -> DetailRow {
+            let days = expiry.flatMap {
+                calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: $0)).day
             }
+            return DetailRow(
+                record: record, finding: finding,
+                value: expiry.map { CoreDashboard.dayText($0) } ?? "", days: days)
+        }
+        switch finding {
+        case .profileExpired, .profileExpiringCheckingIn, .profileExpiringCheckInUnknown:
+            return dated(record.management?.mdmProfileExpiration)
+        // The soonest identity expiry: the one that put the Mac in the finding.
+        case .identityCertExpired, .identityCertExpiring:
+            return dated(health.identityCertificates(record)?.identityExpiries.min())
+        case .attestationProblem:
+            return DetailRow(
+                record: record, finding: finding,
+                value: record.management?.attestationStatus ?? "", days: nil)
+        case .adminWithoutFileVault:
+            let count = health.accounts(record)?.adminsWithoutFileVault
+            return DetailRow(
+                record: record, finding: finding,
+                value: count.map { $0 == 1 ? "1 admin" : "\($0) admins" } ?? "", days: nil)
+        case .bootVolumeWarning, .bootVolumeCritical:
+            let used = health.bootPercentUsed(record)
+            return DetailRow(
+                record: record, finding: finding,
+                value: used.map { PercentFormat.whole.text($0) + " used" } ?? "", days: nil)
+        default:
+            return DetailRow(record: record, finding: finding, value: "No", days: nil)
         }
     }
 

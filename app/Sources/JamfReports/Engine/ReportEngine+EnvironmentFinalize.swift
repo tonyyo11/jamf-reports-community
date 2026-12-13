@@ -235,6 +235,7 @@ extension ReportEngine {
         workspace: WorkspaceID, landed: [EnvironmentProducts.Product: Set<String>],
         day: Date = Date(), announcesWrite: Bool = true, maxCacheAgeHours: Int = 168,
         deploymentLevels: DeploymentHealth.Levels = .defaults,
+        thresholds: ThresholdsConfig = ThresholdsConfig(),
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) -> SummaryEmitOutcome {
         let date = SummaryJSONParser.dateFormatter.string(from: day)
@@ -287,13 +288,17 @@ extension ReportEngine {
             maxCacheAgeHours: maxCacheAgeHours, now: day)
         let deploymentFigures = environment.jamfPro == nil ? nil : deploymentSummaryFigures(
             dataDir: dataDir, landed: landed[.jamfPro] ?? [], levels: deploymentLevels, now: day)
+        // The per-Mac section counts are Jamf Pro inventory: a School day has none.
+        let managementFigures = environment.jamfPro == nil ? nil : managementSummaryFigures(
+            dataDir: dataDir, thresholds: thresholds, now: day)
         guard !slots.isEmpty || figures != nil || serverFigures != nil
-            || deploymentFigures != nil else {
+            || deploymentFigures != nil || managementFigures != nil else {
             return .keptExisting
         }
         summary = summary.withEnvironment(
             products: slots.isEmpty ? nil : slots, protect: figures, securityCloud: securityFigures,
-            serverHealth: serverFigures, deployments: deploymentFigures)
+            serverHealth: serverFigures, deployments: deploymentFigures,
+            management: managementFigures)
         // After a run whose MDM summary was not written, `writeSummaryFile`'s "will reflect this
         // run" line would contradict the [partial] line already logged: drop its [ok] line. A
         // rewrite of a summary already there drops it too: the [info] line below says what it

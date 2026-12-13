@@ -92,6 +92,6 @@ extension DemoData {
         health: ManagementHealth(
             records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
             // The newest demo binary, so the server comparison counts what the fleet one did.
-            serverVersion: BinaryVersion("11.33.0")),
+            serverVersion: BinaryVersion("11.33.0"), sections: .empty, diskLevels: .defaults),
         tokens: enrollmentTokens, safetyNet: safetyNet)
 }
