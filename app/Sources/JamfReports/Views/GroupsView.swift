@@ -164,14 +164,36 @@ struct GroupsView: View {
         guard let date = snapshot.analysisDate else {
             return L("Run Analyze Groups in Health Audit")
         }
-        return L("Computer groups no policy or profile uses, from Health Audit, ")
-            + date.formatted(date: .abbreviated, time: .omitted)
+        return Self.unusedCaption(analyzed: date, now: now, staleDays: staleDays)
+    }
+
+    private var now: Date { workspace.demoMode ? DemoData.referenceDate : Date() }
+    private var staleDays: Int { workspace.configState.staleRule.days }
+
+    /// The analysis behind the count and the UNUSED tags is older than the stale rule allows.
+    private var analysisIsOld: Bool {
+        snapshot.analysisDate.map { Self.analysisAge($0, now: now) > staleDays } ?? false
+    }
+
+    nonisolated static func analysisAge(_ date: Date, now: Date) -> Int {
+        Calendar.current.dateComponents([.day], from: date, to: now).day ?? 0
+    }
+
+    /// An analysis older than the stale rule's days says how old it is, so its count and the
+    /// UNUSED tags are not read as current.
+    nonisolated static func unusedCaption(analyzed date: Date, now: Date, staleDays: Int) -> String {
+        let age = analysisAge(date, now: now)
+        guard age <= staleDays else {
+            return L("From an analysis \(age) days old; run Analyze Groups again")
+        }
+        let day = date.formatted(date: .abbreviated, time: .omitted)
+        return L("Computer groups no policy or profile uses, from Health Audit, \(day)")
     }
 
     @ViewBuilder
     private var tileActions: some View {
         HStack(spacing: 8) {
-            if snapshot.analysisDate == nil {
+            if snapshot.analysisDate == nil || analysisIsOld {
                 PNPButton(title: L("Open Health Audit"), icon: "arrow.right", size: .sm) {
                     open(.audit)
                 }

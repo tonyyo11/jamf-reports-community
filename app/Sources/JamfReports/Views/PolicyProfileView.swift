@@ -175,7 +175,7 @@ struct PolicyProfileView: View {
                 StatTile(
                     label: L("Config Findings"),
                     value: "\(summary.configFindings)",
-                    sub: L("Requiring attention"),
+                    sub: Self.configFindingsCaption(warnings: summary.warnings, info: summary.info),
                     fillsHeight: true
                 )
                 StatTile(
@@ -394,4 +394,12 @@ struct PolicyProfileView: View {
         }
     }
 
+}
+
+extension PolicyProfileView {
+    /// "Requiring attention" only when a finding is a warning; info-only findings say so.
+    nonisolated static func configFindingsCaption(warnings: Int, info: Int) -> String {
+        guard warnings == 0, info > 0 else { return L("Requiring attention") }
+        return L("\(info) informational")
+    }
 }

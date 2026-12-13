@@ -146,6 +146,18 @@ final class FleetDeviceStoreTests: XCTestCase {
             record: record, risk: DeviceRisk(score: 0, level: .clean, triggered: []),
             certWarningDays: new.certWarningDays, now: new.now)
         XCTAssertFalse(DevicePageView.hasGuidance(quiet), "no factor, a binary, no management")
+        XCTAssertTrue(DevicePageView.hasActions(ghost))
+        XCTAssertTrue(DevicePageView.hasActions(old))
+        XCTAssertFalse(DevicePageView.hasActions(quiet))
+        // A clean Mac with management facts shows the card, with nothing to do in it.
+        var facts = ManagementFacts(item: [:])
+        facts.jamfBinaryVersion = "11.33.1"
+        record.management = facts
+        let clean = FleetDeviceStore.MacGuidance(
+            record: record, risk: DeviceRisk(score: 0, level: .clean, triggered: []),
+            certWarningDays: new.certWarningDays, now: new.now)
+        XCTAssertTrue(DevicePageView.hasGuidance(clean), "management rows show the card")
+        XCTAssertFalse(DevicePageView.hasActions(clean), "a fact is not a step to take")
         XCTAssertNil(store.macGuidance(sourceID: "9"), "not a listed Mac")
         store.clear()
         XCTAssertNil(store.macGuidance(sourceID: "1"), "gone with the load")

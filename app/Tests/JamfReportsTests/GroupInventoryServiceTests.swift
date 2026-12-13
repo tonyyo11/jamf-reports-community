@@ -426,4 +426,28 @@ final class GroupInventoryServiceTests: XCTestCase {
         """)
         XCTAssertEqual(row.criteriaSummary, "Passcode Status is Not Present AND Supervised is")
     }
+
+    /// An analysis older than the stale rule's days says how old it is; a recent one keeps the
+    /// date, as one sentence.
+    func testAnOldAnalysisSaysItsAge() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = now.addingTimeInterval(-32 * 86_400)
+        XCTAssertEqual(GroupsView.unusedCaption(analyzed: old, now: now, staleDays: 30),
+                       "From an analysis 32 days old; run Analyze Groups again")
+        let recent = now.addingTimeInterval(-2 * 86_400)
+        let day = recent.formatted(date: .abbreviated, time: .omitted)
+        XCTAssertEqual(GroupsView.unusedCaption(analyzed: recent, now: now, staleDays: 30),
+                       "Computer groups no policy or profile uses, from Health Audit, \(day)")
+    }
+
+    /// The Policies & Profiles tile says "Requiring attention" only when a finding is a warning.
+    func testConfigFindingsCaptionSaysInformationalWithoutWarnings() {
+        XCTAssertEqual(PolicyProfileView.configFindingsCaption(warnings: 0, info: 4),
+                       "4 informational")
+        XCTAssertEqual(PolicyProfileView.configFindingsCaption(warnings: 1, info: 3),
+                       "Requiring attention")
+        XCTAssertEqual(PolicyProfileView.configFindingsCaption(warnings: 0, info: 0),
+                       "Requiring attention")
+    }
 }
+

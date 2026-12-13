@@ -17042,6 +17042,46 @@
         }
       }
     },
+    "%lld informational" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld zur Information"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld informativos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld informatifs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld informativi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "情報 %lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld informativos"
+          }
+        }
+      }
+    },
     "%lld installed" : {
       "localizations" : {
         "de" : {
@@ -20098,6 +20138,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de %lld versões são exibidas; as mais antigas são agrupadas em Outras."
+          }
+        }
+      }
+    },
+    "%lld of %lld, live connection when collected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld, live connection when collected"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld, Live-Verbindung bei der Erfassung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld, conexión en directo al recopilar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld, connexion en direct lors de la collecte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld di %2$lld, connessione attiva alla raccolta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台中 %1$lld 台（収集時のライブ接続）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld, conexão ao vivo na coleta"
           }
         }
       }
@@ -49376,42 +49462,42 @@
         }
       }
     },
-    "Computer groups no policy or profile uses, from Health Audit, " : {
+    "Computer groups no policy or profile uses, from Health Audit, %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Computergruppen, die keine Richtlinie und kein Profil verwendet, aus der Integritätsprüfung, "
+            "value" : "Computergruppen, die keine Richtlinie und kein Profil verwendet, aus der Integritätsprüfung, %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grupos de ordenadores que ninguna política ni perfil utiliza, según la Auditoría de estado, "
+            "value" : "Grupos de ordenadores que ninguna política ni perfil utiliza, según la Auditoría de estado, %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Groupes d’ordinateurs qu’aucune stratégie ni aucun profil n’utilise, d’après l’Audit de santé, "
+            "value" : "Groupes d’ordinateurs qu’aucune stratégie ni aucun profil n’utilise, d’après l’Audit de santé, %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gruppi di computer che nessuna policy o profilo utilizza, da Controllo di integrità, "
+            "value" : "Gruppi di computer che nessuna policy o profilo utilizza, da Controllo di integrità, %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ヘルス監査で検出した、ポリシーや構成プロファイルで使われていないコンピュータグループ、 "
+            "value" : "ヘルス監査で検出した、ポリシーや構成プロファイルで使われていないコンピュータグループ、%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grupos de computadores que nenhuma política ou perfil usa, da Auditoria de integridade, "
+            "value" : "Grupos de computadores que nenhuma política ou perfil usa, da Auditoria de integridade, %@"
           }
         }
       }
@@ -51384,46 +51470,6 @@
         }
       }
     },
-    "Connected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbunden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conectado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecté"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connesso"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接続済み"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conectado"
-          }
-        }
-      }
-    },
     "Connected Value" : {
       "localizations" : {
         "de" : {
@@ -51460,6 +51506,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valor conectado"
+          }
+        }
+      }
+    },
+    "Connected now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt verbunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectados ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectés maintenant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connessi ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在接続中"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectados agora"
           }
         }
       }
@@ -73353,6 +73439,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dos dados coletados"
+          }
+        }
+      }
+    },
+    "From an analysis %lld days old; run Analyze Groups again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus einer Analyse von vor %lld Tagen; Gruppen analysieren erneut ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De un análisis de hace %lld días; vuelva a ejecutar Analizar grupos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’après une analyse datant de %lld jours ; relancez Analyser les groupes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da un’analisi di %lld giorni fa; esegui di nuovo Analizza gruppi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 日前の分析です。「グループを分析」をもう一度実行してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De uma análise de %lld dias atrás; execute Analisar grupos novamente"
           }
         }
       }
@@ -105528,6 +105654,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada acima do nível"
+          }
+        }
+      }
+    },
+    "Nothing to do: no risk factor or management gap." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zu tun: kein Risikofaktor und keine Verwaltungslücke."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada que hacer: ningún factor de riesgo ni carencia de gestión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à faire : aucun facteur de risque ni lacune de gestion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niente da fare: nessun fattore di rischio né lacuna di gestione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応は不要です。リスク要因も管理上の不足もありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada a fazer: nenhum fator de risco nem lacuna de gerenciamento."
           }
         }
       }

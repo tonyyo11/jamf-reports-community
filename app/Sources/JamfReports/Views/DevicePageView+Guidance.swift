@@ -20,10 +20,23 @@ extension DevicePageView {
                 .isEmpty
     }
 
+    /// True when the card holds a step to take: a risk factor, no binary, or a management fix.
+    nonisolated static func hasActions(_ g: FleetDeviceStore.MacGuidance) -> Bool {
+        if !g.risk.triggered.isEmpty || g.record.isBinaryMissing { return true }
+        guard let facts = g.record.management else { return false }
+        return !ManagementDetail.remediation(facts, warningDays: g.certWarningDays, now: g.now)
+            .isEmpty
+    }
+
     @ViewBuilder func guidanceSections(_ device: FleetDevice) -> some View {
         if let g = macGuidance(device) {
             if Self.hasGuidance(g) {
                 section(L("What to do")) {
+                    if !Self.hasActions(g) {
+                        // The Management rows below are facts, not to-dos, on a clean Mac.
+                        Text("Nothing to do: no risk factor or management gap.")
+                            .font(.footnote).foregroundStyle(Theme.Text.secondary)
+                    }
                     riskFactors(g.risk)
                     binaryMissingSteps(g.record)
                     managementBlock(g)

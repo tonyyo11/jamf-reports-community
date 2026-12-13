@@ -470,9 +470,11 @@ struct ProtectView: View {
 
             if snapshot.totalComputers > 0 {
                 StatTile(
-                    label: L("Connected"),
+                    // Protect's live connection at collect time, not the agent being installed
+                    // (the Security Score's agent factor, from a Jamf Pro EA).
+                    label: L("Connected now"),
                     value: "\(snapshot.connectedCount)",
-                    sub: L("\(snapshot.connectedCount) of \(snapshot.totalComputers)"),
+                    sub: L("\(snapshot.connectedCount) of \(snapshot.totalComputers), live connection when collected"),
                     fillsHeight: true
                 )
             }
