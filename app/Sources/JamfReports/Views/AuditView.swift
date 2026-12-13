@@ -1552,7 +1552,11 @@ private struct CompactMetricTile: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
+                // One word ("KATEGORIEN") wider than a quarter-width tile broke mid-word;
+                // it shrinks to fit instead.
                 Kicker(text: label)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text(value)
                     .font(Theme.Fonts.serif(metricSize, weight: .bold))
                     .foregroundStyle(Theme.Colors.fg)
