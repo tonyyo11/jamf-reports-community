@@ -142,6 +142,7 @@ versions in this repository map to git tags.
 ### Fixed
 - Count charts on screen (the Trends chart for a count, the mSCP band chart and the Extension Attributes value chart) mark their axis in whole numbers, as the workbook's charts do; a short axis could show halves and print them rounded (2, 2, 1, 1, 0).
 - The Trends mSCP band chart fits its axis to the tallest day's bands. It had a fixed 0 to 500 axis, so a small fleet's bands were a sliver along the bottom.
+- The Extension Attributes value chart shows the tick for its longest bar. With the axis ending at that bar, the last number was left off (two bars of 2 ran to the edge under ticks 0 and 1).
 - The Overview shows the workspace's own card names, decimal setting and security policy as soon as the app opens. Until a workspace switch or a visit to Config, it showed the defaults ("Compliance Benchmark", "EDR Agent Coverage", one decimal). Trends alert lines were missing for the same reason.
 - The AI insight no longer states a security share backwards. With a control on for 20% of Macs it could write "20% of devices lack System Integrity Protection"; it now gets the gap first ("not enabled on 80% of devices; the other 20% are fine") and reports 80%. The same applies to FileVault, firewall, Gatekeeper, the macOS-current share, patch compliance, the benchmark and the mobile shares, on every insight card.
 - OS Updates no longer says "No update status data yet" when the collect found update plans but no device statuses; it shows the plans.

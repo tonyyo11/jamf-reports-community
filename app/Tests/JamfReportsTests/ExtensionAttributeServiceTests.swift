@@ -331,6 +331,20 @@ final class ExtensionAttributeServiceTests: XCTestCase {
         XCTAssertEqual(bigEA.top.first?.count, 30)
     }
 
+    /// The value chart's axis runs past its longest bar, so that bar's tick is drawn.
+    func testValueChartDomainRunsPastTheLongestBar() {
+        typealias Distribution = ExtensionAttributeService.Snapshot.ValueDistribution
+        let counts = [("Yes", 2), ("No", 2), ("Maybe", 1)].map {
+            Distribution.ValueCount(value: $0.0, count: $0.1)
+        }
+        let domain = Distribution(
+            eaName: "EA", top: counts, otherCount: 0, distinctValueCount: 3).chartDomain
+        XCTAssertGreaterThan(domain.upperBound, 2)
+        XCTAssertEqual(TrendsView.countTicks(for: domain), [0, 1, 2])
+        let empty = Distribution(eaName: "EA", top: [], otherCount: 0, distinctValueCount: 0)
+        XCTAssertEqual(empty.chartDomain, 0...1)
+    }
+
     /// Confirms all EAs get a distribution (not just the top-10 covered ones).
     /// This fixes a previous selection dead-end where picking a low-coverage
     /// EA in the view rendered nothing.

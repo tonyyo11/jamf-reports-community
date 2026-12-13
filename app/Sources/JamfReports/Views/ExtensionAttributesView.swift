@@ -481,10 +481,11 @@ struct ExtensionAttributesView: View {
                             }
                         )
                     )
+                    .chartXScale(domain: distribution.chartDomain)
                     .chartXAxis {
-                        let top = Double(distribution.top.map(\.count).max() ?? 0)
                         AxisMarks(position: .bottom,
-                                  values: TrendsView.countTicks(for: 0...max(1, top))) { _ in
+                                  values: TrendsView.countTicks(
+                                    for: distribution.chartDomain)) { _ in
                             AxisValueLabel()
                                 .font(.caption2)
                         }
@@ -619,6 +620,15 @@ struct ExtensionAttributesView: View {
 /// environment dependencies — so it renders correctly off-screen. Visual
 /// contract matches `TrendsView`'s ChartExportView: 848×448, light slate
 /// background, serif title, monospaced stats footer.
+extension ExtensionAttributeService.Snapshot.ValueDistribution {
+    /// The value charts' count axis, on screen and in the PNG, padded past the longest bar: an
+    /// axis ending on the longest bar left out that bar's tick label, and the PNG's count labels
+    /// need the room. Every value zero would make a zero-width domain.
+    var chartDomain: ClosedRange<Double> {
+        0...max(1, Double(top.map(\.count).max() ?? 0) * 1.18)
+    }
+}
+
 private struct BarChartExportView: View {
     let distribution: ExtensionAttributeService.Snapshot.ValueDistribution
     let totalDevices: Int
@@ -638,9 +648,6 @@ private struct BarChartExportView: View {
         }
     }
 
-    private var maxCount: Int { distribution.top.map(\.count).max() ?? 0 }
-    // Every value zero would make a zero-width domain.
-    private var countDomain: ClosedRange<Double> { 0...max(1, Double(maxCount) * 1.18) }
     private var totalPopulated: Int { distribution.top.reduce(0) { $0 + $1.count } + distribution.otherCount }
 
     private var dateText: String {
@@ -687,10 +694,10 @@ private struct BarChartExportView: View {
                         .foregroundStyle(Theme.Chart.textPrimary)
                 }
             }
-            .chartXScale(domain: countDomain)
+            .chartXScale(domain: distribution.chartDomain)
             .chartXAxis {
                 AxisMarks(
-                    position: .bottom, values: TrendsView.countTicks(for: countDomain)
+                    position: .bottom, values: TrendsView.countTicks(for: distribution.chartDomain)
                 ) { value in
                     AxisGridLine().foregroundStyle(Theme.Chart.borders)
                     AxisTick().foregroundStyle(Theme.Chart.gridLines)
