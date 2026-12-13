@@ -7,6 +7,8 @@ import SwiftUI
 struct DeviceListView: View {
     @Environment(WorkspaceStore.self) var workspace
     @State var query: DeviceQuery
+    /// Edit > Find (Cmd-F) puts the cursor in the search field.
+    @FocusState var isSearchFocused: Bool
     @State var computed: DeviceListComputed?
     @State var exportError: String?
     /// The device page open over the list; the query stays, so Back returns to the same list.
@@ -45,6 +47,10 @@ struct DeviceListView: View {
             query: query, revision: store.revision, loaded: store.state == .loaded)) {
             await compute()
         }
+        // Previous Tab (Cmd-[) reads this to go back from a page first, and clears it to do so.
+        .onChange(of: page != nil) { _, open in workspace.devicePageOpen = open }
+        .onChange(of: workspace.devicePageOpen) { _, open in if !open { page = nil } }
+        .onDisappear { workspace.devicePageOpen = false }
         // A reload shows the open device as it now is, or the list when it has gone.
         .onChange(of: store.revision) { page = DevicePageView.reopened(page, in: store.devices) }
         // Another workspace: a link's change list or prestage stamps belong to the old one.

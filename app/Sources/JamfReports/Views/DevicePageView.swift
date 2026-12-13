@@ -61,7 +61,7 @@ struct DevicePageView: View {
             Label(L("Devices"), systemImage: "chevron.left")
         }
         .buttonStyle(.link)
-        .keyboardShortcut("[", modifiers: .command)
+        // Cmd-[ is the View menu's Previous Tab, which goes back from a device page first.
     }
 
     // MARK: - Decisions, each testable on its own

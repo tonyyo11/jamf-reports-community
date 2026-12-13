@@ -88,6 +88,9 @@ final class WorkspaceStore {
     var globalStatus: String? = nil
     /// The query a link asked the Devices list to open with, held until the list applies it.
     var pendingDeviceQuery: DeviceQuery? = nil
+    /// A device page is showing on Devices; Previous Tab (Cmd-[) closes it before leaving the tab.
+    /// Set false to close the page.
+    var devicePageOpen = false
 
     /// Holds a Devices link's query for the list, and says so when a carried query is refused.
     func takeDeviceLink(_ userInfo: [AnyHashable: Any]?, destination: Tab) {
@@ -1871,6 +1874,21 @@ func nextVisibleTab(from current: Tab, in visibility: TabVisibility) -> Tab? {
 ///
 /// - If `current` is not in the ordered list, returns the first visible tab.
 /// - Returns `nil` when `visibility` hides every tab in the ordered list.
+/// What Previous Tab (Cmd-[) does: on an open device page it goes back to the list, its one
+/// owner of Cmd-[; anywhere else it moves to the previous visible tab.
+enum PreviousTabStep: Equatable {
+    case closeDevicePage
+    case tab(Tab)
+    case none
+}
+
+func previousTabStep(
+    from current: Tab, in visibility: TabVisibility, devicePageOpen: Bool
+) -> PreviousTabStep {
+    if current == .devices && devicePageOpen { return .closeDevicePage }
+    return previousVisibleTab(from: current, in: visibility).map(PreviousTabStep.tab) ?? .none
+}
+
 func previousVisibleTab(from current: Tab, in visibility: TabVisibility) -> Tab? {
     let ordered = Tab.sidebarOrder.filter { visibility.isVisible($0) }
     guard !ordered.isEmpty else { return nil }

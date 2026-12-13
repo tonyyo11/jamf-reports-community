@@ -32,6 +32,7 @@ struct SchedulesView: View {
     @AppStorage(AutomationPolicy.storageKey) private var automationPolicyRaw: String = ""
 
     @State private var query = ""
+    @FocusState private var isSearchFocused: Bool
 
     private var filteredSchedules: [Schedule] {
         let scoped = profileFilter == "All"
@@ -108,6 +109,8 @@ struct SchedulesView: View {
             runModesExplainer
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Filter by name, profile, cadence, or mode")
+        .searchFocused($isSearchFocused)
+        .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in isSearchFocused = true }
         .sheet(isPresented: $showNewSchedule) {
             NewScheduleSheet(
                 form: $newScheduleForm,

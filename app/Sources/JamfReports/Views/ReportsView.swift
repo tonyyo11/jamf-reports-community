@@ -24,6 +24,7 @@ struct ReportsView: View {
     @State private var isExportingCSV = false
     @State private var reportError: String?
     @State private var searchText = ""
+    @FocusState private var isSearchFocused: Bool
     @State private var profileFilter: Set<String> = []
     @State private var availableProfiles: [String] = []
     @State private var showPeriodReport = false
@@ -179,6 +180,8 @@ struct ReportsView: View {
             summary
         }
         .searchable(text: $searchText, placement: .toolbar, prompt: "Search reports...")
+        .searchFocused($isSearchFocused)
+        .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in isSearchFocused = true }
         .sheet(isPresented: $showPeriodReport) {
             PeriodReportSheet()
         }

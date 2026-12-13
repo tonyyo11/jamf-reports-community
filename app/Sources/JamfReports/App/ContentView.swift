@@ -222,7 +222,12 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToPreviousTab)) { _ in
                 let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
-                if let dest = previousVisibleTab(from: tab, in: visibility) { tab = dest }
+                switch previousTabStep(
+                    from: tab, in: visibility, devicePageOpen: workspace.devicePageOpen) {
+                case .closeDevicePage: workspace.devicePageOpen = false
+                case .tab(let dest): tab = dest
+                case .none: break
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToNextTab)) { _ in
                 let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)

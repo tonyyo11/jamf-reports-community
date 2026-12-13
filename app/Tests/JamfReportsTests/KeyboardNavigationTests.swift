@@ -53,6 +53,17 @@ final class KeyboardNavigationTests: XCTestCase {
 
     // MARK: - previousVisibleTab
 
+    /// Cmd-[ has one owner: on an open device page Previous Tab goes back to the list.
+    func testPreviousTabClosesAnOpenDevicePageFirst() {
+        let v = TabVisibility()
+        XCTAssertEqual(previousTabStep(from: .devices, in: v, devicePageOpen: true),
+                       .closeDevicePage)
+        XCTAssertEqual(previousTabStep(from: .devices, in: v, devicePageOpen: false),
+                       previousVisibleTab(from: .devices, in: v).map(PreviousTabStep.tab))
+        XCTAssertEqual(previousTabStep(from: .fleet, in: v, devicePageOpen: true), .tab(.overview),
+                       "a stale flag on another tab does not hold Cmd-[")
+    }
+
     func testPrevTabMovesBackwardInSidebarOrder() {
         let v = TabVisibility()
         // .fleet is index 1; prev should be .overview (index 0)

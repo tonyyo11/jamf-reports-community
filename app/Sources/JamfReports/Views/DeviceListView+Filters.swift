@@ -10,6 +10,9 @@ extension DeviceListView {
                 TextField(L("Search name, serial, user, asset tag, ID"), text: $query.search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 190)
+                    .focused($isSearchFocused)
+                    // On the field, so a device page (which hides the bar) does not take it.
+                    .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in isSearchFocused = true }
                 if computed.platformCounts.count > 1 { platformPicker(computed) }
                 Toggle(L("Needs attention"), isOn: needsAttention)
                     .toggleStyle(.button)

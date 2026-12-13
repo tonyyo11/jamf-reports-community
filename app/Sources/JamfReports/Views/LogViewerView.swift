@@ -12,6 +12,7 @@ struct LogViewerView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @State private var entries: [LogEntry] = []
     @State private var search = ""
+    @FocusState private var isSearchFocused: Bool
     @State private var minLevel: LogEntry.Level = .info
     @State private var windowHours = 4
     @State private var isLoading = false
@@ -71,6 +72,8 @@ struct LogViewerView: View {
             .labelsHidden()
             .frame(width: 100)
             TextField("Search", text: $search).textFieldStyle(.roundedBorder)
+                .focused($isSearchFocused)
+                .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in isSearchFocused = true }
             Button { Task { await load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .disabled(isLoading)
             Button { export() } label: { Label("Export", systemImage: "square.and.arrow.up") }
