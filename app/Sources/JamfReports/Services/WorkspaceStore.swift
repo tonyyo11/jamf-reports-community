@@ -447,6 +447,8 @@ final class WorkspaceStore {
     /// the Overview's issues reload (`overviewHealthLoadKey`). A `--tick` run in another
     /// process is seen only by an Overview's minute poll (`noteBackgroundRunEnded`).
     private(set) var overviewReloadCount = 0
+    /// The profile open when demo mode was turned on, restored when it is turned off.
+    @ObservationIgnored private var profileBeforeDemo: String?
     /// A background run in another process ended: the Overview's issues and collecting line
     /// read again.
     func noteBackgroundRunEnded(for profile: String) {
@@ -697,6 +699,7 @@ final class WorkspaceStore {
         fleetDevices.clear()
         UserDefaults.standard.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {
+            if !demoMode { profileBeforeDemo = profile }
             demoMode = true
             org = DemoData.org
             profile = DemoData.org.profile
@@ -711,6 +714,9 @@ final class WorkspaceStore {
             applyDemoConfig()
         } else {
             let cleanupMessage = cleanupDemoProfileArtifacts()
+            // Back to the workspace open before the demo; the reload keeps it if it still exists.
+            if let previous = profileBeforeDemo { profile = previous }
+            profileBeforeDemo = nil
             reloadFromDisk()
             if let cleanupMessage {
                 toast = Toast(message: cleanupMessage, style: .success)

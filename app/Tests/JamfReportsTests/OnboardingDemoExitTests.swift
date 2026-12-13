@@ -152,4 +152,17 @@ final class OnboardingDemoExitTests: XCTestCase {
                 WorkspaceStore.workspaceHoldsCollectedData(profile: profile), evidence)
         }
     }
+
+    /// Turning demo mode off goes back to the workspace open before it, not the first one.
+    func testLeavingDemoReturnsToTheWorkspaceOpenBeforeIt() throws {
+        UserDefaults.standard.set(false, forKey: WorkspaceStore.forceDemoModeKey)
+        _ = try makeWorkspace("alpha", withConfig: true)
+        _ = try makeWorkspace("bravo", withConfig: true)
+        let store = WorkspaceStore(demoMode: false, jamfCLIProfileNames: { [] })
+        store.profile = "bravo"
+        store.setDemoMode(true)
+        store.setDemoMode(false)
+        XCTAssertEqual(store.profile, "bravo")
+    }
 }
+
