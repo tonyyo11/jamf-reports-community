@@ -565,10 +565,14 @@ extension ServerHealth {
         ("Azure AD", "Azure AD"), ("Beyond corp", "BeyondCorp"), ("Tomcat", "Tomcat")
     ]
 
+    /// An empty `sso-certificate` snapshot: none is uploaded, which is not a missing expiry.
+    static func noSSOCertificate(_ credential: CredentialExpiry) -> Bool {
+        credential.key == "sso" && credential.source == nil
+    }
+
     static func credentialText(_ credential: CredentialExpiry) -> String {
         guard let left = credential.daysLeft, let day = expiryDay(credential) else {
-            // An empty `sso-certificate` snapshot means none is uploaded, which is not expiry.
-            return credential.key == "sso" && credential.source == nil
+            return noSSOCertificate(credential)
                 ? L("No certificate uploaded") : L("Expiry not reported")
         }
         switch credential.state {

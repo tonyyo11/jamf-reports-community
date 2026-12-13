@@ -78,6 +78,14 @@ final class ServerHealthTests: XCTestCase {
         }
         XCTAssertEqual(credential.state, .notReported)
         XCTAssertNotEqual(credential.state, .expired)
+        // The workbook row says the same as the card, not "Not reported".
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dir, workbook: workbook)
+            .writeServerAdminHealth()
+        let csv = try XCTUnwrap(workbook.sheet(named: "Server and Admin Health")?
+            .csvText(percentFormat: .standard))
+        let line = try XCTUnwrap(csv.split(separator: "\n").first { $0.contains("SSO") })
+        XCTAssertTrue(line.contains("No certificate uploaded"), String(line))
     }
 
     func testNeverAttemptedIsNotCollectedAndTheCardHasNothingToSay() {

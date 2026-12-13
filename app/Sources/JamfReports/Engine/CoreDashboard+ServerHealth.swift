@@ -269,7 +269,8 @@ extension CoreDashboard {
         ws.write(row.reportTitle, row: line, col: 0, format: format)
         ws.write(ServerHealth.expiryDay(credential) ?? "", row: line, col: 1, format: format)
         if let left = credential.daysLeft { ws.write(left, row: line, col: 2, format: format) }
-        let state = ManagementReport.stateText(credential.state)
+        let state = ServerHealth.noSSOCertificate(credential)
+            ? "No certificate uploaded" : ManagementReport.stateText(credential.state)
         let note = stale.map { " (as of \(ServerHealth.day($0)), no longer measured)" } ?? ""
         ws.write(state + note, row: line, col: 3, format: format)
         if let asOf = row.asOf {
