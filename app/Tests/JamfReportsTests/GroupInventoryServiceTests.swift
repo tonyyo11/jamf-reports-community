@@ -268,29 +268,6 @@ final class GroupInventoryServiceTests: XCTestCase {
         XCTAssertNil(snap.unscopedPolicyCount)
     }
 
-    /// Jamf Pro 11.34's `divisionId` is null on a group in no division: the column shows
-    /// only when a group on that platform has one.
-    func testDivisionShowsOnlyWhenAGroupHasOne() throws {
-        let dir = try makeDir()
-        defer { remove(dir) }
-        let groups = """
-        [{"groupJamfProId": "1", "groupType": "COMPUTER", "divisionId": "b0b7-41"},
-         {"groupJamfProId": "2", "groupType": "COMPUTER", "divisionId": null},
-         {"groupJamfProId": "1", "groupType": "MOBILE", "divisionId": null}]
-        """
-        let snap = GroupInventoryService.load(
-            searchesURL: nil,
-            computerGroupsURL: try write(computerJSON, "c.json", in: dir),
-            mobileGroupsURL: try write(mobileJSON, "m.json", in: dir),
-            groupsURL: try write(groups, "g.json", in: dir))
-        let first = snap.classicComputerGroups[0]
-        XCTAssertEqual(snap.detail(for: first, .computer).divisionID, "b0b7-41")
-        XCTAssertNil(snap.detail(for: snap.classicComputerGroups[1], .computer).divisionID)
-        XCTAssertTrue(snap.showsDivision(.computer))
-        XCTAssertFalse(snap.showsDivision(.mobile))
-        XCTAssertFalse(GroupInventoryService.Snapshot.empty.showsDivision(.computer))
-    }
-
     func testEmptyGroupCountIsNilWithoutGroupsSnapshot() throws {
         let dir = try makeDir()
         defer { remove(dir) }

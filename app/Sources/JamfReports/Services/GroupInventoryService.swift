@@ -25,8 +25,6 @@ struct GroupInventoryService: Sendable {
         /// True when the newest analysis found no policy or profile using the group; nil when
         /// never analysed (mobile groups are not analysed).
         var unused: Bool?
-        /// The group's Jamf Pro division; nil when the `groups` row has none or no row.
-        var divisionID: String?
 
         var isEmpty: Bool { memberCount == 0 }
     }
@@ -66,12 +64,6 @@ struct GroupInventoryService: Sendable {
             guard let id = group.id else { return GroupDetail() }
             let table = platform == .computer ? computerDetails : mobileDetails
             return table[id] ?? GroupDetail()
-        }
-
-        /// True when any group on `platform` has a division, so the table shows the column.
-        func showsDivision(_ platform: Platform) -> Bool {
-            (platform == .computer ? computerDetails : mobileDetails).values
-                .contains { $0.divisionID != nil }
         }
 
         /// Groups with a known member count of zero; nil when no `groups` snapshot decoded.
@@ -188,12 +180,10 @@ struct GroupInventoryService: Sendable {
             guard let id = group.id else { continue }
             let row = membership[String(id)]
             let text = row?.description?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let division = row?.divisionID?.trimmingCharacters(in: .whitespacesAndNewlines)
             result[id] = GroupDetail(
                 memberCount: row?.membershipCount,
                 description: text?.isEmpty == false ? text : nil,
-                unused: unusedIDs.map { $0.contains(String(id)) },
-                divisionID: division?.isEmpty == false ? division : nil)
+                unused: unusedIDs.map { $0.contains(String(id)) })
         }
         return result
     }
