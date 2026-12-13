@@ -78,6 +78,16 @@ struct CredentialExpiry: Sendable, Equatable {
         return (ISO8601Time.parse(text) ?? ISO8601Time.parse(text + "Z")).map { .instant($0) }
     }
 
+    /// The text to save for an expiry string: the day, or the instant in ISO 8601; nil when it
+    /// is no date. The ISO parser accepts text after a date, so the raw string is never kept.
+    static func savedText(_ raw: String, calendar: Calendar = .current) -> String? {
+        switch parse(raw, calendar: calendar) {
+        case .day(let day): day
+        case .instant(let date): ISO8601Time.string(date)
+        case nil: nil
+        }
+    }
+
     private static func localDay(_ text: String, calendar: Calendar) -> Date? {
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,

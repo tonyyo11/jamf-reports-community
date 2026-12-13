@@ -39,8 +39,8 @@ enum ServerHealthReduction {
         var kept: [String: Any] = [:]
         if let number = row["notAfter"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
             kept["notAfter"] = number
-        } else if let text = row["notAfter"] as? String,
-                  CredentialExpiry.parse(text) != nil {
+        } else if let text = (row["notAfter"] as? String)
+                    .flatMap({ CredentialExpiry.savedText($0) }) {
             kept["notAfter"] = text
         }
         return try? JSONSerialization.data(withJSONObject: kept)
@@ -56,8 +56,8 @@ enum ServerHealthReduction {
         if let number = details["expiration"] as? NSNumber,
            CFGetTypeID(number) != CFBooleanGetTypeID() {
             kept["expiration"] = number
-        } else if let text = details["expiration"] as? String,
-                  CredentialExpiry.parse(text) != nil {
+        } else if let text = (details["expiration"] as? String)
+                    .flatMap({ CredentialExpiry.savedText($0) }) {
             kept["expiration"] = text
         }
         return try? JSONSerialization.data(withJSONObject: kept)
@@ -73,10 +73,8 @@ enum ServerHealthReduction {
             var location: [String: Any] = [:]
             location["id"] = ReportEngine.idText(row["id"])
             location["locationName"] = row["locationName"] as? String
-            if let expiry = row["tokenExpiration"] as? String,
-               CredentialExpiry.parse(expiry) != nil {
-                location["tokenExpiration"] = expiry
-            }
+            location["tokenExpiration"] = (row["tokenExpiration"] as? String)
+                .flatMap { CredentialExpiry.savedText($0) }
             location["totalPurchasedLicenses"] = wholeCount(row["totalPurchasedLicenses"])
             location["totalUsedLicenses"] = wholeCount(row["totalUsedLicenses"])
             return location
@@ -282,7 +280,7 @@ extension ServerHealthReduction {
         let answered = merged["historyError"] == nil || merged["historyError"] is NSNull
         let rows = answered ? merged["history"].flatMap(ReportEngine.listRows(of:)) : nil
         let date = ((rows?.first as? [String: Any])?["date"] as? String)
-            .flatMap { ISO8601Time.parse($0) != nil ? $0 : nil }
+            .flatMap(ISO8601Time.parse).map(ISO8601Time.string)
         // A newest row with no readable date says nothing about when: not read.
         kept["historyRead"] = rows != nil && (rows?.isEmpty == true || date != nil)
         if let date { kept["lastChanged"] = date }

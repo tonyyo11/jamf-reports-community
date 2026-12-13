@@ -12,6 +12,22 @@ final class ServerHealthReductionTests: XCTestCase {
         return try JSONSerialization.jsonObject(with: out) as? [String: Any]
     }
 
+    /// The ISO parser accepts text after a date: what is saved is the date, never that text.
+    func testAnExpiryWithTextAfterTheDateSavesOnlyTheDate() throws {
+        XCTAssertEqual(CredentialExpiry.savedText("2027-03-01T08:00:00Z note=secret"),
+                       "2027-03-01T08:00:00Z")
+        XCTAssertEqual(CredentialExpiry.savedText("2027-03-01"), "2027-03-01")
+        XCTAssertNil(CredentialExpiry.savedText("soon"))
+        for (kind, json) in [
+            (ServerHealth.caKind, #"{"notAfter":"2027-03-01T08:00:00Z note=secret"}"#),
+            (ServerHealth.ssoKind,
+             #"{"keystoreDetails":{"expiration":"2027-03-01T08:00:00Z note=secret"}}"#),
+        ] {
+            let data = try XCTUnwrap(ServerHealthReduction.reduce(kind: kind, payload: Data(json.utf8)))
+            XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("secret"), kind)
+        }
+    }
+
     func testTheCAKeepsOnlyNotAfter() throws {
         let kept = try XCTUnwrap(
             try reduced("certificate-authority", fixture("certificate-authority-active.json")))
