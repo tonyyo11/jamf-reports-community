@@ -75,6 +75,10 @@ versions in this repository map to git tags.
 ### Changed
 
 - Trends no longer shows a second compliance band chart under the main one when mSCP Compliance Bands is picked. Days rebuilt from a partial snapshot are marked on the main chart, and VoiceOver reads them as partial data.
+- While a search or filter hides some rows, the Generated and Automation headers say how many they show, such as "3 of 23 reports" and "2 of 6 schedules", as Devices does.
+- The Health Audit's note about snapshot checksums points at the switch that turns them on, Config › Output › jamf-cli Cache › "Require snapshot manifest", instead of a config.yaml key.
+- DDM Blueprint Adoption's legend keeps colour swatches for Deployed and Not deployed only, the two parts the donut draws; blueprints with failures or pending are counted on a line under them.
+- Compliance Benchmarks draws rules with no result in grey, as Compliance Posture draws No Data, instead of the warning colour.
 - The workbook's Management Health tab has six new finding rows, Identity certificate expired, Identity certificate expiring, More than one local admin, Admin without FileVault access, Boot volume at warning and Boot volume at critical, after Battery capacity under 80%, once the lists they come from have been collected. Macs with one of the five that are a gap or a warning are listed under "Macs with a gap or warning", with the certificate's expiry and days left, the number of admins without FileVault access, or the percent used.
 - The workbook has a new Protect Settings tab after Protect Plans, with Data forwarding, Data retention and Configuration freeze sections. A source that was not collected reads "Not collected", never off or 0, and the tab is left out when none of the three was collected. The Jamf School workbook has it too when Protect is connected.
 - The Credentials section of the workbook's Server and Admin Health tab has a new row, SSO signing certificate, under Built-in CA, once the certificate's expiry has been collected. With no certificate uploaded the row says "No certificate uploaded".
