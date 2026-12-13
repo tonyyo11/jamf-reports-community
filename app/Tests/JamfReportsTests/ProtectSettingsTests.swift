@@ -169,7 +169,11 @@ final class ProtectSettingsTests: XCTestCase {
         let sheet = try XCTUnwrap(workbook.sheet(named: "Protect Settings"))
         var byRow: [Int: [Int: String]] = [:]
         for cell in sheet.cells {
-            if case .string(let text) = cell.value { byRow[cell.row, default: [:]][cell.col] = text }
+            switch cell.value {
+            case .string(let text): byRow[cell.row, default: [:]][cell.col] = text
+            case .int(let n): byRow[cell.row, default: [:]][cell.col] = "\(n)"
+            default: break
+            }
         }
         return byRow.keys.sorted().map { row in
             (byRow[row] ?? [:]).sorted { $0.key < $1.key }.map(\.value)
@@ -208,6 +212,13 @@ final class ProtectSettingsTests: XCTestCase {
         let all = try rows(workbook)
         XCTAssertTrue(all.contains(["Database log retention", "1 day"]))
         XCTAssertTrue(all.contains(["Database log records", "55"]))
+        // A record count is a number cell, not text.
+        let cells = try XCTUnwrap(workbook.sheet(named: "Protect Settings")).cells
+        let label = try XCTUnwrap(cells.first {
+            if case .string("Database log records") = $0.value { return true } else { return false }
+        })
+        let count = try XCTUnwrap(cells.first { $0.row == label.row && $0.col == 1 })
+        guard case .int(55) = count.value else { return XCTFail("\(count.value)") }
         XCTAssertTrue(all.contains(["Cold alert retention", "365 days"]))
         XCTAssertTrue(all.contains(["Database alert retention", "Not reported"]))
         XCTAssertTrue(all.contains(["Last updated", "2026-12-01T10:00:00Z"]))

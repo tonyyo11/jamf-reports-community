@@ -57,7 +57,13 @@ extension CoreDashboard {
                     continue
                 }
                 ws.write(entry.label, row: row, col: 0, format: .cell)
-                ws.write(settingText(value, days: entry.days), row: row, col: 1, format: .cell)
+                // A record count is a number cell, so it sorts and sums as one.
+                if !entry.days, let count = value as? NSNumber,
+                   CFGetTypeID(count) != CFBooleanGetTypeID() {
+                    ws.write(count.intValue, row: row, col: 1, format: .cell)
+                } else {
+                    ws.write(settingText(value, days: entry.days), row: row, col: 1, format: .cell)
+                }
                 row += 1
             }
             row += 1
@@ -79,7 +85,7 @@ extension CoreDashboard {
         if let number = value as? NSNumber {
             if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? "On" : "Off" }
             let n = number.intValue
-            return days ? "\(n) \(n == 1 ? "day" : "days")" : "\(n)"
+            return "\(n) \(n == 1 ? "day" : "days")"
         }
         return value as? String ?? ProtectConfiguration.unreadableNote
     }
