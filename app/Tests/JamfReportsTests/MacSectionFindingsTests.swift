@@ -6,7 +6,7 @@ import XCTest
 /// synthetic.
 @MainActor
 final class MacSectionFindingsTests: XCTestCase {
-    private var root: URL!
+    nonisolated(unsafe) private var root: URL!
     private let ws = "macsections"
     private let stamp = "20261213T090000"
     /// 2026-12-13 12:00 local, the day the fixtures' dates were set against.
