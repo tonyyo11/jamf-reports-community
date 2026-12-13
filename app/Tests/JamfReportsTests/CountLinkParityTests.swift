@@ -274,7 +274,7 @@ final class CountLinkParityTests: XCTestCase {
         let off = DeviceQuery(shown: ShownFigure(count: count + 2, figure: .other))
         XCTAssertEqual(
             sentence(off, listed: count),
-            "The Overview shows \(count + 2), counted when data was collected. "
+            "That count was \(count + 2) when data was collected. "
                 + "This list shows \(count) from the device inventory.")
     }
 
@@ -330,7 +330,7 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(count, 6)
         XCTAssertEqual(
             sentence(query, listed: count),
-            "The Overview shows 385, counted when data was collected. "
+            "That count was 385 when data was collected. "
                 + "This list shows 6 from the device inventory.")
         let onFifteen = store.devices.filter { $0.platform == .macOS && $0.osVersion?.hasPrefix("15") == true }
         XCTAssertEqual(onFifteen.count, 6, "the major matches every 15.x, not one version")

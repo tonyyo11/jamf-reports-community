@@ -164,7 +164,7 @@ final class DeviceListTextTests: XCTestCase {
             + "with no Jamf binary and is listed under that reason.")
         XCTAssertEqual(
             DeviceListText.difference(ShownFigure(count: 5, figure: .other), listed: 4, noBinary: 0),
-            "The Overview shows 5, counted when data was collected. "
+            "That count was 5 when data was collected. "
             + "This list shows 4 from the device inventory.")
     }
 

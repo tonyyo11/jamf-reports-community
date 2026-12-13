@@ -143022,6 +143022,46 @@
         }
       }
     },
+    "That count was %lld when data was collected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Zahl war %lld bei der Datenerfassung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa cifra era %lld al recopilar los datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nombre était de %lld lors de la collecte des données."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quel conteggio era %lld alla raccolta dei dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データ収集時の件数は%lldでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa contagem era %lld quando os dados foram coletados."
+          }
+        }
+      }
+    },
     "That folder belongs to another account. Pick a folder you own." : {
       "localizations" : {
         "de" : {

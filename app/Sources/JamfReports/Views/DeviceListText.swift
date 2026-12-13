@@ -279,8 +279,12 @@ enum DeviceListText {
                 ? L("\(noBinary) more has no Jamf binary and is listed under that reason.")
                 : L("\(noBinary) more have no Jamf binary and are listed under that reason.")
             return (fleet + [more]).joined(separator: " ")
-        case .activeMacs, .other:
+        case .activeMacs:
             return [L("The Overview shows \(shown.count), counted when data was collected."),
+                    L("This list shows \(listed) from the device inventory.")].joined(separator: " ")
+        case .other:
+            // Health Audit, Platform, mobile findings and others link here, not only the Overview.
+            return [L("That count was \(shown.count) when data was collected."),
                     L("This list shows \(listed) from the device inventory.")].joined(separator: " ")
         }
     }
