@@ -317,5 +317,11 @@ final class FleetCountsTests: XCTestCase {
         let query = DeviceQuery(platforms: DevicePlatform.mobile(school: true),
                                 predicates: [.ageBand(overDays: Int.min, upToDays: 0)])
         XCTAssertEqual(query.apply(to: [ipad, other], resolved: .none).total, 1)
+        XCTAssertTrue(DevicePlatform.isMobile(query.platforms))
+        XCTAssertTrue(DevicePlatform.isMobile(DevicePlatform.mobile))
+        XCTAssertFalse(DevicePlatform.isMobile([.iPadOS]))
+        XCTAssertTrue(DeviceListText.filters(
+            query, rule: StaleRule(days: 30), sources: [], asOf: nil).hasPrefix("Mobile"),
+            "the School mobile set reads Mobile, not five platform names")
     }
 }

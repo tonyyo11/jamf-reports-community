@@ -22,7 +22,7 @@ enum DeviceListText {
         _ query: DeviceQuery, rule: StaleRule, sources: Set<DeviceSource>, asOf: String?
     ) -> String {
         // Every platform but macOS is what a mobile count opens: one word, not six names.
-        var parts = query.platforms == DevicePlatform.mobile ? [L("Mobile")]
+        var parts = DevicePlatform.isMobile(query.platforms) ? [L("Mobile")]
             : query.platforms.sorted { $0.rawValue < $1.rawValue }.map(platformName)
         parts += query.predicates.map { words($0, rule: rule, sources: sources) }
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)

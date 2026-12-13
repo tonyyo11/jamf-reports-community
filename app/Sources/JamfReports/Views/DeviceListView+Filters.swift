@@ -48,12 +48,12 @@ extension DeviceListView {
     private func platformPicker(_ computed: DeviceListComputed) -> some View {
         let total = computed.platformCounts.reduce(0) { $0 + $1.count }
         // A mobile count's link opens several platforms at once; the menu names that choice.
-        let mobile = computed.platformCounts.filter { DevicePlatform.mobile.contains($0.platform) }
+        let mobile = computed.platformCounts.filter { query.platforms.contains($0.platform) }
         return Picker(L("Platform"), selection: $query.platforms) {
             Text(L("All platforms (\(total))")).tag(Set<DevicePlatform>())
-            if query.platforms == DevicePlatform.mobile {
+            if DevicePlatform.isMobile(query.platforms) {
                 Text(L("\(L("Mobile")) (\(mobile.reduce(0) { $0 + $1.count }))"))
-                    .tag(DevicePlatform.mobile)
+                    .tag(query.platforms)
             }
             ForEach(computed.platformCounts, id: \.platform) { entry in
                 Text(L("\(DeviceListText.platformName(entry.platform)) (\(entry.count))"))

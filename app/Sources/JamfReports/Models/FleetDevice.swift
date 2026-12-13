@@ -82,6 +82,11 @@ enum DevicePlatform: String, Codable, Sendable, CaseIterable {
         school ? mobile.subtracting([.unknown]) : mobile
     }
 
+    /// Whether `platforms` is what a mobile count opens, on either kind of workspace.
+    static func isMobile(_ platforms: Set<DevicePlatform>) -> Bool {
+        platforms == mobile || platforms == mobile(school: true)
+    }
+
     /// The platform word the summary and School rows use ("iPadOS", "macOS"); anything else is
     /// `unknown`.
     init(word: String?) {
