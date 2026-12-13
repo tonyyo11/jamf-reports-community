@@ -1561,6 +1561,7 @@ struct CustomSheetGroup: Sendable {
                 .protectAlerts,
                 .protectComputers,
                 .protectPlans,
+                .protectSettings,
                 .protectThreatOverview,
             ]),
             CustomSheetGroup(name: L("System"), sheets: [

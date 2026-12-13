@@ -9,6 +9,14 @@ extension ReportEngine {
     static let protectAnalyticSetsKind = "protect-analytic-sets"
     static let protectStorageControlSetsKind = "protect-storage-control-sets"
     static let protectPreventListSetsKind = "protect-prevent-list-sets"
+    static let protectDataForwardingKind = "protect-data-forwarding"
+    static let protectDataRetentionKind = "protect-data-retention"
+    static let protectConfigFreezeKind = "protect-config-freeze"
+
+    /// The Protect settings objects (not lists), each saved through its own allow-list.
+    static let protectSettingsKinds: Set<String> = [
+        protectDataForwardingKind, protectDataRetentionKind, protectConfigFreezeKind,
+    ]
 
     /// The set lists whose rows are saved as one boolean each: whether the set is attached to a
     /// plan. The set and plan names never reach disk.
@@ -35,6 +43,9 @@ extension ReportEngine {
         protectAnalyticSetsKind: "1.38.0",
         protectStorageControlSetsKind: "1.38.0",
         protectPreventListSetsKind: "1.38.0",
+        protectDataForwardingKind: "1.38.0",
+        protectDataRetentionKind: "1.38.0",
+        protectConfigFreezeKind: "1.38.0",
         "certificate-authority": "1.38.0",
         "jamf-pro-notifications": "1.38.0",
         "volume-purchasing-locations": "1.38.0",
@@ -81,6 +92,7 @@ extension ReportEngine {
     /// kept key: a wrong shape must not land as a measured empty list.
     static func reducingProtect(kind: String, data: Data) -> Data? {
         if protectSetKinds.contains(kind) { return reducingProtectSets(data) }
+        if protectSettingsKinds.contains(kind) { return reducingProtectSettings(kind, data) }
         guard let keys = reducedProtectKinds[kind],
               let object = try? JSONSerialization.jsonObject(
                   with: data, options: [.fragmentsAllowed]) else { return nil }
@@ -123,5 +135,64 @@ extension ReportEngine {
             kept.append(["attached": !(plans ?? "").isEmpty])
         }
         return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+
+    /// One of the Protect settings objects reduced to its allow-list; nil, so nothing is saved,
+    /// for any other shape.
+    static func reducingProtectSettings(_ kind: String, _ data: Data) -> Data? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return nil }
+        let kept: [String: Any]
+        switch kind {
+        case protectDataForwardingKind:
+            // Only each destination's on/off: the rest holds credentials and locators.
+            guard let forward = root["forward"] as? [String: Any] else { return nil }
+            kept = ["s3", "sentinel", "sentinelV2"].reduce(into: [:]) { out, name in
+                if let enabled = strictBool((forward[name] as? [String: Any])?["enabled"]) {
+                    out[name] = enabled
+                }
+            }
+        case protectDataRetentionKind:
+            var out: [String: Any] = [:]
+            let database = root["database"] as? [String: Any]
+            func days(_ group: Any?) -> Int? {
+                wholeNumber((group as? [String: Any])?["numberOfDays"])
+            }
+            func count(_ group: Any?) -> Int? {
+                wholeNumber((group as? [String: Any])?["recordCount"])
+            }
+            let log = database?["log"], alert = database?["alert"]
+            let cold = (root["cold"] as? [String: Any])?["alert"]
+            for (key, value) in [
+                ("databaseLogDays", days(log)), ("databaseAlertDays", days(alert)),
+                ("coldAlertDays", days(cold)), ("databaseLogRecordCount", count(log)),
+                ("databaseAlertRecordCount", count(alert)),
+            ] { if let value { out[key] = value } }
+            // The parser accepts text after a date, so the date is saved, never the string.
+            if let updated = (root["updated"] as? String).flatMap(ISO8601Time.parse) {
+                out["updated"] = ISO8601Time.string(updated)
+            }
+            kept = out
+        default:
+            guard let frozen = strictBool(root["configFreeze"]) else { return nil }
+            kept = ["configFreeze": frozen]
+        }
+        // Nothing recognised is a shape this reducer does not know: not saved, not collected.
+        guard !kept.isEmpty else { return nil }
+        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+    }
+
+    /// `as? Bool` would read a JSON 0 or 1 as a Boolean; only a real JSON boolean counts.
+    private static func strictBool(_ value: Any?) -> Bool? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID()
+        else { return nil }
+        return number.boolValue
+    }
+
+    private static func wholeNumber(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+              number.doubleValue >= 0, number.doubleValue == number.doubleValue.rounded(),
+              number.doubleValue < 1e12 else { return nil }
+        return number.intValue
     }
 }

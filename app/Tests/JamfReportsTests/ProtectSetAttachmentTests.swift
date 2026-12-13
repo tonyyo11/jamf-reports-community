@@ -81,7 +81,7 @@ final class ProtectSetAttachmentTests: XCTestCase {
         let matrix = ReportEngine.protectCommandMatrix(profile: "p")
         let kinds = [ReportEngine.protectAnalyticSetsKind, ReportEngine.protectStorageControlSetsKind,
                      ReportEngine.protectPreventListSetsKind]
-        XCTAssertEqual(Array(matrix.map(\.kind).suffix(3)), kinds)
+        XCTAssertEqual(Array(matrix.map(\.kind)[6...8]), kinds)
         XCTAssertEqual(Array(matrix[6].args.dropFirst(3)), ["analytic-sets", "list", "--output", "json"])
         XCTAssertEqual(Array(matrix[7].args.dropFirst(3)),
                        ["removable-storage-control-sets", "list", "--output", "json"])

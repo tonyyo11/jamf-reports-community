@@ -74,7 +74,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
     /// profile each collect closure was handed, then the SHA-256 of that transcript with every
     /// call expanded into its jamf-cli command lines.
     /// The Protect shapes' hashes changed in 2.13 only because `protectCommandMatrix` gained
-    /// two commands, and every Jamf Pro shape's because the collect matrix gained the four
+    /// two commands (and three Protect settings rows after), and every Jamf Pro shape's because the collect matrix gained the four
     /// management-settings rows, the patch title configurations and the two enrollment
     /// safety-net rows; their routing transcripts are unchanged.
     private let golden: [String: (transcript: String, sha256: String)] = [
@@ -94,7 +94,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 log [info] running protect collect for ws-golden
                 protect ws-golden-protect
                 """,
-            sha256: "051332975ee3adfd370daaa31490ad63db754b60fe7cef1a6c9eb57badd3b93c"),
+            sha256: "a860be8b04b33510555e704f8e7d4d47b82faa821abcfc7a1773760877f321ce"),
         "pro-protect-blank": (
             transcript: """
                 pro ws-golden
@@ -126,7 +126,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 log [info] running protect collect for ws-golden
                 protect ws-golden-protect
                 """,
-            sha256: "051332975ee3adfd370daaa31490ad63db754b60fe7cef1a6c9eb57badd3b93c"),
+            sha256: "a860be8b04b33510555e704f8e7d4d47b82faa821abcfc7a1773760877f321ce"),
         "school-protect": (
             transcript: """
                 log [info] routing ws-golden → Jamf School collect
@@ -135,7 +135,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
                 protect ws-golden-protect
                 log [skip] school-device-detail: school-devices did not land this run
                 """,
-            sha256: "6c75da2e88cf9ad6e38c52f09d5e8a22be8c3b42109c1e8bf1384089d0654f1a"),
+            sha256: "8e7ab44e370a7ff7a8fd9a83079b5b5a6f3ea64d5f114f1fe49554c7ad313abe"),
         "jamf-cli-profile-equal": (
             transcript: """
                 pro ws-golden

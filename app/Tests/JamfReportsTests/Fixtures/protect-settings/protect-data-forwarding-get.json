@@ -1,0 +1,47 @@
+{
+  "uuid": "synthetic-uuid-1",
+  "forward": {
+    "s3": {
+      "bucket": "synthetic-bucket",
+      "enabled": true,
+      "encrypted": true,
+      "prefix": "",
+      "role": "synthetic-role",
+      "cloudformation": "synthetic-cloudformation-2"
+    },
+    "sentinel": {
+      "enabled": false,
+      "customerId": "synthetic-customerId-3",
+      "sharedKey": "synthetic-secret",
+      "logType": "",
+      "domain": "synthetic-domain-4"
+    },
+    "sentinelV2": {
+      "enabled": false,
+      "azureTenantId": "synthetic-azure-tenant",
+      "azureClientId": "synthetic-azure-client",
+      "secretExists": true,
+      "endpoint": "",
+      "alerts": {
+        "enabled": false,
+        "dcrImmutableId": null,
+        "streamName": null
+      },
+      "ulogs": {
+        "enabled": false,
+        "dcrImmutableId": null,
+        "streamName": null
+      },
+      "telemetries": {
+        "enabled": false,
+        "dcrImmutableId": null,
+        "streamName": null
+      },
+      "telemetriesV2": {
+        "enabled": false,
+        "dcrImmutableId": null,
+        "streamName": null
+      }
+    }
+  }
+}

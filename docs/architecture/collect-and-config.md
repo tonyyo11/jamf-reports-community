@@ -1006,3 +1006,16 @@ reaches disk, and any other shape is not saved, as for the other reduced kinds).
 `ProtectDashboardService.Snapshot.setAttachment`, the Plans card's neutral rows (a list never
 collected has no row) and rows appended to the Protect Plans tab after the plan counts. No summary
 field, alert or Trends metric yet.
+**Forwarding, retention and freeze (2.13).** `protect data-forwarding get`, `data-retention get`
+and `config-freeze get` are three more optional Protect kinds (`protect-data-forwarding`,
+`protect-data-retention`, `protect-config-freeze`; `ReportEngine.protectSettingsKinds`), gated at
+jamf-cli 1.38.0 and always reduced before disk by `reducingProtectSettings` (objects, not lists, so
+not `reducingProtectSets`). Forwarding saves `{s3, sentinel, sentinelV2}` Booleans from each
+destination's `enabled` under `forward` (a destination with no real Boolean is left out; the
+bucket, role, Sentinel key and customer ID, Azure IDs, endpoint and `uuid` never reach disk);
+retention saves the `numberOfDays` and `recordCount` whole numbers and `updated` only when it
+parses as a date (it was `""` on the test server); freeze saves `{configFreeze}`. Any other shape
+is not saved. The "Protect Settings" tab (`SheetID.protectSettings`, after Protect Plans, also in
+the Jamf School workbook with Protect) shows the three sections; a kind that did not land reads
+"Not collected", a figure the payload left out "Not reported", and the tab is skipped when none
+landed. No summary field, alert or config key.

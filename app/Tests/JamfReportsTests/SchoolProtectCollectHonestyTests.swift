@@ -93,7 +93,17 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         let data = try WorkspacePaths.dataDir(for: profile)
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         let calls = root.appendingPathComponent("calls")
-        try "#!/bin/sh\necho x >> '\(calls.path)'\nprintf '[]'\n"
+        try """
+            #!/bin/sh
+            echo x >> '\(calls.path)'
+            # The settings kinds are objects; a list is a wrong shape they do not save.
+            case "$4" in
+              data-forwarding) printf '{"forward":{"s3":{"enabled":false}}}' ;;
+              data-retention) printf '{"database":{"log":{"numberOfDays":3}}}' ;;
+              config-freeze) printf '{"configFreeze":false}' ;;
+              *) printf '[]' ;;
+            esac
+            """
             .write(to: bin, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
         let stub: URL = bin

@@ -343,7 +343,13 @@ final class SmallFleetCollectTests: XCTestCase {
         #!/bin/sh
         [ "$1" = "--version" ] && { echo "jamf-cli version 1.38.0"; exit 0; }
         echo x >> '\(calls.path)'
-        printf '[]'
+        # The settings kinds are objects; a list is a wrong shape they never land with.
+        case "$4" in
+          data-forwarding) printf '{"forward":{"s3":{"enabled":false}}}' ;;
+          data-retention) printf '{"database":{"log":{"numberOfDays":3}}}' ;;
+          config-freeze) printf '{"configFreeze":false}' ;;
+          *) printf '[]' ;;
+        esac
         """
             .write(to: stub, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)

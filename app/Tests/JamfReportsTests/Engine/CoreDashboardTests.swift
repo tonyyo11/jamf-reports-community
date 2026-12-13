@@ -796,7 +796,7 @@ final class CoreDashboardTests: XCTestCase {
             "DDM Device Status", "MDM Command Health",
             // Protect (optional)
             "Protect Overview", "Protect Alerts", "Protect Computers",
-            "Protect Plans", "Protect Threat Overview",
+            "Protect Plans", "Protect Settings", "Protect Threat Overview",
             // OS currency
             "OS Currency",
             // mSCP / STIG compliance

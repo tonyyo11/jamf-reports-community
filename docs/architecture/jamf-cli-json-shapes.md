@@ -148,3 +148,12 @@ uploaded): `{keystore{key, keys[], type, keystoreSetupType, keystoreFileName},
 keystoreDetails{keys[], serialNumber, subject, issuer, expiration}}`. `expiration` was null; its
 format once a certificate is uploaded (epoch or ISO 8601) is unverified, so the reduction accepts
 both. The app keeps `keystoreDetails.expiration` alone.
+
+`protect data-forwarding get` (1.38.0, a Jamf Protect test server): `{uuid, forward{s3{bucket,
+enabled, encrypted, prefix, role, cloudformation}, sentinel{enabled, customerId, sharedKey,
+logType, domain}, sentinelV2{enabled, azureTenantId, azureClientId, secretExists, endpoint,
+alerts|ulogs|telemetries|telemetriesV2{enabled, dcrImmutableId, streamName}}}}`: the destinations
+sit under `forward`. `protect data-retention get`: `{database{log{recordCount, numberOfDays},
+alert{recordCount, numberOfDays}}, cold{alert{numberOfDays}}, updated}` (`updated` was `""`).
+`protect config-freeze get`: `{configFreeze}`. The app keeps each destination's `enabled`, the
+day and record counts, a parseable `updated` and `configFreeze`.

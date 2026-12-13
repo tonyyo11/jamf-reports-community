@@ -3290,6 +3290,12 @@ struct ReportEngine: Sendable {
              protectStorageControlSetsKind),
             (["-p", profile, "protect", "prevent-list-sets", "list", "--output", "json"],
              protectPreventListSetsKind),
+            (["-p", profile, "protect", "data-forwarding", "get", "--output", "json"],
+             protectDataForwardingKind),
+            (["-p", profile, "protect", "data-retention", "get", "--output", "json"],
+             protectDataRetentionKind),
+            (["-p", profile, "protect", "config-freeze", "get", "--output", "json"],
+             protectConfigFreezeKind),
         ]
     }
 
@@ -4946,7 +4952,8 @@ struct ReportEngine: Sendable {
                 // A reduced kind saves only its keep-list; a payload that cannot be reduced is
                 // not saved on a guess.
                 let saved: Data
-                if reducedProtectKinds[kind] != nil || protectSetKinds.contains(kind) {
+                if reducedProtectKinds[kind] != nil || protectSetKinds.contains(kind)
+                    || protectSettingsKinds.contains(kind) {
                     guard let reduced = reducingProtect(kind: kind, data: payload) else {
                         onLine(.init(timestamp: Date(), level: .warn,
                             text: "[warn] \(kind) not saved: unexpected shape"))

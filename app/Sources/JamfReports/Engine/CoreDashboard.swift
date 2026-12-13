@@ -155,7 +155,7 @@ struct CoreDashboard: Sendable {
     /// The Protect tabs, also written into the Jamf School workbook (`SchoolDashboard`, 2.11).
     static let protectSheetNames = [
         "Protect Overview", "Protect Alerts", "Protect Computers",
-        "Protect Plans", "Protect Threat Overview",
+        "Protect Plans", "Protect Settings", "Protect Threat Overview",
     ]
 
     var protectSheetPlan: [(name: String, write: () throws -> Void)] {
@@ -164,6 +164,7 @@ struct CoreDashboard: Sendable {
             ("Protect Alerts", gatedOnProtect(writeProtectAlerts)),
             ("Protect Computers", gatedOnProtect(writeProtectComputers)),
             ("Protect Plans", gatedOnProtect(writeProtectPlans)),
+            (SheetID.protectSettings.rawValue, gatedOnProtect(writeProtectSettings)),
             ("Protect Threat Overview", gatedOnProtect(writeProtectThreatOverview)),
         ]
     }
@@ -3521,6 +3522,8 @@ struct CoreDashboard: Sendable {
             "Protect Plans": "Jamf Protect plans with log level, auto-update, and the "
                 + "configurations each plan uses, then how many plans have no USB control set "
                 + "and no prevent list.",
+            "Protect Settings": "Jamf Protect's data forwarding destinations, data retention "
+                + "periods and configuration freeze, as Protect reports them; not judged.",
             "Protect Threat Overview": "Jamf Protect alerts per Mac with type, severity, "
                 + "status and analytics.",
             "Patch Summary Dashboard": "Fleet and patch overview from patch-status and "

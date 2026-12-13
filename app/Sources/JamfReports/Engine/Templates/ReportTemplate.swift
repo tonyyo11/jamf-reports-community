@@ -60,6 +60,7 @@ enum SheetID: String, Sendable, CaseIterable {
     case protectAlerts       = "Protect Alerts"
     case protectComputers    = "Protect Computers"
     case protectPlans        = "Protect Plans"
+    case protectSettings     = "Protect Settings"
     case protectThreatOverview = "Protect Threat Overview"
     // OS currency
     case osCurrency          = "OS Currency"

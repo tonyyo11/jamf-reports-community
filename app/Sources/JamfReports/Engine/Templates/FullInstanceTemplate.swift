@@ -72,6 +72,7 @@ struct FullInstanceTemplate: ReportTemplate {
             .protectAlerts,
             .protectComputers,
             .protectPlans,
+            .protectSettings,
             .protectThreatOverview,
             // mSCP / STIG compliance
             .mscpCompliance,

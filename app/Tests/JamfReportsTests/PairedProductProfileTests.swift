@@ -60,6 +60,7 @@ final class PairedProductProfileTests: XCTestCase {
         XCTAssertEqual(expected("1.35.0"), DataFreshnessHealth.protectKinds.filter {
             $0 != ReportEngine.protectSignatureVersionsKind
                 && !ReportEngine.protectSetKinds.contains($0)
+                && !ReportEngine.protectSettingsKinds.contains($0)
         }, "a source this jamf-cli cannot run is not owed")
     }
 

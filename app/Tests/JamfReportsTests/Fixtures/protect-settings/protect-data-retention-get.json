@@ -1,0 +1,18 @@
+{
+  "database": {
+    "log": {
+      "recordCount": 55,
+      "numberOfDays": 76
+    },
+    "alert": {
+      "recordCount": 57,
+      "numberOfDays": 78
+    }
+  },
+  "cold": {
+    "alert": {
+      "numberOfDays": 79
+    }
+  },
+  "updated": "2026-12-01T10:00:00Z"
+}
