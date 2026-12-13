@@ -15,14 +15,14 @@ struct FleetDeviceMapTile: Equatable, Sendable {
     let title: String
     let rows: [Row]
 
-    static func tiles(_ summary: DailySummary?) -> [FleetDeviceMapTile] {
+    static func tiles(_ summary: DailySummary?, isSchool: Bool = false) -> [FleetDeviceMapTile] {
         guard let summary else { return [] }
         return [
             tile(L("Macs last seen"),
                  summary.lastSeenBuckets?.computers.map { lastSeen($0, platforms: [.macOS]) }),
             tile(L("Mobile devices last seen"),
                  summary.lastSeenBuckets?.mobile.map {
-                     lastSeen($0, platforms: DevicePlatform.mobile)
+                     lastSeen($0, platforms: DevicePlatform.mobile(school: isSchool))
                  }),
         ].compactMap { $0 }
     }

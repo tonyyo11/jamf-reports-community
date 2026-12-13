@@ -151,6 +151,10 @@ final class CountLinkParityTests: XCTestCase {
             XCTAssertEqual(store.noBinaryMacs(in: band), expected, "\(band)")
             XCTAssertEqual(store.noBinaryMacs(in: band), expected, "cached \(band)")
         }
+        // shortcut: the demo has no Mac without a Jamf binary and the store loads no test facts,
+        // so per-band keying is pinned on the static count; add a facts seam to test it here.
+        store.clear()
+        XCTAssertEqual(store.noBinaryMacs(in: .neverSeen), 0, "a cleared store counts nothing")
     }
 
     /// A platform card's Devices tile, View all and version rows carry the section's figure.
@@ -169,6 +173,57 @@ final class CountLinkParityTests: XCTestCase {
                        .other, "the School Overview keeps its own figure")
         XCTAssertNil(PlatformOverviewSection.versionQuery(
             platform, .init(key: PlatformOverview.otherKey, count: 2, percent: 1), figure: .fleet))
+    }
+
+    /// Per band, the summary's Mac count is the list's total plus the Macs with no Jamf binary
+    /// the sentence names: one Mac in each band, and two with no binary (one dated 10 days by
+    /// inventory, one with no date at all).
+    func testEachMacBandsCountIsTheListPlusNoBinaryMacs() throws {
+        let base = try XCTUnwrap(DemoData.deviceSnapshot.devices.first)
+        let rule = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        func mac(_ id: String, days: Int?, binary: Bool = true) -> DeviceInventoryRecord {
+            var record = base
+            (record.id, record.jamfID, record.udid, record.serial) = (id, id, "UDID-\(id)", "S\(id)")
+            let date = days.map { now.addingTimeInterval(-Double($0) * 86_400) }
+            record.carriesDates = true
+            (record.inventoryDate, record.contactDate) = (date, binary ? date : nil)
+            (record.checkInDate, record.daysSinceContact) = binary ? (date, days) : (nil, nil)
+            record.lastContact = binary && date != nil ? "x" : ""
+            record.managedState = binary ? "Managed" : "Unmanaged"
+            record.neverInventoried = !binary && date == nil
+            return record
+        }
+        let records = [mac("1", days: 0), mac("2", days: 3), mac("3", days: 10),
+                       mac("4", days: nil), mac("5", days: 10, binary: false),
+                       mac("6", days: nil, binary: false)]
+        XCTAssertEqual(records.filter(\.isBinaryMissing).map(\.id), ["5", "6"])
+        let summary = try XCTUnwrap(SummaryDeviceMaps.computers(records, rule: rule, now: now)
+            .lastSeen)
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: true, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        facts.macRecords = records
+        facts.judgedAt[.jamfProComputer] = now
+        let devices = FleetDeviceStore.derive(facts, rules: DeviceRules(
+            staleRule: rule, contactGapDays: 7, securityPolicy: .default, certWarningDays: 30,
+            securityAgent: nil))
+        let rows = try XCTUnwrap(FleetDeviceMapTile.tiles(lastSeenSummaryWith(summary)).first)
+            .rows
+        XCTAssertEqual(rows.count, 4, "every band has a Mac")
+        for row in rows {
+            let band = try XCTUnwrap(DeviceListView.fleetBand(row.query))
+            let listed = row.query.apply(to: devices, resolved: .none).total
+            let noBinary = FleetDeviceStore.noBinaryMacs(
+                in: band, records: records, rule: rule, now: now)
+            XCTAssertEqual(row.count, listed + noBinary, row.label)
+        }
+    }
+
+    private func lastSeenSummaryWith(_ computers: LastSeenBuckets.Counts) -> DailySummary {
+        DailySummary(
+            date: "2026-11-12", totalDevices: 6, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            lastSeenBuckets: LastSeenBuckets(computers: computers, mobile: nil))
     }
 
     /// Jailbroken opens the mobile devices with the reading on, only where it was collected.
@@ -425,6 +480,8 @@ final class CountLinkParityTests: XCTestCase {
             .securityActionItems: "Counts failed checks. A Mac with two gaps counts twice.",
             .platformSecurityGaps: "Counts failed checks. A Mac with two gaps counts twice.",
             .jailbreakNotCollected: "The device list has no jailbreak reading for this workspace.",
+            .enrollmentNotReported:
+                "Devices that report no enrollment method. The device list cannot filter to them yet.",
             .serverAuditAffected: "The server returns a number, not devices.",
             .deploymentHealth: server, .blueprintRow: server, .groupMembers: server,
             .schoolInJamfSchool: server,

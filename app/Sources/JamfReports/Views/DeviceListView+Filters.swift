@@ -101,7 +101,8 @@ extension DeviceListView {
             Picker(L("Reason"), selection: reasonChoice) {
                 Text(L("All reasons")).tag(ReasonChoice.all)
                 if chosen == .several { Text(L("Several reasons")).tag(ReasonChoice.several) }
-                ForEach(computed.reasonOptions, id: \.reason) { option in
+                ForEach(Self.menuReasons(computed.reasonOptions, chosen: chosen), id: \.reason) {
+                    option in
                     Text(L("\(option.reason.title) (\(option.count))"))
                         .tag(ReasonChoice.one(option.reason))
                 }

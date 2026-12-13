@@ -12,14 +12,14 @@ struct DevicePlatformBreakdown: Equatable {
         /// The platforms the device list filters by for this segment; nil for Other, which
         /// reports none it can filter by. A form factor and an OS platform can differ, which
         /// the list's sentence explains.
-        var platforms: Set<DevicePlatform>? {
+        func platforms(school: Bool) -> Set<DevicePlatform>? {
             switch key {
             case "Mac": [.macOS]
             case "iPad": [.iPadOS]
             case "iPhone": [.iOS]
             case "Apple TV": [.tvOS]
             case "Vision Pro": [.visionOS]
-            case "Mobile": DevicePlatform.mobile
+            case "Mobile": DevicePlatform.mobile(school: school)
             default: nil
             }
         }

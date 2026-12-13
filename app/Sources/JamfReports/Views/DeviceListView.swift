@@ -291,13 +291,28 @@ struct DeviceListView: View {
         return .several
     }
 
-    /// Replaces every reason filter with `reason`, or clears them for nil.
+    /// Replaces every reason filter with `reason`. All reasons (nil) clears them and turns Needs
+    /// attention on, so a link's reason with it off does not widen to the whole fleet.
     nonisolated static func choosingReason(
         _ reason: AttentionReason?, in query: DeviceQuery
     ) -> DeviceQuery {
         var query = withoutReasons(query)
-        if let reason { query.predicates.append(.reason(reason)) }
+        guard let reason else {
+            return query.predicates.contains(.needsAttention)
+                ? query : needsAttention(true, in: query)
+        }
+        query.predicates.append(.reason(reason))
         return query
+    }
+
+    /// The menu's reasons: those present, plus a chosen one no listed device has (a search or a
+    /// platform left it none), with 0, so the choice always shows checked.
+    nonisolated static func menuReasons(
+        _ options: [(reason: AttentionReason, count: Int)], chosen: ReasonChoice
+    ) -> [(reason: AttentionReason, count: Int)] {
+        guard case .one(let reason) = chosen, !options.contains(where: { $0.reason == reason })
+        else { return options }
+        return options + [(reason, 0)]
     }
 
     /// Each reason present, in severity order, with every device that has it: a device with two

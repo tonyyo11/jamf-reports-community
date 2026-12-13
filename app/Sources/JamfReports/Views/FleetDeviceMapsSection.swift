@@ -4,10 +4,11 @@ import SwiftUI
 /// nothing for a summary that carries none of them.
 struct FleetDeviceMapsSection: View {
     let summary: DailySummary?
+    var isSchool = false
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let tiles = FleetDeviceMapTile.tiles(summary)
+        let tiles = FleetDeviceMapTile.tiles(summary, isSchool: isSchool)
         if !tiles.isEmpty {
             EqualHeightTileGrid(minTileWidth: 220) {
                 ForEach(tiles, id: \.title) { tile in
@@ -39,9 +40,8 @@ struct FleetDeviceMapsSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
+        // A label on the Button itself keeps its press action for VoiceOver.
         .accessibilityLabel(Text(verbatim: "\(row.label): \(row.count)"))
-        .accessibilityAddTraits(.isButton)
         .accessibilityHint(L("Opens Devices filtered to these devices."))
         .help(L("Opens Devices filtered to these devices."))
     }

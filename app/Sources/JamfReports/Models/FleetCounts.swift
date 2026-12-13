@@ -7,7 +7,14 @@ struct FleetCountRow: Sendable, Equatable, Identifiable {
     let id: String
     let label: String
     let count: Int
-    let query: DeviceQuery
+    /// Nil for a count the device list cannot filter to; the row then says why (`help`).
+    let query: DeviceQuery?
+    var help: CountHelp? = nil
+
+    /// A count the device list cannot filter to.
+    init(unlinked id: String, label: String, count: Int, help: CountHelp) {
+        (self.id, self.label, self.count, self.query, self.help) = (id, label, count, nil, help)
+    }
 
     init(id: String, label: String, query: DeviceQuery, in devices: [FleetDevice]) {
         // shortcut: `apply` also sorts the matching rows; a count-only path would be a second
@@ -164,8 +171,8 @@ struct FleetCounts: Sendable, Equatable {
     /// One row per raw `deviceOwnershipType` the mobile devices report, linked on that raw value
     /// (Macs fill the same field), most devices first.
     static func enrollmentRows(_ devices: [FleetDevice]) -> [FleetCountRow] {
-        let methods = Set(inScope(DevicePlatform.mobile, devices).compactMap(\.enrollmentMethod))
-        return methods.map { raw in
+        let mobile = inScope(DevicePlatform.mobile, devices)
+        let rows = Set(mobile.compactMap(\.enrollmentMethod)).map { raw in
             FleetCountRow(
                 id: raw, label: MobileFleetService.Snapshot.enrollmentMethodLabel(for: raw),
                 query: DeviceQuery(
@@ -173,6 +180,11 @@ struct FleetCounts: Sendable, Equatable {
                 in: devices)
         }
         .sorted { $0.count != $1.count ? $0.count > $1.count : $0.label < $1.label }
+        // shortcut: unlinked until a missing-field predicate exists (awaiting a decision).
+        let missing = mobile.count - rows.map(\.count).reduce(0, +)
+        return missing > 0 ? rows + [FleetCountRow(
+            unlinked: "notReported", label: L("Not reported"), count: missing,
+            help: .enrollmentNotReported)] : rows
     }
 
     /// The School tiles' rule (`SchoolDevicesView.filtered`): Managed is managed on; Supervised

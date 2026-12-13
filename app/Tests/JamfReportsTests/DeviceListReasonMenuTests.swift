@@ -49,6 +49,27 @@ final class DeviceListReasonMenuTests: XCTestCase {
         XCTAssertEqual(all.predicates, [.needsAttention, .anyOf([.reason(.stale), .neverSeen])])
     }
 
+    /// All reasons after a link's reason with Needs attention off turns Needs attention on, so
+    /// the list does not widen to the whole fleet and the menu stays.
+    func testAllReasonsKeepsTheListToDevicesNeedingAttention() {
+        let linked = DeviceQuery(predicates: [.reason(.stale)])
+        let all = DeviceListView.choosingReason(nil, in: linked)
+        XCTAssertEqual(all.predicates, [.needsAttention])
+        XCTAssertTrue(DeviceListView.showsReasonMenu(all))
+        XCTAssertEqual(all.group, .reason)
+    }
+
+    /// A chosen reason no listed device has still shows, with 0, so it is checked.
+    func testAChosenReasonWithNoDevicesStillShows() {
+        let options = DeviceListView.reasonOptions(devices)
+        let shown = DeviceListView.menuReasons(options, chosen: .one(.noJamfBinary))
+        XCTAssertEqual(shown.last?.reason, .noJamfBinary)
+        XCTAssertEqual(shown.last?.count, 0)
+        XCTAssertEqual(DeviceListView.menuReasons(options, chosen: .one(.stale)).count,
+                       options.count)
+        XCTAssertEqual(DeviceListView.menuReasons(options, chosen: .all).count, options.count)
+    }
+
     /// A device counts under every reason it has, and the counts ignore the chosen reason.
     func testReasonCountsIgnoreTheChosenReason() {
         let options = DeviceListView.reasonOptions(devices)

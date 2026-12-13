@@ -43,7 +43,7 @@ struct FleetView: View {
                     workspaceDetail(overview)
                 } else {
                     ProgressView()
-                        .accessibilityLabel("Loading fleet overview")
+                        .accessibilityLabel("Loading Fleet")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 48)
                 }
@@ -70,7 +70,7 @@ struct FleetView: View {
             HStack(spacing: 8) {
                 if isLoading {
                     ProgressView().controlSize(.small)
-                        .accessibilityLabel("Refreshing fleet overview")
+                        .accessibilityLabel("Refreshing Fleet")
                 }
                 PNPButton(title: L("Refresh"), icon: "arrow.clockwise") {
                     reloads += 1
@@ -90,13 +90,16 @@ struct FleetView: View {
                 totalTile(tile)
                 if let breakdown = tile.breakdown {
                     Card(padding: 12) {
-                        DevicePlatformBar(breakdown: breakdown, opens: Self.segmentQuery)
+                        let isSchool = workspace.isSchoolWorkspace
+                        DevicePlatformBar(breakdown: breakdown) {
+                            Self.segmentQuery($0, isSchool: isSchool)
+                        }
                     }
                 }
             }
             PlatformOverviewSection(overview: row.platforms, figure: .fleet)
             FleetStoreCards(counts: currentCounts)
-            FleetDeviceMapsSection(summary: summary)
+            FleetDeviceMapsSection(summary: summary, isSchool: workspace.isSchoolWorkspace)
         } else {
             Card(padding: 18) {
                 Text("Run a schedule or generate a report for this workspace to create its first summary.")
@@ -151,8 +154,10 @@ struct FleetView: View {
     }
 
     /// A platform bar segment's devices, carrying its count as Fleet's figure; nil for Other.
-    static func segmentQuery(_ segment: DevicePlatformBreakdown.Segment) -> DeviceQuery? {
-        segment.platforms.map {
+    static func segmentQuery(
+        _ segment: DevicePlatformBreakdown.Segment, isSchool: Bool
+    ) -> DeviceQuery? {
+        segment.platforms(school: isSchool).map {
             DeviceQuery(platforms: $0, shown: ShownFigure(count: segment.count, figure: .fleet))
         }
     }

@@ -106,7 +106,7 @@ extension DemoData {
         let prestage: MobileDevicePrestage? = supervised
             ? MobileDevicePrestage(
                 mobileDevicePrestageId: isIPad ? "1" : "2",
-                profileName: isIPad ? L("Meridian iPad ADE") : L("Meridian iPhone ADE"))
+                profileName: isIPad ? "Meridian iPad ADE" : "Meridian iPhone ADE")
             : nil
         let general = MobileDeviceGeneral(
             displayName: displayName,
@@ -119,17 +119,17 @@ extension DemoData {
             activationLockEnabled: i % 6 != 0,
             passcodeCompliant: i % 8 != 0,
             dataProtectionEnabled: true,
-            jailbreakDetected: L("None"),
+            jailbreakDetected: "None",
             enrollmentMethodPrestage: prestage
         )
         let userLoc = MobileDeviceUserLocation(
             username: owner.user,
-            emailAddress: L("\(owner.user)@meridian.health"),
+            emailAddress: "\(owner.user)@meridian.health",
             department: owner.dept,
-            building: i % 2 == 0 ? L("Meridian East") : L("HQ")
+            building: i % 2 == 0 ? "Meridian East" : "HQ"
         )
         let apps: [MobileDeviceApplication] = (0..<((i * 3) % 12)).map { idx in
-            MobileDeviceApplication(identifier: "com.demo.app\(idx)", name: L("Demo App \(idx)"))
+            MobileDeviceApplication(identifier: "com.demo.app\(idx)", name: "Demo App \(idx)")
         }
         return MobileDeviceInventoryItem(
             mobileDeviceId: "\(1000 + i)",
@@ -152,7 +152,7 @@ extension DemoData {
                 id: AnyCodable(tuple.0),
                 name: tuple.1,
                 category: tuple.2,
-                site: L("Default"),
+                site: "Default",
                 description: nil
             )
         }

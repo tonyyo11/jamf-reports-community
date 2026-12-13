@@ -81,9 +81,22 @@ struct FleetCountRowButton: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        if let query = row.query {
+            Button { query.open() } label: { content(chevron: true) }
+                .buttonStyle(.plain)
+                .disabled(row.count == 0)
+                .accessibilityHint(L("Opens Devices filtered to these devices."))
+                .help(L("Opens Devices filtered to these devices."))
+        } else {
+            content(chevron: false)
+                .accessibilityElement(children: .combine)
+                .help(row.help?.text ?? "")
+        }
+    }
+
+    private func content(chevron: Bool) -> some View {
         let share = total > 0 ? Double(row.count) / Double(total) * 100 : 0
-        Button { row.query.open() } label: {
-            HStack(spacing: 10) {
+        return HStack(spacing: 10) {
                 if let swatch {
                     RoundedRectangle(cornerRadius: 3).fill(swatch).frame(width: 12, height: 12)
                 }
@@ -103,15 +116,11 @@ struct FleetCountRowButton: View {
                 Image(systemName: "chevron.right")
                     .font(.caption2)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .opacity(chevron ? 1 : 0)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 3)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(row.count == 0)
-        .accessibilityHint(L("Opens Devices filtered to these devices."))
-        .help(L("Opens Devices filtered to these devices."))
     }
 }
 
@@ -240,7 +249,7 @@ struct FleetSchoolTiles: View {
                 ? sub(percentFormat.text(Double(row.count) / Double(reporting) * 100))
                 : L("Not reported"),
             fillsHeight: true,
-            action: reporting > 0 ? { row.query.open() } : nil,
+            action: reporting > 0 ? row.query.map { query in { query.open() } } : nil,
             actionHint: L("Opens Devices filtered to these devices."))
     }
 }

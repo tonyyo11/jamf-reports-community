@@ -54,9 +54,8 @@ struct DevicePlatformBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
+                // A label on the Button itself keeps its press action for VoiceOver.
                 .accessibilityLabel(L("\(segment.label), \(segment.count), opens Devices"))
-                .accessibilityAddTraits(.isButton)
                 .help(L("Opens Devices filtered to these devices."))
             } else {
                 legendLabel(segment)

@@ -40,8 +40,8 @@ final class FleetCountsTests: XCTestCase {
             + "counts only as Unmanaged; the Mac is left out")
         XCTAssertEqual(rows.map(\.count).reduce(0, +), 6, "the rows sum to the mobile devices")
         for row in rows {
-            XCTAssertEqual(row.query.apply(to: devices, resolved: .none).total, row.count)
-            XCTAssertEqual(row.query.shown?.count, row.count)
+            XCTAssertEqual(row.query?.apply(to: devices, resolved: .none).total, row.count)
+            XCTAssertEqual(row.query?.shown?.count, row.count)
         }
     }
 
@@ -56,7 +56,28 @@ final class FleetCountsTests: XCTestCase {
         XCTAssertEqual(rows.map(\.id), ["Institutional", "UserEnrollment"])
         XCTAssertEqual(rows.map(\.count), [2, 1], "the Mac with the same value is left out")
         XCTAssertEqual(rows.first?.label, "ADE / Institutional")
-        XCTAssertEqual(rows.first?.query.predicates, [.field(.enrollmentMethod, "Institutional")])
+        XCTAssertEqual(rows.first?.query?.predicates, [.field(.enrollmentMethod, "Institutional")])
+    }
+
+    /// Devices reporting no method get an unlinked row that says why, so the rows add up to the
+    /// mobile devices the card's shares divide by.
+    func testEnrollmentRowsCountTheDevicesReportingNoMethod() throws {
+        let devices = [
+            device("a", managed: true, supervised: true, method: "Institutional"),
+            device("b", managed: true, supervised: true),
+            device("c", managed: true, supervised: true),
+            device("mac", .macOS, managed: true, supervised: nil),
+        ]
+        let rows = FleetCounts.enrollmentRows(devices)
+        XCTAssertEqual(rows.map(\.count), [1, 2])
+        let missing = try XCTUnwrap(rows.last)
+        XCTAssertEqual(missing.label, "Not reported")
+        XCTAssertNil(missing.query)
+        XCTAssertEqual(missing.help, .enrollmentNotReported)
+        guard case .rows(let cardRows, let total)? = FleetCounts(
+            devices: devices, isSchool: false).enrollment else { return XCTFail("no card") }
+        XCTAssertEqual(cardRows.map(\.count).reduce(0, +), total)
+        XCTAssertEqual(total, 3)
     }
 
     func testEncryptionCountsOnOffAndNotReportedAndSaysWhenNotCollected() {
@@ -136,7 +157,8 @@ final class FleetCountsTests: XCTestCase {
         XCTAssertEqual(FleetCounts(devices: [], isSchool: false).unreadable, [])
     }
 
-    /// The light list row reports nothing: every device is Unknown and no method is listed.
+    /// The light list row reports nothing: every device is Unknown, and enrollment shows only
+    /// its unlinked Not reported row.
     func testLightMobileRowsAreUnknownWithNoEnrollmentMethod() {
         let devices = (0..<3).map { device("l\($0)", managed: nil, supervised: nil) }
         let fleet = FleetCounts(devices: devices, isSchool: false)
@@ -145,7 +167,9 @@ final class FleetCountsTests: XCTestCase {
         }
         XCTAssertEqual(counts(rows)["Unknown"], 3)
         XCTAssertEqual(total, 3)
-        XCTAssertEqual(fleet.enrollment, .rows([], total: 3))
+        XCTAssertEqual(fleet.enrollment, .rows([FleetCountRow(
+            unlinked: "notReported", label: "Not reported", count: 3,
+            help: .enrollmentNotReported)], total: 3))
     }
 
     func testMobileCardsSayWhenAFactWasNotCollected() {
@@ -265,10 +289,33 @@ final class FleetCountsTests: XCTestCase {
         ]
         XCTAssertEqual(Set(expected.keys), Set(DevicePlatformBreakdown.order))
         for (key, platforms) in expected {
-            let query = FleetView.segmentQuery(Segment(key: key, count: 7))
+            let query = FleetView.segmentQuery(Segment(key: key, count: 7), isSchool: false)
             XCTAssertEqual(query, platforms.map {
                 DeviceQuery(platforms: $0, shown: ShownFigure(count: 7, figure: .fleet))
             }, key)
         }
+    }
+
+    /// A Jamf School summary leaves out devices of no known platform, so its mobile links do.
+    func testSchoolMobileLinksLeaveOutUnknownPlatforms() {
+        let segment = DevicePlatformBreakdown.Segment(key: "Mobile", count: 50)
+        XCTAssertEqual(FleetView.segmentQuery(segment, isSchool: true)?.platforms,
+                       DevicePlatform.mobile.subtracting([.unknown]))
+        XCTAssertEqual(FleetView.segmentQuery(segment, isSchool: false)?.platforms,
+                       DevicePlatform.mobile)
+        let summary = DailySummary(
+            date: "2026-11-12", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            lastSeenBuckets: LastSeenBuckets(computers: nil, mobile: .init(underOneDay: 50)))
+        XCTAssertEqual(FleetDeviceMapTile.tiles(summary, isSchool: true).first?.rows.first?
+            .query.platforms, DevicePlatform.mobile.subtracting([.unknown]))
+        var ipad = FleetDevice(key: "i", source: .jamfSchool, platform: .iPadOS, name: "i",
+                               sourceID: "i", collected: Date())
+        ipad.staleAge = .days(0)
+        var other = ipad
+        (other.key, other.platform) = ("u", .unknown)
+        let query = DeviceQuery(platforms: DevicePlatform.mobile(school: true),
+                                predicates: [.ageBand(overDays: Int.min, upToDays: 0)])
+        XCTAssertEqual(query.apply(to: [ipad, other], resolved: .none).total, 1)
     }
 }

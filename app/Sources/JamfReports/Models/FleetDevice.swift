@@ -76,6 +76,12 @@ enum DevicePlatform: String, Codable, Sendable, CaseIterable {
     /// Every platform but macOS: what a mobile count opens.
     static let mobile = Set(allCases).subtracting([.macOS])
 
+    /// What a summary's mobile count opens: a Jamf School summary leaves out devices of no known
+    /// platform (`ReportEngine+SchoolSummary`), so its links do too.
+    static func mobile(school: Bool) -> Set<DevicePlatform> {
+        school ? mobile.subtracting([.unknown]) : mobile
+    }
+
     /// The platform word the summary and School rows use ("iPadOS", "macOS"); anything else is
     /// `unknown`.
     init(word: String?) {
