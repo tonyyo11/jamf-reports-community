@@ -4,8 +4,6 @@ import XCTest
 /// M6: the Fleet Overview's device tiles read the summary's four maps, and a map or bucket the
 /// summary lacks draws nothing rather than a 0.
 final class FleetDeviceMapTileTests: XCTestCase {
-    private typealias Row = FleetDeviceMapTile.Row
-
     private func summary(
         osMajorCounts: [String: Int]? = nil, modelFamilyCounts: [String: Int]? = nil,
         mobileFormFactorCounts: [String: Int]? = nil, lastSeenBuckets: LastSeenBuckets? = nil
@@ -39,9 +37,9 @@ final class FleetDeviceMapTileTests: XCTestCase {
                 mobile: .init(never: 3))))
         XCTAssertEqual(tiles.map(\.title), ["Macs last seen", "Mobile devices last seen"])
         // An unmeasured bucket is no row, never "0".
-        XCTAssertEqual(tiles[0].rows, [Row(label: "Under a day", count: 10),
-                                       Row(label: "7 days or more", count: 2)])
-        XCTAssertEqual(tiles[1].rows, [Row(label: "Never", count: 3)])
+        XCTAssertEqual(tiles[0].rows.map { [$0.label: $0.count] },
+                       [["Under a day": 10], ["7 days or more": 2]])
+        XCTAssertEqual(tiles[1].rows.map { [$0.label: $0.count] }, [["Never": 3]])
     }
 
     /// Demo mode draws the tiles from the same 524 Macs and 25 mobile devices its screens list.

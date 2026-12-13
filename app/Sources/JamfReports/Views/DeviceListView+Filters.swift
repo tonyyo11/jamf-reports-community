@@ -9,11 +9,13 @@ extension DeviceListView {
             WrappingRow(spacing: 8) {
                 TextField(L("Search name, serial, user, asset tag, ID"), text: $query.search)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 240)
+                    .frame(width: 190)
                 if computed.platformCounts.count > 1 { platformPicker(computed) }
                 Toggle(L("Needs attention"), isOn: needsAttention)
                     .toggleStyle(.button)
-                if !Self.groupChoices(
+                if Self.showsReasonMenu(query) {
+                    reasonMenu(computed)
+                } else if !Self.groupChoices(
                     offered: computed.offered,
                     attention: query.predicates.contains(.needsAttention)).isEmpty {
                     groupPicker(computed)
@@ -59,6 +61,7 @@ extension DeviceListView {
             }
         }
         .pickerStyle(.menu)
+        .labelsHidden()
         .fixedSize()
     }
 
@@ -71,17 +74,57 @@ extension DeviceListView {
     }
 
     private func groupPicker(_ computed: DeviceListComputed) -> some View {
+        groupChoicesPicker(computed)
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .fixedSize()
+    }
+
+    /// Items that name themselves, so the menu needs no label beside it.
+    private func groupChoicesPicker(_ computed: DeviceListComputed) -> some View {
         let choices = Self.groupChoices(
             offered: computed.offered, attention: query.predicates.contains(.needsAttention))
         return Picker(L("Group by"), selection: $query.group) {
-            Text(L("None")).tag(DeviceGroupField?.none)
+            Text(L("No grouping")).tag(DeviceGroupField?.none)
             ForEach(choices, id: \.self) { field in
-                Text(DeviceListText.groupFieldTitle(field))
+                Text(L("Group by: \(DeviceListText.groupFieldTitle(field))"))
                     .tag(DeviceGroupField?.some(field))
             }
         }
-        .pickerStyle(.menu)
+    }
+
+    /// In Group by's place while a reason can be chosen: the reasons with their counts, then
+    /// the same groupings, both settable at once.
+    private func reasonMenu(_ computed: DeviceListComputed) -> some View {
+        let chosen = Self.chosenReason(query)
+        return Menu {
+            Picker(L("Reason"), selection: reasonChoice) {
+                Text(L("All reasons")).tag(ReasonChoice.all)
+                if chosen == .several { Text(L("Several reasons")).tag(ReasonChoice.several) }
+                ForEach(computed.reasonOptions, id: \.reason) { option in
+                    Text(L("\(option.reason.title) (\(option.count))"))
+                        .tag(ReasonChoice.one(option.reason))
+                }
+            }
+            .pickerStyle(.inline)
+            groupChoicesPicker(computed).pickerStyle(.inline)
+        } label: {
+            Text(Self.reasonMenuTitle(chosen))
+        }
         .fixedSize()
+        .accessibilityLabel(L("Reason and grouping"))
+    }
+
+    private var reasonChoice: Binding<ReasonChoice> {
+        Binding(
+            get: { Self.chosenReason(query) },
+            set: { choice in
+                switch choice {
+                case .all: query = Self.choosingReason(nil, in: query)
+                case .one(let reason): query = Self.choosingReason(reason, in: query)
+                case .several: break
+                }
+            })
     }
 
     private func exportButton(_ computed: DeviceListComputed) -> some View {

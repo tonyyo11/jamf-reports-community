@@ -6,6 +6,8 @@ import SwiftUI
 /// device list. Draws nothing when the newest summary has no OS map.
 struct PlatformOverviewSection: View {
     let overview: PlatformOverview
+    /// What the Devices list says a count was: Fleet's (`.fleet`) or another screen's.
+    var figure: ShownFigure.Figure = .other
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
 
@@ -13,7 +15,8 @@ struct PlatformOverviewSection: View {
         if !overview.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(overview.platforms, id: \.name) { platform in
-                    PlatformOverviewCard(platform: platform, opens: query(for: platform))
+                    PlatformOverviewCard(
+                        platform: platform, opens: query(for: platform), figure: figure)
                 }
                 if overview.platformsOmitted > 0 {
                     Text("\(overview.platforms.count) of \(overview.platforms.count + overview.platformsOmitted) shown")
@@ -21,8 +24,15 @@ struct PlatformOverviewSection: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
                 if overview.mobileOSCurrent != nil || overview.mobileJailbroken != nil {
-                    MobileFiguresCard(osCurrent: overview.mobileOSCurrent,
-                                      jailbroken: overview.mobileJailbroken)
+                    MobileFiguresCard(
+                        osCurrent: overview.mobileOSCurrent, jailbroken: overview.mobileJailbroken,
+                        jailbreakQuery: overview.mobileJailbroken.flatMap { count in
+                            Self.jailbreakQuery(
+                                count: count, figure: figure,
+                                collected: workspace.opensDeviceList
+                                    && workspace.fleetDevices.state == .loaded
+                                    && workspace.fleetDevices.notCollected[.jailbreak] == nil)
+                        })
                 }
             }
         }
@@ -38,14 +48,37 @@ struct PlatformOverviewSection: View {
     ) -> DeviceQuery? {
         opensDeviceList ? platform.query : nil
     }
+
+    /// The jailbroken mobile devices, where the store collected the reading; nil leaves the
+    /// count as text with help saying why.
+    static func jailbreakQuery(
+        count: Int, figure: ShownFigure.Figure, collected: Bool
+    ) -> DeviceQuery? {
+        guard collected else { return nil }
+        return DeviceQuery(
+            platforms: DevicePlatform.mobile, predicates: [.reading(.jailbreak, .on)],
+            shown: ShownFigure(count: count, figure: figure))
+    }
 }
 
 private struct PlatformOverviewCard: View {
     let platform: PlatformOverview.Platform
     let opens: DeviceQuery?
+    let figure: ShownFigure.Figure
 
     private func versionQuery(_ version: PlatformOverview.Platform.Version) -> DeviceQuery? {
-        opens == nil ? nil : platform.query(for: version)
+        guard opens != nil, var query = platform.query(for: version) else { return nil }
+        query.shown?.figure = figure
+        return query
+    }
+
+    /// Every device of the platform, carrying the card's count.
+    private var allQuery: DeviceQuery? {
+        opens.map {
+            var query = $0
+            query.shown = ShownFigure(count: platform.devices, figure: figure)
+            return query
+        }
     }
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast
@@ -73,9 +106,9 @@ private struct PlatformOverviewCard: View {
         HStack {
             SectionHeader(title: platform.name)
             Spacer(minLength: 8)
-            if let opens {
+            if let allQuery {
                 PNPButton(title: L("View all \(platform.name) devices"),
-                          icon: Tab.devices.sfSymbol, size: .sm) { opens.open() }
+                          icon: Tab.devices.sfSymbol, size: .sm) { allQuery.open() }
                     .help(L("Open \(Tab.devices.label)"))
             }
         }
@@ -84,7 +117,9 @@ private struct PlatformOverviewCard: View {
     private var tiles: some View {
         EqualHeightTileGrid(minTileWidth: 140) {
             StatTile(label: L("Devices"), value: "\(platform.devices)",
-                     sub: L("Reporting an OS version"), fillsHeight: true, labelLineLimit: 2)
+                     sub: L("Reporting an OS version"), fillsHeight: true, labelLineLimit: 2,
+                     action: allQuery.map { query in { query.open() } },
+                     actionHint: L("Opens Devices filtered to these devices."))
             if let families = platform.modelFamilies {
                 StatTile(label: L("Model families"), value: "\(families)",
                          sub: L("Kinds of Mac reported"), fillsHeight: true, labelLineLimit: 2)
@@ -97,6 +132,7 @@ private struct PlatformOverviewCard: View {
                 StatTile(label: L("Security gaps"), value: "\(gaps)",
                          sub: L("Failed FileVault, SIP and Firewall checks, summed over Macs"),
                          fillsHeight: true, labelLineLimit: 2)
+                    .help(CountHelp.platformSecurityGaps.text)
             }
         }
     }
@@ -252,6 +288,7 @@ private struct PlatformAdoptionChart: View {
 private struct MobileFiguresCard: View {
     let osCurrent: MobileSummary.Share?
     let jailbroken: Int?
+    let jailbreakQuery: DeviceQuery?
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -273,7 +310,10 @@ private struct MobileFiguresCard: View {
                     }
                     if let jailbroken {
                         StatTile(label: L("Jailbroken"), value: "\(jailbroken)",
-                                 sub: L("Mobile devices of every type"), fillsHeight: true)
+                                 sub: L("Mobile devices of every type"), fillsHeight: true,
+                                 action: jailbreakQuery.map { query in { query.open() } },
+                                 actionHint: L("Opens Devices filtered to these devices."))
+                            .help(jailbreakQuery == nil ? CountHelp.jailbreakNotCollected.text : "")
                     }
                 }
             }

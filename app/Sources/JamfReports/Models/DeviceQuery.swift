@@ -103,7 +103,12 @@ struct DeviceQuery: Codable, Sendable, Equatable {
 indirect enum DevicePredicate: Codable, Hashable, Sendable {
     case needsAttention
     case reason(AttentionReason)
-    case ageBand(overDays: Int, upToDays: Int?)
+    /// Days since last contact in (over, upTo]; no upper bound also matches never contacted,
+    /// unless `excludesNever` (Fleet's "7 days or more" band, whose never-seen row is apart). An
+    /// older saved query has no `excludesNever` and decodes as nil.
+    case ageBand(overDays: Int, upToDays: Int?, excludesNever: Bool? = nil)
+    /// Never contacted (`StaleAge.never`).
+    case neverSeen
     case reading(DeviceFact, ReadingState)
     case field(DeviceField, String)
     case anyOf([DevicePredicate])
@@ -114,10 +119,10 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         switch self {
         case .needsAttention: return !device.reasons.isEmpty
         case .reason(let reason): return device.reasons.contains(reason)
-        case .ageBand(let over, let upTo):
+        case .ageBand(let over, let upTo, let excludesNever):
             switch device.staleAge {
             case nil: return false
-            case .never?: return upTo == nil
+            case .never?: return upTo == nil && excludesNever != true
             case .days(let days)?: return days > over && upTo.map { days <= $0 } ?? true
             }
         case .reading(let fact, let state):
@@ -125,6 +130,7 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         case .field(let field, let value): return field.value(of: device) == value
         case .anyOf(let options): return options.contains { $0.matches(device, resolved: resolved) }
         // Matches nothing while its set is still being resolved.
+        case .neverSeen: return device.staleAge == .never
         case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false
         case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
         }
@@ -279,7 +285,8 @@ struct ShownFigure: Codable, Sendable, Equatable {
     var count: Int
     var figure: Figure
 
-    enum Figure: String, Codable, Sendable, Equatable { case staleMacs, activeMacs, other }
+    /// `fleet`: a Fleet count, from the summary written at collect time.
+    enum Figure: String, Codable, Sendable, Equatable { case staleMacs, activeMacs, fleet, other }
 }
 
 struct DeviceQueryResult: Sendable, Equatable {

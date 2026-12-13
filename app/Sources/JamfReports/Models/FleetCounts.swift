@@ -14,7 +14,7 @@ struct FleetCountRow: Sendable, Equatable, Identifiable {
         // calculator. Off the main actor, a pass per row; revisit if a large fleet shows it.
         let count = query.apply(to: devices, resolved: DeviceQueryInputs.none).total
         var query = query
-        query.shown = ShownFigure(count: count, figure: .other)
+        query.shown = ShownFigure(count: count, figure: .fleet)
         self.id = id
         self.label = label
         self.count = count
@@ -40,6 +40,14 @@ struct FleetCounts: Sendable, Equatable {
     /// read, as the Devices list says it: its rows are missing from every card.
     var unreadable: [String] = []
 
+    /// The workspace's data folder could not be read: the store names no source, and marks
+    /// every fact unreadable with the one reason.
+    static func folderUnreadable(_ notCollected: [DeviceFact: NotCollectedReason]) -> String? {
+        let reasons = Set(DeviceFact.allCases.map { notCollected[$0] })
+        guard reasons.count == 1, case .unreadable(let why)?? = reasons.first else { return nil }
+        return why
+    }
+
     /// Managed and Supervised as the School Devices tiles count them, with the devices
     /// reporting each (the percentages' denominators).
     struct SchoolCounts: Sendable, Equatable {
@@ -49,12 +57,15 @@ struct FleetCounts: Sendable, Equatable {
         var supervisedReporting: Int
     }
 
-    init(devices: [FleetDevice], isSchool: Bool, unreadable: [DeviceSource: String] = [:]) {
+    init(
+        devices: [FleetDevice], isSchool: Bool, unreadable: [DeviceSource: String] = [:],
+        notCollected: [DeviceFact: NotCollectedReason] = [:]
+    ) {
         self.unreadable = DeviceSource.allCases.compactMap { source in
             unreadable[source].map { why in
                 L("\(DeviceListText.sourceName(source)) could not be read: \(why)")
             }
-        }
+        } + (Self.folderUnreadable(notCollected).map { [$0] } ?? [])
         if isSchool {
             school = Self.school(devices)
         } else {

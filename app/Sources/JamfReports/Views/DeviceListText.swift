@@ -37,9 +37,15 @@ enum DeviceListText {
         case .needsAttention: L("Needs attention")
         case .reason(.stale): L("Stale: \(staleRule(rule, sources: sources))")
         case .reason(let reason): reason.title
-        case .ageBand(let over, let upTo?) where over < 0: L("In contact within \(upTo) days")
-        case .ageBand(let over, let upTo?): L("No contact for \(over) to \(upTo) days")
-        case .ageBand(let over, nil): L("No contact for over \(over) days")
+        // Fleet's last-seen bands (`FleetDeviceMapTile`) in its own words; under a day takes in
+        // the negative days a future date gives.
+        case .ageBand(let over, 0?, _) where over < 0: L("Last seen under a day")
+        case .ageBand(0, 6?, _): L("Last seen 1 to 6 days ago")
+        case .ageBand(6, nil, true?): L("Last seen 7 days ago or more")
+        case .ageBand(let over, let upTo?, _) where over < 0: L("In contact within \(upTo) days")
+        case .ageBand(let over, let upTo?, _): L("No contact for \(over) to \(upTo) days")
+        case .ageBand(let over, nil, _): L("No contact for over \(over) days")
+        case .neverSeen: L("Never seen")
         case .reading(let fact, let state): L("\(fact.title): \(stateText(state))")
         case .field(let field, let value): L("\(fieldTitle(field)): \(value)")
         case .anyOf(let options):
@@ -257,6 +263,14 @@ enum DeviceListText {
                 ? L("\(undated) more has no usable contact date: none, one in the future, or no Jamf binary.")
                 : L("\(undated) more have no usable contact date: none, one in the future, or no Jamf binary.")
             return [overview, list, more].joined(separator: " ")
+        case .fleet:
+            let fleet = [L("Fleet shows \(shown.count), counted when data was collected."),
+                         L("This list shows \(listed) from the device inventory.")]
+            guard noBinary > 0 else { return fleet.joined(separator: " ") }
+            let more = noBinary == 1
+                ? L("\(noBinary) more has no Jamf binary and is listed under that reason.")
+                : L("\(noBinary) more have no Jamf binary and are listed under that reason.")
+            return (fleet + [more]).joined(separator: " ")
         case .activeMacs, .other:
             return [L("The Overview shows \(shown.count), counted when data was collected."),
                     L("This list shows \(listed) from the device inventory.")].joined(separator: " ")

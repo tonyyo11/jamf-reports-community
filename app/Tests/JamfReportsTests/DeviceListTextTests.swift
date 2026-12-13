@@ -93,6 +93,14 @@ final class DeviceListTextTests: XCTestCase {
         XCTAssertEqual(
             DeviceListText.filters(others, rule: rule, sources: [.jamfProComputer], asOf: nil),
             "Needs attention · High risk · No contact for 30 to 90 days · Enrolled · No prestage")
+        // Fleet's bands in its own words, not "No contact for 0 to 6 days".
+        let fleet: [DevicePredicate] = [
+            .ageBand(overDays: Int.min, upToDays: 0), .ageBand(overDays: 0, upToDays: 6),
+            .ageBand(overDays: 6, upToDays: nil, excludesNever: true), .neverSeen,
+        ]
+        XCTAssertEqual(fleet.map { DeviceListText.words($0, rule: rule, sources: []) },
+                       ["Last seen under a day", "Last seen 1 to 6 days ago",
+                        "Last seen 7 days ago or more", "Never seen"])
         let query = DeviceQuery(
             platforms: [.macOS],
             predicates: [.reason(.stale), .reading(.fileVault, .off),

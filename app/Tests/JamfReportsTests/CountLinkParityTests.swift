@@ -32,6 +32,15 @@ final class CountLinkParityTests: XCTestCase {
 
     /// Two Macs out of contact; one has no Jamf binary. The summary counts both, the list one.
     private func staleFixture() throws -> [FleetDevice] {
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: true, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        facts.macRecords = try staleRecords()
+        facts.judgedAt[.jamfProComputer] = now
+        return FleetDeviceStore.derive(facts, rules: rules)
+    }
+
+    private func staleRecords() throws -> [DeviceInventoryRecord] {
         let base = try XCTUnwrap(DemoData.deviceSnapshot.devices.first)
         let old = now.addingTimeInterval(-90 * 86_400)
         func mac(_ id: String, _ change: (inout DeviceInventoryRecord) -> Void) -> DeviceInventoryRecord {
@@ -42,18 +51,13 @@ final class CountLinkParityTests: XCTestCase {
             change(&record)
             return record
         }
-        let source = FleetDeviceStore.Source(
-            workspace: "t", demoMode: true, school: false, protect: false)
-        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
-        facts.macRecords = [
+        return [
             mac("9101") { _ in },
             mac("9102") { r in
                 (r.checkInDate, r.daysSinceContact, r.lastContact) = (nil, nil, "")
                 (r.managedState, r.neverInventoried) = ("Unmanaged", true)
             },
         ]
-        facts.judgedAt[.jamfProComputer] = now
-        return FleetDeviceStore.derive(facts, rules: rules)
     }
 
     func testStaleMacsDifferWhenAMacHasNoJamfBinary() throws {
@@ -74,6 +78,76 @@ final class CountLinkParityTests: XCTestCase {
         let count = query.apply(to: try staleFixture(), resolved: .none).total
         XCTAssertEqual(count, 1)
         XCTAssertNil(sentence(query, listed: count))
+    }
+
+    // MARK: - Fleet's links
+
+    private func lastSeenSummary() -> DailySummary {
+        DailySummary(
+            date: "2026-11-12", totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            lastSeenBuckets: LastSeenBuckets(
+                computers: .init(underOneDay: 2, underSevenDays: 3, sevenDaysOrMore: 4, never: 1),
+                mobile: .init(underOneDay: 5)))
+    }
+
+    /// Each last-seen row opens its band on its half's platforms, carrying the summary's count.
+    func testFleetsLastSeenRowsOpenTheirBands() throws {
+        let tiles = FleetDeviceMapTile.tiles(lastSeenSummary())
+        XCTAssertEqual(tiles.count, 2)
+        let bands: [DevicePredicate] = [
+            .ageBand(overDays: Int.min, upToDays: 0), .ageBand(overDays: 0, upToDays: 6),
+            .ageBand(overDays: 6, upToDays: nil, excludesNever: true), .neverSeen,
+        ]
+        XCTAssertEqual(tiles[0].rows.map(\.query), zip(bands, [2, 3, 4, 1]).map {
+            DeviceQuery(platforms: [.macOS], predicates: [$0],
+                        shown: ShownFigure(count: $1, figure: .fleet))
+        })
+        XCTAssertEqual(tiles[1].rows.map(\.query), [DeviceQuery(
+            platforms: DevicePlatform.mobile, predicates: [bands[0]],
+            shown: ShownFigure(count: 5, figure: .fleet))])
+    }
+
+    /// A Mac band's list leaves out Macs with no Jamf binary; the sentence says how many, and
+    /// each such Mac sits in exactly one band.
+    func testTheFleetSentenceCountsMacsWithNoBinary() throws {
+        let records = try staleRecords()
+        let bands: [DevicePredicate] = [
+            .ageBand(overDays: Int.min, upToDays: 0), .ageBand(overDays: 0, upToDays: 6),
+            .ageBand(overDays: 6, upToDays: nil, excludesNever: true), .neverSeen,
+        ]
+        let perBand = bands.map {
+            FleetDeviceStore.noBinaryMacs(in: $0, records: records, rule: rule, now: now)
+        }
+        XCTAssertEqual(perBand.reduce(0, +), 1, "\(perBand)")
+        let query = DeviceQuery(platforms: [.macOS], predicates: [bands[2]],
+                                shown: ShownFigure(count: 2, figure: .fleet))
+        XCTAssertEqual(DeviceListView.fleetBand(query), bands[2])
+        var mobile = query
+        mobile.platforms = DevicePlatform.mobile
+        XCTAssertNil(DeviceListView.fleetBand(mobile), "only a Mac band has no-binary Macs")
+        var overview = query
+        overview.shown?.figure = .other
+        XCTAssertNil(DeviceListView.fleetBand(overview))
+        XCTAssertEqual(
+            sentence(query, listed: 1, noBinary: 1),
+            "Fleet shows 2, counted when data was collected. "
+                + "This list shows 1 from the device inventory. "
+                + "1 more has no Jamf binary and is listed under that reason.")
+        XCTAssertEqual(
+            sentence(query, listed: 1),
+            "Fleet shows 2, counted when data was collected. "
+                + "This list shows 1 from the device inventory.")
+    }
+
+    /// Jailbroken opens the mobile devices with the reading on, only where it was collected.
+    func testJailbrokenOpensOnlyWhereCollected() {
+        XCTAssertNil(PlatformOverviewSection.jailbreakQuery(count: 2, figure: .fleet,
+                                                            collected: false))
+        XCTAssertEqual(
+            PlatformOverviewSection.jailbreakQuery(count: 2, figure: .fleet, collected: true),
+            DeviceQuery(platforms: DevicePlatform.mobile, predicates: [.reading(.jailbreak, .on)],
+                        shown: ShownFigure(count: 2, figure: .fleet)))
     }
 
     // MARK: - The Overview's links on the demo fleet
@@ -318,6 +392,8 @@ final class CountLinkParityTests: XCTestCase {
             .benchmarkRuleFailures: "Collected data holds each device's total, not which rules it failed.",
             .patchOnLatest: pairs, .patchFleetCompliance: pairs,
             .securityActionItems: "Counts failed checks. A Mac with two gaps counts twice.",
+            .platformSecurityGaps: "Counts failed checks. A Mac with two gaps counts twice.",
+            .jailbreakNotCollected: "The device list has no jailbreak reading for this workspace.",
             .serverAuditAffected: "The server returns a number, not devices.",
             .deploymentHealth: server, .blueprintRow: server, .groupMembers: server,
             .schoolInJamfSchool: server,

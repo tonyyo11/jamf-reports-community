@@ -198,6 +198,18 @@ struct DeviceListView: View {
         }
     }
 
+    /// A Fleet link's Mac last-seen band, whose no-binary Macs the summary counted and the list
+    /// holds under that reason; nil for any other link.
+    static func fleetBand(_ query: DeviceQuery) -> DevicePredicate? {
+        guard query.shown?.figure == .fleet, query.platforms == [.macOS] else { return nil }
+        return query.predicates.first {
+            switch $0 {
+            case .ageBand, .neverSeen: true
+            default: false
+            }
+        }
+    }
+
     /// Resolves the query's device sets on the main actor, then applies it off it. A later
     /// query or load cancels this one before it lands.
     private func compute() async {
@@ -211,7 +223,11 @@ struct DeviceListView: View {
         let revision = store.revision
         let inputs = await store.resolve(query)
         let devices = store.devices
-        let noBinary = query.shown?.figure == .staleMacs ? store.staleWithoutBinaryCount() : 0
+        let noBinary: Int = switch query.shown?.figure {
+        case .staleMacs?: store.staleWithoutBinaryCount()
+        case .fleet?: Self.fleetBand(query).map(store.noBinaryMacs(in:)) ?? 0
+        default: 0
+        }
         let result = await Task.detached(priority: .userInitiated) {
             DeviceListComputed(
                 devices: devices, query: query, inputs: inputs, noBinary: noBinary,
@@ -237,6 +253,71 @@ struct DeviceListView: View {
         var query = query
         query.sort = DeviceSort(column: DeviceSort.name, ascending: true)
         return query
+    }
+
+    // MARK: - Reason
+
+    /// The Reason menu's choice: every reason, one, or a link's `anyOf` of several.
+    enum ReasonChoice: Hashable { case all, one(AttentionReason), several }
+
+    /// A `.reason`, or an `anyOf` made only of reasons (a link's several reasons).
+    nonisolated static func isReasonPredicate(_ predicate: DevicePredicate) -> Bool {
+        switch predicate {
+        case .reason: true
+        case .anyOf(let options):
+            !options.isEmpty && options.allSatisfy {
+                if case .reason = $0 { true } else { false }
+            }
+        default: false
+        }
+    }
+
+    /// The menu shows while Needs attention is on or any reason filter is, so a chosen reason is
+    /// never a hidden filter.
+    nonisolated static func showsReasonMenu(_ query: DeviceQuery) -> Bool {
+        query.predicates.contains { $0 == .needsAttention || isReasonPredicate($0) }
+    }
+
+    nonisolated static func withoutReasons(_ query: DeviceQuery) -> DeviceQuery {
+        var query = query
+        query.predicates.removeAll(where: isReasonPredicate)
+        return query
+    }
+
+    nonisolated static func chosenReason(_ query: DeviceQuery) -> ReasonChoice {
+        let reasons = query.predicates.filter(isReasonPredicate)
+        guard let only = reasons.first else { return .all }
+        if reasons.count == 1, case .reason(let reason) = only { return .one(reason) }
+        return .several
+    }
+
+    /// Replaces every reason filter with `reason`, or clears them for nil.
+    nonisolated static func choosingReason(
+        _ reason: AttentionReason?, in query: DeviceQuery
+    ) -> DeviceQuery {
+        var query = withoutReasons(query)
+        if let reason { query.predicates.append(.reason(reason)) }
+        return query
+    }
+
+    /// Each reason present, in severity order, with every device that has it: a device with two
+    /// reasons counts under both.
+    nonisolated static func reasonOptions(
+        _ rows: [FleetDevice]
+    ) -> [(reason: AttentionReason, count: Int)] {
+        var counts: [AttentionReason: Int] = [:]
+        for row in rows { for reason in Set(row.reasons) { counts[reason, default: 0] += 1 } }
+        return AttentionReason.allInOrder.compactMap { reason in
+            counts[reason].map { (reason, $0) }
+        }
+    }
+
+    nonisolated static func reasonMenuTitle(_ choice: ReasonChoice) -> String {
+        switch choice {
+        case .all: L("All reasons")
+        case .one(let reason): reason.title
+        case .several: L("Several reasons")
+        }
     }
 
     /// The query with Needs attention turned on or off. On, it groups and sorts by reason unless
@@ -270,6 +351,8 @@ struct DeviceListComputed: Sendable {
     let columns: [DeviceColumn]
     let offered: [DeviceGroupField]
     let platformCounts: [(platform: DevicePlatform, count: Int)]
+    /// The Reason menu's reasons, counted with every reason filter off; empty while it is hidden.
+    let reasonOptions: [(reason: AttentionReason, count: Int)]
     /// The sources of the devices on the listed platforms, for the stale wording and the dates.
     let sources: Set<DeviceSource>
     let noBinary: Int
@@ -298,6 +381,10 @@ struct DeviceListComputed: Sendable {
         platformCounts = DeviceListText.platformCounts(
             devices, listed: query.platforms.isEmpty
                 ? result.rows : anyPlatform.apply(to: devices, resolved: inputs).rows)
+        reasonOptions = DeviceListView.showsReasonMenu(query)
+            ? DeviceListView.reasonOptions(
+                DeviceListView.withoutReasons(query).apply(to: devices, resolved: inputs).rows)
+            : []
         sources = Set(devices.lazy
             .filter { query.platforms.isEmpty || query.platforms.contains($0.platform) }
             .map(\.source))

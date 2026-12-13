@@ -26,7 +26,8 @@ struct OutreachView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
-            if !workspace.demoMode {
+            if Self.showsCollectBanner(
+                loadedSource: loadedSource, dataSource: dataSource, demoMode: workspace.demoMode) {
                 CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
             }
             if loadedSource != dataSource {
@@ -46,6 +47,14 @@ struct OutreachView: View {
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
+    }
+
+    /// The banner reads the snapshot's cache source, which is the empty snapshot's until the
+    /// load lands: drawn earlier, it asks for a collect the workspace already has.
+    nonisolated static func showsCollectBanner(
+        loadedSource: String?, dataSource: String, demoMode: Bool
+    ) -> Bool {
+        !demoMode && loadedSource == dataSource
     }
 
     private var subtitle: String? {

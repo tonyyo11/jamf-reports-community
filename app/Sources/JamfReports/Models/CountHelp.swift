@@ -9,7 +9,8 @@ enum CountHelp: CaseIterable, Sendable {
     case mobileChange
     case benchmarkRuleFailures
     case patchOnLatest, patchFleetCompliance
-    case securityActionItems
+    case securityActionItems, platformSecurityGaps
+    case jailbreakNotCollected
     case serverAuditAffected
     case deploymentHealth, blueprintRow, groupMembers, schoolInJamfSchool
 
@@ -46,8 +47,10 @@ enum CountHelp: CaseIterable, Sendable {
             L("Collected data holds each device's total, not which rules it failed.")
         case .patchOnLatest, .patchFleetCompliance:
             L("Counts device-and-title pairs, not devices.")
-        case .securityActionItems:
+        case .securityActionItems, .platformSecurityGaps:
             L("Counts failed checks. A Mac with two gaps counts twice.")
+        case .jailbreakNotCollected:
+            L("The device list has no jailbreak reading for this workspace.")
         case .serverAuditAffected:
             L("The server returns a number, not devices.")
         case .deploymentHealth, .blueprintRow, .groupMembers, .schoolInJamfSchool:

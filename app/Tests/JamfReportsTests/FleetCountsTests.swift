@@ -228,4 +228,24 @@ final class FleetCountsTests: XCTestCase {
     private static let rules = DeviceRules(
         staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
         certWarningDays: 30, securityAgent: nil)
+
+    /// Every source unreadable leaves the store loaded with no devices: Fleet draws the warning
+    /// lines and no store card. An unreadable data folder names no source, so its one reason
+    /// is the line.
+    func testEveryUnreadableSourceStillSaysWhy() {
+        let sources = FleetCounts(devices: [], isSchool: false, unreadable: [
+            .jamfProComputer: "bad", .jamfProMobile: "worse",
+        ])
+        XCTAssertEqual(sources.unreadable, ["Jamf Pro computers could not be read: bad",
+                                            "Jamf Pro mobile devices could not be read: worse"])
+        XCTAssertNil(sources.fileVault)
+        XCTAssertNil(sources.supervision)
+        let folder = FleetCounts(devices: [], isSchool: true, notCollected: Dictionary(
+            uniqueKeysWithValues: DeviceFact.allCases.map { ($0, .unreadable("No folder")) }))
+        XCTAssertEqual(folder.unreadable, ["No folder"])
+        XCTAssertNil(folder.school)
+        XCTAssertTrue(FleetCounts(devices: [], isSchool: false,
+                                  notCollected: [.patchFailures: .unreadable("x")])
+            .unreadable.isEmpty, "one unreadable fact is the Devices list's line, not Fleet's")
+    }
 }

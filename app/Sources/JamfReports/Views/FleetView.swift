@@ -84,7 +84,7 @@ struct FleetView: View {
     private func workspaceDetail(_ row: FleetWorkspaceOverview) -> some View {
         if let summary = row.summary {
             totalTile(Self.totalTile(summary))
-            PlatformOverviewSection(overview: row.platforms)
+            PlatformOverviewSection(overview: row.platforms, figure: .fleet)
             FleetStoreCards(counts: currentCounts)
             FleetDeviceMapsSection(summary: summary)
         } else {
@@ -124,7 +124,7 @@ struct FleetView: View {
         return TotalTile(
             label: macsOnly ? L("Macs") : L("Devices"), count: count,
             query: DeviceQuery(platforms: macsOnly ? [.macOS] : [],
-                               shown: ShownFigure(count: count, figure: .other)),
+                               shown: ShownFigure(count: count, figure: .fleet)),
             breakdown: breakdown)
     }
 
@@ -149,8 +149,10 @@ struct FleetView: View {
         let devices = store.devices
         let isSchool = workspace.isSchoolWorkspace
         let unreadable = store.unreadable
+        let notCollected = store.notCollected
         let value = await Task.detached(priority: .userInitiated) {
-            FleetCounts(devices: devices, isSchool: isSchool, unreadable: unreadable)
+            FleetCounts(devices: devices, isSchool: isSchool, unreadable: unreadable,
+                        notCollected: notCollected)
         }.value
         guard !Task.isCancelled, revision == store.revision else { return }
         counts = (revision, value)

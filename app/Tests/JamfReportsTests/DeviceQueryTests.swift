@@ -39,6 +39,43 @@ final class DeviceQueryTests: XCTestCase {
             overDays: -1, upToDays: 30)])], search: "C")), ["c"])
     }
 
+    /// Fleet's last-seen bands: never seen apart, the oldest band without it, and under a day
+    /// taking in the negative days a future date gives. An open band without the flag still
+    /// matches never seen, as the Overview's links expect.
+    func testNeverSeenAndFleetsBands() {
+        let devices = [
+            device("never", age: .never), device("future", age: .days(-2)),
+            device("today", age: .days(0)), device("one", age: .days(1)),
+            device("six", age: .days(6)), device("seven", age: .days(7)), device("none"),
+        ]
+        func keys(_ predicate: DevicePredicate) -> [String] {
+            DeviceQuery(predicates: [predicate]).apply(to: devices, resolved: .none).rows
+                .map(\.key).sorted()
+        }
+        XCTAssertEqual(keys(.neverSeen), ["never"])
+        XCTAssertEqual(keys(.ageBand(overDays: Int.min, upToDays: 0)), ["future", "today"])
+        XCTAssertEqual(keys(.ageBand(overDays: 0, upToDays: 6)), ["one", "six"])
+        XCTAssertEqual(keys(.ageBand(overDays: 6, upToDays: nil, excludesNever: true)), ["seven"])
+        XCTAssertEqual(keys(.ageBand(overDays: 6, upToDays: nil)), ["never", "seven"])
+        XCTAssertEqual(keys(.ageBand(overDays: 6, upToDays: nil, excludesNever: false)),
+                       ["never", "seven"])
+    }
+
+    /// A query saved before `excludesNever` existed decodes with it nil, so its meaning holds.
+    func testAnOldSavedBandDecodes() throws {
+        let old = #"{"ageBand":{"overDays":30,"upToDays":90}}"#
+        XCTAssertEqual(try JSONDecoder().decode(DevicePredicate.self, from: Data(old.utf8)),
+                       .ageBand(overDays: 30, upToDays: 90, excludesNever: nil))
+        let open = #"{"ageBand":{"overDays":180}}"#
+        XCTAssertEqual(try JSONDecoder().decode(DevicePredicate.self, from: Data(open.utf8)),
+                       .ageBand(overDays: 180, upToDays: nil))
+        for predicate in [DevicePredicate.neverSeen,
+                          .ageBand(overDays: 6, upToDays: nil, excludesNever: true)] {
+            let data = try JSONEncoder().encode(predicate)
+            XCTAssertEqual(try JSONDecoder().decode(DevicePredicate.self, from: data), predicate)
+        }
+    }
+
     func testReadingStatesKeepAbsentApart() {
         let devices = [
             device("on", fileVault: .value(FleetDevice.on)),

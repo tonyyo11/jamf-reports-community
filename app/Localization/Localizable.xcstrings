@@ -18661,6 +18661,46 @@
         }
       }
     },
+    "%lld more has no Jamf binary and is listed under that reason." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weiterer hat keine Jamf-Binärdatei und ist unter diesem Grund aufgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tiene el binario de Jamf y se muestra bajo ese motivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de plus n'a pas de binaire Jamf et figure sous cette raison."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altro %lld non ha il binario Jamf ed è elencato sotto quel motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに%lld台はJamfバイナリがなく、その理由の下に表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não tem o binário do Jamf e aparece sob esse motivo."
+          }
+        }
+      }
+    },
     "%lld more has no usable contact date: none, one in the future, or no Jamf binary." : {
       "localizations" : {
         "de" : {
@@ -18697,6 +18737,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais %lld não tem uma data de contato utilizável: nenhuma, uma no futuro ou sem o binário do Jamf."
+          }
+        }
+      }
+    },
+    "%lld more have no Jamf binary and are listed under that reason." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weitere haben keine Jamf-Binärdatei und sind unter diesem Grund aufgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tienen el binario de Jamf y se muestran bajo ese motivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de plus n'ont pas de binaire Jamf et figurent sous cette raison."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri %lld non hanno il binario Jamf e sono elencati sotto quel motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに%lld台はJamfバイナリがなく、その理由の下に表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não têm o binário do Jamf e aparecem sob esse motivo."
           }
         }
       }
@@ -35444,6 +35524,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos os perfis"
+          }
+        }
+      }
+    },
+    "All reasons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Gründe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los motivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les raisons"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i motivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての理由"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os motivos"
           }
         }
       }
@@ -74741,6 +74861,46 @@
         }
       }
     },
+    "Fleet shows %lld, counted when data was collected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte zeigt %lld, gezählt bei der Datenerfassung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flota muestra %lld, contados al recopilar los datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parc affiche %lld, compté lors de la collecte des données."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parco dispositivi mostra %lld, contati alla raccolta dei dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートには%lldと表示されています（データ収集時に集計）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frota mostra %lld, contados quando os dados foram coletados."
+          }
+        }
+      }
+    },
     "Fleet-wide" : {
       "localizations" : {
         "de" : {
@@ -78530,6 +78690,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrupar por"
+          }
+        }
+      }
+    },
+    "Group by: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppieren nach: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar por: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grouper par : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raggruppa per: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループ化: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar por: %@"
           }
         }
       }
@@ -89400,6 +89600,126 @@
         }
       }
     },
+    "Last seen 1 to 6 days ago" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gesehen vor 1 bis 6 Tagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última conexión hace 1 a 6 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier contact il y a 1 à 6 jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimo contatto da 1 a 6 giorni fa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終確認が1〜6日前"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último contato há 1 a 6 dias"
+          }
+        }
+      }
+    },
+    "Last seen 7 days ago or more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gesehen vor 7 Tagen oder mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última conexión hace 7 días o más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier contact il y a 7 jours ou plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimo contatto 7 o più giorni fa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終確認が7日以上前"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último contato há 7 dias ou mais"
+          }
+        }
+      }
+    },
+    "Last seen under a day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gesehen vor weniger als einem Tag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última conexión hace menos de un día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier contact il y a moins d'un jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimo contatto meno di un giorno fa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終確認が1日未満"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último contato há menos de um dia"
+          }
+        }
+      }
+    },
     "Latest" : {
       "comment" : "Table column and tile label. Adjective, used as a noun: the newest one.",
       "localizations" : {
@@ -97548,6 +97868,46 @@
         }
       }
     },
+    "Never seen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie gesehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca visto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamais vu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mai visto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認履歴なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca visto"
+          }
+        }
+      }
+    },
     "Never synced" : {
       "localizations" : {
         "de" : {
@@ -100850,16 +101210,16 @@
     },
     "No contact for %lld to %lld days" : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Kontakt seit %lld bis %lld Tagen"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "No contact for %1$lld to %2$lld days"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Kontakt seit %lld bis %lld Tagen"
           }
         },
         "es" : {
@@ -102330,6 +102690,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum dado de grupo detectado"
+          }
+        }
+      }
+    },
+    "No grouping" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Gruppierung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin agrupar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun regroupement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun raggruppamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループ化なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem agrupamento"
           }
         }
       }
@@ -122807,6 +123207,46 @@
         }
       }
     },
+    "Reason and grouping" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grund und Gruppierung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivo y agrupación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raison et regroupement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivo e raggruppamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理由とグループ化"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivo e agrupamento"
+          }
+        }
+      }
+    },
     "Rebuild the schedule in the app first if you still need it. Then run: %@" : {
       "localizations" : {
         "de" : {
@@ -138959,6 +139399,46 @@
         }
       }
     },
+    "Several reasons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Gründe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varios motivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plusieurs raisons"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più motivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の理由"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vários motivos"
+          }
+        }
+      }
+    },
     "Severity" : {
       "localizations" : {
         "de" : {
@@ -149288,6 +149768,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O nível de aviso de falhas de implantação (%1$lld%%) está acima do nível crítico padrão (%2$lld%%)."
+          }
+        }
+      }
+    },
+    "The device list has no jailbreak reading for this workspace." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Geräteliste hat für diesen Arbeitsbereich keinen Jailbreak-Wert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de dispositivos no tiene lectura de jailbreak para este espacio de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des appareils n'a pas de relevé de jailbreak pour cet espace de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'elenco dei dispositivi non ha il dato sul jailbreak per questo spazio di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースのデバイス一覧には脱獄の値がありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de dispositivos não tem a leitura de jailbreak para este espaço de trabalho."
           }
         }
       }

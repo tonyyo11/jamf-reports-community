@@ -168,6 +168,30 @@ final class FleetDeviceStore {
         return count
     }
 
+    /// Macs with no Jamf binary whose contact date falls in a last-seen band (`ageBand` or
+    /// `neverSeen`). The summary bands them (`SummaryDeviceMaps.computers`); the list gives them
+    /// no age and holds them under that reason, so a Fleet band link says how many.
+    func noBinaryMacs(in band: DevicePredicate) -> Int {
+        guard let facts, let rule = rules?.staleRule else { return 0 }
+        return Self.noBinaryMacs(
+            in: band, records: macRecords, rule: rule,
+            now: Self.judgedAt(.jamfProComputer, in: facts))
+    }
+
+    /// Bands each record as the summary does: its own age, not the store's `judged` copy.
+    nonisolated static func noBinaryMacs(
+        in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule, now: Date
+    ) -> Int {
+        records.filter { record in
+            guard record.isBinaryMissing else { return false }
+            var probe = FleetDevice(
+                key: record.id, source: .jamfProComputer, platform: .macOS, sourceID: record.id,
+                collected: now)
+            probe.staleAge = record.staleAge(rule, now: now)
+            return band.matches(probe, resolved: DeviceQueryInputs.none)
+        }.count
+    }
+
     // MARK: - Resolve
 
     /// The device keys each `change` filter and the `noPrestage` predicate name, from the kept
