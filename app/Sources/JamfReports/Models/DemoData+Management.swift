@@ -92,6 +92,28 @@ extension DemoData {
         health: ManagementHealth(
             records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
             // The newest demo binary, so the server comparison counts what the fleet one did.
-            serverVersion: BinaryVersion("11.33.0"), sections: .empty, diskLevels: .defaults),
+            serverVersion: BinaryVersion("11.33.0"), sections: macSections, diskLevels: .defaults),
         tokens: enrollmentTokens, safetyNet: safetyNet)
+
+    /// The per-Mac section findings, on `outreachRecords`' IDs: an identity certificate
+    /// expiring, Macs with more than one admin and an admin without FileVault access, and one
+    /// boot volume past each disk level.
+    static let macSections: MacSectionFacts = {
+        let day: TimeInterval = 86_400
+        var facts = MacSectionFacts()
+        facts.certificates = [
+            "1002": .init(identityExpiries: [referenceDate.addingTimeInterval(21 * day)],
+                          identityUnknown: false),
+            "1003": .init(identityExpiries: [referenceDate.addingTimeInterval(400 * day)],
+                          identityUnknown: false),
+        ]
+        facts.accounts = [
+            "1002": .init(admins: 1, adminsWithoutFileVault: 0),
+            "1003": .init(admins: 2, adminsWithoutFileVault: 0),
+            "1004": .init(admins: 3, adminsWithoutFileVault: 1),
+            "1006": .init(admins: 2, adminsWithoutFileVault: 1),
+        ]
+        facts.bootPercentUsed = ["1002": 42, "1004": 84, "1005": 95]
+        return facts
+    }()
 }

@@ -17,9 +17,16 @@ extension DemoData {
             key: "vpp:1", label: ServerHealth.vppLabel, name: "Main",
             raw: ISO8601Time.string(vppExpires),
             warningDays: ManagementHealth.defaultWarningDays, now: referenceDate)
+        let ssoExpires = Calendar.current.date(byAdding: .day, value: 45, to: referenceDate)
+            ?? referenceDate
+        let sso = CredentialExpiry(
+            key: "sso", label: ServerHealth.ssoLabel, raw: Int(ssoExpires.timeIntervalSince1970),
+            warningDays: ManagementHealth.defaultWarningDays, now: referenceDate)
         var health = ServerHealth(credentials: [
             .init(key: "ca", label: "Built-in CA",
                   fact: .value(.credential(credential), stale: nil)),
+            .init(key: "sso", label: ServerHealth.ssoLabel,
+                  fact: .value(.credential(sso), stale: nil)),
             .init(key: "vpp:1", label: ServerHealth.vppLabel,
                   fact: .value(.credential(token), stale: nil), name: "Main"),
         ])
