@@ -340,7 +340,7 @@ struct ReportsView: View {
         EmptyStateView(
             systemImage: "doc.badge.plus",
             title: L("No reports yet"),
-            message: L("Reports are generated from the Overview screen using jamf-cli snapshots and optionally a CSV export."),
+            message: L("Reports are generated from the Overview screen using jamf-cli snapshots."),
             primaryAction: EmptyStateAction(
                 label: L("Go to Overview"),
                 icon: "house"

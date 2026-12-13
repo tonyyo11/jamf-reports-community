@@ -12743,16 +12743,16 @@
     },
     "%lld (%lld inactive)" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld (%2$lld inactive)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld (%2$lld inaktiv)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld (%2$lld inactive)"
           }
         },
         "es" : {
@@ -12789,16 +12789,16 @@
     },
     "%lld (%lld inactive, %lld invalid)" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld (%2$lld inactive, %3$lld invalid)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld (%2$lld inaktiv, %3$lld ungültig)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld (%2$lld inactive, %3$lld invalid)"
           }
         },
         "es" : {
@@ -12835,16 +12835,16 @@
     },
     "%lld (%lld invalid)" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld (%2$lld invalid)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld (%2$lld ungültig)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld (%2$lld invalid)"
           }
         },
         "es" : {
@@ -23398,16 +23398,16 @@
     },
     "%lld, oldest %lldd" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld, oldest %2$lldd"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld, ältester %2$lld T."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld, oldest %2$lldd"
           }
         },
         "es" : {
@@ -118967,42 +118967,42 @@
         }
       }
     },
-    "Reading config.yaml, the newest CSV export, and cached EA results." : {
+    "Reading config.yaml and cached EA results." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Liest config.yaml, den neuesten CSV-Export und zwischengespeicherte EA-Ergebnisse."
+            "value" : "Liest config.yaml und zwischengespeicherte EA-Ergebnisse."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lectura de config.yaml, la exportación CSV más reciente y los resultados de EA en caché."
+            "value" : "Lectura de config.yaml y los resultados de EA en caché."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lecture de config.yaml, de l’export CSV le plus récent et des résultats d’EA en cache."
+            "value" : "Lecture de config.yaml et des résultats d’EA en cache."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lettura di config.yaml, dell’ultima esportazione CSV e dei risultati EA in cache."
+            "value" : "Lettura di config.yaml e dei risultati EA in cache."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml、最新のCSVエクスポート、キャッシュ済みのEA結果を読み込み中です。"
+            "value" : "config.yamlとキャッシュ済みのEA結果を読み込み中です。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lendo o config.yaml, a exportação CSV mais recente e os resultados de EA em cache."
+            "value" : "Lendo o config.yaml e os resultados de EA em cache."
           }
         }
       }
@@ -123867,42 +123867,42 @@
         }
       }
     },
-    "Reports are generated from the Overview screen using jamf-cli snapshots and optionally a CSV export." : {
+    "Reports are generated from the Overview screen using jamf-cli snapshots." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berichte werden in der Übersicht aus jamf-cli-Snapshots und optional einem CSV-Export erstellt."
+            "value" : "Berichte werden in der Übersicht aus jamf-cli-Snapshots erstellt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los informes se generan desde la pantalla Resumen con instantáneas de jamf-cli y, opcionalmente, una exportación CSV."
+            "value" : "Los informes se generan desde la pantalla Resumen con instantáneas de jamf-cli."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les rapports sont générés depuis l’écran Vue d’ensemble à partir des instantanés jamf-cli et, en option, d’un export CSV."
+            "value" : "Les rapports sont générés depuis l’écran Vue d’ensemble à partir des instantanés jamf-cli."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I report vengono generati dalla schermata Panoramica usando gli snapshot di jamf-cli e, facoltativamente, un’esportazione CSV."
+            "value" : "I report vengono generati dalla schermata Panoramica usando gli snapshot di jamf-cli."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レポートは、jamf-cliスナップショットと、必要に応じてCSVエクスポートを使って、概要画面から生成します。"
+            "value" : "レポートは、jamf-cliスナップショットを使って、概要画面から生成します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os relatórios são gerados a partir da tela Visão geral usando snapshots do jamf-cli e, opcionalmente, uma exportação CSV."
+            "value" : "Os relatórios são gerados a partir da tela Visão geral usando snapshots do jamf-cli."
           }
         }
       }

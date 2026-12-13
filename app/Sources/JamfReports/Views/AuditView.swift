@@ -517,7 +517,7 @@ struct AuditView: View {
                 EmptyStateView(
                     systemImage: "stethoscope",
                     title: L("Checking configuration…"),
-                    message: L("Reading config.yaml, the newest CSV export, and cached EA results.")
+                    message: L("Reading config.yaml and cached EA results.")
                 )
             }
         }
