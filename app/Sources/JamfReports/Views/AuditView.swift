@@ -1213,7 +1213,11 @@ struct AuditView: View {
         }
     }
 
-    private var loadKey: String { "\(workspace.demoMode)|\(workspace.profile)" }
+    /// `overviewReloadCount` rises when a collect, Refresh or config save ends, so Group
+    /// Hygiene and the findings read the new data without a tab switch.
+    private var loadKey: String {
+        "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)"
+    }
     private var isLoading: Bool { loadedKey != loadKey }
 
     private func loadCached() async {
