@@ -173,7 +173,8 @@ struct TrendsView: View {
     nonisolated static func countTicks(for domain: ClosedRange<Double>) -> [Double] {
         let step = ChartRenderer.axisScale(
             maxValue: domain.upperBound - domain.lowerBound, kind: .count).step
-        let first = (domain.lowerBound / step).rounded(.up) * step
+        // `+ 0` turns -0.0 (a floor just below zero rounds up to it) into 0, drawn "0" not "-0".
+        let first = (domain.lowerBound / step).rounded(.up) * step + 0
         return Array(stride(from: first, through: domain.upperBound, by: step))
     }
 

@@ -50,6 +50,8 @@ final class TrendsViewYDomainTests: XCTestCase {
         XCTAssertEqual(TrendsView.countTicks(for: 0...10), [0, 5, 10])
         XCTAssertEqual(TrendsView.countTicks(for: 0...580), [0, 200, 400])
         XCTAssertEqual(TrendsView.countTicks(for: -3...10), [0, 5, 10])
+        // == cannot see a sign: an expired credential's days-left floor must not draw "-0".
+        XCTAssertEqual(TrendsView.countTicks(for: -3...90).first?.sign, .plus)
         for ticks in [TrendsView.countTicks(for: 0...1), TrendsView.countTicks(for: 0...7)] {
             XCTAssertTrue(ticks.allSatisfy { $0 == $0.rounded() }, "\(ticks)")
         }
