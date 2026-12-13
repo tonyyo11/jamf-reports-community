@@ -9761,42 +9761,42 @@
         }
       }
     },
-    "%@ · devices grouped by failed-rule count, weekly" : {
+    "%@ · devices grouped by failed-rule count, per collected day" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Geräte nach Anzahl fehlgeschlagener Regeln gruppiert, wöchentlich"
+            "value" : "%@ · Geräte nach Anzahl fehlgeschlagener Regeln gruppiert, je Erfassungstag"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · dispositivos agrupados por número de reglas fallidas, semanal"
+            "value" : "%@ · dispositivos agrupados por número de reglas fallidas, por día de recopilación"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · appareils regroupés par nombre de règles en échec, par semaine"
+            "value" : "%@ · appareils regroupés par nombre de règles en échec, par jour de collecte"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · dispositivi raggruppati per numero di regole non superate, settimanale"
+            "value" : "%@ · dispositivi raggruppati per numero di regole non superate, per giorno di raccolta"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · 不合格ルール数別のデバイス、週次"
+            "value" : "%@ · 失敗ルール数別のデバイス、収集日ごと"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · dispositivos agrupados por contagem de regras com falha, semanalmente"
+            "value" : "%@ · dispositivos agrupados por número de regras reprovadas, por dia de coleta"
           }
         }
       }
@@ -61561,6 +61561,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os dispositivos com falha por título de patch estão na tela Patch."
+          }
+        }
+      }
+    },
+    "Devices grouped by failed-rule count, per collected day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräte nach Anzahl fehlgeschlagener Regeln gruppiert, je Erfassungstag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos agrupados por número de reglas fallidas, por día de recopilación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils regroupés par nombre de règles en échec, par jour de collecte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi raggruppati per numero di regole non superate, per giorno di raccolta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗ルール数別のデバイス（収集日ごと）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos agrupados por número de regras reprovadas, por dia de coleta"
           }
         }
       }

@@ -65,13 +65,16 @@ extension TrendsView {
     /// Subtitle tracks the selected baseline once more than one exists. The
     /// demo has one; a tenant's baseline names the store still holds must not
     /// reach a demo screen.
+    /// The demo series is weekly; a workspace's has one point per day it collected.
     private var complianceBandCardSubtitle: String {
-        guard !workspaceStore.demoMode,
-              let name = trendStore.primaryMSCPBaseline,
-              trendStore.mscpBaselineNames.count > 1 else {
+        guard !workspaceStore.demoMode else {
             return L("Devices grouped by failed-rule count, weekly")
         }
-        return L("\(name) · devices grouped by failed-rule count, weekly")
+        guard let name = trendStore.primaryMSCPBaseline,
+              trendStore.mscpBaselineNames.count > 1 else {
+            return L("Devices grouped by failed-rule count, per collected day")
+        }
+        return L("\(name) · devices grouped by failed-rule count, per collected day")
     }
 
     private var securityPostureCard: some View {
