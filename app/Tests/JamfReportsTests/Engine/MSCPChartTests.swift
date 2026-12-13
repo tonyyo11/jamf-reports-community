@@ -244,6 +244,19 @@ final class MSCPChartTests: XCTestCase {
             "Newest ea-results snapshot must win; sort order must be deterministic (not APFS-order)")
     }
 
+    /// An ea-results point sits on its day, as the summary's does: the chart's x domain and
+    /// range filter end at the newest summary's day, and a 16:00 stamp fell past that end.
+    func testAnEAResultsPointIsDatedOnItsDayLikeTheSummary() throws {
+        let col = "EA - Failures"
+        let tmp = try tempDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try writeEAResults(to: tmp, eaColumn: col, passCount: 4,
+                           filename: "ea-results_20240101T160000.json")
+        let points = MSCPChartDataBuilder.buildSeries(
+            baseline: makeBaseline(col: col), dataDir: tmp, summaries: [])
+        XCTAssertEqual(points.first?.date, SummaryJSONParser.dateFormatter.date(from: "2024-01-01"))
+    }
+
     func testBuildSeriesMultipleDatesProduceSortedPoints() throws {
         let col = "EA - Failures"
         let baseline = makeBaseline(col: col)

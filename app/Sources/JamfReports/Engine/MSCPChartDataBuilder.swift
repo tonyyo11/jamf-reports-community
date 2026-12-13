@@ -171,8 +171,12 @@ struct MSCPChartDataBuilder: Sendable {
                 // Skip all-noData / empty results (a crater point in prod data).
                 guard bandedTotal(counts) > 0 else { continue }
                 // ea-results takes precedence over summary.json for the same date.
+                // On its day, as a summary point is: the chart's domain and range filter end
+                // at the newest summary's day, so the snapshot's time of day dropped the
+                // newest point and the chart ended on the day before.
                 byBaseline[result.name]?[dayKey] = BandPoint(
-                    date: snapshotDate, counts: counts, isSalvaged: isSalvaged)
+                    date: SummaryJSONParser.dateFormatter.date(from: dayKey) ?? snapshotDate,
+                    counts: counts, isSalvaged: isSalvaged)
             }
         }
 
