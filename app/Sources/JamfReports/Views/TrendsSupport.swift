@@ -434,6 +434,32 @@ enum TrendAxis {
         }
     }
 
+    /// The labelled dates: each `step` from the first whole day (or month) in `domain`, less any
+    /// within `edge` of either end, whose centred label would run past the plot and be cut
+    /// ("Dec 20…" for a domain ending a few days into December).
+    static func ticks(
+        in domain: ClosedRange<Date>, step: (component: Calendar.Component, count: Int),
+        edge: Double = 0.06, calendar: Calendar = .current
+    ) -> [Date] {
+        let span = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        guard span > 0, step.count > 0 else { return [] }
+        let unit: Calendar.Component = step.component == .month ? .month : .day
+        guard var tick = calendar.dateInterval(of: unit, for: domain.lowerBound)?.start
+        else { return [] }
+        if tick < domain.lowerBound,
+           let next = calendar.date(byAdding: unit, value: 1, to: tick) { tick = next }
+        let margin = span * edge
+        var ticks: [Date] = []
+        while tick <= domain.upperBound {
+            let fromStart = tick.timeIntervalSince(domain.lowerBound)
+            if fromStart >= margin, span - fromStart >= margin { ticks.append(tick) }
+            guard let next = calendar.date(byAdding: step.component, value: step.count, to: tick)
+            else { break }
+            tick = next
+        }
+        return ticks
+    }
+
     /// "Apr 1" while a label is a day, "Apr 2026" once it is a month; nil for `.all`, where the
     /// default label follows whatever step Charts picks (a fixed one printed "2026" at every
     /// tick).

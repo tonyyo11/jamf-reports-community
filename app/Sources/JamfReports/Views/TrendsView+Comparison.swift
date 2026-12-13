@@ -298,7 +298,7 @@ extension TrendsView {
                     }
                 }
                 .chartXScale(domain: domain)
-                .chartXAxis { TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast) }
+                .chartXAxis { TrendsHeroChart.trendXAxisMarks(for: range, domain: domain, contrast: contrast) }
                 .chartYScale(domain: bandDomain(stackedSeries))
                 .chartYAxis {
                     let ticks = TrendsView.countTicks(for: bandDomain(stackedSeries))

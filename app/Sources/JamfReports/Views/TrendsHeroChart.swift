@@ -205,7 +205,7 @@ struct TrendsHeroChart: View {
             .chartYScale(domain: model.yDomain)
             .chartXSelection(value: $selection)
             .chartXAxis {
-                Self.trendXAxisMarks(for: model.range, contrast: contrast)
+                Self.trendXAxisMarks(for: model.range, domain: domain, contrast: contrast)
             }
             .chartYAxis {
                 if metric.unit == "%" {
@@ -419,11 +419,11 @@ struct TrendsHeroChart: View {
     /// since the visible span depends on how much history exists.
     @AxisContentBuilder
     static func trendXAxisMarks(
-        for range: TrendRange, contrast: ColorSchemeContrast
+        for range: TrendRange, domain: ClosedRange<Date>, contrast: ColorSchemeContrast
     ) -> some AxisContent {
         // WCAG 1.4.4: .caption.monospaced() is a Dynamic Type style; scales with text size.
         if let step = TrendAxis.step(for: range), let format = TrendAxis.dateFormat(for: range) {
-            AxisMarks(values: .stride(by: step.component, count: step.count)) { _ in
+            AxisMarks(values: TrendAxis.ticks(in: domain, step: step)) { _ in
                 AxisValueLabel(format: format)
                     .font(.caption.monospaced())
                     .foregroundStyle(Theme.Text.tertiary(contrast))

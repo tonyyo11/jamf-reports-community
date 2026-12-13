@@ -90,4 +90,25 @@ final class TrendAxisTests: XCTestCase {
         let format = try XCTUnwrap(TrendAxis.dateFormat(for: .w12))
         XCTAssertEqual(date(2026, 4, 1).formatted(pinned(format)), "Apr 1")
     }
+
+    /// W26 ending a few days into December: the Dec 1 label would be centred past the plot's
+    /// end and cut ("Dec 20…"), so it is left out; the months before it stay.
+    func testATickTooCloseToTheEndIsDropped() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        func day(_ m: Int, _ d: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: m, day: d)) ?? .distantPast
+        }
+        let ticks = TrendAxis.ticks(
+            in: day(6, 14)...day(12, 4), step: (.month, 1), calendar: calendar)
+        XCTAssertEqual(ticks, [day(7, 1), day(8, 1), day(9, 1), day(10, 1), day(11, 1)])
+        // Mid-month end: Dec 1 is far enough from the end to keep.
+        XCTAssertEqual(TrendAxis.ticks(
+            in: day(6, 14)...day(12, 20), step: (.month, 1), calendar: calendar).last, day(12, 1))
+        // A day step starts on the first whole day.
+        let weekly = TrendAxis.ticks(in: day(11, 15)...day(12, 13), step: (.day, 7),
+                                     calendar: calendar)
+        XCTAssertEqual(weekly.first, day(11, 22))
+    }
 }
+

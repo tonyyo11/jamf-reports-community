@@ -60,7 +60,7 @@ extension TrendsView {
                 }
                 .chartXScale(domain: domain)
                 .chartXAxis {
-                    TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast)
+                    TrendsHeroChart.trendXAxisMarks(for: range, domain: domain, contrast: contrast)
                 }
                 .chartYAxis(.hidden)
                 .chartLegend(.hidden)
@@ -103,7 +103,7 @@ extension TrendsView {
                 .chartXScale(domain: domain)
                 .chartYScale(domain: 0...100)
                 .chartXAxis {
-                    TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast)
+                    TrendsHeroChart.trendXAxisMarks(for: range, domain: domain, contrast: contrast)
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading) {
