@@ -215,7 +215,7 @@ struct TrendsHeroChart: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
                 } else {
-                    AxisMarks(position: .leading) {
+                    AxisMarks(position: .leading, values: model.countTicks) {
                         AxisGridLine().foregroundStyle(Theme.Colors.hairline)
                         AxisValueLabel().font(.caption.monospaced())
                             .foregroundStyle(Theme.Text.tertiary(contrast))

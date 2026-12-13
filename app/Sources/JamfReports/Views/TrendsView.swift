@@ -168,6 +168,15 @@ struct TrendsView: View {
         return Array(stride(from: domain.lowerBound, through: domain.upperBound, by: step))
     }
 
+    /// A count's ticks in whole-number steps, the step the workbook's charts use
+    /// (`ChartRenderer.axisScale`); automatic ticks put halves on a short axis.
+    nonisolated static func countTicks(for domain: ClosedRange<Double>) -> [Double] {
+        let step = ChartRenderer.axisScale(
+            maxValue: domain.upperBound - domain.lowerBound, kind: .count).step
+        let first = (domain.lowerBound / step).rounded(.up) * step
+        return Array(stride(from: first, through: domain.upperBound, by: step))
+    }
+
     /// Y-axis domain that respects the metric's preferred "good frame" but
     /// always expands to fit actual data. Without this, a Stability Index of
     /// 0% disappears below `metric.minY = 40`, and a Stale count of 100+

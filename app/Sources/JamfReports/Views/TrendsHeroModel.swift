@@ -13,6 +13,8 @@ struct TrendsHeroModel {
     let yDomain: ClosedRange<Double>
     /// The percentage axis's ticks: quarters on 0–100, else steps that fit the fitted span.
     let percentTicks: [Double]
+    /// A count axis's whole-number ticks.
+    let countTicks: [Double]
     /// The workspace's `alerts:` levels on the shown figure; none in demo mode.
     let alertLevels: [AlertLevel]
     let shadesAlerts: Bool
@@ -89,7 +91,8 @@ struct TrendsHeroModel {
         return TrendsHeroModel(
             metric: metric, range: range, label: label, points: points,
             definitionChanges: changes, domain: domain, yDomain: yDomain,
-            percentTicks: TrendsView.percentTicks(for: yDomain), alertLevels: levels,
+            percentTicks: TrendsView.percentTicks(for: yDomain),
+            countTicks: TrendsView.countTicks(for: yDomain), alertLevels: levels,
             shadesAlerts: story.tellsTakeaway, statsRun: statsRun,
             currentValue: demo
                 ? points.last?.value : store.currentPoints(metric: metric).last?.value,

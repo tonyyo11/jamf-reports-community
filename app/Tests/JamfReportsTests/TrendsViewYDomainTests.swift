@@ -44,6 +44,29 @@ final class TrendsViewYDomainTests: XCTestCase {
         XCTAssertNotEqual(TrendsView.chartYDomain(metric: .stale, values: [3]), 0...100)
     }
 
+    /// A count axis ticks in whole numbers only, from a short axis to a fleet-sized one.
+    func testCountTicksAreWholeNumbers() {
+        XCTAssertEqual(TrendsView.countTicks(for: 0...3), [0, 1, 2, 3])
+        XCTAssertEqual(TrendsView.countTicks(for: 0...10), [0, 5, 10])
+        XCTAssertEqual(TrendsView.countTicks(for: 0...580), [0, 200, 400])
+        XCTAssertEqual(TrendsView.countTicks(for: -3...10), [0, 5, 10])
+        for ticks in [TrendsView.countTicks(for: 0...1), TrendsView.countTicks(for: 0...7)] {
+            XCTAssertTrue(ticks.allSatisfy { $0 == $0.rounded() }, "\(ticks)")
+        }
+    }
+
+    /// The band chart's ticks run to its tallest day's stack, not its largest band.
+    func testStackTopSumsEachDaysBands() {
+        let d1 = Date(timeIntervalSince1970: 0), d2 = Date(timeIntervalSince1970: 86_400)
+        let color = ChartPalette.cgColor(hex: 0x000000)
+        let series = [
+            ChartSeries(label: "Pass", color: color, points: [(d1, 2), (d2, 1)]),
+            ChartSeries(label: "Fail", color: color, points: [(d1, 1), (d2, 1)]),
+        ]
+        XCTAssertEqual(TrendsView.stackTop(series), 3)
+        XCTAssertEqual(TrendsView.stackTop([]), 1)
+    }
+
     /// Guided and annotated fit a percentage's axis: 66% to 71% shows, a two-point wobble does
     /// not fill the chart, and the axis never leaves 0-100.
     func testTheFittedPercentAxis() throws {

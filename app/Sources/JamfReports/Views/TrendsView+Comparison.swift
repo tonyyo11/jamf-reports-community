@@ -249,6 +249,15 @@ extension TrendsView {
         return totals.map { (date: $0.key, stackTop: $0.value) }
     }
 
+    /// The tallest stack: the largest per-day sum across the band series.
+    nonisolated static func stackTop(_ stackedSeries: [ChartSeries]) -> Double {
+        var totals: [Date: Double] = [:]
+        for series in stackedSeries {
+            for point in series.points { totals[point.date, default: 0] += point.value }
+        }
+        return max(1, totals.values.max() ?? 0)
+    }
+
     /// Live stacked-area chart built from `trendStore.mscpStackedSeries()`.
     /// Mirrors the hero chart's mSCP band rendering (AreaMark, stacking: .standard).
     var liveBandsChart: some View {
@@ -286,7 +295,8 @@ extension TrendsView {
                 .chartXScale(domain: domain)
                 .chartXAxis { TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast) }
                 .chartYAxis {
-                    AxisMarks(position: .leading) {
+                    let top = Self.stackTop(stackedSeries)
+                    AxisMarks(position: .leading, values: TrendsView.countTicks(for: 0...top)) {
                         AxisGridLine().foregroundStyle(Theme.Colors.hairline)
                         AxisValueLabel().font(.caption.monospaced())
                             .foregroundStyle(Theme.Text.tertiary(contrast))

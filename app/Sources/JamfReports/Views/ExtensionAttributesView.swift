@@ -482,7 +482,9 @@ struct ExtensionAttributesView: View {
                         )
                     )
                     .chartXAxis {
-                        AxisMarks(position: .bottom) { _ in
+                        let top = Double(distribution.top.map(\.count).max() ?? 0)
+                        AxisMarks(position: .bottom,
+                                  values: TrendsView.countTicks(for: 0...max(1, top))) { _ in
                             AxisValueLabel()
                                 .font(.caption2)
                         }
@@ -637,6 +639,8 @@ private struct BarChartExportView: View {
     }
 
     private var maxCount: Int { distribution.top.map(\.count).max() ?? 0 }
+    // Every value zero would make a zero-width domain.
+    private var countDomain: ClosedRange<Double> { 0...max(1, Double(maxCount) * 1.18) }
     private var totalPopulated: Int { distribution.top.reduce(0) { $0 + $1.count } + distribution.otherCount }
 
     private var dateText: String {
@@ -683,10 +687,11 @@ private struct BarChartExportView: View {
                         .foregroundStyle(Theme.Chart.textPrimary)
                 }
             }
-            // Every value zero would make a zero-width domain.
-            .chartXScale(domain: 0...max(1, Double(maxCount) * 1.18))
+            .chartXScale(domain: countDomain)
             .chartXAxis {
-                AxisMarks(position: .bottom) { value in
+                AxisMarks(
+                    position: .bottom, values: TrendsView.countTicks(for: countDomain)
+                ) { value in
                     AxisGridLine().foregroundStyle(Theme.Chart.borders)
                     AxisTick().foregroundStyle(Theme.Chart.gridLines)
                     AxisValueLabel {
