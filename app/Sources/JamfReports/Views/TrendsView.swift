@@ -193,6 +193,9 @@ struct TrendsView: View {
         if metric.isDeviceCount, let dataMax {
             return 0...deviceCountAxisTop(dataMax)
         }
+        // A day's value is its band total, the top of that day's stack; a fixed frame drew a
+        // small fleet's bands as a sliver at the bottom.
+        if metric == .mscpBandTrend { return 0...deviceCountAxisTop(dataMax ?? 0) }
         // Days left runs below zero once a credential has expired, so the floor follows the data.
         if metric == .serverCredentialSoonestDays {
             return min(0, dataMin ?? 0)...max(metric.maxY, dataMax ?? 0)

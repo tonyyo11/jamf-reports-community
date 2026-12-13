@@ -258,6 +258,11 @@ extension TrendsView {
         return max(1, totals.values.max() ?? 0)
     }
 
+    /// The hero's band axis, so a tick on the top edge is never the automatic domain's last.
+    private func bandDomain(_ stackedSeries: [ChartSeries]) -> ClosedRange<Double> {
+        Self.chartYDomain(metric: .mscpBandTrend, values: [Self.stackTop(stackedSeries)])
+    }
+
     /// Live stacked-area chart built from `trendStore.mscpStackedSeries()`.
     /// Mirrors the hero chart's mSCP band rendering (AreaMark, stacking: .standard).
     var liveBandsChart: some View {
@@ -294,9 +299,10 @@ extension TrendsView {
                 }
                 .chartXScale(domain: domain)
                 .chartXAxis { TrendsHeroChart.trendXAxisMarks(for: range, contrast: contrast) }
+                .chartYScale(domain: bandDomain(stackedSeries))
                 .chartYAxis {
-                    let top = Self.stackTop(stackedSeries)
-                    AxisMarks(position: .leading, values: TrendsView.countTicks(for: 0...top)) {
+                    let ticks = TrendsView.countTicks(for: bandDomain(stackedSeries))
+                    AxisMarks(position: .leading, values: ticks) {
                         AxisGridLine().foregroundStyle(Theme.Colors.hairline)
                         AxisValueLabel().font(.caption.monospaced())
                             .foregroundStyle(Theme.Text.tertiary(contrast))

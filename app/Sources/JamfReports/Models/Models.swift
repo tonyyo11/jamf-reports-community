@@ -1384,7 +1384,6 @@ struct TrendSeries: Identifiable, Sendable {
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: return 60
             case .serverCredentialSoonestDays: return 90
             case .mobileJailbroken: return 10
-            case .mscpBandTrend: return 500  // Per-band device count max
             default:             return 100
             }
         }

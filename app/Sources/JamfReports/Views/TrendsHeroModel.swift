@@ -78,8 +78,11 @@ struct TrendsHeroModel {
         let domain = domain(store: store, metric: metric, range: range, demoProfile: demoProfile)
         let statsRun = demo ? points : store.comparablePoints(metric: metric)
         let label = metric.displayLabel(labels)
+        let bandSeries = bandSeries(store: store, range: range, demo: demo)
+        // The band chart draws `bandSeries`, so its tallest stack has to fit as well.
+        let stackTops = metric == .mscpBandTrend ? [TrendsView.stackTop(bandSeries)] : []
         let yDomain = yDomain(
-            metric: metric, values: values + levels.map(\.threshold), story: story)
+            metric: metric, values: values + levels.map(\.threshold) + stackTops, story: story)
         let changeValues = changeSeries(for: metric, values, store: store, demoMode: demo)
         let segments = TrendsView.lineSegmentIndices(points.map(\.date), breaks: changes)
         let highlights = story.annotates && metric != .mscpBandTrend
@@ -87,7 +90,6 @@ struct TrendsHeroModel {
                 points.map { TrendHighlights.Point(date: $0.date, value: $0.value) },
                 segments: segments)
             : nil
-        let bandSeries = bandSeries(store: store, range: range, demo: demo)
         return TrendsHeroModel(
             metric: metric, range: range, label: label, points: points,
             definitionChanges: changes, domain: domain, yDomain: yDomain,

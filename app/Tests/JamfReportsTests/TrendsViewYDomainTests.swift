@@ -67,6 +67,16 @@ final class TrendsViewYDomainTests: XCTestCase {
         XCTAssertEqual(TrendsView.stackTop([]), 1)
     }
 
+    /// A five-Mac fleet's bands fill their axis instead of a fixed 500 frame.
+    func testBandChartAxisFollowsTheTallestStack() {
+        let small = TrendsView.chartYDomain(metric: .mscpBandTrend, values: [5, 4])
+        XCTAssertEqual(small, 0...10)
+        XCTAssertEqual(TrendsView.countTicks(for: small), [0, 5, 10])
+        XCTAssertEqual(TrendsView.chartYDomain(metric: .mscpBandTrend, values: [580]).upperBound,
+                       640, accuracy: 0.0001)
+        XCTAssertEqual(TrendsView.chartYDomain(metric: .mscpBandTrend, values: []), 0...10)
+    }
+
     /// Guided and annotated fit a percentage's axis: 66% to 71% shows, a two-point wobble does
     /// not fill the chart, and the axis never leaves 0-100.
     func testTheFittedPercentAxis() throws {
