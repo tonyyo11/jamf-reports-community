@@ -127,6 +127,69 @@ final class FleetCountsTests: XCTestCase {
         XCTAssertEqual(ipads.query.platforms, [])
     }
 
+    func testUnreadableSourcesAreNamedAndSchoolTilesWaitForDevices() {
+        let counts = FleetCounts(devices: [], isSchool: true,
+                                 unreadable: [.jamfSchool: "bad JSON"])
+        XCTAssertNil(counts.school, "no School device, no tiles")
+        XCTAssertEqual(counts.unreadable, ["Jamf School devices could not be read: bad JSON"])
+        XCTAssertEqual(FleetCounts(devices: [], isSchool: false).unreadable, [])
+    }
+
+    /// The light list row reports nothing: every device is Unknown and no method is listed.
+    func testLightMobileRowsAreUnknownWithNoEnrollmentMethod() {
+        let devices = (0..<3).map { device("l\($0)", managed: nil, supervised: nil) }
+        let fleet = FleetCounts(devices: devices, isSchool: false)
+        guard case .rows(let rows, let total)? = fleet.supervision else {
+            return XCTFail("light rows still give the supervision card")
+        }
+        XCTAssertEqual(counts(rows)["Unknown"], 3)
+        XCTAssertEqual(total, 3)
+        XCTAssertEqual(fleet.enrollment, .rows([], total: 3))
+    }
+
+    func testMobileCardsSayWhenAFactWasNotCollected() {
+        var unread = device("u", managed: true, supervised: true)
+        unread.readings[.managed] = .notCollected(.neverCollected)
+        unread.readings[.dataProtection] = .notCollected(.turnedOff)
+        let counts = FleetCounts(devices: [unread], isSchool: false)
+        guard case .notCollected? = counts.supervision,
+              case .notCollected(let line)? = counts.dataProtection else {
+            return XCTFail("a fact no mobile device holds says so")
+        }
+        XCTAssertTrue(line.contains("turned off"), line)
+    }
+
+    func testDataProtectionCountsMobileDevicesOnly() {
+        var on = device("on", managed: true, supervised: true)
+        on.readings[.dataProtection] = .value(FleetDevice.on)
+        var off = device("off", managed: true, supervised: true)
+        off.readings[.dataProtection] = .value(FleetDevice.off)
+        var mac = device("mac", .macOS, managed: true, supervised: nil)
+        mac.readings[.dataProtection] = .value(FleetDevice.on)
+        guard case .rows(let rows, let total)? = FleetCounts(
+            devices: [on, off, mac], isSchool: false).dataProtection else {
+            return XCTFail("mobile devices give data protection rows")
+        }
+        XCTAssertEqual(counts(rows), ["on": 1, "off": 1, "notReported": 0])
+        XCTAssertEqual(total, 2)
+    }
+
+    /// Counts worked out for an earlier load never show: a workspace switch clears the store and
+    /// raises its revision.
+    func testCountsShowOnlyForTheStoresCurrentDevices() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: Self.rules, demoMode: true, products: .demo)
+        let counts = (revision: store.revision,
+                      value: FleetCounts(devices: store.devices, isSchool: false))
+        XCTAssertNotNil(FleetCounts.current(counts, revision: store.revision,
+                                            loaded: store.state == .loaded))
+        XCTAssertNil(FleetCounts.current(counts, revision: store.revision, loaded: false))
+        store.clear()
+        XCTAssertNil(FleetCounts.current(counts, revision: store.revision,
+                                         loaded: store.state == .loaded))
+        XCTAssertNil(FleetCounts.current(nil, revision: store.revision, loaded: true))
+    }
+
     // MARK: - Parity with the screens' own calculators, through the real store
 
     func testDemoMobileRowsMatchTheMobileScreen() async {
@@ -135,8 +198,12 @@ final class FleetCountsTests: XCTestCase {
                          products: .demo)
         let snapshot = DemoData.makeDemoSnapshot()
         let supervision = counts(FleetCounts.supervisionRows(store.devices))
-        for slice in snapshot.supervisionBreakdown {
-            XCTAssertEqual(supervision[slice.role.rawValue], slice.count, slice.label)
+        XCTAssertEqual(Set(supervision.keys),
+                       Set(MobileFleetService.SupervisionRole.allCases.map(\.rawValue)))
+        let breakdown = Dictionary(uniqueKeysWithValues: snapshot.supervisionBreakdown.map {
+            ($0.role.rawValue, $0.count) })
+        for role in MobileFleetService.SupervisionRole.allCases {
+            XCTAssertEqual(supervision[role.rawValue], breakdown[role.rawValue] ?? 0, role.label)
         }
         let enrollment = FleetCounts.enrollmentRows(store.devices)
             .map { (method: $0.label, count: $0.count) }

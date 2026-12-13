@@ -100,10 +100,7 @@ struct FleetView: View {
 
     /// The counts, only while they were worked out for the store's current devices.
     private var currentCounts: FleetCounts? {
-        guard store.state == .loaded, let counts, counts.revision == store.revision else {
-            return nil
-        }
-        return counts.value
+        FleetCounts.current(counts, revision: store.revision, loaded: store.state == .loaded)
     }
 
     /// The fleet's total tile. Two platforms or more: every device, with the platform bar. One
@@ -151,8 +148,9 @@ struct FleetView: View {
         let revision = store.revision
         let devices = store.devices
         let isSchool = workspace.isSchoolWorkspace
+        let unreadable = store.unreadable
         let value = await Task.detached(priority: .userInitiated) {
-            FleetCounts(devices: devices, isSchool: isSchool)
+            FleetCounts(devices: devices, isSchool: isSchool, unreadable: unreadable)
         }.value
         guard !Task.isCancelled, revision == store.revision else { return }
         counts = (revision, value)

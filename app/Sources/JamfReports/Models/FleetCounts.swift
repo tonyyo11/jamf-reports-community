@@ -10,6 +10,8 @@ struct FleetCountRow: Sendable, Equatable, Identifiable {
     let query: DeviceQuery
 
     init(id: String, label: String, query: DeviceQuery, in devices: [FleetDevice]) {
+        // shortcut: `apply` also sorts the matching rows; a count-only path would be a second
+        // calculator. Off the main actor, a pass per row; revisit if a large fleet shows it.
         let count = query.apply(to: devices, resolved: DeviceQueryInputs.none).total
         var query = query
         query.shown = ShownFigure(count: count, figure: .other)
@@ -34,6 +36,9 @@ struct FleetCounts: Sendable, Equatable {
     var supervision: FleetCard?
     var enrollment: FleetCard?
     var school: SchoolCounts?
+    /// "<source> could not be read: <why>" for each source whose snapshot the store could not
+    /// read, as the Devices list says it: its rows are missing from every card.
+    var unreadable: [String] = []
 
     /// Managed and Supervised as the School Devices tiles count them, with the devices
     /// reporting each (the percentages' denominators).
@@ -44,7 +49,12 @@ struct FleetCounts: Sendable, Equatable {
         var supervisedReporting: Int
     }
 
-    init(devices: [FleetDevice], isSchool: Bool) {
+    init(devices: [FleetDevice], isSchool: Bool, unreadable: [DeviceSource: String] = [:]) {
+        self.unreadable = DeviceSource.allCases.compactMap { source in
+            unreadable[source].map { why in
+                L("\(DeviceListText.sourceName(source)) could not be read: \(why)")
+            }
+        }
         if isSchool {
             school = Self.school(devices)
         } else {
@@ -63,7 +73,14 @@ struct FleetCounts: Sendable, Equatable {
         }
     }
 
-    static let mobileScope = DevicePlatform.mobile
+    /// `counts` only while it was worked out for the store's current, loaded devices: a
+    /// workspace switch clears the store and raises its revision, so older counts never show.
+    static func current(
+        _ counts: (revision: Int, value: FleetCounts)?, revision: Int, loaded: Bool
+    ) -> FleetCounts? {
+        guard loaded, let counts, counts.revision == revision else { return nil }
+        return counts.value
+    }
 
     /// Nil with no device in scope; the not-collected line when every device in scope holds
     /// `fact` as not collected; otherwise the rows.
@@ -84,7 +101,9 @@ struct FleetCounts: Sendable, Equatable {
         return .rows(rows(), total: scoped.count)
     }
 
-    static func inScope(_ platforms: Set<DevicePlatform>, _ devices: [FleetDevice]) -> [FleetDevice] {
+    static func inScope(
+        _ platforms: Set<DevicePlatform>, _ devices: [FleetDevice]
+    ) -> [FleetDevice] {
         devices.filter { platforms.contains($0.platform) }
     }
 
@@ -117,7 +136,8 @@ struct FleetCounts: Sendable, Equatable {
         return rows.map { role, predicates in
             FleetCountRow(
                 id: role.rawValue, label: supervisionLabel(role),
-                query: DeviceQuery(platforms: mobileScope, predicates: predicates), in: devices)
+                query: DeviceQuery(platforms: DevicePlatform.mobile, predicates: predicates),
+                in: devices)
         }
     }
 
@@ -133,12 +153,12 @@ struct FleetCounts: Sendable, Equatable {
     /// One row per raw `deviceOwnershipType` the mobile devices report, linked on that raw value
     /// (Macs fill the same field), most devices first.
     static func enrollmentRows(_ devices: [FleetDevice]) -> [FleetCountRow] {
-        let methods = Set(inScope(mobileScope, devices).compactMap(\.enrollmentMethod))
+        let methods = Set(inScope(DevicePlatform.mobile, devices).compactMap(\.enrollmentMethod))
         return methods.map { raw in
             FleetCountRow(
                 id: raw, label: MobileFleetService.Snapshot.enrollmentMethodLabel(for: raw),
                 query: DeviceQuery(
-                    platforms: mobileScope, predicates: [.field(.enrollmentMethod, raw)]),
+                    platforms: DevicePlatform.mobile, predicates: [.field(.enrollmentMethod, raw)]),
                 in: devices)
         }
         .sorted { $0.count != $1.count ? $0.count > $1.count : $0.label < $1.label }

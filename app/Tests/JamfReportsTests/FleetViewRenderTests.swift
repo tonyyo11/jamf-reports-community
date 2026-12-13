@@ -41,10 +41,24 @@ final class FleetViewRenderTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(20))
         }
         XCTAssertEqual(workspace.fleetDevices.state, .loaded, "\(name): the store never loaded")
-        for _ in 0..<25 {
+        // The counts land after the store and grow the page; an offscreen host has no
+        // accessibility tree to look for a card in, so wait for the height to settle, with the
+        // store's counts holding the cards this page draws.
+        let counts = FleetCounts(devices: workspace.fleetDevices.devices, isSchool: school)
+        XCTAssertTrue(school ? counts.school != nil
+                             : counts.fileVault != nil && counts.supervision != nil,
+                      "\(name): the store gives no cards")
+        var height: CGFloat = 0
+        var steady = 0
+        while Date() < deadline, steady < 15 {
             host.layoutSubtreeIfNeeded()
+            let now = controller.sizeThatFits(
+                in: NSSize(width: width, height: .greatestFiniteMagnitude)).height
+            steady = now == height ? steady + 1 : 0
+            height = now
             try await Task.sleep(for: .milliseconds(20))
         }
+        XCTAssertEqual(steady, 15, "\(name): the page never settled")
         if school {
             XCTAssertTrue(workspace.fleetDevices.devices.allSatisfy { $0.source == .jamfSchool })
         }

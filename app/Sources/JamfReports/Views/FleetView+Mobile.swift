@@ -48,6 +48,11 @@ struct FleetStoreCards: View {
 
     var body: some View {
         if let counts {
+            ForEach(counts.unreadable, id: \.self) { line in
+                InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+                    Text(line).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let school = counts.school { FleetSchoolTiles(counts: school) }
             if counts.fileVault != nil || counts.dataProtection != nil {
                 FleetEncryptionCard(fileVault: counts.fileVault,
@@ -183,7 +188,8 @@ struct FleetSupervisionCard: View {
                 .foregroundStyle(MobileFleetService.SupervisionRole(rawValue: row.id)
                     .map(FleetView.supervisionColor) ?? Theme.Colors.fgMuted)
                 .accessibilityLabel(row.label)
-                .accessibilityValue(L("\(row.count) devices"))
+                .accessibilityValue(
+                    row.count == 1 ? L("\(row.count) device") : L("\(row.count) devices"))
         }
         .chartLegend(.hidden)
         .accessibilityLabel("Mobile fleet supervision breakdown")
