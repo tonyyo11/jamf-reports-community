@@ -931,8 +931,10 @@ final class Workbook: @unchecked Sendable {
         }
     }
 
+    /// Also drops what XML 1.0 forbids: cell values and sheet names arrive clean, but alt text
+    /// carries names from config, and one control character would break the workbook.
     private func xmlEscape(_ value: String) -> String {
-        value
+        String(String.UnicodeScalarView(CellValue.stripControlCharacters(value)))
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")

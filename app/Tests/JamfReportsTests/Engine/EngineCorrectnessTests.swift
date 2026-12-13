@@ -91,6 +91,25 @@ final class EngineCorrectnessTests: XCTestCase {
 
     // MARK: - P10-B-11: EMU sizing from PNG pixel dimensions
 
+    /// Alt text carries names from config (a benchmark's); a control character in one is not
+    /// legal XML and would break the drawing, so the escape drops it.
+    func testAltTextWithAControlCharacterStillParses() throws {
+        let wb = Workbook()
+        wb.addSheet("Charts").insertImage(
+            row: 0, col: 0, data: makePNG(width: 10, height: 10), filename: "chart.png",
+            description: "Donut chart: CIS\u{1} Level 1.")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + ".xlsx")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try wb.write(to: url)
+        let archive = try Archive(url: url, accessMode: .read)
+        let entry = try XCTUnwrap(archive["xl/drawings/drawing1.xml"])
+        var xmlData = Data()
+        _ = try archive.extract(entry) { xmlData.append($0) }
+        XCTAssertTrue(XMLParser(data: xmlData).parse(), String(decoding: xmlData, as: UTF8.self))
+        XCTAssertTrue(String(decoding: xmlData, as: UTF8.self).contains("CIS Level 1."))
+    }
+
     func testEMUSizingFromPNGDimensions() throws {
         // Build a minimal valid 1200×600 PNG (just signature + IHDR + minimal IDAT + IEND).
         let pngData = makePNG(width: 1200, height: 600)
