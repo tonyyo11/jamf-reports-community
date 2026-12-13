@@ -1,0 +1,91 @@
+#!/bin/zsh
+# Format diff: did a change alter the shape of what users or their automation depend on?
+# Builds and runs the CURRENT verify script inside a detached worktree of each ref, snapshots
+# the workbook, HTML headings, CLI help, config keys and string catalog, and diffs the two.
+#
+# Usage: format-diff BASE [HEAD]     (HEAD defaults to HEAD)
+# Exit: 0 no differences, 1 differences found, 2 usage or a failed step (named, with the ref).
+# The worktrees sit under app/.build because the CLI refuses a workspaces root under the temp
+# folder. Both are removed on exit.
+set -euo pipefail
+
+case "${1:-}" in
+-h | --help)
+  sed -n '2,9p' "$0"
+  exit 0
+  ;;
+"" | -*)
+  print -u2 "usage: format-diff BASE [HEAD]"
+  exit 2
+  ;;
+esac
+(($# <= 2)) || {
+  print -u2 "usage: format-diff BASE [HEAD]"
+  exit 2
+}
+refs=("$1" "${2:-HEAD}")
+
+here="${0:A:h}"
+repo="$(git rev-parse --show-toplevel)"
+verify="${here:h:h}/verify/scripts/verify"
+for ref in "${refs[@]}"; do
+  git rev-parse --verify --quiet "${ref}^{commit}" >/dev/null || {
+    print -u2 "format-diff: not a commit: ${ref}"
+    exit 2
+  }
+done
+
+mkdir -p "${repo}/app/.build"
+tmp="$(mktemp -d "${repo}/app/.build/format-diff.XXXXXX")"
+# shellcheck disable=SC2329 # invoked by the EXIT trap
+cleanup() {
+  local side
+  for side in base head; do
+    [[ ! -e "${tmp}/${side}" ]] || git worktree remove --force "${tmp}/${side}" >/dev/null 2>&1 ||
+      print -u2 "format-diff: could not remove ${tmp}/${side}; git worktree remove --force it"
+  done
+  # a failure before the first extract leaves no .json, and an unmatched glob aborts zsh
+  setopt local_options null_glob
+  rm -f "${tmp}"/*.json "${tmp}"/*.log
+  rmdir "${tmp}" 2>/dev/null || print -u2 "format-diff: ${tmp} left behind"
+}
+# zsh runs the EXIT trap on a signal only through an explicit exit
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+sides=(base head)
+for i in 1 2; do
+  side="${sides[i]}"
+  ref="${refs[i]}"
+  wt="${tmp}/${side}"
+  print -u2 "== ${side}: ${ref} (worktree, verify build, extract)"
+  git worktree add --detach "${wt}" "${ref}" >/dev/null 2>&1 || {
+    print -u2 "format-diff: git worktree add failed for ${ref}"
+    exit 2
+  }
+  vlog="${tmp}/${side}.verify.log"
+  (cd "${wt}" && "${verify}") >"${vlog}" 2>&1 || {
+    print -u2 "format-diff: verify failed for ${ref}:"
+    tail -n 12 "${vlog}" >&2
+    exit 2
+  }
+  ws="$(sed -n 's/^workspace: //p' "${vlog}" | tail -n 1)"
+  [[ -n "${ws}" ]] || {
+    print -u2 "format-diff: verify printed no workspace for ${ref}"
+    exit 2
+  }
+  python3 -I "${here}/format_snapshot.py" extract --repo "${wt}" --workspace "${ws}/verify-smoke" \
+    --binary "${wt}/app/.build/debug/JamfReports" --out "${tmp}/${side}.json" || {
+    print -u2 "format-diff: extract failed for ${ref}"
+    exit 2
+  }
+done
+
+rc=0
+python3 -I "${here}/format_snapshot.py" diff "${tmp}/base.json" "${tmp}/head.json" || rc=$?
+((rc <= 1)) || {
+  print -u2 "format-diff: diff step failed"
+  exit 2
+}
+exit "${rc}"

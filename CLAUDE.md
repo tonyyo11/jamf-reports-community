@@ -82,8 +82,10 @@ main loop; the controller reads small, plain fix diffs instead of dispatching a 
 recurring controller steps are project skills in `.claude/skills/`: `review-package`,
 `class-sweep`, `changelog-union`, `bundle-wave`, `stack-adopt` (person-started), `tip-test`,
 `loop-eval`, which scores a wave against the committed baseline, `wave-review`, which runs a
-wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`), and `verify`,
-which runs the included CLI on the committed fixtures before a change is called done.
+wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`), `verify`,
+which runs the included CLI on the committed fixtures before a change is called done, and
+`format-diff`, which diffs the workbook, HTML headings, CLI help, config keys and catalog keys
+between two refs so an unannounced layout or contract change shows up without reading code.
 
 **No scaffolding without wiring.** Do not add a new
 Service/View/Model/Engine file unless a caller for it lands in the same
