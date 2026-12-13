@@ -35,6 +35,9 @@ struct TrendsHeroModel {
     let legendVisibility: Visibility
     let bandScale: (labels: [String], colors: [Color])
     let bandSeries: [ChartSeries]
+    /// Band days recovered from a truncated ea-results file, at the top of their stack, so a
+    /// partial-fleet day is never read as fleet change. Empty in demo mode and off the band metric.
+    let salvageMarkers: [SalvageMarker]
     let percentFormat: PercentFormat
     /// `TrendsView.lineSegmentIndices` of the points, broken at the definition changes.
     let segments: [Int]
@@ -115,6 +118,8 @@ struct TrendsHeroModel {
             // band fallback "Band") under single-line charts. Only the band chart gets a legend.
             legendVisibility: metric == .mscpBandTrend ? .automatic : .hidden,
             bandScale: bandScale(bandSeries), bandSeries: bandSeries,
+            salvageMarkers: metric == .mscpBandTrend && !demo
+                ? salvageMarkers(bandSeries, salvaged: store.salvagedBandDates) : [],
             percentFormat: percentFormat, segments: segments,
             labelledChanges: TrendsView.labelledDefinitionChanges(changes, domain: domain))
     }
@@ -134,14 +139,28 @@ struct TrendsHeroModel {
         store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?
     ) -> ClosedRange<Date>? {
         demoProfile.map { TrendDemoSeries.chartDomain(for: metric, range: range, workspace: $0) }
-            ?? store.chartDomain
+            // The band chart falls back to its own days when no summary covers them.
+            ?? (metric == .mscpBandTrend ? store.bandChartDomain : store.chartDomain)
     }
 
-    @MainActor
-    static func bandScale(
-        store: TrendStore, range: TrendRange, demo: Bool
-    ) -> (labels: [String], colors: [Color]) {
-        bandScale(bandSeries(store: store, range: range, demo: demo))
+    struct SalvageMarker: Equatable {
+        let date: Date
+        let stackTop: Double
+    }
+
+    /// One marker per salvaged day the series draw, at the summed stack height that day.
+    nonisolated static func salvageMarkers(
+        _ series: [ChartSeries], salvaged: Set<Date>
+    ) -> [SalvageMarker] {
+        guard !salvaged.isEmpty else { return [] }
+        var totals: [Date: Double] = [:]
+        for s in series {
+            for point in s.points where salvaged.contains(point.date) {
+                totals[point.date, default: 0] += point.value
+            }
+        }
+        return totals.map { SalvageMarker(date: $0.key, stackTop: $0.value) }
+            .sorted { $0.date < $1.date }
     }
 
     @MainActor

@@ -36,11 +36,6 @@ final class ChartsA11yTests: XCTestCase {
         }
     }
 
-    func testComplianceTrendLabelIsFixed() {
-        // The compliance stacked-bar chart uses a fixed production label.
-        XCTAssertEqual(TrendsView.complianceTrendChartLabel, "Compliance trend")
-    }
-
     func testMultilineComparisonLabel() {
         // The comparison chart names the lines it draws.
         let label = TrendsView.comparisonChartLabel(["FileVault", "Firewall", "Patch compliance"])
@@ -171,4 +166,23 @@ final class ChartsA11yTests: XCTestCase {
             bars: [.init(label: "a", value: .infinity), .init(label: "b", value: 4)])
         XCTAssertEqual(descriptor.makeChartDescriptor().summary, "a: — devices; b: 4 devices")
     }
+
+    /// A salvaged band day sits at the top of its stack on the hero chart, and VoiceOver reads
+    /// its date as partial data.
+    func testSalvagedBandDaysAreMarkedOnTheHeroAndInVoiceOver() {
+        let d1 = SummaryJSONParser.dateFormatter.date(from: "2026-12-01") ?? .distantPast
+        let d2 = SummaryJSONParser.dateFormatter.date(from: "2026-12-02") ?? .distantPast
+        let color = ChartPalette.cgColor(hex: 0x000000)
+        let series = [
+            ChartSeries(label: "Pass", color: color, points: [(d1, 3), (d2, 1)]),
+            ChartSeries(label: "Low", color: color, points: [(d1, 2), (d2, 1)]),
+        ]
+        XCTAssertEqual(TrendsHeroModel.salvageMarkers(series, salvaged: [d2]),
+                       [.init(date: d2, stackTop: 2)])
+        XCTAssertTrue(TrendsHeroModel.salvageMarkers(series, salvaged: []).isEmpty)
+        let ax = TrendsHeroDescriptor.bands(title: "Bands", series: series, salvaged: [d2])
+        XCTAssertEqual(ax.dateLabels, ["2026-12-01", "2026-12-02 (partial data)"])
+        XCTAssertEqual(ax.bands.map(\.name), ["Pass", "Low"])
+    }
 }
+

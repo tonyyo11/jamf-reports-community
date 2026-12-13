@@ -60,6 +60,12 @@ struct TrendsHeroChart: View {
 
                 chart(selected: selectedPoint)
 
+                if !model.salvageMarkers.isEmpty {
+                    Text("⚠ marked days recovered from truncated snapshots — counts may be low")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Colors.warn)
+                }
+
                 Divider().background(Theme.Colors.hairline)
 
                 footer
@@ -228,7 +234,15 @@ struct TrendsHeroChart: View {
             )
             .chartLegend(model.legendVisibility)
             .overlay {
-                if model.points.isEmpty, metric != .mscpBandTrend {
+                if metric == .mscpBandTrend {
+                    if model.bandSeries.isEmpty {
+                        EmptyStateView(
+                            systemImage: "chart.bar.doc.horizontal",
+                            title: L("Compliance band history unavailable"),
+                            message: L("No ea-results snapshots or summary band data found. Run a collect to populate.")
+                        )
+                    }
+                } else if model.points.isEmpty {
                     Text("No snapshot in this range records \(label).")
                         .font(.callout)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -237,14 +251,7 @@ struct TrendsHeroChart: View {
             .frame(height: 260)
             .motionSafeAnimation(.snappy(duration: 0.35), value: metric)
             .accessibilityLabel(TrendsView.metricTrendChartLabel(label))
-            .accessibilityChartDescriptor(TrendLineChartDescriptor(
-                title: L("\(label) Trend"),
-                seriesName: label,
-                dates: model.dates,
-                values: model.values,
-                unit: metric.unit,
-                percentFormat: model.percentFormat
-            ))
+            .accessibilityChartDescriptor(TrendsHeroDescriptor(model: model))
         } else {
             ProgressView().frame(height: 260)
                 .accessibilityLabel("Loading trend chart")
@@ -267,6 +274,17 @@ struct TrendsHeroChart: View {
                 .interpolationMethod(.linear)
                 .accessibilityLabel("\(series.label): \(Int(point.value)) devices")
             }
+        }
+        ForEach(model.salvageMarkers, id: \.date) { marker in
+            PointMark(x: .value("Date", marker.date), y: .value("Count", marker.stackTop))
+                .symbolSize(0)
+                .annotation(position: .top, spacing: 2) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.Colors.warn)
+                }
+                .accessibilityLabel("Partial data (salvaged snapshot)")
+                .accessibilityValue(marker.date.formatted(date: .abbreviated, time: .omitted))
         }
     }
 
@@ -478,5 +496,42 @@ struct TrendsHeroChart: View {
         .accessibilityLabel("mSCP baseline")
         .accessibilityValue(selected ?? L("None selected"))
         .help("Switch which compliance baseline this chart shows")
+    }
+}
+
+/// The hero's VoiceOver chart: one line for a single-value metric; for the band metric one
+/// series per band, a salvaged day's date marked as partial data as the chart marks it.
+struct TrendsHeroDescriptor: AXChartDescriptorRepresentable {
+    let model: TrendsHeroModel
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        guard model.metric == .mscpBandTrend else {
+            return TrendLineChartDescriptor(
+                title: L("\(model.label) Trend"), seriesName: model.label,
+                dates: model.dates, values: model.values, unit: model.metric.unit,
+                percentFormat: model.percentFormat
+            ).makeChartDescriptor()
+        }
+        return Self.bands(
+            title: L("\(model.label) Trend"), series: model.bandSeries,
+            salvaged: Set(model.salvageMarkers.map(\.date))
+        ).makeChartDescriptor()
+    }
+
+    static func bands(
+        title: String, series: [ChartSeries], salvaged: Set<Date>
+    ) -> StackedBarChartDescriptor {
+        func dayLabel(_ date: Date) -> String {
+            let day = SummaryJSONParser.dateFormatter.string(from: date)
+            return salvaged.contains(date) ? L("\(day) (partial data)") : day
+        }
+        return StackedBarChartDescriptor(
+            title: title,
+            dateLabels: (series.first?.points ?? []).map { dayLabel($0.date) },
+            bands: series.map { band in
+                StackedBarChartDescriptor.Band(
+                    name: band.label, dateLabels: band.points.map { dayLabel($0.date) },
+                    values: band.points.map { Int($0.value.rounded()) })
+            })
     }
 }

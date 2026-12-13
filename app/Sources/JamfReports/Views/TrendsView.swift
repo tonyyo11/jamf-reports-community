@@ -112,10 +112,6 @@ struct TrendsView: View {
             store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile)
     }
 
-    var heroBandScale: (labels: [String], colors: [Color]) {
-        TrendsHeroModel.bandScale(store: trendStore, range: range, demo: workspaceStore.demoMode)
-    }
-
     private var heroDemoProfile: String? {
         workspaceStore.demoMode ? workspaceStore.profile : nil
     }

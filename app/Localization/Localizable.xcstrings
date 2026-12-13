@@ -1368,6 +1368,46 @@
         }
       }
     },
+    "%@ (partial data)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (Teildaten)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (datos parciales)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (données partielles)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (dati parziali)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（一部のデータ）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (dados parciais)"
+          }
+        }
+      }
+    },
     "%@ (since %@)" : {
       "localizations" : {
         "de" : {
@@ -9757,46 +9797,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · em %@ com resultados"
-          }
-        }
-      }
-    },
-    "%@ · devices grouped by failed-rule count, per collected day" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Geräte nach Anzahl fehlgeschlagener Regeln gruppiert, je Erfassungstag"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · dispositivos agrupados por número de reglas fallidas, por día de recopilación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · appareils regroupés par nombre de règles en échec, par jour de collecte"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · dispositivi raggruppati per numero di regole non superate, per giorno di raccolta"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 失敗ルール数別のデバイス、収集日ごと"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · dispositivos agrupados por número de regras reprovadas, por dia de coleta"
           }
         }
       }
@@ -19822,16 +19822,16 @@
     },
     "%lld of %lld reports" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld reports"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld von %2$lld Berichten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld reports"
           }
         },
         "es" : {
@@ -19868,16 +19868,16 @@
     },
     "%lld of %lld schedules" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld schedules"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld von %2$lld Zeitplänen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld schedules"
           }
         },
         "es" : {
@@ -48754,46 +48754,6 @@
         }
       }
     },
-    "Compliance Distribution Over Time" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compliance-Verteilung im Zeitverlauf"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribución del cumplimiento en el tiempo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Répartition de la conformité dans le temps"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribuzione della conformità nel tempo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンプライアンス分布の推移"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribuição da conformidade ao longo do tempo"
-          }
-        }
-      }
-    },
     "Compliance Posture" : {
       "localizations" : {
         "de" : {
@@ -49230,46 +49190,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Regras de conformidade que falham no maior número de Macs."
-          }
-        }
-      }
-    },
-    "Compliance trend" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compliance-Trend"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendencia de cumplimiento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendance de conformité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendenza della conformità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンプライアンストレンド"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tendência de conformidade"
           }
         }
       }
@@ -61819,86 +61739,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os dispositivos com falha por título de patch estão na tela Patch."
-          }
-        }
-      }
-    },
-    "Devices grouped by failed-rule count, per collected day" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geräte nach Anzahl fehlgeschlagener Regeln gruppiert, je Erfassungstag"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos agrupados por número de reglas fallidas, por día de recopilación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appareils regroupés par nombre de règles en échec, par jour de collecte"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivi raggruppati per numero di regole non superate, per giorno di raccolta"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "失敗ルール数別のデバイス（収集日ごと）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos agrupados por número de regras reprovadas, por dia de coleta"
-          }
-        }
-      }
-    },
-    "Devices grouped by failed-rule count, weekly" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geräte nach Anzahl fehlgeschlagener Regeln gruppiert, wöchentlich"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos agrupados por número de reglas fallidas, semanal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appareils regroupés par nombre de règles en échec, par semaine"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivi raggruppati per numero di regole non superate, settimanale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "失敗ルール数別のデバイス（週次）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos agrupados por número de regras reprovadas, semanalmente"
           }
         }
       }
@@ -88672,46 +88512,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando Frota"
-          }
-        }
-      }
-    },
-    "Loading compliance distribution" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compliance-Verteilung wird geladen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando distribución de cumplimiento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement de la répartition de conformité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento della distribuzione di conformità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンプライアンス分布を読み込み中"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregando distribuição de conformidade"
           }
         }
       }
@@ -160917,16 +160717,16 @@
     },
     "With failures: %lld · With pending: %lld" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "With failures: %1$lld · With pending: %2$lld"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mit Fehlern: %1$lld · Mit ausstehenden: %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "With failures: %1$lld · With pending: %2$lld"
           }
         },
         "es" : {

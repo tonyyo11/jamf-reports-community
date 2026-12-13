@@ -195,9 +195,6 @@ extension TrendsView {
         L("\(displayLabel) trend over time")
     }
 
-    /// VoiceOver container label for the stacked compliance-band chart.
-    nonisolated static var complianceTrendChartLabel: String { L("Compliance trend") }
-
     /// VoiceOver container label for the comparison chart, naming the lines it draws.
     nonisolated static func comparisonChartLabel(_ names: [String]) -> String {
         L("Comparison of \(namesList(names))")

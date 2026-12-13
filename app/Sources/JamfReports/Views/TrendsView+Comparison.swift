@@ -4,77 +4,14 @@ import Charts
 extension TrendsView {
     // MARK: Comparison row (stacked bands + multi-line)
 
-    /// `complianceBandCard` (and its "Pass (0) · Low (1–10) · …" band legend)
-    /// only makes sense while the mSCP band metric is the hero selection —
-    /// showing it under Stability Index or Active Devices reads as a leftover
-    /// legend for an unrelated chart. `securityPostureCard` is a general
-    /// comparison reference and stays visible regardless of hero selection.
+    /// `securityPostureCard` is a general comparison reference under every hero metric. The
+    /// band metric's hero chart is the compliance band chart, so it has no second one here.
     var comparisonRow: some View {
         Group {
-            if metric == .mscpBandTrend {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: Theme.Metrics.sectionColumnGap) {
-                        complianceBandCard
-                        securityPostureCard
-                    }
-                    VStack(spacing: 16) {
-                        complianceBandCard
-                        securityPostureCard
-                    }
-                }
-            } else if !workspaceStore.isSchoolWorkspace {
+            if !workspaceStore.isSchoolWorkspace {
                 securityPostureCard
             }
         }
-    }
-
-    private var complianceBandCard: some View {
-        Card(padding: Theme.Metrics.cardPad) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        SectionHeader(title: L("Compliance Distribution Over Time"))
-                        Text(complianceBandCardSubtitle)
-                            .font(.caption)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    }
-                    Spacer()
-                    if !workspaceStore.demoMode, trendStore.mscpBaselineNames.count > 1 {
-                        TrendsHeroChart.mscpBaselinePicker(
-                            names: trendStore.mscpBaselineNames,
-                            selected: trendStore.primaryMSCPBaseline,
-                            select: { trendStore.selectMSCPBaseline($0) })
-                    }
-                }
-                if workspaceStore.demoMode {
-                    stackedBandsChart
-                    complianceBandLegend
-                } else if trendStore.hasMSCPBandHistory {
-                    liveBandsChart
-                    liveBandsLegend
-                    if !trendStore.salvagedBandDates.isEmpty {
-                        salvagedDataCaption
-                    }
-                } else {
-                    complianceBandUnavailable
-                }
-            }
-        }
-    }
-
-    /// Subtitle tracks the selected baseline once more than one exists. The
-    /// demo has one; a tenant's baseline names the store still holds must not
-    /// reach a demo screen.
-    /// The demo series is weekly; a workspace's has one point per day it collected.
-    private var complianceBandCardSubtitle: String {
-        guard !workspaceStore.demoMode else {
-            return L("Devices grouped by failed-rule count, weekly")
-        }
-        guard let name = trendStore.primaryMSCPBaseline,
-              trendStore.mscpBaselineNames.count > 1 else {
-            return L("Devices grouped by failed-rule count, per collected day")
-        }
-        return L("\(name) · devices grouped by failed-rule count, per collected day")
     }
 
     private var securityPostureCard: some View {
@@ -211,47 +148,6 @@ extension TrendsView {
         return segments.filter { !$0.isEmpty }
     }
 
-    private var complianceBandLegend: some View {
-        HStack(spacing: 14) {
-            ForEach(DemoData.complianceBands) { band in
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color(hex: band.colorHex))
-                        .frame(width: 10, height: 10)
-                    Text(band.label).font(.caption).foregroundStyle(Theme.Colors.fg2)
-                    Text(band.range).font(Theme.Fonts.mono(10.5)).foregroundStyle(Theme.Text.tertiary(contrast))
-                }
-            }
-        }
-    }
-
-    private var complianceBandUnavailable: some View {
-        Card(padding: Theme.Metrics.placeholderCardPad) {
-            EmptyStateView(
-                systemImage: "chart.bar.doc.horizontal",
-                title: L("Compliance band history unavailable"),
-                message: L("No ea-results snapshots or summary band data found. Run a collect to populate.")
-            )
-        }
-    }
-
-    /// Salvaged-day markers for `liveBandsChart` — a small triangle above the
-    /// stack at each date recovered from a truncated ea-results file, so a
-    /// partial-fleet day is never mistaken for real fleet change. Y-position is
-    /// the summed stack height (banded total) at that date, from `stackedSeries`
-    /// so it never falls out of sync with what's actually plotted.
-    private func salvageMarkers(stackedSeries: [ChartSeries]) -> [(date: Date, stackTop: Double)] {
-        let salvaged = trendStore.salvagedBandDates
-        guard !salvaged.isEmpty else { return [] }
-        var totals: [Date: Double] = [:]
-        for series in stackedSeries {
-            for point in series.points where salvaged.contains(point.date) {
-                totals[point.date, default: 0] += point.value
-            }
-        }
-        return totals.map { (date: $0.key, stackTop: $0.value) }
-    }
-
     /// The tallest stack: the largest per-day sum across the band series.
     nonisolated static func stackTop(_ stackedSeries: [ChartSeries]) -> Double {
         var totals: [Date: Double] = [:]
@@ -259,70 +155,6 @@ extension TrendsView {
             for point in series.points { totals[point.date, default: 0] += point.value }
         }
         return max(1, totals.values.max() ?? 0)
-    }
-
-    /// The hero's band axis, so a tick on the top edge is never the automatic domain's last.
-    private func bandDomain(_ stackedSeries: [ChartSeries]) -> ClosedRange<Double> {
-        Self.chartYDomain(metric: .mscpBandTrend, values: [Self.stackTop(stackedSeries)])
-    }
-
-    /// Live stacked-area chart built from `trendStore.mscpStackedSeries()`.
-    /// Mirrors the hero chart's mSCP band rendering (AreaMark, stacking: .standard).
-    var liveBandsChart: some View {
-        Group {
-            if let domain = trendStore.bandChartDomain {
-                let stackedSeries = trendStore.mscpStackedSeries()
-                let bandScale = heroBandScale
-                Chart {
-                    ForEach(stackedSeries, id: \.label) { series in
-                        ForEach(Array(series.points.enumerated()), id: \.offset) { _, point in
-                            AreaMark(
-                                x: .value("Date", point.date),
-                                y: .value("Count", point.value),
-                                stacking: .standard
-                            )
-                            .foregroundStyle(by: .value("Band", series.label))
-                            .interpolationMethod(.linear)
-                            .accessibilityLabel("\(series.label): \(Int(point.value)) devices")
-                        }
-                    }
-                    ForEach(salvageMarkers(stackedSeries: stackedSeries), id: \.date) { marker in
-                        PointMark(
-                            x: .value("Date", marker.date),
-                            y: .value("Count", marker.stackTop)
-                        )
-                        .symbolSize(0)
-                        .annotation(position: .top, spacing: 2) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 9))
-                                .foregroundStyle(Theme.Colors.warn)
-                                .accessibilityLabel("Partial data (salvaged snapshot)")
-                        }
-                    }
-                }
-                .chartXScale(domain: domain)
-                .chartXAxis { TrendsHeroChart.trendXAxisMarks(for: range, domain: domain, contrast: contrast) }
-                .chartYScale(domain: bandDomain(stackedSeries))
-                .chartYAxis {
-                    let ticks = TrendsView.countTicks(for: bandDomain(stackedSeries))
-                    AxisMarks(position: .leading, values: ticks) {
-                        AxisGridLine().foregroundStyle(Theme.Colors.hairline)
-                        AxisValueLabel().font(.caption.monospaced())
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    }
-                }
-                .chartForegroundStyleScale(
-                    domain: bandScale.labels,
-                    range: bandScale.colors
-                )
-                // liveBandsLegend below renders the manual legend for this chart.
-                .chartLegend(.hidden)
-                .frame(height: 200)
-                .accessibilityLabel(Self.complianceTrendChartLabel)
-            } else {
-                complianceBandUnavailable
-            }
-        }
     }
 
     /// The markers that carry a label: markers within a fifth of the shown range of the last
