@@ -67,6 +67,7 @@ versions in this repository map to git tags.
 - `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
 - Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
 - Each chart in the workbook carries a short description for screen readers (the picture's alt text), such as "Line chart of fleet size over time, in Macs."
+- Groups & Searches shows a Division ID column when a group belongs to a Jamf Pro division (Jamf Pro 11.34 and later). With no group in a division, the column stays hidden.
 
 ### Changed
 

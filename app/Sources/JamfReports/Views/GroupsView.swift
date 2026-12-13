@@ -278,6 +278,8 @@ private struct GroupTableCard: View {
         }
     }
 
+    private var divisionColumn: [String] { snapshot.showsDivision(platform) ? ["division"] : [] }
+
     private func table(_ visible: [GroupRowWrapper]) -> some View {
         Table(visible) {
             TableColumn("Name") { wrapper in
@@ -326,6 +328,19 @@ private struct GroupTableCard: View {
                     .help(text)
             }
             .width(min: 84, ideal: 84)
+
+            // Only when a group has one: no division reads as no column, not a column of dashes.
+            TableColumnForEach(divisionColumn, id: \.self) { _ in
+                TableColumn("Division ID") { wrapper in
+                    Text(wrapper.detail.divisionID ?? "—")
+                        .font(Theme.Fonts.mono(11))
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(wrapper.detail.divisionID ?? "")
+                }
+                .width(min: 84, ideal: 120)
+            }
 
             TableColumn("ID") { wrapper in
                 Text(wrapper.group.id.map(String.init) ?? "—")

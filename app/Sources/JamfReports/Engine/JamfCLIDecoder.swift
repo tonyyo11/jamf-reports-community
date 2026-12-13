@@ -981,6 +981,8 @@ struct GroupsListRow: Decodable, Sendable, Equatable {
     /// `COMPUTER` or `MOBILE`.
     let type: String?
     let membershipCount: Int?
+    /// Jamf Pro 11.34's read-only division; null on a group in no division.
+    let divisionID: String?
 
     private enum CodingKeys: String, CodingKey {
         case jamfProID = "groupJamfProId"
@@ -988,6 +990,7 @@ struct GroupsListRow: Decodable, Sendable, Equatable {
         case description = "groupDescription"
         case type = "groupType"
         case membershipCount
+        case divisionID = "divisionId"
     }
 
     init(from decoder: Decoder) throws {
@@ -997,6 +1000,7 @@ struct GroupsListRow: Decodable, Sendable, Equatable {
         description = c.lenientText(forKey: .description)
         type = c.lenientText(forKey: .type)
         membershipCount = c.lenientCount(forKey: .membershipCount)
+        divisionID = c.lenientText(forKey: .divisionID)
     }
 }
 
