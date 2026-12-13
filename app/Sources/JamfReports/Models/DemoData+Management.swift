@@ -88,12 +88,14 @@ extension DemoData {
     }()
 
     /// The Audit screen's card over the whole 524-Mac fleet.
-    static let managementCard: ManagementCard? = ManagementCard.build(
+    /// Built on each read, like `mobileAuditFindings`: `ManagementCard.build` stores `L` text,
+    /// and a `let` kept the language of whichever screen first read it.
+    static var managementCard: ManagementCard? { ManagementCard.build(
         health: ManagementHealth(
             records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
             // The newest demo binary, so the server comparison counts what the fleet one did.
             serverVersion: BinaryVersion("11.33.0"), sections: macSections, diskLevels: .defaults),
-        tokens: enrollmentTokens, safetyNet: safetyNet)
+        tokens: enrollmentTokens, safetyNet: safetyNet) }
 
     /// The per-Mac section findings, on `outreachRecords`' IDs: an identity certificate
     /// expiring, Macs with more than one admin and an admin without FileVault access, and one
