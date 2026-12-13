@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a Jamf School workspace's snapshots say about its devices: the School Devices screen,
+/// What a Jamf School workspace's snapshots say about its devices: the Devices list,
 /// the Overview and Fleet Overview on a School workspace and the Getting Started checklist read
 /// it. Reads the newest `school-devices`, `school-dep-devices` and `school-overview` snapshots
 /// (jamf-cli's flattened lowerCamelCase rows); a field of an unexpected type reads as unknown.

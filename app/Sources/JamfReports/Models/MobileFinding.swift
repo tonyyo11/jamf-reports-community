@@ -1,7 +1,7 @@
 import Foundation
 
 /// The seven mobile conditions the Health Audit's "Mobile Devices" card counts (mobile spec 5):
-/// the Mobile Devices screen filters to the devices behind each one, and the HTML report's
+/// the Devices list filters to the devices behind each one, and the HTML report's
 /// "Needs attention" states each from the daily summary's `MobileSummary`. Every reading goes
 /// through `MobileSummary.device` and `MobileSummary.isStale`, the rules the summary counts
 /// with, so a card, a filter and a sentence cannot disagree. A device that does not report the

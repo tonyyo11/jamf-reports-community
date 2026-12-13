@@ -67,6 +67,51 @@ final class FleetDeviceStoreTests: XCTestCase {
                                    warnings: facts.readWarnings).unreadable, lines)
     }
 
+    /// A Mac whose FileVault is off on hardware-encrypted storage that the policy counts lower
+    /// reads "Off (hardware-encrypted)" in its cell, on its page and in the CSV, while the
+    /// FileVault-off link still lists it: the text changes, the reading and the count do not.
+    func testHardwareEncryptedFileVaultOffIsNotedWithoutChangingTheLinksCount() async throws {
+        let profile = "fleethardwarenote"
+        func mac(_ id: String, _ serial: String, silicon: Bool, model: String) -> String {
+            """
+            {"id":"\(id)","general":{"name":"\(serial)","lastCheckIn":"2026-10-30T06:00:00Z",\
+            "reportDate":"2026-10-30T06:00:00Z","remoteManagement":{"managed":true}},\
+            "hardware":{"serialNumber":"\(serial)","appleSilicon":\(silicon),\
+            "modelIdentifier":"\(model)"},"diskEncryption":{"bootPartitionEncryptionDetails":\
+            {"partitionFileVault2State":"UNENCRYPTED"}}}
+            """
+        }
+        _ = try makeWorkspace(profile, computers: "[" + mac("1", "AS1", silicon: true,
+            model: "Mac14,2") + "," + mac("2", "IN1", silicon: false, model: "MacBookPro14,1")
+            + "]")
+        var warning = rules()
+        warning.securityPolicy = SecurityControlPolicy(fileVaultOffHardwareEncrypted: .warning)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: warning, demoMode: false, products: proOnly)
+        let silicon = try XCTUnwrap(store.devices.first { $0.serial == "AS1" })
+        let intel = try XCTUnwrap(store.devices.first { $0.serial == "IN1" })
+        XCTAssertEqual(store.fileVaultNoted(), [silicon.key])
+
+        let off = DeviceQuery(predicates: [.reading(.fileVault, .off)])
+        let inputs = await store.resolve(off)
+        XCTAssertEqual(off.apply(to: store.devices, resolved: inputs).rows.count, 2,
+                       "the note leaves the reading off, so the link lists both")
+        let column = DeviceColumn.fact(.fileVault)
+        XCTAssertEqual(DeviceColumns.text(column, of: silicon, fileVaultNoted: true),
+                       "Off (hardware-encrypted)")
+        XCTAssertEqual(DeviceColumns.text(column, of: intel, fileVaultNoted: store
+            .fileVaultNoted().contains(intel.key)), "Off", "the Intel Mac is not hardware-encrypted")
+        XCTAssertEqual(DevicePageView.state(silicon.readings[.fileVault], .fileVault,
+                                            of: silicon, fileVaultNoted: true),
+                       "Off (hardware-encrypted)")
+        let csv = DeviceExport.csv(devices: store.devices, query: DeviceQuery(),
+                                   resolved: .none, fileVaultNoted: store.fileVaultNoted())
+        XCTAssertEqual(csv.components(separatedBy: "Off (hardware-encrypted)").count, 2)
+
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(store.fileVaultNoted(), [], "the default policy counts it as off")
+    }
+
     /// The page's guidance rates each Mac with the list's own risk function, shows for a Mac
     /// with no binary, is absent for a Mac with nothing to do, and is gone with the load.
     func testMacGuidanceMatchesTheListsRiskAndShowsOnlyWithSomethingToDo() async throws {

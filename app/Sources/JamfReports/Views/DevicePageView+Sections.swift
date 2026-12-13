@@ -77,7 +77,9 @@ extension DevicePageView {
 
     private func nowSection(_ device: FleetDevice) -> some View {
         section(L("Now")) {
-            let rows = Self.nowRows(device, collected: workspace.fleetDevices.collected)
+            let rows = Self.nowRows(
+                device, collected: workspace.fleetDevices.collected,
+                fileVaultNoted: workspace.fleetDevices.fileVaultNoted().contains(device.key))
             if rows.isEmpty {
                 Text(L("No readings for this device"))
                     .font(.footnote)

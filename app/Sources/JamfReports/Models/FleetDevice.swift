@@ -25,7 +25,7 @@ struct FleetDevice: Sendable, Equatable, Identifiable {
     var readings: [DeviceFact: Reading<String>] = [:]
     /// Macs only, from `RiskScoringService`.
     var riskLevel: DeviceRisk.Level?
-    /// The risk score beside the level, for the Computers screen's badge ("High · 72").
+    /// The risk score beside the level, for the list's Risk badge ("High · 72").
     var riskScore: Int?
     /// Macs only: the `ManagementHealth` findings whose Macs include this one.
     var managementFindings: Set<ManagementHealth.Finding> = []

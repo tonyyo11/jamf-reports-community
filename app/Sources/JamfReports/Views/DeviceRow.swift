@@ -7,6 +7,7 @@ struct DeviceCell: View {
     let column: DeviceColumn
     let device: FleetDevice
     let staleRule: StaleRule
+    var fileVaultNoted = false
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -18,7 +19,7 @@ struct DeviceCell: View {
             Text(verbatim: "")
                 .accessibilityLabel(L("Does not apply to this platform"))
         default:
-            Text(DeviceColumns.text(column, of: device))
+            Text(DeviceColumns.text(column, of: device, fileVaultNoted: fileVaultNoted))
                 .lineLimit(1)
                 .foregroundStyle(column == .name ? Theme.Colors.fg : Theme.Text.secondary)
                 .help(Self.notCollectedHelp(column, device))

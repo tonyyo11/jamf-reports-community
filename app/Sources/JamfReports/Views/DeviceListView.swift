@@ -126,7 +126,8 @@ struct DeviceListView: View {
         if computed.result.total > 0 {
             DeviceTable(
                 result: computed.result, columns: computed.columns, field: computed.query.group,
-                staleRule: workspace.configState.staleRule, sort: $query.sort,
+                staleRule: workspace.configState.staleRule,
+                fileVaultNoted: store.fileVaultNoted(), sort: $query.sort,
                 onOpen: { page = .device($0) })
             // Every row up to a screenful, as the other page tables size (a fixed height
             // stopped a tall window at about 15 rows); group headers count as rows.

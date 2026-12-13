@@ -42,6 +42,8 @@ struct DeviceTable: View {
     let columns: [DeviceColumn]
     let field: DeviceGroupField?
     let staleRule: StaleRule
+    /// `FleetDeviceStore.fileVaultNoted()`.
+    var fileVaultNoted: Set<String> = []
     @Binding var sort: DeviceSort
     /// A double-click or Return on a device row; a group header opens nothing.
     var onOpen: (FleetDevice) -> Void = { _ in }
@@ -58,7 +60,7 @@ struct DeviceTable: View {
                 TableColumn(DeviceColumns.title(column), sortUsing: DeviceColumnSort(column: column)) {
                     DeviceTableCell(
                         row: $0, column: column, isFirst: column == columns.first, field: field,
-                        staleRule: staleRule)
+                        staleRule: staleRule, fileVaultNoted: fileVaultNoted)
                 }
                 // The first column also carries each group's name and count.
                 .width(min: column == columns.first ? 200 : 70,
@@ -114,11 +116,13 @@ private struct DeviceTableCell: View {
     let isFirst: Bool
     let field: DeviceGroupField?
     let staleRule: StaleRule
+    let fileVaultNoted: Set<String>
 
     var body: some View {
         switch row {
         case .device(let device):
-            DeviceCell(column: column, device: device, staleRule: staleRule)
+            DeviceCell(column: column, device: device, staleRule: staleRule,
+                       fileVaultNoted: fileVaultNoted.contains(device.key))
         case .header(let group):
             if isFirst {
                 Text(DeviceListText.groupHeader(group, field: field))

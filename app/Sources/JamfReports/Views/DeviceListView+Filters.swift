@@ -170,11 +170,13 @@ extension DeviceListView {
         let devices = store.devices
         let query = computed.query
         let inputs = computed.inputs
+        let noted = store.fileVaultNoted()
         Task {
             // Built and written off the main actor: a large fleet's file would stall the window.
             let written = await Task.detached(priority: .userInitiated) {
                 Result {
-                    try DeviceExport.csv(devices: devices, query: query, resolved: inputs)
+                    try DeviceExport.csv(
+                        devices: devices, query: query, resolved: inputs, fileVaultNoted: noted)
                         .write(to: url, atomically: true, encoding: .utf8)
                 }
             }.value

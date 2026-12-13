@@ -24,6 +24,7 @@ final class FleetDeviceStore {
     private(set) var readWarnings: [String] = []
     /// `macRecords` positions by Jamf Pro ID, built on first use after each assignment.
     @ObservationIgnored private var macRecordIndex: [String: Int]?
+    @ObservationIgnored private var fileVaultNotedKeys: Set<String>?
     private(set) var state = State.idle
     /// Raised whenever `devices` is replaced, so a view keys its work on it instead of the array.
     private(set) var revision = 0
@@ -140,6 +141,7 @@ final class FleetDeviceStore {
         }
         macRecords = outcome.facts.macRecords
         macRecordIndex = nil
+        fileVaultNotedKeys = nil
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
         unreadable = outcome.facts.unreadable
@@ -157,6 +159,7 @@ final class FleetDeviceStore {
         revision += 1
         macRecords = []
         macRecordIndex = nil
+        fileVaultNotedKeys = nil
         collected = [:]
         notCollected = [:]
         unreadable = [:]
@@ -553,6 +556,26 @@ final class FleetDeviceStore {
         }
         macRecordIndex = index
         return index[sourceID].map { macRecords[$0] }
+    }
+
+    /// Keys of the Macs whose FileVault is off on hardware-encrypted storage that the policy
+    /// counts lower, so their FileVault text says so (`SecurityControlPolicy.fileVaultLabel`'s
+    /// rule). Their reading stays off, so filters and links still match them.
+    func fileVaultNoted() -> Set<String> {
+        if let keys = fileVaultNotedKeys { return keys }
+        guard let policy = rules?.securityPolicy else { return [] }
+        let keys = Set(devices.compactMap { device -> String? in
+            guard device.source == .jamfProComputer,
+                  device.readings[.fileVault] == .value(FleetDevice.off),
+                  let record = macRecord(sourceID: device.sourceID),
+                  policy.hardwareRuleLowers(
+                      fileVaultReading: policy.readings(of: record)[.fileVault] ?? nil,
+                      hardwareEncrypted: record.hardwareEncrypted)
+            else { return nil }
+            return device.key
+        })
+        fileVaultNotedKeys = keys
+        return keys
     }
 
     struct MacGuidance {

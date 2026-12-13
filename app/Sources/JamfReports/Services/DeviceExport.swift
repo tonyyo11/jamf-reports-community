@@ -5,8 +5,10 @@ import Foundation
 /// Always English, like every other export.
 enum DeviceExport {
     /// `devices` is the workspace's whole list; the query picks the rows and the columns.
+    /// `fileVaultNoted` is `FleetDeviceStore.fileVaultNoted()`.
     static func csv(
-        devices: [FleetDevice], query: DeviceQuery, resolved: DeviceQueryInputs
+        devices: [FleetDevice], query: DeviceQuery, resolved: DeviceQueryInputs,
+        fileVaultNoted: Set<String> = []
     ) -> String {
         Localization.english {
             let result = query.apply(to: devices, resolved: resolved)
@@ -26,7 +28,10 @@ enum DeviceExport {
                 }
             } ?? result.rows.map { (nil, $0) }
             let lines = rows.map { row -> String in
-                var cells = columns.map { DeviceColumns.text($0, of: row.device, export: true) }
+                let noted = fileVaultNoted.contains(row.device.key)
+                var cells = columns.map {
+                    DeviceColumns.text($0, of: row.device, export: true, fileVaultNoted: noted)
+                }
                 if let group = row.group { cells.append(group) }
                 if reason { cells.append(DeviceColumns.text(.reason, of: row.device)) }
                 cells.append(DeviceColumns.day(row.device.collected))

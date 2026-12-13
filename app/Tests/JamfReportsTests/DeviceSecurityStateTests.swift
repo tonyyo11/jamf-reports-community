@@ -464,7 +464,8 @@ final class DeviceSecurityStateTests: XCTestCase {
 
     /// The Devices export rates each Mac with the workspace's policy: the hardware rule at
     /// warning lowers an Apple-silicon Mac's FileVault-off to a clean rating, not an Intel one's.
-    /// The list has no "hardware-encrypted" wording, so the FileVault column reads Off for both.
+    /// Without the store's noted set the FileVault column reads Off for both
+    /// (`FleetDeviceStoreTests` covers the note).
     func testDevicesCSVExportRatesHardwareEncryptedFileVaultOffByThePolicy() {
         let macs = [
             DeviceInventoryService.recordFromComputer(

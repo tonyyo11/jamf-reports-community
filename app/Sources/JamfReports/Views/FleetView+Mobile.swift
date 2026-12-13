@@ -201,7 +201,7 @@ struct FleetEnrollmentCard: View {
     }
 }
 
-/// The School Devices screen's Managed and Supervised tiles, from the store.
+/// The School tiles' Managed and Supervised figures, from the store.
 struct FleetSchoolTiles: View {
     let counts: FleetCounts.SchoolCounts
     @Environment(\.percentFormat) private var percentFormat

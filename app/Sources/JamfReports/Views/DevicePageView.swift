@@ -119,14 +119,15 @@ struct DevicePageView: View {
     /// Each reading the device's platform has, with what it said, where it came from and when.
     /// Jamf Protect and patch readings come from their own snapshots, so they carry no date here.
     nonisolated static func nowRows(
-        _ device: FleetDevice, collected: [DeviceSource: Date]
+        _ device: FleetDevice, collected: [DeviceSource: Date], fileVaultNoted: Bool = false
     ) -> [NowRow] {
         let protect: Set<DeviceFact> = [.protectConnection, .protectSignatures, .protectAgent]
         return DeviceFact.allCases.filter { device.readings[$0] != nil }.map { fact in
             let own = !protect.contains(fact) && fact != .patchFailures
             return NowRow(
                 title: fact.title,
-                state: Self.state(device.readings[fact], fact, of: device),
+                state: Self.state(
+                    device.readings[fact], fact, of: device, fileVaultNoted: fileVaultNoted),
                 source: protect.contains(fact) ? "Jamf Protect"
                     : fact == .patchFailures ? L("Patch status")
                     : DeviceListText.sourceName(device.source),
@@ -136,12 +137,13 @@ struct DevicePageView: View {
 
     /// A reading in words; a fact not collected says why, as its list cell's tooltip does.
     nonisolated static func state(
-        _ reading: Reading<String>?, _ fact: DeviceFact, of device: FleetDevice
+        _ reading: Reading<String>?, _ fact: DeviceFact, of device: FleetDevice,
+        fileVaultNoted: Bool = false
     ) -> String {
         if case .notCollected(let reason)? = reading {
             return L("Not collected: \(DeviceListText.reasonText(reason))")
         }
-        return DeviceColumns.text(.fact(fact), of: device)
+        return DeviceColumns.text(.fact(fact), of: device, fileVaultNoted: fileVaultNoted)
     }
 
     /// Department, building, site and location, where set.

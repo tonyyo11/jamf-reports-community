@@ -52,7 +52,8 @@ extension ReportEngine {
         let folder: URL
         let root: URL
         let reducer: AccountNameReducer
-        /// The Device Lookup cache: checked again on every pass, never put on the list.
+        /// The device-detail cache (the device page's Refresh from server): checked again on
+        /// every pass, never put on the list.
         let isCache: Bool
     }
 
@@ -83,7 +84,7 @@ extension ReportEngine {
 
     /// R1 and R15 (2.13, W9): applies the 2.12 reducers (`accountNameReducer(forKind:)`) to
     /// every saved snapshot of the listed kinds, the workspace's own archive of them and both
-    /// Device Lookup cache folders, newest first, so account names and purchasing details saved
+    /// Device-detail cache folders, newest first, so account names and purchasing details saved
     /// before 2.12 (or by a peer on an older build) leave this workspace. There is no copy: the
     /// values are gone (provider history and backups are not reached). Nothing is written, and
     /// nil returned, unless this run holds the tick lock (`stillHolds`), config.yaml decodes, and

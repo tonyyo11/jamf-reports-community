@@ -69,9 +69,11 @@ enum DeviceColumns {
     }
 
     /// The cell's text; "" for a fact the device's platform does not have. An export writes
-    /// dates as `yyyy-MM-dd`, the same on every Mac.
+    /// dates as `yyyy-MM-dd`, the same on every Mac. `fileVaultNoted` (from
+    /// `FleetDeviceStore.fileVaultNoted`) adds the hardware-encrypted note to an Off FileVault.
     static func text(
-        _ column: DeviceColumn, of device: FleetDevice, export: Bool = false
+        _ column: DeviceColumn, of device: FleetDevice, export: Bool = false,
+        fileVaultNoted: Bool = false
     ) -> String {
         switch column {
         case .name: device.name ?? ""
@@ -85,11 +87,14 @@ enum DeviceColumns {
                 ?? ageText(device.staleAge)
         case .risk: riskText(device)
         case .reason: device.reasons.map(\.title).joined(separator: ", ")
+        case .fact(.fileVault) where fileVaultNoted
+            && device.readings[.fileVault] == .value(FleetDevice.off):
+            SecurityControlPolicy.hardwareEncryptedFileVaultOffShortLabel
         case .fact(let fact): device.readings[fact].map(readingText) ?? ""
         }
     }
 
-    /// The level and score, as the Computers screen's badge shows them ("High · 72").
+    /// The level and score, as the list's Risk badge shows them ("High · 72").
     static func riskText(_ device: FleetDevice) -> String {
         guard let level = device.riskLevel else { return "" }
         return device.riskScore.map { "\(level.displayLabel) · \($0)" } ?? level.displayLabel

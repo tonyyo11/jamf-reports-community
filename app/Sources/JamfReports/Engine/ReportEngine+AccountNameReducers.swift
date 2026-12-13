@@ -41,7 +41,7 @@ extension ReportEngine {
         }
     }
 
-    /// The Device Lookup cache: rows matched by label, so every file is read.
+    /// The device-detail cache: rows matched by label, so every file is read.
     static func deviceCacheReducer(mobile: Bool) -> AccountNameReducer {
         AccountNameReducer(
             reduce: { reducingDeviceDetail(
