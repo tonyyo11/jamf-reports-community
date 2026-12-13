@@ -143,6 +143,19 @@ struct FailureCause: Codable, Equatable, Sendable {
         unreachableServerMarkers.contains { text.contains($0) }
     }
 
+    /// True for a jamf-cli line that says a request ran out of time: its own wording, or Go's
+    /// ("i/o timeout", "request timed out").
+    static func mentionsTimeout(_ text: String) -> Bool {
+        text.contains(serverTimeoutMarker) || text.lowercased().contains(/\b(timed out|timeout)\b/)
+    }
+
+    /// True for a jamf-cli line that says the server refused the credentials (HTTP 401). A bare
+    /// 401 is not enough: it can be a device ID ("device 401 not found").
+    static func mentionsUnauthorized(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return lower.contains("unauthorized") || lower.contains(/\b(http|status)[ :]*401\b/)
+    }
+
     /// jamf-cli reports an unreadable `keychain:` credential as
     /// "reading keychain item <service>/<account>: <error>".
     /// errSecInteractionNotAllowed, which a locked keychain gives when nothing can prompt: the

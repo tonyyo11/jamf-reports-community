@@ -15,9 +15,8 @@ extension DevicePageView {
                     fact(L("Platform"), DeviceListText.platformName(device.platform))
                     if let model = device.model { fact(L("Model"), model) }
                     if let os = device.osVersion { fact(L("OS"), os) }
-                    if device.source == .jamfProMobile, let ownership = device.enrollmentMethod {
-                        fact(L("Ownership"),
-                             MobileFleetService.Snapshot.enrollmentMethodLabel(for: ownership))
+                    if let ownership = Self.ownershipText(device) {
+                        fact(L("Ownership"), ownership)
                     }
                     if let serial = device.serial {
                         fact(L("Serial"), serial, copy: L("serial number"))
@@ -27,11 +26,8 @@ extension DevicePageView {
                     if let jamfPro = jamfProLastContact(device) {
                         fact(L("Jamf Pro Last Contact"), jamfPro)
                     }
-                    // Shown beside a check-in; without one, Last contact already is this date.
-                    if let record = macRecord(device), record.checkInDate != nil,
-                       let inventory = record.inventoryDate {
-                        fact(L("Last inventory"),
-                             inventory.formatted(date: .abbreviated, time: .omitted))
+                    if let inventory = Self.lastInventoryText(macRecord(device)) {
+                        fact(L("Last inventory"), inventory)
                     }
                     if device.riskLevel != nil {
                         fact(L("Risk"), DeviceColumns.text(.risk, of: device))
@@ -39,6 +35,20 @@ extension DevicePageView {
                 }
             }
         }
+    }
+
+    /// A Jamf Pro mobile device's enrollment method in Jamf Pro's words; nil elsewhere.
+    nonisolated static func ownershipText(_ device: FleetDevice) -> String? {
+        guard device.source == .jamfProMobile, let raw = device.enrollmentMethod else { return nil }
+        return MobileFleetService.Snapshot.enrollmentMethodLabel(for: raw)
+    }
+
+    /// A Mac's last inventory date, shown only beside a check-in: without one, Last contact
+    /// already is this date.
+    nonisolated static func lastInventoryText(_ record: DeviceInventoryRecord?) -> String? {
+        guard let record, record.checkInDate != nil, let inventory = record.inventoryDate
+        else { return nil }
+        return inventory.formatted(date: .abbreviated, time: .omitted)
     }
 
     func lookedUpHeader(_ detail: DeviceDetail, source: DeviceSource) -> some View {

@@ -41,18 +41,6 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    /// The filter chip's and menu's label.
-    var filterLabel: String {
-        switch self {
-        case .jailbreak: L("Jailbreak detected")
-        case .unmanaged: L("Not managed")
-        case .passcode: L("Passcode not compliant")
-        case .dataProtection: L("Data protection off")
-        case .osBehind: L("OS behind")
-        case .updateErrors: L("Update errors")
-        case .stale: L("Stale inventory")
-        }
-    }
 
     /// The Health Audit severity word: high, medium and low in the spec.
     var severity: String {

@@ -3,7 +3,7 @@ import XCTest
 @testable import JamfReports
 
 /// A Jamf School, Protect-only or mobile-only workspace has no `computers` snapshot, so it gets
-/// no Management card, no Management filter match and no workbook tab.
+/// no Management card, no Management match in Devices and no workbook tab.
 final class ManagementProductGateTests: XCTestCase {
     private var roots: [URL] = []
 
@@ -46,6 +46,59 @@ final class ManagementProductGateTests: XCTestCase {
 
     func testAMobileOnlyWorkspaceHasNoManagementSurface() throws {
         try assertNothingManagement(kind: "mobile-devices-list")
+    }
+
+    /// The device store gives a Jamf School, Protect-only or mobile-only workspace no
+    /// management reason, so every Management query lists nothing; a Jamf Pro Mac with a gap
+    /// does match, so the empty answers are the gate's. Protect devices join Macs and are never
+    /// listed alone, so a Protect-only workspace lists none.
+    func testTheDeviceStoreGivesThoseWorkspacesNoManagementMatch() {
+        func derived(school: Bool, protect: Bool, mobile: MobileFleetService.Snapshot,
+                     macs: [DeviceInventoryRecord] = []) -> [FleetDevice] {
+            let source = FleetDeviceStore.Source(
+                workspace: "gate", demoMode: false, school: school, protect: protect)
+            var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+            if school {
+                facts = DemoData.fleetDeviceFacts(school: true, into: facts)
+            } else {
+                FleetDeviceStore.jamfProFacts(
+                    into: &facts, inventory: .empty, patchCollected: false, mobile: mobile,
+                    sites: [:], protect: .empty)
+                facts.macRecords = macs
+            }
+            let rules = DeviceRules(
+                staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+                certWarningDays: 30, securityAgent: nil)
+            return FleetDeviceStore.derive(facts, rules: rules)
+        }
+        let workspaces = [
+            ("school", derived(school: true, protect: false, mobile: .empty)),
+            ("protect-only", derived(school: false, protect: true, mobile: .empty)),
+            ("mobile-only", derived(school: false, protect: false,
+                                    mobile: DemoData.makeDemoSnapshot())),
+        ]
+        XCTAssertFalse(workspaces[0].1.isEmpty, "the School demo lists devices")
+        XCTAssertTrue(workspaces[1].1.isEmpty, "Protect-only lists no device of its own")
+        XCTAssertFalse(workspaces[2].1.isEmpty, "the mobile demo lists devices")
+
+        var mac = DeviceInventoryRecord.empty(id: "m1", source: "test")
+        mac.managedState = "Managed"
+        mac.daysSinceContact = 1
+        var gap = ManagementFacts(item: [:])
+        gap.userApprovedMDM = false
+        mac.management = gap
+        let pro = derived(school: false, protect: false, mobile: .empty, macs: [mac])
+        let gapQuery = DeviceQuery(predicates: [.reason(.management(.notUserApproved))])
+        XCTAssertEqual(gapQuery.apply(to: pro, resolved: .none).rows.count, 1,
+                       "a Jamf Pro Mac with a gap matches")
+        for (name, devices) in workspaces {
+            XCTAssertTrue(devices.allSatisfy(\.managementFindings.isEmpty), name)
+            for finding in ManagementHealth.Finding.allCases {
+                let query = DeviceQuery(predicates: [.reason(.management(finding))])
+                XCTAssertTrue(query.apply(to: devices, resolved: .none).rows.isEmpty,
+                              "\(name) \(finding)")
+            }
+        }
     }
 
     func testManagementFilterFindsNothingAmongMacsWithoutFacts() {

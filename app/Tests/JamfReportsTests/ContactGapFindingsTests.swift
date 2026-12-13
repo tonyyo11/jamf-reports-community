@@ -171,11 +171,13 @@ final class ContactGapFindingsTests: XCTestCase {
             record("A", checkIn: 2, inventory: 60, contact: 1),
             record("B", checkIn: 2, inventory: 2, contact: 1),
         ])
-        XCTAssertEqual(devices.staleCount(StaleRule(days: 30), now: now), 0)
+        func staleCount(_ rule: StaleRule) -> Int {
+            devices.devices.filter { $0.isStale(rule, now: now) }.count
+        }
+        XCTAssertEqual(staleCount(StaleRule(days: 30)), 0)
         devices.staleBasis = [.checkIn, .inventory]
-        XCTAssertEqual(
-            devices.staleCount(StaleRule(days: 30, basis: devices.staleBasis), now: now), 1)
-        XCTAssertEqual(devices.staleCount(thresholdDays: 30, now: now), 1, "the snapshot's own basis")
+        XCTAssertEqual(staleCount(StaleRule(days: 30, basis: devices.staleBasis)), 1,
+                       "the snapshot's own basis")
     }
 
     // MARK: - Device-compliance rows

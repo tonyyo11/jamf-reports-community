@@ -84,16 +84,6 @@ enum ManagementDetail {
         }
     }
 
-    /// A Computers security cell: `true`/`false` (a boolean field such as the firewall) read On
-    /// and Off, a Jamf status through `displayValue`.
-    static func securityValue(_ raw: String) -> String {
-        switch raw {
-        case "true": L("On")
-        case "false": L("Off")
-        default: displayValue(raw)
-        }
-    }
-
     /// `displayValue` for a field of any kind (a jamf-cli Detail row, which can hold a name):
     /// only a known status token is rewritten, so a user, site, department or building written
     /// in capitals ("JSMITH", "FINANCE", "FIELD_OPS") stays as given.

@@ -235,7 +235,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         let macs = store.devices.filter { $0.source == .jamfProComputer }
         XCTAssertEqual(macs.filter { $0.reasons.contains(.stale) }.count,
-                       DemoData.deviceSnapshot.staleCount(rule, now: now))
+                       DemoData.deviceSnapshot.devices.filter { $0.isStale(rule, now: now) }.count)
 
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: school)
         XCTAssertEqual(store.devices.filter { $0.reasons.contains(.stale) }.count,
@@ -647,7 +647,6 @@ final class FleetDeviceStoreTests: XCTestCase {
         let expected: [SchoolDeviceFilter: Set<String>] = [
             .all: ids { _ in true }, .managed: ids { $0.isManaged == true },
             .supervised: ids { $0.isSupervised == true },
-            .unmanaged: ids { $0.isManaged == false },
             .stale: ids { $0.isStale(atDays: 30, now: now) },
         ]
         for filter in SchoolDeviceFilter.allCases {

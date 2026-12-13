@@ -727,26 +727,8 @@ struct DeviceInventorySnapshot: Sendable {
     )
 
     var totalDevices: Int { devices.count }
-    var patchIssueCount: Int { devices.filter { $0.patchFailureCount > 0 }.count }
     var securityGapCount: Int {
         devices.filter { $0.securityGapCount(policy: securityPolicy) > 0 }.count
-    }
-
-    /// Macs with FileVault off that the hardware rule keeps out of the FileVault gaps.
-    var fileVaultOffHardwareEncryptedCount: Int {
-        devices.filter {
-            securityPolicy.hardwareRuleLowers(
-                fileVaultReading: $0.fileVaultEnabled(policy: securityPolicy),
-                hardwareEncrypted: $0.hardwareEncrypted)
-        }.count
-    }
-
-    func staleCount(thresholdDays: Int, now: Date) -> Int {
-        staleCount(StaleRule(days: thresholdDays, basis: staleBasis), now: now)
-    }
-
-    func staleCount(_ rule: StaleRule, now: Date) -> Int {
-        devices.filter { $0.isStale(rule, now: now) }.count
     }
 
     /// Macs enrolled but without the Jamf binary (`BinaryMissing`), counted apart from stale.
@@ -764,14 +746,6 @@ struct DeviceInventorySnapshot: Sendable {
             }
         }
         return found
-    }
-
-    /// The share of Macs whose FileVault value reads as on, over those whose value reads as
-    /// on or off; nil when none does, so no reading shows as unknown rather than 0%.
-    var fileVaultPercent: Double? {
-        let readings = devices.compactMap { $0.fileVaultEnabled(policy: securityPolicy) }
-        guard !readings.isEmpty else { return nil }
-        return Double(readings.filter { $0 }.count) / Double(readings.count) * 100
     }
 
     var osDistribution: [DeviceOSSummary] {

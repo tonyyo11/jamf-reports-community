@@ -99,7 +99,8 @@ final class DeviceInventoryStaleThresholdTests: XCTestCase {
         let snapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
             generatedAt: "", generatedDate: nil, isDemo: false)
-        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30, now: Date()), 2)
+        let rule = StaleRule(days: 30, basis: snapshot.staleBasis)
+        XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 2)
 
         // Offline Outreach: every tier after Recent holds exactly the stale Macs with a count.
         let tiers = StaleDeviceService.snapshot(from: records, staleDays: 30)
@@ -179,7 +180,8 @@ final class DeviceInventoryStaleThresholdTests: XCTestCase {
         XCTAssertEqual(snapshot.devices.count, 1)
         XCTAssertEqual(mac.daysSinceContact, 2)
         XCTAssertFalse(mac.stale, "the merge must not keep the older snapshot's stale flag")
-        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30, now: Date()), 0)
+        let rule = StaleRule(days: 30, basis: snapshot.staleBasis)
+        XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 0)
     }
 
     // MARK: - computers (stale derived from lastContact → daysSinceContact)

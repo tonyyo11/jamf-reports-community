@@ -148,7 +148,7 @@ final class BinaryMissingTests: XCTestCase {
         ]
         var snapshot = DeviceInventorySnapshot.empty
         snapshot.devices = devices
-        XCTAssertEqual(snapshot.staleCount(rule, now: Date()), 1)
+        XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 1)
         XCTAssertEqual(snapshot.binaryMissingCount, 2)
         XCTAssertTrue(snapshot.contactGaps(staleDays: 30, now: Date()).isEmpty)
         XCTAssertEqual(snapshot.totalDevices, 4, "the Mac is still in the inventory")

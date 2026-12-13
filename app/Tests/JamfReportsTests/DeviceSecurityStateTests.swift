@@ -121,7 +121,7 @@ final class DeviceSecurityStateTests: XCTestCase {
         XCTAssertEqual(records.map { scored($0, .default).level }, [.clean, .critical, .clean])
     }
 
-    /// Rows 1, 3 and 4; row 2 and the FileVault share change on purpose (below).
+    /// Rows 1, 3 and 4; row 2 changes on purpose (below).
     func testBuiltinCSVKeepsTodaysGapsForRowsWithoutPartitionCounts() throws {
         let records = try builtinCSVRecords()
         XCTAssertEqual(records.map(\.name),
@@ -200,29 +200,12 @@ final class DeviceSecurityStateTests: XCTestCase {
                        "FileVault 0/1 and the firewall off")
         XCTAssertTrue(riskFactors(records[1]).contains(.noFileVault))
         XCTAssertEqual(records[0].fileVaultEnabled(policy: .default), true)
-        XCTAssertEqual(snapshot(records).fileVaultPercent, 75)
     }
 
-    /// The share is over Macs whose FileVault value reads as on or off: a value that says
-    /// neither is left out, not counted as not encrypted, and with no reading at all the
-    /// share is unknown rather than 0%.
-    func testTheFileVaultShareCountsOnlyMacsWithAReading() {
-        var on = record(allControls: "Enabled")
-        on.fileVault = "ENCRYPTED"
-        var off = record(allControls: "Enabled")
-        off.fileVault = "UNENCRYPTED"
-        var encrypting = record(allControls: "Enabled")
-        encrypting.fileVault = "ENCRYPTING"
-        var unknown = record(allControls: "Enabled")
-        unknown.fileVault = "Not Collected"
-        XCTAssertEqual(snapshot([on, off, encrypting, unknown]).fileVaultPercent, 50)
-        XCTAssertNil(snapshot([encrypting, unknown]).fileVaultPercent)
-        XCTAssertNil(snapshot([]).fileVaultPercent)
-    }
 
-    /// An organization's FileVault words reach the share, the hardware-rule count and the
-    /// record's own reading; without them the same Macs read as unmeasured.
-    func testTheFileVaultShareAndCountsFollowTheWorkspaceVocabulary() {
+    /// An organization's FileVault words reach the record's reading and the gap count; without
+    /// them the same Macs read as unmeasured.
+    func testTheFileVaultReadingFollowsTheWorkspaceVocabulary() {
         var wrapped = record(allControls: "Enabled")
         wrapped.fileVault = "Wrapped"
         var bare = record(allControls: "Enabled")
@@ -239,13 +222,9 @@ final class DeviceSecurityStateTests: XCTestCase {
 
         XCTAssertEqual(wrapped.fileVaultEnabled(policy: words), true)
         XCTAssertEqual(bare.fileVaultEnabled(policy: words), false)
-        XCTAssertEqual(inventory(words).fileVaultPercent, 50)
-        XCTAssertEqual(inventory(words).fileVaultOffHardwareEncryptedCount, 1)
         XCTAssertEqual(inventory(words).securityGapCount, 0, "the hardware rule is a warning")
 
         XCTAssertNil(bare.fileVaultEnabled(policy: .default))
-        XCTAssertNil(inventory(.default).fileVaultPercent)
-        XCTAssertEqual(inventory(.default).fileVaultOffHardwareEncryptedCount, 0)
     }
 
     /// The phrase contains "Encrypted", which used to count it as encrypted.
@@ -253,7 +232,6 @@ final class DeviceSecurityStateTests: XCTestCase {
         var record = record(allControls: "Enabled")
         record.fileVault = "No Partitions Encrypted"
         XCTAssertEqual(record.fileVaultEnabled(policy: .default), false)
-        XCTAssertEqual(snapshot([record]).fileVaultPercent, 0)
         XCTAssertEqual(record.securityGapCount(policy: .default), 1)
         XCTAssertEqual(riskFactors(record), [.noFileVault])
     }
@@ -418,7 +396,6 @@ final class DeviceSecurityStateTests: XCTestCase {
         var fleet = snapshot([appleSilicon, intel])
         fleet.securityPolicy = stricter
         XCTAssertEqual(fleet.securityGapCount, 1)
-        XCTAssertEqual(fleet.fileVaultOffHardwareEncryptedCount, 0)
     }
 
     func testHardwareRuleLeavesAnIntelMacWithoutT2AsAGap() {
@@ -529,8 +506,8 @@ final class DeviceSecurityStateTests: XCTestCase {
         XCTAssertEqual(StaleDeviceService.csvField("@\u{301}x"), "\t@\u{301}x")
     }
 
-    /// The tile counts the Macs the rule took out of the gaps; FileVault stays off for the share.
-    func testSnapshotCountsHardwareEncryptedFileVaultOffApart() {
+    /// The hardware rule takes the Apple-silicon Mac out of the gaps; the Intel Mac stays one.
+    func testTheHardwareRuleTakesOnlyTheAppleSiliconMacOutOfTheGaps() {
         let macs = [
             DeviceInventoryService.recordFromComputer(
                 fileVaultOffComputer(id: 11, serial: "AS1", appleSilicon: true, model: "Mac14,2"),
@@ -543,12 +520,9 @@ final class DeviceSecurityStateTests: XCTestCase {
         var fleet = snapshot(macs)
         XCTAssertEqual(fleet.securityPolicy, .default)
         XCTAssertEqual(fleet.securityGapCount, 2)
-        XCTAssertEqual(fleet.fileVaultOffHardwareEncryptedCount, 0)
 
         fleet.securityPolicy = hardwareWarning
         XCTAssertEqual(fleet.securityGapCount, 1)
-        XCTAssertEqual(fleet.fileVaultOffHardwareEncryptedCount, 1)
-        XCTAssertEqual(fleet.fileVaultPercent, 0)
     }
 
     /// The workspace's policy reaches the snapshot and the risk order: with the rule the
@@ -586,6 +560,5 @@ final class DeviceSecurityStateTests: XCTestCase {
         XCTAssertEqual(after.securityPolicy, hardwareWarning)
         XCTAssertEqual(after.devices.map(\.serial), ["IN1", "AS1"])
         XCTAssertEqual(after.securityGapCount, 1)
-        XCTAssertEqual(after.fileVaultOffHardwareEncryptedCount, 1)
     }
 }

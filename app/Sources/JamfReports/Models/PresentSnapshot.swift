@@ -65,7 +65,6 @@ struct SchoolTileValues: Equatable, Sendable {
         case .all: return DeviceQuery(shown: shown(total))
         case .managed:
             return DeviceQuery(predicates: [.reading(.managed, .on)], shown: shown(managed?.met))
-        case .unmanaged: return DeviceQuery(predicates: [.reading(.managed, .off)])
         case .supervised:
             return DeviceQuery(predicates: [.reading(.supervised, .on)], shown: shown(supervised?.met))
         case .stale: return DeviceQuery(predicates: [.reason(.stale)], shown: shown(stale))

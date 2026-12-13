@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// What a School device tile opens: every device, or the managed, supervised, unmanaged or stale
-/// ones (`SchoolTileValues.query`).
+/// What a School device tile opens: every device, or the managed, supervised or stale ones
+/// (`SchoolTileValues.query`).
 enum SchoolDeviceFilter: String, CaseIterable, Identifiable {
-    case all = "All", managed = "Managed", supervised = "Supervised", unmanaged = "Unmanaged",
-         stale = "Stale"
+    case all = "All", managed = "Managed", supervised = "Supervised", stale = "Stale"
     var id: String { rawValue }
 }
 

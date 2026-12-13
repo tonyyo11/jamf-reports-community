@@ -97,7 +97,7 @@ enum DeviceInventoryService {
         let policy = SecurityPolicyConfigLoader.load(profile: profile)
         let staleRule = StaleRule(days: config.staleDeviceDays, basis: config.staleBasis)
         // Scored once per device: scoring reads several values, and the sort compares many
-        // times. The Devices screen re-scores with the security agent's status.
+        // times. The device store re-scores with the security agent's status.
         let devices = concurrentMap(merger.records) {
             let record = restatingStale($0, rule: staleRule, now: now)
             let risk = RiskScoringService.risk(

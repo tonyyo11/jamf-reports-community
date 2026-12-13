@@ -47,6 +47,19 @@ final class DevicePageScanTests: XCTestCase {
         XCTAssertNotNil(m.ddmDate)
     }
 
+    /// Each declaration count is one whole string; an unknown state counts as neither.
+    func testTheDeclarationCountNamesInactiveAndInvalidOnes() {
+        typealias D = DDMDeviceStatusRecord.Declaration
+        func text(_ items: [(Bool?, Bool?)]) -> String {
+            DevicePageView.declarationsText(
+                items.map { D(identifier: "x", active: $0.0, valid: $0.1) })
+        }
+        XCTAssertEqual(text([(true, true), (nil, nil)]), "2")
+        XCTAssertEqual(text([(false, true)]), "1 (1 inactive)")
+        XCTAssertEqual(text([(true, false), (true, false)]), "2 (2 invalid)")
+        XCTAssertEqual(text([(false, false), (true, true)]), "2 (1 inactive, 1 invalid)")
+    }
+
     func testUnknownDeviceYieldsNoLines() {
         let m = DevicePageView.scanSectionModel(
             ddm: ddmSnapshot(), health: healthSnapshot(), jamfID: "7")

@@ -251,13 +251,12 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.totalDevices, 0)
         XCTAssertEqual(snapshot.iPadCount, 0)
         XCTAssertEqual(snapshot.iPhoneCount, 0)
-        XCTAssertTrue(snapshot.collectedWithNoDevices)
 
         // Clean up
         try? FileManager.default.removeItem(at: tempURL)
     }
 
-    func testProfilesOnlySnapshotIsNotCollectedWithNoDevices() throws {
+    func testAProfilesOnlySnapshotIsDetected() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("profiles-only-\(UUID().uuidString).json")
         try "[]".write(to: url, atomically: true, encoding: .utf8)
@@ -266,20 +265,8 @@ final class MobileFleetServiceTests: XCTestCase {
         let snapshot = MobileFleetService.load(listURL: nil, inventoryURL: nil, profilesURL: url)
 
         XCTAssertTrue(snapshot.isDetected)
-        XCTAssertFalse(snapshot.collectedWithNoDevices)
-        XCTAssertFalse(MobileFleetService.Snapshot.empty.collectedWithNoDevices)
     }
 
-    func testUnreadableListIsNotCollectedWithNoDevices() throws {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("bad-list-\(UUID().uuidString).json")
-        try "not json".write(to: url, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        let snapshot = MobileFleetService.load(listURL: url, inventoryURL: nil, profilesURL: nil)
-
-        XCTAssertFalse(snapshot.collectedWithNoDevices)
-    }
 
     // MARK: - CacheSource derivation
 
@@ -419,16 +406,10 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(supervised, 2)
         XCTAssertEqual(unsupervised, 1)
         XCTAssertEqual(unmanaged, 1)
-
-        let firstDevice = snapshot.richDevices[0]
-        XCTAssertEqual(snapshot.managedAppCount(for: firstDevice), 2)
-        let secondDevice = snapshot.richDevices[1]
-        XCTAssertEqual(snapshot.managedAppCount(for: secondDevice), 0)
     }
 
-    /// No device carries `applications` (the collect never asks for that
-    /// section), so the count is unknown rather than a fabricated 0.
-    func testManagedAppCountIsNilWhenNoDeviceCarriesApplications() throws {
+    /// No device carries `applications`: the collect never asks for that section.
+    func testApplicationsAreAbsentWhenTheCollectDidNotAskForThem() throws {
         let inventoryJSON = """
         [
             {
@@ -450,8 +431,6 @@ final class MobileFleetServiceTests: XCTestCase {
         )
         let device = try XCTUnwrap(snapshot.richDevices.first)
         XCTAssertNil(device.applications)
-        XCTAssertFalse(snapshot.reportsApplications)
-        XCTAssertNil(snapshot.managedAppCount(for: device))
     }
 
     // MARK: - Fields the collected inventory never carries
@@ -492,9 +471,6 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.passcodeCompliantCount, 0)
         XCTAssertEqual(snapshot.activationLockEnabledCount, 1)
         XCTAssertEqual(snapshot.jailbreakDetectedCount, 0)
-        XCTAssertTrue(snapshot.reportsApplications)
-        XCTAssertEqual(snapshot.managedAppCount(for: snapshot.richDevices[0]), 0)
-        XCTAssertEqual(snapshot.managedAppCount(for: snapshot.richDevices[1]), 0)
     }
 
     /// The real collected shape: GENERAL only, `applications` null everywhere.
@@ -507,11 +483,9 @@ final class MobileFleetServiceTests: XCTestCase {
         }
         let snapshot = MobileFleetService.load(listURL: nil, inventoryURL: url, profilesURL: nil)
 
-        let device = try XCTUnwrap(snapshot.richDevices.first)
         XCTAssertNil(snapshot.passcodeCompliantCount)
         XCTAssertNil(snapshot.activationLockEnabledCount)
         XCTAssertNil(snapshot.jailbreakDetectedCount)
-        XCTAssertNil(snapshot.managedAppCount(for: device))
     }
 
     private func loadInventory(_ json: String) throws -> MobileFleetService.Snapshot {

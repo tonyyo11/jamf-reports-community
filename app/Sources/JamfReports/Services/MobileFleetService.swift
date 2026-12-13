@@ -269,9 +269,6 @@ struct MobileFleetService: Sendable {
 
         // MARK: - Computed properties
 
-        /// Collected and read, and Jamf Pro listed no mobile device.
-        var collectedWithNoDevices: Bool { inventoryCollected && totalDevices == 0 }
-
         var totalDevices: Int {
             richDevices.isEmpty ? lightDevices.count : richDevices.count
         }
@@ -389,22 +386,6 @@ struct MobileFleetService: Sendable {
                     if lhs.count != rhs.count { return lhs.count > rhs.count }
                     return lhs.method < rhs.method
                 }
-        }
-
-        /// Whether any rich device carries an `applications` array. The collect
-        /// never requests the APPLICATIONS section, so on real snapshots it is
-        /// null on every device.
-        var reportsApplications: Bool {
-            richDevices.contains { $0.applications != nil }
-        }
-
-        /// Number of managed apps reported for a rich device, or nil when no
-        /// device in the snapshot carries the APPLICATIONS section: unknown, not
-        /// zero. In a snapshot that has the section, a device without the array
-        /// counts 0.
-        func managedAppCount(for device: MobileDeviceInventoryItem) -> Int? {
-            guard reportsApplications else { return nil }
-            return device.applications?.count ?? 0
         }
 
         /// Map a raw `deviceOwnershipType` value to a display label that matches

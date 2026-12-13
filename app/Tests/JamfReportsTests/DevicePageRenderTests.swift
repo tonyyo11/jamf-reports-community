@@ -279,9 +279,13 @@ final class DevicePageRenderTests: XCTestCase {
                                                   command: command),
                        "Authentication failed — check your jamf-cli profile token.\n"
                            + "HTTP 401 Unauthorized", "the cause, then jamf-cli's own line")
-        XCTAssertEqual(DevicePageView.plainCause("dial tcp: connection refused"),
-                       "Network unreachable — check your connection to Jamf Pro.")
-        for line in ["device 4012 not found", "could not decode the response", "404 not found"] {
+        for line in ["dial tcp: connection refused", "read tcp: i/o timeout",
+                     "the server did not answer in time"] {
+            XCTAssertEqual(DevicePageView.plainCause(line),
+                           "Network unreachable — check your connection to Jamf Pro.", line)
+        }
+        for line in ["device 4012 not found", "device 401 not found (HTTP 404)",
+                     "could not decode the response", "404 not found"] {
             XCTAssertEqual(DevicePageView.plainCause(line), line, line)
         }
     }
@@ -300,5 +304,38 @@ final class DevicePageRenderTests: XCTestCase {
         XCTAssertEqual(
             DevicePageView.cliCommand(source: .jamfProMobile, profile: "prod", id: "--help x"),
             "jamf-cli -p prod pro mobile-devices get -- '--help x'")
+    }
+
+    /// Ownership shows only for a Jamf Pro mobile device, in Jamf Pro's words.
+    func testOwnershipIsAJamfProMobileDevicesEnrollmentLabel() {
+        var pad = FleetDevice(key: "p", source: .jamfProMobile, platform: .iPadOS,
+                              sourceID: "1", collected: Date())
+        XCTAssertNil(DevicePageView.ownershipText(pad), "no enrollment method, no row")
+        pad.enrollmentMethod = "Institutional"
+        XCTAssertEqual(DevicePageView.ownershipText(pad), "ADE / Institutional")
+        var school = pad
+        school.source = .jamfSchool
+        XCTAssertNil(DevicePageView.ownershipText(school))
+    }
+
+    /// Last inventory shows beside a check-in only; without one Last contact is that date.
+    func testLastInventoryShowsOnlyBesideACheckIn() {
+        var record = DeviceInventoryRecord.empty(id: "1", source: "t")
+        record.inventoryDate = Date(timeIntervalSince1970: 1_788_000_000)
+        XCTAssertNil(DevicePageView.lastInventoryText(record))
+        record.checkInDate = Date(timeIntervalSince1970: 1_788_100_000)
+        XCTAssertEqual(DevicePageView.lastInventoryText(record), record.inventoryDate?
+            .formatted(date: .abbreviated, time: .omitted))
+        XCTAssertNil(DevicePageView.lastInventoryText(nil))
+    }
+
+    /// The School ADE table dashes a blank value and copies only what a row has.
+    func testTheSchoolADETableDashesBlanksAndCopiesWhatItHas() {
+        XCTAssertEqual(SchoolADECard.cell(""), "—")
+        XCTAssertEqual(SchoolADECard.cell("iPad13,1"), "iPad13,1")
+        XCTAssertEqual(SchoolCopyItems.items(serial: "S1", name: "").map(\.label),
+                       ["Copy Serial Number"])
+        XCTAssertEqual(SchoolCopyItems.items(serial: "S1", name: "Cart 3").map(\.value),
+                       ["S1", "Cart 3"])
     }
 }

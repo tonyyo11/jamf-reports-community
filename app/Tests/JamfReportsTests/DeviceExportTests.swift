@@ -122,4 +122,17 @@ final class DeviceExportTests: XCTestCase {
         XCTAssertTrue(rows[0].contains(",Risk,"), rows[0])
         XCTAssertTrue(rows[1].contains(",Low · 5,"), rows[1])
     }
+
+    /// Department follows the shown columns when a listed device has one; a list with none
+    /// writes no empty column.
+    func testDepartmentIsWrittenWhenAListedDeviceHasOne() {
+        var a = device("a")
+        a.groups.department = "Finance"
+        let b = device("b")
+        let rows = lines(DeviceExport.csv(devices: [a, b], query: DeviceQuery(), resolved: .none))
+        XCTAssertTrue(rows[0].contains(",Department,Collected"), rows[0])
+        XCTAssertEqual(rows.filter { $0.contains(",Finance,") }.count, 1)
+        let none = lines(DeviceExport.csv(devices: [b], query: DeviceQuery(), resolved: .none))
+        XCTAssertFalse(none[0].contains("Department"))
+    }
 }

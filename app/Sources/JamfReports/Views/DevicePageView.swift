@@ -200,16 +200,15 @@ struct DevicePageView: View {
         return L("jamf-cli could not load this device on profile `\(profile)`. Run `\(command)` in a terminal for the underlying error.")
     }
 
-    /// A failure in plain words when it names an authentication or network cause (moved from
-    /// Device Lookup), else the line as jamf-cli wrote it. Whole words only, so a device ID
-    /// such as 4012 is not read as a 401.
+    /// A failure in plain words when it names an authentication or network cause, else the
+    /// line as jamf-cli wrote it. The page has jamf-cli's line only, no exit code, so it reads
+    /// the line with `FailureCause`'s text matchers.
     nonisolated static func plainCause(_ message: String) -> String {
-        let lower = message.lowercased()
-        if lower.contains(/\b401\b/) || lower.contains("unauthorized") {
+        if FailureCause.mentionsUnauthorized(message) {
             return L("Authentication failed — check your jamf-cli profile token.")
         }
-        let network = /\b(timed out|timeout|connection refused|network is unreachable|no such host)\b/
-        if lower.contains(network) {
+        if FailureCause.mentionsUnreachableServer(message)
+            || FailureCause.mentionsTimeout(message) {
             return L("Network unreachable — check your connection to Jamf Pro.")
         }
         return message

@@ -388,8 +388,5 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.policyCheckValue("no_scope"), "No scope")
         XCTAssertEqual(ManagementDetail.policyCheckValue("future_check"), "future_check")
         XCTAssertEqual(ManagementDetail.deviceTypeValue("Mobile"), "Mobile")
-        XCTAssertEqual(ManagementDetail.securityValue("false"), "Off")
-        XCTAssertEqual(ManagementDetail.securityValue("APP_STORE_AND_IDENTIFIED_DEVELOPERS"),
-                       "App store and identified developers")
     }
 }

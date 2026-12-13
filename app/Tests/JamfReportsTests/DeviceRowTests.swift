@@ -102,4 +102,17 @@ final class DeviceRowTests: XCTestCase {
         XCTAssertEqual(bands.map { DeviceCell.riskTone(for: $0) },
                        [.teal, .muted, .gold, .warn, .danger])
     }
+
+    /// A list row copies its name and serial; a device without one gets no empty command.
+    func testARowCopiesTheNameAndSerialItHas() {
+        var device = FleetDevice(key: "k", source: .jamfProComputer, platform: .macOS,
+                                 name: "Lab-01", sourceID: "1", collected: Date())
+        device.serial = "C02X"
+        XCTAssertEqual(DeviceTable.copyItems(device).map(\.label),
+                       ["Copy Name", "Copy Serial Number"])
+        XCTAssertEqual(DeviceTable.copyItems(device).map(\.value), ["Lab-01", "C02X"])
+        device.name = nil
+        device.serial = ""
+        XCTAssertTrue(DeviceTable.copyItems(device).isEmpty)
+    }
 }

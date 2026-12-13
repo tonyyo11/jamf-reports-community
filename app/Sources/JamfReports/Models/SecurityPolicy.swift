@@ -380,8 +380,9 @@ struct SecurityControlPolicy: Sendable, Equatable, Decodable {
     /// For a pill or cell that already sits under a "FileVault" label.
     static var hardwareEncryptedFileVaultOffShortLabel: String { L("Off (hardware-encrypted)") }
 
-    /// A FileVault value as the Devices screen shows it: a label above when the hardware
-    /// rule lowers this Mac, so its amber or grey tone is explained; else the value itself.
+    /// A FileVault value as the workbook writes it: a label above when the hardware rule lowers
+    /// this Mac, so its amber or grey tone is explained; else the value itself. Devices notes
+    /// the same Macs through `FleetDeviceStore.fileVaultNoted`.
     func fileVaultLabel(_ value: String, hardwareEncrypted: Bool?, short: Bool = false) -> String {
         let lowers = hardwareRuleLowers(
             fileVaultReading: reading(value, for: .fileVault), hardwareEncrypted: hardwareEncrypted)

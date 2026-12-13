@@ -13,13 +13,13 @@ struct SchoolADECard: View {
                 Table(devices) {
                     TableColumn("Serial") { Text($0.serial).font(Theme.Fonts.mono(11)) }
                         .width(min: 110, ideal: 110)
-                    TableColumn("Name") { Text($0.name.isEmpty ? "—" : $0.name) }
+                    TableColumn("Name") { Text(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
-                    TableColumn("Model") { Text($0.model.isEmpty ? "—" : $0.model) }
+                    TableColumn("Model") { Text(Self.cell($0.model)) }
                         .width(min: 90, ideal: 90)
-                    TableColumn("Status") { Text($0.status.isEmpty ? "—" : $0.status) }
+                    TableColumn("Status") { Text(Self.cell($0.status)) }
                         .width(min: 80, ideal: 80)
-                    TableColumn("Profile") { Text($0.profile.isEmpty ? "—" : $0.profile) }
+                    TableColumn("Profile") { Text(Self.cell($0.profile)) }
                         .width(min: 100, ideal: 100)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
@@ -32,6 +32,9 @@ struct SchoolADECard: View {
             }
         }
     }
+
+    /// A blank School value reads as a dash, not an empty cell.
+    nonisolated static func cell(_ value: String) -> String { value.isEmpty ? "—" : value }
 }
 
 /// Copy serial and name for a School device row; an empty value has no item.
@@ -40,11 +43,14 @@ struct SchoolCopyItems: View {
     let name: String
 
     var body: some View {
-        if !serial.isEmpty {
-            Button(L("Copy Serial Number")) { SystemActions.copyToClipboard(serial) }
+        ForEach(Self.items(serial: serial, name: name), id: \.label) { item in
+            Button(item.label) { SystemActions.copyToClipboard(item.value) }
         }
-        if !name.isEmpty {
-            Button(L("Copy Name")) { SystemActions.copyToClipboard(name) }
-        }
+    }
+
+    nonisolated static func items(
+        serial: String, name: String
+    ) -> [(label: String, value: String)] {
+        [(L("Copy Serial Number"), serial), (L("Copy Name"), name)].filter { !$0.value.isEmpty }
     }
 }

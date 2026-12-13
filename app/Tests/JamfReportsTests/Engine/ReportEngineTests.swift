@@ -475,9 +475,9 @@ final class ReportEngineTests: XCTestCase {
             "31 and 32 days are more than 30; 29 and exactly 30 are not")
     }
 
-    /// staleCount must agree with DeviceInventorySnapshot.staleCount(thresholdDays:) —
-    /// the same computation the Devices list uses for its stale count.
-    func testSummaryStaleCountAgreesWithDeviceInventorySnapshot() throws {
+    /// The summary's staleCount must agree with the record's stale rule, which the Devices list
+    /// applies to each Mac.
+    func testSummaryStaleCountAgreesWithTheRecordsStaleRule() throws {
         let staleDays = 30
         var buf: [DeviceInventoryRecord] = []
         // 2 devices under the threshold.
@@ -495,11 +495,12 @@ final class ReportEngineTests: XCTestCase {
         buf.append(contentsOf: [r1, r2, r3, r4, r5])
         let records = buf
 
-        // DeviceInventorySnapshot.staleCount is what the Devices list shows.
+        // The record's stale rule is what the Devices list applies.
         let devSnapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
             generatedAt: "", generatedDate: nil, isDemo: false)
-        let uiStaleCount = devSnapshot.staleCount(thresholdDays: staleDays, now: Date())
+        let rule = StaleRule(days: staleDays, basis: devSnapshot.staleBasis)
+        let uiStaleCount = devSnapshot.devices.filter { $0.isStale(rule, now: Date()) }.count
 
         // The summary engine counts device-compliance rows through
         // `DeviceComplianceRow.isStale(atDays:)`. Synthesize the matching rows.

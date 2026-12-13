@@ -53,8 +53,6 @@ final class MobileSingleSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.jailbreakDetectedCount, 1)
         XCTAssertEqual(snapshot.iPhoneCount, 3)
         XCTAssertEqual(snapshot.iPadCount, 3)
-        XCTAssertFalse(snapshot.reportsApplications, "APPLICATIONS is not requested")
-        XCTAssertNil(snapshot.managedAppCount(for: try XCTUnwrap(snapshot.richDevices.first)))
         XCTAssertEqual(Set(snapshot.sourceDates.keys), ["mobile-devices-list"])
     }
 

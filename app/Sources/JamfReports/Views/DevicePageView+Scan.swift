@@ -33,14 +33,7 @@ extension DevicePageView {
         var m = ScanSectionModel(ddmDate: ddm.snapshotDate, mdmDate: health.snapshotDate)
         if let r = ddm.record(forDeviceId: jamfID) {
             m.ddmLines.append((L("Reported"), r.ddmReported ? L("Yes") : L("Not yet")))
-            let inactive = r.declarations.filter { $0.active == false }.count
-            let invalid = r.declarations.filter { $0.valid == false }.count
-            var decl = "\(r.declarations.count)"
-            var notes: [String] = []
-            if inactive > 0 { notes.append(L("\(inactive) inactive")) }
-            if invalid > 0 { notes.append(L("\(invalid) invalid")) }
-            if !notes.isEmpty { decl += " (" + notes.joined(separator: ", ") + ")" }
-            m.ddmLines.append((L("Declarations"), decl))
+            m.ddmLines.append((L("Declarations"), declarationsText(r.declarations)))
             if let v = r.softwareUpdate.pendingOSVersion {
                 let state = r.softwareUpdate.installState.map { " (\($0))" } ?? ""
                 m.ddmLines.append((L("Pending update"), v + state))
@@ -53,10 +46,26 @@ extension DevicePageView {
             let names = h.failedCommands.isEmpty
                 ? "" : " — " + h.failedCommands.joined(separator: ", ")
             m.mdmLines.append((L("Failed"), "\(h.failedCount)\(names)"))
-            let oldest = h.oldestPendingDays.map { L(", oldest \($0)d") } ?? ""
-            m.mdmLines.append((L("Pending"), "\(h.pendingCount)\(oldest)"))
+            let pending = h.oldestPendingDays.map { L("\(h.pendingCount), oldest \($0)d") }
+                ?? "\(h.pendingCount)"
+            m.mdmLines.append((L("Pending"), pending))
         }
         return m
+    }
+
+    /// The declaration count with how many are inactive or invalid, each form one whole string.
+    nonisolated static func declarationsText(
+        _ declarations: [DDMDeviceStatusRecord.Declaration]
+    ) -> String {
+        let count = declarations.count
+        let inactive = declarations.filter { $0.active == false }.count
+        let invalid = declarations.filter { $0.valid == false }.count
+        switch (inactive > 0, invalid > 0) {
+        case (true, true): return L("\(count) (\(inactive) inactive, \(invalid) invalid)")
+        case (true, false): return L("\(count) (\(inactive) inactive)")
+        case (false, true): return L("\(count) (\(invalid) invalid)")
+        case (false, false): return "\(count)"
+        }
     }
 
     /// A read failure first, then a source never collected, then the Mac's lines. A workspace

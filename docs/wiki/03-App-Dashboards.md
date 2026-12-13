@@ -204,7 +204,9 @@ A Jamf School workspace gets a Device health card instead; see
 - **Devices** — every device in the workspace on every platform (Macs, iPhone, iPad, Apple TV,
   Vision Pro), one row each. Search by name, serial, user, asset tag or ID; filter by platform,
   Needs attention and one attention reason (each shows its device count); group by reason,
-  department, building, site or location; sort by any column; export the list to CSV. Lines
+  department, building, site or location; sort by any column; export the list to CSV (its
+  shown columns, plus Department when a listed device has one); right-click a row to copy its
+  name or serial number. Lines
   above the list say which sources could not be read and what reading the Mac inventory
   skipped. Links from other screens (Fleet rows and Since last collect counts, for example)
   open the list already filtered, and **Show all devices** clears it.
@@ -216,8 +218,10 @@ A Jamf School workspace gets a Device health card instead; see
   A Jamf Pro Mac's page adds **What to do** (each risk factor with its points and remediation,
   the steps for a Mac without the Jamf binary, and management fields with certificate and
   contact-gap steps), its failed patch titles, and the DDM and MDM command lines from the
-  device scan. FileVault off on a hardware-encrypted Mac reads "Off
-  (hardware-encrypted)" and, under a policy that lowers it, adds no risk points. A value Jamf
+  device scan. When the security policy sets
+  `fileVault_off_hardware_encrypted` to warning or not counted (lower than FileVault's own
+  level), FileVault off on a hardware-encrypted Mac reads "Off (hardware-encrypted)" and
+  adds no risk points; otherwise it reads plain "Off". A value Jamf
   did not collect shows neutral, not red.
 - **Fleet** — what the fleet is made of: the device count with a platform bar, a section for
   each platform, encryption (FileVault on Macs, data protection on mobile devices),

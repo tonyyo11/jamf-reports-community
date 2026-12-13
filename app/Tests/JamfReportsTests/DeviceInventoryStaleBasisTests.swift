@@ -76,7 +76,8 @@ final class DeviceInventoryStaleBasisTests: XCTestCase {
         XCTAssertEqual(snapshot.staleDays, 30)
         XCTAssertEqual(snapshot.contactGapDays, 14)
         XCTAssertEqual(stale(snapshot), ["C"])
-        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30, now: Date()), 1)
+        let rule = StaleRule(days: 30, basis: snapshot.staleBasis)
+        XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 1)
     }
 
     func testTheConfiguredBasisMakesTheInventoryDateCount() throws {
@@ -90,7 +91,8 @@ final class DeviceInventoryStaleBasisTests: XCTestCase {
         XCTAssertEqual(snapshot.staleBasis, [.checkIn, .inventory])
         XCTAssertEqual(snapshot.contactGapDays, 10)
         XCTAssertEqual(stale(snapshot), ["B", "C"], "B by inventory, C by check-in")
-        XCTAssertEqual(snapshot.staleCount(thresholdDays: 30, now: Date()), 2)
+        let rule = StaleRule(days: 30, basis: snapshot.staleBasis)
+        XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 2)
         let tiers = StaleDeviceService.snapshot(
             from: snapshot.devices, staleDays: 30, staleBasis: snapshot.staleBasis)
         XCTAssertEqual(Set(tiers.devicesByTier[.offline]?.map(\.name) ?? []), ["B", "C"])

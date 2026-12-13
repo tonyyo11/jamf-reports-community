@@ -80,8 +80,13 @@ struct DeviceTable: View {
         // Group names repeat across fields (a Department and a Building both "North").
         .onChange(of: field) { expanded = [:] }
         // Double-click or Return opens a device; arrow keys only move the selection.
-        .contextMenu(forSelectionType: DeviceTableRow.ID.self, menu: { _ in EmptyView() },
-                     primaryAction: { ids in
+        .contextMenu(forSelectionType: DeviceTableRow.ID.self, menu: { ids in
+            if let device = ids.first.flatMap({ Self.device($0, in: result) }) {
+                ForEach(Self.copyItems(device), id: \.label) { item in
+                    Button(item.label) { SystemActions.copyToClipboard(item.value) }
+                }
+            }
+        }, primaryAction: { ids in
             if let device = ids.first.flatMap({ Self.device($0, in: result) }) { onOpen(device) }
         })
     }
@@ -90,6 +95,14 @@ struct DeviceTable: View {
         Binding(
             get: { [DeviceColumnSort.token(for: sort, in: columns)] },
             set: { if let first = $0.first { sort = first.deviceSort } })
+    }
+
+    /// A row's Copy commands: its name and serial, where the device has them.
+    nonisolated static func copyItems(_ device: FleetDevice) -> [(label: String, value: String)] {
+        [(L("Copy Name"), device.name), (L("Copy Serial Number"), device.serial)]
+            .compactMap { label, value in
+                value.flatMap { $0.isEmpty ? nil : (label, $0) }
+            }
     }
 
     /// The device a row id names; nil for a group header.
