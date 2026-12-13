@@ -11,10 +11,13 @@ struct CredentialExpiryEntry: Codable, Equatable, Sendable {
 /// What the server-health kinds add to a daily summary. Each group is nil when this run did not
 /// measure it, so an earlier value stands (`DailySummary.withEnvironment`).
 struct ServerHealthSummaryFigures: Equatable, Sendable {
-    /// By credential key: `ca`, `ade:<id>`, `vpp:<id>`.
+    /// By credential key: `ca`, `sso`, `ade:<id>`, `vpp:<id>`.
     var expiries: [String: CredentialExpiryEntry]?
     /// True when the ADE snapshot was read this run, so an instance no longer in it is gone.
     var adeMeasured = false
+    /// True when the SSO certificate snapshot was read this run, so an `sso` entry for a
+    /// certificate since removed is dropped.
+    var ssoMeasured = false
     /// True when the volume purchasing list was read this run, so a location no longer in it is
     /// gone.
     var vppMeasured = false

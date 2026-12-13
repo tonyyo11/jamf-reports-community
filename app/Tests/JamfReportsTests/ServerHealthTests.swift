@@ -48,6 +48,38 @@ final class ServerHealthTests: XCTestCase {
         }
     }
 
+    private func ssoRow(_ json: String) throws -> ServerHealth.CredentialRow? {
+        let folder = dir.appendingPathComponent("sso-certificate")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try json.write(to: folder.appendingPathComponent("sso-certificate_20260921T120000.json"),
+                       atomically: true, encoding: .utf8)
+        return ServerHealth.load(dataDir: dir, warningDays: 90, now: now).credentials
+            .first { $0.key == "sso" }
+    }
+
+    func testTheSSOCertificateRowReadsItsExpiryBesideTheCA() throws {
+        // 40 days after `now`, inside the 90-day warning window.
+        let row = try XCTUnwrap(ssoRow(#"{"expiration":\#(1_790_000_000 + 40 * 86_400)}"#))
+        XCTAssertEqual(row.label, "SSO signing certificate")
+        guard case .value(.credential(let credential), nil) = row.fact else {
+            return XCTFail("\(row.fact)")
+        }
+        XCTAssertEqual(credential.state, .expiring)
+        XCTAssertEqual(credential.daysLeft, 40)
+        XCTAssertEqual(ServerHealth.load(dataDir: dir, warningDays: 90, now: now).credentials
+            .map(\.key), ["ca", "sso"])
+    }
+
+    func testAnEmptySSOCertificateSaysNoneIsUploadedNotExpired() throws {
+        let row = try XCTUnwrap(ssoRow("{}"))
+        XCTAssertEqual(ServerHealth.text(for: row.fact), "No certificate uploaded")
+        guard case .value(.credential(let credential), _) = row.fact else {
+            return XCTFail("\(row.fact)")
+        }
+        XCTAssertEqual(credential.state, .notReported)
+        XCTAssertNotEqual(credential.state, .expired)
+    }
+
     func testNeverAttemptedIsNotCollectedAndTheCardHasNothingToSay() {
         let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
         XCTAssertEqual(fact(), .notCollected)

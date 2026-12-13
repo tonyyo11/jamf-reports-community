@@ -142,3 +142,9 @@ so neither has a captured row shape. `app/Tests/JamfReportsTests/SchoolRows.swif
 captured keys and types, and School test rows come from it, never from documentation.
 `protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the
 same at 1.18.0 and 1.29.0, except a plan's `unifiedLoggingFilterSets`, which 1.18.0 lacks.
+
+`pro sso-settings cert get --output json` (1.38.0, a Jamf Pro test server with no certificate
+uploaded): `{keystore{key, keys[], type, keystoreSetupType, keystoreFileName},
+keystoreDetails{keys[], serialNumber, subject, issuer, expiration}}`. `expiration` was null; its
+format once a certificate is uploaded (epoch or ISO 8601) is unverified, so the reduction accepts
+both. The app keeps `keystoreDetails.expiration` alone.

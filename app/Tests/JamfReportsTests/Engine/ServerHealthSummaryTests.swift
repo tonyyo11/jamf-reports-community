@@ -167,6 +167,48 @@ final class ServerHealthSummaryTests: XCTestCase {
         XCTAssertNil(try summary().serverCredentialExpiries)
     }
 
+    private func sso(days: Double?) throws {
+        let body = days.map {
+            #"{"expiration":\#(Int(Date.testNoon.timeIntervalSince1970 + $0 * 86_400))}"#
+        } ?? "{}"
+        try save(body, "sso-certificate")
+    }
+
+    func testTheSSOCertificateExpiryIsWrittenBesideTheCA() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try ca(days: 40)
+        try sso(days: 20)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        let entries = try XCTUnwrap(try summary().serverCredentialExpiries)
+        XCTAssertEqual(Set(entries.keys), ["ca", "sso"])
+        XCTAssertEqual(entries["sso"]?.asOf, Self.day)
+    }
+
+    func testAMeasuredEmptySSOCertificateDropsTheEarlierEntry() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try sso(days: 20)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertNotNil(try summary().serverCredentialExpiries?["sso"])
+        try FileManager.default.removeItem(at: try dataDir().appendingPathComponent("sso-certificate"))
+        try sso(days: nil)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertNil(try summary().serverCredentialExpiries?["sso"])
+    }
+
+    func testAnUnmeasuredSSOCertificateLeavesTheEarlierEntryStanding() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try sso(days: 20)
+        try finalize(landed: [.jamfPro: ["computers"]])
+        // Past the cache age, so the kind is not measured this run.
+        try FileManager.default.removeItem(at: try dataDir().appendingPathComponent("sso-certificate"))
+        try save(#"{"expiration":1}"#, "sso-certificate", stamp: "20200101T080000")
+        try finalize(landed: [.jamfPro: ["computers"]])
+        XCTAssertNotNil(try summary().serverCredentialExpiries?["sso"])
+    }
+
     func testTheAgeCheckUsesTheRunClockNotTheWallClock() throws {
         try makeRoot()
         try writeMDMSummary()

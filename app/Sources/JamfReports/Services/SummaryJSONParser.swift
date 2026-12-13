@@ -381,6 +381,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             // A measured ADE or volume purchasing list replaces every earlier key of its prefix;
             // `ca` stands unless re-measured.
             let earlier = (resolved.serverCredentialExpiries ?? [:])
+                .filter { !(health.ssoMeasured && $0.key == "sso") }
                 .filter { !(health.adeMeasured && $0.key.hasPrefix("ade:")) }
                 .filter { !(health.vppMeasured && $0.key.hasPrefix(ServerHealth.vppKeyPrefix)) }
             let merged = earlier.merging(expiries) { $1 }

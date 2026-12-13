@@ -88,6 +88,7 @@ struct ServerHealthSection: View {
 
     static func title(_ row: ServerHealth.CredentialRow) -> String {
         if row.key == "ca" { return L("Built-in CA") }
+        if row.key == "sso" { return L("SSO signing certificate") }
         if ServerHealth.isVolumePurchasingKey(row.key) {
             return L("Volume purchasing token") + ": " + (row.name ?? L("Unknown location"))
         }

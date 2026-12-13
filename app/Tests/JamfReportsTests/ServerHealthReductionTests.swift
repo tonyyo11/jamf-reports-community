@@ -52,6 +52,51 @@ final class ServerHealthReductionTests: XCTestCase {
                        "2030-01-01T00:00:00Z")
     }
 
+    // MARK: - SSO signing certificate
+
+    private func ssoPayload(expiration: String) -> Data {
+        Data(#"{"keystore":{"key":"k"},"keystoreDetails":{"expiration":\#(expiration)}}"#.utf8)
+    }
+
+    func testTheSSOCertificateKeepsAnEpochOrAnISOExpiry() throws {
+        XCTAssertEqual(try reduced("sso-certificate", ssoPayload(expiration: "1893456000"))?["expiration"]
+            as? Int, 1_893_456_000)
+        XCTAssertEqual(
+            try reduced("sso-certificate", ssoPayload(expiration: #""2030-01-01T00:00:00Z""#))?["expiration"]
+                as? String, "2030-01-01T00:00:00Z")
+    }
+
+    func testAnSSOCertificateWithNoUsableExpirySavesAnEmptyObject() throws {
+        for value in ["null", "true", #""soon""#, #""""#, "[]"] {
+            let kept = try XCTUnwrap(try reduced("sso-certificate", ssoPayload(expiration: value)))
+            XCTAssertTrue(kept.isEmpty, value)
+        }
+        let absent = Data(#"{"keystoreDetails":{}}"#.utf8)
+        XCTAssertEqual(try reduced("sso-certificate", absent)?.count, 0)
+    }
+
+    func testAnSSOPayloadWithoutKeystoreDetailsIsTheWrongShape() {
+        for bad in [#"{"keystore":{}}"#, #"{"keystoreDetails":"x"}"#, "[]", "null", "3"] {
+            XCTAssertNil(ServerHealthReduction.reduce(
+                kind: "sso-certificate", payload: Data(bad.utf8)), bad)
+        }
+    }
+
+    func testTheSSOFixtureSavesNoKeyNameSerialOrIssuer() throws {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: fixture("sso-certificate-get.json")) as? [String: Any])
+        var details = try XCTUnwrap(object["keystoreDetails"] as? [String: Any])
+        details["expiration"] = 1_893_456_000
+        object["keystoreDetails"] = details
+        let out = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: "sso-certificate", payload: JSONSerialization.data(withJSONObject: object)))
+        let text = String(decoding: out, as: UTF8.self)
+        XCTAssertEqual(text, #"{"expiration":1893456000}"#)
+        for dropped in ["synthetic", "keystore", "issuer", "subject", "serial"] {
+            XCTAssertFalse(text.contains(dropped), dropped)
+        }
+    }
+
     func testLAPSFallsBackToTheRowsOfABareListOrNull() throws {
         XCTAssertEqual(try reduced("laps-pending-rotations", Data("[{},{}]".utf8))?["totalCount"]
             as? Int, 2)

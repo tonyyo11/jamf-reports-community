@@ -60,7 +60,7 @@ extension CoreDashboard {
     /// A tab of refusals would say nothing (the Audit card carries those), so it is skipped,
     /// saying which of three things happened.
     private func requireServerHealthData(_ health: ServerHealth) throws {
-        let facts = health.credentials.map { ($0.key == "ca" ? ServerHealth.caKind : $0.key, $0.fact) }
+        let facts = health.credentials.map { (Self.kind(ofCredentialKey: $0.key), $0.fact) }
             + [(ServerHealth.notificationsKind, health.notifications),
                (ServerHealth.vppKind, health.volumePurchasing),
                (ServerHealth.adeSyncsKind, health.adeSyncs)]
@@ -192,6 +192,10 @@ extension CoreDashboard {
             row += 1
         }
         return row
+    }
+
+    private static func kind(ofCredentialKey key: String) -> String {
+        key == "ca" ? ServerHealth.caKind : key == "sso" ? ServerHealth.ssoKind : key
     }
 
     private static func isVolumePurchasing(_ row: ServerHealth.CredentialRow) -> Bool {

@@ -1997,6 +1997,8 @@ struct ReportEngine: Sendable {
         "jamf-pro-version",
         // Management settings (jamf-cli 1.38.0+): read as facts, with their last change.
         "sso-settings",
+        // Server-health: the SSO signing certificate's expiry (1.38.0+).
+        "sso-certificate",
         "client-check-in",
         "re-enrollment",
         "log-flushing",
@@ -2065,7 +2067,7 @@ struct ReportEngine: Sendable {
     /// How the server is set up (wave A's reversal, 2.13 amendment): read as facts, never
     /// graded, but with every server-health rule (quiet refusal, call limit, reduction).
     static let serverStateKinds: Set<String> = [
-        "sso-settings", "client-check-in", "re-enrollment", "log-flushing",
+        "sso-settings", "sso-certificate", "client-check-in", "re-enrollment", "log-flushing",
         patchTitleConfigurationsKind,
         "ade-devices", "computer-prestage-scope",
     ]
@@ -3410,6 +3412,8 @@ struct ReportEngine: Sendable {
             // jamf-cli 1.38.0+: the three with a history also read their newest change
             // (`fillingSettingsHistory`).
             (["-p", profile, "pro", "sso-settings", "get", "--output", "json"], "sso-settings"),
+            (["-p", profile, "pro", "sso-settings", "cert", "get", "--output", "json"],
+             "sso-certificate"),
             (["-p", profile, "pro", "client-check-in", "get", "--output", "json"],
              "client-check-in"),
             (["-p", profile, "pro", "re-enrollment", "get", "--output", "json"], "re-enrollment"),

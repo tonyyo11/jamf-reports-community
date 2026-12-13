@@ -128,7 +128,7 @@ extension ReportEngine {
         "jamf-pro-notifications": .both,
         "volume-purchasing-locations": .both,
         "device-enrollment-syncs": .both,
-        "sso-settings": .both, "re-enrollment": .both, "log-flushing": .both,
+        "sso-settings": .both, "sso-certificate": .both, "re-enrollment": .both, "log-flushing": .both,
         "client-check-in": .mac,
         "ade-devices": .mac, "computer-prestage-scope": .mac,
         jamfProVersionKind: .both,

@@ -151,6 +151,8 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         "jamf-pro-version":               .inventory,
         // Management settings: small calls, changed by hand now and then.
         "sso-settings":                   .inventory,
+        // The signing certificate's expiry; one tiny call, changes about yearly.
+        "sso-certificate":                .inventory,
         "client-check-in":                .inventory,
         "re-enrollment":                  .inventory,
         "log-flushing":                   .inventory,

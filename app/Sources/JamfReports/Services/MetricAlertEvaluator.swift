@@ -313,11 +313,11 @@ enum MetricAlertEvaluator {
                 .filter { isWrittenCredentialKey($0.key) }.sorted { $0.key < $1.key }
         // Spelled out: Swift 6.1 and 6.2 cannot type-check this as one flatMap with ternaries.
         func keys(withPrefix prefix: String) -> [(key: String, value: CredentialExpiryEntry)] {
-            let isCA = prefix == "ca"
-            let matching = written.filter { isCA ? $0.key == "ca" : $0.key.hasPrefix(prefix) }
-            return Array(matching.prefix(isCA ? 1 : ReportEngine.maxADEInstances))
+            let isSingle = prefix == "ca" || prefix == "sso"
+            let matching = written.filter { isSingle ? $0.key == prefix : $0.key.hasPrefix(prefix) }
+            return Array(matching.prefix(isSingle ? 1 : ReportEngine.maxADEInstances))
         }
-        let prefixes: [String] = ["ca", "ade:", ServerHealth.vppKeyPrefix]
+        let prefixes: [String] = ["ca", "sso", "ade:", ServerHealth.vppKeyPrefix]
         var entries: [(key: String, value: CredentialExpiryEntry)] = []
         for prefix in prefixes { entries += keys(withPrefix: prefix) }
         var hits: [MetricAlertHit] = []
@@ -351,7 +351,7 @@ enum MetricAlertEvaluator {
     }
 
     private static func isWrittenCredentialKey(_ key: String) -> Bool {
-        key == "ca" || ["ade:", ServerHealth.vppKeyPrefix].contains { prefix in
+        key == "ca" || key == "sso" || ["ade:", ServerHealth.vppKeyPrefix].contains { prefix in
             key.hasPrefix(prefix) && ReportEngine.isSafeKeyPart(String(key.dropFirst(prefix.count)))
         }
     }
@@ -360,6 +360,7 @@ enum MetricAlertEvaluator {
     static func credentialName(_ key: String) -> String {
         switch key.split(separator: ":").first.map(String.init) ?? key {
         case "ca": return "Built-in CA"
+        case "sso": return "SSO signing certificate"
         case "ade": return "ADE token"
         case "vpp": return "Volume purchasing token"
         default: return "Server credential"

@@ -288,6 +288,30 @@ final class CoreDashboardTests: XCTestCase {
         XCTAssertNotNil(workbook.sheet(named: "Server and Admin Health"))
     }
 
+    func testServerAdminHealthWritesTheSSOCertificateRow() throws {
+        let dataDir = try tempDataDir(copying: [])
+        for (kind, json) in [
+            ("sso-certificate", #"{"expiration":\#(Int(Date().timeIntervalSince1970) + 40 * 86_400)}"#),
+            ("certificate-authority",
+             #"{"notAfter":\#(Int(Date().timeIntervalSince1970) + 400 * 86_400)}"#),
+        ] {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try json.write(to: dir.appendingPathComponent("\(kind)_20260921T120000.json"),
+                           atomically: true, encoding: .utf8)
+        }
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            .writeServerAdminHealth()
+        let csv = try XCTUnwrap(try XCTUnwrap(workbook.sheet(named: "Server and Admin Health"))
+            .csvText(percentFormat: .standard))
+        let ca = try XCTUnwrap(csv.range(of: "Built-in CA"))
+        let sso = try XCTUnwrap(csv.range(of: "SSO signing certificate"))
+        XCTAssertLessThan(ca.lowerBound, sso.lowerBound)
+        XCTAssertTrue(csv.contains("SSO signing certificate,"), csv)
+        XCTAssertTrue(csv.contains("Expiring"), csv)
+    }
+
     func testServerAdminHealthWritesTheNotificationsSectionByType() throws {
         let dataDir = try tempDataDir(copying: [])
         let dir = dataDir.appendingPathComponent("jamf-pro-notifications", isDirectory: true)

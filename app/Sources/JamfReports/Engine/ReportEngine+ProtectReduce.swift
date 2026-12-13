@@ -40,6 +40,7 @@ extension ReportEngine {
         "volume-purchasing-locations": "1.38.0",
         "device-enrollment-syncs": "1.38.0",
         "sso-settings": "1.38.0",
+        "sso-certificate": "1.38.0",
         "client-check-in": "1.38.0",
         "re-enrollment": "1.38.0",
         "log-flushing": "1.38.0",

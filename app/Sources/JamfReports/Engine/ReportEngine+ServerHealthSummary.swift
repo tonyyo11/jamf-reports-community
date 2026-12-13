@@ -28,6 +28,15 @@ extension ReportEngine {
            let text = credential.expiresText {
             expiries["ca"] = .init(expires: text, asOf: day)
         }
+        var ssoMeasured = false
+        if let day = asOf(ServerHealth.ssoKind),
+           case .value(.credential(let credential), _)?
+               = health.credentials.first(where: { $0.key == "sso" })?.fact {
+            ssoMeasured = true
+            if let text = credential.expiresText {
+                expiries["sso"] = .init(expires: text, asOf: day)
+            }
+        }
         var adeMeasured = false
         if let day = asOf("device-enrollment-instances") {
             let snapshot = EnrollmentTokenSnapshot.load(
@@ -64,12 +73,13 @@ extension ReportEngine {
         let laps = landed.contains(ServerHealth.lapsKind) ? health.lapsPendingFigure : nil
         let adeFailing = landed.contains(ServerHealth.adeSyncsKind)
             ? health.adeSyncFailingFigure : nil
-        let measured = adeMeasured || vppMeasured
+        let measured = adeMeasured || vppMeasured || ssoMeasured
         guard !expiries.isEmpty || measured || count != nil || laps != nil || adeFailing != nil
         else { return nil }
         return .init(
             expiries: expiries.isEmpty && !measured ? nil : expiries,
-            adeMeasured: adeMeasured, vppMeasured: vppMeasured, notificationCount: count,
+            adeMeasured: adeMeasured, ssoMeasured: ssoMeasured, vppMeasured: vppMeasured,
+            notificationCount: count,
             lapsPendingCount: laps, adeSyncFailingCount: adeFailing)
     }
 

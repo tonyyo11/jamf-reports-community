@@ -196,6 +196,8 @@ struct ServerHealth: Sendable, Equatable {
     }
 
     static let caKind = "certificate-authority"
+    static let ssoKind = "sso-certificate"
+    static let ssoLabel = "SSO signing certificate"
     static let notificationsKind = "jamf-pro-notifications"
     static let vppKind = ReportEngine.volumePurchasingKind
     static let adeSyncsKind = "device-enrollment-syncs"
@@ -231,6 +233,7 @@ struct ServerHealth: Sendable, Equatable {
         case lapsKind: L("LAPS rotations pending")
         case accountsKind: L("Admin accounts")
         case apiClientsKind: L("API clients")
+        case ssoKind: L("the SSO signing certificate")
         case "sso-settings": L("SSO settings")
         case "client-check-in": L("Check-in settings")
         case "re-enrollment": L("Re-enrollment settings")
@@ -259,6 +262,14 @@ struct ServerHealth: Sendable, Equatable {
             return .value(.credential(credential), stale: landed)
         }
         let ca = CredentialRow(key: "ca", label: "Built-in CA", fact: fact, asOf: asOf)
+        let (ssoFact, ssoAsOf) = read(ssoKind) { object, landed in
+            guard let row = object as? [String: Any] else { return nil }
+            let credential = CredentialExpiry(
+                key: "sso", label: ssoLabel, raw: row["expiration"], warningDays: warningDays,
+                now: now, calendar: calendar)
+            return .value(.credential(credential), stale: landed)
+        }
+        let sso = CredentialRow(key: "sso", label: ssoLabel, fact: ssoFact, asOf: ssoAsOf)
         let (notices, noticesAsOf) = read(notificationsKind) { object, landed in
             guard let rows = ReportEngine.listRows(of: object) else { return nil }
             let types = rows.map { ($0 as? [String: Any])?["type"] as? String }
@@ -293,7 +304,7 @@ struct ServerHealth: Sendable, Equatable {
             return row
         }
         var health = ServerHealth(
-            credentials: [ca] + tokens, notifications: notices, notificationsAsOf: noticesAsOf)
+            credentials: [ca, sso] + tokens, notifications: notices, notificationsAsOf: noticesAsOf)
         health.volumePurchasing = licences
         health.volumePurchasingAsOf = licencesAsOf
         let (syncs, syncsAsOf) = read(adeSyncsKind) { object, landed in
@@ -556,7 +567,9 @@ extension ServerHealth {
 
     static func credentialText(_ credential: CredentialExpiry) -> String {
         guard let left = credential.daysLeft, let day = expiryDay(credential) else {
-            return L("Expiry not reported")
+            // An empty `sso-certificate` snapshot means none is uploaded, which is not expiry.
+            return credential.key == "sso" && credential.source == nil
+                ? L("No certificate uploaded") : L("Expiry not reported")
         }
         switch credential.state {
         case .expired:

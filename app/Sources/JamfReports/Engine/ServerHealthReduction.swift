@@ -11,6 +11,7 @@ enum ServerHealthReduction {
             with: payload, options: [.fragmentsAllowed]) else { return nil }
         switch kind {
         case "certificate-authority": return certificateAuthority(object)
+        case ServerHealth.ssoKind: return ssoCertificate(object)
         case "jamf-pro-notifications": return notifications(object)
         case ReportEngine.volumePurchasingKind: return volumePurchasing(object)
         case ServerHealth.adeSyncsKind: return adeSyncs(object)
@@ -41,6 +42,23 @@ enum ServerHealthReduction {
         } else if let text = row["notAfter"] as? String,
                   CredentialExpiry.parse(text) != nil {
             kept["notAfter"] = text
+        }
+        return try? JSONSerialization.data(withJSONObject: kept)
+    }
+
+    /// `{expiration}` from `keystoreDetails`; `{}` when none is uploaded or the value is not a
+    /// date (read as "no certificate", never "expired"). The keystore, keys, subject, issuer and
+    /// serial number never reach disk.
+    private static func ssoCertificate(_ object: Any) -> Data? {
+        guard let details = (object as? [String: Any])?["keystoreDetails"] as? [String: Any]
+        else { return nil }
+        var kept: [String: Any] = [:]
+        if let number = details["expiration"] as? NSNumber,
+           CFGetTypeID(number) != CFBooleanGetTypeID() {
+            kept["expiration"] = number
+        } else if let text = details["expiration"] as? String,
+                  CredentialExpiry.parse(text) != nil {
+            kept["expiration"] = text
         }
         return try? JSONSerialization.data(withJSONObject: kept)
     }

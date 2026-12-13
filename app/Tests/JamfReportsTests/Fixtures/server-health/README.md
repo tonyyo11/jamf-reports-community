@@ -75,3 +75,9 @@ placeholder.
 - `sso-settings-failover-never-read.json`: `pro sso-settings failover`. The app never runs it;
   the file exists so a test can show it is not read.
 - `log-flushing-list.json`: `pro log-flushing list`, `{retentionPolicies: [...], hourOfDay}`.
+
+`sso-certificate-get.json` is `jamf-cli pro sso-settings cert get --output json`, captured on
+2026-12-13 with jamf-cli 1.38.0 against a Jamf Pro test server with no certificate uploaded
+(`keystoreDetails.expiration` null, the arrays empty). Keys and nesting are as captured; the
+secret, file name, serial number, subject and issuer carry synthetic non-empty values so a test
+can check none reaches disk. The reduction keeps `keystoreDetails.expiration` alone.
