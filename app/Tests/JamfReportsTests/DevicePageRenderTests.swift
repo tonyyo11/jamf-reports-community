@@ -333,6 +333,10 @@ final class DevicePageRenderTests: XCTestCase {
     func testTheSchoolADETableDashesBlanksAndCopiesWhatItHas() {
         XCTAssertEqual(SchoolADECard.cell(""), "—")
         XCTAssertEqual(SchoolADECard.cell("iPad13,1"), "iPad13,1")
+        XCTAssertEqual(SchoolADECard.statusText("empty"), "No profile")
+        XCTAssertEqual(SchoolADECard.statusText("assigned"), "Profile assigned")
+        XCTAssertEqual(SchoolADECard.statusText("Unknown"), "Unknown")
+        XCTAssertEqual(SchoolADECard.statusText(""), "—")
         XCTAssertEqual(SchoolCopyItems.items(serial: "S1", name: "").map(\.label),
                        ["Copy Serial Number"])
         XCTAssertEqual(SchoolCopyItems.items(serial: "S1", name: "Cart 3").map(\.value),

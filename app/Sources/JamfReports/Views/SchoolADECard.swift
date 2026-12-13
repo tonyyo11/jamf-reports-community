@@ -17,7 +17,7 @@ struct SchoolADECard: View {
                         .width(min: 120, ideal: 120)
                     TableColumn("Model") { Text(Self.cell($0.model)) }
                         .width(min: 90, ideal: 90)
-                    TableColumn("Status") { Text(Self.cell($0.status)) }
+                    TableColumn("Status") { Text(Self.statusText($0.status)) }
                         .width(min: 80, ideal: 80)
                     TableColumn("Profile") { Text(Self.cell($0.profile)) }
                         .width(min: 100, ideal: 100)
@@ -35,6 +35,18 @@ struct SchoolADECard: View {
 
     /// A blank School value reads as a dash, not an empty cell.
     nonisolated static func cell(_ value: String) -> String { value.isEmpty ? "—" : value }
+
+    /// Apple's ADE profile status as Jamf School passes it through (lowercase); any other
+    /// value is shown as reported.
+    nonisolated static func statusText(_ status: String) -> String {
+        switch status.lowercased() {
+        case "empty": L("No profile")
+        case "assigned": L("Profile assigned")
+        case "pushed": L("Profile pushed")
+        case "removed": L("Profile removed")
+        default: cell(status)
+        }
+    }
 }
 
 /// Copy serial and name for a School device row; an empty value has no item.
