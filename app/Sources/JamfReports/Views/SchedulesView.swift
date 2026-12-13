@@ -49,12 +49,19 @@ struct SchedulesView: View {
         }
     }
 
-    private var profileCount: Int {
-        Set(workspace.schedules.map(\.profile)).count
+    /// The header line over the rows shown: while a search or profile filter hides some, the
+    /// enabled and profile counts are of those rows too.
+    private var headerSubtitle: String {
+        let shown = filteredSchedules
+        return Self.subtitle(
+            shown: shown.count, total: workspace.schedules.count,
+            enabled: shown.filter(\.enabled).count, profiles: Set(shown.map(\.profile)).count)
     }
 
-    private var scheduleCountPhrase: String {
-        Self.countPhrase(shown: filteredSchedules.count, total: workspace.schedules.count)
+    nonisolated static func subtitle(shown: Int, total: Int, enabled: Int, profiles: Int) -> String {
+        let across = profiles == 1
+            ? L("across \(profiles) jamf-cli profile") : L("across \(profiles) jamf-cli profiles")
+        return L("\(countPhrase(shown: shown, total: total)) · \(enabled) enabled · \(across)")
     }
 
     /// "2 of 6 schedules" while a search or profile filter hides some.
@@ -63,11 +70,6 @@ struct SchedulesView: View {
             return total == 1 ? L("\(shown) of 1 schedule") : L("\(shown) of \(total) schedules")
         }
         return total == 1 ? L("\(total) schedule") : L("\(total) schedules")
-    }
-
-    private var profileCountPhrase: String {
-        profileCount == 1
-            ? L("across \(profileCount) jamf-cli profile") : L("across \(profileCount) jamf-cli profiles")
     }
 
     var body: some View {
@@ -189,7 +191,7 @@ struct SchedulesView: View {
         PageHeader(
             kicker: L("Background item · every 5 min"),
             title: L("Scheduled Runs"),
-            subtitle: L("\(scheduleCountPhrase) · \(workspace.schedules.filter(\.enabled).count) enabled · \(profileCountPhrase)")
+            subtitle: headerSubtitle
         ) {
             HStack(spacing: 8) {
                 // A reload re-reads profiles and schedules, and in demo mode

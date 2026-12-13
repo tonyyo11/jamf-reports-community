@@ -91,5 +91,13 @@ final class SchedulesViewExitCodeTests: XCTestCase {
         XCTAssertEqual(ReportsView.countTitle(shown: 23, total: 23), "23 reports")
         XCTAssertEqual(ReportsView.countTitle(shown: 0, total: 1), "0 of 1 report")
     }
+
+    /// The enabled and profile counts beside a searched schedule count are of the rows shown.
+    func testSubtitleCountsAreOfTheShownSchedules() {
+        XCTAssertEqual(SchedulesView.subtitle(shown: 2, total: 6, enabled: 2, profiles: 1),
+                       "2 of 6 schedules · 2 enabled · across 1 jamf-cli profile")
+        XCTAssertEqual(SchedulesView.subtitle(shown: 6, total: 6, enabled: 5, profiles: 3),
+                       "6 schedules · 5 enabled · across 3 jamf-cli profiles")
+    }
 }
 

@@ -75,7 +75,7 @@ versions in this repository map to git tags.
 ### Changed
 
 - Trends no longer shows a second compliance band chart under the main one when mSCP Compliance Bands is picked. Days rebuilt from a partial snapshot are marked on the main chart, and VoiceOver reads them as partial data.
-- While a search or filter hides some rows, the Generated and Automation headers say how many they show, such as "3 of 23 reports" and "2 of 6 schedules", as Devices does.
+- While a search or filter hides some rows, the Generated and Automation headers say how many they show, such as "3 of 23 reports" and "2 of 6 schedules", as Devices does. The Automation header's enabled and profile counts are of the schedules shown, too.
 - The Health Audit's note about snapshot checksums points at the switch that turns them on, Config › Output › jamf-cli Cache › "Require snapshot manifest", instead of a config.yaml key.
 - DDM Blueprint Adoption's legend keeps colour swatches for Deployed and Not deployed only, the two parts the donut draws; blueprints with failures or pending are counted on a line under them.
 - Compliance Benchmarks draws rules with no result in grey, as Compliance Posture draws No Data, instead of the warning colour.
