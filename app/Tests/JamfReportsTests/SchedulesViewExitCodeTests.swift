@@ -81,4 +81,15 @@ final class SchedulesViewExitCodeTests: XCTestCase {
             SchedulesView.extractExitCode(from: "Run with exit 0 followed by trailing words")
         )
     }
+
+    /// A header over a searched list says how many of the total it shows, as Devices does.
+    func testHeaderCountsFollowTheSearch() {
+        XCTAssertEqual(SchedulesView.countPhrase(shown: 2, total: 6), "2 of 6 schedules")
+        XCTAssertEqual(SchedulesView.countPhrase(shown: 6, total: 6), "6 schedules")
+        XCTAssertEqual(SchedulesView.countPhrase(shown: 1, total: 1), "1 schedule")
+        XCTAssertEqual(ReportsView.countTitle(shown: 3, total: 23), "3 of 23 reports")
+        XCTAssertEqual(ReportsView.countTitle(shown: 23, total: 23), "23 reports")
+        XCTAssertEqual(ReportsView.countTitle(shown: 0, total: 1), "0 of 1 report")
+    }
 }
+

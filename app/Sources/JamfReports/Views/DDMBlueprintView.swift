@@ -544,11 +544,11 @@ struct DDMBlueprintView: View {
                                        pending: Int,
                                        rate: Double,
                                        contrast: ColorSchemeContrast) -> some View {
+        // Only the donut's two slices get a swatch; failures and pending, drawn by no slice,
+        // read as a line under them.
         let rows: [(label: String, value: Int, color: Color)] = [
             (L("Deployed"), deployed, Theme.Colors.ok),
             (L("Not deployed"), notDeployed, Theme.Colors.warn),
-            (L("With failures"), failing, Theme.Colors.danger),
-            (L("With pending"), pending, Theme.Colors.gold),
         ]
         let percent = PercentFormat.whole.text(rate * 100)
         return VStack(alignment: .leading, spacing: 8) {
@@ -576,6 +576,9 @@ struct DDMBlueprintView: View {
                         .monospacedDigit()
                 }
             }
+            Text(L("With failures: \(failing) · With pending: \(pending)"))
+                .font(.caption)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
         }
     }
 

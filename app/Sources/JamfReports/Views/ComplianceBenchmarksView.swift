@@ -341,7 +341,7 @@ struct ComplianceBenchmarksView: View {
         let slices: [(label: String, value: Int, color: Color)] = [
             (L("Passed"), passed, Theme.Colors.ok),
             (L("Failed"), failed, Theme.Colors.danger),
-            (L("Unknown"), unknown, Theme.Colors.warn),
+            (L("Unknown"), unknown, Color(hex: ChartPalette.neutralHex)),
         ].filter { $0.value > 0 }
         return Chart(slices, id: \.label) { slice in
             SectorMark(
@@ -364,7 +364,7 @@ struct ComplianceBenchmarksView: View {
         let rows: [(label: String, value: Int, color: Color)] = [
             (L("Passed"), passed, Theme.Colors.ok),
             (L("Failed"), failed, Theme.Colors.danger),
-            (L("Unknown (no result)"), unknown, Theme.Colors.warn),
+            (L("Unknown (no result)"), unknown, Color(hex: ChartPalette.neutralHex)),
         ]
         return VStack(alignment: .leading, spacing: 8) {
             ForEach(rows, id: \.label) { row in

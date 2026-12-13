@@ -75,6 +75,14 @@ struct ReportsView: View {
     /// (case-insensitive). A report belongs to the profile its filename names, compared
     /// exactly, so `acme` never takes in `acme-dev` reports sharing a folder with it;
     /// an empty `profileFilter` shows every report.
+    /// "3 of 23 reports" while a search or filter hides some, as the Devices header does.
+    nonisolated static func countTitle(shown: Int, total: Int) -> String {
+        if shown < total {
+            return total == 1 ? L("\(shown) of 1 report") : L("\(shown) of \(total) reports")
+        }
+        return total == 1 ? L("1 report") : L("\(total) reports")
+    }
+
     static func filteredReports(
         reports: [Report],
         searchText: String,
@@ -226,7 +234,7 @@ struct ReportsView: View {
                 kicker: L("Generated Reports"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
                 title: isLoading ? L("Reports")
-                    : reports.count == 1 ? L("1 report") : L("\(reports.count) reports"),
+                    : Self.countTitle(shown: filteredReports.count, total: reports.count),
                 // Until the read lands the folder is unknown: output_dir may move it.
                 subtitle: isLoading ? L("Loading…") : reportsFolderDisplayPath,
                 wrapsTrailing: true

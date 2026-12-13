@@ -54,8 +54,15 @@ struct SchedulesView: View {
     }
 
     private var scheduleCountPhrase: String {
-        let count = workspace.schedules.count
-        return count == 1 ? L("\(count) schedule") : L("\(count) schedules")
+        Self.countPhrase(shown: filteredSchedules.count, total: workspace.schedules.count)
+    }
+
+    /// "2 of 6 schedules" while a search or profile filter hides some.
+    nonisolated static func countPhrase(shown: Int, total: Int) -> String {
+        if shown < total {
+            return total == 1 ? L("\(shown) of 1 schedule") : L("\(shown) of \(total) schedules")
+        }
+        return total == 1 ? L("\(total) schedule") : L("\(total) schedules")
     }
 
     private var profileCountPhrase: String {

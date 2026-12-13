@@ -11439,122 +11439,122 @@
         }
       }
     },
-    "%@. May indicate pre-PR-7 snapshots or manifest deletion — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering." : {
+    "%@. May mean snapshots collected without a manifest, or a deleted manifest — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Das kann auf Snapshots vor PR-7 oder gelöschte Manifeste hindeuten – führen Sie die Erfassung erneut aus, um dies zu bestätigen. Besteht die Warnung nach einer neuen Erfassung fort, untersuchen Sie einen möglichen Manipulationsversuch."
+            "value" : "%@. Kann auf Snapshots ohne Manifest oder ein gelöschtes Manifest hindeuten – führen Sie Erfassen erneut aus, um es zu bestätigen. Bleibt die Warnung nach einer neuen Erfassung bestehen, untersuchen Sie sie als mögliche Manipulation."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Puede indicar instantáneas anteriores a PR-7 o la eliminación del manifiesto: vuelva a ejecutar Recopilar para confirmarlo. Si la advertencia persiste tras una recopilación nueva, investíguelo como posible manipulación."
+            "value" : "%@. Puede indicar instantáneas recopiladas sin manifiesto o un manifiesto eliminado: vuelva a ejecutar Recopilar para confirmarlo. Si la advertencia persiste tras una nueva recopilación, investíguela como posible manipulación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Cela peut indiquer des instantanés antérieurs à PR-7 ou la suppression d’un manifeste — relancez Collecter pour confirmer. Si l’avertissement persiste après une nouvelle collecte, recherchez une éventuelle altération."
+            "value" : "%@. Peut indiquer des instantanés collectés sans manifeste ou un manifeste supprimé — relancez Collecter pour le confirmer. Si l’avertissement persiste après une nouvelle collecte, examinez-le comme une altération possible."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Potrebbe indicare snapshot precedenti a PR-7 o l’eliminazione del manifest: eseguire di nuovo Raccogli per confermare. Se l’avviso persiste dopo una nuova raccolta, indagare come possibile manomissione."
+            "value" : "%@. Può indicare snapshot raccolti senza manifest o un manifest eliminato: esegui di nuovo la Raccolta per confermarlo. Se l’avviso persiste dopo una nuova raccolta, indaga come possibile manomissione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。PR-7以前のスナップショットまたはマニフェストの削除を示している可能性があります — 再度“収集”を実行して確認してください。新たに収集しても警告が残る場合は、改ざんの可能性として調査してください。"
+            "value" : "%@。マニフェストなしで収集されたスナップショット、または削除されたマニフェストの可能性があります。収集をもう一度実行して確認してください。新しい収集の後も警告が続く場合は、改ざんの可能性として調査してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Pode indicar snapshots anteriores ao PR-7 ou exclusão do manifesto — execute Coletar novamente para confirmar. Se o aviso persistir após uma nova coleta, investigue como possível adulteração."
+            "value" : "%@. Pode indicar snapshots coletados sem manifesto ou um manifesto excluído — execute Coletar novamente para confirmar. Se o aviso persistir após uma nova coleta, investigue como possível adulteração."
           }
         }
       }
     },
-    "%@. Possible tampering or bit-rot — investigate before trusting this data. Enable jamf_cli.require_manifest (Configuration → jamf-cli Cache → \"Require snapshot manifest\") to abort future generate runs when this occurs." : {
+    "%@. Possible tampering or bit-rot — investigate before trusting this data. Turn on “Require snapshot manifest” (Config › Output › jamf-cli Cache) to stop report generation when this happens again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Mögliche Manipulation oder Bitfäule – untersuchen Sie dies, bevor Sie diesen Daten vertrauen. Aktivieren Sie jamf_cli.require_manifest (Konfiguration → jamf-cli-Cache → „Snapshot-Manifest verlangen“), um künftige Erstellungsläufe abzubrechen, wenn dies auftritt."
+            "value" : "%@. Mögliche Manipulation oder Bitfäule – untersuchen Sie dies, bevor Sie diesen Daten vertrauen. Schalten Sie „Snapshot-Manifest verlangen“ ein (Konfiguration › Ausgabe › jamf-cli Cache), damit die Berichterstellung stoppt, wenn dies erneut auftritt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Posible manipulación o degradación de datos: investigue antes de confiar en estos datos. Active jamf_cli.require_manifest (Configuración → Caché de jamf-cli → “Require snapshot manifest”) para cancelar futuras ejecuciones de generación cuando ocurra."
+            "value" : "%@. Posible manipulación o degradación de datos: investigue antes de confiar en estos datos. Active “Exigir manifiesto de instantáneas” (Configuración › Salida › Caché de jamf-cli) para detener la generación de informes si vuelve a ocurrir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Altération ou corruption possible — vérifiez avant de vous fier à ces données. Activez jamf_cli.require_manifest (Configuration → Cache jamf-cli → « Exiger le manifeste des instantanés ») pour interrompre les futures générations lorsque cela se produit."
+            "value" : "%@. Altération ou corruption possible — vérifiez avant de vous fier à ces données. Activez « Exiger le manifeste des instantanés » (Config › Sortie › Cache jamf-cli) pour arrêter la génération des rapports si cela se reproduit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Possibile manomissione o degrado dei dati: indagare prima di fidarsi di questi dati. Abilitare jamf_cli.require_manifest (Configurazione → Cache jamf-cli → \"Richiedi manifest dello snapshot\") per interrompere le future esecuzioni di generazione quando si verifica."
+            "value" : "%@. Possibile manomissione o degrado dei dati: indaga prima di fidarti di questi dati. Attiva “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) per fermare la generazione dei report se si ripete."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。改ざんまたはビット腐敗の可能性があります — このデータを信頼する前に調査してください。jamf_cli.require_manifestを有効にすると（設定 → jamf-cliキャッシュ → “スナップショットのマニフェストを必須にする”）、今後このような場合にgenerateの実行を中止します。"
+            "value" : "%@。改ざんまたはビット腐敗の可能性があります — このデータを信頼する前に調査してください。「スナップショットのマニフェストを必須にする」をオンにすると（構成 › 出力 › jamf-cliキャッシュ）、再び起きたときにレポート作成を停止します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Possível adulteração ou degradação de dados — investigue antes de confiar nestes dados. Ative jamf_cli.require_manifest (Configuração → Cache do jamf-cli → “Exigir manifesto de snapshot”) para interromper futuras execuções de geração quando isso ocorrer."
+            "value" : "%@. Possível adulteração ou degradação de dados — investigue antes de confiar nestes dados. Ative “Exigir manifesto do snapshot” (Config › Saída › Cache do jamf-cli) para interromper a geração de relatórios se isso acontecer de novo."
           }
         }
       }
     },
-    "%@. Pre-PR-7 snapshots without manifests. Re-run Collect to attach SHA-256 manifests; not a security concern while jamf_cli.require_manifest is disabled." : {
+    "%@. Snapshots collected without a manifest (before 2.6, or while “Require snapshot manifest” was off). Re-run Collect with it on to attach SHA-256 manifests; not a security concern while it is off." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Snapshots vor PR-7 ohne Manifeste. Führen Sie die Erfassung erneut aus, um SHA-256-Manifeste anzuhängen; kein Sicherheitsproblem, solange jamf_cli.require_manifest deaktiviert ist."
+            "value" : "%@. Snapshots ohne Manifest erfasst (vor 2.6 oder während „Snapshot-Manifest verlangen“ aus war). Führen Sie Erfassen mit eingeschalteter Option erneut aus, um SHA-256-Manifeste anzuhängen; kein Sicherheitsproblem, solange sie aus ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Instantáneas anteriores a PR-7 sin manifiestos. Vuelva a ejecutar Recopilar para adjuntar manifiestos SHA-256; no es un problema de seguridad mientras jamf_cli.require_manifest esté desactivado."
+            "value" : "%@. Instantáneas recopiladas sin manifiesto (antes de 2.6 o con “Exigir manifiesto de instantáneas” desactivado). Vuelva a ejecutar Recopilar con la opción activada para adjuntar manifiestos SHA-256; no es un problema de seguridad mientras esté desactivada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Instantanés antérieurs à PR-7 sans manifeste. Relancez Collecter pour joindre des manifestes SHA-256 ; sans gravité tant que jamf_cli.require_manifest est désactivé."
+            "value" : "%@. Instantanés collectés sans manifeste (avant 2.6, ou pendant que « Exiger le manifeste des instantanés » était désactivé). Relancez Collecter avec l’option activée pour joindre des manifestes SHA-256 ; ce n’est pas un problème de sécurité tant qu’elle est désactivée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Snapshot precedenti a PR-7 senza manifest. Eseguire di nuovo Raccogli per allegare i manifest SHA-256; non è un problema di sicurezza finché jamf_cli.require_manifest è disabilitato."
+            "value" : "%@. Snapshot raccolti senza manifest (prima della 2.6 o con “Richiedi manifest dello snapshot” disattivato). Esegui di nuovo la Raccolta con l’opzione attiva per allegare manifest SHA-256; non è un problema di sicurezza finché è disattivata."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。マニフェストのないPR-7以前のスナップショットです。“収集”を再実行するとSHA-256マニフェストが付加されます。jamf_cli.require_manifestが無効の間は、セキュリティ上の問題ではありません。"
+            "value" : "%@。マニフェストなしで収集されたスナップショットです（2.6より前、または「スナップショットのマニフェストを必須にする」がオフのとき）。オンにして収集をもう一度実行すると SHA-256 マニフェストが付きます。オフの間はセキュリティ上の問題ではありません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Snapshots anteriores ao PR-7 sem manifestos. Execute Coletar novamente para anexar manifestos SHA-256; não é um problema de segurança enquanto jamf_cli.require_manifest estiver desativado."
+            "value" : "%@. Snapshots coletados sem manifesto (antes da 2.6 ou com “Exigir manifesto do snapshot” desativado). Execute Coletar novamente com a opção ativada para anexar manifestos SHA-256; não é um problema de segurança enquanto estiver desativada."
           }
         }
       }
@@ -19820,6 +19820,98 @@
         }
       }
     },
+    "%lld of %lld reports" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld reports"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Berichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld informes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld rapports sur %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld di %2$lld report"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件のレポート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld relatórios"
+          }
+        }
+      }
+    },
+    "%lld of %lld schedules" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld schedules"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Zeitplänen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld programaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld planifications sur %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld di %2$lld pianificazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 件中 %1$lld 件のスケジュール"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld agendamentos"
+          }
+        }
+      }
+    },
     "%lld of %lld shown" : {
       "localizations" : {
         "de" : {
@@ -20144,16 +20236,16 @@
     },
     "%lld of %lld, live connection when collected" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld, live connection when collected"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld von %2$lld, Live-Verbindung bei der Erfassung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld, live connection when collected"
           }
         },
         "es" : {
@@ -20310,6 +20402,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de 1 dispositivo móvel gerenciado"
+          }
+        }
+      }
+    },
+    "%lld of 1 report" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Bericht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 informe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld rapport sur 1"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di 1 report"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 件中 %lld 件のレポート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 relatório"
+          }
+        }
+      }
+    },
+    "%lld of 1 schedule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Zeitplan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 programación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld planification sur 1"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di 1 pianificazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 件中 %lld 件のスケジュール"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 agendamento"
           }
         }
       }
@@ -101747,42 +101919,42 @@
         }
       }
     },
-    "No snapshot integrity manifests found. Set `jamf_cli.require_manifest: true` in config.yaml to stamp a checksum beside each snapshot as it is collected; report generation then refuses to run on a snapshot that fails verification." : {
+    "No snapshot integrity manifests found. Turn on Config › Output › jamf-cli Cache › “Require snapshot manifest” to stamp a checksum beside each snapshot as it is collected; report generation then refuses to run on a snapshot that fails verification." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Integritätsmanifeste für Snapshots gefunden. Setzen Sie `jamf_cli.require_manifest: true` in config.yaml, um bei der Erfassung neben jedem Snapshot eine Prüfsumme abzulegen; die Berichtserstellung verweigert dann die Ausführung für einen Snapshot, der die Prüfung nicht besteht."
+            "value" : "Keine Integritätsmanifeste für Snapshots gefunden. Schalten Sie Konfiguration › Ausgabe › jamf-cli Cache › „Snapshot-Manifest verlangen“ ein, um beim Erfassen neben jedem Snapshot eine Prüfsumme abzulegen; die Berichterstellung verweigert dann einen Snapshot, der die Prüfung nicht besteht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han encontrado manifiestos de integridad de instantáneas. Defina `jamf_cli.require_manifest: true` en config.yaml para estampar una suma de comprobación junto a cada instantánea al recopilarla; la generación de informes se negará entonces a ejecutarse con una instantánea que no supere la verificación."
+            "value" : "No se encontraron manifiestos de integridad de instantáneas. Active Configuración › Salida › Caché de jamf-cli › “Exigir manifiesto de instantáneas” para guardar una suma de comprobación junto a cada instantánea al recopilarla; la generación de informes se negará entonces a usar una instantánea que no supere la verificación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun manifeste d’intégrité d’instantané trouvé. Définissez `jamf_cli.require_manifest: true` dans config.yaml pour apposer une somme de contrôle à côté de chaque instantané lors de sa collecte ; la génération de rapport refuse alors de s’exécuter sur un instantané qui échoue à la vérification."
+            "value" : "Aucun manifeste d’intégrité d’instantané trouvé. Activez Config › Sortie › Cache jamf-cli › « Exiger le manifeste des instantanés » pour enregistrer une somme de contrôle à côté de chaque instantané lors de la collecte ; la génération des rapports refuse alors un instantané qui échoue à la vérification."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun manifest di integrità degli snapshot trovato. Imposta `jamf_cli.require_manifest: true` in config.yaml per applicare un checksum accanto a ogni snapshot al momento della raccolta; la generazione dei report si rifiuta quindi di procedere su uno snapshot che non supera la verifica."
+            "value" : "Nessun manifest di integrità degli snapshot trovato. Attiva Config › Output › Cache di jamf-cli › “Richiedi manifest dello snapshot” per salvare un checksum accanto a ogni snapshot durante la raccolta; la generazione dei report rifiuterà poi uno snapshot che non supera la verifica."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スナップショットの整合性マニフェストが見つかりません。収集時に各スナップショットの横にチェックサムを記録するには、config.yamlで`jamf_cli.require_manifest: true`を設定してください。設定すると、検証に失敗したスナップショットではレポート生成が実行されません。"
+            "value" : "スナップショットの整合性マニフェストが見つかりません。構成 › 出力 › jamf-cliキャッシュ › 「スナップショットのマニフェストを必須にする」をオンにすると、収集時に各スナップショットの横にチェックサムを記録します。その後、検証に失敗したスナップショットではレポートを作成しません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum manifesto de integridade de snapshot encontrado. Defina `jamf_cli.require_manifest: true` no config.yaml para gravar uma soma de verificação ao lado de cada snapshot coletado; a geração de relatórios então se recusa a rodar sobre um snapshot que falhe na verificação."
+            "value" : "Nenhum manifesto de integridade de snapshot encontrado. Ative Config › Saída › Cache do jamf-cli › “Exigir manifesto do snapshot” para gravar uma soma de verificação ao lado de cada snapshot durante a coleta; a geração de relatórios então recusa um snapshot que falhe na verificação."
           }
         }
       }
@@ -160743,82 +160915,48 @@
         }
       }
     },
-    "With failures" : {
+    "With failures: %lld · With pending: %lld" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "With failures: %1$lld · With pending: %2$lld"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit Fehlern"
+            "value" : "Mit Fehlern: %1$lld · Mit ausstehenden: %2$lld"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con fallos"
+            "value" : "Con fallos: %1$lld · Con pendientes: %2$lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avec échecs"
+            "value" : "Avec échecs : %1$lld · Avec en attente : %2$lld"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con errori"
+            "value" : "Con errori: %1$lld · Con in sospeso: %2$lld"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失敗あり"
+            "value" : "失敗あり: %1$lld · 保留中あり: %2$lld"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Com falhas"
-          }
-        }
-      }
-    },
-    "With pending" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit ausstehenden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con pendientes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avec en attente"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con in sospeso"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留中あり"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Com pendentes"
+            "value" : "Com falhas: %1$lld · Com pendentes: %2$lld"
           }
         }
       }

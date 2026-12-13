@@ -964,7 +964,7 @@ struct AuditView: View {
                 // found, which is the DEFAULT state, not an unreleased feature —
                 // the old copy said "a future release" and talked operators out
                 // of a setting they already have.
-                Text("No snapshot integrity manifests found. Set `jamf_cli.require_manifest: true` in config.yaml to stamp a checksum beside each snapshot as it is collected; report generation then refuses to run on a snapshot that fails verification.")
+                Text("No snapshot integrity manifests found. Turn on Config › Output › jamf-cli Cache › “Require snapshot manifest” to stamp a checksum beside each snapshot as it is collected; report generation then refuses to run on a snapshot that fails verification.")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
@@ -1017,7 +1017,7 @@ struct AuditView: View {
         if summary.mismatch > 0 { parts.append(L("\(summary.mismatch) hash mismatch")) }
         let breakdown = parts.joined(separator: " · ")
         if hasSecuritySensitiveFailure(summary) {
-            return L("\(breakdown). Possible tampering or bit-rot — investigate before trusting this data. Enable jamf_cli.require_manifest (Configuration → jamf-cli Cache → \"Require snapshot manifest\") to abort future generate runs when this occurs.")
+            return L("\(breakdown). Possible tampering or bit-rot — investigate before trusting this data. Turn on “Require snapshot manifest” (Config › Output › jamf-cli Cache) to stop report generation when this happens again.")
         }
         // Only-`.absent`/`.omitted` case. When strict mode is OFF this is
         // almost always pre-PR-7 legacy snapshots (re-run Collect fixes it).
@@ -1025,9 +1025,9 @@ struct AuditView: View {
         // attack signal (attacker deleted manifest.json after tampering) so
         // we can't claim it's "not a security concern." (security-reviewer S-01)
         if workspace.configState.jamfCLIRequireManifest {
-            return L("\(breakdown). May indicate pre-PR-7 snapshots or manifest deletion — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering.")
+            return L("\(breakdown). May mean snapshots collected without a manifest, or a deleted manifest — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering.")
         }
-        return L("\(breakdown). Pre-PR-7 snapshots without manifests. Re-run Collect to attach SHA-256 manifests; not a security concern while jamf_cli.require_manifest is disabled.")
+        return L("\(breakdown). Snapshots collected without a manifest (before 2.6, or while “Require snapshot manifest” was off). Re-run Collect with it on to attach SHA-256 manifests; not a security concern while it is off.")
     }
 
     private func integrityHint(
