@@ -517,6 +517,42 @@ final class FleetDeviceStore {
     /// has the date, since the loader counted it against its own clock, so `StaleRule` judges the
     /// date at the snapshot date. A count with no date (jamf-cli's `days_since_contact`) counts
     /// from its own collect and stays.
+    /// One Mac's risk rating: the list's level and score, and the device page's factors.
+    nonisolated static func macRisk(
+        _ record: DeviceInventoryRecord, readings: [SecurityControl: Bool?], facts: Facts,
+        rules: DeviceRules, now: Date
+    ) -> DeviceRisk {
+        let agentCheck = rules.securityAgent.flatMap {
+            RiskScoringService.agentCheck(
+                for: record, lookup: facts.agentLookup, connectedValue: $0.connectedValue)
+        }
+        return RiskScoringService.risk(
+            for: record, readings: readings, agentCheck: agentCheck,
+            policy: rules.securityPolicy, staleRule: rules.staleRule, now: now)
+    }
+
+    /// What the device page shows for a listed Jamf Pro Mac: its record as the list judged it,
+    /// its risk, and the rules' certificate window and judging date; nil before a load.
+    func macGuidance(sourceID: String) -> MacGuidance? {
+        guard let facts, let rules,
+              let raw = facts.macRecords.first(where: { ($0.jamfID ?? $0.id) == sourceID })
+        else { return nil }
+        let record = Self.judged(raw)
+        let now = Self.judgedAt(.jamfProComputer, in: facts)
+        let risk = Self.macRisk(
+            record, readings: rules.securityPolicy.readings(of: record), facts: facts,
+            rules: rules, now: now)
+        return MacGuidance(record: record, risk: risk, certWarningDays: rules.certWarningDays,
+                           now: now)
+    }
+
+    struct MacGuidance {
+        let record: DeviceInventoryRecord
+        let risk: DeviceRisk
+        let certWarningDays: Int
+        let now: Date
+    }
+
     nonisolated static func judged(_ record: DeviceInventoryRecord) -> DeviceInventoryRecord {
         guard record.checkInDate != nil else { return record }
         var record = record
@@ -551,13 +587,8 @@ final class FleetDeviceStore {
         }
         for index in macs.indices {
             let record = records[index]
-            let agentCheck = rules.securityAgent.flatMap {
-                RiskScoringService.agentCheck(
-                    for: record, lookup: facts.agentLookup, connectedValue: $0.connectedValue)
-            }
-            let risk = RiskScoringService.risk(
-                for: record, readings: readings[index], agentCheck: agentCheck,
-                policy: rules.securityPolicy, staleRule: rule, now: now)
+            let risk = macRisk(record, readings: readings[index], facts: facts, rules: rules,
+                               now: now)
             macs[index].riskLevel = risk.level
             macs[index].riskScore = risk.score
             macs[index].managementFindings = findings[record.id] ?? []

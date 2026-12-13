@@ -59,6 +59,7 @@ struct SchoolOverviewView: View {
                 if let health = SchoolDeviceHealth(snapshot, scanTurnedOff: scanTurnedOff) {
                     SchoolDeviceHealthCard(health: health)
                 }
+                if !snapshot.depDevices.isEmpty { SchoolADECard(devices: snapshot.depDevices) }
                 if !snapshot.overview.isEmpty { resourcesCard }
                 if !snapshot.isDetected { emptyState }
             }

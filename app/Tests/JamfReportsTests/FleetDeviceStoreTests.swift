@@ -66,6 +66,39 @@ final class FleetDeviceStoreTests: XCTestCase {
                                    warnings: facts.readWarnings).unreadable, lines)
     }
 
+    /// The page's guidance rates each Mac with the list's own risk function, shows for a Mac
+    /// with no binary, is absent for a Mac with nothing to do, and is gone with the load.
+    func testMacGuidanceMatchesTheListsRiskAndShowsOnlyWithSomethingToDo() async throws {
+        let profile = "fleetguidance"
+        _ = try makeWorkspace(profile, computers: """
+            [{"id":"1","general":{"name":"Ghost","lastCheckIn":null,"reportDate":null,\
+            "remoteManagement":{"managed":false}},"hardware":{"serialNumber":"C1"}},
+            {"id":"3","general":{"name":"New","lastCheckIn":"2026-10-30T06:00:00Z",\
+            "reportDate":"2026-10-30T06:00:00Z","remoteManagement":{"managed":true}},\
+            "hardware":{"serialNumber":"C3"}}]
+            """)
+        let store = FleetDeviceStore()
+        XCTAssertNil(store.macGuidance(sourceID: "1"), "nothing loaded")
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        for mac in store.devices {
+            let guidance = try XCTUnwrap(store.macGuidance(sourceID: mac.sourceID))
+            XCTAssertEqual(guidance.risk.score, mac.riskScore, mac.name ?? "")
+            XCTAssertEqual(guidance.risk.level, mac.riskLevel, mac.name ?? "")
+        }
+        let ghost = try XCTUnwrap(store.macGuidance(sourceID: "1"))
+        XCTAssertTrue(DevicePageView.hasGuidance(ghost), "no binary: the steps show")
+        let new = try XCTUnwrap(store.macGuidance(sourceID: "3"))
+        let quiet = FleetDeviceStore.MacGuidance(
+            record: new.record, risk: DeviceRisk(score: 0, level: .clean, triggered: []),
+            certWarningDays: new.certWarningDays, now: new.now)
+        XCTAssertEqual(DevicePageView.hasGuidance(quiet), new.record.management.map {
+            !ManagementDetail.rows($0, now: new.now).isEmpty
+        } ?? false, "with no factor and a binary, only management fields show it")
+        XCTAssertNil(store.macGuidance(sourceID: "9"), "not a listed Mac")
+        store.clear()
+        XCTAssertNil(store.macGuidance(sourceID: "1"), "gone with the load")
+    }
+
     func testStaleWithoutBinaryCountsOnlyMacsWithNoBinary() async throws {
         let profile = "fleetnobinary"
         _ = try makeWorkspace(profile, computers: """

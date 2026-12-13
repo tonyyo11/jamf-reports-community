@@ -14,6 +14,10 @@ extension DevicePageView {
                 WrappingRow(spacing: 14) {
                     fact(L("Platform"), DeviceListText.platformName(device.platform))
                     if let model = device.model { fact(L("Model"), model) }
+                    if let os = device.osVersion { fact(L("OS"), os) }
+                    if device.source == .jamfProMobile, let ownership = device.enrollmentMethod {
+                        fact(L("Ownership"), ownership)
+                    }
                     if let serial = device.serial {
                         fact(L("Serial"), serial, copy: L("serial number"))
                     }
@@ -21,6 +25,12 @@ extension DevicePageView {
                     fact(L("Last contact"), DeviceColumns.text(.lastContact, of: device))
                     if let jamfPro = jamfProLastContact(device) {
                         fact(L("Jamf Pro Last Contact"), jamfPro)
+                    }
+                    // Shown beside a check-in; without one, Last contact already is this date.
+                    if let record = macRecord(device), record.checkInDate != nil,
+                       let inventory = record.inventoryDate {
+                        fact(L("Last inventory"),
+                             inventory.formatted(date: .abbreviated, time: .omitted))
                     }
                     if device.riskLevel != nil {
                         fact(L("Risk"), DeviceColumns.text(.risk, of: device))
@@ -59,6 +69,7 @@ extension DevicePageView {
             }
         }
         if let protect = device.protect { protectSection(protect) }
+        guidanceSections(device)
         scanSections(device)
         refreshSection(device)
     }
@@ -131,13 +142,15 @@ extension DevicePageView {
         }
     }
 
+    /// The listed Mac's inventory record; nil for any other device.
+    private func macRecord(_ device: FleetDevice) -> DeviceInventoryRecord? {
+        guard device.source == .jamfProComputer else { return nil }
+        return workspace.fleetDevices.macRecords.first { ($0.jamfID ?? $0.id) == device.sourceID }
+    }
+
     /// The Mac's Jamf Pro Last Contact, a different date from the list's check-in.
     private func jamfProLastContact(_ device: FleetDevice) -> String? {
-        guard device.source == .jamfProComputer else { return nil }
-        let record = workspace.fleetDevices.macRecords.first {
-            ($0.jamfID ?? $0.id) == device.sourceID
-        }
-        return record?.contactDate.map { $0.formatted(date: .abbreviated, time: .omitted) }
+        macRecord(device)?.contactDate.map { $0.formatted(date: .abbreviated, time: .omitted) }
     }
 
     func section<Content: View>(

@@ -42,7 +42,7 @@ struct SchoolDevicesView: View {
                         opens: { filter = $0; search = "" })
                     devicesCard
                 }
-                if !snapshot.depDevices.isEmpty { depCard }
+                if !snapshot.depDevices.isEmpty { SchoolADECard(devices: snapshot.depDevices) }
             }
         }
         .tint(Theme.Colors.goldBright)
@@ -145,33 +145,6 @@ struct SchoolDevicesView: View {
             .frame(minWidth: 200)
     }
 
-    private var depCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: L("Automated Device Enrollment"),
-                              trailing: "\(snapshot.depDevices.count)")
-                Table(snapshot.depDevices) {
-                    TableColumn("Serial") { Text($0.serial).font(Theme.Fonts.mono(11)) }
-                        .width(min: 110, ideal: 110)
-                    TableColumn("Name") { Text($0.name.isEmpty ? "—" : $0.name) }
-                        .width(min: 120, ideal: 120)
-                    TableColumn("Model") { Text($0.model.isEmpty ? "—" : $0.model) }
-                        .width(min: 90, ideal: 90)
-                    TableColumn("Status") { Text($0.status.isEmpty ? "—" : $0.status) }
-                        .width(min: 80, ideal: 80)
-                    TableColumn("Profile") { Text($0.profile.isEmpty ? "—" : $0.profile) }
-                        .width(min: 100, ideal: 100)
-                }
-                .contextMenu(forSelectionType: String.self) { ids in
-                    if let device = snapshot.depDevices.first(where: { $0.id == ids.first }) {
-                        SchoolCopyItems(serial: device.serial, name: device.name)
-                    }
-                }
-                .font(.callout)
-                .pageTableHeight(rows: snapshot.depDevices.count)
-            }
-        }
-    }
 }
 
 extension SchoolDevicesView {
@@ -368,20 +341,5 @@ struct SchoolDevicesTable: View {
     static func checkinText(_ device: SchoolFleetService.Device, now: Date) -> String {
         guard let days = device.daysSinceCheckin(now: now) else { return L("Unknown") }
         return days == 0 ? L("Today") : (days == 1 ? L("\(days) day ago") : L("\(days) days ago"))
-    }
-}
-
-/// Copy serial and name for a School device row; an empty value has no item.
-private struct SchoolCopyItems: View {
-    let serial: String
-    let name: String
-
-    var body: some View {
-        if !serial.isEmpty {
-            Button(L("Copy Serial Number")) { SystemActions.copyToClipboard(serial) }
-        }
-        if !name.isEmpty {
-            Button(L("Copy Name")) { SystemActions.copyToClipboard(name) }
-        }
     }
 }

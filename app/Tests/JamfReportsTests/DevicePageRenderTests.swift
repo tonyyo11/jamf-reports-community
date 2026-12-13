@@ -271,4 +271,15 @@ final class DevicePageRenderTests: XCTestCase {
         for child in view.subviews { if let scroll = scrollView(in: child) { return scroll } }
         return nil
     }
+
+    /// A failure naming a known cause reads in plain words; any other keeps jamf-cli's line.
+    func testAFailureWithAKnownCauseReadsInPlainWords() {
+        let command = "jamf-cli pro computers get 7"
+        XCTAssertEqual(DevicePageView.failureText("[error] HTTP 401 Unauthorized", profile: "lab",
+                                                  command: command),
+                       "Authentication failed — check your jamf-cli profile token.")
+        XCTAssertEqual(DevicePageView.plainCause("dial tcp: connection refused"),
+                       "Network unreachable — check your connection to Jamf Pro.")
+        XCTAssertEqual(DevicePageView.plainCause("404 not found"), "404 not found")
+    }
 }

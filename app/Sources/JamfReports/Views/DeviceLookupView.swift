@@ -244,25 +244,11 @@ struct DeviceLookupView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.Colors.warn)
-                Text(clarifiedUnavailableMessage(message))
+                Text(DevicePageView.plainCause(message))
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.warn)
             }
         }
-    }
-
-    private func clarifiedUnavailableMessage(_ message: String) -> String {
-        let lower = message.lowercased()
-        if lower.contains("401") || lower.contains("unauthorized") {
-            return L("Authentication failed — check your jamf-cli profile token.")
-        }
-        if lower.contains("timeout") || lower.contains("connection") || lower.contains("network") {
-            return L("Network unreachable — check your connection to Jamf Pro.")
-        }
-        if lower.contains("decode") || lower.contains("parse") {
-            return L("Cached data may be stale — run Collect to refresh.")
-        }
-        return message
     }
 
     private func noMatchCard(_ message: String) -> some View {

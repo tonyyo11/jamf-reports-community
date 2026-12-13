@@ -190,9 +190,25 @@ struct DevicePageView: View {
     ) -> String {
         if let line {
             let text = line.hasPrefix("[error] ") ? String(line.dropFirst("[error] ".count)) : line
-            if !text.isEmpty { return text }
+            if !text.isEmpty { return plainCause(text) }
         }
         return L("jamf-cli could not load this device on profile `\(profile)`. Run `\(command)` in a terminal for the underlying error.")
+    }
+
+    /// A failure in plain words when it names a known cause (moved from Device Lookup), else
+    /// the line as jamf-cli wrote it.
+    nonisolated static func plainCause(_ message: String) -> String {
+        let lower = message.lowercased()
+        if lower.contains("401") || lower.contains("unauthorized") {
+            return L("Authentication failed — check your jamf-cli profile token.")
+        }
+        if lower.contains("timeout") || lower.contains("connection") || lower.contains("network") {
+            return L("Network unreachable — check your connection to Jamf Pro.")
+        }
+        if lower.contains("decode") || lower.contains("parse") {
+            return L("Cached data may be stale — run Collect to refresh.")
+        }
+        return message
     }
 
     /// The command that shows the underlying error, for a failure message. The ID is quoted like
