@@ -97,25 +97,26 @@ extension DemoData {
             serverVersion: BinaryVersion("11.33.0"), sections: macSections, diskLevels: .defaults),
         tokens: enrollmentTokens, safetyNet: safetyNet) }
 
-    /// The per-Mac section findings, on `outreachRecords`' IDs: an identity certificate
-    /// expiring, Macs with more than one admin and an admin without FileVault access, and one
-    /// boot volume past each disk level.
+    /// The per-Mac section findings on the nine Macs the demo Devices screen lists (IDs 1001 to
+    /// 1009, as in `fleetMacs` and `deviceSnapshot`), so a finding opens the Macs it counted:
+    /// one identity certificate expiring, three Macs with more than one admin (two with an
+    /// admin without FileVault access), and one boot volume past each disk level.
     static let macSections: MacSectionFacts = {
         let day: TimeInterval = 86_400
+        let ids = (1001...1009).map(String.init)
         var facts = MacSectionFacts()
-        facts.certificates = [
-            "1002": .init(identityExpiries: [referenceDate.addingTimeInterval(21 * day)],
-                          identityUnknown: false),
-            "1003": .init(identityExpiries: [referenceDate.addingTimeInterval(400 * day)],
-                          identityUnknown: false),
-        ]
-        facts.accounts = [
-            "1002": .init(admins: 1, adminsWithoutFileVault: 0),
-            "1003": .init(admins: 2, adminsWithoutFileVault: 0),
-            "1004": .init(admins: 3, adminsWithoutFileVault: 1),
-            "1006": .init(admins: 2, adminsWithoutFileVault: 1),
-        ]
-        facts.bootPercentUsed = ["1002": 42, "1004": 84, "1005": 95]
+        let expiries: [Double] = [400, 21, 365, 720, 300, 540, 410, 380, 610]
+        let admins = [1, 2, 3, 1, 1, 2, 1, 1, 1]
+        let withoutFileVault = [0, 0, 1, 0, 0, 1, 0, 0, 0]
+        let used: [Double] = [42, 55, 84, 61, 95, 38, 47, 70, 52]
+        for (index, id) in ids.enumerated() {
+            facts.certificates[id] = .init(
+                identityExpiries: [referenceDate.addingTimeInterval(expiries[index] * day)],
+                identityUnknown: false)
+            facts.accounts[id] = .init(
+                admins: admins[index], adminsWithoutFileVault: withoutFileVault[index])
+            facts.bootPercentUsed[id] = used[index]
+        }
         return facts
     }()
 }

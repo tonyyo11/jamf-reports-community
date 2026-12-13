@@ -14,6 +14,7 @@ extension DemoData {
             FleetDeviceStore.jamfProFacts(
                 into: &facts, inventory: deviceSnapshot, patchCollected: true,
                 mobile: DemoData.makeDemoSnapshot(), sites: [:], protect: protectSnapshot)
+            facts.macSections = macSections
         }
         return facts
     }

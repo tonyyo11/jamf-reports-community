@@ -491,8 +491,8 @@ final class FleetDeviceStoreTests: XCTestCase {
         let macs = store.devices.filter { $0.source == .jamfProComputer }
         XCTAssertEqual(macs.count, records.count)
         let health = ManagementHealth(
-            records: records, rule: rule, warningDays: 30, now: now, sections: .empty,
-            diskLevels: .defaults)
+            records: records, rule: rule, warningDays: 30, now: now,
+            sections: DemoData.macSections, diskLevels: .defaults)
         for (record, device) in zip(records, macs) {
             XCTAssertEqual(device.reasons.contains(.contactGap),
                            record.contactGap(rule: rule, gapDays: 7, now: now) != nil, record.id)

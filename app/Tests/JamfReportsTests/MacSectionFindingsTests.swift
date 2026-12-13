@@ -488,6 +488,35 @@ final class MacSectionFindingsTests: XCTestCase {
             try XCTUnwrap(ISO8601Time.parse("2026-10-01T09:00:00Z"))))
     }
 
+    /// In demo mode a Health Audit row opens the Macs it counted: each section finding's
+    /// count on the card equals the demo Devices screen's marked Macs.
+    func testTheDemoCardCountsEqualTheDemoDevices() throws {
+        let card = try XCTUnwrap(DemoData.managementCard)
+        let source = FleetDeviceStore.Source(
+            workspace: DemoData.org.profile, demoMode: true, school: false, protect: false)
+        let rules = DeviceRules(
+            staleRule: StaleRule(days: 30), contactGapDays: 14, securityPolicy: .default,
+            certWarningDays: 90, diskLevels: .defaults, securityAgent: nil)
+        var marked: [String: Int] = [:]
+        for device in FleetDeviceStore.derive(
+            FleetDeviceStore.readFacts(source: source, stamps: [:]), rules: rules) {
+            for finding in device.managementFindings {
+                marked["finding.\(finding.rawValue)", default: 0] += 1
+            }
+        }
+        let findings: [ManagementHealth.Finding] = [
+            .identityCertExpiring, .multipleLocalAdmins, .adminWithoutFileVault,
+            .bootVolumeWarning, .bootVolumeCritical]
+        for finding in findings {
+            let id = "finding.\(finding.rawValue)"
+            let row = try XCTUnwrap((card.gaps + card.warnings + card.counts).first { $0.id == id },
+                                    id)
+            let counted = Int(row.value.prefix { $0.isNumber })
+            XCTAssertEqual(counted, marked[id] ?? 0, id)
+            XCTAssertGreaterThan(counted ?? 0, 0, id)
+        }
+    }
+
     func testConfiguredDiskLevelsReachEverySurface() throws {
         try landComputers()
         for kind in ReportEngine.inventorySectionKinds { try landReduced(kind) }

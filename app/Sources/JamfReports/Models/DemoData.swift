@@ -358,6 +358,8 @@ enum DemoData {
         devices: deviceInventory.enumerated().map {
             var record = $1
             record.management = managementFacts(index: $0)
+            // `fleetMacs`' ID for the same Mac, so the per-Mac section findings join here.
+            record.jamfID = String(1001 + $0)
             return record
         },
         patchTitles: patchTitleSummary,
