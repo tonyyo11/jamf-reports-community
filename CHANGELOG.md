@@ -133,6 +133,7 @@ versions in this repository map to git tags.
 - The Trends charts and the Trends chart export draw each data point as a filled dot in the line's colour instead of a white dot with a coloured ring, and the Patch velocity and platform adoption charts draw their dots as part of the line. Long histories open and switch range faster.
 - Stale-data warnings now go by how often each source is collected: a warning shows after three missed collects of that source. That is 36 hours for data refreshed every 12 hours (as before), 6 days for inventory data collected every 2 days, and 21 days for the weekly per-device scan. Screen banners and freshness chips used 36 hours for everything, and the Overview's inventory and scan prompt used 2 days, so weekly scan data read as stale days before its next run. This changes when the banner shows on Computers, Mobile Devices, Extension Attributes, Groups & Searches, Offline Outreach, Compliance Benchmarks, OS Updates, DDM and the Profiles part of Policies & Profiles.
 
+- Double-click or Return on a report in Generated opens it, as Open in its right-click menu does.
 
 ### Removed
 

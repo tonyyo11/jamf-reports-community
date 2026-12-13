@@ -150,7 +150,8 @@ struct ReportsView: View {
                     }
                     .frame(minHeight: 360)
                     .scrollContentBackground(.hidden)
-                    .contextMenu(forSelectionType: Report.ID.self) { selection in
+                    // Double-click or Return opens a report, as Open does.
+                    .contextMenu(forSelectionType: Report.ID.self, menu: { selection in
                         if workspace.demoMode {
                             // Demo reports are not on disk, and looking one up
                             // by name would search a real workspace's folder.
@@ -168,7 +169,11 @@ struct ReportsView: View {
                                 SystemActions.copyToClipboard(url.path)
                             }
                         }
-                    }
+                    }, primaryAction: { selection in
+                        guard !workspace.demoMode, let reportID = selection.first,
+                              let url = reportURLs[reportID] else { return }
+                        SystemActions.open(url, profile: workspace.profile)
+                    })
                 }
             }
             summary
