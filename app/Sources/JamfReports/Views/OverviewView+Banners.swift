@@ -36,7 +36,7 @@ extension OverviewView {
         // All stale tiers produced no data in a recent collect → "missing"
         // would contradict the just-succeeded collection (#181 field report).
         if !tiers.isEmpty, workspace.heavyTiersWithNoData.isSuperset(of: tiers) {
-            return L("\(names) data couldn't be collected in the last run. Run History shows why; Retry collects it again.")
+            return L("\(names) data couldn't be collected in the last run. Run History shows why; Refresh now collects it again.")
         }
         // The shortest window among the stale tiers holds for every one of them.
         let window = tiers.map(\.staleAfter).min() ?? CollectionTier.inventory.staleAfter
