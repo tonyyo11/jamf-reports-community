@@ -119,7 +119,7 @@ final class CountLinkParityTests: XCTestCase {
         let perBand = bands.map {
             FleetDeviceStore.noBinaryMacs(in: $0, records: records, rule: rule, now: now)
         }
-        XCTAssertEqual(perBand.reduce(0, +), 1, "\(perBand)")
+        XCTAssertEqual(perBand, [0, 0, 0, 1], "no check-in date: the never band")
         let query = DeviceQuery(platforms: [.macOS], predicates: [bands[2]],
                                 shown: ShownFigure(count: 2, figure: .fleet))
         XCTAssertEqual(DeviceListView.fleetBand(query), bands[2])
@@ -138,6 +138,37 @@ final class CountLinkParityTests: XCTestCase {
             sentence(query, listed: 1),
             "Fleet shows 2, counted when data was collected. "
                 + "This list shows 1 from the device inventory.")
+    }
+
+    /// The store's band count is the static count over its own records, and it holds when asked
+    /// again, as the list asks on every recount.
+    func testTheStoreCountsNoBinaryMacsPerBand() async {
+        let store = await demoStore()
+        for band in [DevicePredicate.ageBand(overDays: 6, upToDays: nil, excludesNever: true),
+                     .neverSeen, .ageBand(overDays: Int.min, upToDays: 0)] {
+            let expected = FleetDeviceStore.noBinaryMacs(
+                in: band, records: store.macRecords, rule: rule, now: now)
+            XCTAssertEqual(store.noBinaryMacs(in: band), expected, "\(band)")
+            XCTAssertEqual(store.noBinaryMacs(in: band), expected, "cached \(band)")
+        }
+    }
+
+    /// A platform card's Devices tile, View all and version rows carry the section's figure.
+    func testPlatformCardLinksCarryTheSectionsFigure() throws {
+        let platform = PlatformOverview.Platform(
+            name: "macOS", devices: 12, versions: [], adoption: [], versionsSeen: 1,
+            versionsPooled: 0, modelFamilies: nil, onCurrentRelease: nil, securityGaps: nil)
+        let all = PlatformOverviewSection.allQuery(platform, figure: .fleet)
+        XCTAssertEqual(all.platforms, [.macOS])
+        XCTAssertEqual(all.shown, ShownFigure(count: 12, figure: .fleet))
+        let version = try XCTUnwrap(PlatformOverviewSection.versionQuery(
+            platform, .init(key: "macOS 26", count: 7, percent: 58), figure: .fleet))
+        XCTAssertEqual(version.shown, ShownFigure(count: 7, figure: .fleet))
+        XCTAssertEqual(version.predicates, [.field(.osMajor, "macOS 26")])
+        XCTAssertEqual(PlatformOverviewSection.allQuery(platform, figure: .other).shown?.figure,
+                       .other, "the School Overview keeps its own figure")
+        XCTAssertNil(PlatformOverviewSection.versionQuery(
+            platform, .init(key: PlatformOverview.otherKey, count: 2, percent: 1), figure: .fleet))
     }
 
     /// Jailbroken opens the mobile devices with the reading on, only where it was collected.

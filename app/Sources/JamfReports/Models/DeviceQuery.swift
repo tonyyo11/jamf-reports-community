@@ -129,8 +129,8 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
             return device.readings[fact].map(state.matches) ?? false
         case .field(let field, let value): return field.value(of: device) == value
         case .anyOf(let options): return options.contains { $0.matches(device, resolved: resolved) }
-        // Matches nothing while its set is still being resolved.
         case .neverSeen: return device.staleAge == .never
+        // Matches nothing while its set is still being resolved.
         case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false
         case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
         }

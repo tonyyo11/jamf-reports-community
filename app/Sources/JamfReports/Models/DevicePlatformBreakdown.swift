@@ -9,6 +9,21 @@ struct DevicePlatformBreakdown: Equatable {
         let count: Int
         var id: String { key }
 
+        /// The platforms the device list filters by for this segment; nil for Other, which
+        /// reports none it can filter by. A form factor and an OS platform can differ, which
+        /// the list's sentence explains.
+        var platforms: Set<DevicePlatform>? {
+            switch key {
+            case "Mac": [.macOS]
+            case "iPad": [.iPadOS]
+            case "iPhone": [.iOS]
+            case "Apple TV": [.tvOS]
+            case "Vision Pro": [.visionOS]
+            case "Mobile": DevicePlatform.mobile
+            default: nil
+            }
+        }
+
         /// Apple's product names are not translated.
         var label: String {
             switch key {

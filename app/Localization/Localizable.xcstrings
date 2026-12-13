@@ -11113,6 +11113,52 @@
         }
       }
     },
+    "%@, %lld, opens Devices" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld, opens Devices"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld, öffnet Geräte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld, abre Dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld, ouvre Appareils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld, apre Dispositivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、%lld、デバイスを開く"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld, abre Dispositivos"
+          }
+        }
+      }
+    },
     "%@, and %lld more" : {
       "localizations" : {
         "de" : {
@@ -101210,16 +101256,16 @@
     },
     "No contact for %lld to %lld days" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No contact for %1$lld to %2$lld days"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kein Kontakt seit %lld bis %lld Tagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No contact for %1$lld to %2$lld days"
           }
         },
         "es" : {
@@ -152690,6 +152736,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estes dispositivos não enviam inventário há mais de %lld dias (última atualização de inventário). Verifique se estão ligados, inscritos e se alcançam o Jamf Pro."
+          }
+        }
+      }
+    },
+    "These devices report no platform the device list can filter by." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Geräte melden keine Plattform, nach der die Geräteliste filtern kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos dispositivos no informan ninguna plataforma por la que pueda filtrar la lista de dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces appareils ne signalent aucune plateforme selon laquelle la liste des appareils peut filtrer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi dispositivi non riportano alcuna piattaforma per cui l'elenco dei dispositivi possa filtrare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのデバイスは、デバイス一覧で絞り込めるプラットフォームを報告していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes dispositivos não informam nenhuma plataforma pela qual a lista de dispositivos possa filtrar."
           }
         }
       }

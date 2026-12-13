@@ -112,13 +112,14 @@ final class FleetCountsTests: XCTestCase {
         XCTAssertEqual(mixed.label, "Devices")
         XCTAssertEqual(mixed.count, 15)
         XCTAssertEqual(mixed.query.platforms, [])
+        XCTAssertEqual(mixed.query.shown, ShownFigure(count: 15, figure: .fleet))
         XCTAssertEqual(mixed.breakdown?.segments.map(\.key), ["Mac", "iPad"])
 
         let macs = FleetView.totalTile(try summary(10, nil, ""))
         XCTAssertNil(macs.breakdown)
         XCTAssertEqual(macs.label, "Macs")
         XCTAssertEqual(macs.query.platforms, [.macOS])
-        XCTAssertEqual(macs.query.shown?.count, 10)
+        XCTAssertEqual(macs.query.shown, ShownFigure(count: 10, figure: .fleet))
 
         let ipads = FleetView.totalTile(try summary(0, 5, #""iPad":5"#))
         XCTAssertNil(ipads.breakdown)
@@ -244,8 +245,30 @@ final class FleetCountsTests: XCTestCase {
             uniqueKeysWithValues: DeviceFact.allCases.map { ($0, .unreadable("No folder")) }))
         XCTAssertEqual(folder.unreadable, ["No folder"])
         XCTAssertNil(folder.school)
+        let mixed = FleetCounts(devices: [], isSchool: false, unreadable: [.jamfSchool: "gone"],
+                                notCollected: Dictionary(uniqueKeysWithValues: DeviceFact.allCases
+                                    .map { ($0, .unreadable("No folder")) }))
+        XCTAssertEqual(mixed.unreadable,
+                       ["Jamf School devices could not be read: gone", "No folder"])
         XCTAssertTrue(FleetCounts(devices: [], isSchool: false,
                                   notCollected: [.patchFailures: .unreadable("x")])
             .unreadable.isEmpty, "one unreadable fact is the Devices list's line, not Fleet's")
+    }
+
+    /// Each platform bar segment opens its platforms with its count as Fleet's figure; Other
+    /// reports no platform the list filters by, so it opens nothing.
+    func testPlatformBarSegmentsOpenTheirPlatforms() {
+        typealias Segment = DevicePlatformBreakdown.Segment
+        let expected: [String: Set<DevicePlatform>?] = [
+            "Mac": [.macOS], "iPad": [.iPadOS], "iPhone": [.iOS], "Apple TV": [.tvOS],
+            "Vision Pro": [.visionOS], "Mobile": DevicePlatform.mobile, "Other": nil,
+        ]
+        XCTAssertEqual(Set(expected.keys), Set(DevicePlatformBreakdown.order))
+        for (key, platforms) in expected {
+            let query = FleetView.segmentQuery(Segment(key: key, count: 7))
+            XCTAssertEqual(query, platforms.map {
+                DeviceQuery(platforms: $0, shown: ShownFigure(count: 7, figure: .fleet))
+            }, key)
+        }
     }
 }

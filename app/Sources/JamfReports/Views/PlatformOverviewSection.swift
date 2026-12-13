@@ -49,6 +49,24 @@ struct PlatformOverviewSection: View {
         opensDeviceList ? platform.query : nil
     }
 
+    /// Every device of the platform, carrying the card's count.
+    static func allQuery(_ platform: PlatformOverview.Platform, figure: ShownFigure.Figure)
+        -> DeviceQuery {
+        var query = platform.query
+        query.shown = ShownFigure(count: platform.devices, figure: figure)
+        return query
+    }
+
+    /// A version row's devices, carrying its count; nil for the pooled "or older" bar.
+    static func versionQuery(
+        _ platform: PlatformOverview.Platform, _ version: PlatformOverview.Platform.Version,
+        figure: ShownFigure.Figure
+    ) -> DeviceQuery? {
+        guard var query = platform.query(for: version) else { return nil }
+        query.shown?.figure = figure
+        return query
+    }
+
     /// The jailbroken mobile devices, where the store collected the reading; nil leaves the
     /// count as text with help saying why.
     static func jailbreakQuery(
@@ -67,18 +85,11 @@ private struct PlatformOverviewCard: View {
     let figure: ShownFigure.Figure
 
     private func versionQuery(_ version: PlatformOverview.Platform.Version) -> DeviceQuery? {
-        guard opens != nil, var query = platform.query(for: version) else { return nil }
-        query.shown?.figure = figure
-        return query
+        opens == nil ? nil : PlatformOverviewSection.versionQuery(platform, version, figure: figure)
     }
 
-    /// Every device of the platform, carrying the card's count.
     private var allQuery: DeviceQuery? {
-        opens.map {
-            var query = $0
-            query.shown = ShownFigure(count: platform.devices, figure: figure)
-            return query
-        }
+        opens.map { _ in PlatformOverviewSection.allQuery(platform, figure: figure) }
     }
     @Environment(\.percentFormat) private var percentFormat
     @Environment(\.colorSchemeContrast) private var contrast

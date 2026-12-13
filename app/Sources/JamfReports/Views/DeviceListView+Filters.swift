@@ -113,6 +113,7 @@ extension DeviceListView {
         }
         .fixedSize()
         .accessibilityLabel(L("Reason and grouping"))
+        .accessibilityValue(Self.reasonMenuTitle(chosen))
     }
 
     private var reasonChoice: Binding<ReasonChoice> {

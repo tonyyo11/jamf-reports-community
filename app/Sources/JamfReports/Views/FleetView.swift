@@ -83,7 +83,17 @@ struct FleetView: View {
     @ViewBuilder
     private func workspaceDetail(_ row: FleetWorkspaceOverview) -> some View {
         if let summary = row.summary {
-            totalTile(Self.totalTile(summary))
+            let tile = Self.totalTile(summary)
+            // The bar sits below the tile, not in it: inside the tile's button its legend links
+            // would neither click dependably nor reach VoiceOver.
+            VStack(alignment: .leading, spacing: 4) {
+                totalTile(tile)
+                if let breakdown = tile.breakdown {
+                    Card(padding: 12) {
+                        DevicePlatformBar(breakdown: breakdown, opens: Self.segmentQuery)
+                    }
+                }
+            }
             PlatformOverviewSection(overview: row.platforms, figure: .fleet)
             FleetStoreCards(counts: currentCounts)
             FleetDeviceMapsSection(summary: summary)
@@ -136,9 +146,15 @@ struct FleetView: View {
             action: { tile.query.open() },
             actionHint: tile.query.platforms == [.macOS]
                 ? L("Opens Devices, every Mac in the latest inventory")
-                : L("Opens Devices, every device in the latest inventory"),
-            footer: tile.breakdown.map { AnyView(DevicePlatformBar(breakdown: $0)) }
+                : L("Opens Devices, every device in the latest inventory")
         )
+    }
+
+    /// A platform bar segment's devices, carrying its count as Fleet's figure; nil for Other.
+    static func segmentQuery(_ segment: DevicePlatformBreakdown.Segment) -> DeviceQuery? {
+        segment.platforms.map {
+            DeviceQuery(platforms: $0, shown: ShownFigure(count: segment.count, figure: .fleet))
+        }
     }
 
     /// Works the store's devices into the cards off the main actor; a later revision cancels

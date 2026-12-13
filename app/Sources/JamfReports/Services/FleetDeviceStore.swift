@@ -28,6 +28,7 @@ final class FleetDeviceStore {
     @ObservationIgnored private(set) var factReads = 0
     @ObservationIgnored private(set) var lookupReads = 0
     @ObservationIgnored private var noBinaryCount: (revision: Int, count: Int)?
+    @ObservationIgnored private var noBinaryInBand: (revision: Int, counts: [DevicePredicate: Int])?
 
     /// The change comparison the Computers screen runs (`WorkspaceStore.resolveChangeFilter`),
     /// set by the owning `WorkspaceStore`.
@@ -171,11 +172,19 @@ final class FleetDeviceStore {
     /// Macs with no Jamf binary whose contact date falls in a last-seen band (`ageBand` or
     /// `neverSeen`). The summary bands them (`SummaryDeviceMaps.computers`); the list gives them
     /// no age and holds them under that reason, so a Fleet band link says how many.
+    /// Cached per revision and band, as `staleWithoutBinaryCount` is: the list asks on every
+    /// recount, each search keystroke included.
     func noBinaryMacs(in band: DevicePredicate) -> Int {
+        if let cached = noBinaryInBand, cached.revision == revision,
+           let count = cached.counts[band] { return count }
         guard let facts, let rule = rules?.staleRule else { return 0 }
-        return Self.noBinaryMacs(
+        let count = Self.noBinaryMacs(
             in: band, records: macRecords, rule: rule,
             now: Self.judgedAt(.jamfProComputer, in: facts))
+        var counts = noBinaryInBand?.revision == revision ? noBinaryInBand?.counts ?? [:] : [:]
+        counts[band] = count
+        noBinaryInBand = (revision, counts)
+        return count
     }
 
     /// Bands each record as the summary does: its own age, not the store's `judged` copy.
