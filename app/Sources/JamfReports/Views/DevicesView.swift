@@ -1381,49 +1381,9 @@ struct DevicesView: View {
         }
     }
 
-    struct ScanSectionModel {
-        var ddmLines: [(String, String)] = []
-        var mdmLines: [(String, String)] = []
-        var ddmDate: Date?
-        var mdmDate: Date?
-    }
-
-    /// Snapshot-fed lines for one device. Internal (not private) for tests.
-    static func scanSectionModel(
-        ddm: DDMDeviceStatusService.Snapshot, health: MDMCommandHealthService.Snapshot,
-        jamfID: String?
-    ) -> ScanSectionModel {
-        guard let jamfID, !jamfID.isEmpty else { return ScanSectionModel() }
-        var m = ScanSectionModel(ddmDate: ddm.snapshotDate, mdmDate: health.snapshotDate)
-        if let r = ddm.record(forDeviceId: jamfID) {
-            m.ddmLines.append((L("Reported"), r.ddmReported ? L("Yes") : L("Not yet")))
-            let inactive = r.declarations.filter { $0.active == false }.count
-            let invalid = r.declarations.filter { $0.valid == false }.count
-            var decl = "\(r.declarations.count)"
-            var notes: [String] = []
-            if inactive > 0 { notes.append(L("\(inactive) inactive")) }
-            if invalid > 0 { notes.append(L("\(invalid) invalid")) }
-            if !notes.isEmpty { decl += " (" + notes.joined(separator: ", ") + ")" }
-            m.ddmLines.append((L("Declarations"), decl))
-            if let v = r.softwareUpdate.pendingOSVersion {
-                let state = r.softwareUpdate.installState.map { " (\($0))" } ?? ""
-                m.ddmLines.append((L("Pending update"), v + state))
-            }
-            if let f = r.softwareUpdate.failureReason { m.ddmLines.append((L("Update failure"), f)) }
-        }
-        if let h = health.record(forDeviceId: jamfID) {
-            let names = h.failedCommands.isEmpty
-                ? "" : " — " + h.failedCommands.joined(separator: ", ")
-            m.mdmLines.append((L("Failed"), "\(h.failedCount)\(names)"))
-            let oldest = h.oldestPendingDays.map { L(", oldest \($0)d") } ?? ""
-            m.mdmLines.append((L("Pending"), "\(h.pendingCount)\(oldest)"))
-        }
-        return m
-    }
-
     @ViewBuilder
     private func scanSections(for device: DeviceInventoryRecord) -> some View {
-        let m = Self.scanSectionModel(
+        let m = DevicePageView.scanSectionModel(
             ddm: ddmSnapshot, health: healthSnapshot, jamfID: device.jamfID)
         if !m.ddmLines.isEmpty {
             scanSection(title: L("DDM"), lines: m.ddmLines, date: m.ddmDate)

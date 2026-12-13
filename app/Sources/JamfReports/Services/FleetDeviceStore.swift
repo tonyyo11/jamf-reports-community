@@ -20,6 +20,8 @@ final class FleetDeviceStore {
     /// Sources whose snapshot exists but could not be read, with why; the list says so and
     /// lists the other sources.
     private(set) var unreadable: [DeviceSource: String] = [:]
+    /// What reading the Mac inventory skipped or could not parse, as the inventory reports it.
+    private(set) var readWarnings: [String] = []
     private(set) var state = State.idle
     /// Raised whenever `devices` is replaced, so a view keys its work on it instead of the array.
     private(set) var revision = 0
@@ -67,6 +69,7 @@ final class FleetDeviceStore {
         var collected: [DeviceSource: Date] = [:]
         var notCollected: [DeviceFact: NotCollectedReason] = [:]
         var unreadable: [DeviceSource: String] = [:]
+        var readWarnings: [String] = []
         var protect: ProtectProCorrelation?
         var protectHealth: ProtectAgentHealth?
         /// Why the Protect readings are missing when `protect` is nil.
@@ -137,6 +140,7 @@ final class FleetDeviceStore {
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
         unreadable = outcome.facts.unreadable
+        readWarnings = outcome.facts.readWarnings
         state = .loaded
     }
 
@@ -152,6 +156,7 @@ final class FleetDeviceStore {
         collected = [:]
         notCollected = [:]
         unreadable = [:]
+        readWarnings = []
         state = .idle
     }
 
@@ -370,6 +375,7 @@ final class FleetDeviceStore {
         protect: ProtectDashboardService.Snapshot
     ) {
         facts.macRecords = inventory.devices
+        facts.readWarnings = inventory.warnings
         facts.macCollected = inventory.generatedDate
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }

@@ -43,6 +43,29 @@ final class FleetDeviceStoreTests: XCTestCase {
 
     /// `{noBinary}`: Macs with no Jamf binary that the stale rule alone calls stale, judged at
     /// the snapshot date. A stale Mac with its binary is not one of them.
+    /// What reading the Mac inventory skipped reaches the store, after the unreadable sources,
+    /// in the lines both the Devices list and Fleet show.
+    func testInventoryWarningsReachTheListsLines() {
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: false, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        let inventory = DeviceInventorySnapshot(
+            devices: [], patchTitles: [], sourceFiles: [],
+            warnings: ["Could not parse computers.json"], generatedAt: "", generatedDate: nil,
+            isDemo: false)
+        FleetDeviceStore.jamfProFacts(
+            into: &facts, inventory: inventory, patchCollected: true, mobile: .empty, sites: [:],
+            protect: .empty)
+        XCTAssertEqual(facts.readWarnings, ["Could not parse computers.json"])
+        let lines = DeviceListText.problemLines(
+            unreadable: [.jamfProMobile: "bad JSON"], warnings: facts.readWarnings)
+        XCTAssertEqual(lines, ["Jamf Pro mobile devices could not be read: bad JSON",
+                               "Could not parse computers.json"])
+        XCTAssertEqual(FleetCounts(devices: [], isSchool: false,
+                                   unreadable: [.jamfProMobile: "bad JSON"],
+                                   warnings: facts.readWarnings).unreadable, lines)
+    }
+
     func testStaleWithoutBinaryCountsOnlyMacsWithNoBinary() async throws {
         let profile = "fleetnobinary"
         _ = try makeWorkspace(profile, computers: """

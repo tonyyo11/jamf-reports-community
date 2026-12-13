@@ -66,13 +66,10 @@ struct FleetCounts: Sendable, Equatable {
 
     init(
         devices: [FleetDevice], isSchool: Bool, unreadable: [DeviceSource: String] = [:],
-        notCollected: [DeviceFact: NotCollectedReason] = [:]
+        warnings: [String] = [], notCollected: [DeviceFact: NotCollectedReason] = [:]
     ) {
-        self.unreadable = DeviceSource.allCases.compactMap { source in
-            unreadable[source].map { why in
-                L("\(DeviceListText.sourceName(source)) could not be read: \(why)")
-            }
-        } + (Self.folderUnreadable(notCollected).map { [$0] } ?? [])
+        self.unreadable = DeviceListText.problemLines(unreadable: unreadable, warnings: warnings)
+            + (Self.folderUnreadable(notCollected).map { [$0] } ?? [])
         if isSchool {
             school = Self.school(devices)
         } else {

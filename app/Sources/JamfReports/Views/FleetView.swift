@@ -170,10 +170,11 @@ struct FleetView: View {
         let devices = store.devices
         let isSchool = workspace.isSchoolWorkspace
         let unreadable = store.unreadable
+        let warnings = store.readWarnings
         let notCollected = store.notCollected
         let value = await Task.detached(priority: .userInitiated) {
             FleetCounts(devices: devices, isSchool: isSchool, unreadable: unreadable,
-                        notCollected: notCollected)
+                        warnings: warnings, notCollected: notCollected)
         }.value
         guard !Task.isCancelled, revision == store.revision else { return }
         counts = (revision, value)

@@ -1465,12 +1465,13 @@ One row per count. Each change replaces a `DeviceFilter`, a `Tab.mobileFleet` or
     | `DevicesView.exportCSV` | Replaced by `DeviceExport.csv`; cases move to `DeviceExportTests` |
     | `DevicesView.riskPillText`, `.riskTone`, `.priorityRiskBadgeText` | Already copied to `DeviceRow.swift` (item 10) |
     | `DeviceLookupView.refreshRefusalToast`, `.staleSince`, `.cliCommand` | Already copied to the device page (item 12) |
+    | `DevicesView.scanSectionModel` (per-Mac DDM and MDM lines) | Moved to the device page before the deletion (`DevicePageView+Scan.swift`); not copied in item 12 |
     | `SchoolDevicesView.Filter`, `.filtered` | Replaced by `DeviceQuery`; cases move to `DeviceQueryTests` |
     | `SchoolDevicesTable.checkinAccessibilityValue` | On `DeviceRow`'s last-contact cell (item 10) |
- Each helper a
-    test still needs already has its copy: `contactText`, `timestampText`, `sourceRowLabel`, the ID fallback and the URL builder in
-    the device page (item 12); the mobile and
-    School cards and statics in `FleetView+Mobile.swift` (item 19). `changeKeep` is replaced by
+    Correction (built tree): `contactText`, `timestampText`, `sourceRowLabel` and
+    `refreshRefusalToast` have no copy on the device page, and their tests go with them; the
+    ID fallback and the URL builder are on the device page (item 12), and the mobile and School
+    cards and statics in `FleetView+Mobile.swift` (item 19). `changeKeep` is replaced by
     `DeviceQueryInputs.changeKeys` and `buildRows` by `DeviceQuery.apply`; they have no copy.
 
 ##### 22. `Sources/Services/WorkspaceStore.swift`, `Sources/App/ContentView.swift`, `Sources/Models/DeviceQuery.swift`, `Sources/Models/ChangeFilter.swift`, `Sources/Models/MobileFinding.swift`, `Sources/Models/EnrollmentSafetyNet.swift`, `Sources/Views/SettingsView.swift`, `Sources/Views/Sidebar.swift`, `Sources/Views/OverviewView.swift` (Modify)

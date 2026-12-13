@@ -17,6 +17,8 @@ struct DevicePageView: View {
     /// The server's answer to Refresh from server, shown in place of nothing until asked.
     @State var live: LiveFetch?
     @State var refreshing = false
+    /// The device scan's snapshots for a Jamf Pro Mac; nil until read, and in demo mode.
+    @State var scan: ScanSnapshots?
     /// Nil until the workspace's Jamf Pro gate has been asked; then the refusal, or "" for none.
     @State var refusal: String?
     @State var refreshTask: Task<Void, Never>?
@@ -42,7 +44,16 @@ struct DevicePageView: View {
             guard case .device(let device) = input, device.source != .jamfSchool else { return }
             refusal = await Self.gate(profile: workspace.profile, demoMode: workspace.demoMode)
         }
+        .task(id: scanLoadKey) {
+            if case .device(let device) = input { await loadScan(for: device) }
+        }
         .onDisappear { refreshTask?.cancel() }
+    }
+
+    /// A new device, a workspace switch, a collect or a Refresh reads the scan again.
+    private var scanLoadKey: String {
+        guard case .device(let device) = input else { return "" }
+        return "\(device.key)|\(workspace.overviewHealthLoadKey)|\(workspace.demoMode)"
     }
 
     private var backButton: some View {

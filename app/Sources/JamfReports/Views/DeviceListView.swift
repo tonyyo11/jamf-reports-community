@@ -186,12 +186,13 @@ struct DeviceListView: View {
         return all
     }
 
-    /// A source whose snapshot could not be read: its refusal, above the other sources' rows.
+    /// A source whose snapshot could not be read, and what reading skipped: above the rows.
     @ViewBuilder private var unreadableBanners: some View {
-        let sources = DeviceSource.allCases.filter { store.unreadable[$0] != nil }
-        ForEach(sources, id: \.self) { source in
+        let lines = DeviceListText.problemLines(
+            unreadable: store.unreadable, warnings: store.readWarnings)
+        ForEach(lines, id: \.self) { line in
             InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
-                Text(L("\(DeviceListText.sourceName(source)) could not be read: \(store.unreadable[source] ?? "")"))
+                Text(line)
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -2,7 +2,7 @@ import XCTest
 @testable import JamfReports
 
 @MainActor
-final class DevicesScanSectionsTests: XCTestCase {
+final class DevicePageScanTests: XCTestCase {
 
     private func ddmSnapshot() -> DDMDeviceStatusService.Snapshot {
         .init(records: [
@@ -29,7 +29,7 @@ final class DevicesScanSectionsTests: XCTestCase {
     }
 
     func testModelJoinsByJamfID() {
-        let m = DevicesView.scanSectionModel(
+        let m = DevicePageView.scanSectionModel(
             ddm: ddmSnapshot(), health: healthSnapshot(), jamfID: "42")
         XCTAssertEqual(m.ddmLines.first?.0, "Reported")
         XCTAssertTrue(m.ddmLines.contains {
@@ -48,14 +48,31 @@ final class DevicesScanSectionsTests: XCTestCase {
     }
 
     func testUnknownDeviceYieldsNoLines() {
-        let m = DevicesView.scanSectionModel(
+        let m = DevicePageView.scanSectionModel(
             ddm: ddmSnapshot(), health: healthSnapshot(), jamfID: "7")
         XCTAssertTrue(m.ddmLines.isEmpty); XCTAssertTrue(m.mdmLines.isEmpty)
     }
 
     func testNilJamfIDYieldsNoLines() {
-        let m = DevicesView.scanSectionModel(
+        let m = DevicePageView.scanSectionModel(
             ddm: ddmSnapshot(), health: healthSnapshot(), jamfID: nil)
         XCTAssertTrue(m.ddmLines.isEmpty); XCTAssertTrue(m.mdmLines.isEmpty)
+    }
+
+    /// A read failure first, then never collected, then the Mac's lines; a workspace collecting
+    /// neither snapshot shows neither section.
+    func testEachSectionShowsLinesNotCollectedUnreadableOrNothing() {
+        func shown(_ failed: Bool, _ detected: Bool, other: Bool, lines: Bool)
+            -> DevicePageView.ScanSection {
+            DevicePageView.scanSection(
+                readFailed: failed, detected: detected, otherCollected: other, hasLines: lines)
+        }
+        XCTAssertEqual(shown(true, false, other: false, lines: false), .unreadable)
+        XCTAssertEqual(shown(false, false, other: true, lines: false), .notCollected)
+        XCTAssertEqual(shown(false, false, other: false, lines: false), .hidden,
+                       "neither collected: the scan is not run here")
+        XCTAssertEqual(shown(false, true, other: true, lines: true), .lines)
+        XCTAssertEqual(shown(false, true, other: true, lines: false), .hidden,
+                       "collected, but no row for this Mac")
     }
 }

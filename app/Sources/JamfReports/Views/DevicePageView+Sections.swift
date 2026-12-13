@@ -59,6 +59,7 @@ extension DevicePageView {
             }
         }
         if let protect = device.protect { protectSection(protect) }
+        scanSections(device)
         refreshSection(device)
     }
 
@@ -139,7 +140,7 @@ extension DevicePageView {
         return record?.contactDate.map { $0.formatted(date: .abbreviated, time: .omitted) }
     }
 
-    private func section<Content: View>(
+    func section<Content: View>(
         _ title: String, @ViewBuilder content: () -> Content
     ) -> some View {
         let body = content()
@@ -152,7 +153,7 @@ extension DevicePageView {
         }
     }
 
-    private func labelled(_ title: String, _ value: String, note: String = "") -> some View {
+    func labelled(_ title: String, _ value: String, note: String = "") -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
                 .font(.caption)
