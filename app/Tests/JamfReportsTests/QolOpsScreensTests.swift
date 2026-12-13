@@ -33,20 +33,6 @@ final class QolOpsScreensTests: XCTestCase {
         XCTAssertEqual(PatchView.pngExportRowCap, 12)
     }
 
-    func testSchoolDeviceFiltersListWhatTheTilesCount() {
-        let snapshot = DemoData.schoolSnapshot
-        let now = DemoData.referenceDate
-        let days = 30
-        func count(_ filter: SchoolDevicesView.Filter) -> Int {
-            SchoolDevicesView.filtered(
-                snapshot.devices, filter: filter, query: "", staleDays: days, now: now).count
-        }
-        XCTAssertEqual(count(.all), snapshot.devices.count)
-        XCTAssertEqual(count(.managed), snapshot.managed?.met)
-        XCTAssertEqual(count(.supervised), snapshot.supervised?.met)
-        XCTAssertEqual(count(.stale), snapshot.staleCount(atDays: days, now: now))
-    }
-
     func testJailbreakTileFilterListsWhatTheTileCounts() throws {
         let json = """
         [{"mobileDeviceId": "1", "deviceType": "iOS", "general": {"managed": true,

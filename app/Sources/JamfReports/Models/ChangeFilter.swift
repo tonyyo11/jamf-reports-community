@@ -59,8 +59,7 @@ enum ChangeKind: String, Sendable, CaseIterable, Codable {
 }
 
 /// The two snapshots behind one count, and the rule the count was taken under, so the
-/// Computers screen can rebuild the same list. Travels as JSON in `.navigateToTab`'s
-/// user info, which holds plain values only.
+/// Devices list can rebuild the same list. Travels inside a `DeviceQuery` link.
 struct ChangeFilter: Sendable, Hashable, Codable {
     var kind: ChangeKind
     var currentStamp: String
@@ -70,8 +69,6 @@ struct ChangeFilter: Sendable, Hashable, Codable {
     var fileVaultRule: String?
     var staleDays: Int?
     var staleBasis: [String]?
-
-    static let userInfoKey = "changeFilter"
 
     /// Nil for a count of 0 or not measured, an unreadable baseline, or a stamp that is not a
     /// snapshot stamp (it names a file, so it is never trusted as a path).
@@ -136,18 +133,6 @@ struct ChangeFilter: Sendable, Hashable, Codable {
         self.fileVaultRule = fileVaultRule
         self.staleDays = staleDays
         self.staleBasis = staleBasis
-    }
-
-    func navigationUserInfo() -> [String: String] {
-        var info = ["tab": Tab.devices.rawValue]
-        info[Self.userInfoKey] = json
-        return info
-    }
-
-    /// Only a post to Computers carries one, as `DeviceFilter.pending`.
-    static func pending(from userInfo: [AnyHashable: Any]?, destination: Tab) -> String? {
-        guard destination == .devices else { return nil }
-        return userInfo?[userInfoKey] as? String
     }
 }
 

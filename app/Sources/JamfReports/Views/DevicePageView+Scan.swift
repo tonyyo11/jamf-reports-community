@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A Jamf Pro Mac's DDM and MDM command lines from the device scan's snapshots, moved from the
-/// Computers panel. Mobile and School pages have none: the scan reports Macs only.
+/// Computers panel (2.13). Mobile and School pages have none: the scan reports Macs only.
 extension DevicePageView {
     struct ScanSectionModel {
         var ddmLines: [(String, String)] = []

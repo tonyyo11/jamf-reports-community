@@ -37,7 +37,7 @@ struct DeviceListView: View {
             }
         }
         .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
-        // The Refresh command rereads the cached snapshots, as the Computers screen's did.
+        // The Refresh command rereads the cached snapshots.
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             Task { await workspace.loadFleetDevices() }
         }

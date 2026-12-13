@@ -241,13 +241,13 @@ final class FleetCountsTests: XCTestCase {
         await store.load(workspace: "demo", rules: Self.rules, demoMode: true,
                          products: DemoData.environmentProducts(for: DemoData.schoolWorkspace))
         let school = try XCTUnwrap(FleetCounts(devices: store.devices, isSchool: true).school)
-        let devices = DemoData.schoolSnapshot.devices
-        func filtered(_ filter: SchoolDevicesView.Filter) -> Int {
-            SchoolDevicesView.filtered(devices, filter: filter, query: "", staleDays: 30,
-                                       now: DemoData.referenceDate).count
+        let values = SchoolTileValues.make(
+            snapshot: DemoData.schoolSnapshot, staleDays: 30, now: DemoData.referenceDate)
+        func opened(_ filter: SchoolDeviceFilter) -> Int {
+            values.query(filter).apply(to: store.devices, resolved: .none).total
         }
-        XCTAssertEqual(school.managed.count, filtered(.managed))
-        XCTAssertEqual(school.supervised.count, filtered(.supervised))
+        XCTAssertEqual(school.managed.count, opened(.managed))
+        XCTAssertEqual(school.supervised.count, opened(.supervised))
     }
 
     private static let rules = DeviceRules(

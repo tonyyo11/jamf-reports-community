@@ -149,7 +149,7 @@ struct PatchChanges: Codable, Sendable, Equatable {
     var leftOut: Int?
     var notInComputers: Int?
     /// The stamp of the `computers` file the dropped pairs were checked against, so the
-    /// Computers screen can rebuild the same lists.
+    /// Devices list can rebuild the same lists.
     var computersStamp: String?
     /// A scan of the pair, or the computers file, is there but could not be read: no counts.
     var baselineUnreadable: Bool?

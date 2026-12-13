@@ -370,46 +370,6 @@
         }
       }
     },
-    " computers" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " Computer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " ordenadores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " ordinateurs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " 台"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " computadores"
-          }
-        }
-      }
-    },
     " devices" : {
       "localizations" : {
         "de" : {
@@ -1204,52 +1164,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ (Jamf School)"
-          }
-        }
-      }
-    },
-    "%@ (Prestage: %@)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Prestage: %@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ (Prestage: %2$@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Prestage: %@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Prestage : %@)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Prestage: %@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Prestage: %@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Prestage: %@)"
           }
         }
       }
@@ -4296,86 +4210,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ dias desde %@"
-          }
-        }
-      }
-    },
-    "%@ device type" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@-Gerätetyp"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipo de dispositivo de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type d’appareil %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipo di dispositivo %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@のデバイスタイプ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipo de dispositivo %@"
-          }
-        }
-      }
-    },
-    "%@ devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Geräte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ dispositivos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ appareils"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ dispositivi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@デバイス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ dispositivos"
           }
         }
       }
@@ -8436,46 +8270,6 @@
         }
       }
     },
-    "%@ of fleet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ der Flotte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ de la flota"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ du parc"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ del parco dispositivi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フリートの%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ da frota"
-          }
-        }
-      }
-    },
     "%@ of managed devices reporting" : {
       "localizations" : {
         "de" : {
@@ -9877,46 +9671,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %lld avisos"
-          }
-        }
-      }
-    },
-    "%@ · %lld without the Jamf binary not counted" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld ohne Jamf-Binary nicht mitgezählt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld sin el binario de Jamf no se cuentan"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld sans le binaire Jamf non comptés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld senza binario Jamf non conteggiati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Jamfバイナリなしの%lld台は含まれません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld sem o binário do Jamf, não contados"
           }
         }
       }
@@ -11957,17 +11711,6 @@
         }
       }
     },
-    "%@: %@%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$@%3$@"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
     "%@: %@, %@" : {
       "localizations" : {
         "en" : {
@@ -12205,98 +11948,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %lld dispositivos, %@"
-          }
-        }
-      }
-    },
-    "%@: %lld devices, %@ percent" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld Geräte, %@ Prozent"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$lld devices, %3$@ percent"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld dispositivos, %@ por ciento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : %lld appareils, %@ pour cent"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld dispositivi, %@ percento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld台のデバイス、%@パーセント"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld dispositivos, %@ por cento"
-          }
-        }
-      }
-    },
-    "%@: %lld devices, %@ percent of fleet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld Geräte, %@ Prozent der Flotte"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$lld devices, %3$@ percent of fleet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld dispositivos, %@ por ciento de la flota"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : %lld appareils, %@ pour cent du parc"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld dispositivi, %@ percento del parco dispositivi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld台のデバイス、フリートの%@パーセント"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld dispositivos, %@ por cento da frota"
           }
         }
       }
@@ -15069,52 +14720,6 @@
         }
       }
     },
-    "%lld computers · %lld mobile devices indexed" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Computer · %lld mobile Geräte indiziert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld computers · %2$lld mobile devices indexed"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ordenadores · %lld dispositivos móviles indexados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ordinateurs · %lld appareils mobiles indexés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld computer · %lld dispositivi mobili indicizzati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータ%1$lld台 · モバイルデバイス%2$lld台をインデックス済み"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld computadores · %lld dispositivos móveis indexados"
-          }
-        }
-      }
-    },
     "%lld corrupt manifest" : {
       "localizations" : {
         "de" : {
@@ -15835,46 +15440,6 @@
         }
       }
     },
-    "%lld device in Jamf School." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Gerät in Jamf School."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivo en Jamf School."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld appareil dans Jamf School."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivo in Jamf School."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Schoolのデバイス: %lld台。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivo no Jamf School."
-          }
-        }
-      }
-    },
     "%lld device with patch failures" : {
       "localizations" : {
         "de" : {
@@ -16037,46 +15602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld dispositivos avaliados pelo proxy de lacunas de controle."
-          }
-        }
-      }
-    },
-    "%lld devices in Jamf School." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Geräte in Jamf School."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivos en Jamf School."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld appareils dans Jamf School."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivi in Jamf School."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Schoolのデバイス: %lld台。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivos no Jamf School."
           }
         }
       }
@@ -16935,92 +16460,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld pastas a copiar"
-          }
-        }
-      }
-    },
-    "%lld gaps across all security controls" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Lücken über alle Sicherheitskontrollen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld brechas en todos los controles de seguridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacunes sur l’ensemble des contrôles de sécurité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacune su tutti i controlli di sicurezza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全セキュリティ項目でギャップ%lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld lacunas em todos os controles de segurança"
-          }
-        }
-      }
-    },
-    "%lld gaps across all security controls · %lld more hardware-encrypted, FileVault off" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld Lücken über alle Sicherheitskontrollen · %2$lld weitere mit Hardware-Verschlüsselung, FileVault aus"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld gaps across all security controls · %2$lld more hardware-encrypted, FileVault off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld brechas en todos los controles de seguridad · %2$lld más con cifrado por hardware y FileVault desactivado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld lacunes sur l’ensemble des contrôles de sécurité · %2$lld de plus avec chiffrement matériel, FileVault désactivé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld lacune su tutti i controlli di sicurezza · %2$lld in più con crittografia hardware, FileVault disattivato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全セキュリティ項目でギャップ%1$lld 件 · ほかにハードウェア暗号化済みでFileVaultオフが%2$lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld lacunas em todos os controles de segurança · mais %2$lld com criptografia de hardware e FileVault desativado"
           }
         }
       }
@@ -18467,46 +17906,6 @@
         }
       }
     },
-    "%lld mobile device." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mobilgerät."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivo móvil."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld appareil mobile."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivo mobile."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モバイルデバイス %lld 台。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivo móvel."
-          }
-        }
-      }
-    },
     "%lld mobile devices" : {
       "localizations" : {
         "de" : {
@@ -18543,46 +17942,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld dispositivos móveis"
-          }
-        }
-      }
-    },
-    "%lld mobile devices." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mobilgeräte."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivos móviles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld appareils mobiles."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivi mobile."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モバイルデバイス %lld 台。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dispositivos móveis."
           }
         }
       }
@@ -21171,46 +20530,6 @@
         }
       }
     },
-    "%lld patch titles" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Patch-Titel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld títulos de parche"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld titres de correctif"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld titoli patch"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチタイトル%lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld títulos de patch"
-          }
-        }
-      }
-    },
     "%lld patch titles tracked across the fleet." : {
       "localizations" : {
         "de" : {
@@ -21785,52 +21104,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld registros afetados"
-          }
-        }
-      }
-    },
-    "%lld records · %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Datensätze · %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld records · %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld registros · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld enregistrements · %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld record · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レコード%lld 件 · %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld registros · %@"
           }
         }
       }
@@ -22717,46 +21990,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld planilhas, "
-          }
-        }
-      }
-    },
-    "%lld shown" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld angezeigt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld mostrados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld affichés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld mostrati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 件を表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld exibidos"
           }
         }
       }
@@ -25382,46 +24615,6 @@
         }
       }
     },
-    "+ %lld more" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld weitere"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld más"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld de plus"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld altri"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほか%lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld mais"
-          }
-        }
-      }
-    },
     "+ %lld more titles not shown" : {
       "localizations" : {
         "de" : {
@@ -25458,46 +24651,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+ %lld títulos a mais não exibidos"
-          }
-        }
-      }
-    },
-    "+ %lld more versions not shown" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld weitere Versionen nicht angezeigt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld versiones más no mostradas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld versions de plus non affichées"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld altre versioni non mostrate"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほか%lld 件のバージョンは表示されていません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ %lld versões a mais não exibidas"
           }
         }
       }
@@ -28091,52 +27244,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "<profile>"
-          }
-        }
-      }
-    },
-    ">%lld days since %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ">%lld Tage seit %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : ">%1$lld days since %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ">%lld días desde %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ">%lld jours depuis %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ">%lld giorni da %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ">%2$@以降%1$lld日超"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ">%1$lld dias desde %2$@"
           }
         }
       }
@@ -38868,52 +37975,6 @@
         }
       }
     },
-    "Auto-resolves serials and names against `%@` cached inventory. %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löst Seriennummern und Namen automatisch anhand des zwischengespeicherten `%@`-Inventars auf. %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Auto-resolves serials and names against `%1$@` cached inventory. %2$@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resuelve automáticamente números de serie y nombres con el inventario en caché de `%@`. %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résout automatiquement les numéros de série et les noms à partir de l’inventaire en cache de `%@`. %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risolve automaticamente seriali e nomi rispetto all’inventario in cache di `%@`. %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`%@`のキャッシュ済みインベントリを使って、シリアル番号と名前を自動的に解決します。%@。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resolve automaticamente números de série e nomes com base no inventário em cache de `%@`. %@."
-          }
-        }
-      }
-    },
     "Auto-update jamf-cli" : {
       "localizations" : {
         "de" : {
@@ -39754,46 +38815,6 @@
         }
       }
     },
-    "Available with a live profile." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit einem aktiven Profil verfügbar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponible con un perfil activo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponible avec un profil actif."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponibile con un profilo attivo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブプロファイルで利用できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponível com um perfil ativo."
-          }
-        }
-      }
-    },
     "Average %@" : {
       "localizations" : {
         "de" : {
@@ -40070,46 +39091,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "BOOLEANO"
-          }
-        }
-      }
-    },
-    "BT" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BT"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BT"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BT"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BT"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BT"
           }
         }
       }
@@ -42048,46 +41029,6 @@
         }
       }
     },
-    "Binary missing" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Binary fehlt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin binario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Binaire manquant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Binario mancante"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "バイナリなし"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Binário ausente"
-          }
-        }
-      }
-    },
     "Blueprint Adoption" : {
       "localizations" : {
         "de" : {
@@ -42284,46 +41225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A EA booleana não tem true_value definido."
-          }
-        }
-      }
-    },
-    "Bootstrap" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bootstrap"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bootstrap"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bootstrap"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bootstrap"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ブートストラップ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bootstrap"
           }
         }
       }
@@ -46225,47 +45126,6 @@
         }
       }
     },
-    "Clear" : {
-      "comment" : "Status pill on a computer row. Adjective: no patch failures.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unauffällig"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin problemas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ok"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリア"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sem alertas"
-          }
-        }
-      }
-    },
     "Clear MDM command queue" : {
       "localizations" : {
         "de" : {
@@ -47560,46 +46420,6 @@
         }
       }
     },
-    "Collect from Jamf School (Data Sources › Collect now) to list its devices." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von Jamf School erfassen (Datenquellen › Jetzt erfassen), um die Geräte aufzulisten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recopile desde Jamf School (Fuentes de datos › Recopilar ahora) para ver su lista de dispositivos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collectez depuis Jamf School (Sources de données › Collecter maintenant) pour lister ses appareils."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raccogliere da Jamf School (Origini dati › Raccogli ora) per elencarne i dispositivi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスを一覧表示するには、Jamf Schoolから収集してください（データソース › 今すぐ収集）。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colete do Jamf School (Fontes de dados › Coletar agora) para listar os dispositivos dele."
-          }
-        }
-      }
-    },
     "Collect from Jamf School to see its devices, users and classes here." : {
       "localizations" : {
         "de" : {
@@ -47676,46 +46496,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coleta se os dados estiverem desatualizados e depois cria o relatório deste perfil."
-          }
-        }
-      }
-    },
-    "Collect inventory for KPIs" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventar für KPIs erfassen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recopilar inventario para los indicadores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collecter l’inventaire pour les indicateurs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raccogli l’inventario per i KPI"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KPI用にインベントリを収集"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coletar inventário para os KPIs"
           }
         }
       }
@@ -50332,126 +49112,6 @@
         }
       }
     },
-    "Computer Inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerinventar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventario de ordenadores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventaire des ordinateurs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventario dei computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータのインベントリ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventário de computadores"
-          }
-        }
-      }
-    },
-    "Computer detail needs a serial number or computer name." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für Computerdetails ist eine Seriennummer oder ein Computername nötig."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El detalle del ordenador requiere un número de serie o el nombre del ordenador."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le détail d’un ordinateur nécessite un numéro de série ou un nom d’ordinateur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il dettaglio del computer richiede un numero di serie o un nome del computer."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータの詳細には、シリアル番号またはコンピュータ名が必要です。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O detalhe do computador exige um número de série ou um nome de computador."
-          }
-        }
-      }
-    },
-    "Computer detail unavailable for %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerdetails für %@ nicht verfügbar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalle del ordenador no disponible para %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détail de l’ordinateur indisponible pour %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dettaglio del computer non disponibile per %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@のコンピュータの詳細を利用できません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalhe do computador indisponível para %@."
-          }
-        }
-      }
-    },
     "Computer groups no policy or profile uses, from Health Audit, " : {
       "localizations" : {
         "de" : {
@@ -50652,46 +49312,6 @@
         }
       }
     },
-    "Computers with no %@ for more than this many days are flagged stale." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer ohne %@ seit mehr als dieser Anzahl von Tagen gelten als veraltet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los ordenadores sin %@ durante más de este número de días se marcan como obsoletos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les ordinateurs sans %@ depuis plus de ce nombre de jours sont signalés comme obsolètes."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I computer senza %@ da più di questo numero di giorni sono contrassegnati come obsoleti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@が指定した日数を超えてないコンピュータは、長期未接続としてフラグが付きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computadores sem %@ há mais do que este número de dias são marcados como desatualizados."
-          }
-        }
-      }
-    },
     "Config" : {
       "comment" : "Button and sidebar tab. Noun: the configuration screen.",
       "localizations" : {
@@ -50809,46 +49429,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Achados de configuração"
-          }
-        }
-      }
-    },
-    "Config Profiles" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfigurationsprofile"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perfiles de configuración"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profils de configuration"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profili di configurazione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成プロファイル"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perfis de configuração"
           }
         }
       }
@@ -51295,46 +49875,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A configuração parece íntegra"
-          }
-        }
-      }
-    },
-    "Configuration profiles have not been collected yet." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfigurationsprofile wurden noch nicht erfasst."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los perfiles de configuración aún no se han recopilado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les profils de configuration n’ont pas encore été collectés."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I profili di configurazione non sono ancora stati raccolti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成プロファイルはまだ収集されていません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os perfis de configuração ainda não foram coletados."
           }
         }
       }
@@ -54343,46 +52883,6 @@
         }
       }
     },
-    "Copy User Email" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "E-Mail des Benutzers kopieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar correo del usuario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier l’e-mail de l’utilisateur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia email utente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ユーザのメールをコピー"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar e-mail do usuário"
-          }
-        }
-      }
-    },
     "Copy all output" : {
       "localizations" : {
         "de" : {
@@ -55425,46 +53925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível confirmar · %@"
-          }
-        }
-      }
-    },
-    "Could not decode computer detail for %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerdetails für %@ konnten nicht dekodiert werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido decodificar el detalle del ordenador de %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de décoder le détail de l’ordinateur pour %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile decodificare i dettagli del computer per %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@のコンピュータ詳細をデコードできませんでした。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível decodificar os detalhes do computador de %@."
           }
         }
       }
@@ -56541,46 +55001,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler os dados de conformidade"
-          }
-        }
-      }
-    },
-    "Couldn't read computer inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerinventar konnte nicht gelesen werden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido leer el inventario de ordenadores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire l’inventaire des ordinateurs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere l’inventario dei computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータのインベントリを読み込めませんでした"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler o inventário de computadores"
           }
         }
       }
@@ -58430,46 +56850,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versões atuais"
-          }
-        }
-      }
-    },
-    "Current workspace" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktueller Arbeitsbereich"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espacio de trabajo actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espace de travail actuel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spazio di lavoro corrente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のワークスペース"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espaço de trabalho atual"
           }
         }
       }
@@ -61518,46 +59898,6 @@
         }
       }
     },
-    "Demo inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo-Inventar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventario de demostración"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventaire de démo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventario demo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモインベントリ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventário de demonstração"
-          }
-        }
-      }
-    },
     "Demo mode" : {
       "localizations" : {
         "de" : {
@@ -61674,46 +60014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O modo de demonstração está ativado. A configuração verifica o jamf-cli deste Mac porque cria um perfil real, e o modo de demonstração termina ao concluir a configuração."
-          }
-        }
-      }
-    },
-    "Demo mode: lookups run against a live jamf-cli profile's cached inventory." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demomodus: Abfragen nutzen das zwischengespeicherte Inventar eines jamf-cli-Live-Profils."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modo demo: las búsquedas se ejecutan sobre el inventario en caché de un perfil real de jamf-cli."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mode démo : les recherches s’exécutent sur l’inventaire en cache d’un profil jamf-cli actif."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modalità demo: le ricerche vengono eseguite sull’inventario in cache di un profilo jamf-cli reale."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモモード: 検索は実際のjamf-cliプロファイルのキャッシュ済みインベントリに対して実行されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modo de demonstração: as consultas usam o inventário em cache de um perfil real do jamf-cli."
           }
         }
       }
@@ -62280,46 +60580,6 @@
         }
       }
     },
-    "Detailed Inventory · %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detailliertes Inventar · %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventario detallado · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventaire détaillé · %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventario dettagliato · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "詳細インベントリ · %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventário detalhado · %@"
-          }
-        }
-      }
-    },
     "Details" : {
       "comment" : "Button and section heading. Noun: more information about this item.",
       "localizations" : {
@@ -62521,46 +60781,6 @@
         }
       }
     },
-    "Device Lookup" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gerätesuche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Búsqueda de dispositivo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recherche d’appareil"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ricerca dispositivo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイス検索"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consulta de dispositivo"
-          }
-        }
-      }
-    },
     "Device Type" : {
       "localizations" : {
         "de" : {
@@ -62757,46 +60977,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Integridade dos dispositivos"
-          }
-        }
-      }
-    },
-    "Device lookup is available in live mode only." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Gerätesuche ist nur im Live-Modus verfügbar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La búsqueda de dispositivo solo está disponible en modo real."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La recherche d’appareil n’est disponible qu’en mode actif."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La ricerca dei dispositivi è disponibile solo in modalità live."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイス検索はライブモードでのみ利用できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A consulta de dispositivo está disponível apenas no modo ativo."
           }
         }
       }
@@ -63197,46 +61377,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dispositivos lista todos os Macs e os filtra por versão do macOS."
-          }
-        }
-      }
-    },
-    "Devices requiring attention" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geräte mit Handlungsbedarf"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos que requieren atención"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appareils nécessitant une attention"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivi che richiedono attenzione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "対応が必要なデバイス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivos que exigem atenção"
           }
         }
       }
@@ -66766,46 +64906,6 @@
         }
       }
     },
-    "Enrollment" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Registrierung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inscripción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inscription"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Registrazione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登録"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inscrição"
-          }
-        }
-      }
-    },
     "Enrollment Method" : {
       "localizations" : {
         "de" : {
@@ -66882,46 +64982,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Método de inscrição"
-          }
-        }
-      }
-    },
-    "Enrollment method comes from the full mobile device inventory." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Registrierungsmethode stammt aus dem vollständigen Mobilgeräte-Inventar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El método de inscripción procede del inventario completo de dispositivos móviles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La méthode d’inscription provient de l’inventaire complet des appareils mobiles."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il metodo di registrazione proviene dall’inventario completo dei dispositivi mobili."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登録方法はモバイルデバイスの完全なインベントリから取得されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O método de inscrição vem do inventário completo de dispositivos móveis."
           }
         }
       }
@@ -67769,46 +65829,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo perfil do jamf-cli já tem um espaço de trabalho. Os perfis criados no Terminal aparecem aqui após Verificar novamente."
-          }
-        }
-      }
-    },
-    "Every mobile device type" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Mobilgerätetypen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos los tipos de dispositivo móvil"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les types d'appareil mobile"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutti i tipi di dispositivo mobile"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのモバイルデバイスの種類"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos os tipos de dispositivo móvel"
           }
         }
       }
@@ -69912,46 +67932,6 @@
         }
       }
     },
-    "Export iOS/iPadOS version distribution chart as PNG" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diagramm der iOS/iPadOS-Versionsverteilung als PNG exportieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportar el gráfico de distribución de versiones de iOS/iPadOS como PNG"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporter le graphique de distribution des versions iOS/iPadOS en PNG"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esporta il grafico della distribuzione delle versioni di iOS/iPadOS come PNG"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS/iPadOSバージョン分布チャートをPNGで書き出し"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportar o gráfico de distribuição de versões do iOS/iPadOS como PNG"
-          }
-        }
-      }
-    },
     "Export log…" : {
       "localizations" : {
         "de" : {
@@ -70148,46 +68128,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exportar o gráfico de distribuição de estados do plano como PNG"
-          }
-        }
-      }
-    },
-    "Export the currently filtered computer list to a CSV file" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die aktuell gefilterte Computerliste in eine CSV-Datei exportieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportar a un archivo CSV la lista de ordenadores filtrada actualmente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporter la liste des ordinateurs actuellement filtrée dans un fichier CSV"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esporta in un file CSV l’elenco dei computer attualmente filtrato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在絞り込まれているコンピュータの一覧を CSV ファイルに書き出す"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportar para um arquivo CSV a lista de computadores filtrada no momento"
           }
         }
       }
@@ -70926,46 +68866,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "FV"
-          }
-        }
-      }
-    },
-    "FW" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FW"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FW"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FW"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FW"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FW"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FW"
           }
         }
       }
@@ -73144,86 +71044,6 @@
         }
       }
     },
-    "Filter devices by a Health Audit finding" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geräte nach einem Befund der Integritätsprüfung filtern"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtrar dispositivos por un hallazgo de la Auditoría de estado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtrer les appareils par constat d’Audit de santé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra i dispositivi in base a un rilevamento del Controllo di integrità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ヘルス監査の検出事項でデバイスをフィルタ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtrar dispositivos por um achado da Auditoria de integridade"
-          }
-        }
-      }
-    },
-    "Filters the devices table to jailbreak detected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtert die Gerätetabelle auf erkannten Jailbreak"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra la tabla de dispositivos por jailbreak detectado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtre le tableau des appareils sur jailbreak détecté"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra la tabella dei dispositivi per jailbreak rilevato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスの表を脱獄検出で絞り込みます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra a tabela de dispositivos por jailbreak detectado"
-          }
-        }
-      }
-    },
     "Filters the patch titles table to compliant titles" : {
       "localizations" : {
         "de" : {
@@ -73300,86 +71120,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filtra a tabela de títulos de patch por títulos com falha"
-          }
-        }
-      }
-    },
-    "Filters the table below to Macs with patch failures" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtert die Tabelle unten auf Macs mit Patch-Fehlern"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra la tabla de abajo por Mac con errores de parches"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtre le tableau ci-dessous sur les Mac en échec de correctif"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra la tabella qui sotto per Mac con errori patch"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下の表をパッチ失敗のある Mac で絞り込みます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra a tabela abaixo por Macs com falhas de patch"
-          }
-        }
-      }
-    },
-    "Filters the table below to stale Macs" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtert die Tabelle unten auf veraltete Macs"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra la tabla de abajo por Mac obsoletos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtre le tableau ci-dessous sur les Mac obsolètes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra la tabella qui sotto per Mac obsoleti"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下の表を長期未接続の Mac で絞り込みます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filtra a tabela abaixo por Macs desatualizados"
           }
         }
       }
@@ -75950,46 +73690,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LACUNA"
-          }
-        }
-      }
-    },
-    "GK" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GK"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GK"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GK"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GK"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GK"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GK"
           }
         }
       }
@@ -80553,86 +78253,6 @@
         }
       }
     },
-    "IOS · IPADOS" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IOS · IPADOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IOS · IPADOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IOS · IPADOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IOS · IPADOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS · iPadOS"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IOS · IPADOS"
-          }
-        }
-      }
-    },
-    "Identifier" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kennung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identificador"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identifiant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identificatore"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "識別子"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identificador"
-          }
-        }
-      }
-    },
     "Identifying unused or redundant configuration objects" : {
       "localizations" : {
         "de" : {
@@ -83396,46 +81016,6 @@
         }
       }
     },
-    "JAMF SCHOOL" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JAMF SCHOOL"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JAMF SCHOOL"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JAMF SCHOOL"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JAMF SCHOOL"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf School"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JAMF SCHOOL"
-          }
-        }
-      }
-    },
     "JAMF-CLI PATH" : {
       "localizations" : {
         "de" : {
@@ -83552,86 +81132,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arquivos de backup JSON"
-          }
-        }
-      }
-    },
-    "Jailbreak Detected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jailbreak erkannt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jailbreak detectado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jailbreak détecté"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jailbreak rilevato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "脱獄を検出"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jailbreak detectado"
-          }
-        }
-      }
-    },
-    "Jailbreak Status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jailbreak-Status"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado de jailbreak"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "État du jailbreak"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato jailbreak"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "脱獄の状況"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status de jailbreak"
           }
         }
       }
@@ -84884,46 +82384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Jamf Pro não relata atualizações de software gerenciadas"
-          }
-        }
-      }
-    },
-    "Jamf Pro reports no mobile devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Pro meldet keine Mobilgeräte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Pro no informa de dispositivos móviles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Pro ne signale aucun appareil mobile"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Pro non segnala dispositivi mobili"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Proにモバイルデバイスはありません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Jamf Pro não relata dispositivos móveis"
           }
         }
       }
@@ -87580,46 +85040,6 @@
         }
       }
     },
-    "LOOKUP" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SUCHE"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BÚSQUEDA"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RECHERCHE"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RICERCA"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照会"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CONSULTA"
-          }
-        }
-      }
-    },
     "Label" : {
       "comment" : "Text field placeholder. Noun: a name for this backup.",
       "localizations" : {
@@ -88079,46 +85499,6 @@
         }
       }
     },
-    "Last Check-in" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzter Check-in"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último registro de actividad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernier signalement"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultimo check-in"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終チェックイン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último check-in"
-          }
-        }
-      }
-    },
     "Last Connection" : {
       "localizations" : {
         "de" : {
@@ -88315,46 +85695,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Último erro"
-          }
-        }
-      }
-    },
-    "Last Inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letztes Inventar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último inventario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernier inventaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultimo inventario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終インベントリ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último inventário"
           }
         }
       }
@@ -90494,46 +87834,6 @@
         }
       }
     },
-    "Live mode only" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Live-Modus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo en modo en vivo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mode direct uniquement"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo modalità live"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブモードのみ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Somente no modo ativo"
-          }
-        }
-      }
-    },
     "Live output" : {
       "localizations" : {
         "de" : {
@@ -90570,87 +87870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saída ao vivo"
-          }
-        }
-      }
-    },
-    "Loaded" : {
-      "comment" : "Status pill. Participle: details have loaded.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geladen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読み込み済み"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregado"
-          }
-        }
-      }
-    },
-    "Loading" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読み込み中"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregando"
           }
         }
       }
@@ -90815,86 +88034,6 @@
         }
       }
     },
-    "Loading computer detail" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerdetails werden geladen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando detalle del ordenador"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement du détail de l’ordinateur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento dei dettagli del computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータの詳細を読み込み中"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregando detalhes do computador"
-          }
-        }
-      }
-    },
-    "Loading computer detail..." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerdetails werden geladen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando detalle del ordenador..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement du détail de l’ordinateur..."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento dei dettagli del computer..."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータの詳細を読み込み中…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregando detalhes do computador..."
-          }
-        }
-      }
-    },
     "Loading devices" : {
       "localizations" : {
         "de" : {
@@ -91051,46 +88190,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando dados da frota…"
-          }
-        }
-      }
-    },
-    "Loading inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventar wird geladen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando inventario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement de l’inventaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento inventario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インベントリを読み込み中"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carregando inventário"
           }
         }
       }
@@ -92092,47 +89191,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consultando…"
-          }
-        }
-      }
-    },
-    "Lookup" : {
-      "comment" : "Button. Verb (look up): find a device by serial number or ID.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suchen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerca"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照会"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consultar"
           }
         }
       }
@@ -93439,46 +90497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gerenciado"
-          }
-        }
-      }
-    },
-    "Managed Apps" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verwaltete Apps"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apps gestionadas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apps gérées"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App gestite"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理対象App"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apps gerenciados"
           }
         }
       }
@@ -96112,46 +93130,6 @@
         }
       }
     },
-    "Multiple matches for %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mehrere Treffer für %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varias coincidencias para %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plusieurs correspondances pour %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Più corrispondenze per %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@に複数一致"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Várias correspondências para %@"
-          }
-        }
-      }
-    },
     "Must use https:// and include a host" : {
       "localizations" : {
         "de" : {
@@ -98481,46 +95459,6 @@
         }
       }
     },
-    "No Computer Selected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Computer ausgewählt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ningún ordenador seleccionado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun ordinateur sélectionné"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun computer selezionato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータが選択されていません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum computador selecionado"
-          }
-        }
-      }
-    },
     "No DDM snapshots yet" : {
       "localizations" : {
         "de" : {
@@ -99281,46 +96219,6 @@
         }
       }
     },
-    "No Mac reports FileVault" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Mac meldet FileVault"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ningún Mac informa de FileVault"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun Mac ne communique FileVault"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun Mac riporta FileVault"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault を報告している Mac はありません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum Mac informa o FileVault"
-          }
-        }
-      }
-    },
     "No Mac reports a value for any configured agent's column. Check each column matches its extension attribute's name in Config." : {
       "localizations" : {
         "de" : {
@@ -99397,46 +96295,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum Mac neste ambiente."
-          }
-        }
-      }
-    },
-    "No OS data available." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Betriebssystemdaten verfügbar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay datos de sistema operativo disponibles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune donnée d’OS disponible."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun dato sul sistema operativo disponibile."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OSデータはありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum dado de SO disponível."
           }
         }
       }
@@ -99963,92 +96821,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem cache"
-          }
-        }
-      }
-    },
-    "No cached inventory yet — run Refresh to populate" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch kein zwischengespeichertes Inventar – zum Befüllen „Aktualisieren“ ausführen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay inventario en caché — ejecute Actualizar para rellenarlo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun inventaire en cache pour l’instant : lancez Actualiser pour le remplir"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ancora nessun inventario in cache — eseguire Aggiorna per popolarlo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャッシュ済みのインベントリはまだありません — “更新”を実行して取得してください"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ainda não há inventário em cache — execute Atualizar para preenchê-lo"
-          }
-        }
-      }
-    },
-    "No cached match for `%@` on profile `%@`, and direct ID lookups for computer and mobile both failed. The cache may be stale." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Cache-Treffer für `%@` im Profil `%@`, und direkte ID-Abfragen für Computer und Mobilgerät sind beide fehlgeschlagen. Der Cache ist möglicherweise veraltet."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No cached match for `%1$@` on profile `%2$@`, and direct ID lookups for computer and mobile both failed. The cache may be stale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay coincidencia en caché para `%@` en el perfil `%@`, y han fallado las búsquedas directas por ID de ordenador y de móvil. Puede que la caché esté obsoleta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune correspondance en cache pour `%@` sur le profil `%@`, et les recherches directes par ID d’ordinateur et d’appareil mobile ont échoué. Le cache est peut-être obsolète."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna corrispondenza in cache per `%@` sul profilo `%@` e le ricerche dirette per ID di computer e dispositivo mobile non sono riuscite. La cache potrebbe essere obsoleta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロファイル`%2$@`で`%1$@`に一致するキャッシュがなく、コンピュータとモバイルのID直接検索も失敗しました。キャッシュが古い可能性があります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma correspondência em cache para `%1$@` no perfil `%2$@`, e as consultas diretas por ID de computador e de dispositivo móvel falharam. O cache pode estar desatualizado."
           }
         }
       }
@@ -100613,46 +97385,6 @@
         }
       }
     },
-    "No compromised devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine kompromittierten Geräte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin dispositivos comprometidos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun appareil compromis"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun dispositivo compromesso"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "侵害されたデバイスなし"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum dispositivo comprometido"
-          }
-        }
-      }
-    },
     "No computer groups found." : {
       "localizations" : {
         "de" : {
@@ -101095,46 +97827,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem critérios (corresponde a todos os dispositivos)"
-          }
-        }
-      }
-    },
-    "No current inventory, compliance, or patch snapshots were found." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es wurden keine aktuellen Inventar-, Compliance- oder Patch-Snapshots gefunden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se han encontrado instantáneas actuales de inventario, cumplimiento ni parches."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun instantané actuel d’inventaire, de conformité ou de correctifs n’a été trouvé."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non sono stati trovati snapshot correnti di inventario, conformità o patch."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のインベントリ、コンプライアンス、パッチのスナップショットが見つかりませんでした。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum snapshot atual de inventário, conformidade ou patches foi encontrado."
           }
         }
       }
@@ -101695,46 +98387,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum dispositivo requer atenção nas verificações executadas. Não verificado: %@"
-          }
-        }
-      }
-    },
-    "No devices collected yet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch keine Geräte erfasst"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no se han recopilado dispositivos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun appareil collecté pour l’instant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ancora nessun dispositivo raccolto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "収集済みのデバイスはまだありません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum dispositivo coletado ainda"
           }
         }
       }
@@ -102539,46 +99191,6 @@
         }
       }
     },
-    "No inventory rows match the current filters." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Inventarzeilen entsprechen den aktuellen Filtern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ninguna fila del inventario coincide con los filtros actuales."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune ligne d’inventaire ne correspond aux filtres actuels."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna riga dell’inventario corrisponde ai filtri attuali."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のフィルタに一致するインベントリ行はありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma linha de inventário corresponde aos filtros atuais."
-          }
-        }
-      }
-    },
     "No inventory summary collected yet." : {
       "localizations" : {
         "de" : {
@@ -102985,46 +99597,6 @@
         }
       }
     },
-    "No matching computers" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine passenden Computer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ningún ordenador coincide"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun ordinateur correspondant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun computer corrispondente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一致するコンピュータはありません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum computador correspondente"
-          }
-        }
-      }
-    },
     "No members" : {
       "localizations" : {
         "de" : {
@@ -103061,46 +99633,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem membros"
-          }
-        }
-      }
-    },
-    "No mobile device data detected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Mobilgerätedaten erkannt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se han detectado datos de dispositivos móviles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune donnée d’appareil mobile détectée"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun dato sui dispositivi mobili rilevato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モバイルデバイスのデータが検出されません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum dado de dispositivo móvel detectado"
           }
         }
       }
@@ -103541,46 +100073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda não há dados de patch"
-          }
-        }
-      }
-    },
-    "No patch failures" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Patch-Fehler"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin fallos de parches"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun échec de correctif"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun errore di patch"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチ失敗なし"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sem falhas de patch"
           }
         }
       }
@@ -106754,46 +103246,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fora do snapshot"
-          }
-        }
-      }
-    },
-    "Not in the collected inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht im erfassten Inventar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No está en el inventario recopilado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Absent de l’inventaire collecté"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non presente nell’inventario raccolto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "収集したインベントリにありません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não está no inventário coletado"
           }
         }
       }
@@ -111388,46 +107840,6 @@
         }
       }
     },
-    "Open Computers in Jamf Pro" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer in Jamf Pro öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ordenadores en Jamf Pro"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Ordinateurs dans Jamf Pro"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Computer in Jamf Pro"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Proでコンピュータを開く"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Computadores no Jamf Pro"
-          }
-        }
-      }
-    },
     "Open Data Sources" : {
       "localizations" : {
         "de" : {
@@ -113384,46 +109796,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre a pasta de snapshots, onde ficam os arquivos com data."
-          }
-        }
-      }
-    },
-    "Open this computer's record in the Jamf Pro console." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den Eintrag dieses Computers in der Jamf Pro-Konsole öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir el registro de este ordenador en la consola de Jamf Pro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir la fiche de cet ordinateur dans la console Jamf Pro."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri la scheda di questo computer nella console di Jamf Pro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコンピュータのレコードを Jamf Pro コンソールで開きます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir o registro deste computador no console do Jamf Pro."
           }
         }
       }
@@ -115762,46 +112134,6 @@
         }
       }
     },
-    "Passcode Compliant" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passcode konform"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código conforme"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code d’accès conforme"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passcode conforme"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パスコード準拠"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senha em conformidade"
-          }
-        }
-      }
-    },
     "Passcode compliant" : {
       "localizations" : {
         "de" : {
@@ -116121,46 +112453,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conformidade de patches"
-          }
-        }
-      }
-    },
-    "Patch Issues" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Patch-Probleme"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Problemas de parches"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Problèmes de correctifs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Problemi di patch"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチの問題"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Problemas de patch"
           }
         }
       }
@@ -117842,46 +114134,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha os atributos de extensão e agentes coletados para incluir nos relatórios. Opcional — só os dados do jamf-cli já cobrem a maioria dos painéis."
-          }
-        }
-      }
-    },
-    "Pick the device you want to inspect." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wählen Sie das Gerät, das Sie prüfen möchten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elija el dispositivo que desea inspeccionar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez l’appareil à inspecter."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli il dispositivo da esaminare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認するデバイスを選択してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolha o dispositivo que deseja inspecionar."
           }
         }
       }
@@ -120028,46 +116280,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aba anterior"
-          }
-        }
-      }
-    },
-    "Priority" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Priorität"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prioridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prioritaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Priorità"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "優先"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prioridade"
           }
         }
       }
@@ -122371,46 +118583,6 @@
         }
       }
     },
-    "Re-runs `jamf-cli pro computers list` and `mobile-devices list`, then retries." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Führt `jamf-cli pro computers list` und `mobile-devices list` erneut aus und versucht es dann noch einmal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ejecuta de nuevo `jamf-cli pro computers list` y `mobile-devices list`, y vuelve a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Relance `jamf-cli pro computers list` et `mobile-devices list`, puis réessaie."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esegue di nuovo `jamf-cli pro computers list` e `mobile-devices list`, quindi riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`jamf-cli pro computers list`と`mobile-devices list`を再実行してから、再試行します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Executa novamente `jamf-cli pro computers list` e `mobile-devices list` e tenta de novo."
-          }
-        }
-      }
-    },
     "Re-save to migrate" : {
       "localizations" : {
         "de" : {
@@ -123940,46 +120112,6 @@
         }
       }
     },
-    "Refresh inventory" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inventar aktualisieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar inventario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualiser l’inventaire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiorna inventario"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インベントリを更新"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atualizar inventário"
-          }
-        }
-      }
-    },
     "Refresh now" : {
       "localizations" : {
         "de" : {
@@ -124989,46 +121121,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recarregar"
-          }
-        }
-      }
-    },
-    "Reload computer inventory from the cached jamf-cli snapshots." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computerinventar aus den gecachten jamf-cli-Snapshots neu laden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recargue el inventario de ordenadores desde las instantáneas de jamf-cli en caché."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recharge l’inventaire des ordinateurs à partir des instantanés jamf-cli en cache."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ricarica l’inventario dei computer dagli snapshot jamf-cli in cache."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キャッシュ済みのjamf-cliスナップショットからコンピュータのインベントリを再読み込みします。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recarregar o inventário de computadores dos snapshots em cache do jamf-cli."
           }
         }
       }
@@ -127991,46 +124083,6 @@
         }
       }
     },
-    "Resolve a single computer or mobile device by serial, hostname, asset tag, or ID." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löst einen einzelnen Computer oder ein mobiles Gerät anhand von Seriennummer, Hostname, Asset-Tag oder ID auf."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Localice un ordenador o dispositivo móvil por número de serie, nombre de host, etiqueta de activo o ID."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retrouvez un ordinateur ou un appareil mobile par numéro de série, nom d’hôte, étiquette d’inventaire ou ID."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Individua un singolo computer o dispositivo mobile in base a numero di serie, nome host, asset tag o ID."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シリアル番号、ホスト名、アセットタグ、IDのいずれかで、1台のコンピュータまたはモバイルデバイスを特定します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Localize um único computador ou dispositivo móvel por número de série, nome de host, etiqueta de patrimônio ou ID."
-          }
-        }
-      }
-    },
     "Resolved" : {
       "comment" : "Alert status. Participle: the alert is resolved.",
       "localizations" : {
@@ -128108,86 +124160,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resolvido · %lld"
-          }
-        }
-      }
-    },
-    "Resolving %@ via jamf-cli" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird über jamf-cli aufgelöst"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resolviendo %@ mediante jamf-cli"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résolution de %@ via jamf-cli"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risoluzione di %@ tramite jamf-cli"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli経由で%@を解決中"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resolvendo %@ pelo jamf-cli"
-          }
-        }
-      }
-    },
-    "Resolving %@ via jamf-cli…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird über jamf-cli aufgelöst…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resolviendo %@ mediante jamf-cli…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résolution de %@ via jamf-cli…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risoluzione di %@ tramite jamf-cli…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli経由で%@を解決中…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resolvendo %@ pelo jamf-cli…"
           }
         }
       }
@@ -132850,46 +128822,6 @@
         }
       }
     },
-    "Save the iOS/iPadOS version distribution bar chart as a PNG image" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Balkendiagramm der iOS/iPadOS-Versionsverteilung als PNG-Bild sichern"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guardar el gráfico de barras de distribución de versiones de iOS/iPadOS como imagen PNG"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer le graphique à barres de la distribution des versions iOS/iPadOS en image PNG"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Salva il grafico a barre della distribuzione delle versioni di iOS/iPadOS come immagine PNG"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS/iPadOSバージョン分布の棒グラフをPNG画像として保存"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Salvar o gráfico de barras da distribuição de versões do iOS/iPadOS como imagem PNG"
-          }
-        }
-      }
-    },
     "Save the macOS version distribution donut as a PNG image" : {
       "localizations" : {
         "de" : {
@@ -134396,46 +130328,6 @@
         }
       }
     },
-    "Search computers" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computer suchen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar ordenadores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher des ordinateurs"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerca computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータを検索"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar computadores"
-          }
-        }
-      }
-    },
     "Search findings" : {
       "localizations" : {
         "de" : {
@@ -134472,46 +130364,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar achados"
-          }
-        }
-      }
-    },
-    "Search name, serial, model or OS" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach Name, Seriennummer, Modell oder OS suchen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar por nombre, número de serie, modelo o SO"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher par nom, numéro de série, modèle ou OS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerca per nome, numero di serie, modello o sistema operativo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名前、シリアル番号、モデル、OSで検索"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar por nome, número de série, modelo ou SO"
           }
         }
       }
@@ -135476,46 +131328,6 @@
         }
       }
     },
-    "Security State" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sicherheitszustand"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado de seguridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "État de sécurité"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato di sicurezza"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セキュリティ状態"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado de segurança"
-          }
-        }
-      }
-    },
     "Security engineers, CISO staff" : {
       "localizations" : {
         "de" : {
@@ -135919,46 +131731,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selecione mais 1 para comparar"
-          }
-        }
-      }
-    },
-    "Select a computer to load jamf-cli detail." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wählen Sie einen Computer aus, um jamf-cli-Details zu laden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seleccione un ordenador para cargar el detalle de jamf-cli."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sélectionnez un ordinateur pour charger le détail jamf-cli."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selezionare un computer per caricare i dettagli di jamf-cli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータを選択すると、jamf-cliの詳細を読み込みます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selecione um computador para carregar os detalhes do jamf-cli."
           }
         }
       }
@@ -136520,46 +132292,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Número de série"
-          }
-        }
-      }
-    },
-    "Serial, hostname, asset tag, or device ID" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seriennummer, Hostname, Asset-Tag oder Geräte-ID"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Número de serie, nombre de host, etiqueta de activo o ID de dispositivo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Numéro de série, nom d’hôte, étiquette d’inventaire ou ID d’appareil"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Numero di serie, nome host, asset tag o ID dispositivo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シリアル番号、ホスト名、アセットタグ、デバイスID"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Número de série, nome de host, etiqueta de patrimônio ou ID do dispositivo"
           }
         }
       }
@@ -139770,47 +135502,6 @@
         }
       }
     },
-    "Show" : {
-      "comment" : "Picker label. Verb: which devices to show.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar"
-          }
-        }
-      }
-    },
     "Show %@" : {
       "localizations" : {
         "de" : {
@@ -139971,86 +135662,6 @@
         }
       }
     },
-    "Show all computers, not only those in no prestage" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Computer anzeigen, nicht nur die in keinem PreStage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos los ordenadores, no solo los que no están en ningún PreStage"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher tous les ordinateurs, pas seulement ceux dans aucun PreStage"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra tutti i computer, non solo quelli in nessun PreStage"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PreStageにないものだけでなく、すべてのコンピュータを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos os computadores, não apenas os que não estão em nenhum PreStage"
-          }
-        }
-      }
-    },
-    "Show all computers, not only those with %@ off" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Computer anzeigen, nicht nur die mit %@ aus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos los ordenadores, no solo los que tienen %@ desactivado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher tous les ordinateurs, pas seulement ceux avec %@ désactivé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra tutti i computer, non solo quelli con %@ disattivato"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ がオフのものだけでなく、すべてのコンピュータを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos os computadores, não apenas os com %@ desligado"
-          }
-        }
-      }
-    },
     "Show all devices" : {
       "localizations" : {
         "de" : {
@@ -140167,86 +135778,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar todos os perfis, %lld agendamentos"
-          }
-        }
-      }
-    },
-    "Show every device" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Geräte anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos los dispositivos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher tous les appareils"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra tutti i dispositivi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのデバイスを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos os dispositivos"
-          }
-        }
-      }
-    },
-    "Show every device in the table" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Geräte in der Tabelle anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos los dispositivos de la tabla"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher tous les appareils du tableau"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra tutti i dispositivi nella tabella"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テーブルにすべてのデバイスを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todos os dispositivos na tabela"
           }
         }
       }
@@ -140407,86 +135938,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar objetos"
-          }
-        }
-      }
-    },
-    "Show only %@ in the table" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur %@ in der Tabelle anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar solo %@ en la tabla"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher uniquement %@ dans le tableau"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra solo %@ nella tabella"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テーブルに%@のみを表示"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar somente %@ na tabela"
-          }
-        }
-      }
-    },
-    "Show only the devices behind a Health Audit finding." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur die Geräte zu einem Befund der Integritätsprüfung anzeigen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muestra solo los dispositivos asociados a un hallazgo de Health Audit."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Affichez uniquement les appareils concernés par un constat de l’Audit de santé."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra solo i dispositivi legati a un rilevamento del Controllo di integrità."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ヘルス監査の検出事項に該当するデバイスのみを表示します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar somente os dispositivos associados a um achado da Auditoria de integridade."
           }
         }
       }
@@ -141019,46 +136470,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostra uma caixa de diálogo de confirmação para excluir este backup"
-          }
-        }
-      }
-    },
-    "Shows every computer in the table below" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeigt jeden Computer in der Tabelle unten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muestra todos los ordenadores en la tabla de abajo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Affiche chaque ordinateur dans le tableau ci-dessous"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra ogni computer nella tabella qui sotto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下の表にすべてのコンピュータを表示します"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra todos os computadores na tabela abaixo"
           }
         }
       }
@@ -143428,46 +138839,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macs desatualizados"
-          }
-        }
-      }
-    },
-    "Stale after days" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Veraltet nach Tagen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obsoleto tras (días)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obsolète après (jours)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obsoleto dopo (giorni)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長期未接続とみなす日数"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desatualizado após (dias)"
           }
         }
       }
@@ -145982,46 +141353,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supervisão"
-          }
-        }
-      }
-    },
-    "Supervision and ownership signals come from the full mobile device inventory." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hinweise zu Betreuung und Eigentümerschaft stammen aus dem vollständigen Mobilgeräte-Inventar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las señales de supervisión y propiedad proceden del inventario completo de dispositivos móviles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les signaux de supervision et de propriété proviennent de l’inventaire complet des appareils mobiles."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I segnali di supervisione e proprietà provengono dall’inventario completo dei dispositivi mobili."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視と所有者に関する情報は、モバイルデバイスの完全なインベントリから取得されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os sinais de supervisão e de propriedade vêm do inventário completo de dispositivos móveis."
           }
         }
       }
@@ -149079,46 +144410,6 @@
         }
       }
     },
-    "The collected profiles snapshot lists none, or could not be read." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der erfasste Snapshot der Profile listet keine auf oder konnte nicht gelesen werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La instantánea de perfiles recopilada no incluye ninguno o no se ha podido leer."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’instantané des profils collectés n’en liste aucun, ou n’a pas pu être lu."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo snapshot dei profili raccolti non ne elenca alcuno o non è stato possibile leggerlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "収集済みのプロファイルのスナップショットには何も記載がないか、読み取れませんでした。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O snapshot de perfis coletado não lista nenhum ou não pôde ser lido."
-          }
-        }
-      }
-    },
     "The connection check could not confirm the ID (%@). You can continue; if screens stay empty after the first collect, check the ID with Update credentials in Data Sources." : {
       "localizations" : {
         "de" : {
@@ -149355,46 +144646,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de dados indicada em config.yaml não é usada neste Mac; o Config Doctor explica o motivo"
-          }
-        }
-      }
-    },
-    "The data this list came from has been replaced; showing today's" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Daten dieser Liste wurden ersetzt; die heutigen werden angezeigt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los datos de esta lista se han reemplazado; se muestran los de hoy"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les données de cette liste ont été remplacées ; affichage de celles du jour"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I dati di questo elenco sono stati sostituiti; vengono mostrati quelli di oggi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このリストの元データは置き換えられました。今日のデータを表示しています"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados desta lista foram substituídos; exibindo os de hoje"
           }
         }
       }
@@ -150625,46 +145876,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O resumo diário mais recente ainda não tem números de dispositivos móveis. Uma coleta os grava."
-          }
-        }
-      }
-    },
-    "The latest mobile device collection found none, so there is nothing to chart here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die letzte Erfassung von Mobilgeräten hat keine ergeben, daher gibt es hier nichts darzustellen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La última recopilación de dispositivos móviles no ha encontrado ninguno, así que no hay nada que representar aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dernière collecte d’appareils mobiles n’en a trouvé aucun ; il n’y a donc rien à représenter ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’ultima raccolta dei dispositivi mobili non ne ha trovato alcuno, quindi non c’è nulla da rappresentare nel grafico."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最新のモバイルデバイスの収集では何も見つからなかったため、ここにチャート表示するものはありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A coleta mais recente de dispositivos móveis não encontrou nenhum, então não há nada para exibir em gráfico aqui."
           }
         }
       }
@@ -156167,46 +151378,6 @@
         }
       }
     },
-    "Total Mobile Devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mobilgeräte gesamt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Total de dispositivos móviles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Total des appareils mobiles"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispositivi mobili totali"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モバイルデバイスの合計"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Total de dispositivos móveis"
-          }
-        }
-      }
-    },
     "Total Plans" : {
       "localizations" : {
         "de" : {
@@ -157889,46 +153060,6 @@
         }
       }
     },
-    "Unavailable" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht verfügbar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No disponible"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indisponible"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non disponibile"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "利用不可"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indisponível"
-          }
-        }
-      }
-    },
     "Uncheck to use cached snapshots without a live jamf-cli call." : {
       "localizations" : {
         "de" : {
@@ -159126,46 +154257,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grupo sem título"
-          }
-        }
-      }
-    },
-    "Untitled Profile" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unbenanntes Profil"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perfil sin título"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profil sans titre"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profilo senza titolo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名称未設定のプロファイル"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perfil sem título"
           }
         }
       }
@@ -168892,46 +163983,6 @@
         }
       }
     },
-    "computer name" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Computername"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nombre del ordenador"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nom de l’ordinateur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nome del computer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピュータ名"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nome do computador"
-          }
-        }
-      }
-    },
     "computers snapshot" : {
       "localizations" : {
         "de" : {
@@ -170236,46 +165287,6 @@
         }
       }
     },
-    "devices with no supervision state" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geräte ohne Betreuungsstatus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivos sin estado de supervisión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "appareils sans état de supervision"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivi senza stato di supervisione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "監視状態のないデバイス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivos sem estado de supervisão"
-          }
-        }
-      }
-    },
     "distinct values shown" : {
       "localizations" : {
         "de" : {
@@ -171485,46 +166496,6 @@
         }
       }
     },
-    "iOS/iPadOS Version Distribution" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS/iPadOS-Versionsverteilung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribución de versiones de iOS/iPadOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Répartition des versions d’iOS/iPadOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribuzione versioni iOS/iPadOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS/iPadOSバージョン分布"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribuição de versões do iOS/iPadOS"
-          }
-        }
-      }
-    },
     "iPads" : {
       "localizations" : {
         "de" : {
@@ -172211,46 +167182,6 @@
         }
       }
     },
-    "jamf-cli Detail" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli Details"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalle de jamf-cli"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détail jamf-cli"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dettagli di jamf-cli"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli詳細"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalhes do jamf-cli"
-          }
-        }
-      }
-    },
     "jamf-cli Errors" : {
       "localizations" : {
         "de" : {
@@ -172453,52 +167384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível iniciar o jamf-cli para remover o perfil %@. %@"
-          }
-        }
-      }
-    },
-    "jamf-cli could not load the %@ detail for ID `%@` on profile `%@`. Run `%@` in a terminal for the underlying error." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli konnte die Details zu %@ für ID `%@` im Profil `%@` nicht laden. Führen Sie `%@` in einem Terminal aus, um den zugrunde liegenden Fehler zu sehen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "jamf-cli could not load the %1$@ detail for ID `%2$@` on profile `%3$@`. Run `%4$@` in a terminal for the underlying error."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli no ha podido cargar el detalle de %@ para el ID `%@` en el perfil `%@`. Ejecute `%@` en un terminal para ver el error subyacente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli n’a pas pu charger le détail %@ pour l’ID `%@` sur le profil `%@`. Exécutez `%@` dans un terminal pour obtenir l’erreur sous-jacente."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "jamf-cli non ha potuto caricare i dettagli di %@ per l’ID `%@` sul profilo `%@`. Eseguire `%@` in un terminale per vedere l’errore sottostante."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロファイル`%3$@`のID `%2$@`の%1$@の詳細をjamf-cliで読み込めませんでした。詳しいエラーは、ターミナルで`%4$@`を実行して確認してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O jamf-cli não conseguiu carregar os detalhes de %@ para o ID `%@` no perfil `%@`. Execute `%@` em um terminal para ver o erro original."
           }
         }
       }
@@ -175351,46 +170236,6 @@
         }
       }
     },
-    "macOS Versions" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS-Versionen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versiones de macOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versions de macOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versioni di macOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSバージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versões do macOS"
-          }
-        }
-      }
-    },
     "macOS adoption by major version" : {
       "localizations" : {
         "de" : {
@@ -176027,46 +170872,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "móveis em %@"
-          }
-        }
-      }
-    },
-    "mobile devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mobilgeräte"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivos móviles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "appareils mobiles"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivi mobili"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モバイルデバイス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dispositivos móveis"
           }
         }
       }
@@ -179279,46 +174084,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "retention.enabled é true, mas snapshot_keep_days é %lld e snapshot_keep_count é %lld, então nenhum snapshot é arquivado ou excluído."
-          }
-        }
-      }
-    },
-    "run Generate Report to populate" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "führen Sie „Bericht erstellen“ aus, um Daten zu füllen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ejecute Generar informe para rellenar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "exécutez Générer le rapport pour renseigner"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "eseguire Genera report per compilare"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レポートを生成すると表示されます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "execute Gerar relatório para preencher"
           }
         }
       }
@@ -182736,46 +177501,6 @@
     },
     "— %@" : {
       "shouldTranslate" : false
-    },
-    "— (not in the collected inventory)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— (nicht im erfassten Inventar)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— (no está en el inventario recopilado)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— (absent de l’inventaire collecté)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— (non presente nell’inventario raccolto)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— （収集したインベントリにありません）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— (não está no inventário coletado)"
-          }
-        }
-      }
     },
     "• summary_<date>.json (Trends snapshot)" : {
       "localizations" : {

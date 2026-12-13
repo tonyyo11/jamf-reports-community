@@ -184,7 +184,7 @@ struct FleetCounts: Sendable, Equatable {
             help: .enrollmentNotReported)] : rows
     }
 
-    /// The School tiles' rule (`SchoolDevicesView.filtered`): Managed is managed on; Supervised
+    /// The School tiles' rule (`SchoolTileValues`): Managed is managed on; Supervised
     /// is managed and supervised, over managed devices reporting supervision.
     static func school(_ devices: [FleetDevice]) -> SchoolCounts? {
         guard !devices.isEmpty else { return nil }

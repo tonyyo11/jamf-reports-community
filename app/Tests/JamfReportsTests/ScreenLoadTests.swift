@@ -476,29 +476,4 @@ final class ScreenLoadTests: XCTestCase {
             DeviceInventoryService.load(profile: "match", demoMode: false)
         }
     }
-
-    func testDeviceLookupIndexLoadsOffMain() async throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScreenLoad-\(UUID().uuidString)", isDirectory: true)
-        let kindDir = root.appendingPathComponent("lookup/jamf-cli-data/computers-list")
-        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
-        try Data(#"[{"id": "101", "general": {"name": "Lab-Mac-01"}}]"#.utf8)
-            .write(to: kindDir.appendingPathComponent("computers-list.json"))
-        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-        addTeardownBlock {
-            unsetenv("JRC_TEST_WORKSPACES_ROOT")
-            try? FileManager.default.removeItem(at: root)
-        }
-        await assertScreenLoad("Device Lookup", loaded: { !$0.candidates.isEmpty }) {
-            DeviceLookupIndex.read(profile: "lookup")
-        }
-
-        // The index itself: a load whose task is cancelled leaves it empty.
-        let index = DeviceLookupIndex()
-        await Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            await index.load(profile: "lookup")
-        }.value
-        XCTAssertTrue(index.candidates.isEmpty, "a cancelled load filled the index")
-    }
 }

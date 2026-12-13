@@ -345,3 +345,29 @@ struct ServerLookup: View {
         }
     }
 }
+
+/// Returns the freshness timestamp for a device-detail cache URL (T-15 fix).
+///
+/// Prefers the per-cache `.meta` sidecar written by `CLIBridge.writeDeviceDetailFreshnessSidecar`
+/// (which holds `generated_at` as an ISO-8601 UTC string) over the filesystem mtime.
+/// The sidecar is app-written on every live-data refresh; an attacker who can only run
+/// `touch -t` cannot forge it without also crafting valid JSON content.
+///
+/// Falls back to `contentModificationDate` when the sidecar is absent (caches predating
+/// this change) or unparseable (truncated/corrupted write).
+///
+/// Internal access allows `@testable import` in DeviceDetailProvenanceTests.
+internal func freshnessTimestamp(for cacheURL: URL?) -> Date? {
+    guard let cacheURL else { return nil }
+    let sidecar = cacheURL.appendingPathExtension("meta")
+    if let raw = BoundedFile.readLogged(sidecar, limit: BoundedFile.documentLimit),
+       let obj = try? JSONSerialization.jsonObject(with: raw) as? [String: String],
+       let isoString = obj["generated_at"] {
+        if let date = ISO8601Time.parse(isoString) {
+            return date
+        }
+    }
+    // Sidecar absent or unparseable — fall back to filesystem mtime.
+    let values = try? cacheURL.resourceValues(forKeys: [.contentModificationDateKey])
+    return values?.contentModificationDate
+}

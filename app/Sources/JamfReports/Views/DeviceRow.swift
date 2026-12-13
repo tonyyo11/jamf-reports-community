@@ -73,14 +73,13 @@ struct DeviceCell: View {
         }
     }
 
-    /// The date led by "Stale", so the state is not carried by colour alone (as
-    /// `SchoolDevicesView.checkinAccessibilityValue` reads a School row).
+    /// The date led by "Stale", so the state is not carried by colour alone.
     static func contactAccessibilityValue(_ device: FleetDevice, rule: StaleRule) -> String {
         let text = DeviceColumns.text(.lastContact, of: device)
         return contactTone(device, rule: rule) == .normal ? text : L("Stale, \(text)")
     }
 
-    // MARK: - Risk (copies of the Computers screen's, over `FleetDevice`, until Group 5)
+    // MARK: - Risk
 
     static func riskTone(for level: DeviceRisk.Level) -> Pill.Tone {
         switch level {

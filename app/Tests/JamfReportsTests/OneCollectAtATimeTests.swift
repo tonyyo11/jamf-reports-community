@@ -281,9 +281,9 @@ final class OneCollectAtATimeTests: XCTestCase {
     /// The screens that call the bridge directly show the refusal as information and name it.
     func testScreensShowTheRefusalAsInformation() async {
         let refusal = CLIBridgeError.collectInProgress
-        for toast in [OverviewView.generateFailureToast(refusal),
+        for toast in [OverviewView.generateFailureToast(refusal) as Toast?,
                       TrendsView.archiveFailureToast(refusal),
-                      DeviceLookupView.refreshRefusalToast(for: refusal)] {
+                      WorkspaceStore.collectFailureToast(refusal, operation: "Refresh")] {
             XCTAssertEqual(toast?.message, running)
             XCTAssertEqual(toast?.style, .info)
         }

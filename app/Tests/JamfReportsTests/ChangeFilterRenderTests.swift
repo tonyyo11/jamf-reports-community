@@ -26,7 +26,7 @@ final class ChangeFilterRenderTests: XCTestCase {
         let width = PageScaffold<EmptyView>.minSupportedWidth
         for filter in filters {
             let workspace = WorkspaceStore(demoMode: true)
-            workspace.pendingChangeFilter = try XCTUnwrap(filter.json)
+            workspace.pendingDeviceQuery = DeviceQuery(predicates: [.change(filter)])
             let page = TabPage(tab: .devices, onboardingRun: 0)
                 .environment(workspace)
                 .environment(\.colorScheme, .dark)

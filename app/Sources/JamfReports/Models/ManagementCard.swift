@@ -38,7 +38,7 @@ struct ManagementCard: Sendable, Equatable {
 
     /// `health` is nil without a `computers` snapshot; a workspace with neither it nor a token
     /// snapshot gets no card.
-    /// `inventoryUnreadable` is the Computers screen's own test for a snapshot that could not be
+    /// `inventoryUnreadable` is the inventory reader's own test for a snapshot that could not be
     /// read (`unreadableInventory`); it says so instead of hiding the card.
     static func build(
         health: ManagementHealth?, tokens snapshot: EnrollmentTokenSnapshot,
@@ -180,8 +180,8 @@ struct ManagementCard: Sendable, Equatable {
 
     /// The card for a workspace: the inventory's management health and the newest token
     /// snapshot. Runs off the main actor.
-    /// No Mac and a warning from the reader: the same test the Computers screen uses to show
-    /// "Couldn't read computer inventory" rather than its empty state.
+    /// No Mac and a warning from the reader: a snapshot that could not be read, not an empty
+    /// fleet.
     nonisolated static func unreadableInventory(_ inventory: DeviceInventorySnapshot) -> Bool {
         inventory.devices.isEmpty && !inventory.warnings.isEmpty
     }

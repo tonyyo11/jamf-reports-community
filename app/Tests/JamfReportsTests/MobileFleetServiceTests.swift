@@ -4,22 +4,6 @@ import XCTest
 @MainActor
 final class MobileFleetServiceTests: XCTestCase {
 
-    func testViewInstantiatesInDemoMode() throws {
-        let workspace = WorkspaceStore()
-        workspace.demoMode = true
-
-        _ = MobileFleetView()
-            .environment(workspace)
-    }
-
-    func testViewInstantiatesInNonDemoMode() throws {
-        let workspace = WorkspaceStore()
-        workspace.demoMode = false
-
-        _ = MobileFleetView()
-            .environment(workspace)
-    }
-
     func testLoadWithAllNilURLsReturnsEmpty() throws {
         let snapshot = MobileFleetService.load(listURL: nil, inventoryURL: nil, profilesURL: nil)
 
@@ -1097,43 +1081,5 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.passcodeCompliantCount, 0)
         XCTAssertEqual(snapshot.activationLockEnabledCount, 0)
         XCTAssertEqual(snapshot.jailbreakDetectedCount, 0)
-    }
-
-    // MARK: - Table heights
-
-    /// A short list sizes the table to its rows, so no blank striped rows
-    /// trail it; a long one stops at the cap and scrolls.
-    func testTableHeightFitsItsRowsUpToTheCap() {
-        let row = FleetView.deviceRowHeight
-        let three = FleetView.tableHeight(rows: 3, rowHeight: row, cap: 430)
-        let chrome = PageTableMetrics.headerHeight + PageTableMetrics.rowInsets
-        XCTAssertEqual(three, chrome + 3 * row)
-        XCTAssertLessThan(three, 430)
-        XCTAssertEqual(
-            FleetView.tableHeight(rows: 4, rowHeight: row, cap: 430) - three, row
-        )
-        XCTAssertEqual(FleetView.tableHeight(rows: 50, rowHeight: row, cap: 430), 430)
-        XCTAssertEqual(
-            FleetView.tableHeight(rows: 8, rowHeight: FleetView.profileRowHeight,
-                                        cap: 280),
-            chrome + 8 * 24
-        )
-    }
-
-    /// An empty list keeps a row's height under the header rather than
-    /// collapsing to the header alone.
-    func testTableHeightKeepsOneRowWhenEmpty() {
-        XCTAssertEqual(
-            FleetView.tableHeight(rows: 0, rowHeight: 26, cap: 430),
-            FleetView.tableHeight(rows: 1, rowHeight: 26, cap: 430)
-        )
-    }
-
-    /// A device with no supervision state is "Unknown", not "Unsupervised".
-    func testDetailPillSaysUnknownWhenSupervisionIsMissing() {
-        XCTAssertEqual(FleetView.supervisionPill(true).text, "Supervised")
-        XCTAssertEqual(FleetView.supervisionPill(false).text, "Unsupervised")
-        XCTAssertEqual(FleetView.supervisionPill(nil).text, "Unknown")
-        XCTAssertEqual(FleetView.supervisionPill(nil).tone, .muted)
     }
 }

@@ -129,11 +129,8 @@ final class SchoolFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.platformCounts.first?.count, 2)
     }
 
-    func test_tabs_schoolDevicesOnlyOnSchool() {
+    func test_tabs_theOneDevicesListServesSchool() {
         let school = TabVisibility().limited(to: SchoolWorkspaceTests.env(.jamfSchool))
-        let pro = TabVisibility().limited(to: SchoolWorkspaceTests.env(.jamfPro))
-        XCTAssertTrue(school.isVisible(.schoolDevices))
-        XCTAssertFalse(pro.isVisible(.schoolDevices))
         XCTAssertTrue(school.isVisible(.devices), "the one Devices list serves School too")
     }
 }

@@ -89,7 +89,7 @@ struct InlineBanner<Content: View>: View {
 /// `.fresh`, so it is safe to drop unconditionally above any chart or KPI
 /// grid backed by cached data.
 ///
-/// Visual contract matches the original `DeviceLookupView.staleBanner` (PR-7):
+/// Visual contract (PR-7):
 /// `clock.badge.exclamationmark` icon + warn-toned text on a warn-tinted
 /// rounded rect (0.08 fill / 0.35 stroke / 6pt radius). No animation —
 /// staleness is a steady-state signal, not an event, so `accessibilityReduceMotion`

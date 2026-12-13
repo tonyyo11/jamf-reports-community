@@ -185,16 +185,8 @@ final class ManagementCardTests: XCTestCase {
             mac("clean") { $0.userApprovedMDM = true },
         ]
         let result = health(list)
-        let rows = DevicesView.buildRows(
-            devices: list, query: "", osFilter: nil, filter: .management,
-            sortOrder: [], policy: .default, staleRule: rule, contactGapDays: 14, now: Date(),
-            needsManagementAttention: { result.needsAttention($0) },
-            searchableText: { $0.searchableText },
-            risk: { device in
-                RiskScoringService.risk(
-                    for: device, agentCheck: nil, policy: .default, staleRule: self.rule, now: Date())
-            })
-        XCTAssertEqual(rows.map(\.device.name), ["mac-gap"])
+        let rows = list.filter { result.needsAttention($0) }
+        XCTAssertEqual(rows.map(\.name), ["mac-gap"])
     }
 
     func testDetailRowsOmitUnreportedFieldsAndKeepJamfValues() {
@@ -399,11 +391,5 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.securityValue("false"), "Off")
         XCTAssertEqual(ManagementDetail.securityValue("APP_STORE_AND_IDENTIFIED_DEVELOPERS"),
                        "App store and identified developers")
-    }
-
-    func testTimestampTextKeepsWhatItCannotParse() {
-        XCTAssertEqual(DevicesView.timestampText("2026-11-15T03:20:06.123Z"), "2026-11-15T03:20:06Z")
-        XCTAssertEqual(DevicesView.timestampText("never"), "never")
-        XCTAssertEqual(DevicesView.timestampText(""), "")
     }
 }

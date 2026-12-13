@@ -79,4 +79,27 @@ final class DeviceRowTests: XCTestCase {
         XCTAssertEqual(DeviceCell.notCollectedHelp(.fact(.supervised), pad), "")
         XCTAssertEqual(DeviceCell.notCollectedHelp(.name, pad), "")
     }
+
+    func testTheListPillAndThePageBadgeNameTheSameBand() {
+        for level in [DeviceRisk.Level.clean, .low, .medium, .high, .critical] {
+            var mac = device()
+            mac.riskLevel = level
+            mac.riskScore = 12
+            XCTAssertEqual(DeviceCell.riskPillText(level), level.displayLabel)
+            XCTAssertEqual(DeviceCell.priorityRiskBadgeText(mac), "\(level.displayLabel) · 12")
+        }
+        var high = device()
+        high.riskLevel = .high
+        high.riskScore = 15
+        XCTAssertEqual(DeviceCell.riskPillText(.high), "High")
+        XCTAssertEqual(DeviceCell.priorityRiskBadgeText(high), "High · 15")
+        high.riskScore = nil
+        XCTAssertEqual(DeviceCell.priorityRiskBadgeText(high), "High", "no score, the level alone")
+    }
+
+    func testEveryBandHasItsOwnTone() {
+        let bands: [DeviceRisk.Level] = [.clean, .low, .medium, .high, .critical]
+        XCTAssertEqual(bands.map { DeviceCell.riskTone(for: $0) },
+                       [.teal, .muted, .gold, .warn, .danger])
+    }
 }

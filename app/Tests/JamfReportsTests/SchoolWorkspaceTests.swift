@@ -42,16 +42,13 @@ final class SchoolWorkspaceTests: XCTestCase {
         XCTAssertTrue(school.isVisible(.sources))
         XCTAssertTrue(school.isVisible(.reports))
         XCTAssertTrue(school.isVisible(.devices), "the one Devices list serves School too")
-        XCTAssertTrue(school.isVisible(.schoolDevices))
         XCTAssertTrue(school.isVisible(.fleet), "Fleet's platform section reads the School summary")
         XCTAssertFalse(school.isVisible(.patch))
         XCTAssertFalse(school.isVisible(.backups), "pro backup is Jamf Pro's")
         XCTAssertFalse(school.isVisible(.protectDashboard))
 
         let pro = TabVisibility().limited(to: Self.fullPro)
-        let proTabs = Tab.allCases.filter { $0 != .schoolDevices }
-        XCTAssertTrue(proTabs.allSatisfy { pro.isVisible($0) })
-        XCTAssertFalse(pro.isVisible(.schoolDevices))
+        XCTAssertTrue(Tab.allCases.allSatisfy { pro.isVisible($0) })
     }
 
     /// Protect works with Jamf School (2.11): its tab shows on a School workspace only while
@@ -67,8 +64,6 @@ final class SchoolWorkspaceTests: XCTestCase {
         XCTAssertFalse(TabVisibility.parse("protectDashboard")
             .limited(to: Self.env(.jamfSchool, .protect))
             .isVisible(.protectDashboard), "the user's hidden choice still applies")
-        XCTAssertFalse(TabVisibility().limited(to: Self.env(.jamfPro, .protect))
-            .isVisible(.schoolDevices))
     }
 
     func testTheStoreReadsWhetherTheActiveWorkspaceHasProtect() throws {
@@ -107,7 +102,6 @@ final class SchoolWorkspaceTests: XCTestCase {
         store.refreshEnvironmentProducts()
         XCTAssertTrue(store.environmentProducts.isSchool)
         let visibility = store.tabVisibility(hiddenRaw: "")
-        XCTAssertTrue(visibility.isVisible(.schoolDevices))
         XCTAssertFalse(visibility.isVisible(.patch))
     }
 
@@ -129,10 +123,8 @@ final class SchoolWorkspaceTests: XCTestCase {
         store.profiles = [profile("campus", product: .school), profile("prod", product: .pro)]
         store.profile = "campus"
         XCTAssertTrue(store.isSchoolWorkspace)
-        XCTAssertTrue(store.tabVisibility(hiddenRaw: "").isVisible(.schoolDevices))
         store.profile = "prod"
         XCTAssertFalse(store.isSchoolWorkspace)
-        XCTAssertFalse(store.tabVisibility(hiddenRaw: "").isVisible(.schoolDevices))
     }
 
     // MARK: - Health expectations

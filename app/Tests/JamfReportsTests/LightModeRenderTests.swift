@@ -18,7 +18,7 @@ final class LightModeRenderTests: XCTestCase {
         workspace.demoMode = true
 
         _ = OverviewView().environment(workspace)
-        _ = DevicesView().environment(workspace)
+        _ = DeviceListView().environment(workspace)
         _ = TrendsView().environment(workspace)
         _ = ReportsView().environment(workspace)
         _ = ConfigView().environment(workspace)

@@ -1,9 +1,8 @@
 import Charts
 import SwiftUI
 
-// The supervision, enrolment, encryption and School cards Fleet draws from `FleetDeviceStore`,
-// and the supervision and table helpers `MobileFleetView` shares with them. Every number is a
-// `FleetCountRow`, so each opens the Devices list it counts.
+// The supervision, enrolment, encryption and School cards Fleet draws from `FleetDeviceStore`.
+// Every number is a `FleetCountRow`, so each opens the Devices list it counts.
 extension FleetView {
     /// Blue vs orange stays apart for color-blind readers; warn is a status color, not a series.
     static func supervisionColor(for role: MobileFleetService.SupervisionRole) -> Color {
@@ -15,29 +14,6 @@ extension FleetView {
         case .unmanaged: return Theme.Colors.fgMuted
         case .unknown: return Theme.Colors.fgMuted.opacity(0.45)
         }
-    }
-
-    /// The detail header's supervision pill. A device whose state the snapshot lacks is
-    /// unknown, not unsupervised.
-    static func supervisionPill(_ supervised: Bool?) -> (text: String, tone: Pill.Tone) {
-        switch supervised {
-        case true?: (L("Supervised"), .teal)
-        case false?: (L("Unsupervised"), .warn)
-        case nil: (L("Unknown"), .muted)
-        }
-    }
-
-    /// The devices table's rows hold a Type pill, which makes them 26 pt.
-    nonisolated static let deviceRowHeight: CGFloat = 26
-    /// Text-only rows; 24 pt is the table's own row height.
-    nonisolated static let profileRowHeight: CGFloat = 24
-
-    /// A table's height for `rows` rows, at most `cap`. Past the last row the
-    /// table draws empty striped rows that read as blank devices, so it stops
-    /// at the rows it has; an empty list keeps one row's height under its
-    /// header. Larger text makes rows taller than this, and they scroll.
-    nonisolated static func tableHeight(rows: Int, rowHeight: CGFloat, cap: CGFloat) -> CGFloat {
-        min(cap, PageTableMetrics.contentHeight(rows: rows, rowHeight: rowHeight))
     }
 }
 

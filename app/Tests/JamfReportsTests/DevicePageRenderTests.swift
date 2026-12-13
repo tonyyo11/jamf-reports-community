@@ -285,4 +285,20 @@ final class DevicePageRenderTests: XCTestCase {
             XCTAssertEqual(DevicePageView.plainCause(line), line, line)
         }
     }
+
+    func testTheFailureCommandQuotesWhatReachesTheShell() {
+        XCTAssertEqual(
+            DevicePageView.cliCommand(source: .jamfProComputer, profile: "prod", id: "1234"),
+            "jamf-cli -p prod pro device 1234")
+        XCTAssertEqual(
+            DevicePageView.cliCommand(
+                source: .jamfProComputer, profile: "prod", id: "$(touch pwned); `id` it's"),
+            "jamf-cli -p prod pro device '$(touch pwned); `id` it'\\''s'")
+        XCTAssertEqual(
+            DevicePageView.cliCommand(source: .jamfProMobile, profile: "my prod", id: "a b"),
+            "jamf-cli -p 'my prod' pro mobile-devices get 'a b'")
+        XCTAssertEqual(
+            DevicePageView.cliCommand(source: .jamfProMobile, profile: "prod", id: "--help x"),
+            "jamf-cli -p prod pro mobile-devices get -- '--help x'")
+    }
 }

@@ -1246,8 +1246,8 @@ try await ReportEngine.schoolGenerateReport(
     /// Payload + provenance for a single-device detail fetch. `fromCache==true`
     /// signals the live API call failed and we returned the last-known-good cache.
     /// When `fromCache==false` a `.meta` sidecar holding `generated_at` (ISO-8601
-    /// UTC) is written alongside the cache file; `freshnessTimestamp(for:)` in
-    /// DeviceLookupView prefers that sidecar over the attacker-`touch`-able mtime.
+    /// UTC) is written alongside the cache file; `freshnessTimestamp(for:)` (the device
+    /// page) prefers that sidecar over the attacker-`touch`-able mtime.
     struct DeviceDetailResult: Sendable {
         let data: Data
         let fromCache: Bool
@@ -1471,7 +1471,7 @@ try await ReportEngine.schoolGenerateReport(
 
     /// Writes a freshness sidecar at `cache.appendingPathExtension("meta")` holding
     /// `{"generated_at": "<ISO-8601 UTC>"}`. Called on every successful live-data write
-    /// so `freshnessTimestamp(for:)` in DeviceLookupView can prefer the app-written
+    /// so `freshnessTimestamp(for:)` (the device page) can prefer the app-written
     /// timestamp over the attacker-`touch`-able filesystem mtime (T-15).
     ///
     /// - Non-blocking: failures are logged as warnings; the caller's return is unaffected.

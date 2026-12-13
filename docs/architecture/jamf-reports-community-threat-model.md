@@ -301,13 +301,13 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - Run logs in `automation/logs/` record warnings.
   - **Collect timeouts (2.10):** every jamf-cli call a collect makes has a limit: 60 minutes per kind (`ReportEngine.collectKindTimeout`), 180 s per device-scan and patch-definition call, 60 s for the auth probes (`authProbeTimeout`, `CLIBridge.tokenProbeTimeout`) and 2 hours for `pro backup` (`CLIBridge.backupTimeout`). A call that hits its limit is terminated and recorded as a failed attempt, so a stalled server shows as a failure instead of holding the tick lock. Not verified at this refresh: the full list of calls left unbounded on purpose.
 
-  - **PR-7 stale banner** on `DeviceLookupView` surfaces last-fetched-X-ago via `RelativeDateTimeFormatter` when live calls fall back to cache.
+  - **PR-7 stale banner** on the device page (was `DeviceLookupView` until 2.13) surfaces last-fetched-X-ago via `RelativeDateTimeFormatter` when live calls fall back to cache.
   - **PR-8 partial-status pill:** `Schedule.LastStatus.partial` case rendered with distinct icon (`exclamationmark.triangle.fill`) in `RunsView` + `SchedulesView`. Run History derives it from the `[partial]` lines in the run log; the schedule list derives it from the run's status JSON. T-12 describes both, and the gaps in each.
 - **Likelihood:** Medium (auth/privilege drift is common).
 - **Impact:** Low–Medium.
 - **Priority: LOW–MEDIUM.**
 - **Recommended mitigations:**
-  - Extend stale-data banner pattern to TrendsView / DevicesView / Posture dashboards (BACKLOG: T-15 broader application, deferred per anti-churn rule).
+  - Extend stale-data banner pattern to TrendsView / the Devices list / Posture dashboards (BACKLOG: T-15 broader application, deferred per anti-churn rule).
   - Audit the Swift summary builders (`ReportEngine`) for decode-failure zero-fill (the Python summary-builder zero-fill items N-09 / N-20 are retired with that engine; confirm the native path omits rather than zero-fills `patchPct` on failure).
 
 ### T-9. Supply-chain: malicious dependency or PR
@@ -406,7 +406,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
     `CLIBridge.writeDeviceDetailFreshnessSidecar` on every successful live-data refresh.
     The sidecar holds `{"generated_at": "<ISO-8601 UTC>"}` and is removed before each
     fresh write so a forged-old-timestamp sidecar cannot survive a live refresh.
-  - `freshnessTimestamp(for:)` in DeviceLookupView prefers the sidecar over mtime.
+  - `freshnessTimestamp(for:)` (the device page, since 2.13) prefers the sidecar over mtime.
     It falls back to `contentModificationDate` only when the sidecar is absent (caches
     written before this fix) or unparseable (truncated write).
   - **Reduced before it is written (2.12):** the live answer goes to the screen unchanged; the cached copy goes through `ReportEngine.reducingDeviceDetail` first (the snapshot reduction of T-31, plus the flat contact and logged-in-user rows `pro device` prints, outside the MDM-command and policy history sections). When the reduction fails, nothing is cached and a warning is logged (`CLIBridge.swift`, `deviceDetail`). With `jamf_cli.keep_account_names` confirmed on this Mac, names are kept as for snapshots.
@@ -414,7 +414,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - The sidecar uses `.meta` extension (not `.json`) so it is invisible to all services
 
     that scan `jamf-cli-data/` with `pathExtension == "json"` filters
-    (DeviceLookupIndex, CompliancePostureService, PolicyHealthService, PatchStatusService).
+    (DeviceLookupIndex until 2.13, CompliancePostureService, PolicyHealthService, PatchStatusService).
     `SnapshotManifest` was intentionally not extended — an optional Decodable field with
     no reader is unwired scaffolding; the device-detail cache is a Swift on-demand write,
     never manifested.
@@ -556,7 +556,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - Fixed subfolders (`state`, `sofa`, `summaries`, `automation/logs`, the snapshot kind folders, the device-detail cache, `backups`, `_archive`) are resolved through `WorkspacePaths.confinedFolder`, which `lstat`s each component and refuses a link (`symlinkedSubfolder`).
   - Snapshot reads go through `BoundedFile.readSnapshotLogged`, which roots the read at the data folder: the path below it is opened with `O_NOFOLLOW_ANY` and the opened file's real path (`F_GETPATH`) must lie inside the root, so a kind folder swapped for a link after validation is refused. `SnapshotManifest.readManifest` reads `manifest.json` the same way. Every `BoundedFile` read refuses a FIFO or device and anything over its size limit, and a read that refuses links also refuses a file with a second hard link (`EMLINK`); the refusal is logged by name and reads as unreadable, not as empty.
   - `SnapshotManifest.record` throws `ELOOP` when the kind folder has become a link since `saveSnapshot` confined it, so a manifest is never written through one. Tests: `WorkspaceConfinementTests.testASymlinkedSnapshotKindFolderTakesNoWrites`, `BoundedReadsTests.testEveryKindFolderListingRefusesALinkedKindFolder`, `DeviceInventoryLinkTests`, `PlantedSnapshotTests`.
-- **Readers still not rooted** (found with `rg -n "readLogged\(" app/Sources | rg -v "inside:"` and reading each hit; the grep is line-based, so `SiteScope.swift:127`, `HtmlReport+Sections.swift:1164` and `ReportLibrary.swift:301`, whose `inside:` is on the next line or passed by the caller, are rooted): `DeviceLookupView.swift:570` (the Device Lookup `.meta` sidecar), `SOFAFeedService.swift:81` and `:163` and `SOFAScoreFeed.swift:20` (the SOFA cache; the `sofa` folder is confined when resolved), `ReportLibrary.swift:365` and `WorkspaceStore.swift:1054` (a daily summary for a report row's device count and the sidebar badge), `DiagnosticBundleService.swift:327` (JSON files walked to seed the redactor) and `:932` (summaries copied into a bundle; the file itself is checked for a link). `SOFAFeedService.swift:95` reads a test fixture. These reads use `followSymlinks: false`, so a link or second hard link at the file itself is refused; a parent folder replaced by a link after it was resolved is followed. Direct `BoundedFile.read` calls (for example the run-status reads in T-12) were not all audited at this refresh.
+- **Readers still not rooted** (found with `rg -n "readLogged\(" app/Sources | rg -v "inside:"` and reading each hit; the grep is line-based, so `SiteScope.swift:127`, `HtmlReport+Sections.swift:1164` and `ReportLibrary.swift:301`, whose `inside:` is on the next line or passed by the caller, are rooted): `freshnessTimestamp(for:)` in `DevicePageView.swift` (the device-detail `.meta` sidecar), `SOFAFeedService.swift:81` and `:163` and `SOFAScoreFeed.swift:20` (the SOFA cache; the `sofa` folder is confined when resolved), `ReportLibrary.swift:365` and `WorkspaceStore.swift:1054` (a daily summary for a report row's device count and the sidebar badge), `DiagnosticBundleService.swift:327` (JSON files walked to seed the redactor) and `:932` (summaries copied into a bundle; the file itself is checked for a link). `SOFAFeedService.swift:95` reads a test fixture. These reads use `followSymlinks: false`, so a link or second hard link at the file itself is refused; a parent folder replaced by a link after it was resolved is followed. Direct `BoundedFile.read` calls (for example the run-status reads in T-12) were not all audited at this refresh.
 - **Likelihood:** Low. **Impact:** Low–Medium (wrong figures or a misleading device count; no write outside the workspace was found through these readers). **Priority: LOW.**
 - **Residual:** the unrooted readers above; a link planted between `confinedFolder` and the read is followed by them.
 

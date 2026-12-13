@@ -45,11 +45,9 @@ final class DemoDataManagementTests: XCTestCase {
     /// Computers records are the first eight Macs of the Audit card's 524.
     @MainActor
     func testComputersDemoFiguresMatchTheCardForTheSameMacs() {
-        let now = DevicesView.evaluationDate(demoMode: true)
-        XCTAssertEqual(now, DemoData.referenceDate)
-        let computers = DevicesView.Figures(
-            snapshot: DemoData.deviceSnapshot, rule: StaleRule(days: 30), warningDays: 90,
-            now: now).management
+        let computers = ManagementHealth(
+            records: DemoData.deviceSnapshot.devices, rule: StaleRule(days: 30), warningDays: 90,
+            now: DemoData.referenceDate)
         let serials = Set(DemoData.deviceSnapshot.devices.map(\.serial))
         XCTAssertEqual(serials.count, 8)
         func held(_ health: ManagementHealth) -> [ManagementHealth.Finding: Set<String>] {

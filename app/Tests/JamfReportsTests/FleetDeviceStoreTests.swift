@@ -551,6 +551,97 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(FleetDeviceStore.reason(for: .collectSkip), .turnedOff)
         XCTAssertEqual(FleetDeviceStore.reason(for: .notOptedIn), .turnedOff)
     }
+
+    /// A change list keeps the Macs its keys name, by Jamf ID or serial: a Mac whose name is
+    /// another's serial is not kept.
+    func testAChangeListKeepsOnlyItsMacs() async throws {
+        let profile = "fleetchangelist"
+        _ = try makeWorkspace(profile, computers: """
+            [{"id":"100","general":{"name":"A","serialNumber":"C0"}},
+            {"id":"2","general":{"name":"B","serialNumber":"C2"}},
+            {"id":"3","general":{"name":"C1","serialNumber":"C3"}},
+            {"id":"4","general":{"name":"D","serialNumber":"C1"}},
+            {"id":"5","general":{"name":"E","serialNumber":"C5"}}]
+            """)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let filter = ChangeFilter(
+            kind: .joined, currentStamp: "20261102T060000", baselineStamp: "20261101T060000")
+        let query = DeviceQuery(predicates: [.change(filter)])
+        func serials(_ result: ChangeFilterResult?) async -> [String] {
+            store.resolveChange = { _, _, _ in
+                result ?? ChangeFilterResult(outcome: .macs([]))
+            }
+            let inputs = await store.resolve(query)
+            return query.apply(to: store.devices, resolved: inputs).rows.compactMap(\.serial).sorted()
+        }
+        let keys = ChangeFilterResult(outcome: .macs([
+            MacKey(jamfID: "100"), MacKey(serial: "c2"), MacKey(serial: "C1")]))
+        let kept = await serials(keys)
+        XCTAssertEqual(kept, ["C0", "C1", "C2"], "C3 is named C1 and is not kept")
+        let left = await serials(ChangeFilterResult(outcome: .left([])))
+        XCTAssertEqual(left, [])
+        let gone = await serials(ChangeFilterResult(outcome: .fileGone))
+        XCTAssertEqual(gone, [])
+        let unreadable = await serials(ChangeFilterResult(outcome: .unreadable(.tooLarge)))
+        XCTAssertEqual(unreadable, [])
+        let inputs = await store.resolve(query)
+        XCTAssertEqual(inputs.changeKeys[filter], [], "no key left, so no Mac")
+    }
+
+    /// Each School tile opens a list of the same devices the School snapshot counts for it.
+    func testEachSchoolTileOpensItsSnapshotsDevices() async throws {
+        let snapshot = DemoData.schoolSnapshot
+        let now = DemoData.referenceDate
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: school)
+        let values = SchoolTileValues.make(snapshot: snapshot, staleDays: 30, now: now)
+        func ids(_ matching: (SchoolFleetService.Device) -> Bool) -> Set<String> {
+            Set(snapshot.devices.filter(matching).map(\.id))
+        }
+        let expected: [SchoolDeviceFilter: Set<String>] = [
+            .all: ids { _ in true }, .managed: ids { $0.isManaged == true },
+            .supervised: ids { $0.isSupervised == true },
+            .unmanaged: ids { $0.isManaged == false },
+            .stale: ids { $0.isStale(atDays: 30, now: now) },
+        ]
+        for filter in SchoolDeviceFilter.allCases {
+            let query = values.query(filter)
+            let listed = query.apply(to: store.devices, resolved: .none)
+            XCTAssertEqual(Set(listed.rows.map(\.sourceID)), expected[filter], filter.rawValue)
+            if let shown = query.shown {
+                XCTAssertEqual(shown.count, listed.total, "\(filter.rawValue): the tile's figure")
+            }
+        }
+        XCTAssertLessThan(expected[.managed]?.count ?? 0, snapshot.devices.count)
+        var search = values.query(.all)
+        search.search = "ipad"
+        XCTAssertEqual(
+            Set(search.apply(to: store.devices, resolved: .none).rows.map(\.sourceID)),
+            ids { [$0.name, $0.serial].contains { $0.lowercased().contains("ipad") } })
+    }
+
+    /// A changed certificate warning window reaches the Macs' management findings without a
+    /// new read.
+    func testAChangedCertWarningWindowReachesTheManagementFindings() async throws {
+        let profile = "fleetcertwindow"
+        _ = try makeWorkspace(profile, computers: """
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1","managed":true,\
+            "lastCheckIn":"2026-10-31T06:00:00Z","reportDate":"2026-10-31T06:00:00Z",\
+            "mdmProfileExpiration":"2026-11-11T06:00:00Z","remoteManagement":{"managed":true}}}]
+            """)
+        let store = FleetDeviceStore()
+        var wide = rules()
+        wide.certWarningDays = 30
+        await store.load(workspace: profile, rules: wide, demoMode: false, products: proOnly)
+        let reads = store.factReads
+        XCTAssertEqual(store.devices.first?.managementFindings, [.profileExpiringCheckingIn])
+        var narrow = rules()
+        narrow.certWarningDays = 5
+        await store.load(workspace: profile, rules: narrow, demoMode: false, products: proOnly)
+        XCTAssertEqual(store.factReads, reads, "a rules change reads no files")
+        XCTAssertEqual(store.devices.first?.managementFindings, [])
+    }
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.

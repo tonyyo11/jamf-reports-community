@@ -11,7 +11,7 @@ final class ClickThroughTests: XCTestCase {
         let school = TabVisibility().limited(to: SchoolWorkspaceTests.env(.jamfSchool))
         XCTAssertEqual(school.navigationRefusal(to: .audit),
                        "\(Tab.audit.label) is not available for this workspace")
-        XCTAssertNil(school.navigationRefusal(to: .schoolDevices))
+        XCTAssertNil(school.navigationRefusal(to: .devices))
 
         let hidden = TabVisibility(hidden: [.patch]).limited(to: SchoolWorkspaceTests.fullPro)
         XCTAssertEqual(hidden.navigationRefusal(to: .patch),

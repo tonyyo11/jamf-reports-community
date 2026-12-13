@@ -78,7 +78,7 @@ enum IssueFigure: String, CaseIterable, Sendable {
         case .patch: .patch
         case .staleMacs: products.isSchool ? nil : .outreach
         case .staleDevices, .onCurrentOS, .jailbroken:
-            products.isSchool ? .schoolDevices : .mobileFleet
+            .devices
         case .protectHighAlerts, .protectDisconnected, .protectSignaturesBehind: .protectDashboard
         }
     }

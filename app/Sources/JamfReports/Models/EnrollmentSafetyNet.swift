@@ -50,37 +50,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         var scope: Date?
         var computers: Date?
 
-        static let userInfoKey = "safetyNetStamps"
-
-        var json: String? {
-            (try? Self.encoder.encode(self)).flatMap { String(data: $0, encoding: .utf8) }
-        }
-
         init(devices: Date?, scope: Date?, computers: Date?) {
             (self.devices, self.scope, self.computers) = (devices, scope, computers)
-        }
-
-        init?(json: String) {
-            guard let value = try? Self.decoder.decode(Self.self, from: Data(json.utf8))
-            else { return nil }
-            self = value
-        }
-
-        /// The stamps a navigation asks Computers to open with; only a post to Computers.
-        static func pending(from userInfo: [AnyHashable: Any]?, destination: Tab) -> String? {
-            destination == .devices ? userInfo?[userInfoKey] as? String : nil
-        }
-
-        private static var encoder: JSONEncoder {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .secondsSince1970
-            encoder.outputFormatting = [.sortedKeys]
-            return encoder
-        }
-        private static var decoder: JSONDecoder {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .secondsSince1970
-            return decoder
         }
     }
 

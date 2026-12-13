@@ -321,11 +321,6 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         XCTAssertNil(net.attentionSentence)
     }
 
-    func testStampsRoundTrip() throws {
-        let stamps = Net.Stamps(devices: day, scope: nil, computers: day)
-        XCTAssertEqual(Net.Stamps(json: try XCTUnwrap(stamps.json)), stamps)
-    }
-
     func testANeverCollectedListHasNoSection() throws {
         let dataDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("JRC-Net-\(UUID().uuidString)", isDirectory: true)

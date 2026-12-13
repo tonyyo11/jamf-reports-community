@@ -12,7 +12,7 @@ private func scored(_ record: DeviceInventoryRecord, _ policy: SecurityControlPo
 
 /// Verifies the per-device security state surfacing added in v2.1.0 PR 2.
 ///
-/// The Excel sheet, the DevicesView per-control glyph row, and the detail-panel
+/// The Excel sheet, the Devices list's per-control readings, and the detail-panel
 /// "Security State" section all read the five fields populated here. These tests
 /// cover the model layer; the view layer wraps these values in icons whose
 /// tone follows the same workspace policy verdicts as
@@ -218,8 +218,6 @@ final class DeviceSecurityStateTests: XCTestCase {
         XCTAssertEqual(snapshot([on, off, encrypting, unknown]).fileVaultPercent, 50)
         XCTAssertNil(snapshot([encrypting, unknown]).fileVaultPercent)
         XCTAssertNil(snapshot([]).fileVaultPercent)
-        XCTAssertEqual(DevicesView.fileVaultTileValue(nil), "—")
-        XCTAssertEqual(DevicesView.fileVaultTileValue(66.6), "67%")
     }
 
     /// An organization's FileVault words reach the share, the hardware-rule count and the
@@ -464,9 +462,10 @@ final class DeviceSecurityStateTests: XCTestCase {
             "UNENCRYPTED", hardwareEncrypted: true, short: true), "UNENCRYPTED")
     }
 
-    /// The CSV export names FileVault as the screen does, so a Mac the rule lowered does not
-    /// export UNENCRYPTED beside a clean risk.
-    func testDevicesCSVExportLabelsHardwareEncryptedFileVaultOff() {
+    /// The Devices export rates each Mac with the workspace's policy: the hardware rule at
+    /// warning lowers an Apple-silicon Mac's FileVault-off to a clean rating, not an Intel one's.
+    /// The list has no "hardware-encrypted" wording, so the FileVault column reads Off for both.
+    func testDevicesCSVExportRatesHardwareEncryptedFileVaultOffByThePolicy() {
         let macs = [
             DeviceInventoryService.recordFromComputer(
                 fileVaultOffComputer(id: 11, serial: "AS1", appleSilicon: true, model: "Mac14,2"),
@@ -476,41 +475,38 @@ final class DeviceSecurityStateTests: XCTestCase {
                     id: 12, serial: "IN1", appleSilicon: false, model: "MacBookPro14,1"),
                 source: "computers.json"),
         ]
-        let header = "Name,Serial,OS Version,User,Email,Department,FileVault,Last Check-in,Risk"
-        XCTAssertEqual(DevicesView.exportCSV(
-            devices: macs, policy: hardwareWarning, riskLevel: scoredLevel(hardwareWarning)), [
-            header,
-            "Lab-Mac-AS1,AS1,,,,,FileVault off (hardware-encrypted),,clean",
-            "Lab-Mac-IN1,IN1,,,,,UNENCRYPTED,,high",
-        ].joined(separator: "\n"))
-        XCTAssertEqual(DevicesView.exportCSV(
-            devices: macs, policy: .default, riskLevel: scoredLevel(.default)), [
-            header,
-            "Lab-Mac-AS1,AS1,,,,,UNENCRYPTED,,high",
-            "Lab-Mac-IN1,IN1,,,,,UNENCRYPTED,,high",
-        ].joined(separator: "\n"))
+        func rows(_ policy: SecurityControlPolicy) -> [String] {
+            let devices = macs.map { record -> FleetDevice in
+                var device = FleetDeviceConverters.device(
+                    mac: record, collected: Date(), policy: policy, patchCollected: false)
+                let risk = scored(record, policy)
+                (device.riskLevel, device.riskScore) = (risk.level, risk.score)
+                return device
+            }
+            return DeviceExport.csv(devices: devices, query: DeviceQuery(), resolved: .none)
+                .components(separatedBy: "\r\n").filter { !$0.isEmpty }
+        }
+        func body(_ policy: SecurityControlPolicy) -> [String] { Array(rows(policy).dropFirst()) }
+        XCTAssertEqual(body(hardwareWarning).map { $0.contains("Clean · 0") }, [true, false])
+        XCTAssertEqual(body(hardwareWarning).map { $0.contains("High · 15") }, [false, true])
+        XCTAssertEqual(body(.default).map { $0.contains("High · 15") }, [true, true])
+        XCTAssertTrue(body(hardwareWarning).allSatisfy { $0.contains(",Off,On,On,On,On,") })
     }
 
-    /// Device names, users and departments come from Jamf, where anyone who can name a Mac
-    /// can type a formula; a spreadsheet must open them as text.
+    /// Device names, users and serials come from Jamf, where anyone who can name a Mac can
+    /// type a formula; a spreadsheet must open them as text.
     func testTheDevicesCSVExportNeutralisesFormulaPrefixes() throws {
-        var mac = DeviceInventoryService.recordFromComputer(
-            fileVaultOffComputer(id: 11, serial: "AS1", appleSilicon: true, model: "Mac14,2"),
-            source: "computers.json")
-        mac.name = "=HYPERLINK(\"https://x\",\"y\")"
+        var mac = FleetDevice(
+            key: "k", source: .jamfProComputer, platform: .macOS,
+            name: "=HYPERLINK(\"https://x\",\"y\")", sourceID: "1", collected: Date())
         mac.serial = "-3+cmd"
         mac.osVersion = "\r=2"
         mac.user = "+1"
-        mac.email = "@sum"
-        mac.department = "\t=1"
-        let row = try XCTUnwrap(
-            DevicesView.exportCSV(
-                devices: [mac], policy: .default, riskLevel: scoredLevel(.default))
-                .components(separatedBy: "\n").dropFirst().first)
-        XCTAssertEqual(
-            row,
-            "\"\t=HYPERLINK(\"\"https://x\"\",\"\"y\"\")\",\t-3+cmd,\"\t\r=2\",\t+1,\t@sum,"
-                + "\t\t=1,UNENCRYPTED,,high")
+        let csv = DeviceExport.csv(devices: [mac], query: DeviceQuery(), resolved: .none)
+        let row = try XCTUnwrap(csv.components(separatedBy: "\r\n").dropFirst().first)
+        XCTAssertTrue(
+            row.hasPrefix(
+                "\"\t=HYPERLINK(\"\"https://x\"\",\"\"y\"\")\",\t-3+cmd,\"\t\r=2\",Unknown,\t+1,"), row)
     }
 
     func testCSVFieldNeutralisesALeadingTabOrCarriageReturn() {

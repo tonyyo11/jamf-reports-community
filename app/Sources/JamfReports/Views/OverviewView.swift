@@ -259,7 +259,7 @@ struct OverviewView: View {
         case .collect:
             runFirstCollect()
         default:
-            navigate(to: Tab(rawValue: step.destinationTab) ?? .sources)
+            navigate(to: Tab.resolving(step.destinationTab) ?? .sources)
         }
     }
 }

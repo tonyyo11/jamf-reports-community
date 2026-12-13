@@ -121,16 +121,12 @@ final class ChangeFilterTests: XCTestCase {
         XCTAssertNil(ChangeFilter.from(part, kind: .patchNoLongerListed), "count not measured")
     }
 
-    func testJSONRoundTripsThroughUserInfo() throws {
+    func testJSONRoundTrips() throws {
         let filter = ChangeFilter(
             kind: .becameStale, currentStamp: "20261102T060000",
             baselineStamp: "20261101T060000", fileVaultRule: "abcd", staleDays: 30,
             staleBasis: ["check_in"])
-        let info: [AnyHashable: Any] = filter.navigationUserInfo()
-        XCTAssertEqual(info["tab"] as? String, Tab.devices.rawValue)
-        let raw = try XCTUnwrap(ChangeFilter.pending(from: info, destination: .devices))
-        XCTAssertEqual(ChangeFilter(json: raw), filter)
-        XCTAssertNil(ChangeFilter.pending(from: info, destination: .overview))
+        XCTAssertEqual(ChangeFilter(json: try XCTUnwrap(filter.json)), filter)
         XCTAssertNil(ChangeFilter(json: #"{"kind":"joined","currentStamp":"../x","baselineStamp":"20261101T060000"}"#))
     }
 
@@ -411,14 +407,6 @@ final class ChangeFilterTests: XCTestCase {
         XCTAssertTrue(ChangeFilterResult(outcome: .unreadable(.tooLarge)).isStable)
         XCTAssertFalse(ChangeFilterResult(outcome: .unreadable(.undecodable)).isStable)
         XCTAssertFalse(ChangeFilterResult(outcome: .cancelled).isStable)
-    }
-
-    func testMacsWithNoMatchKeepNothing() {
-        let keep = DevicesView.changeKeep(ChangeFilterResult(outcome: .macs([MacKey(jamfID: "1")])),
-                                          match: nil)
-        var record = DeviceInventoryRecord.empty(id: "a", source: "computers.json")
-        record.jamfID = "1"
-        XCTAssertFalse(keep(record))
     }
 
     // MARK: - Banner

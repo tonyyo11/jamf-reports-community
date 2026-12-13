@@ -167,7 +167,8 @@ final class JamfCLIUpdateGuardTests: XCTestCase {
             WorkspaceStore.collectFailureToast(CLIBridgeError.toolUpdateInProgress,
                                                operation: "Refresh").style, .info)
         XCTAssertEqual(
-            DeviceLookupView.refreshRefusalToast(for: CLIBridgeError.toolUpdateInProgress)?.message,
+            WorkspaceStore.collectFailureToast(
+                CLIBridgeError.toolUpdateInProgress, operation: "Refresh").message,
             updating)
     }
 }

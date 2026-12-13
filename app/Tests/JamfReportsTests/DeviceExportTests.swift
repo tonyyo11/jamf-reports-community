@@ -113,4 +113,13 @@ final class DeviceExportTests: XCTestCase {
         XCTAssertTrue(DeviceColumns.shown(devices: [a, b, c], query: DeviceQuery())
             .contains(.fact(.fileVault)), "not reported is collected")
     }
+
+    func testTheRiskColumnIsTheLevelAndScore() {
+        var rated = device("a")
+        rated.riskLevel = .low
+        rated.riskScore = 5
+        let rows = lines(DeviceExport.csv(devices: [rated], query: DeviceQuery(), resolved: .none))
+        XCTAssertTrue(rows[0].contains(",Risk,"), rows[0])
+        XCTAssertTrue(rows[1].contains(",Low · 5,"), rows[1])
+    }
 }

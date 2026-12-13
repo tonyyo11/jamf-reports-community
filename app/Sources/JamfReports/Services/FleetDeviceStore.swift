@@ -34,7 +34,7 @@ final class FleetDeviceStore {
     @ObservationIgnored private var noBinaryCount: (revision: Int, count: Int)?
     @ObservationIgnored private var noBinaryInBand: (revision: Int, counts: [DevicePredicate: Int])?
 
-    /// The change comparison the Computers screen runs (`WorkspaceStore.resolveChangeFilter`),
+    /// The change comparison behind a change link (`WorkspaceStore.resolveChangeFilter`),
     /// set by the owning `WorkspaceStore`.
     @ObservationIgnored var resolveChange:
         (@MainActor (ChangeFilter, StaleRule, SecurityControlPolicy) async -> ChangeFilterResult)?
@@ -213,7 +213,7 @@ final class FleetDeviceStore {
     // MARK: - Resolve
 
     /// The device keys each `change` filter and the `noPrestage` predicate name, from the kept
-    /// Mac records, with the functions the Computers screen calls. Every set a predicate asks
+    /// Mac records, with the existing calculators. Every set a predicate asks
     /// for is settled, empty when it cannot be worked out; one no predicate asks for is absent.
     func resolve(_ query: DeviceQuery) async -> DeviceQueryInputs {
         var inputs = DeviceQueryInputs()
@@ -252,8 +252,7 @@ final class FleetDeviceStore {
         }
     }
 
-    /// Moved unchanged from the Computers screen's no-prestage filter: today's safety net, off
-    /// the main actor.
+    /// The no-prestage set from today's safety net, off the main actor.
     private static func noPrestageSerialKeys(
         source: Source, records: [DeviceInventoryRecord]
     ) async -> Set<String> {

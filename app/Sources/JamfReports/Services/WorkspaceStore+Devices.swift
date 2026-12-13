@@ -1,8 +1,8 @@
 import Foundation
 
 extension WorkspaceStore {
-    /// The rules the device list judges by: the loaded config's values the Computers screen
-    /// reads, and the issues block's crossed figures, whose reasons sort first.
+    /// The rules the device list judges by: the loaded config's stale, contact-gap, certificate
+    /// and security values, and the issues block's crossed figures, whose reasons sort first.
     func deviceRules(overLevel: Set<IssueFigure>) -> DeviceRules {
         let agent = RiskScoringService.configuredAgent(configState.securityAgents)
         return DeviceRules(

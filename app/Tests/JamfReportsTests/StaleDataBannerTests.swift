@@ -148,7 +148,7 @@ final class StaleDataBannerTests: XCTestCase {
 
     // MARK: - #12: .stale(at:) relative time is always finite (Epic #102)
     //
-    // DeviceLookupView.staleSince feeds StaleDataBanner(.stale(at:)) only when
+    // DevicePageView's staleSince feeds StaleDataBanner(.stale(at:)) only when
     // non-nil; on first launch (no manifest, no cache) it stays nil and the
     // banner is not rendered (`if let since = staleSince`). That nil path was
     // audited and confirmed safe. The remaining risk is the relative-time

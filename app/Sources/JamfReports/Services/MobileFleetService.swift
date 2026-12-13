@@ -1,8 +1,8 @@
 import Foundation
 
 /// Reads the latest mobile device snapshots from jamf-cli (`mobile-devices-list` and
-/// the config profiles) and prepares them for the `MobileFleetView`. Decoupled from
-/// the SwiftUI view for unit testing.
+/// the config profiles) for the device store, Fleet and the Overview. Decoupled from
+/// the SwiftUI views for unit testing.
 ///
 /// The view consumes a single `Snapshot` value containing device lists, KPI counts,
 /// OS distribution, and config profiles. Returns `.empty` when no mobile data
@@ -242,7 +242,7 @@ struct MobileFleetService: Sendable {
         return lhs.osVersion.compare(rhs.osVersion, options: .numeric) == .orderedDescending
     }
 
-    /// Everything the MobileFleetView needs from mobile device snapshots.
+    /// Everything the screens need from mobile device snapshots.
     /// Provides both light and rich device data sources, with computed KPIs
     /// preferring rich data when available.
     struct Snapshot: Sendable, Equatable {
@@ -348,7 +348,7 @@ struct MobileFleetService: Sendable {
         }
 
         /// Bucket count of supervised / unsupervised / unmanaged devices for the
-        /// MobileFleetView supervision donut, counted through
+        /// supervision counts, counted through
         /// `MobileFleetService.bucket(of:)` so the donut and the devices table's
         /// filter can never disagree about a device. The Unknown row appears
         /// only when some device falls in it; the other three always show.

@@ -57,7 +57,7 @@ struct SchoolTileValues: Equatable, Sendable {
 
     /// A tile's devices in the device list, carrying its count. No platform: a School workspace
     /// holds only School devices.
-    func query(_ filter: SchoolDevicesView.Filter) -> DeviceQuery {
+    func query(_ filter: SchoolDeviceFilter) -> DeviceQuery {
         func shown(_ count: Int?) -> ShownFigure? {
             count.map { ShownFigure(count: $0, figure: .other) }
         }

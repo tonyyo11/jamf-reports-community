@@ -28,8 +28,7 @@ final class SidebarVisibilityListTests: XCTestCase {
         let shown = SettingsView.toggleableGroups(environment: .demo).map(\.label)
         XCTAssertEqual(shown, sidebar.filter { shown.contains($0) })
         let fleet = SettingsView.toggleableGroups(environment: .demo).first { $0.label == "FLEET" }
-        XCTAssertEqual(
-            fleet?.tabs, [.mobileFleet, .deviceLookup, .protectDashboard, .groupInventory])
+        XCTAssertEqual(fleet?.tabs, [.protectDashboard, .groupInventory])
         XCTAssertFalse(shown.contains("SYSTEM"), "Settings is core, so its group is empty")
     }
 
@@ -38,7 +37,7 @@ final class SidebarVisibilityListTests: XCTestCase {
         let school = SettingsView.toggleableGroups(
             environment: SchoolWorkspaceTests.env(.jamfSchool)).flatMap(\.tabs)
         XCTAssertEqual(Set(school), Tab.schoolTabs.filter { !$0.isCoreTab })
-        XCTAssertFalse(school.contains(.schoolDevices), "Devices is the School core tab")
+        XCTAssertFalse(school.contains(.devices), "Devices is the School core tab")
         XCTAssertTrue(school.contains(.fleet), "a School workspace has Fleet, and may hide it")
         XCTAssertFalse(school.contains(.protectDashboard))
         let withProtect = SettingsView.toggleableGroups(

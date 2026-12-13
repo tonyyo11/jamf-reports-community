@@ -120,8 +120,6 @@ final class ContactGapFindingsTests: XCTestCase {
         XCTAssertTrue(record.carriesDates)
         XCTAssertEqual(record.daysSinceContact, 3)
         XCTAssertEqual(record.lastContact, checkIn, "the check-in's text is unchanged")
-        XCTAssertEqual(DevicesView.contactText(record),
-                       ISO8601DateFormatter().string(from: try XCTUnwrap(record.contactDate)))
     }
 
     func testAComputersRecordWithoutALastContactHasNone() {
@@ -131,7 +129,6 @@ final class ContactGapFindingsTests: XCTestCase {
             ],
         ], source: "computers.json")
         XCTAssertNil(record.contactDate)
-        XCTAssertEqual(DevicesView.contactText(record), "")
     }
 
     func testComplianceAndCSVRecordsCarryTheDatesTheySupplyAndNotMarkedDated() {

@@ -302,18 +302,22 @@ final class AccessibilitySweepTests: XCTestCase {
     }
 
     /// A stale School device says so in words, not only in the warning color.
+    @MainActor
     func testSchoolDeviceStaleStateIsSpoken() {
         let now = Date()
         let device = SchoolFleetService.Device(
             id: "1", name: "iPad", serial: "S1", model: "iPad", os: "iPadOS 18",
             isManaged: true, isSupervised: true,
             lastCheckin: now.addingTimeInterval(-45 * 86_400), inTrash: false)
-        XCTAssertEqual(
-            SchoolDevicesTable.checkinAccessibilityValue(device, stale: true, now: now),
-            "Stale, 45 days ago")
-        XCTAssertEqual(
-            SchoolDevicesTable.checkinAccessibilityValue(device, stale: false, now: now),
-            "45 days ago")
+        var listed = FleetDeviceConverters.device(
+            school: device, collected: now, detail: nil, detailFailedAt: nil, location: nil)
+        let rule = StaleRule(days: 30)
+        let text = DeviceColumns.text(.lastContact, of: listed)
+        listed.staleAge = .days(45)
+        listed.reasons = [.stale]
+        XCTAssertEqual(DeviceCell.contactAccessibilityValue(listed, rule: rule), "Stale, \(text)")
+        listed.reasons = []
+        XCTAssertEqual(DeviceCell.contactAccessibilityValue(listed, rule: rule), text)
     }
 
     /// Icon-only remove buttons say what they remove.

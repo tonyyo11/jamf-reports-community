@@ -476,7 +476,7 @@ final class ReportEngineTests: XCTestCase {
     }
 
     /// staleCount must agree with DeviceInventorySnapshot.staleCount(thresholdDays:) —
-    /// the same computation DevicesView uses for its "Stale" stat tile.
+    /// the same computation the Devices list uses for its stale count.
     func testSummaryStaleCountAgreesWithDeviceInventorySnapshot() throws {
         let staleDays = 30
         var buf: [DeviceInventoryRecord] = []
@@ -495,7 +495,7 @@ final class ReportEngineTests: XCTestCase {
         buf.append(contentsOf: [r1, r2, r3, r4, r5])
         let records = buf
 
-        // DeviceInventorySnapshot.staleCount is what DevicesView shows.
+        // DeviceInventorySnapshot.staleCount is what the Devices list shows.
         let devSnapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
             generatedAt: "", generatedDate: nil, isDemo: false)
@@ -514,7 +514,7 @@ final class ReportEngineTests: XCTestCase {
         XCTAssertEqual(engineStaleCount, 2, "90 and 200 days are stale; 30 is not")
 
         XCTAssertEqual(engineStaleCount, uiStaleCount,
-            "Engine staleCount (\(engineStaleCount)) must match DevicesView stat tile " +
+            "Engine staleCount (\(engineStaleCount)) must match the Devices list count " +
             "(\(uiStaleCount)) for the same threshold (\(staleDays)d)")
     }
 

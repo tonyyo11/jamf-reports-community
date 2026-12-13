@@ -371,11 +371,12 @@ final class ManualCollectTickLockTests: XCTestCase {
         XCTAssertEqual(written, [], "no Run History record for a refused collect")
     }
 
-    func testDeviceLookupSaysWhyItsRefreshWasRefused() {
-        let toast = DeviceLookupView.refreshRefusalToast(for: CLIBridgeError.tickLockHeld)
-        XCTAssertEqual(toast?.message, busy)
-        XCTAssertNil(DeviceLookupView.refreshRefusalToast(for: CLIBridgeError.executableNotFound),
-                     "other failures stay in the log, as before")
+    func testARefreshSaysWhyItWasRefused() {
+        let toast = WorkspaceStore.collectFailureToast(
+            CLIBridgeError.tickLockHeld, operation: "Refresh")
+        XCTAssertEqual(toast.message, busy)
+        XCTAssertFalse(CLIBridgeError.executableNotFound.isCollectRefusal,
+                       "another failure is not a refusal")
     }
 
     // MARK: - Automatic collects hold it too

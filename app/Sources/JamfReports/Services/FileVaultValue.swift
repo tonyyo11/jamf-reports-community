@@ -1,7 +1,7 @@
 import Foundation
 
 /// The one reader of a Mac's raw FileVault value in a `computers` snapshot item, for the
-/// Computers screen, the Device Security State sheet and Fleet Drift.
+/// device store, the Device Security State sheet and Fleet Drift.
 enum FileVaultValue {
     private static let paths: [[String]] = [
         ["diskEncryption", "bootPartitionEncryptionDetails", "partitionFileVault2State"],

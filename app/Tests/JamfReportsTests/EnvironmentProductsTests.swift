@@ -48,14 +48,10 @@ final class EnvironmentProductsTests: XCTestCase {
 
     func testProTabsFollowPlatformProtectAndComposition() {
         let pro = tabs(env(.jamfPro))
-        XCTAssertFalse(pro.contains(.schoolDevices))
         XCTAssertFalse(pro.contains(.complianceBenchmarks))
         XCTAssertFalse(pro.contains(.protectDashboard))
-        XCTAssertTrue(pro.contains(.mobileFleet))
         XCTAssertTrue(tabs(env(.jamfPro, .platform)).contains(.complianceBenchmarks))
         XCTAssertTrue(tabs(env(.jamfPro, .protect)).contains(.protectDashboard))
-        XCTAssertFalse(tabs(env(.jamfPro, composition: .macsOnly)).contains(.mobileFleet))
-        XCTAssertTrue(tabs(env(.jamfPro, composition: .mixed)).contains(.mobileFleet))
     }
 
     func testSchoolTabs() {
@@ -72,9 +68,8 @@ final class EnvironmentProductsTests: XCTestCase {
         ])
     }
 
-    func testDemoKeepsEveryTabButSchoolDevices() {
-        XCTAssertEqual(
-            tabs(.demo), Set(Tab.allCases).subtracting([.schoolDevices]))
+    func testDemoKeepsEveryTab() {
+        XCTAssertEqual(tabs(.demo), Set(Tab.allCases))
     }
 
     func testConfigTabsFollowTheProducts() {

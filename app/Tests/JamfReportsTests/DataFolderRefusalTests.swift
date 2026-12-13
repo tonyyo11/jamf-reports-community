@@ -40,8 +40,6 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(DeviceInventoryService.sourceDates(profile: profile, demoMode: false).isEmpty)
         XCTAssertNil(DeviceInventoryService.cachedComputerRecords(profile: profile))
 
-        let lookup = DeviceLookupIndex.read(profile: profile)
-        XCTAssertTrue(lookup.lastError?.hasPrefix("jamf_cli.data_dir is not used: ") == true)
         XCTAssertTrue(SourcesView.newestSnapshots(kinds: ["computers"], profile: profile).isEmpty)
     }
 

@@ -195,7 +195,7 @@ struct ContentView: View {
                     .flatMap(AddSheetPlan.NewProduct.init(rawValue:)))
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToTab)) { note in
-                if let raw = note.userInfo?["tab"] as? String, let newTab = Tab(rawValue: raw) {
+                if let raw = note.userInfo?["tab"] as? String, let newTab = Tab.resolving(raw) {
                     let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
                     if let refusal = visibility.navigationRefusal(to: newTab) {
                         workspace.toast = Toast(
@@ -203,14 +203,6 @@ struct ContentView: View {
                             action: visibility.isAvailable(newTab) ? .settings : nil)
                         return
                     }
-                    workspace.pendingDevicesFilter = DevicesView.DeviceFilter.pending(
-                        from: note.userInfo, destination: newTab)
-                    workspace.pendingMobileFilter = MobileFinding.pending(
-                        from: note.userInfo, destination: newTab)
-                    workspace.pendingChangeFilter = ChangeFilter.pending(
-                        from: note.userInfo, destination: newTab)
-                    workspace.pendingSafetyNetStamps = EnrollmentSafetyNet.Stamps.pending(
-                        from: note.userInfo, destination: newTab)
                     workspace.takeDeviceLink(note.userInfo, destination: newTab)
                     workspace.pendingAuditSection = newTab == .audit
                         ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
@@ -327,7 +319,6 @@ struct ContentView: View {
         case .overview:          L("FLEET")
         case .fleet:             L("WORKSPACE SUMMARY")
         case .devices:           L("INVENTORY")
-        case .deviceLookup:      L("LOOKUP")
         case .trends:            TrendRange(rawValue: defaultTrendRangeRaw)?.rawValue ?? TrendRange.w4.rawValue
         case .audit:             L("HEALTH & HYGIENE")
         // Demo mode always shows the schedules list (see `AutomationTab`).
@@ -352,9 +343,7 @@ struct ContentView: View {
         case .extensionAttributes: L("COVERAGE & VALUES")
         case .outreach:          L("STALE TIERS")
         case .protectDashboard:  L("ALERTS & AGENTS")
-        case .mobileFleet:       L("IOS · IPADOS")
         case .groupInventory:    L("CLASSIC API")
-        case .schoolDevices:     L("JAMF SCHOOL")
         }
     }
 
@@ -472,7 +461,6 @@ struct TabPage: View {
             }
         case .fleet:             FleetView()
         case .devices:           DeviceListView()
-        case .deviceLookup:      DeviceLookupView()
         case .trends:            TrendsView()
         case .audit:             AuditView()
         case .reports:           ReportsView()
@@ -494,9 +482,7 @@ struct TabPage: View {
         case .extensionAttributes: ExtensionAttributesView()
         case .outreach:          OutreachView()
         case .protectDashboard:  ProtectView()
-        case .mobileFleet:       MobileFleetView()
         case .groupInventory:    GroupsView()
-        case .schoolDevices:     SchoolDevicesView()
         }
     }
 }

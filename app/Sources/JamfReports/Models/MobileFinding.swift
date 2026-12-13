@@ -221,19 +221,4 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
             predicates: [.reason(AttentionReason(mobile: self) ?? .stale)],
             shown: ShownFigure(count: count, figure: .other))
     }
-
-    /// The `.navigateToTab` userInfo key that carries a filter's raw value.
-    static let userInfoKey = "mobileFilter"
-
-    /// The post that opens Mobile Devices with this filter applied.
-    func navigationUserInfo() -> [String: String] {
-        ["tab": Tab.mobileFleet.rawValue, Self.userInfoKey: rawValue]
-    }
-
-    /// The filter a navigation asks Mobile Devices to open with: only a post to that tab
-    /// carries one, so a request meant for another tab cannot wait for a later visit.
-    static func pending(from userInfo: [AnyHashable: Any]?, destination: Tab) -> String? {
-        guard destination == .mobileFleet else { return nil }
-        return userInfo?[userInfoKey] as? String
-    }
 }

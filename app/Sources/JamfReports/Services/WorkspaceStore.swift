@@ -86,16 +86,6 @@ final class WorkspaceStore {
     /// with automation health, empty in demo mode and until the new profile's pass after a switch.
     var splitCollectRows: [SplitCollectRow] = []
     var globalStatus: String? = nil
-    /// A Devices filter another screen asked for (`DevicesView.DeviceFilter` raw value),
-    /// held until Devices appears and applies it, since the view does not exist when the
-    /// navigation is posted.
-    var pendingDevicesFilter: String? = nil
-    /// The same for Mobile Devices (`MobileFinding` raw value), from a Health Audit count.
-    var pendingMobileFilter: String? = nil
-    /// A "Since last collect" count to open in Computers (`ChangeFilter` JSON).
-    var pendingChangeFilter: String? = nil
-    /// The lists the No prestage count came from (`EnrollmentSafetyNet.Stamps` JSON).
-    var pendingSafetyNetStamps: String? = nil
     /// The query a link asked the Devices list to open with, held until the list applies it.
     var pendingDeviceQuery: DeviceQuery? = nil
 
@@ -1333,21 +1323,6 @@ final class WorkspaceStore {
 
     // MARK: Console deep-links
 
-    /// Returns the Jamf Pro Computers list URL (no device ID) for the active profile,
-    /// suitable for opening a search context in the console browser.
-    func computerListURL() -> URL? {
-        let rawServer = activeProfileURL()
-        guard !rawServer.isEmpty, rawServer != "(jamf-cli profile)" else { return nil }
-        let normalized = rawServer.contains("://") ? rawServer : "https://\(rawServer)"
-        guard var components = URLComponents(string: normalized),
-              components.scheme?.isEmpty == false,
-              components.host?.isEmpty == false else { return nil }
-        let sep = components.path.hasSuffix("/") ? "" : "/"
-        components.path = components.path + sep + "computers.html"
-        components.queryItems = nil
-        return components.url
-    }
-
     /// Returns the Jamf Pro console URL for a computer, or nil if the active
     /// profile has no server URL or the URL is malformed.
     ///
@@ -1628,22 +1603,29 @@ final class WorkspaceStore {
 /// Routes the active screen. `Tab` is the source of truth for which detail view
 /// the `NavigationSplitView` renders, and the title shown in the toolbar.
 enum Tab: String, CaseIterable, Identifiable, Hashable {
-    case overview, fleet, devices, deviceLookup, trends, audit, reports, schedules, runs
+    case overview, fleet, devices, trends, audit, reports, schedules, runs
     case config, customize, sources, backups, settings, onboarding
     case securityPosture, compliancePosture, complianceBenchmarks
     case patch, updates, ddmBlueprints
     case policyProfile, extensionAttributes
-    case outreach, protectDashboard, mobileFleet, groupInventory
-    case schoolDevices
+    case outreach, protectDashboard, groupInventory
 
     var id: String { rawValue }
+
+    /// A stored or posted tab name, with the names of the device screens 2.13 folded into
+    /// Devices (Device Lookup, Mobile Devices, Jamf School Devices) read as Devices.
+    static func resolving(_ raw: String) -> Tab? {
+        switch raw {
+        case "deviceLookup", "mobileFleet", "schoolDevices": .devices
+        default: Tab(rawValue: raw)
+        }
+    }
 
     var label: String {
         switch self {
         case .overview:          L("Overview")
         case .fleet:             L("Fleet")
         case .devices:           L("Devices")
-        case .deviceLookup:      L("Device Lookup")
         case .trends:            L("Trends")
         case .audit:             L("Health Audit")
         case .reports:           L("Generated")
@@ -1665,9 +1647,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .extensionAttributes: L("Extension Attributes")
         case .outreach:          L("Offline Outreach")
         case .protectDashboard:  L("Jamf Protect")
-        case .mobileFleet:       L("Mobile Devices")
         case .groupInventory:    L("Groups & Searches")
-        case .schoolDevices:     L("Devices")
         }
     }
 
@@ -1676,7 +1656,6 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .overview:          "house"
         case .fleet:             "rectangle.grid.2x2"
         case .devices:           "laptopcomputer"
-        case .deviceLookup:      "magnifyingglass"
         case .trends:            "chart.line.uptrend.xyaxis"
         case .audit:             "shield.checkered"
         case .reports:           "doc.text"
@@ -1698,9 +1677,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .extensionAttributes: "tag.fill"
         case .outreach:          "envelope.badge"
         case .protectDashboard:  "shield.lefthalf.filled"
-        case .mobileFleet:       "ipad"
         case .groupInventory:    "rectangle.3.group"
-        case .schoolDevices:     "ipad.and.iphone"
         }
     }
 
@@ -1712,7 +1689,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     /// summary (`ReportEngine.writeSchoolSummary`), and Fleet, whose platform section builds
     /// from that summary. Applied by `TabVisibility.limited(to:)`, never stored.
     static let schoolTabs: Set<Tab> = [
-        .overview, .fleet, .devices, .schoolDevices, .trends, .reports, .schedules, .runs,
+        .overview, .fleet, .devices, .trends, .reports, .schedules, .runs,
         .config, .sources, .settings, .onboarding,
     ]
 
@@ -1721,14 +1698,14 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     /// configuration. Everything else is toggleable via `TabVisibility`.
     var isCoreTab: Bool {
         switch self {
-        case .overview, .devices, .schoolDevices, .sources, .settings, .onboarding:
+        case .overview, .devices, .sources, .settings, .onboarding:
             return true
-        case .fleet, .deviceLookup, .trends, .audit, .reports,
+        case .fleet, .trends, .audit, .reports,
              .schedules, .runs, .config, .customize, .backups,
              .securityPosture, .compliancePosture, .complianceBenchmarks,
              .patch, .updates, .ddmBlueprints,
              .policyProfile, .extensionAttributes,
-             .outreach, .protectDashboard, .mobileFleet, .groupInventory:
+             .outreach, .protectDashboard, .groupInventory:
             return false
         }
     }
@@ -1748,8 +1725,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
             .init(label: L("REPORTS"),
                   items: [.overview, .fleet, .trends, .audit, .reports]),
             .init(label: L("FLEET"),
-                  items: [.devices, .schoolDevices, .mobileFleet, .deviceLookup, .protectDashboard,
-                          .groupInventory]),
+                  items: [.devices, .protectDashboard, .groupInventory]),
             .init(label: L("POSTURE"),
                   items: [.securityPosture, .compliancePosture, .complianceBenchmarks, .outreach]),
             .init(label: L("OPERATIONS"),
@@ -1819,10 +1795,9 @@ struct TabVisibility: Sendable, Equatable {
             keep = [.overview, .protectDashboard, .trends, .reports, .schedules, .runs, .config,
                     .sources, .settings, .onboarding]
         } else {
-            var out: Set<Tab> = [.schoolDevices]
+            var out: Set<Tab> = []
             if !environment.has(.platform) { out.insert(.complianceBenchmarks) }
             if !environment.has(.protect) { out.insert(.protectDashboard) }
-            if environment.composition == .macsOnly { out.insert(.mobileFleet) }
             copy.unavailable = out
             return copy
         }
@@ -1850,7 +1825,7 @@ struct TabVisibility: Sendable, Equatable {
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        let tabs = parts.compactMap { Tab(rawValue: $0) }
+        let tabs = parts.compactMap { Tab.resolving($0) }
         return TabVisibility(hidden: Set(tabs))
     }
 

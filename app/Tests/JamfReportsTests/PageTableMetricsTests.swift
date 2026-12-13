@@ -40,16 +40,12 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertEqual(PageTableMetrics.contentHeight(rows: 4, rowHeight: 40), 206)
     }
 
-    /// Mobile Devices' two-profile table scrolled and clipped its first row on macOS 27.3:
-    /// measured, it needs a 27 pt header, 5 pt above the first row, two 23 pt rows and 9 pt
-    /// below the last. The height it is given must hold all of it.
+    /// A two-row table scrolled and clipped its first row on macOS 27.3: measured, it needs a
+    /// 27 pt header, 5 pt above the first row, two 23 pt rows and 9 pt below the last. The
+    /// height it is given must hold all of it.
     func testATwoRowTableHoldsItsHeaderInsetsAndRows() {
         let needed: CGFloat = 27 + 5 + 2 * 23 + 9
         XCTAssertGreaterThanOrEqual(
-            PageTableMetrics.contentHeight(rows: 2, rowHeight: FleetView.profileRowHeight),
-            needed)
-        XCTAssertGreaterThanOrEqual(
-            FleetView.tableHeight(rows: 2, rowHeight: FleetView.profileRowHeight,
-                                        cap: 280), needed)
+            PageTableMetrics.contentHeight(rows: 2, rowHeight: 23), needed)
     }
 }

@@ -45,8 +45,7 @@ extension DemoData {
 extension DemoData {
     // nonisolated: evaluated from the static-let initializer, which Swift 6.0
     // treats as a nonisolated context (6.1+ tolerates the isolated call).
-    // Internal so the demo tests can check the fleet it builds. Moved from MobileFleetView,
-    // which Fleet and the Devices list outlive.
+    // Internal so the demo tests can check the fleet it builds.
     nonisolated static func makeDemoSnapshot() -> MobileFleetService.Snapshot {
         let devices: [MobileDeviceInventoryItem] =
             (1...mobileDeviceCount).map(makeDemoDevice)

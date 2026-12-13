@@ -158,4 +158,17 @@ final class FleetDeviceConvertersTests: XCTestCase {
         let keys = FleetDeviceStore.schoolDevices(snapshot, locations: [:]).map(\.key)
         XCTAssertEqual(keys, ["serial:abc", "serial:abc#2"])
     }
+
+    /// jamf-cli's flat list shape carries name, serial and model at the top level.
+    func testAMobileListRowInTheFlatShapeKeepsItsIdentity() throws {
+        let row = try JSONDecoder().decode(MobileDeviceListRow.self, from: Data("""
+            {"id":"1","name":"Device 83","serialNumber":"CA44FE1260A3","model":"iPhone 5 (CDMA)"}
+            """.utf8))
+        let device = FleetDeviceConverters.device(mobileRow: row, collected: collected)
+        XCTAssertEqual(device.sourceID, "1")
+        XCTAssertEqual(device.name, "Device 83")
+        XCTAssertEqual(device.serial, "CA44FE1260A3")
+        XCTAssertEqual(device.model, "iPhone 5 (CDMA)")
+        XCTAssertEqual(device.source, .jamfProMobile)
+    }
 }

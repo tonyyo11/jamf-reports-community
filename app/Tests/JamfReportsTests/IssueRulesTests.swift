@@ -269,8 +269,8 @@ final class IssueRulesTests: XCTestCase {
     func testLinks() {
         XCTAssertNil(IssueFigure.staleMacs.link(in: school))
         XCTAssertEqual(IssueFigure.staleMacs.link(in: pro), .outreach)
-        XCTAssertEqual(IssueFigure.jailbroken.link(in: school), .schoolDevices)
-        XCTAssertEqual(IssueFigure.jailbroken.link(in: pro), .mobileFleet)
+        XCTAssertEqual(IssueFigure.jailbroken.link(in: school), .devices)
+        XCTAssertEqual(IssueFigure.jailbroken.link(in: pro), .devices)
     }
 
     func testProtectFigureRow() {

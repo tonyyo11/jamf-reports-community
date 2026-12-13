@@ -369,7 +369,7 @@ final class CountLinkParityTests: XCTestCase {
             snapshot: DemoData.schoolSnapshot, staleDays: rule.days, now: now)
         let managed = try XCTUnwrap(values.managed?.met)
         let supervised = try XCTUnwrap(values.supervised?.met)
-        let expected: [(SchoolDevicesView.Filter, [DevicePredicate], Int)] = [
+        let expected: [(SchoolDeviceFilter, [DevicePredicate], Int)] = [
             (.all, [], values.total), (.managed, [.reading(.managed, .on)], managed),
             (.supervised, [.reading(.supervised, .on)], supervised),
             (.stale, [.reason(.stale)], values.stale),

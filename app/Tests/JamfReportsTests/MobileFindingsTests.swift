@@ -332,19 +332,6 @@ final class MobileFindingsTests: XCTestCase {
 
     // MARK: - Navigation and actions
 
-    func testACountOpensMobileDevicesWithItsFilter() {
-        for kind in MobileFinding.allCases {
-            let info = kind.navigationUserInfo()
-            XCTAssertEqual(info["tab"], Tab.mobileFleet.rawValue)
-            XCTAssertEqual(
-                MobileFinding.pending(from: info, destination: .mobileFleet), kind.rawValue)
-            XCTAssertEqual(MobileFinding(rawValue: kind.rawValue), kind)
-            XCTAssertNil(MobileFinding.pending(from: info, destination: .devices),
-                         "a request is held only for Mobile Devices")
-        }
-        XCTAssertNil(MobileFinding.pending(from: ["tab": "mobileFleet"], destination: .mobileFleet))
-    }
-
     func testEveryMobileFindingRoutesToItsDevicesWhateverItsWords() throws {
         let (snapshot, context) = try loaded()
         let list = mobileDevicesFindings(snapshot, context: context)

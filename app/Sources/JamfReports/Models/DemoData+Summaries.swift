@@ -350,7 +350,7 @@ extension DemoData {
         return kind == .patchStarted ? macs.map(\.patchFailureCount).reduce(0, +) : macs.count
     }
 
-    /// What the Computers screen shows for a demo count; reads no disk.
+    /// What the screens show for a demo count; reads no disk.
     static func changeFilterResult(for kind: ChangeKind) -> ChangeFilterResult {
         if kind == .left { return ChangeFilterResult(outcome: .left(demoLeftMacs)) }
         let keys = demoChangeMacs(kind).map { MacKey(jamfID: $0.jamfID, serial: $0.serial) }

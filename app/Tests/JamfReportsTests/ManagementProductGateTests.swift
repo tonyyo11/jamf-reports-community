@@ -34,17 +34,6 @@ final class ManagementProductGateTests: XCTestCase {
             config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook())
         XCTAssertThrowsError(try dash.writeManagementHealth(), kind)
         XCTAssertNil(dash.workbook.sheet(named: "Management Health"), kind)
-        let rows = DevicesView.buildRows(
-            devices: inventory.devices, query: "", osFilter: nil, filter: .management,
-            sortOrder: [], policy: .default, staleRule: StaleRule(days: 30), contactGapDays: 14, now: Date(),
-            needsManagementAttention: { _ in true },
-            searchableText: { $0.searchableText },
-            risk: { device in
-                RiskScoringService.risk(
-                    for: device, agentCheck: nil, policy: .default,
-                    staleRule: StaleRule(days: 30), now: Date())
-            })
-        XCTAssertTrue(rows.isEmpty, kind)
     }
 
     func testAJamfSchoolWorkspaceHasNoManagementSurface() throws {

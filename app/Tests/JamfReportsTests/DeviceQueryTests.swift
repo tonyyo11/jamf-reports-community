@@ -185,4 +185,82 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertEqual(order(false), ["crit", "high2", "high1", "med", "low", "none"])
         XCTAssertEqual(order(true), ["low", "med", "high1", "high2", "crit", "none"])
     }
+
+    /// Same level and score keep name order, whichever way risk sorts.
+    func testEqualRisksKeepNameOrder() {
+        func rated(_ key: String, _ level: DeviceRisk.Level, _ score: Int) -> FleetDevice {
+            var mac = device(key)
+            mac.riskLevel = level
+            mac.riskScore = score
+            return mac
+        }
+        let devices = [rated("c", .high, 22), rated("d", .low, 0), rated("b", .high, 22),
+                       rated("a", .high, 22), rated("z", .high, 12)]
+        for ascending in [false, true] {
+            let order = DeviceSort(column: DeviceSort.risk, ascending: ascending)
+                .sorted(devices).map(\.key)
+            XCTAssertEqual(order, ascending ? ["d", "z", "a", "b", "c"] : ["a", "b", "c", "z", "d"])
+        }
+    }
+
+    /// Oldest contact first; a Mac with no date sorts last, ascending or not.
+    func testLastContactSortsByDateAndAMissingDateLast() {
+        func seen(_ key: String, daysAgo: Int?) -> FleetDevice {
+            var mac = device(key)
+            mac.lastContact = daysAgo.map {
+                LastContact(date: Date(timeIntervalSince1970: 1_800_000_000 - Double($0) * 86_400),
+                            kind: .checkIn)
+            }
+            return mac
+        }
+        let devices = [seen("old", daysAgo: 90), seen("never", daysAgo: nil),
+                       seen("today", daysAgo: 0), seen("mid", daysAgo: 7)]
+        func order(_ ascending: Bool) -> [String] {
+            DeviceSort(column: DeviceSort.lastContact, ascending: ascending)
+                .sorted(devices).map(\.key)
+        }
+        XCTAssertEqual(order(true), ["old", "mid", "today", "never"])
+        XCTAssertEqual(order(false), ["today", "mid", "old", "never"])
+    }
+
+    func testPatchSortsByFailureCountWithTiesInNameOrder() {
+        func patched(_ key: String, _ failures: Int) -> FleetDevice {
+            var mac = device(key)
+            mac.readings[.patchFailures] = .value("\(failures)")
+            return mac
+        }
+        let devices = [patched("b", 2), patched("c", 0), patched("a", 2), patched("d", 5)]
+        func order(_ ascending: Bool) -> [String] {
+            DeviceSort(column: DeviceFact.patchFailures.rawValue, ascending: ascending)
+                .sorted(devices).map(\.key)
+        }
+        XCTAssertEqual(order(true), ["c", "a", "b", "d"])
+        XCTAssertEqual(order(false), ["d", "a", "b", "c"])
+    }
+
+    /// A request is held only for a navigation to Devices, so a stale one cannot apply to a
+    /// later visit.
+    func testAQueryRidesOnlyANavigationToDevices() {
+        let carried = DeviceQuery(predicates: [.reason(.jailbroken)])
+        let info = carried.navigationUserInfo()
+        XCTAssertEqual(DeviceQuery.pending(from: info, destination: .devices), carried)
+        XCTAssertNil(DeviceQuery.pending(from: info, destination: .overview))
+        XCTAssertNil(DeviceQuery.pending(from: ["tab": Tab.devices.rawValue], destination: .devices),
+                     "a plain visit keeps the list as it was")
+        XCTAssertNil(DeviceQuery.pending(from: nil, destination: .devices))
+    }
+
+    func testARefusedLinkIsToldAndAPlainVisitIsNot() {
+        var bad = DeviceQuery(predicates: [.change(ChangeFilter(
+            kind: .joined, currentStamp: "../x", baselineStamp: "20261012T080000"))])
+            .navigationUserInfo()
+        XCTAssertNil(DeviceQuery.pending(from: bad, destination: .devices))
+        XCTAssertTrue(DeviceQuery.refusedLink(bad, destination: .devices))
+        XCTAssertFalse(DeviceQuery.refusedLink(bad, destination: .audit))
+        bad[DeviceQuery.userInfoKey] = "{not json"
+        XCTAssertTrue(DeviceQuery.refusedLink(bad, destination: .devices))
+        XCTAssertFalse(DeviceQuery.refusedLink(
+            DeviceQuery().navigationUserInfo(), destination: .devices))
+        XCTAssertFalse(DeviceQuery.refusedLink(["tab": "devices"], destination: .devices))
+    }
 }

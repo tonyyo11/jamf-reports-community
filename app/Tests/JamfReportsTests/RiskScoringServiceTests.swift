@@ -423,4 +423,54 @@ final class RiskScoringServiceTests: XCTestCase {
         XCTAssertFalse(atDefault.sipEnabled)
         XCTAssertFalse(atDefault.firewallEnabled)
     }
+
+    // MARK: - One rating per Mac (the list pill, the page badge, the export and the sort read it)
+
+    /// Invented values, shaped like the `computers` snapshot's: every control on.
+    private func healthyMac(daysSinceContact: Int?) -> DeviceInventoryRecord {
+        var mac = DeviceInventoryRecord.empty(id: "serial:LAB1", source: "computers.json")
+        mac.name = "Lab-Mac-01"
+        mac.serial = "LAB1"
+        mac.fileVault = "ENCRYPTED"
+        mac.sip = "ENABLED"
+        mac.firewall = "true"
+        mac.gatekeeper = "APP_STORE_AND_IDENTIFIED_DEVELOPERS"
+        mac.bootstrapToken = "ESCROWED"
+        mac.daysSinceContact = daysSinceContact
+        return mac
+    }
+
+    func testAMacStaleOverNinetyDaysWithNothingElseWrongIsLowNotCritical() {
+        let mac = healthyMac(daysSinceContact: 120)
+        XCTAssertEqual(mac.securityGapCount(policy: .default), 0)
+
+        let risk = RiskScoringService.risk(
+            for: mac, policy: .default, staleRule: Self.rule, now: Date())
+        XCTAssertEqual(risk.triggered.map(\.factor), [.staleOffline])
+        XCTAssertEqual(risk.score, 5)
+        XCTAssertEqual(risk.level, .low)
+    }
+
+    /// Patch failures have their own column and filter; with nothing else wrong they are no
+    /// longer a Critical rating of their own.
+    func testPatchFailuresAloneAreNotCritical() {
+        var mac = healthyMac(daysSinceContact: 2)
+        mac.patchFailures = (1...3).map {
+            DevicePatchFailure(
+                title: "App \($0)", status: "Failed", date: "2026-10-01", latestVersion: "1.0")
+        }
+        let risk = RiskScoringService.risk(
+            for: mac, policy: .default, staleRule: Self.rule, now: Date())
+        XCTAssertLessThan(risk.level, .critical)
+        XCTAssertTrue(risk.triggered.isEmpty)
+    }
+
+    func testTheSecurityAgentFactorReachesTheRating() {
+        let down = RiskScoringService.SecurityAgentCheck(
+            value: "Missing", connectedValue: "Installed")
+        let risk = RiskScoringService.risk(
+            for: healthyMac(daysSinceContact: 1), agentCheck: down, policy: .default,
+            staleRule: Self.rule, now: Date())
+        XCTAssertEqual(risk.triggered.map(\.factor), [.securityAgentDisconnected])
+    }
 }

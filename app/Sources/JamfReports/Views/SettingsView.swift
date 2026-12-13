@@ -1242,9 +1242,9 @@ struct SettingsView: View {
         ExperimentalBadge()
     }
 
-    /// The inventory tab as this workspace's sidebar names it: Devices on Jamf School.
+    /// The inventory tab as the sidebar names it.
     private var inventoryTabLabel: String {
-        (workspace.isSchoolWorkspace ? Tab.schoolDevices : Tab.devices).label
+        Tab.devices.label
     }
 
     private var sidebarVisibilityCard: some View {

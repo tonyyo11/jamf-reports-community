@@ -21,14 +21,14 @@ final class QolFleetDrillDownTests: XCTestCase {
         }
     }
 
-    private func rows(
-        _ devices: [DeviceInventoryRecord], _ filter: DevicesView.DeviceFilter
-    ) -> [DeviceSortRow] {
-        DevicesView.buildRows(
-            devices: devices, query: "", osFilter: nil, filter: filter,
-            sortOrder: [KeyPathComparator(\DeviceSortRow.device.displayName)], policy: policy,
-            staleRule: rule, contactGapDays: 14, now: Date(), searchableText: { $0.searchableText },
-            risk: { RiskScoringService.risk(for: $0, policy: self.policy, staleRule: self.rule, now: Date()) })
+    /// The Macs the Devices list shows for a control's Off tile link.
+    private func rows(_ devices: [DeviceInventoryRecord], off control: SecurityControl) -> [FleetDevice] {
+        let fleet = devices.map {
+            FleetDeviceConverters.device(
+                mac: $0, collected: Date(), policy: policy, patchCollected: false)
+        }
+        return DeviceQuery(predicates: [.reading(control.fact, .off)])
+            .apply(to: fleet, resolved: .none).rows
     }
 
     /// The Security Posture tile shows the share with the control on; its destination lists the
@@ -48,7 +48,7 @@ final class QolFleetDrillDownTests: XCTestCase {
             let counts = SecurityFleetCounts.build(
                 totalDevices: devices.count, onCounts: [control: on], devices: [],
                 hardware: [:], policy: policy)
-            let shown = rows(devices, .off(control)).count
+            let shown = rows(devices, off: control).count
             let tile = counts.controls[control]
             XCTAssertEqual(shown, (tile?.fail ?? 0) + (tile?.warning ?? 0), "\(control)")
             XCTAssertEqual(shown, devices.count - on, "\(control)")
@@ -61,17 +61,7 @@ final class QolFleetDrillDownTests: XCTestCase {
         record.fileVault = "Not Collected"
         record.sip = ""
         for control in SecurityControl.allCases {
-            XCTAssertTrue(rows([record], .off(control)).isEmpty, "\(control)")
-        }
-    }
-
-    func testControlFiltersAreChipsNotSegmentsAndRoundTrip() {
-        let controls = SecurityControl.allCases.map(DevicesView.DeviceFilter.off)
-        XCTAssertEqual(controls.compactMap(\.offControl), SecurityControl.allCases)
-        XCTAssertTrue(Set(controls).isDisjoint(with: DevicesView.DeviceFilter.segments))
-        for filter in controls {
-            XCTAssertEqual(DevicesView.DeviceFilter(deepLink: filter.rawValue), filter)
-            XCTAssertEqual(filter.navigationUserInfo()["tab"], Tab.devices.rawValue)
+            XCTAssertTrue(rows([record], off: control).isEmpty, "\(control)")
         }
     }
 
