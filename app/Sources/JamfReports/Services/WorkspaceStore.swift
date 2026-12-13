@@ -449,7 +449,14 @@ final class WorkspaceStore {
     private(set) var overviewReloadCount = 0
     /// A background run in another process ended: the Overview's issues and collecting line
     /// read again.
-    func noteBackgroundRunEnded() { overviewReloadCount += 1 }
+    func noteBackgroundRunEnded(for profile: String) {
+        overviewReloadCount += 1
+        completedCollects[profile, default: 0] += 1
+    }
+    /// Collects of each profile that ended with none of its own still running (the parts of
+    /// one collect overlap, so they count once), and background runs seen ending. The Health
+    /// Audit reloads on its own profile's count, not on another profile's collect.
+    private(set) var completedCollects: [String: Int] = [:]
     /// `charts.story` of the active workspace.
     var chartStory: ChartStory = .standard
 
@@ -1594,6 +1601,7 @@ final class WorkspaceStore {
     func endCollect(for profile: String) {
         collectsInFlight[profile] = max(0, (collectsInFlight[profile] ?? 0) - 1)
         if !collectsInFlight.values.contains(where: { $0 > 0 }) { collectStatus = nil }
+        if collectsInFlight[profile] == 0 { completedCollects[profile, default: 0] += 1 }
         overviewReloadCount += 1
     }
 }

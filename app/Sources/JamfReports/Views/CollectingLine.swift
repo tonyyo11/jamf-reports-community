@@ -37,7 +37,7 @@ private struct TracksCollecting: ViewModifier {
             signals = CollectingSignals(peerText: read.peer, lockHeld: read.held, now: Date())
             if wasHeld, !read.held {
                 // A run in another process ended: its summary and any schedule fault are new.
-                workspace.noteBackgroundRunEnded()
+                workspace.noteBackgroundRunEnded(for: profile)
                 await workspace.refreshAutomationHealth()
             }
             try? await Task.sleep(for: .seconds(60))

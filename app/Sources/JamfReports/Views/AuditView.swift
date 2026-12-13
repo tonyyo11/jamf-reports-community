@@ -1213,10 +1213,12 @@ struct AuditView: View {
         }
     }
 
-    /// `overviewReloadCount` rises when a collect, Refresh or config save ends, so Group
-    /// Hygiene and the findings read the new data without a tab switch.
+    /// Rises once per completed collect of this profile, so Group Hygiene and the findings
+    /// read the new data without a tab switch; another profile's collect, or each part of a
+    /// split one, would blank the screen to its loading card for nothing.
     private var loadKey: String {
-        "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)"
+        let collects = workspace.completedCollects[workspace.profile] ?? 0
+        return "\(workspace.demoMode)|\(workspace.profile)|\(collects)"
     }
     private var isLoading: Bool { loadedKey != loadKey }
 

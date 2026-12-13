@@ -30,6 +30,23 @@ final class CollectStatusLineTests: XCTestCase {
         return store
     }
 
+    /// The Health Audit's reload: once per completed collect of its own profile; overlapping
+    /// parts count once, and another profile's collect does not count.
+    func testOnlyTheProfilesOwnCompletedCollectRaisesItsReload() throws {
+        let store = try makeStore()
+        store.beginCollect(for: "other")
+        store.endCollect(for: "other")
+        XCTAssertNil(store.completedCollects[profile])
+        store.beginCollect(for: profile)
+        store.beginCollect(for: profile)
+        store.endCollect(for: profile)
+        XCTAssertNil(store.completedCollects[profile], "a part is still running")
+        store.endCollect(for: profile)
+        XCTAssertEqual(store.completedCollects[profile], 1)
+        store.noteBackgroundRunEnded(for: profile)
+        XCTAssertEqual(store.completedCollects[profile], 2)
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !condition() {
