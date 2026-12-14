@@ -222,8 +222,12 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// This day's stale counts at `threshold` days, the pool's and each platform's, read
     /// from their `staleAges`; nil when the pool has none or cannot answer.
     func recountingStale(atDays threshold: Int) -> MobileSummary? {
-        guard stale != nil, staleDays != threshold,
+        guard let recordedStale = stale, staleDays != threshold,
               let count = staleAges?.count(atDays: threshold) else { return nil }
+        // Ages that do not give back the recorded count are damaged, not a smaller fleet.
+        if let recorded = staleDays, staleAges?.count(atDays: recorded) != recordedStale {
+            return nil
+        }
         var resolved = self
         resolved.stale = count
         resolved.staleDays = threshold
