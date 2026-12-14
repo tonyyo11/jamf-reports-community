@@ -369,6 +369,21 @@ final class ChangeLogBuildTests: XCTestCase {
         XCTAssertNotNil(reason(elapsed: 10, stop: .manualRefresh(sameWorkspaceFull: true)))
     }
 
+    func testFailedWriteOfTodayLeavesTheBuildAlone() async throws {
+        let space = try makeSpace()
+        try fiveMacDays(space)
+        // A plain file where the log folder belongs: every write is refused.
+        let blocker = AppSupport.directory().appendingPathComponent("change-log")
+        try? fm.removeItem(at: blocker)
+        try Data().write(to: blocker)
+        defer { try? fm.removeItem(at: blocker) }
+
+        let lines = try await route(space)
+
+        XCTAssertEqual(lines.filter { $0.hasPrefix("[warn] change log not written") }.count, 1,
+                       "the build must not retry the failed write: \(lines)")
+    }
+
     // MARK: - Removal of departed devices
 
     private func seedDeparted(_ day: String, in space: Space) throws {

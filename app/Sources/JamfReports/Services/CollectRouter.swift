@@ -440,8 +440,10 @@ enum CollectRouter {
             staleRule: TrendStore.staleRule(for: config, profile: profile),
             maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
             skipAboveBytes: nil, now: now, onLine: onLine)
-        ReportEngine.flushChangeLog(&pass, workspace: profile, dataDir: dataDir, onLine: onLine)
-        guard ReportEngine.scheduledRun, !isSchool else { return }
+        // False means the workspace is gone or the write failed: no build over it.
+        guard ReportEngine.flushChangeLog(
+            &pass, workspace: profile, dataDir: dataDir, onLine: onLine),
+              ReportEngine.scheduledRun, !isSchool else { return }
         buildChangeLogHistory(
             &pass, profile: profile, isSchool: false, workspacePaths: workspacePaths,
             dataDir: dataDir, config: config, now: now, budget: budget,
