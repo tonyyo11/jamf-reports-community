@@ -256,7 +256,7 @@ turn on **Back up Jamf Protect in this folder** (see
 ## Jamf Protect and Jamf School
 
 **Jamf Protect.** Create an API client under **API Clients** in the Jamf Protect console and
-assign it the most restrictive role that can read computers, alerts and plans. Since 2.13 the
+assign it the most restrictive role that can read computers, alerts and plans. Since 3.0 the
 app also reads the signature versions Protect publishes (`protect threat-prevention-versions
 list`), which needs the *Threat definition versions* read permission, and the installer
 version (`protect downloads summary`), for which jamf-cli's permission map names no
