@@ -259,7 +259,7 @@ extension OverviewView {
                 }
                 .padding(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
                 Divider().background(Theme.Colors.hairlineStrong)
-                recentTable(minHeight: 260)
+                recentTable()
             }
         }
     }
@@ -281,7 +281,8 @@ extension OverviewView {
     }
 
     /// Shared by the card and its drill-down.
-    func recentTable(minHeight: CGFloat) -> some View {
+    /// Sized to its rows, so a short list draws no empty striped rows.
+    func recentTable() -> some View {
         let rows = recentRows
         return Table(rows, selection: $activitySelection) {
             // Ideals equal the minimums: the table sizes to their sum and shares any spare
@@ -311,7 +312,7 @@ extension OverviewView {
             }
             .width(min: 60, ideal: 60)
         }
-        .frame(minHeight: minHeight)
+        .pageTableHeight(rows: rows.count, rowHeight: PageTableMetrics.richRowHeight)
         .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: RecentDeviceRow.ID.self) { selection in
             if let id = selection.first, let device = rows.first(where: { $0.id == id }) {
@@ -352,11 +353,11 @@ extension OverviewView {
     @ViewBuilder
     private func failurePill(_ count: Int?) -> some View {
         if let count {
-            switch count {
-            case 0:        Pill(text: L("PASS"), tone: .teal)
-            case 1...10:   Pill(text: "\(count)", tone: .muted)
-            case 11...30:  Pill(text: "\(count)", tone: .warn)
-            default:       Pill(text: "\(count)", tone: .danger)
+            // A count is not a status: how many rules a Mac fails depends on the baseline's size.
+            if count == 0 {
+                Pill(text: L("PASS"), tone: .teal)
+            } else {
+                Pill(text: "\(count)", tone: .muted)
             }
         } else {
             Mono(text: "—")

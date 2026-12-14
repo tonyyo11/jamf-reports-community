@@ -75,6 +75,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The Overview's Recent Activity table ends after its last Mac instead of padding with empty rows. Its Failed Rules column shows each count in a neutral pill and keeps PASS in teal, because how many rules a Mac fails depends on the size of the baseline.
 - The Overview's Since last collect card puts the rows that changed first and folds the rest behind one line: "No change since Dec 12" when nothing in a group moved, "3 more unchanged" otherwise. A count of 0 reads "No change". A change for the worse (more stale Macs, FileVault turned off, a lower agent share) is marked in amber, and improvements stay plain. The Mac counts name the day they compare with, and an agent row opens that agent's card.
 - Jamf School's Overview says what each stale count counts. The Stale tile counts every platform, Macs included ("All platforms · no check-in for more than 30 days"), and the Issues row reads "Stale mobile devices". The row now opens only the mobile devices it counts. A change in a mobile count on the Overview reads "31 (1 more)" instead of "1 more".
 - The Issues block on the Overview reads more plainly. Lines about a figure that is not measured or not collected name its group ("On current OS · Mobile"), so a mobile gap no longer reads as a Mac one. A count says what it counts ("2 devices", "1 alert"), and a count over 0 no longer adds "above 0". A problem that started on the newest day reads "new today", and an older one "since Dec 11 (3 days measured)".

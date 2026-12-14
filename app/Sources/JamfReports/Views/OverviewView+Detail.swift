@@ -284,7 +284,7 @@ extension OverviewView {
                     : L("The \(recentRows.count) Macs that checked in most recently")
             )
             Card(padding: 0) {
-                recentTable(minHeight: 340)
+                recentTable()
             }
             HStack {
                 Spacer()
