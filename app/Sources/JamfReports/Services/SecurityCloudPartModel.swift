@@ -93,7 +93,12 @@ struct SecurityCloudPartModel: Sendable, Equatable {
                 state: state, totalRows: 0, categories: [], noCategory: 0, otherFields: [],
                 match: .notMatchable, overTime: nil)
         }
-        let carriesDevices = matchable && withheldHours == nil
+        // A device count needs a device the list was joined against: with no inventory, or a
+        // Security Cloud layer that is not collected on any device, 0 would be an absent figure.
+        let joined = devices.contains {
+            [.record, .noRecord].contains($0.layers[.securityCloud]?.kind)
+        }
+        let carriesDevices = matchable && withheldHours == nil && joined
         let match: Match
         if !matchable {
             match = .notMatchable

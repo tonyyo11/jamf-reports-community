@@ -21,6 +21,7 @@ final class SecurityCloudPartTests: XCTestCase {
             key: key, source: .jamfProComputer, platform: .macOS, name: key, sourceID: key,
             collected: day)
         device.securityCloud = SecurityCloudFacts(riskCategory: category)
+        device.layers[.securityCloud] = category == nil ? .noRecord : .record
         return device
     }
 
@@ -156,6 +157,26 @@ final class SecurityCloudPartTests: XCTestCase {
         let model = make(read: rows(["HIGH"]), correlation: nil, devices: [], matchable: false)
         XCTAssertEqual(model.match, .notMatchable)
         XCTAssertNil(model.categories.first?.matchedDevices)
+    }
+
+    func testNoDeviceInTheInventoryGivesNoDeviceFigure() {
+        let model = make(read: rows(["HIGH"]), devices: [])
+        XCTAssertEqual(model.state, .data)
+        XCTAssertNil(model.categories.first?.matchedDevices, "an absent inventory is not 0")
+        XCTAssertNil(model.categories.first?.query)
+    }
+
+    func testDevicesWhoseSecurityCloudLayerIsNotCollectedGiveNoDeviceFigure() {
+        var unread = device("a", category: nil)
+        unread.layers[.securityCloud] = .notCollected(.neverCollected)
+        let model = make(read: rows(["HIGH"]), devices: [unread])
+        XCTAssertNil(model.categories.first?.matchedDevices)
+    }
+
+    func testAnIdentifiedDeviceWithNoRecordGivesAMeasuredZero() {
+        let model = make(read: rows(["HIGH"]), devices: [device("a", category: nil)])
+        XCTAssertEqual(model.categories.first?.matchedDevices, 0)
+        XCTAssertNil(model.categories.first?.query, "nothing to open for 0 devices")
     }
 
     func testWithheldKeepsRowCountsAndDropsDevicesAndQueries() {
