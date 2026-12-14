@@ -283,7 +283,7 @@ struct OutreachView: View {
                             if let row = listed[FleetDeviceConverters.key(mac: device)] {
                                 DeviceCell(column: .serial, device: row, staleRule: staleRule)
                             } else {
-                                Text(device.displaySerial)
+                                Text(device.serial.isEmpty ? "—" : device.serial)
                                     .lineLimit(1)
                                     .foregroundStyle(Theme.Text.secondary)
                             }
@@ -335,8 +335,10 @@ struct OutreachView: View {
                     .contextMenu(forSelectionType: DeviceInventoryRecord.ID.self) { ids in
                         if let id = ids.first, let device = devices.first(where: { $0.id == id }) {
                             Button(L("Copy Name")) { copy(text: device.displayName, then: L("Copied name")) }
-                            Button(L("Copy Serial Number")) {
-                                copy(text: device.serial, then: L("Copied serial number"))
+                            if !device.serial.isEmpty {
+                                Button(L("Copy Serial Number")) {
+                                    copy(text: device.serial, then: L("Copied serial number"))
+                                }
                             }
                             if !device.email.isEmpty {
                                 Button(L("Copy Email")) { copy(text: device.email, then: L("Copied email")) }

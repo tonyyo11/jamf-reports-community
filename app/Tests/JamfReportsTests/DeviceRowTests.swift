@@ -16,6 +16,21 @@ final class DeviceRowTests: XCTestCase {
         return device
     }
 
+    /// A value a source does not carry shows "—" on screen, not a blank cell; the export keeps
+    /// an empty field, and a present value shows as is.
+    func testAnAbsentTextValueShowsADash() {
+        var mac = device()
+        for column in [DeviceColumn.serial, .os, .user, .model] {
+            XCTAssertEqual(DeviceCell.shownText(column, of: mac), "—")
+            XCTAssertEqual(DeviceColumns.text(column, of: mac, export: true), "")
+        }
+        mac.serial = ""
+        XCTAssertEqual(DeviceCell.shownText(.serial, of: mac), "—", "an empty string is absent too")
+        mac.serial = "C02XK1ZZJGH5"
+        XCTAssertEqual(DeviceCell.shownText(.serial, of: mac), "C02XK1ZZJGH5")
+        XCTAssertEqual(DeviceCell.shownText(.reason, of: mac), "", "no reasons is not a missing value")
+    }
+
     /// Warn when stale, danger past six times the stale days; a device that is not stale stays
     /// plain however old its date.
     func testLastContactToneFollowsTheBands() {

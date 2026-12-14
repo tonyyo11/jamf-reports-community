@@ -20,7 +20,7 @@ struct DeviceCell: View {
             Text(verbatim: "")
                 .accessibilityLabel(L("Does not apply to this platform"))
         default:
-            Text(DeviceColumns.text(column, of: device, fileVaultNoted: fileVaultNoted))
+            Text(Self.shownText(column, of: device, fileVaultNoted: fileVaultNoted))
                 .lineLimit(1)
                 .foregroundStyle(column == .name ? Theme.Colors.fg : Theme.Text.secondary)
                 .help(Self.notCollectedHelp(column, device))
@@ -45,6 +45,19 @@ struct DeviceCell: View {
         }
         .padding(.vertical, 2)
         .frame(minHeight: PageTableMetrics.deviceNameMinHeight, alignment: .leading)
+    }
+
+    /// The cell's text; a plain text column with no value reads "—", as the other tables' empty
+    /// cells do. A blank cell cannot be told from one that did not load. The export keeps
+    /// `DeviceColumns.text`, which writes an empty field.
+    static func shownText(
+        _ column: DeviceColumn, of device: FleetDevice, fileVaultNoted: Bool = false
+    ) -> String {
+        let text = DeviceColumns.text(column, of: device, fileVaultNoted: fileVaultNoted)
+        switch column {
+        case .serial, .os, .user, .model: return text.isEmpty ? "—" : text
+        default: return text
+        }
     }
 
     /// Why a "Not collected" cell has no value; empty for any other cell.
@@ -136,6 +149,23 @@ struct DeviceCell: View {
 }
 
 #if DEBUG
+#Preview("Device cells: no serial, OS or user") {
+    var bare = FleetDevice(
+        key: "b", source: .jamfProComputer, platform: .macOS, name: "Lab-Mac-07",
+        sourceID: "31", collected: DemoData.referenceDate)
+    bare.staleAge = .days(95)
+    bare.reasons = [.stale]
+    let columns: [DeviceColumn] = [.name, .serial, .os, .user, .model, .lastContact]
+    return HStack(spacing: 12) {
+        ForEach(columns, id: \.self) {
+            DeviceCell(column: $0, device: bare, staleRule: StaleRule(days: 30))
+        }
+    }
+    .padding()
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .preferredColorScheme(.dark)
+}
+
 #Preview("Device cells") {
     let rule = StaleRule(days: 30)
     var stale = FleetDevice(
