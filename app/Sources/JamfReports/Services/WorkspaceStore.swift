@@ -323,7 +323,7 @@ final class WorkspaceStore {
     /// workspace.
     func isOffered(_ metric: TrendSeries.Metric, in composition: EnvironmentComposition) -> Bool {
         // A demo workspace offers a mobile or Protect card only where its history has a series.
-        if demoMode, metric.isMobile || metric.isProtect,
+        if demoMode, metric.isMobile || metric.isPlatformLine || metric.isProtect,
            DemoData.trends(for: profile)[metric] == nil { return false }
         if metric.isProtect, !protectMetricsOffered { return false }
         if metric.isSecurityCloud, !securityCloudMetricsOffered { return false }

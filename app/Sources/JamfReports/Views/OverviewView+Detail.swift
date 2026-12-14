@@ -359,7 +359,7 @@ extension OverviewView {
         case .managedDevices:
             L("Historical Mac count. Open Devices to inspect current records.")
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
-             .mobileDataProtection, .mobileStale, .mobileJailbroken:
+             .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
             L("Open Mobile Devices to inspect current records.")
         case .protectComputers, .protectMatched, .protectOpenAlerts,
              .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
@@ -476,6 +476,16 @@ extension OverviewView {
         case .mobileOSCurrent: return [devices(mobile, .reason(.osBehind))]
         case .mobileStale: return [devices(mobile, .reason(.stale), counted: .other)]
         case .mobileJailbroken: return [devices(mobile, .reason(.jailbroken), counted: .other)]
+        case .mobilePlatform(let word, let figure):
+            // The inner figure's links, narrowed to the platform; "Other" has no platform of
+            // its own, so it keeps every mobile platform.
+            let platforms = DevicePlatform(rawValue: word).map { [$0] } ?? mobile
+            return relatedDestinations(for: figure.metric, shown: shown, staleDays: staleDays)
+                .map { link in
+                    guard var query = link.query else { return link }
+                    query.platforms = platforms
+                    return RelatedDestination(link.tab, query: query)
+                }
         case .protectDisconnected:
             return [.init(.protectDashboard),
                     devices([.macOS], .reason(.agentDisconnected), counted: .other)]

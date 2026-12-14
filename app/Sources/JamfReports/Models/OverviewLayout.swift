@@ -333,6 +333,8 @@ extension TrendSeries.Metric {
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken:
             L("Needs the mobile device inventory.")
+        case .mobilePlatform(_, let figure):
+            figure.metric.dataRequirement
         case .protectComputers, .protectMatched, .protectOpenAlerts,
              .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
             L("Needs Jamf Protect collected for this environment.")
@@ -366,7 +368,7 @@ extension TrendSeries.Metric {
     ) -> Bool {
         // WorkspaceStore.isOffered checks the product
         if isProtect || isSecurityCloud || isServerHealth || isDeployment { return true }
-        if isMobile { return composition.allowsMobile }
+        if isMobile || isPlatformLine { return composition.allowsMobile }
         guard composition.allowsMacs else { return false }
         guard let control = securityControl else { return true }
         return policy.level(for: control) != .ignore

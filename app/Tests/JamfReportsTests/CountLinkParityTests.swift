@@ -289,6 +289,24 @@ final class CountLinkParityTests: XCTestCase {
         ] + (tiles.count > 3 ? [nil] : []), "Needs attention opens the Health Audit")
     }
 
+    func testPlatformLineLinkCarriesItsPlatform() {
+        for figure in TrendSeries.MobileFigure.allCases {
+            let all = OverviewView.relatedDestinations(for: figure.metric, shown: 3)
+            let ipad = OverviewView.relatedDestinations(
+                for: .mobilePlatform("iPadOS", figure), shown: 3)
+            let other = OverviewView.relatedDestinations(
+                for: .mobilePlatform("Other", figure), shown: 3)
+            XCTAssertFalse(ipad.isEmpty)
+            XCTAssertEqual(ipad.map(\.tab), all.map(\.tab))
+            XCTAssertEqual(ipad.compactMap(\.query).map(\.platforms), [[.iPadOS]], "\(figure)")
+            XCTAssertEqual(ipad.compactMap(\.query).map(\.predicates),
+                           all.compactMap(\.query).map(\.predicates))
+            XCTAssertEqual(ipad.compactMap(\.query).map(\.shown),
+                           all.compactMap(\.query).map(\.shown))
+            XCTAssertEqual(other, all, "Other keeps every mobile platform: \(figure)")
+        }
+    }
+
     func testAJamfProtectOnlyWorkspaceOffersNoDeviceList() {
         let protect = EnvironmentProducts(products: [.protect], composition: .unknown)
         XCTAssertFalse(WorkspaceStore.opensDeviceList(protect))

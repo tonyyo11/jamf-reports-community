@@ -65,4 +65,12 @@ final class TrendMetricGroupTests: XCTestCase {
         XCTAssertTrue(Metric.schoolMetrics.contains { $0.group == .macs })
         XCTAssertTrue(Metric.schoolMetrics.contains { $0.group == .allMobile })
     }
+
+    func testPlatformLineGroupIsItsOwnPlatformForAllSevenFigures() {
+        XCTAssertEqual(TrendSeries.MobileFigure.allCases.map(\.metric), Metric.mobileMetrics)
+        for figure in TrendSeries.MobileFigure.allCases {
+            XCTAssertEqual(Metric.mobilePlatform("iPadOS", figure).group, .platform("iPadOS"))
+            XCTAssertEqual(Metric.mobilePlatform("Other", figure).group, .platform("Other"))
+        }
+    }
 }

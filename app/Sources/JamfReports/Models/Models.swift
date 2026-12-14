@@ -1081,6 +1081,25 @@ struct TokenStatus: Sendable, Codable {
 // MARK: - Trend metric
 
 struct TrendSeries: Identifiable, Sendable {
+    /// The seven figures a mobile platform has a line for, one to one with
+    /// `Metric.mobileMetrics`, so a platform FileVault line cannot be written.
+    enum MobileFigure: String, CaseIterable, Hashable, Sendable {
+        case managed, osCurrent, passcode, supervised, dataProtection, stale, jailbroken
+
+        /// The all-mobile figure this one is the per-platform cut of.
+        var metric: Metric {
+            switch self {
+            case .managed: .mobileManaged
+            case .osCurrent: .mobileOSCurrent
+            case .passcode: .mobilePasscode
+            case .supervised: .mobileSupervised
+            case .dataProtection: .mobileDataProtection
+            case .stale: .mobileStale
+            case .jailbroken: .mobileJailbroken
+            }
+        }
+    }
+
     enum Metric: CaseIterable, Identifiable, Hashable, Sendable, RawRepresentable {
         // .edrAgent keeps the legacy "crowdstrike" raw value so persisted
         // score-card selections and the summary.json field name stay valid.
@@ -1126,6 +1145,10 @@ struct TrendSeries: Identifiable, Sendable {
         /// App Installers deployments and patch policies at warning or critical (wave C),
         /// offered on a Jamf Pro workspace whose summaries carry them; never score cards.
         case appInstallersAtLevel, patchPoliciesAtLevel
+        /// One mobile platform's cut of a mobile figure (`platform` is a `mobile.platforms` key),
+        /// read from that platform's entry on each day. Never in a stored list: its raw value is
+        /// written for an id and a log, and `init?(rawValue:)` refuses it.
+        case mobilePlatform(String, MobileFigure)
 
         /// Every metric that does not depend on the workspace, in their original order. The
         /// agent metrics come from `security_agents`, so they are not listed here.
@@ -1171,11 +1194,15 @@ struct TrendSeries: Identifiable, Sendable {
 
         var isDeployment: Bool { Self.deploymentMetrics.contains(self) }
         var isMobile: Bool { Self.mobileMetrics.contains(self) }
+        /// `isMobile` stays the all-mobile list, false for a platform line, so each `isMobile`
+        /// reader names this beside it.
+        var isPlatformLine: Bool {
+            if case .mobilePlatform = self { true } else { false }
+        }
         var isProtect: Bool { Self.protectMetrics.contains(self) }
         var isSecurityCloud: Bool { Self.securityCloudMetrics.contains(self) }
 
-        /// The Trends heading a figure sits under. `platform` is one mobile platform's own
-        /// lines; no figure is in it until the per-platform lines exist.
+        /// The Trends heading a figure sits under. `platform` is one mobile platform's own lines.
         enum Group: Hashable, Sendable {
             case macs, allMobile, platform(String), protect, securityCloud, server, deployment
         }
@@ -1195,10 +1222,12 @@ struct TrendSeries: Identifiable, Sendable {
             case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending,
                  .adeSyncFailing: .server
             case .appInstallersAtLevel, .patchPoliciesAtLevel: .deployment
+            case .mobilePlatform(let word, _): .platform(word)
             }
         }
 
         static let agentPrefix = "agent:"
+        static let platformPrefix = "platform:"
 
         var id: String { rawValue }
 
@@ -1241,6 +1270,9 @@ struct TrendSeries: Identifiable, Sendable {
             case .adeSyncFailing: return "adeSyncFailing"
             case .appInstallersAtLevel: return "appInstallersAtLevel"
             case .patchPoliciesAtLevel: return "patchPoliciesAtLevel"
+            case .mobilePlatform(let word, let figure):
+                return Self.platformPrefix + Self.encoded(word)
+                    .replacingOccurrences(of: ":", with: "%3A") + ":" + figure.rawValue
             }
         }
 
@@ -1311,6 +1343,8 @@ struct TrendSeries: Identifiable, Sendable {
             case .adeSyncFailing: return L("ADE syncs failing")
             case .appInstallersAtLevel: return L("App Installers deployments at a level")
             case .patchPoliciesAtLevel: return L("Patch policies at a level")
+            case .mobilePlatform(let word, let figure):
+                return L("\(LShown(word)): \(figure.metric.displayLabel)")
             }
         }
 
@@ -1339,6 +1373,7 @@ struct TrendSeries: Identifiable, Sendable {
             return displayLabel
         }
         var unit: String {
+            if case .mobilePlatform(_, let figure) = self { return figure.metric.unit }
             switch self {
             case .stale, .activeDevices, .mscpBandTrend, .managedDevices, .mobileManaged,
                  .mobileStale, .mobileJailbroken, .protectComputers,
@@ -1366,12 +1401,14 @@ struct TrendSeries: Identifiable, Sendable {
                  .securityScore, .sip, .firewall, .gatekeeper, .mobileOSCurrent, .mobilePasscode,
                  .mobileSupervised, .mobileDataProtection, .protectMatched,
                  .securityCloudMatched, .serverCredentialSoonestDays: .higherIsBetter
+            case .mobilePlatform(_, let figure): figure.metric.polarity
             }
         }
         /// A count of devices, not a share or score: the Trends axis fits its top to the data
         /// instead of a fixed frame, so a small fleet is not drawn flat at the bottom.
         var isDeviceCount: Bool {
-            switch self {
+            if case .mobilePlatform(_, let figure) = self { return figure.metric.isDeviceCount }
+            return switch self {
             case .managedDevices, .activeDevices, .stale, .mobileManaged, .mobileStale,
                  .mobileJailbroken, .protectComputers, .protectOpenAlerts,
                  .securityCloudDevices, .securityCloudHighRisk, .jamfProNotifications,
@@ -1400,9 +1437,11 @@ struct TrendSeries: Identifiable, Sendable {
             case .stale:         return 0
             case .patch:         return 40
             case .securityScore: return 60
+            case .mobilePlatform(_, let figure): return figure.metric.minY
             }
         }
         var maxY: Double {
+            if case .mobilePlatform(_, let figure) = self { return figure.metric.maxY }
             switch self {
             case .activeDevices, .managedDevices, .mobileManaged, .protectComputers,
                  .securityCloudDevices: return 1000
