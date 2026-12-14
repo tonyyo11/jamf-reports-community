@@ -351,12 +351,12 @@ final class HtmlReportTests: XCTestCase {
 
     func testComplianceTileRendersCorrectPercentage() {
         let report = makeReport()
-        // 87 passing, 13 failing out of 100 → 87%
+        // 87 passing, 13 failing out of 100 → 87.0%, as the report's other figures print by default
         let compliance: [[String: Any]] = (0..<87).map { _ in ["failure_count": 0] }
             + (0..<13).map { _ in ["failure_count": 3] }
         let html = report.buildComplianceTile(deviceCompliance: compliance)
         XCTAssertTrue(html.contains("compliance-hero"), "Should render hero tile")
-        XCTAssertTrue(html.contains("87%"), "Should show 87% pass rate")
+        XCTAssertTrue(html.contains("87.0%"), "Should show 87.0% pass rate")
         XCTAssertTrue(html.contains("13 of 100"), "Should show 13 of 100 failing")
     }
 
@@ -365,7 +365,7 @@ final class HtmlReportTests: XCTestCase {
         let report = makeReport()
         let rows: [[String: Any]] = [["failure_count": 0], ["failure_count": 2], ["name": "x"]]
         let html = report.buildComplianceTile(deviceCompliance: rows)
-        XCTAssertTrue(html.contains("50%"), html)
+        XCTAssertTrue(html.contains("50.0%"), html)
         XCTAssertTrue(html.contains("1 of 2"), html)
     }
 
