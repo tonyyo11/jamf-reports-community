@@ -296,6 +296,35 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertEqual(hero.statsReadout?.max, "99%")
     }
 
+    /// Min, Max and Avg all read the printed value: days of 4999, 4998 and 4999 of 5000 are each
+    /// stored as 100.0, so a mean of the stored values printed "100%" beside a Max of 99%.
+    func testStatsAverageNeverExceedsTheMaxItPrintsBeside() throws {
+        let shares: [MobileSummary.Share] = [
+            .init(met: 4999, of: 5000), .init(met: 4998, of: 5000), .init(met: 4999, of: 5000),
+        ]
+        let summaries = shares.enumerated().map { shareDay($0.offset, protect: $0.element) }
+        let hero = hero(summaries, .protectMatched, story: .annotated)
+        XCTAssertEqual(hero.points.map(\.value), [100, 100, 100], "stored at one decimal")
+        let stats = try XCTUnwrap(hero.statsReadout)
+        XCTAssertEqual(stats.max, "99%")
+        XCTAssertEqual(stats.avg, "99%")
+    }
+
+    /// The change and the largest-change fact come from the printed figures: 80% to 2499 of 2500
+    /// is 19.9 points, where the stored 100.0 would say 20.
+    func testChangeAndLargestChangeUsePrintedValues() throws {
+        let summaries = [
+            shareDay(0, protect: .init(met: 2000, of: 2500)),
+            shareDay(1, protect: .init(met: 2499, of: 2500)),
+        ]
+        let hero = hero(summaries, .protectMatched, story: .annotated)
+        XCTAssertEqual(hero.points.last?.value, 100)
+        XCTAssertEqual(hero.delta, 99.96 - 80, accuracy: 0.0001)
+        let largest = try XCTUnwrap(hero.facts.map(\.text).first { $0.hasPrefix("Largest change") })
+        XCTAssertTrue(largest.contains("19.9 pp"), largest)
+        XCTAssertEqual(hero.changeText, "19.9 pp")
+    }
+
     /// The alert fact counts the snapshots past the level on the stored value: the newest day
     /// prints 99% and is not "below 100", as before.
     func testAlertFactJudgesTheStoredValue() {

@@ -91,14 +91,11 @@ extension TrendsView {
     }
 
     private func metricPill(_ m: TrendSeries.Metric) -> some View {
-        let series: [Double]
-        let sparkValues: [Double]
-
-        series = points(for: m).map(\.value)
-        sparkValues = Self.sparklineValues(series)
+        let shown = points(for: m)
+        let sparkValues = Self.sparklineValues(shown.map(\.value))
 
         let compared = TrendsHeroModel.changeSeries(
-            for: m, series, store: trendStore, demoMode: workspaceStore.demoMode)
+            for: m, shown, store: trendStore, demoMode: workspaceStore.demoMode)
         let change = Self.trendChange(metric: m, series: compared, format: percentFormat)
         let verdict = change?.verdict ?? .neutral
         let isActive = metric == m
@@ -125,7 +122,7 @@ extension TrendsView {
                         color: verdict == .neutral
                             ? Theme.Colors.gold
                             : TrendsHeroChart.verdictColor(verdict, contrast: contrast),
-                        domain: Self.chartYDomain(metric: m, values: series)
+                        domain: Self.chartYDomain(metric: m, values: shown.map(\.value))
                     )
                     .frame(width: 40, height: 18)
                     .opacity(0.85)

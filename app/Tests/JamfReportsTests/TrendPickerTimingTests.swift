@@ -60,7 +60,7 @@ final class TrendPickerTimingTests: XCTestCase {
             })
         _ = offer.groups
         for metric in offer.metrics {
-            let series = store.points(metric: metric).map(\.value)
+            let series = store.points(metric: metric)
             _ = TrendsHeroModel.changeSeries(for: metric, series, store: store, demoMode: false)
         }
     }
