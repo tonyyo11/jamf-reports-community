@@ -364,7 +364,8 @@ extension OverviewView {
         case .protectComputers, .protectMatched, .protectOpenAlerts,
              .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
             L("Open Jamf Protect to inspect current records.")
-        case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+        case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk,
+             .securityCloudMediumRisk:
             L("Open Jamf Security Cloud to inspect current records.")
         case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing:
             L("Open Health Audit to see the server and admin health card.")
@@ -487,7 +488,8 @@ extension OverviewView {
                     devices([.macOS], .reason(.agentBehindInstaller), counted: .other)]
         case .protectComputers, .protectMatched, .protectOpenAlerts:
             return [.init(.protectDashboard)]
-        case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+        case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk,
+             .securityCloudMediumRisk:
             return [.init(.securityCloud)]
         case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
              .appInstallersAtLevel, .patchPoliciesAtLevel:

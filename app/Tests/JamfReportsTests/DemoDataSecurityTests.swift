@@ -510,6 +510,16 @@ final class DemoDataSecurityTests: XCTestCase {
         XCTAssertTrue(demoStore(prod).isOffered(.securityCloudHighRisk))
     }
 
+    func testLargestDemoMediumSeriesEndsOnTheDemoRiskListsMediumCount() throws {
+        let series = try XCTUnwrap(DemoData.trends(for: prod)[.securityCloudMediumRisk])
+        let mediums = DemoData.securityRiskRows.filter { $0.riskCategory == "MEDIUM" }.count
+        XCTAssertGreaterThan(mediums, 0, "the demo risk list has a Medium row")
+        XCTAssertEqual(series.count, DemoData.trendDates.count)
+        XCTAssertEqual(series.last, Double(mediums))
+        XCTAssertTrue(demoStore(prod).isOffered(.securityCloudMediumRisk))
+        XCTAssertNil(DemoData.trends(for: "meridian-msp")[.securityCloudMediumRisk])
+    }
+
     func testNewestSummaryFiguresEqualTheDemoRiskList() throws {
         let rows = DemoData.securityRiskRows
         let newest = try XCTUnwrap(DemoData.fleetSummaries(for: prod).last)

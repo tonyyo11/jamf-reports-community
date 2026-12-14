@@ -1116,6 +1116,7 @@ struct TrendSeries: Identifiable, Sendable {
         /// The summary's Jamf Security Cloud figures (P12), offered only where the environment
         /// has Security Cloud.
         case securityCloudDevices, securityCloudMatched, securityCloudHighRisk
+        case securityCloudMediumRisk
         /// The Jamf Pro server's own health (wave A), offered only on a Jamf Pro workspace whose
         /// summaries carry it: days to the soonest credential expiry (computed from the stored
         /// expiries, and negative once one has passed) and the notifications the login sees.
@@ -1159,6 +1160,7 @@ struct TrendSeries: Identifiable, Sendable {
 
         static let securityCloudMetrics: [Metric] = [
             .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk,
+            .securityCloudMediumRisk,
         ]
 
         static let serverHealthMetrics: [Metric] = [
@@ -1211,6 +1213,7 @@ struct TrendSeries: Identifiable, Sendable {
             case .securityCloudDevices: return "securityCloudDevices"
             case .securityCloudMatched: return "securityCloudMatched"
             case .securityCloudHighRisk: return "securityCloudHighRisk"
+            case .securityCloudMediumRisk: return "securityCloudMediumRisk"
             case .serverCredentialSoonestDays: return "serverCredentialSoonestDays"
             case .jamfProNotifications: return "jamfProNotifications"
             case .lapsPending: return "lapsPending"
@@ -1281,6 +1284,7 @@ struct TrendSeries: Identifiable, Sendable {
             case .securityCloudDevices: return L("Security Cloud devices")
             case .securityCloudMatched: return L("Security Cloud match with inventory")
             case .securityCloudHighRisk: return L("Security Cloud high-risk devices")
+            case .securityCloudMediumRisk: return L("Security Cloud medium-risk devices")
             case .serverCredentialSoonestDays: return L("Days to the soonest server credential expiry")
             case .jamfProNotifications: return L("Jamf Pro notifications")
             case .lapsPending: return L("LAPS rotations pending")
@@ -1319,7 +1323,8 @@ struct TrendSeries: Identifiable, Sendable {
             case .stale, .activeDevices, .mscpBandTrend, .managedDevices, .mobileManaged,
                  .mobileStale, .mobileJailbroken, .protectComputers,
                  .protectOpenAlerts, .securityCloudDevices,
-                 .securityCloudHighRisk, .jamfProNotifications, .lapsPending, .adeSyncFailing,
+                 .securityCloudHighRisk, .securityCloudMediumRisk, .jamfProNotifications,
+                 .lapsPending, .adeSyncFailing,
                  .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: return ""
             case .serverCredentialSoonestDays: return " days"
@@ -1333,8 +1338,8 @@ struct TrendSeries: Identifiable, Sendable {
         var polarity: FleetInsightInput.Polarity {
             switch self {
             case .stale, .mobileStale, .mobileJailbroken, .protectOpenAlerts,
-                 .securityCloudHighRisk, .jamfProNotifications, .lapsPending, .adeSyncFailing,
-                 .appInstallersAtLevel, .patchPoliciesAtLevel,
+                 .securityCloudHighRisk, .securityCloudMediumRisk, .jamfProNotifications,
+                 .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: .lowerIsBetter
             case .activeDevices, .mscpBandTrend, .managedDevices, .mobileManaged,
                  .protectComputers, .securityCloudDevices: .neutral
@@ -1350,9 +1355,10 @@ struct TrendSeries: Identifiable, Sendable {
             switch self {
             case .managedDevices, .activeDevices, .stale, .mobileManaged, .mobileStale,
                  .mobileJailbroken, .protectComputers, .protectOpenAlerts,
-                 .securityCloudDevices, .securityCloudHighRisk, .jamfProNotifications,
-                 .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
-                 .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: true
+                 .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk,
+                 .jamfProNotifications, .lapsPending, .adeSyncFailing, .appInstallersAtLevel,
+                 .patchPoliciesAtLevel, .protectSignaturesBehind, .protectAgentBehind,
+                 .protectDisconnected: true
             default: false
             }
         }
@@ -1360,7 +1366,7 @@ struct TrendSeries: Identifiable, Sendable {
             switch self {
             case .activeDevices, .mscpBandTrend, .managedDevices, .mobileManaged, .mobileStale,
                  .mobileJailbroken, .protectComputers, .protectOpenAlerts,
-                 .securityCloudDevices, .securityCloudHighRisk,
+                 .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk,
                  .jamfProNotifications, .lapsPending, .adeSyncFailing, .serverCredentialSoonestDays,
                  .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: return 0
@@ -1383,7 +1389,7 @@ struct TrendSeries: Identifiable, Sendable {
             case .activeDevices, .managedDevices, .mobileManaged, .protectComputers,
                  .securityCloudDevices: return 1000
             case .stale, .mobileStale, .protectOpenAlerts, .securityCloudHighRisk,
-                 .jamfProNotifications, .lapsPending, .adeSyncFailing,
+                 .securityCloudMediumRisk, .jamfProNotifications, .lapsPending, .adeSyncFailing,
                  .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: return 60
             case .serverCredentialSoonestDays: return 90

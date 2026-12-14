@@ -28,6 +28,11 @@ extension DailySummary {
     var securityCloudHighRiskCount: Int? {
         securityCloudRiskCounts.map { $0["high"] ?? 0 }
     }
+
+    /// The same for the MEDIUM category; the Trends metric's reader (no alert key reads it).
+    var securityCloudMediumRiskCount: Int? {
+        securityCloudRiskCounts.map { $0["medium"] ?? 0 }
+    }
 }
 
 /// What `SecurityRiskRow.read` found: the rows, or why there are none.

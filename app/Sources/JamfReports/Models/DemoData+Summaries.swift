@@ -75,6 +75,7 @@ extension DemoData {
             .securityCloudDevices: (start: 410, jitter: 3, isCount: true),
             .securityCloudMatched: (start: 90, jitter: 1.2, isCount: false),
             .securityCloudHighRisk: (start: 31, jitter: 2, isCount: true),
+            .securityCloudMediumRisk: (start: 11, jitter: 1.5, isCount: true),
         ])
 
     /// The Security Cloud figures of the three days before the newest: four fewer devices a day

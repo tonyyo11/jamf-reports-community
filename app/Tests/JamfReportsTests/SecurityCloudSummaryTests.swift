@@ -446,6 +446,16 @@ final class SecurityCloudSummaryTests: XCTestCase {
 
     // MARK: - Alert keys and Trends
 
+    func testMediumCountIsMeasuredZeroOnceRiskCountsAreRecorded() {
+        XCTAssertEqual(day(count: 5, risk: ["medium": 2, "high": 1]).securityCloudMediumRiskCount, 2)
+        XCTAssertEqual(day(count: 2, risk: ["low": 2]).securityCloudMediumRiskCount, 0)
+    }
+
+    func testMediumCountIsAbsentWithoutRiskCounts() {
+        XCTAssertNil(day(count: 2).securityCloudMediumRiskCount)
+        XCTAssertNil(day().securityCloudMediumRiskCount)
+    }
+
     func testAlertKeysFireOnAValueNeverWhenAbsentAndHighReadsZero() {
         let current = day(count: 40, matched: .init(met: 30, of: 100), risk: ["high": 4])
         let cases: [(String, String, Double)] = [
@@ -501,6 +511,9 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertTrue(AlertMetric.securityCloudMatchedPct.isPercentage)
         XCTAssertFalse(AlertMetric.securityCloudDeviceCount.isPercentage)
         XCTAssertFalse(AlertMetric.securityCloudHighRiskCount.isPercentage)
+        XCTAssertFalse(
+            AlertMetric.allCases.map(\.rawValue).contains("security_cloud_medium_risk_count"),
+            "alert keys are frozen")
         for metric in TrendSeries.Metric.securityCloudMetrics {
             XCTAssertTrue(metric.isOffered(under: .default, in: .mobileOnly), "\(metric)")
         }
@@ -511,6 +524,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
             (.securityCloudDevices, "securityCloudDevices", .neutral, "", true),
             (.securityCloudMatched, "securityCloudMatched", .higherIsBetter, "%", false),
             (.securityCloudHighRisk, "securityCloudHighRisk", .lowerIsBetter, "", true),
+            (.securityCloudMediumRisk, "securityCloudMediumRisk", .lowerIsBetter, "", true),
         ]
         XCTAssertEqual(TrendSeries.Metric.securityCloudMetrics, expected.map(\.0))
         for (metric, raw, polarity, unit, isCount) in expected {
@@ -528,6 +542,12 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertTrue(store.offers(.securityCloudHighRisk))
         XCTAssertFalse(store.offers(.securityCloudMatched))
         XCTAssertEqual(store.points(metric: .securityCloudHighRisk).map(\.value), [0])
+        XCTAssertTrue(store.offers(.securityCloudMediumRisk))
+        XCTAssertEqual(store.points(metric: .securityCloudMediumRisk).map(\.value), [0])
+        let medium = TrendStore(summaries: [day(count: 5, risk: ["medium": 2, "low": 3])])
+        XCTAssertEqual(medium.points(metric: .securityCloudMediumRisk).map(\.value), [2])
+        XCTAssertFalse(TrendStore(summaries: [day(count: 3)]).offers(.securityCloudMediumRisk),
+                       "no risk counts, no Medium point")
         XCTAssertFalse(TrendStore(summaries: [day()]).offers(.securityCloudDevices))
     }
 
