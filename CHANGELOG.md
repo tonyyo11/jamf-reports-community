@@ -169,6 +169,11 @@ versions in this repository map to git tags.
 
 - The Computers, Device Lookup, Mobile Devices and Jamf School Devices screens, replaced by Devices and each device's page. Some of what they showed has no new home: the list of snapshot files Computers read (each reading names its source and date instead), the Collect-now banner and freshness chips (the list shows the date of each source, and Refresh rereads them), the session-only "Stale after days" stepper (the stale rule in config is unchanged), Copy User Email, the risk colour key, Device Lookup's "Open Computers in Jamf Pro" button, Mobile Devices' configuration profile table (the workbook's Mobile Config Profiles tab keeps it), its managed-app count and prestage name per device, its version chart with Export PNG (Fleet shows the versions), and its Activation Lock share. Searching Jamf School devices by model or OS no longer works.
 ### Fixed
+- The Generated, Automation and Backups tables end at their last row instead of showing empty striped rows under a short list.
+- Devices grouped by Site no longer shows a separate "None" group beside "Not set"; a device Jamf Pro lists in no site is in "Not set", also in the Devices CSV Group column.
+- The Devices note about data not collected names a missing product once ("needs Jamf Protect") instead of after every item, and the "Not checked" line does the same.
+- Compliance Benchmarks no longer lists every rule with an empty bar under Per-Rule Distribution when no device has reported a result.
+- A Mac with no serial number, OS version, user or model shows a dash in the Devices and Offline Outreach tables instead of a blank cell, and Copy Serial Number is offered only when there is a serial.
 - On the Overview, the longest rule ID in Top Failing Rules no longer pushes its bar to the right of the others, and the Recent Activity table no longer leaves a blank strip under its last Mac. The Health Trends detail rows keep their bars aligned the same way.
 - Trends no longer rounds an average count to a whole number: Min · Max · Avg and the "Average" line show 1.5 where the average is 1.5.
 - The Trends "Security Posture · Compared" subtitle names only the figures the chart draws, and a line under the chart names any chosen figure with no snapshots in range.
