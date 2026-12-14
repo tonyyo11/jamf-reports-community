@@ -61,13 +61,13 @@ enum DeviceColumns {
     /// sideways instead of narrowing.
     static func screenWidth(_ column: DeviceColumn) -> (min: CGFloat, ideal: CGFloat) {
         switch column {
-        case .name: (120, 176)
+        case .name: (120, 170)
         case .os: (48, 52)
         case .lastContact: (84, 92)
         case .user: (64, 80)
         case .risk: (64, 72)
-        case .reason: (80, 100)
-        case .fact: (60, 76)
+        case .reason: (80, 90)
+        case .fact: (60, 72)
         case .serial, .model, .platform: (80, 96)
         }
     }
