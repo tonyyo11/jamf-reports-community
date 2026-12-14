@@ -27,7 +27,7 @@ extension TrendsView {
             kicker: L("Trends · \(range.rawValue)"),
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
             title: L("Historical Trends"),
-            subtitle: L("Snapshot history · \(Self.snapshotCountText(heroPoints.count))"),
+            subtitle: L("Snapshot history · \(Self.summariesInRange(heroPoints.count))"),
             // The demo dataset is frozen on purpose; an age warning on it is noise.
             lastModified: workspaceStore.demoMode ? nil : trendStore.filteredSummaries.last?.parsedDate
         ) {
