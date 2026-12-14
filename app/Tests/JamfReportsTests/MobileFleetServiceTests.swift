@@ -1063,55 +1063,16 @@ final class MobileFleetServiceTests: XCTestCase {
         try Data(contentsOf: TestFixtures.dir("jamf-cli-data/\(path)"))
     }
 
-    /// The converted devices stand in for the rows: the row types are not Equatable.
-    private func devices(_ snapshot: MobileFleetService.Snapshot) -> [FleetDevice] {
-        FleetDeviceStore.mobileDevices(
-            snapshot, collected: Date(timeIntervalSince1970: 1_800_000_000), sites: [:]
-        ).map(\.device)
-    }
-
-    func testBytesEntryPointEqualsFileLoad() throws {
-        let list = TestFixtures.dir("jamf-cli-data/mobile-devices-list/mobile-devices-list.json")
-        let inventory = TestFixtures.dir(
-            "jamf-cli-data/mobile-device-inventory-details/mobile-device-inventory-details.json")
-        let fromFiles = MobileFleetService.load(
-            listURL: list, inventoryURL: inventory, profilesURL: nil)
-        let fromBytes = try MobileFleetService.snapshot(
-            listData: try Data(contentsOf: list), inventoryData: try Data(contentsOf: inventory))
-
-        XCTAssertFalse(fromFiles.lightDevices.isEmpty)
-        XCTAssertFalse(fromFiles.richDevices.isEmpty)
-        XCTAssertEqual(fromBytes.lightDevices.map(\.id), fromFiles.lightDevices.map(\.id))
-        XCTAssertEqual(fromBytes.richDevices.map(\.mobileDeviceId),
-                       fromFiles.richDevices.map(\.mobileDeviceId))
-        XCTAssertEqual(devices(fromBytes), devices(fromFiles))
-        XCTAssertEqual(fromBytes.isDetected, fromFiles.isDetected)
-        XCTAssertEqual(fromBytes.inventoryCollected, fromFiles.inventoryCollected)
-
-        let listOnly = try MobileFleetService.snapshot(
-            listData: try Data(contentsOf: list), inventoryData: nil)
-        XCTAssertEqual(listOnly.lightDevices.count, fromFiles.lightDevices.count)
-        XCTAssertTrue(listOnly.richDevices.isEmpty)
-        let none = try MobileFleetService.snapshot(listData: nil, inventoryData: nil)
-        XCTAssertFalse(none.isDetected)
-    }
-
     /// `inventoryRows(at:)` answers nil for a file that did not read and one that did not decode;
-    /// the bytes entry point says which.
+    /// the bytes decoders say which.
     func testDecodeFailureThrowsUndecodableNotNil() throws {
         let broken = Data("{\"not\": \"a list\"}".utf8)
-        XCTAssertThrowsError(
-            try MobileFleetService.snapshot(listData: broken, inventoryData: nil)
-        ) {
+        XCTAssertThrowsError(try MobileFleetService.listRows(decoding: broken)) {
             XCTAssertEqual(($0 as? SnapshotReadFailure)?.reason, .undecodable)
         }
-        XCTAssertThrowsError(
-            try MobileFleetService.snapshot(listData: nil, inventoryData: broken)
-        ) {
+        XCTAssertThrowsError(try MobileFleetService.inventoryRows(decoding: broken)) {
             XCTAssertEqual(($0 as? SnapshotReadFailure)?.reason, .undecodable)
         }
-        let good = try capturedBytes("mobile-devices-list/mobile-devices-list.json")
-        XCTAssertThrowsError(try MobileFleetService.snapshot(listData: good, inventoryData: broken))
 
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("mobile-broken-\(UUID().uuidString).json")

@@ -657,19 +657,6 @@ struct MobileFleetService: Sendable {
         )
     }
 
-    /// The devices of one day's files, from bytes the caller already read: a nil argument is a
-    /// file the day does not have. Unlike the newest-file load, which logs a file that does not
-    /// decode and keeps the other kind, this throws `.undecodable`, so a caller comparing two days
-    /// never takes half a day for the whole.
-    static func snapshot(listData: Data?, inventoryData: Data?) throws -> Snapshot {
-        let light = try listData.map(listRows(decoding:))
-        let rich = try inventoryData.map(inventoryRows(decoding:))
-        let read = light != nil || rich != nil
-        return Snapshot(
-            isDetected: read, lightDevices: light ?? [], richDevices: rich ?? [], profiles: [],
-            sourceFile: nil, snapshotDate: nil, inventoryCollected: read)
-    }
-
     // MARK: - Summary count derivation
 
     /// Device count from a raw `mobile-devices-list` snapshot's bytes, for the

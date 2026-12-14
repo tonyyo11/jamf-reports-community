@@ -778,8 +778,10 @@ final class FleetDeviceStoreTests: XCTestCase {
         let udid = try XCTUnwrap((first["general"] as? [String: Any])?["udid"] as? String)
         let rows = [first, first]
         let json = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
-        let snapshot = try MobileFleetService.snapshot(
-            listData: nil, inventoryData: Data(json.utf8))
+        let snapshot = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: [],
+            richDevices: try MobileFleetService.inventoryRows(decoding: Data(json.utf8)),
+            profiles: [], sourceFile: nil, snapshotDate: nil, inventoryCollected: true)
 
         let before = FleetDeviceStore.mobileDevices(
             snapshot, collected: Date(timeIntervalSince1970: 1_800_000_000), sites: [:])
