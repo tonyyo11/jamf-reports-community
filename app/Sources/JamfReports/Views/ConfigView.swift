@@ -1113,7 +1113,7 @@ private struct OutputTab: View {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: L("Branding"))
                         VStack(alignment: .leading, spacing: 4) {
-                            FieldLabel(label: L("Organisation name"))
+                            FieldLabel(label: L("Organization name"))
                             PNPTextField(value: $ws.configState.orgName, placeholder: ws.org.name)
                         }
                         VStack(alignment: .leading, spacing: 4) {

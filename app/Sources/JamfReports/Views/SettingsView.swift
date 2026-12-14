@@ -804,7 +804,7 @@ struct SettingsView: View {
                     label: L("Group small macOS versions"),
                     sub: ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey)
                         ? ManagedPreference.note
-                        : L("The macOS donuts on Overview and Security Posture show the \(OSVersionName.donutSlices) versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version."),
+                        : L("The macOS donuts on Overview and Security Posture show the \(OSVersionName.donutSlices) versions with the most Macs, and the newest release, and put the rest in one gray Other slice. The details list every version."),
                     trailing: PNPToggle(isOn: $groupsSmallOSVersions)
                         .disabled(ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey))
                 )

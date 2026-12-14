@@ -424,15 +424,15 @@ private struct ChartStyleCard: View {
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
-                Picker(L("Colours"), selection: $colourSet) {
-                    Text("Standard colours").tag(ChartColourSet.standard)
-                    Text("Colour-blind safe").tag(ChartColourSet.colourBlindSafe)
+                Picker(L("Colors"), selection: $colourSet) {
+                    Text("Standard colors").tag(ChartColourSet.standard)
+                    Text("Color-blind safe").tag(ChartColourSet.colourBlindSafe)
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .padding(.top, 4)
                 swatches
-                Text("Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. It also colours compliance bands from blue (Pass) to orange (High).")
+                Text("Color-blind safe uses six hues that stay apart for red-green and blue-yellow color blindness. It also colors compliance bands from blue (Pass) to orange (High).")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
