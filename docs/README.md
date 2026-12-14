@@ -10,7 +10,7 @@ This directory holds documentation that is versioned alongside the code:
 
 - [`architecture/`](architecture/) — design records and the threat model:
   - [`jamf-reports-community-threat-model.md`](architecture/jamf-reports-community-threat-model.md):
-    the repository threat model, refreshed for 2.12.0.
+    the repository threat model, refreshed for the 3.0 beta (2026-12-13).
   - [`JAMF_CLI_FIRST.md`](architecture/JAMF_CLI_FIRST.md): why `jamf-cli` is the data
     source and how the app, the cache and scheduled runs fit around it.
   - [`clibridge-error-typing-adr.md`](architecture/clibridge-error-typing-adr.md): why
