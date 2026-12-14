@@ -32,7 +32,7 @@ func mobileDevicesFindings(
             mobileFilter: finding.rawValue,
             change: previous.flatMap { earlier in
                 finding.count(in: earlier.mobile).map {
-                    MobileFinding.changeText(current: count, previous: $0, since: earlier.date)
+                    MobileFinding.changeText(current: count, previous: $0, since: IssuesBlockText.day(earlier.date))
                 }
             })
     }

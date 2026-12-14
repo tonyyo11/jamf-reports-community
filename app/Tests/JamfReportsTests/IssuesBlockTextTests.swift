@@ -204,4 +204,21 @@ final class IssuesBlockTextTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(aged.count, 3, "\(aged)")
     }
+
+    /// Every day a screen shows reads "Dec 13": no view formats a day with the AI input's
+    /// sanitiser, which prints "unknown date" for a day it cannot read.
+    func testNoScreenFormatsADayWithTheAIInputSanitiser() throws {
+        let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/JamfReports/Views").standardized
+        let files = try XCTUnwrap(FileManager.default.enumerator(atPath: views.path))
+            .compactMap { $0 as? String }.filter { $0.hasSuffix(".swift") }
+        XCTAssertFalse(files.isEmpty)
+        for file in files {
+            let text = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertFalse(text.contains("safeDate("), file)
+        }
+        XCTAssertEqual(IssuesBlockText.day("2026-12-13"), "Dec 13")
+        XCTAssertEqual(IssuesBlockText.day("not a day"), "not a day")
+    }
 }
+

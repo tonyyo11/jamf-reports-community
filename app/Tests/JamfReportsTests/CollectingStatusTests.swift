@@ -132,14 +132,12 @@ final class CollectingStatusTests: XCTestCase {
         let next = now.addingTimeInterval(3600)
         let facts = [
             "last collect \(CollectingStatus.relative(written, now: now))",
-            "figures as of 2026-12-09",
             "sources: 2 cached, 1 missing",
             "next due at or after \(FileDisplay.date(next))",
             "Mac-2 is running collect in this shared workspace.",
         ]
         let withFacts: (inout CollectingStatus.Inputs) -> Void = {
             $0.summaryWrittenAt = written
-            $0.judgedDay = "2026-12-09"
             $0.sources = ["a": "cache", "b": "cache", "c": "absent", "d": "live"]
             $0.nextDue = next
             $0.peerText = "Mac-2 is running collect in this shared workspace."
@@ -177,11 +175,11 @@ final class CollectingStatusTests: XCTestCase {
             $0.cacheSource = nil
             $0.issues = nil
             $0.scheduleCovered = nil
-            $0.judgedDay = "2026-12-09"
         }
         XCTAssertEqual(demo?.lead, .onSchedule)
         XCTAssertEqual(demo?.actions, [])
-        XCTAssertEqual(demo?.facts, ["figures as of 2026-12-09"])
+        // The issues block's heading names the figures' day; the line does not repeat it.
+        XCTAssertEqual(demo?.facts, [])
     }
 
     // MARK: - Schedule wording, as the 2.6 banner worded it
@@ -233,11 +231,10 @@ final class CollectingStatusTests: XCTestCase {
         let status = build {
             $0.collecting = true
             $0.issues = [self.issue(.failing, reason: "No login.")]
-            $0.judgedDay = "2026-12-09"
         }
         XCTAssertEqual(
             status?.sentence,
-            "Collecting now. Daily collect can't run. No login.. figures as of 2026-12-09")
+            "Collecting now. Daily collect can't run. No login.")
     }
 
     /// A summary written after the line's clock read is "now", never "in 23 seconds".

@@ -28,7 +28,6 @@ struct CollectingStatus: Equatable, Sendable {
         /// nil until schedule health has been evaluated for this workspace.
         var scheduleCovered: Bool?
         var summaryWrittenAt: Date?
-        var judgedDay: String?
         /// `DailySummary.collectionSources` of the newest day.
         var sources: [String: String]?
         var nextDue: Date?
@@ -122,13 +121,13 @@ struct CollectingStatus: Equatable, Sendable {
     }
 
     /// Each fact is shown whenever it is known, whatever the lead. "Next due" is left out while
-    /// background running is off: nothing is due on a schedule that cannot fire.
+    /// background running is off: nothing is due on a schedule that cannot fire. The figures'
+    /// day is not a fact: every host draws the issues block, whose heading names it.
     private static func facts(_ inputs: Inputs, tickerOff: Bool) -> [String] {
         var facts: [String] = []
         if let written = inputs.summaryWrittenAt {
             facts.append(L("last collect \(relative(written, now: inputs.now))"))
         }
-        if let day = inputs.judgedDay { facts.append(L("figures as of \(day)")) }
         if let note = ProvenanceBadge.degradedNote(inputs.sources) { facts.append(note) }
         if let next = inputs.nextDue, next > inputs.now, !tickerOff {
             facts.append(L("next due at or after \(FileDisplay.date(next))"))

@@ -74,6 +74,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The Overview writes every day the same way, such as "Dec 13": the header, the Since last collect section, the mobile card and the score cards no longer mix in "2026-12-13". The collecting line no longer repeats the figures' day, which the Issues heading already names. The Health Audit's mobile findings name their comparison day the same way.
 - Trends no longer shows a second compliance band chart under the main one when mSCP Compliance Bands is picked. Days rebuilt from a partial snapshot are marked on the main chart, and VoiceOver reads them as partial data.
 - While a search or filter hides some rows, the Generated and Automation headers say how many they show, such as "3 of 23 reports" and "2 of 6 schedules", as Devices does. The Automation header's enabled and profile counts are of the schedules shown, too.
 - The Health Audit's note about snapshot checksums points at the switch that turns them on, Config › Output › jamf-cli Cache › "Require snapshot manifest", instead of a config.yaml key.

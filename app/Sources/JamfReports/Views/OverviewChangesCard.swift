@@ -16,7 +16,7 @@ struct OverviewChangesCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     SectionHeader(title: OverviewSection.changes.title)
                     if changes.day != today {
-                        Text(L("From the summary of \(FleetInsightInput.safeDate(changes.day))"))
+                        Text(L("From the summary of \(IssuesBlockText.day(changes.day))"))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -31,7 +31,7 @@ struct OverviewChangesCard: View {
                 if !macRows.isEmpty { rows(macRows) }
                 if !changes.patchRows.isEmpty {
                     Text(changes.patchScanDay.map {
-                        L("Since the last patch scan (\(FleetInsightInput.safeDate($0)))")
+                        L("Since the last patch scan (\(IssuesBlockText.day($0)))")
                     } ?? L("Since the last patch scan"))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
@@ -48,7 +48,7 @@ struct OverviewChangesCard: View {
                         Text(L("Mobile devices"))
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.Colors.fg)
-                        Text(L("\(FleetInsightInput.safeDate(mobile.day)) compared with \(FleetInsightInput.safeDate(mobile.earlier))"))
+                        Text(L("\(IssuesBlockText.day(mobile.day)) compared with \(IssuesBlockText.day(mobile.earlier))"))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }

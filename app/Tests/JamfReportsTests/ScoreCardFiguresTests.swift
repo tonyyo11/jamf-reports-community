@@ -43,7 +43,7 @@ final class ScoreCardFiguresTests: XCTestCase {
         XCTAssertEqual(fileVault.labelLineLimit, 2)
         let date = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-10-01"))
         XCTAssertEqual(fileVault.subText,
-                       "vs \(OverviewView.comparisonDateFormatter.string(from: date))")
+                       "vs \(IssuesBlockText.day(date))")
     }
 
     func testARisingStaleCountIsWorseAndDanger() {

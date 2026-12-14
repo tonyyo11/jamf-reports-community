@@ -57,7 +57,7 @@ extension OverviewView {
         // a fixed cadence. "Previous" alone gave no way to tell yesterday from
         // three weeks ago after a run of missed collects.
         let previousLabel = dates.count > 1
-            ? Self.comparisonDateFormatter.string(from: dates[dates.count - 2])
+            ? IssuesBlockText.day(dates[dates.count - 2])
             : nil
         return VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(

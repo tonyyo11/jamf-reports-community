@@ -7,7 +7,7 @@ extension OverviewView {
     private var headerKicker: String {
         // The demo's snapshot is its daily collect, which finished at 06:01.
         if workspace.demoMode { return L("Snapshot · Apr 25, 2026 · 06:01") }
-        return L("Snapshot · \(trendStore.filteredSummaries.last?.date ?? L("No Data"))")
+        return L("Snapshot · \(trendStore.filteredSummaries.last.map { IssuesBlockText.day($0.date) } ?? L("No Data"))")
     }
 
     private var headerSubtitle: String {

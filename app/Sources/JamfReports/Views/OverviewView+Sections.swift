@@ -84,7 +84,7 @@ extension OverviewView {
     var mobileDevicesSection: some View {
         let latest = trendStore.filteredSummaries.last
         let subtitle = workspace.demoMode
-            ? L("Demo fleet") : latest.map { L("Daily summary \(FleetInsightInput.safeDate($0.date))") }
+            ? L("Demo fleet") : latest.map { L("Daily summary \(IssuesBlockText.day($0.date))") }
                 ?? L("Daily summary")
         return Group {
             if let summary = mobileSummary {
@@ -164,18 +164,6 @@ extension OverviewView {
     /// compliance, the patch basis) have no change between them.
     private func scoreCardComparable(_ metric: TrendSeries.Metric) -> Bool {
         workspace.demoMode || trendStore.latestValuesComparable(metric: metric)
-    }
-
-    /// "Aug 20" — short by design; the tile caption has little room and the
-    /// year is only ambiguous for comparisons more than a year stale, which
-    /// the freshness banner already flags.
-    static var comparisonDateFormatter: DateFormatter {
-        {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.setLocalizedDateFormatFromTemplate(L("MMMd"))
-            return f
-        }()
     }
 
     private func scoreCardFigure(_ metric: TrendSeries.Metric) -> ScoreCardFigure {

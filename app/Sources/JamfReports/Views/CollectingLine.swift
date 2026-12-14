@@ -111,7 +111,7 @@ struct CollectingLine: View {
         return CollectingStatus.Inputs(
             collecting: collecting, cacheSource: health?.cacheSource,
             issues: own ? issues : nil, scheduleCovered: own ? scheduleCovered : nil,
-            summaryWrittenAt: health?.summaryWrittenAt, judgedDay: health?.judgedDay,
+            summaryWrittenAt: health?.summaryWrittenAt,
             sources: health?.summaries.last?.collectionSources, nextDue: own ? nextDue : nil,
             peerText: signals.peerText, canOpenAutomation: canOpenAutomation, demo: demo,
             now: signals.now)
@@ -221,7 +221,7 @@ struct CollectingLineRow: View {
         lastRunFinishedAt: Date().addingTimeInterval(-86_400 * 5), lastRunExitCode: nil, reason: nil)
     let status = CollectingStatus.build(CollectingStatus.Inputs(
         collecting: true, cacheSource: .fresh, issues: [issue], scheduleCovered: true,
-        summaryWrittenAt: Date().addingTimeInterval(-3600), judgedDay: "2026-12-09",
+        summaryWrittenAt: Date().addingTimeInterval(-3600),
         sources: ["a": "cache", "b": "absent"], nextDue: Date().addingTimeInterval(86_400),
         peerText: "Another Mac is running collect in this shared workspace about 5 minutes from now.",
         now: Date()))

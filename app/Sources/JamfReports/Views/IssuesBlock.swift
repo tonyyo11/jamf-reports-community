@@ -2,9 +2,16 @@ import SwiftUI
 
 /// The wording of the issues block, apart from the view so a test reads it without one.
 enum IssuesBlockText {
-    /// "Dec 9" for a summary's `yyyy-MM-dd`; the text itself when it is not a day.
+    /// "Dec 9" for a summary's `yyyy-MM-dd`; the text itself when it is not a day. Every day an
+    /// Overview screen shows goes through this, never through the AI input's `safeDate`.
     static func day(_ text: String) -> String {
         guard let date = SummaryJSONParser.dateFormatter.date(from: text) else { return text }
+        return day(date)
+    }
+
+    /// "Dec 9": short by design; a year is only ambiguous for data over a year old, which the
+    /// freshness line already flags.
+    static func day(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.setLocalizedDateFormatFromTemplate(L("MMMd"))
