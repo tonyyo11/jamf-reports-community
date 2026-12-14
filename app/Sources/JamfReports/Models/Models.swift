@@ -941,9 +941,11 @@ private extension DeviceDetail {
         case let value as NSNumber:
             return value.stringValue
         case let value as [Any]:
-            return value.isEmpty ? "" : L("\(value.count) items")
+            return value.isEmpty ? "" : value.count == 1
+                ? L("\(value.count) item") : L("\(value.count) items")
         case let value as [String: Any]:
-            return value.isEmpty ? "" : L("\(value.count) fields")
+            return value.isEmpty ? "" : value.count == 1
+                ? L("\(value.count) field") : L("\(value.count) fields")
         default:
             return ""
         }

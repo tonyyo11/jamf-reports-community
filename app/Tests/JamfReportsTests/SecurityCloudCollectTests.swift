@@ -239,7 +239,7 @@ final class SecurityCloudCollectTests: XCTestCase {
                     if let proThrowing { throw proThrowing }
                     return .collected
                 },
-                schoolCollect: { _, _, _, _, _, _ in },
+                schoolCollect: { _, _, _, _, _, _, _ in },
                 protectCollect: { _, _, _, _ in ["protect-alerts"] },
                 securityCollect: { _, _, skip, _ in
                     calls.hit(skip)

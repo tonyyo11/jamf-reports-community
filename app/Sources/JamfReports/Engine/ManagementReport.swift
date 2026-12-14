@@ -78,7 +78,11 @@ enum ManagementReport {
             let used = health.bootPercentUsed(record)
             return DetailRow(
                 record: record, finding: finding,
-                value: used.map { PercentFormat.whole.text($0) + " used" } ?? "", days: nil)
+                value: used.map {
+                    // 89.6 beside a critical level of 90 must not print as "90%".
+                    PercentFormat.whole.text($0, beside: Double(health.diskLevels.critical))
+                        + " used"
+                } ?? "", days: nil)
         default:
             return DetailRow(record: record, finding: finding, value: "No", days: nil)
         }

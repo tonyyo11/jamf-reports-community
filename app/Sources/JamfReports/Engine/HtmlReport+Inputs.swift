@@ -200,14 +200,14 @@ extension HtmlReport {
                 records: computersRead ? inputs.computers.map {
                     DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
                 } : nil,
-                maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
+                maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
         }
         let optIn = workspace.map {
             SharedConfigPin.collectOptIn(configured: config.jamfCli?.collectOptIn, profile: $0.name)
         } ?? []
         inputs.serverHealth = ServerHealth.load(
             dataDir: dataDir, warningDays: warningDays, now: now, optIn: optIn,
-            maxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours)
+            maxAgeHours: ReportConfig.cacheAgeHours(config))
         (inputs.fleet, inputs.p0Gaps) = securityCounts()
         if !(config.securityAgents ?? []).isEmpty,
            let url = track("Extension attribute results", "ea-results"),
@@ -220,7 +220,7 @@ extension HtmlReport {
             _ = track("App Installers deployments", DeploymentHealth.Source.appInstallers.kind)
             _ = track("Patch policies", DeploymentHealth.Source.patchPolicy.kind)
             inputs.deployments = DeploymentHealth.load(
-                dataDir: dataDir, now: now, maxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours)
+                dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
             inputs.deploymentLevels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
         }
         inputs.summaries = loadDailySummaries()
@@ -275,7 +275,7 @@ extension HtmlReport {
         let patched = TrendStore.resolvingPatch(SummaryJSONParser.parseDirectory(dir), dataDir: dataDir)
         return TrendStore.resolvingStale(
             patched, rule: config.staleRule, dataDir: dataDir,
-            computersMaxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
+            computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
     }
 
     /// Object counts for the catalog: software titles, EAs, policies, groups and the rest,

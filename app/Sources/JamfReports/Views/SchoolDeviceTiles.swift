@@ -9,6 +9,7 @@ enum SchoolDeviceFilter: String, CaseIterable, Identifiable {
 
 /// The School device counts, on the School Overview and the Present walkthrough.
 struct SchoolDeviceTiles: View {
+    @Environment(\.percentFormat) private var percentFormat
     let values: SchoolTileValues
     /// The filters a tile may open; a screen that cannot apply one leaves its tile inert.
     var filters: Set<SchoolDeviceFilter> = Set(SchoolDeviceFilter.allCases)
@@ -57,6 +58,6 @@ struct SchoolDeviceTiles: View {
     }
 
     private func percent(_ share: MobileSummary.Share) -> String {
-        PercentFormat.whole.text(share.met, of: share.of)
+        percentFormat.text(share.met, of: share.of)
     }
 }

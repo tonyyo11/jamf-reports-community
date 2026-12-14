@@ -2053,7 +2053,7 @@ struct CoreDashboard: Sendable {
 
     private func daysSinceDate(_ raw: String) -> Int? {
         guard let date = DateParser().parse(raw) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: now).day
+        return Calendar.current.dateComponents([.day], from: date, to: now).day.map { max($0, 0) }
     }
 
     // MARK: - Compliance Devices

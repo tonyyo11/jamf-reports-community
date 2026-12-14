@@ -36,8 +36,9 @@ struct DataFreshnessIssue: Identifiable, Sendable, Equatable {
     var summary: String {
         switch kind {
         case .failing:
-            let attempts = consecutiveFailures == 1 ? "attempt" : "attempts"
-            return L("\(snapshotKind) has failed \(consecutiveFailures) collect \(attempts) in a row")
+            return consecutiveFailures == 1
+                ? L("\(snapshotKind) has failed \(consecutiveFailures) collect attempt in a row")
+                : L("\(snapshotKind) has failed \(consecutiveFailures) collect attempts in a row")
         case .stale:
             guard let lastSuccess else {
                 return L("\(snapshotKind) has never been collected successfully")

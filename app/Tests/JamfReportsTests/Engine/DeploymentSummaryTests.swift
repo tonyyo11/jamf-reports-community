@@ -241,7 +241,7 @@ final class DeploymentSummaryTests: XCTestCase {
                 ReportEngine.writeSummaryFile(Self.base(), to: file, onLine: nil)
                 return .collected
             },
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, _, _ in [] },
             resolved: { _ in nil },
             gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },

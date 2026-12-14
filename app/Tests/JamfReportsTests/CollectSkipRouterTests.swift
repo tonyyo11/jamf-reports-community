@@ -50,7 +50,7 @@ final class CollectSkipRouterTests: XCTestCase {
         try await CollectRouter.run(
             workspace: WorkspaceID(validating: profile), config: config, now: .testNoon,
             proCollect: { _, _, _, _, _, _, _ in .collected },
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, skip, _ in seen.add("protect", skip); return [] },
             securityCollect: { _, _, skip, _ in seen.add("security", skip); return [] },
             resolved: { _ in nil }, gate: proceed, onLine: { _ in })
@@ -66,7 +66,7 @@ final class CollectSkipRouterTests: XCTestCase {
         try await CollectRouter.run(
             workspace: WorkspaceID(validating: profile), config: config, now: .testNoon,
             proCollect: { _, _, _, _, _, _, _ in .collected },
-            schoolCollect: { _, _, _, _, _, _ in plan.value = ReportEngine.landedSources?.schoolScanPlan },
+            schoolCollect: { _, _, _, _, _, _, _ in plan.value = ReportEngine.landedSources?.schoolScanPlan },
             protectCollect: { _, _, _, _ in [] },
             securityCollect: { _, _, _, _ in [] },
             resolved: { _ in nil }, gate: proceed, onLine: { _ in })
@@ -82,7 +82,7 @@ final class CollectSkipRouterTests: XCTestCase {
             workspace: WorkspaceID(validating: profile), config: try ConfigLoader.load(from: configURL),
             now: .testNoon,
             proCollect: { _, _, _, _, _, _, _ in .collected },
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, skip, _ in
                 seen.add("protect", skip); return ["protect-computers"]
             },

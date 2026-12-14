@@ -138,7 +138,7 @@ final class EnvironmentFinalizeTests: XCTestCase {
                 if o.writesMDMSummary { try Self.writeMDMSummary() }
                 return .collected
             },
-            schoolCollect: { _, _, _, _, _, _ in
+            schoolCollect: { _, _, _, _, _, _, _ in
                 ReportEngine.landedSources?.record(.jamfSchool, ["school-devices"])
                 if o.writesMDMSummary { try Self.writeMDMSummary() }
             },

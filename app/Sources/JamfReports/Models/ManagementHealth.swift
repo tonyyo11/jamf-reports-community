@@ -125,6 +125,9 @@ struct ManagementHealth: Sendable {
     /// The section facts the certificate, admin and boot-volume findings were judged on, so a
     /// surface prints the value a Mac was judged by.
     let sections: MacSectionFacts
+    /// The levels the boot-volume findings were judged at, so a printed figure can be kept apart
+    /// from the level above it.
+    let diskLevels: DiskLevels
 
     /// The server's version when it is known, else the newest any managed Mac reports.
     enum BinaryBaseline: Sendable, Hashable {
@@ -202,6 +205,7 @@ struct ManagementHealth: Sendable {
         Self.addAccounts(managed, sections, &figures)
         Self.addBootVolume(managed, sections, diskLevels, &figures)
         self.sections = sections
+        self.diskLevels = diskLevels
         func values(_ breakdown: Breakdown, _ field: (ManagementFacts) -> String?) {
             let reported = managed.filter { $0.management.flatMap(field) != nil }
             let grouped = Dictionary(grouping: reported) { $0.management.flatMap(field) ?? "" }

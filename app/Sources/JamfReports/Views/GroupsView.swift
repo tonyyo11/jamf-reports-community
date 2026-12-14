@@ -176,7 +176,7 @@ struct GroupsView: View {
     }
 
     nonisolated static func analysisAge(_ date: Date, now: Date) -> Int {
-        Calendar.current.dateComponents([.day], from: date, to: now).day ?? 0
+        max(Calendar.current.dateComponents([.day], from: date, to: now).day ?? 0, 0)
     }
 
     /// An analysis older than the stale rule's days says how old it is, so its count and the

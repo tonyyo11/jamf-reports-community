@@ -58,11 +58,13 @@ final class StaleHistoryBackfillTests: XCTestCase {
         try Data(contentsOf: dir.appendingPathComponent("summaries/summary_\(day).json"))
     }
 
-    private func run(_ dir: URL, shouldStop: @escaping () -> Bool = { false }) {
+    private func run(
+        _ dir: URL, now: Date = Date(), shouldStop: @escaping () -> Bool = { false }
+    ) {
         ReportEngine.backfillStaleHistoryOnce(
             dataDir: dir.appendingPathComponent("data"),
             summariesDir: dir.appendingPathComponent("summaries"), maxCacheAgeHours: 168,
-            shouldStop: shouldStop, onLine: { _ in })
+            now: now, shouldStop: shouldStop, onLine: { _ in })
     }
 
     private func marker(_ dir: URL) -> Bool {
@@ -102,6 +104,15 @@ final class StaleHistoryBackfillTests: XCTestCase {
             .sorted { $0.date < $1.date }
         XCTAssertEqual(recounted.map(\.staleCount), [2, 2, 2, 2])
         XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: recounted).isEmpty)
+    }
+
+    func testTheMarkerHoldsTheRunsDayNotTheClock() throws {
+        let dir = try workspace()
+        let day = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-02-28"))
+        run(dir, now: day)
+        let text = try String(contentsOf: dir.appendingPathComponent(
+            "data/state/\(ReportEngine.staleBackfillMarker)"), encoding: .utf8)
+        XCTAssertEqual(text, "2026-02-28")
     }
 
     func testASecondRunChangesNothing() throws {

@@ -1289,7 +1289,7 @@ final class CoreDashboardTests: XCTestCase {
         }
         try save("jamf-pro-notifications", #"[{"type":"A"}]"#)
         try save("admin-accounts", #"{"total":4,"fullAccessLocal":1,"fullAccessFederated":2,"#
-            + #""withFailedLogins":0,"passwordOlderThanYear":3,"passwordAgeUnknown":0}"#)
+            + #""withFailedLogins":0,"passwordOlderThanYear":3,"passwordAgeUnknown":0,"failedLoginsUnknown":0}"#)
         func csv(optIn: Set<String>) throws -> String {
             let workbook = Workbook()
             try CoreDashboard(

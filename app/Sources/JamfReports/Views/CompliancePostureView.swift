@@ -320,8 +320,8 @@ struct CompliancePostureView: View {
             )
             .foregroundStyle(Color(cgColor: slice.color))
             .accessibilityLabel(slice.label)
-            .accessibilityValue(slice.count == 1 ? L("1 device, \(PercentFormat.whole.text(slice.pct))")
-                : L("\(slice.count) devices, \(PercentFormat.whole.text(slice.pct))"))
+            .accessibilityValue(slice.count == 1 ? L("1 device, \(percentFormat.text(slice.pct))")
+                : L("\(slice.count) devices, \(percentFormat.text(slice.pct))"))
         }
         .chartLegend(.hidden)
         .accessibilityLabel("\(result.name) compliance bands")
@@ -367,8 +367,8 @@ struct CompliancePostureView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(slice.count == 1
-                    ? L("\(slice.label), 1 device, \(PercentFormat.whole.numberText(slice.pct)) percent")
-                    : L("\(slice.label), \(slice.count) devices, \(PercentFormat.whole.numberText(slice.pct)) percent"))
+                    ? L("\(slice.label), 1 device, \(percentFormat.numberText(slice.pct)) percent")
+                    : L("\(slice.label), \(slice.count) devices, \(percentFormat.numberText(slice.pct)) percent"))
             }
         }
     }
@@ -403,8 +403,8 @@ struct CompliancePostureView: View {
             )
             .foregroundStyle(Color(hex: band.colorHex))
             .accessibilityLabel(band.label)
-            .accessibilityValue(band.count == 1 ? L("1 device, \(PercentFormat.whole.text(band.pct))")
-                : L("\(band.count) devices, \(PercentFormat.whole.text(band.pct))"))
+            .accessibilityValue(band.count == 1 ? L("1 device, \(percentFormat.text(band.pct))")
+                : L("\(band.count) devices, \(percentFormat.text(band.pct))"))
         }
         .chartLegend(.hidden)
         .accessibilityLabel("Fleet compliance bands")
@@ -449,8 +449,8 @@ struct CompliancePostureView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(band.count == 1
-                    ? L("\(band.label), 1 device, \(PercentFormat.whole.numberText(band.pct)) percent")
-                    : L("\(band.label), \(band.count) devices, \(PercentFormat.whole.numberText(band.pct)) percent"))
+                    ? L("\(band.label), 1 device, \(percentFormat.numberText(band.pct)) percent")
+                    : L("\(band.label), \(band.count) devices, \(percentFormat.numberText(band.pct)) percent"))
             }
         }
     }

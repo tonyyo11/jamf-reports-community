@@ -900,7 +900,9 @@ struct SourcesView: View {
             resolutionError = nil
         } catch {
             let rootPath = WorkspaceRootStore.displayPath(profile: workspace.profile)
-            resolutionError = L("Couldn't resolve this profile's workspace folders: \(error.localizedDescription). Check the profile name and that \(rootPath) exists and is writable.")
+            let why = WorkspacePaths.refusal(
+                of: error, workspace: ProfileService.workspaceURL(for: workspace.profile))
+            resolutionError = L("Couldn't resolve this profile's workspace folders: \(why). Check the profile name and that \(rootPath) exists and is writable.")
         }
     }
 

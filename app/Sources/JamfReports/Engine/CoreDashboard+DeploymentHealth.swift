@@ -6,7 +6,7 @@ extension CoreDashboard {
     func writeDeploymentHealth() throws {
         let levels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
         let (states, titles) = DeploymentHealth.loadWithTitles(
-            dataDir: dataDir, now: now, maxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours)
+            dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
         try requireDeploymentData(states)
 
         let ws = workbook.addSheet(SheetID.deploymentHealth.rawValue)

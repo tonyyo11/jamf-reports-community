@@ -261,8 +261,12 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// This day's stale count under `rule`, read from its `staleAges` (or from `ages` measured
     /// again from its snapshot); nil when they cannot answer the rule.
     func recountingStale(under rule: StaleRule, ages: StaleAgeCounts? = nil) -> DailySummary? {
-        guard staleCount != nil, let ages = ages ?? staleAges,
+        guard let recordedCount = staleCount, let ages = ages ?? staleAges,
               let count = ages.count(atDays: rule.days) else { return nil }
+        // The day's own ages must give back the count it recorded: a damaged part decodes to
+        // empty, and an empty one would recount a stale fleet to 0.
+        if ages == staleAges, let recorded = staleRule?.rule,
+           ages.count(atDays: recorded.days) != recordedCount { return nil }
         var recounted = self
         recounted.staleCount = count
         recounted.staleRule = RecordedStaleRule(rule)

@@ -52,12 +52,13 @@ extension ReportEngine {
         dataDir: URL,
         collectSkip: Set<String> = [],
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
+        now: Date = Date(),
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws -> [String] {
         let stateStore = WorkspacePaths
             .confinedFolderOrWarn(["state"], under: dataDir, onLine: onLine)
             .map(StateFileStore.init(directory:))
-        let collectStart = Date()
+        let collectStart = now
         let commands = announcing(
             planAddOn(
                 commands: securityCommandMatrix(profile: profile), collectSkip: collectSkip,

@@ -332,7 +332,10 @@ struct PatchView: View {
                             .foregroundStyle((days ?? 0) > 30 && !allLatest
                                              ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
                             .monospacedDigit()
-                            .accessibilityLabel(days.map { L("\($0) days behind the latest release") } ?? L("Days behind unavailable"))
+                            .accessibilityLabel(days.map {
+                                $0 == 1 ? L("\($0) day behind the latest release")
+                                    : L("\($0) days behind the latest release")
+                            } ?? L("Days behind unavailable"))
                     }
                     .width(min: 76, ideal: 76)
 
@@ -509,7 +512,7 @@ struct PatchView: View {
                     // measured day has no line, and the symbol keeps it visible.
                     .symbol(.circle)
                     .symbolSize(16)
-                    .accessibilityLabel("\(title.title): \(PercentFormat.whole.text(pct)) adopted")
+                    .accessibilityLabel("\(title.title): \(percentFormat.text(pct)) adopted")
                 }
             }
             if guided {

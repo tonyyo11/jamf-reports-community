@@ -224,6 +224,20 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertEqual(decoded.staleCount, summary.staleCount)
         XCTAssertTrue(decoded.numbersAreInRange)
         XCTAssertEqual(decoded.staleAges?.count(atDays: 30), 0)
+        XCTAssertGreaterThan(try XCTUnwrap(summary.staleCount), 0)
+        XCTAssertNil(decoded.recountingStale(under: StaleRule(days: 60)),
+                     "damaged ages must not recount a stale fleet to 0")
+    }
+
+    func testMobileAgesThatDoNotGiveBackTheRecordedCountAreNotRecounted() {
+        let now = Date()
+        var mobile = MobileSummary(managed: 5, unmanaged: 0, stale: 3)
+        mobile.staleDays = 30
+        mobile.staleAges = StaleAgeCounts(lastSeen: Array(repeating: now, count: 3), now: now)
+        XCTAssertNil(mobile.recountingStale(atDays: 60), "ages say 0 stale, the day said 3")
+        mobile.staleAges = StaleAgeCounts(
+            lastSeen: Array(repeating: now.addingTimeInterval(-40 * 86_400), count: 3), now: now)
+        XCTAssertEqual(mobile.recountingStale(atDays: 60)?.stale, 0)
     }
 
     private func day(_ date: String, stale: Int, rule: StaleRule?) -> DailySummary {

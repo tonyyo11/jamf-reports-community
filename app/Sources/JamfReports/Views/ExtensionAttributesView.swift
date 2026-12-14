@@ -360,7 +360,7 @@ struct ExtensionAttributesView: View {
                 .foregroundStyle(Theme.Colors.fg)
             Text("—")
                 .foregroundStyle(Theme.Text.tertiary(contrast))
-            Text(verbatim: "\(PercentFormat.whole.text(drift.previousPct)) → \(PercentFormat.whole.text(drift.currentPct))")
+            Text(verbatim: "\(percentFormat.text(drift.previousPct)) → \(percentFormat.text(drift.currentPct))")
                 .font(Theme.Fonts.mono(11))
                 .foregroundStyle(Theme.Text.tertiary(contrast))
             Text("(\(Int(drift.deltaPP.rounded()))pp)")
@@ -369,7 +369,7 @@ struct ExtensionAttributesView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(drift.eaName) coverage dropped from \(PercentFormat.whole.numberText(drift.previousPct)) percent to \(PercentFormat.whole.numberText(drift.currentPct)) percent"
+            "\(drift.eaName) coverage dropped from \(percentFormat.numberText(drift.previousPct)) percent to \(percentFormat.numberText(drift.currentPct)) percent"
         )
     }
 

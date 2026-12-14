@@ -42,7 +42,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         try await CollectRouter.run(
             workspace: WorkspaceID(validating: ws), config: try config, now: .testNoon,
             proCollect: { _, _, _, _, _, _, _ in calls.add("pro"); return .collected },
-            schoolCollect: { _, _, _, _, _, _ in calls.add("school") },
+            schoolCollect: { _, _, _, _, _, _, _ in calls.add("school") },
             protectCollect: { profile, dataDir, _, _ in
                 calls.add("protect \(profile)")
                 if throwing { throw Boom() }
@@ -277,7 +277,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         try await CollectRouter.run(
             workspace: WorkspaceID(validating: ws), config: try ConfigLoader.load(from: file),
             now: .testNoon,
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, _, _ in ["protect-alerts"] },
             resolved: { _ in nil }, gate: gate, onLine: { _ in })
     }

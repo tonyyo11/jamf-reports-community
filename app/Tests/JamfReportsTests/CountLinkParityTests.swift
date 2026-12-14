@@ -396,8 +396,18 @@ final class CountLinkParityTests: XCTestCase {
             "the same Macs an old Security link listed")
         let row = ExploitedExposure.Version(version: "15.6", macs: 4, cves: [], fixedIn: nil)
         XCTAssertEqual(SecurityPostureView.exposureQuery(row), DeviceQuery(
-            platforms: [.macOS], predicates: [.field(.osVersion, "15.6")],
+            platforms: [.macOS], predicates: [.field(.osRelease, "15.6")],
             shown: ShownFigure(count: 4, figure: .other)))
+    }
+
+    /// A Mac spelled "26.7.0" is on the merged "26.7" row, so the row's link lists it too.
+    func testAnExposureRowListsMacsSpelledWithATrailingZero() throws {
+        var devices = derived(try contactRecords())
+        devices[0].osVersion = "26.7.0"
+        devices[1].osVersion = "26.7"
+        let row = ExploitedExposure.Version(version: "26.7", macs: 2, cves: [], fixedIn: nil)
+        let listed = SecurityPostureView.exposureQuery(row).apply(to: devices, resolved: .none)
+        XCTAssertEqual(listed.rows.count, 2, "26.7.0 and 26.7")
     }
 
     func testPatchFailuresAndProtectAgentsCarryTheirCount() {

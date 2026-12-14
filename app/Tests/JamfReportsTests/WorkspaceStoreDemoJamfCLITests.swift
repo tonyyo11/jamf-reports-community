@@ -56,6 +56,22 @@ final class WorkspaceStoreDemoJamfCLITests: XCTestCase {
         XCTAssertEqual(calls.version, 0)
     }
 
+    /// Landing in the demo through a reload drops what a screen queued for the live workspace,
+    /// as `setDemoMode(true)` does.
+    func testReloadingIntoTheDemoDropsTheLiveWorkspacesQueuedList() {
+        let store = WorkspaceStore(
+            demoMode: false, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            jamfCLIInstallation: { nil })
+        store.pendingDeviceQuery = DeviceQuery(
+            platforms: [.macOS], predicates: [.reason(.management(.identityCertExpired))],
+            shown: ShownFigure(count: 1, figure: .other))
+
+        store.reloadFromDisk()
+
+        XCTAssertTrue(store.demoMode)
+        XCTAssertNil(store.pendingDeviceQuery)
+    }
+
     func testALiveStoreStillReadsJamfCLI() {
         let calls = Calls()
         let store = WorkspaceStore(

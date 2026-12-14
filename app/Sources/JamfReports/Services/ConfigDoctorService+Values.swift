@@ -452,8 +452,15 @@ extension ConfigDoctorService {
                 rows.append(valueRow(key, detail, hint, tag: ".dropped"))
             }
         }
-        return Array(rows.prefix(20))
+        guard rows.count > textListRowCap else { return rows }
+        let more = rows.count - textListRowCap
+        return Array(rows.prefix(textListRowCap)) + [DoctorRow(
+            id: "config.value.textLists.more", severity: .warn, title: L("Text lists"),
+            detail: more == 1 ? L("\(more) more problem not shown.") : L("\(more) more problems not shown."),
+            hint: L("Fix the keys above, then run the check again to see the rest."))]
     }
+
+    private static let textListRowCap = 20
 
     /// `true_value` is left out: the period report reads it for any type.
     private static func customEAValueRows(_ config: ReportConfig) -> [DoctorRow] {

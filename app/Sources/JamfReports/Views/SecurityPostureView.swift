@@ -484,9 +484,10 @@ struct SecurityPostureView: View {
         predicates: [.anyOf((SecurityControl.allCases.map(\.fact) + [.bootstrapToken])
             .map { .reading($0, .off) })])
 
-    /// The Macs on one exposed version, carrying their count.
+    /// The Macs on one exposed version, carrying their count. The row's version is merged
+    /// ("26.7.0" folded into "26.7"), so the list matches the release, not the raw spelling.
     nonisolated static func exposureQuery(_ row: ExploitedExposure.Version) -> DeviceQuery {
-        DeviceQuery(platforms: [.macOS], predicates: [.field(.osVersion, row.version)],
+        DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, row.version)],
                     shown: ShownFigure(count: row.macs, figure: .other))
     }
 
@@ -605,7 +606,7 @@ struct SecurityPostureView: View {
             )
             .foregroundStyle(by: .value("Version", row.osVersion))
             .accessibilityLabel(row.osVersion)
-            .accessibilityValue("\(row.count) devices, \(PercentFormat.whole.text(row.pct))")
+            .accessibilityValue("\(row.count) devices, \(percentFormat.text(row.pct))")
         }
         .chartForegroundStyleScale(
             domain: orderedKeys, range: Self.versionColors(orderedKeys, other: osOtherLabel))
@@ -685,6 +686,7 @@ private struct ScoreRing: View {
 /// Stands alone so `ImageRenderer` can capture it without the dashboard's
 /// dark `Theme` context bleeding through.
 private struct SecurityPostureOSDonutExport: View {
+    @Environment(\.percentFormat) private var percentFormat
     let rows: [SecurityPostureService.Snapshot.OSVersion]
     let otherLabel: String?
     let totalDevices: Int
@@ -720,7 +722,7 @@ private struct SecurityPostureOSDonutExport: View {
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x111827))
                             .monospacedDigit()
-                        Text(PercentFormat.whole.text(row.pct))
+                        Text(percentFormat.text(row.pct))
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x475569))
                             .frame(width: 40, alignment: .trailing)

@@ -1270,7 +1270,9 @@ extension ConfigDoctorService {
 
         // A mixed-version fleet is worth naming: an older build writing here
         // predates the ordering and pruning guards this one relies on.
-        let versions = Set(inputs.otherHosts.map(\.appVersion))
+        let versions = Set(inputs.otherHosts.map {
+            SharedWorkspace.displayVersion($0.appVersion)
+        })
             .subtracting([SharedWorkspace.appVersion])
         let mismatched = versions.subtracting(["unknown"]).sorted()
 

@@ -197,7 +197,7 @@ final class EnvironmentProfilesTests: XCTestCase {
             try await CollectRouter.run(
                 workspace: WorkspaceID(validating: ws), config: config, now: .testNoon,
                 proCollect: { _, _, _, _, _, _, _ in calls.add("pro"); return .collected },
-                schoolCollect: { _, _, _, _, _, _ in calls.add("school") },
+                schoolCollect: { _, _, _, _, _, _, _ in calls.add("school") },
                 protectCollect: { _, _, _, _ in calls.add("protect"); return ["protect-alerts"] },
                 resolved: { _ in nil }, onLine: { calls.add($0.text) })
             XCTFail("two MDMs must not collect")
@@ -227,7 +227,7 @@ final class EnvironmentProfilesTests: XCTestCase {
             proCollect: { _, profile, _, _, _, _, _ in
                 calls.add("pro \(profile)"); return .collected
             },
-            schoolCollect: { _, _, _, _, _, _ in calls.add("school") },
+            schoolCollect: { _, _, _, _, _, _, _ in calls.add("school") },
             protectCollect: { profile, _, _, _ in calls.add("protect \(profile)"); return ["protect-alerts"] },
             resolved: { _ in nil }, onLine: { _ in })
         XCTAssertEqual(calls.all, ["pro ws", "protect ws-protect"])
@@ -252,7 +252,7 @@ final class EnvironmentProfilesTests: XCTestCase {
         try await CollectRouter.run(
             workspace: WorkspaceID(validating: ws), config: config, now: .testNoon,
             proCollect: { _, _, _, _, _, _, _ in calls.add("pro"); return .collected },
-            schoolCollect: { _, profile, _, _, _, _ in calls.add("school \(profile)") },
+            schoolCollect: { _, profile, _, _, _, _, _ in calls.add("school \(profile)") },
             protectCollect: { _, _, _, _ in calls.add("protect"); return ["protect-alerts"] },
             resolved: { _ in nil }, onLine: { _ in })
         XCTAssertEqual(calls.all, ["school ws"])

@@ -363,7 +363,7 @@ final class SchoolDeviceScanTests: XCTestCase {
                 workspace: try WorkspaceID(validating: profile), tiers: tiers, force: force,
                 config: config, workspacePaths: WorkspacePaths.self, now: now,
                 proCollect: { _, _, _, _, _, _, _ in .collected },
-                schoolCollect: { _, _, _, _, _, _ in
+                schoolCollect: { _, _, _, _, _, _, _ in
                     events.append("school")
                     ReportEngine.landedSources?.schoolDevices = list
                     if let schoolThrows { throw schoolThrows }
@@ -499,10 +499,10 @@ final class SchoolDeviceScanTests: XCTestCase {
     }
 
     private func schoolCollectThroughTheStub(_ stub: URL) -> CollectRouter.SchoolCollect {
-        { workspace, profile, paths, tiers, force, onLine in
+        { workspace, profile, paths, tiers, force, now, onLine in
             try await ReportEngine.schoolCollect(
                 workspace: workspace, profile: profile, workspacePaths: paths, tiers: tiers,
-                force: force, locateJamfCLI: { stub }, onLine: onLine)
+                force: force, locateJamfCLI: { stub }, now: now, onLine: onLine)
         }
     }
 

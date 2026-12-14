@@ -15,15 +15,13 @@ struct DeploymentHealthCard: Equatable, Sendable {
 
     static func load(profile: String, now: Date = Date()) -> DeploymentHealthCard? {
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
-        let config = ProfileService.workspaceURL(for: profile).flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-        }
+        let (config, unreadable) = ConfigLoader.read(profile: profile)
         let loaded = DeploymentHealth.loadWithTitles(
-            dataDir: dataDir, now: now, maxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours)
+            dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
         return DeploymentHealthCard(
             states: loaded.states,
             levels: config?.thresholds?.resolvedDeploymentLevels ?? .defaults,
-            levelsAreDefaults: config == nil,
+            levelsAreDefaults: unreadable,
             patchTitles: loaded.titles)
     }
 }
