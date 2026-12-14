@@ -413,7 +413,12 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(c.name).font(.footnote.weight(.medium))
                                     .foregroundStyle(isUnsupported ? Theme.Text.disabled(contrast) : Theme.Text.primary)
-                                Mono(text: "\(c.url) · \(profileType(c))", size: 10.5)
+                                // Host and type on their own lines, each on one line: a combined
+                                // string wrapped mid-host ("meridian.jam/fcloud...") and mid-name.
+                                Mono(text: c.url, size: 10.5)
+                                    .lineLimit(1).truncationMode(.middle).help(c.url)
+                                Mono(text: profileType(c), size: 10.5)
+                                    .lineLimit(1).truncationMode(.tail).help(profileType(c))
                                 tokenStatusLabel(for: c.name)
                             }
                             Spacer()
