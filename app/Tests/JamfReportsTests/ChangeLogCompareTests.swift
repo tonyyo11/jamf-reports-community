@@ -482,9 +482,20 @@ final class ChangeLogCompareTests: XCTestCase {
             prior: day("2026-12-01", ["udid:a": [.os: "1"], "udid:b": [.os: "1"]]),
             current: day("2026-12-02", ["udid:a": [.os: "2"], "udid:b": [.os: "2"],
                                         "udid:c": [.os: "2"], "udid:d": [.os: "2"]]),
-            keep: ["udid:a", "udid:c"], rule: nil)
+            keep: ChangeLogCompare.Keep(keys: ["udid:a", "udid:c"], kinds: ["udid"]), rule: nil)
         XCTAssertEqual(changes(lines).map(\.k), ["udid:a"])
         XCTAssertEqual(seen(lines).map(\.k), ["udid:c"])
         XCTAssertEqual(try dayLine(lines).joined, 2, "the counts still cover every key")
+    }
+
+    func testKeyOfAKindOutsideKeepKindsIsWritten() {
+        // `serial:` keys are on one of the two days only, so the pass drops none of them.
+        let lines = ChangeLogCompare.compare(
+            prior: day("2026-12-01", ["udid:a": [.os: "1"], "serial:b": [.os: "1"]]),
+            current: day("2026-12-02", ["udid:a": [.os: "2"], "serial:b": [.os: "2"],
+                                        "serial:c": [.os: "2"], "udid:d": [.os: "2"]]),
+            keep: ChangeLogCompare.Keep(keys: ["udid:a"], kinds: ["udid"]), rule: nil)
+        XCTAssertEqual(changes(lines).map(\.k), ["serial:b", "udid:a"])
+        XCTAssertEqual(seen(lines).map(\.k), ["serial:c"], "udid:d is outside keep")
     }
 }

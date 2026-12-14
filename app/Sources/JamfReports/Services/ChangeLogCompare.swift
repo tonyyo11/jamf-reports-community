@@ -15,11 +15,12 @@ enum ChangeLogCompare {
 
     /// The lines of day `current`: its `day` line first, then its `chg` lines and `seen` lines
     /// in key order. With no `prior` the day is a baseline and has no other line. `keep` limits
-    /// the keys written (nil writes every key). `newestKeys` maps a server ID to the key it has on
-    /// the pass's newest parsed day, so one device is written under one key whichever days a
-    /// pass compares; without it a pair takes `current`'s key.
+    /// the lines written (nil writes every key): a line is left out only when its key is outside
+    /// `keep.keys` and its kind is in `keep.kinds`, as `ChangeLogStore` drops. `newestKeys` maps
+    /// a server ID to the key it has on the pass's newest parsed day, so one device is written
+    /// under one key whichever days a pass compares; without it a pair takes `current`'s key.
     static func compare(
-        prior: DayFacts?, current: DayFacts, keep: Set<String>?, rule: StaleRule?,
+        prior: DayFacts?, current: DayFacts, keep: Keep?, rule: StaleRule?,
         by: WrittenBy = .collect, newestKeys: [String: String]? = nil
     ) -> [ChangeLogLine] {
         var day = DayLine(
@@ -36,8 +37,9 @@ enum ChangeLogCompare {
         }
         let was = prior.remapped(keys.prior), now = current.remapped(keys.current)
         let written: (String) -> Bool = { key in
-            keep.map { $0.contains(key) || keys.originals(of: key).contains(where: $0.contains) }
-                ?? true
+            guard let keep, keep.kinds.contains(ChangeLogFacts.keyKind(key)) else { return true }
+            return keep.keys.contains(key)
+                || keys.originals(of: key).contains(where: keep.keys.contains)
         }
         let joined = Set(now.devices.keys).subtracting(was.devices.keys)
             .subtracting(was.repeatedKeys)
