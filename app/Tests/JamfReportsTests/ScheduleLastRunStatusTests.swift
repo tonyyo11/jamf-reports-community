@@ -70,4 +70,65 @@ final class ScheduleLastRunStatusTests: XCTestCase {
         XCTAssertTrue(Schedules.List.line(for: record, status: nil).hasSuffix("\t-"))
         XCTAssertTrue(Schedules.List.line(for: record, status: .inProgress).contains("\tIN-PROGRESS"))
     }
+
+    // MARK: - Schedules.List.lines (the composition behind `schedules list`)
+
+    private func record(
+        _ name: String, workspace: String = "pill-status", all: Bool = false
+    ) throws -> ScheduleRecord {
+        try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+            name: name, profile: all ? "" : workspace, schedule: "Daily 06:00", cadence: "daily",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            multiTarget: all ? MultiTarget(scope: .all, sequential: true) : nil)))
+    }
+
+    private func seed(_ workspace: String, _ record: ScheduleRecord, _ body: String) throws {
+        let dir = root.appendingPathComponent(workspace).appendingPathComponent("automation/logs")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try body.write(to: dir.appendingPathComponent("\(record.label).20261125-060000.log"),
+                       atomically: true, encoding: .utf8)
+    }
+
+    private func lines(
+        _ records: [ScheduleRecord], workspaces: @escaping (ScheduleRecord) -> [String]
+    ) -> [String] {
+        Schedules.List.lines(
+            for: records, splitDay: [:], workspaces: workspaces,
+            runs: { RunHistoryService.newestFinishedRuns(profile: $0) })
+    }
+
+    func testListRowsReadEachRecordsOwnRun() throws {
+        let ok = try record("ok-one"), failed = try record("failed-one"), none = try record("none")
+        try seed(profile, ok, "[info] exit 0 after 5s\n")
+        try seed(profile, failed, "[error] boom\n[info] exit 1 after 9s\n")
+
+        let rows = lines([ok, failed, none]) { [$0.workspace] }
+
+        let statuses = rows.map { $0.split(separator: "\t").map(String.init)[4] }
+        XCTAssertEqual(statuses, ["OK", "FAIL", "-"])
+        XCTAssertEqual(rows.map { $0.split(separator: "\t").count }, [5, 5, 5],
+                       "five fields, in the same order")
+    }
+
+    func testAnAllProfilesRowShowsTheWorstWorkspaceNotTheFirst() throws {
+        let fleet = try record("fleet", all: true)
+        try seed("ws-a", fleet, "[info] exit 0 after 5s\n")
+        try seed("ws-b", fleet, "[error] boom\n[info] exit 1 after 9s\n")
+        try seed("ws-c", fleet, "[partial] x\n[info] exit 0 after 2s\n")
+
+        for names in [["ws-a", "ws-b", "ws-c"], ["ws-b", "ws-a", "ws-c"], ["ws-a", "ws-c"]] {
+            let row = lines([fleet]) { _ in names }[0]
+            let status = row.split(separator: "\t").map(String.init)[4]
+            XCTAssertEqual(status, names.contains("ws-b") ? "FAIL" : "PARTIAL", "\(names)")
+        }
+    }
+
+    func testAnAllProfilesRowIgnoresWorkspacesWithoutRunsAndNothingRunnableIsDash() throws {
+        let fleet = try record("fleet", all: true)
+        try seed("ws-a", fleet, "[info] exit 0 after 5s\n")
+
+        XCTAssertTrue(lines([fleet]) { _ in ["ws-a", "ws-empty"] }[0].contains("\tOK"))
+        XCTAssertTrue(lines([fleet]) { _ in [] }[0].hasSuffix("\t-"))
+    }
 }
