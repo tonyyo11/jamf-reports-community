@@ -39,7 +39,7 @@ extension TrendStore {
         return resolvingStale(
             summaries, rule: staleRule(for: config, profile: profile),
             dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report),
-            computersMaxAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
+            computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
     }
 
     /// `summaries` with each stale count under `rule`, where the day can be counted again. On

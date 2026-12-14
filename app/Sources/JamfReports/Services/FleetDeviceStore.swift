@@ -277,9 +277,10 @@ final class FleetDeviceStore {
         let net = await Task.detached { () -> EnrollmentSafetyNet? in
             if demo { return DemoData.safetyNet }
             guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
-            let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
+            let config = ProfileService.workspaceURL(for: profile).flatMap {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-            }?.jamfCli?.resolvedMaxCacheAgeHours
+            }
+            let maxAge = ReportConfig.cacheAgeHours(config)
             return EnrollmentSafetyNet.load(
                 dataDir: dataDir, records: records, maxCacheAgeHours: maxAge)
         }.value
