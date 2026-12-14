@@ -368,6 +368,12 @@ struct TrendsView: View {
                     }
                 }
                 metricPicker
+                if workspaceStore.alertLevelsUnreadable {
+                    Text("Alert rules could not be read; no alert levels are drawn")
+                        .font(.callout)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 let hero = heroModel
                 HeroSelectionHost(resetOn: range) {
                     TrendsHeroChart(model: hero, selection: $0, actions: heroActions)

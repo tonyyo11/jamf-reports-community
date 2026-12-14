@@ -685,6 +685,32 @@ final class MetricAlertEvaluatorTests: XCTestCase {
         XCTAssertEqual(AlertLevel.levels(in: nil), [])
     }
 
+    /// A config.yaml that does not decode is reported as unreadable, not as "no levels"; a
+    /// missing one is neither.
+    func testLoadingLevelsSaysWhenConfigDoesNotDecode() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-levels-\(UUID().uuidString)", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let profile = "jrc-levels-test"
+        XCTAssertFalse(AlertLevel.load(profile: profile).unreadable, "no config.yaml")
+        let ws = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createDirectory(at: ws, withIntermediateDirectories: true)
+        let url = ws.appendingPathComponent("config.yaml")
+        try "alerts: [unclosed\n  : {".write(to: url, atomically: true, encoding: .utf8)
+        let broken = AlertLevel.load(profile: profile)
+        XCTAssertTrue(broken.unreadable)
+        XCTAssertEqual(broken.levels, [])
+        try "alerts:\n  enabled: true\n  rules:\n    - metric: filevault_pct\n      when: below\n      threshold: 90\n"
+            .write(to: url, atomically: true, encoding: .utf8)
+        let ok = AlertLevel.load(profile: profile)
+        XCTAssertFalse(ok.unreadable)
+        XCTAssertEqual(ok.levels, [AlertLevel(metric: .fileVault, threshold: 90, isBelow: true)])
+    }
+
     /// Each mapped Trends series reads the same figure the rule does.
     func testEveryMappedTrendMetricReadsTheAlertsFigure() {
         let summary = DailySummary(

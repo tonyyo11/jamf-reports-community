@@ -34482,6 +34482,46 @@
         }
       }
     },
+    "Alert rules could not be read; no alert levels are drawn" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warnregeln konnten nicht gelesen werden; es werden keine Warngrenzen angezeigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer las reglas de alerta; no se dibuja ningún nivel de alerta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les règles d'alerte n'ont pas pu être lues ; aucun niveau d'alerte n'est tracé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere le regole di avviso; non viene disegnato alcun livello di avviso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラートルールを読み込めませんでした。アラートのしきい値は表示されません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler as regras de alerta; nenhum nível de alerta é desenhado"
+          }
+        }
+      }
+    },
     "Alert rules could not be read; using built-in levels" : {
       "localizations" : {
         "de" : {

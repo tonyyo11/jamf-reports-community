@@ -298,6 +298,7 @@ versions in this repository map to git tags.
 - `jamf-reports schedules list` shows an all-profiles schedule's worst status across its workspaces, where it showed the first one's. STATUS is the fifth tab-separated field, in capitals, ahead of `(disabled)`.
 - Devices says when the No prestage list cannot be built because the enrollment snapshot is not collected, could not be read or is out of date, and when a "since last collect" list has no comparison to run. Before, either read as no matching devices.
 - The log now records a run that could not be written to Run History, a config.yaml that does not decode when Trends looks for alert levels, and a manual refresh request that could not be written.
+- Trends says so when config.yaml cannot be read and no alert levels are drawn, as the Overview already did, instead of leaving only a log line.
 - The collect log counts a volume purchasing location whose id cannot be asked for.
 - The device page's Back button is read as "Back to Devices" by VoiceOver.
 
