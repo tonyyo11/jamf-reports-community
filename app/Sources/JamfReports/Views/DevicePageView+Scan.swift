@@ -43,8 +43,8 @@ extension DevicePageView {
             }
         }
         if let h = health.record(forDeviceId: jamfID) {
-            let names = h.failedCommands.isEmpty
-                ? "" : " — " + h.failedCommands.joined(separator: ", ")
+            let shown = h.failedCommands.map(ManagementDetail.commandValue)
+            let names = shown.isEmpty ? "" : " — " + shown.joined(separator: ", ")
             m.mdmLines.append((L("Failed"), "\(h.failedCount)\(names)"))
             let pending = h.oldestPendingDays.map { L("\(h.pendingCount), oldest \($0)d") }
                 ?? "\(h.pendingCount)"
@@ -123,7 +123,7 @@ extension DevicePageView {
             section(title) {
                 ForEach(lines, id: \.0) { line in labelled(line.0, line.1) }
                 if let date {
-                    let when = date.formatted(date: .abbreviated, time: .shortened)
+                    let when = FileDisplay.date(date)
                     Mono(text: L("snapshot \(when)"), size: 10.5, color: Theme.Text.secondary)
                 }
             }

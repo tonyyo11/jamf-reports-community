@@ -136,6 +136,22 @@ struct DevicePageView: View {
         }
     }
 
+    /// Where a reading came from, "Jamf Pro computers, collected Dec 13".
+    nonisolated static func nowCaption(_ row: NowRow) -> String {
+        row.collected.map { L("\(row.source), collected \(DeviceListText.day($0))") } ?? row.source
+    }
+
+    /// Consecutive rows with the same source line, so the line is shown once above them.
+    nonisolated static func nowGroups(_ rows: [NowRow]) -> [(caption: String, rows: [NowRow])] {
+        var groups: [(caption: String, rows: [NowRow])] = []
+        for row in rows {
+            let caption = nowCaption(row)
+            if groups.last?.caption == caption { groups[groups.count - 1].rows.append(row) }
+            else { groups.append((caption, [row])) }
+        }
+        return groups
+    }
+
     /// A reading in words; a fact not collected says why, as its list cell's tooltip does.
     nonisolated static func state(
         _ reading: Reading<String>?, _ fact: DeviceFact, of device: FleetDevice,

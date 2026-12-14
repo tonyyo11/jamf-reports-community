@@ -860,7 +860,7 @@ struct AuditView: View {
                         WrappingRow(spacing: 6, lineSpacing: 6) {
                             Kicker(text: L("Most failed"))
                             ForEach(commandHealth.topFailedCommands.prefix(3), id: \.name) { c in
-                                Pill(text: "\(c.name) ×\(c.count)", tone: .warn)
+                                Pill(text: "\(ManagementDetail.commandValue(c.name)) ×\(c.count)", tone: .warn)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -312,7 +312,7 @@ final class AppUpdateModel {
         if let latest { return L("Jamf Reports \(latest.version) is available.") }
         if let lastError { return L("Last check failed: \(lastError).") }
         guard let lastCheck else { return L("Checks GitHub once a day for a new stable release.") }
-        let when = lastCheck.formatted(date: .abbreviated, time: .shortened)
+        let when = FileDisplay.date(lastCheck)
         return L("Up to date: \(shownVersion). Last checked \(when).")
     }
 }

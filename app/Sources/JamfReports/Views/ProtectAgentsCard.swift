@@ -129,7 +129,7 @@ struct ProtectAgentsCard: View {
     }
 
     private static func day(_ date: Date) -> String {
-        date.formatted(date: .abbreviated, time: .shortened)
+        FileDisplay.date(date)
     }
 
     static func text(_ reason: ProtectAgentHealth.Unavailable) -> String {

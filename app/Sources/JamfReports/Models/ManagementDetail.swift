@@ -18,6 +18,52 @@ enum ManagementDetail {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
+    /// An MDM command name for the screen: `DeviceInformation` reads "Device information",
+    /// `DECLARATIVEMANAGEMENT` "Declarative management". Apple's all-caps names run their words
+    /// together, so they are looked up; one not listed is shown as given. Workbook and CSV keep
+    /// the raw name.
+    static func commandValue(_ raw: String) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let known = knownCommandWords[text] { return known }
+        guard text.contains(where: \.isLowercase), text.first?.isUppercase == true,
+              text.allSatisfy({ $0.isASCII && $0.isLetter })
+        else { return displayValue(text) }
+        var words: [String] = []
+        for ch in text {
+            if ch.isUppercase || words.isEmpty { words.append(String(ch).lowercased()) }
+            else { words[words.count - 1].append(ch) }
+        }
+        let joined = words.joined(separator: " ")
+        return joined.prefix(1).uppercased() + joined.dropFirst()
+    }
+
+    private static let knownCommandWords: [String: String] = [
+        "DECLARATIVEMANAGEMENT": "Declarative management",
+        "DEVICEINFORMATION": "Device information",
+        "DEVICELOCK": "Device lock",
+        "ERASEDEVICE": "Erase device",
+        "RESTARTDEVICE": "Restart device",
+        "SHUTDOWNDEVICE": "Shut down device",
+        "INSTALLPROFILE": "Install profile",
+        "REMOVEPROFILE": "Remove profile",
+        "PROFILELIST": "Profile list",
+        "INSTALLAPPLICATION": "Install application",
+        "INSTALLENTERPRISEAPPLICATION": "Install enterprise application",
+        "INSTALLEDAPPLICATIONLIST": "Installed application list",
+        "CERTIFICATELIST": "Certificate list",
+        "SECURITYINFO": "Security info",
+        "PROVISIONINGPROFILELIST": "Provisioning profile list",
+        "ENABLELOSTMODE": "Enable Lost Mode",
+        "SCHEDULEOSUPDATE": "Schedule OS update",
+        "SCHEDULEOSUPDATESCAN": "Schedule OS update scan",
+        "AVAILABLEOSUPDATES": "Available OS updates",
+        "OSUPDATESTATUS": "OS update status",
+        "ACCOUNTCONFIGURATION": "Account configuration",
+        "SETAUTOADMINPASSWORD": "Set auto admin password",
+        "SETFIRMWAREPASSWORD": "Set firmware password",
+        "VERIFYFIRMWAREPASSWORD": "Verify firmware password",
+    ]
+
     /// A Jamf Protect alert `eventType` for the screen: it arrives in lower case (`close`,
     /// `signal`), shown capitalized with underscores as spaces. A mixed-case value is kept
     /// as given, and the raw value stays the grouping key.

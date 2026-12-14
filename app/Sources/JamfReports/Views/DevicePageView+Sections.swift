@@ -95,10 +95,9 @@ extension DevicePageView {
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
             }
-            ForEach(rows, id: \.title) { row in
-                labelled(row.title, row.state, note: row.collected.map {
-                    L("\(row.source), collected \(DeviceListText.day($0))")
-                } ?? row.source)
+            ForEach(Array(Self.nowGroups(rows).enumerated()), id: \.offset) { _, group in
+                Mono(text: group.caption, size: 10.5, color: Theme.Text.secondary)
+                ForEach(group.rows, id: \.title) { row in labelled(row.title, row.state) }
             }
         }
     }

@@ -81,6 +81,25 @@ final class DevicePageRenderTests: XCTestCase {
                        mac.collected, "the device's own date when the store has none")
     }
 
+    func testNowRowsShareOneCaptionPerRunOfTheSameSource() {
+        var mac = FleetDevice(key: "m", source: .jamfProComputer, platform: .macOS, name: "Mac",
+                              sourceID: "1", collected: dec9)
+        mac.readings[.fileVault] = .value(FleetDevice.on)
+        mac.readings[.gatekeeper] = .value(FleetDevice.on)
+        mac.readings[.protectAgent] = .notReported
+        let groups = DevicePageView.nowGroups(DevicePageView.nowRows(mac, collected: [:]))
+        XCTAssertEqual(groups.map(\.rows.count), [2, 1], "the Jamf Pro line is not repeated")
+        XCTAssertEqual(groups[1].caption, "Jamf Protect")
+    }
+
+    func testCommandNamesReadAsWords() {
+        XCTAssertEqual(ManagementDetail.commandValue("DeviceInformation"), "Device information")
+        XCTAssertEqual(ManagementDetail.commandValue("DECLARATIVEMANAGEMENT"),
+                       "Declarative management")
+        XCTAssertEqual(ManagementDetail.commandValue("INSTALL_PROFILE"), "Install profile")
+        XCTAssertEqual(ManagementDetail.commandValue("XYZ"), "XYZ", "unknown all caps kept")
+    }
+
     func testGroupsSkipWhatIsNotSet() {
         let rows = DevicePageView.groupRows(
             DeviceGroups(department: "Lab", building: "", site: nil, location: "North"))
