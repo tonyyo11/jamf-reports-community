@@ -484,9 +484,9 @@ struct TrendsHeroChart: View {
             .foregroundStyle(Theme.Colors.fg2)
             .background(
                 Color.white.opacity(0.07),
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                in: RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
                     .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)
             )
         }

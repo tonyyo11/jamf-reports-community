@@ -116,9 +116,11 @@ extension TrendsView {
             .padding(.horizontal, 8)
             .frame(minHeight: 22)
             .foregroundStyle(Theme.Colors.fg2)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(
+                Color.white.opacity(0.07),
+                in: RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
                     .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)
             )
         }
