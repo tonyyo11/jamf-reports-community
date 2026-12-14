@@ -258,7 +258,7 @@ struct DeviceListView: View {
                 revision: revision)
         }.value
         guard !Task.isCancelled else { return }
-        let sorted = Self.sortingOnShown(query, columns: result.columns)
+        let sorted = Self.sortingOnShown(query, columns: result.screenColumns)
         guard sorted == query else {
             self.query = sorted
             return
@@ -266,12 +266,13 @@ struct DeviceListView: View {
         computed = result
     }
 
-    /// The query sorted by name when it sorts by a fact column that is not drawn (a platform
-    /// change hid it), so the header's arrow and the rows' order agree.
+    /// The query sorted by name when it sorts by a column the table does not draw (a platform
+    /// change, the column cap or the name cell hid it), so the header's arrow and the rows' order
+    /// agree. Pass `screenColumns`, not the export's `columns`.
     nonisolated static func sortingOnShown(
         _ query: DeviceQuery, columns: [DeviceColumn]
     ) -> DeviceQuery {
-        guard DeviceFact(rawValue: query.sort.column) != nil,
+        guard query.sort.column != DeviceSort.name,
               !columns.contains(where: { DeviceColumns.sortColumn($0) == query.sort.column })
         else { return query }
         var query = query

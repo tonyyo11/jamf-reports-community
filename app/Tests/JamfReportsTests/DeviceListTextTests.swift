@@ -237,9 +237,14 @@ final class DeviceListTextTests: XCTestCase {
                        DeviceSort(column: DeviceSort.name, ascending: true))
         XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name, .fact(.fileVault)]),
                        query)
-        query.sort = DeviceSort(column: DeviceSort.reason, ascending: true)
+        query.sort = DeviceSort(column: DeviceSort.reason, ascending: false)
+        XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name]).sort,
+                       DeviceSort(column: DeviceSort.name, ascending: true),
+                       "a capped or hidden non-fact column follows too")
+        XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name, .reason]), query)
+        query.sort = DeviceSort(column: DeviceSort.name, ascending: false)
         XCTAssertEqual(DeviceListView.sortingOnShown(query, columns: [.name]), query,
-                       "only fact sorts follow their column")
+                       "a descending name sort stays")
     }
 
     func testRowIdsAndTheCollapseRule() {
