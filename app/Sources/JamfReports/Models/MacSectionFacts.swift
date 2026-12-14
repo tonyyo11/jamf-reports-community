@@ -41,7 +41,9 @@ struct MacSectionFacts: Sendable, Equatable {
             guard let file = FileManager.newestJSONFile(
                 in: dataDir.appendingPathComponent(kind, isDirectory: true))
             else {
-                if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) { unreadable.append(label) }
+                if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) {
+                    unreadable.append(label)
+                }
                 return [:]
             }
             guard FileManager.snapshotDate(of: file, now: now) != nil,

@@ -311,6 +311,33 @@ final class MobilePlatformFiguresTests: XCTestCase {
             -(Double(daysAgo) * 86_400) - 3_600))
     }
 
+    /// The reproduce check on a recount must pass for what the writers record: the Mac ages
+    /// leave out a Mac with no check-in, the mobile ages include every dated device.
+    func testWriterBuiltSummariesGiveBackTheirRecordedStaleCounts() throws {
+        try SchoolRows.write([
+            SchoolRows.device(1, ["os": "macOS 14.3", "lastCheckin": checkin(daysAgo: 5)]),
+            SchoolRows.device(2, ["os": "macOS 14.3", "lastCheckin": checkin(daysAgo: 40)]),
+            SchoolRows.device(3, ["os": "macOS 14.3"]),
+            SchoolRows.device(4, ["os": "iPadOS 26.5", "lastCheckin": checkin(daysAgo: 40)]),
+            SchoolRows.device(5, ["os": "iPadOS 26.5", "lastCheckin": checkin(daysAgo: 30)]),
+            SchoolRows.device(6, ["os": "iOS 26.5", "lastCheckin": checkin(daysAgo: 2_000)]),
+            SchoolRows.device(7, ["os": "iOS 26.5", "lastCheckin": checkin(daysAgo: -3)]),
+        ], kind: SchoolFleetService.devicesKind, into: dataDir)
+        let summary = try XCTUnwrap(ReportEngine.schoolSummary(
+            from: SchoolFleetService.load(dataDir: dataDir, now: .testNoon),
+            date: "2026-06-15", staleDays: 30, now: .testNoon, sofaRows: [],
+            collectionSources: nil, collectedByHost: nil))
+        XCTAssertEqual(summary.staleCount, 1)
+        XCTAssertEqual(summary.staleAges?.count(atDays: 30), summary.staleCount)
+        XCTAssertEqual(summary.recountingStale(under: StaleRule(days: 60))?.staleCount, 0)
+        let mobile = try XCTUnwrap(summary.mobile)
+        for pool in [mobile] + Array((mobile.platforms ?? [:]).values) {
+            let days = try XCTUnwrap(pool.staleDays)
+            XCTAssertEqual(pool.staleAges?.count(atDays: days), pool.stale)
+            XCTAssertNotNil(pool.recountingStale(atDays: 60))
+        }
+    }
+
     func testASchoolSummarySplitsItsMobileDevicesByPlatformWord() throws {
         try SchoolRows.write([
             SchoolRows.device(1, ["os": "macOS 14.3", "lastCheckin": checkin(daysAgo: 5)]),
