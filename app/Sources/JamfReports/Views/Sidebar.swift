@@ -165,7 +165,7 @@ struct Sidebar: View {
 
     @ViewBuilder
     private func navItem(_ item: Tab) -> some View {
-        let isActive = activeTab == item
+        let isActive = activeTab.host == item
         Button {
             activeTab = item
         } label: {

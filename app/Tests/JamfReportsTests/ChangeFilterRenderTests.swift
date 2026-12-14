@@ -27,7 +27,7 @@ final class ChangeFilterRenderTests: XCTestCase {
         for filter in filters {
             let workspace = WorkspaceStore(demoMode: true)
             workspace.pendingDeviceQuery = DeviceQuery(predicates: [.change(filter)])
-            let page = TabPage(tab: .devices, onboardingRun: 0)
+            let page = TabPage(tab: .constant(.devices), onboardingRun: 0)
                 .environment(workspace)
                 .environment(\.colorScheme, .dark)
                 .background(Theme.Colors.winBG)

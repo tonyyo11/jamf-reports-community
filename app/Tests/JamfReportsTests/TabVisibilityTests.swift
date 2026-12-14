@@ -155,4 +155,103 @@ final class TabVisibilityTests: XCTestCase {
         XCTAssertTrue(TabVisibility.parse(visibility.serialize()).serialize()
             .contains("securityCloud"))
     }
+
+    // MARK: - The Security row
+
+    private func visibleParts(_ visibility: TabVisibility) -> [Tab] {
+        Tab.security.parts.filter { visibility.isVisible($0) }
+    }
+
+    /// One row per workspace kind: the parts it offers, in switcher order, and whether the
+    /// Security row shows.
+    func testSecurityRowForEachWorkspaceKind() {
+        let rows: [(String, TabVisibility, [Tab])] = [
+            ("Jamf Pro", tabs(.jamfPro), [.securityPosture]),
+            ("Jamf Pro + Protect", tabs(.jamfPro, .protect),
+             [.securityPosture, .protectDashboard]),
+            ("Jamf Pro + Security Cloud", tabs(.jamfPro, .securityCloud),
+             [.securityPosture, .securityCloud]),
+            ("Jamf Pro + both", tabs(.jamfPro, .protect, .securityCloud),
+             [.securityPosture, .protectDashboard, .securityCloud]),
+            ("Jamf School", tabs(.jamfSchool), []),
+            ("Jamf School + Protect", tabs(.jamfSchool, .protect), [.protectDashboard]),
+            ("Protect", tabs(.protect), [.protectDashboard]),
+            ("Protect + Security Cloud", tabs(.protect, .securityCloud),
+             [.protectDashboard, .securityCloud]),
+            ("Security Cloud alone", tabs(.securityCloud), [.securityCloud]),
+            ("Platform alone", tabs(.platform), []),
+        ]
+        for (name, visibility, parts) in rows {
+            XCTAssertEqual(visibleParts(visibility), parts, name)
+            XCTAssertEqual(visibility.isVisible(.security), !parts.isEmpty, name)
+            XCTAssertEqual(visibility.isAvailable(.security), !parts.isEmpty, name)
+        }
+    }
+
+    func testStoredHiddenValuesForBothOldIdentifiersStillHide() {
+        let hidden = TabVisibility.parse("securityPosture,protectDashboard")
+            .limited(to: EnvironmentProducts(
+                products: [.jamfPro, .protect, .securityCloud], composition: .unknown))
+        XCTAssertFalse(hidden.isVisible(.securityPosture))
+        XCTAssertFalse(hidden.isVisible(.protectDashboard))
+        XCTAssertEqual(visibleParts(hidden), [.securityCloud])
+        XCTAssertTrue(hidden.isVisible(.security), "one visible part keeps the row")
+        var all = hidden
+        all.toggle(.securityCloud)
+        XCTAssertFalse(all.isVisible(.security), "no part left, no row")
+    }
+
+    func testSecurityCloudOnlyWorkspaceOffersOnePartAndNoSwitcher() {
+        let parts = visibleParts(tabs(.securityCloud))
+        XCTAssertEqual(parts, [.securityCloud])
+        XCTAssertNil(PartHostView.switcherParts(visibleParts: parts))
+    }
+
+    func testStoredSecurityKeepsNoBit() {
+        let stored = TabVisibility.parse("security,patch")
+        XCTAssertEqual(stored.serialize(), "patch")
+        XCTAssertTrue(stored.isVisible(.security))
+        XCTAssertEqual(TabVisibility(hidden: [.security]).serialize(), "")
+    }
+
+    func testToggleSecurityDoesNothing() {
+        var visibility = TabVisibility()
+        visibility.toggle(.security)
+        XCTAssertTrue(visibility.isVisible(.security))
+        XCTAssertEqual(visibility.serialize(), "")
+    }
+
+    func testSecurityVisibilityFollowsItsParts() {
+        var visibility = tabs(.jamfPro, .protect)
+        XCTAssertTrue(visibility.isVisible(.security))
+        visibility.toggle(.securityPosture)
+        XCTAssertTrue(visibility.isVisible(.security), "Jamf Protect is still visible")
+        visibility.toggle(.protectDashboard)
+        XCTAssertFalse(visibility.isVisible(.security))
+        XCTAssertTrue(visibility.isAvailable(.security), "hidden is not unavailable")
+        visibility.toggle(.protectDashboard)
+        XCTAssertTrue(visibility.isVisible(.security))
+    }
+
+    func testSchoolProtectSecurityCloudKeepsBoth() {
+        let school = tabs(.jamfSchool, .protect, .securityCloud)
+        XCTAssertEqual(visibleParts(school), [.protectDashboard, .securityCloud])
+        XCTAssertFalse(school.isAvailable(.securityPosture))
+    }
+
+    func testProtectOnlyKeepsProtectAndSecurityCloud() {
+        let protectOnly = tabs(.protect, .securityCloud)
+        XCTAssertEqual(visibleParts(protectOnly), [.protectDashboard, .securityCloud])
+        XCTAssertFalse(protectOnly.isVisible(.securityPosture))
+    }
+
+    func testNavigationToTheRowRefusesOnlyWithNoPart() {
+        XCTAssertNil(tabs(.jamfPro).navigationRefusal(to: .security))
+        XCTAssertEqual(tabs(.jamfSchool).navigationRefusal(to: .security),
+                       "Security is not available for this workspace")
+        var hidden = tabs(.jamfPro)
+        hidden.toggle(.securityPosture)
+        XCTAssertEqual(hidden.navigationRefusal(to: .security),
+                       "Security is hidden; show it in Settings › Sidebar Visibility")
+    }
 }

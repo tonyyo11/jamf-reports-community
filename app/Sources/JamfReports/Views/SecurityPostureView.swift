@@ -6,6 +6,10 @@ import Charts
 /// Health Dashboard. Reads the latest `pro security report` snapshot via
 /// `SecurityPostureService`.
 struct SecurityPostureView: View {
+    /// Drawn first in the page, above its header: the Security host's switcher and coverage
+    /// row. Nil when the page is drawn alone.
+    var header: AnyView?
+
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
@@ -21,6 +25,7 @@ struct SecurityPostureView: View {
 
     var body: some View {
         PageScaffold {
+            if let header { header }
             PageHeader(
                 kicker: L("Posture"),
                 title: L("Security Posture"),

@@ -1633,6 +1633,9 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     case policyProfile, extensionAttributes
     case outreach, protectDashboard, groupInventory
     case securityCloud
+    /// The sidebar row for Posture, Jamf Protect and Jamf Security Cloud. It is never the
+    /// selected tab: a part is (see `landing`).
+    case security
 
     var id: String { rawValue }
 
@@ -1672,6 +1675,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .outreach:          L("Offline Outreach")
         case .protectDashboard:  L("Jamf Protect")
         case .securityCloud:     L("Jamf Security Cloud")
+        case .security:          L("Security")
         case .groupInventory:    L("Groups & Searches")
         }
     }
@@ -1703,6 +1707,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .outreach:          "envelope.badge"
         case .protectDashboard:  "shield.lefthalf.filled"
         case .securityCloud:     "cloud"
+        case .security:          "checkmark.shield"
         case .groupInventory:    "rectangle.3.group"
         }
     }
@@ -1731,9 +1736,56 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
              .securityPosture, .compliancePosture, .complianceBenchmarks,
              .patch, .updates, .ddmBlueprints,
              .policyProfile, .extensionAttributes,
-             .outreach, .protectDashboard, .groupInventory, .securityCloud:
+             .outreach, .protectDashboard, .groupInventory, .securityCloud, .security:
             return false
         }
+    }
+
+    /// The part cases a host's sidebar row stands for, in switcher order; empty for any tab
+    /// that is not a host. Written for any host: Security is the only one.
+    var parts: [Tab] {
+        self == .security ? [.securityPosture, .protectDashboard, .securityCloud] : []
+    }
+
+    /// The sidebar row this tab sits under: the host for a part, the tab itself otherwise.
+    var host: Tab { Tab.allCases.first { $0.parts.contains(self) } ?? self }
+
+    /// The part a host opens on: the first visible part in switcher order, Jamf Security Cloud
+    /// when the fleet is mobile only and it is visible; nil when no part is visible. While the
+    /// composition is still `.unknown` it is the first visible part.
+    static func defaultPart(
+        of host: Tab, visibility: TabVisibility, composition: EnvironmentComposition
+    ) -> Tab? {
+        let visible = host.parts.filter { visibility.isVisible($0) }
+        if composition == .mobileOnly, visible.contains(.securityCloud) { return .securityCloud }
+        return visible.first
+    }
+
+    /// Where a request to open `target` ends up. The one resolver every writer of the selected
+    /// tab goes through, so a host is never selected: a target with no parts is itself; a host
+    /// keeps `current` when `current` is one of its visible parts (clicking Security while Jamf
+    /// Protect is open keeps Jamf Protect), else its default part, else Overview.
+    static func landing(
+        _ target: Tab, current: Tab, visibility: TabVisibility, composition: EnvironmentComposition
+    ) -> Tab {
+        guard !target.parts.isEmpty else { return target }
+        if current.host == target, current != target, visibility.isVisible(current) {
+            return current
+        }
+        return defaultPart(of: target, visibility: visibility, composition: composition)
+            ?? .overview
+    }
+
+    /// The tab to show after the products or the sidebar choices changed: `current` while it
+    /// is visible; a hidden part moves to its host's default part; any other hidden tab goes
+    /// to Overview.
+    static func afterVisibilityChange(
+        current: Tab, visibility: TabVisibility, composition: EnvironmentComposition
+    ) -> Tab {
+        if visibility.isVisible(current) { return current }
+        guard current.host != current else { return .overview }
+        return landing(current.host, current: current, visibility: visibility,
+                       composition: composition)
     }
 
     /// A labeled group of tabs as they appear in the sidebar.
@@ -1751,10 +1803,9 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
             .init(label: L("REPORTS"),
                   items: [.overview, .fleet, .trends, .audit, .reports]),
             .init(label: L("FLEET"),
-                  items: [.devices, .protectDashboard, .groupInventory]),
+                  items: [.devices, .groupInventory]),
             .init(label: L("POSTURE"),
-                  items: [.securityPosture, .securityCloud, .compliancePosture,
-                          .complianceBenchmarks, .outreach]),
+                  items: [.security, .compliancePosture, .complianceBenchmarks, .outreach]),
             .init(label: L("OPERATIONS"),
                   items: [.patch, .updates, .ddmBlueprints, .policyProfile, .extensionAttributes]),
             .init(label: L("AUTOMATION"),
@@ -1787,17 +1838,22 @@ struct TabVisibility: Sendable, Equatable {
     private var unavailable: Set<Tab> = []
 
     init(hidden: Set<Tab> = []) {
-        // Core tabs can never be hidden — strip them on construction so
-        // downstream code does not need to check twice.
-        self.hidden = hidden.filter { !$0.isCoreTab }
+        // Core tabs can never be hidden, and a host follows its parts instead of keeping a
+        // bit of its own — strip both on construction so downstream code does not check twice.
+        self.hidden = hidden.filter { !$0.isCoreTab && $0.parts.isEmpty }
     }
 
-    /// False for a tab the workspace's product cannot fill, whatever the user chose.
-    func isAvailable(_ tab: Tab) -> Bool { !unavailable.contains(tab) }
+    /// False for a tab the workspace's product cannot fill, whatever the user chose. A host is
+    /// available while any of its parts is.
+    func isAvailable(_ tab: Tab) -> Bool {
+        tab.parts.isEmpty ? !unavailable.contains(tab) : tab.parts.contains(where: isAvailable)
+    }
 
-    /// True when this tab should appear in the sidebar.
+    /// True when this tab should appear in the sidebar. A host shows while any of its parts
+    /// does.
     func isVisible(_ tab: Tab) -> Bool {
-        !unavailable.contains(tab) && (tab.isCoreTab || !hidden.contains(tab))
+        guard tab.parts.isEmpty else { return tab.parts.contains(where: isVisible) }
+        return !unavailable.contains(tab) && (tab.isCoreTab || !hidden.contains(tab))
     }
 
     /// Why a jump to `tab` cannot land, or nil when it can. A tile, banner or toast that posts
@@ -1843,7 +1899,7 @@ struct TabVisibility: Sendable, Equatable {
 
     /// Toggle a tab's visibility. Core tabs are no-ops.
     mutating func toggle(_ tab: Tab) {
-        guard !tab.isCoreTab else { return }
+        guard !tab.isCoreTab, tab.parts.isEmpty else { return }
         if hidden.contains(tab) { hidden.remove(tab) }
         else { hidden.insert(tab) }
     }
@@ -1884,7 +1940,7 @@ struct TabVisibility: Sendable, Equatable {
 func nextVisibleTab(from current: Tab, in visibility: TabVisibility) -> Tab? {
     let ordered = Tab.sidebarOrder.filter { visibility.isVisible($0) }
     guard !ordered.isEmpty else { return nil }
-    guard let idx = ordered.firstIndex(of: current) else { return ordered.first }
+    guard let idx = ordered.firstIndex(of: current.host) else { return ordered.first }
     return ordered[(idx + 1) % ordered.count]
 }
 
@@ -1911,7 +1967,7 @@ func previousTabStep(
 func previousVisibleTab(from current: Tab, in visibility: TabVisibility) -> Tab? {
     let ordered = Tab.sidebarOrder.filter { visibility.isVisible($0) }
     guard !ordered.isEmpty else { return nil }
-    guard let idx = ordered.firstIndex(of: current) else { return ordered.first }
+    guard let idx = ordered.firstIndex(of: current.host) else { return ordered.first }
     return ordered[(idx + ordered.count - 1) % ordered.count]
 }
 

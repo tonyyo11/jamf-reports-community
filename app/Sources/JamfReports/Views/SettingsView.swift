@@ -1282,14 +1282,20 @@ struct SettingsView: View {
     /// The sidebar's own groups less the tabs that cannot be hidden and those the workspace
     /// does not have (a Jamf School workspace's Jamf Pro tabs), so a tab added to
     /// `Tab.navGroups` gets a switch here with no second list to forget (Groups & Searches
-    /// had none). A group left with no tab to switch is dropped.
+    /// had none). A host has no switch of its own: its available parts get a group named for
+    /// it, just before the group that held it. A group left with no tab to switch is dropped.
     nonisolated static func toggleableGroups(
         environment: EnvironmentProducts
     ) -> [(label: String, tabs: [Tab])] {
         let available = TabVisibility().limited(to: environment)
-        return Tab.navGroups.compactMap { group in
-            let tabs = group.items.filter { !$0.isCoreTab && available.isAvailable($0) }
-            return tabs.isEmpty ? nil : (label: group.label, tabs: tabs)
+        return Tab.navGroups.flatMap { group in
+            let hosts = group.items.filter { !$0.parts.isEmpty }.map { host in
+                (label: host.label, tabs: host.parts.filter { available.isAvailable($0) })
+            }
+            let tabs = group.items.filter {
+                $0.parts.isEmpty && !$0.isCoreTab && available.isAvailable($0)
+            }
+            return (hosts + [(label: group.label, tabs: tabs)]).filter { !$0.tabs.isEmpty }
         }
     }
 

@@ -2,8 +2,13 @@ import SwiftUI
 
 /// The Jamf Security Cloud part: the risk list as Jamf writes it, how much of it matches a
 /// device, and one line on the last two risk levels with a link to Trends. It reads the device
-/// store's risk list and match; what it draws is `SecurityCloudPartModel`.
+/// store's risk list and match, which `PartHostView` loads; what it draws is
+/// `SecurityCloudPartModel`.
 struct SecurityCloudPartView: View {
+    /// Drawn first in the page, above its header: the Security host's switcher and coverage
+    /// row. Nil when the page is drawn alone.
+    var header: AnyView?
+
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     /// What the plan and the pin say about the source, for `dataSource`.
@@ -14,6 +19,7 @@ struct SecurityCloudPartView: View {
 
     var body: some View {
         PageScaffold {
+            if let header { header }
             PageHeader(
                 kicker: L("Security"), title: L("Jamf Security Cloud"),
                 subtitle: model.coversLine,
@@ -27,10 +33,8 @@ struct SecurityCloudPartView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await loadGate() }
-        .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
-            Task { await workspace.loadFleetDevices() }
         }
     }
 
@@ -271,7 +275,7 @@ extension SecurityCloudPartModel.FieldRow: Identifiable {
 /// The demo part, dark, at the minimum page width.
 @MainActor
 func securityCloudPartPreview() -> some View {
-    SecurityCloudPartView()
+    PartHostView(selection: .constant(.securityCloud))
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1000)
         .background(Theme.Colors.winBG)

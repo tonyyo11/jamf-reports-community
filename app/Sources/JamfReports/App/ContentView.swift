@@ -104,7 +104,7 @@ struct ContentView: View {
         NavigationStack {
             HStack(spacing: 0) {
                 if sidebarMode != .hidden {
-                    Sidebar(activeTab: $tab, mode: sidebarMode)
+                    Sidebar(activeTab: Binding(get: { tab }, set: { land($0) }), mode: sidebarMode)
                         .frame(width: sidebarMode == .compact
                                ? Theme.Metrics.sidebarWidthCompact
                                : Theme.Metrics.sidebarWidthExpanded)
@@ -160,7 +160,7 @@ struct ContentView: View {
                 }
             }
             .background(Theme.Colors.winBG.ignoresSafeArea())
-            .navigationTitle(tab.label)
+            .navigationTitle(tab.host.label)
             .navigationSubtitle(subtitle(for: tab) ?? "")
             .toolbar { shellToolbar }
         }
@@ -206,7 +206,7 @@ struct ContentView: View {
                     workspace.takeDeviceLink(note.userInfo, destination: newTab)
                     workspace.pendingAuditSection = newTab == .audit
                         ? note.userInfo?[MobileDevicesSection.userInfoKey] as? String : nil
-                    tab = newTab
+                    land(newTab)
                 }
             }
             // The cover took the Add sheet down; cleared, it does not come back on Stop presenting.
@@ -216,22 +216,22 @@ struct ContentView: View {
             // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
             // Protect there removes the Protect tab; do not leave the detail pane on one.
             .onChange(of: workspace.environmentProducts) { _, _ in
-                if !workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(tab) {
-                    tab = .overview
-                }
+                tab = Tab.afterVisibilityChange(
+                    current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
+                    composition: workspace.environmentComposition)
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToPreviousTab)) { _ in
                 let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
                 switch previousTabStep(
                     from: tab, in: visibility, devicePageOpen: workspace.devicePageOpen) {
                 case .closeDevicePage: workspace.devicePageOpen = false
-                case .tab(let dest): tab = dest
+                case .tab(let dest): land(dest)
                 case .none: break
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToNextTab)) { _ in
                 let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
-                if let dest = nextVisibleTab(from: tab, in: visibility) { tab = dest }
+                if let dest = nextVisibleTab(from: tab, in: visibility) { land(dest) }
             }
             .task {
                 // Its own task, so a slow GitHub answer holds up none of the launch work below.
@@ -316,7 +316,16 @@ struct ContentView: View {
     }
 
     private var detailView: some View {
-        TabPage(tab: tab, onboardingRun: onboardingRun)
+        TabPage(tab: $tab, onboardingRun: onboardingRun)
+    }
+
+    /// The one setter for a tab a request can name a host for: the sidebar, a link, Cmd-[ and
+    /// Cmd-] write through it, so `tab` holds a part while Security is on screen and never the
+    /// row itself.
+    private func land(_ target: Tab) {
+        tab = Tab.landing(
+            target, current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
+            composition: workspace.environmentComposition)
     }
 
     private func subtitle(for tab: Tab) -> String? {
@@ -349,6 +358,7 @@ struct ContentView: View {
         case .outreach:          L("STALE TIERS")
         case .protectDashboard:  L("ALERTS & AGENTS")
         case .securityCloud:     L("RISK & MATCH")
+        case .security:          nil
         case .groupInventory:    L("CLASSIC API")
         }
     }
@@ -451,7 +461,8 @@ extension SidebarMode {
 
 /// The screen a sidebar tab shows.
 struct TabPage: View {
-    let tab: Tab
+    /// A binding because the Security parts switch between themselves by writing it.
+    @Binding var tab: Tab
     let onboardingRun: Int
     @Environment(WorkspaceStore.self) private var workspace
 
@@ -478,7 +489,8 @@ struct TabPage: View {
         case .backups:           BackupsView()
         case .settings:          SettingsView()
         case .onboarding:        OnboardingView(run: onboardingRun).id(onboardingRun)
-        case .securityPosture:   SecurityPostureView()
+        case .securityPosture, .protectDashboard, .securityCloud, .security:
+            PartHostView(selection: $tab)
         case .compliancePosture: CompliancePostureView()
         case .complianceBenchmarks: ComplianceBenchmarksView()
         case .patch:             PatchView()
@@ -487,8 +499,6 @@ struct TabPage: View {
         case .policyProfile:     PolicyProfileView()
         case .extensionAttributes: ExtensionAttributesView()
         case .outreach:          OutreachView()
-        case .protectDashboard:  ProtectView()
-        case .securityCloud:     SecurityCloudPartView()
         case .groupInventory:    GroupsView()
         }
     }

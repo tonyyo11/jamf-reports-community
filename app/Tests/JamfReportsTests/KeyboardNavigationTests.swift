@@ -151,11 +151,165 @@ final class KeyboardNavigationTests: XCTestCase {
         XCTAssertFalse(Tab.sidebarOrder.contains(.onboarding))
     }
 
-    func testSidebarOrderContainsAllNonOnboardingCases() {
-        let expected = Set(Tab.allCases).subtracting([.onboarding])
+    func testSidebarOrderContainsAllNonOnboardingNonPartCases() {
+        let expected = Set(Tab.allCases).subtracting([.onboarding]).subtracting(Tab.security.parts)
         let actual = Set(Tab.sidebarOrder)
         XCTAssertEqual(actual, expected,
-            "sidebarOrder must list every Tab except .onboarding")
+            "sidebarOrder must list every Tab except .onboarding and the part cases")
+    }
+
+    // MARK: - Security parts
+
+    private func products(
+        _ list: EnvironmentProducts.Product..., composition: EnvironmentComposition = .mixed
+    ) -> (TabVisibility, EnvironmentComposition) {
+        (TabVisibility().limited(to: EnvironmentProducts(products: Set(list), composition: composition)),
+         composition)
+    }
+
+    /// Cmd-] and Cmd-[ step over the row, so from any part they land after or before Security,
+    /// and a step that names Security lands on a part.
+    func testCmdBracketNeverYieldsSecurity() {
+        let (visibility, composition) = products(.jamfPro, .protect, .securityCloud)
+        for part in Tab.security.parts {
+            let next = nextVisibleTab(from: part, in: visibility)
+            XCTAssertEqual(next, .compliancePosture, "\(part.rawValue) steps past the row")
+            XCTAssertEqual(previousVisibleTab(from: part, in: visibility), .groupInventory,
+                           "\(part.rawValue) steps back past the row")
+        }
+        XCTAssertEqual(nextVisibleTab(from: .groupInventory, in: visibility), .security)
+        for current in Tab.allCases {
+            for step in [nextVisibleTab(from: current, in: visibility),
+                         previousVisibleTab(from: current, in: visibility)] {
+                guard let step else { continue }
+                let landed = Tab.landing(
+                    step, current: current, visibility: visibility, composition: composition)
+                XCTAssertNotEqual(landed, .security)
+            }
+        }
+    }
+
+    func testLandingOnAVisibleCurrentPartKeepsIt() {
+        let (visibility, composition) = products(.jamfPro, .protect, .securityCloud)
+        for part in Tab.security.parts {
+            XCTAssertEqual(Tab.landing(.security, current: part, visibility: visibility,
+                                       composition: composition), part)
+        }
+    }
+
+    func testLandingIsTotalAndNeverReturnsAHost() {
+        let kinds: [[EnvironmentProducts.Product]] = [
+            [.jamfPro], [.jamfPro, .protect, .securityCloud], [.jamfSchool], [.jamfSchool, .protect],
+            [.protect], [.securityCloud], [.platform],
+        ]
+        for kind in kinds {
+            for composition in [EnvironmentComposition.macsOnly, .mobileOnly, .mixed, .unknown] {
+                let visibility = TabVisibility().limited(to: EnvironmentProducts(
+                    products: Set(kind), composition: composition))
+                for target in Tab.allCases {
+                    for current in Tab.allCases {
+                        let landed = Tab.landing(
+                            target, current: current, visibility: visibility,
+                            composition: composition)
+                        XCTAssertTrue(landed.parts.isEmpty,
+                                      "\(target) from \(current) on \(kind) landed on a host")
+                    }
+                }
+            }
+        }
+    }
+
+    func testLandingOnAHostWithNoVisiblePartIsOverview() {
+        let (visibility, composition) = products(.jamfSchool)
+        XCTAssertEqual(Tab.landing(.security, current: .devices, visibility: visibility,
+                                   composition: composition), .overview)
+    }
+
+    func testAnOtherTabLandsAsItself() {
+        let (visibility, composition) = products(.jamfPro)
+        XCTAssertEqual(Tab.landing(.patch, current: .securityPosture, visibility: visibility,
+                                   composition: composition), .patch)
+    }
+
+    func testAfterVisibilityChangeMovesAHiddenPartToTheHostDefault() {
+        // Protect was open and the products dropped it; Posture is still visible.
+        let (visibility, composition) = products(.jamfPro)
+        XCTAssertEqual(Tab.afterVisibilityChange(
+            current: .protectDashboard, visibility: visibility, composition: composition),
+                       .securityPosture)
+        // A stored hidden Protect with Protect open does the same.
+        let hidden = TabVisibility.parse("protectDashboard").limited(to: EnvironmentProducts(
+            products: [.jamfPro, .protect], composition: .mixed))
+        XCTAssertEqual(Tab.afterVisibilityChange(
+            current: .protectDashboard, visibility: hidden, composition: .mixed),
+                       .securityPosture)
+    }
+
+    func testAfterVisibilityChangeSendsAHiddenPartWithNoSiblingToOverview() {
+        let (visibility, composition) = products(.jamfSchool)
+        XCTAssertEqual(Tab.afterVisibilityChange(
+            current: .protectDashboard, visibility: visibility, composition: composition),
+                       .overview)
+    }
+
+    func testAfterVisibilityChangeSendsAHiddenNonPartTabToOverview() {
+        let (visibility, composition) = products(.jamfSchool)
+        XCTAssertEqual(Tab.afterVisibilityChange(
+            current: .backups, visibility: visibility, composition: composition), .overview)
+    }
+
+    func testVisibleTabStays() {
+        let (visibility, composition) = products(.jamfPro, .protect)
+        for tab in [Tab.securityPosture, .protectDashboard, .patch, .devices] {
+            XCTAssertEqual(Tab.afterVisibilityChange(
+                current: tab, visibility: visibility, composition: composition), tab)
+        }
+    }
+
+    func testDefaultPartIsTheFirstVisibleOfferedPartInSwitcherOrder() {
+        let (visibility, composition) = products(.jamfPro, .protect, .securityCloud)
+        XCTAssertEqual(Tab.defaultPart(of: .security, visibility: visibility,
+                                       composition: composition), .securityPosture)
+    }
+
+    func testDefaultPartOnAMobileOnlyWorkspaceWithSecurityCloudIsSecurityCloud() {
+        let (visibility, composition) = products(
+            .jamfPro, .protect, .securityCloud, composition: .mobileOnly)
+        XCTAssertEqual(Tab.defaultPart(of: .security, visibility: visibility,
+                                       composition: composition), .securityCloud)
+        let (noCloud, _) = products(.jamfPro, .protect, composition: .mobileOnly)
+        XCTAssertEqual(Tab.defaultPart(of: .security, visibility: noCloud,
+                                       composition: .mobileOnly), .securityPosture)
+    }
+
+    /// While the trend store has not loaded the composition is unknown, and the default is
+    /// the first visible part rather than a guess about devices.
+    func testDefaultPartWhileCompositionIsUnknownIsTheFirstVisibleOfferedPart() {
+        let (visibility, composition) = products(
+            .jamfPro, .securityCloud, composition: .unknown)
+        XCTAssertEqual(Tab.defaultPart(of: .security, visibility: visibility,
+                                       composition: composition), .securityPosture)
+    }
+
+    func testDefaultPartSkipsAHiddenPartInTheOrder() {
+        let hidden = TabVisibility.parse("securityPosture").limited(to: EnvironmentProducts(
+            products: [.jamfPro, .protect, .securityCloud], composition: .mixed))
+        XCTAssertEqual(Tab.defaultPart(of: .security, visibility: hidden, composition: .mixed),
+                       .protectDashboard)
+    }
+
+    func testDefaultPartOfAHostWithNoVisiblePartIsNil() {
+        let (visibility, composition) = products(.jamfSchool)
+        XCTAssertNil(Tab.defaultPart(of: .security, visibility: visibility,
+                                     composition: composition))
+    }
+
+    func testHostMappingNamesTheRowForEveryPartAndSelfForEveryOtherTab() {
+        for tab in Tab.allCases {
+            XCTAssertEqual(tab.host, Tab.security.parts.contains(tab) ? .security : tab)
+        }
+        XCTAssertEqual(Tab.security.parts, [.securityPosture, .protectDashboard, .securityCloud])
+        XCTAssertTrue(Tab.patch.parts.isEmpty)
     }
 
     // MARK: - Helpers
