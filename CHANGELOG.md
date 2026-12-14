@@ -637,6 +637,7 @@ files another Mac writes into a shared workspace.
 
 ### Fixed
 
+- An Overview security agent card at exactly 80% coverage no longer shows an amber bar while saying nothing is wrong. Below 80% the bar is amber and the card names the Macs without the agent; at 80% or above it is green.
 - The French Overview subtitle no longer repeats "Référentiel" when no baseline label is set.
 - Five translated strings now use the glossary's word for a tenant: "tenant" in Spanish and
   Brazilian Portuguese, "Mandant" in German.

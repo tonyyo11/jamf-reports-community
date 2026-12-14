@@ -252,7 +252,7 @@ extension OverviewView {
                         label: agent.name,
                         value: agent.pct,
                         trailing: percentFormat.text(agent.pct),
-                        color: agent.pct > 90 ? Theme.Colors.ok : agent.pct > 80 ? Theme.Colors.gold : Theme.Colors.warn
+                        color: agent.isAtRisk ? Theme.Colors.warn : Theme.Colors.ok
                     )
                     Divider().background(Theme.Colors.hairline)
                     HStack {

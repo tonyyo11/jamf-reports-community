@@ -463,4 +463,13 @@ final class AgentCoverageTests: XCTestCase {
         XCTAssertEqual(store.values(metric: .agent("Scanner")), [100.0])
         XCTAssertEqual(store.values(metric: .edrAgent), [70.0])
     }
+
+    /// The bar's colour and the not-installed line share one rule, so at exactly 80% neither flags.
+    func testAgentAtRiskBelowEightyOnly() {
+        func agent(_ pct: Double) -> SecurityAgent {
+            SecurityAgent(name: "a", installed: 0, pct: pct, column: "c", trend: nil)
+        }
+        XCTAssertFalse(agent(80).isAtRisk)
+        XCTAssertTrue(agent(79.9).isAtRisk)
+    }
 }

@@ -297,6 +297,10 @@ struct SecurityAgent: Identifiable, Sendable {
     /// Direction of the agent's coverage over the summary series; nil when no series exists
     /// to say (only the first configured agent's coverage is recorded day by day).
     let trend: Trend?
+
+    /// Below 80% an agent is at risk: its bar reads warn and its card names the Macs without it.
+    /// One rule for both, so the bar and the flag agree; no config key sets it.
+    var isAtRisk: Bool { pct < 80 }
 }
 
 // MARK: - Compliance bands

@@ -80,9 +80,8 @@ struct AgentCardView: View {
 
     var body: some View {
         let pct = agent.pct
-        let isAtRisk = pct < 80
-        let barColor: Color = pct > 90 ? Theme.Colors.ok :
-                              pct > 80 ? Theme.Colors.gold : Theme.Colors.warn
+        let isAtRisk = agent.isAtRisk
+        let barColor: Color = isAtRisk ? Theme.Colors.warn : Theme.Colors.ok
         let trackColor: Color = isAtRisk ? Theme.Colors.warn.opacity(0.15) : Color.white.opacity(0.05)
         let notInstalled = agentNotInstalledLabel(
             installed: agent.installed, fleetCount: fleetCount)
