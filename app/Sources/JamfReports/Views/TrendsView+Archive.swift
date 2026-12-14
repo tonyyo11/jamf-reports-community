@@ -14,7 +14,7 @@ extension TrendsView {
                         HStack(spacing: 4) {
                             Text("snapshots/summaries/")
                                 .font(Theme.Fonts.mono(11.5))
-                            Text("· \(Self.archivedSummaries(trendDates.count)) · one per day, written by collect")
+                            Text("· \(Self.summariesInRange(trendDates.count)) · one per day, written by collect")
                         }
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))

@@ -137,8 +137,10 @@ struct TrendsView: View {
             : workspaceStore.complianceBenchmarkLabel ?? L("Compliance")
     }
 
-    static func archivedSummaries(_ count: Int) -> String {
-        (count == 1 ? L("\(count) archived summary") : L("\(count) archived summaries"))
+    /// The snapshots the hero range holds, not the files in the folder (retention and the
+    /// range both keep the two apart).
+    static func summariesInRange(_ count: Int) -> String {
+        L("\(count) in this range")
     }
 
     /// `charts.story` guided and annotated: a percentage's axis fitted to its values so a
@@ -299,7 +301,10 @@ struct TrendsView: View {
     /// measured.
     nonisolated static func metricValueText(_ value: Double?, unit: String) -> String {
         guard let value else { return "—" }
-        return unit == "%" ? PercentFormat.whole.text(value) : "\(Int(value.rounded()))\(unit)"
+        if unit == "%" { return PercentFormat.whole.text(value) }
+        // A mean of counts (1.5 devices) keeps its tenth; 2 would overstate it.
+        let isWhole = abs(value - value.rounded()) < 0.05
+        return (isWhole ? "\(Int(value.rounded()))" : String(format: "%.1f", value)) + unit
     }
 
     /// Min, max and mean of the values in range, or nil when there are none.
