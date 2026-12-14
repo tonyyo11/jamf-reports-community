@@ -266,6 +266,16 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
                        "\"{a: 1}\", \"[2]\" in sheets.only are not text, so the app skips them.")
     }
 
+    func testMoreThanTwentyTextListProblemsEndWithAMoreRow() throws {
+        let items = (1...23).map { _ in
+            "  - name: OS\n    column: OS\n    type: version\n    current_versions: [1.5, [2]]\n"
+        }.joined()
+        let found = try rows("custom_eas:\n" + items).filter { $0.id.hasPrefix("config.value.custom_eas") || $0.id == "config.value.textLists.more" }
+        XCTAssertEqual(found.count, 21)
+        XCTAssertEqual(found.last?.id, "config.value.textLists.more")
+        XCTAssertEqual(found.last?.detail, "3 more problems not shown.")
+    }
+
     func testCollectSkipNamesCoreAndUnknownEntries() throws {
         let found = try rows("jamf_cli:\n  collect_skip: [update_status, computers, Foo]\n")
         XCTAssertEqual(
