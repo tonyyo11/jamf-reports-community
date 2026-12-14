@@ -296,8 +296,8 @@ final class FleetDeviceStore {
         guard let dataDir = try? WorkspacePaths.dataDir(for: workspace) else { return [:] }
         var stamps: [String: Date] = [:]
         for kind in stampKinds {
-            guard let file = FileManager.newestJSONFile(
-                in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { continue }
+            guard let folder = kindFolder(kind, in: dataDir),
+                  let file = FileManager.newestJSONFile(in: folder) else { continue }
             stamps[kind + "/" + file.lastPathComponent] = modified(file)
         }
         // The Mac inventory as its loader finds it, loose files in the data folder included.
@@ -306,21 +306,27 @@ final class FleetDeviceStore {
             stamps["inventory:" + kind] = date
         }
         // SOFA caches keep one name per platform, so every file's date counts.
-        let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
-        for file in (try? FileManager.default.contentsOfDirectory(
-            at: sofa, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        where file.pathExtension == "json" {
+        for file in kindFolder("sofa", in: dataDir).flatMap({
+            try? FileManager.default.contentsOfDirectory(
+                at: $0, includingPropertiesForKeys: [.contentModificationDateKey])
+        }) ?? [] where file.pathExtension == "json" {
             stamps["sofa/" + file.lastPathComponent] = modified(file)
         }
         return stamps
+    }
+
+    /// `kind`'s folder below the data folder, nil when it is a link: a peer on a shared folder
+    /// can point it elsewhere, and its file names and dates would then stamp the facts.
+    private nonisolated static func kindFolder(_ kind: String, in dataDir: URL) -> URL? {
+        try? WorkspacePaths.confinedFolder([kind], under: dataDir)
     }
 
     /// The collect date of the newest snapshot of the first kind that has one: the filename
     /// stamp, as `FileManager.snapshotDate` reads it.
     private nonisolated static func snapshotStamp(dataDir: URL, kinds: [String]) -> Date? {
         for kind in kinds {
-            if let file = FileManager.newestJSONFile(
-                in: dataDir.appendingPathComponent(kind, isDirectory: true)) {
+            if let folder = kindFolder(kind, in: dataDir),
+               let file = FileManager.newestJSONFile(in: folder) {
                 return FileManager.snapshotDate(of: file)
             }
         }
