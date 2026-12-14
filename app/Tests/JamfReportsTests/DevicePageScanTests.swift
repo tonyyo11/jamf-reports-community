@@ -39,7 +39,7 @@ final class DevicePageScanTests: XCTestCase {
             $0.0 == "Pending update" && $0.1 == "27.1 (downloading)"
         })
         XCTAssertTrue(m.mdmLines.contains {
-            $0.0 == "Failed" && $0.1 == "1 — InstallApplication"
+            $0.0 == "Failed" && $0.1 == "1 — Install application"
         })
         XCTAssertTrue(m.mdmLines.contains {
             $0.0 == "Pending" && $0.1 == "2, oldest 9d"
