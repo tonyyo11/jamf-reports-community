@@ -3,6 +3,8 @@ import Foundation
 /// A column of the device list and its export.
 enum DeviceColumn: Hashable, Sendable {
     case name, platform, serial, os, lastContact, user, model, risk, reason
+    /// The Security Cloud risk category, or the layer's state where the device has no row.
+    case securityCloudRisk
     case fact(DeviceFact)
 }
 
@@ -24,6 +26,10 @@ enum DeviceColumns {
         if listed.contains(where: { $0.user != nil }) { columns.append(.user) }
         if listed.contains(where: { $0.model != nil }) { columns.append(.model) }
         if listed.contains(where: { $0.riskLevel != nil }) { columns.append(.risk) }
+        // Keyed on the layer's entry, not a row: a withheld match still says why in the column.
+        if listed.contains(where: { $0.layers[.securityCloud] != nil }) {
+            columns.append(.securityCloudRisk)
+        }
         // A fact not collected for any listed device is not drawn; the not-collected line names it.
         columns += DeviceFact.allCases.filter { fact in
             listed.contains { device in
@@ -49,6 +55,7 @@ enum DeviceColumns {
         case .model: DeviceSort.model
         case .risk: DeviceSort.risk
         case .reason: DeviceSort.reason
+        case .securityCloudRisk: DeviceSort.securityCloudRisk
         case .fact(let fact): fact.rawValue
         }
     }
@@ -64,6 +71,7 @@ enum DeviceColumns {
         case .model: L("Model")
         case .risk: L("Risk")
         case .reason: L("Reason")
+        case .securityCloudRisk: L("Security Cloud risk")
         case .fact(let fact): fact.title
         }
     }
@@ -87,6 +95,7 @@ enum DeviceColumns {
                 ?? ageText(device.staleAge)
         case .risk: riskText(device)
         case .reason: device.reasons.map(\.title).joined(separator: ", ")
+        case .securityCloudRisk: securityCloudText(device)
         case .fact(.fileVault) where fileVaultNoted
             && device.readings[.fileVault] == .value(FleetDevice.off):
             SecurityControlPolicy.hardwareEncryptedFileVaultOffShortLabel
@@ -98,6 +107,16 @@ enum DeviceColumns {
     static func riskText(_ device: FleetDevice) -> String {
         guard let level = device.riskLevel else { return "" }
         return device.riskScore.map { "\(level.displayLabel) · \($0)" } ?? level.displayLabel
+    }
+
+    /// The category as Jamf wrote it, trimmed; the layer's state in words for a device with no
+    /// row; "" where the workspace has no Security Cloud layer for it.
+    static func securityCloudText(_ device: FleetDevice) -> String {
+        if let facts = device.securityCloud {
+            let category = facts.riskCategory?.trimmingCharacters(in: .whitespaces) ?? ""
+            return category.isEmpty ? L("Not reported") : category
+        }
+        return device.layers[.securityCloud].map(DeviceListText.layerWords) ?? ""
     }
 
     static func lastContactText(_ contact: LastContact, export: Bool = false) -> String {

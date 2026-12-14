@@ -248,6 +248,7 @@ struct DeviceSort: Codable, Sendable, Equatable {
     static let name = "name", platform = "platform", serial = "serial", os = "os"
     static let lastContact = "lastContact", reason = "reason", user = "user", model = "model"
     static let risk = "risk"
+    static let securityCloudRisk = "securityCloudRisk"
 
     /// Missing values sort last either way; ties keep the name, then the key, order.
     func sorted(
@@ -296,6 +297,7 @@ struct DeviceSort: Codable, Sendable, Equatable {
                 .map { .number(Double($0)) }
         case Self.user: return text(device.user)
         case Self.model: return text(device.model)
+        case Self.securityCloudRisk: return text(DeviceField.securityCloudRisk.value(of: device))
         // By level, then score within it; score tops out at 100.
         case Self.risk:
             return device.riskLevel.map {

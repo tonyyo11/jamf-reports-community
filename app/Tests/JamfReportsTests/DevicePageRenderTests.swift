@@ -203,6 +203,22 @@ final class DevicePageRenderTests: XCTestCase {
         try await render(school: true, "school") { $0.source == .jamfSchool }
     }
 
+    /// The same demo Mac with and without its Security Cloud row and layer state: the section
+    /// is what makes the page taller.
+    func testTheSecurityCloudSectionAddsToAMacPage() async throws {
+        let workspace = WorkspaceStore(demoMode: true)
+        await workspace.loadFleetDevices()
+        let device = try XCTUnwrap(workspace.fleetDevices.devices.first {
+            $0.source == .jamfProComputer && $0.securityCloud != nil
+        }, "the demo has no Mac with a Security Cloud row")
+        var bare = device
+        bare.securityCloud = nil
+        bare.layers = [:]
+        let with = try await host(.device(device), workspace, "mac-security-cloud")
+        let without = try await host(.device(bare), workspace, "mac-without-layers")
+        XCTAssertGreaterThan(with, without + 100, "\(with) pt with the section, \(without) without")
+    }
+
     func testALookedUpPage() async throws {
         let detail = DeviceDetail(
             lookupID: "42", title: "42",

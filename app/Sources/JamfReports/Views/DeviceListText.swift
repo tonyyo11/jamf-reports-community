@@ -156,6 +156,24 @@ enum DeviceListText {
         }
     }
 
+    /// What a layer's state says, in words: the column's cell and the device page's line.
+    static func layerWords(_ state: LayerState) -> String {
+        if case .notCollected(let reason) = state { return reasonText(reason) }
+        return layerStateText(state.kind)
+    }
+
+    /// The device page's line for a layer; nil for a record, which has its own section.
+    static func layerLine(_ layer: SecurityLayer, _ state: LayerState) -> String? {
+        switch state {
+        case .record: nil
+        case .noRecord:
+            layer == .protect
+                ? L("No Jamf Protect record for this Mac")
+                : L("No Jamf Security Cloud record for this device")
+        default: layerWords(state).prefix(1).uppercased() + layerWords(state).dropFirst()
+        }
+    }
+
     static func fieldTitle(_ field: DeviceField) -> String {
         switch field {
         case .osVersion, .osMajor, .osRelease: L("OS")

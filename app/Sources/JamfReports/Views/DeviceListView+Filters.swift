@@ -16,6 +16,9 @@ extension DeviceListView {
                 if computed.platformCounts.count > 1 { platformPicker(computed) }
                 Toggle(L("Needs attention"), isOn: needsAttention)
                     .toggleStyle(.button)
+                if !computed.riskKeys.isEmpty || Self.chosenRisk(query) != nil {
+                    riskMenu(computed)
+                }
                 if Self.showsReasonMenu(query) {
                     reasonMenu(computed)
                 } else if !Self.groupChoices(
@@ -120,6 +123,26 @@ extension DeviceListView {
         .accessibilityValue(Self.reasonMenuTitle(chosen))
     }
 
+    /// The Security Cloud risk categories present, one choice at a time, beside Group by.
+    private func riskMenu(_ computed: DeviceListComputed) -> some View {
+        let keys = Self.menuRiskKeys(computed.riskKeys, chosen: Self.chosenRisk(query))
+        return Picker(L("Security Cloud risk"), selection: riskChoice) {
+            Text(L("Any Security Cloud risk")).tag(String?.none)
+            ForEach(keys, id: \.self) { key in
+                Text(L("Security Cloud risk: \(Self.riskTitle(key))")).tag(String?.some(key))
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var riskChoice: Binding<String?> {
+        Binding(
+            get: { Self.chosenRisk(query) },
+            set: { query = Self.choosingRisk($0, in: query) })
+    }
+
     private var reasonChoice: Binding<ReasonChoice> {
         Binding(
             get: { Self.chosenReason(query) },
@@ -130,6 +153,41 @@ extension DeviceListView {
                 case .several: break
                 }
             })
+    }
+
+    /// The categories the Security Cloud risk menu lists: the keys the part counts, in its order.
+    /// Empty when no device carries a row, which is the withheld case.
+    nonisolated static func securityCloudRiskKeys(devices: [FleetDevice]) -> [String] {
+        SecurityCloudPartModel.orderedKeys(
+            devices.compactMap { DeviceField.securityCloudRisk.value(of: $0) })
+    }
+
+    /// The category a risk filter names, from a choice or the part's link; nil with none.
+    nonisolated static func chosenRisk(_ query: DeviceQuery) -> String? {
+        query.predicates.lazy.compactMap { predicate -> String? in
+            if case .field(.securityCloudRisk, let key) = predicate { key } else { nil }
+        }.first
+    }
+
+    /// Replaces every risk filter with `key`; nil clears them. Other filters stay.
+    nonisolated static func choosingRisk(_ key: String?, in query: DeviceQuery) -> DeviceQuery {
+        var query = query
+        query.predicates.removeAll {
+            if case .field(.securityCloudRisk, _) = $0 { true } else { false }
+        }
+        if let key { query.predicates.append(.field(.securityCloudRisk, key)) }
+        return query
+    }
+
+    /// The menu's categories, plus a chosen one no device has, so the choice always shows.
+    nonisolated static func menuRiskKeys(_ keys: [String], chosen: String?) -> [String] {
+        guard let chosen, !keys.contains(chosen) else { return keys }
+        return keys + [chosen]
+    }
+
+    /// A category key for the menu: Jamf's word, first letter up.
+    nonisolated static func riskTitle(_ key: String) -> String {
+        key.prefix(1).uppercased() + key.dropFirst()
     }
 
     private func exportButton(_ computed: DeviceListComputed) -> some View {

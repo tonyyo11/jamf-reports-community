@@ -159,6 +159,45 @@ struct DevicePageView: View {
         }
     }
 
+    /// What the page draws for a security layer.
+    enum LayerSection: Equatable {
+        case securityCloud(SecurityCloudFacts, collected: Date?)
+        case line(SecurityLayer, String)
+    }
+
+    /// The Security Cloud section when the device has a row, else one line for a layer whose
+    /// state is not a record (a withheld layer reads its reason); nothing for a layer the
+    /// workspace lacks. A record of Jamf Protect has its own section (`protectSection`).
+    nonisolated static func layerSections(
+        for device: FleetDevice, collected: [SecurityLayer: Date]
+    ) -> [LayerSection] {
+        [SecurityLayer.protect, .securityCloud].compactMap { layer in
+            if layer == .securityCloud, let facts = device.securityCloud {
+                return .securityCloud(facts, collected: collected[layer])
+            }
+            return device.layers[layer].flatMap { DeviceListText.layerLine(layer, $0) }
+                .map { .line(layer, $0) }
+        }
+    }
+
+    /// The Security Cloud row's fields as Jamf reports them; an absent one is "Not reported".
+    nonisolated static func securityCloudRows(
+        _ facts: SecurityCloudFacts
+    ) -> [(title: String, value: String)] {
+        func text(_ value: String?) -> String {
+            value.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+                ?? L("Not reported")
+        }
+        return [
+            (L("Risk category"), text(facts.riskCategory)), (L("Status"), text(facts.status)),
+            (L("Connector state"), text(facts.connectorState)),
+            (L("Deployment state"), text(facts.deploymentState)),
+            (L("Last DNS traffic"), facts.lastDnsTraffic.map {
+                $0.formatted(date: .abbreviated, time: .omitted)
+            } ?? L("Not reported")),
+        ]
+    }
+
     /// A looked-up record's name, from the first naming row it has; its lookup ID otherwise.
     nonisolated static func title(of detail: DeviceDetail) -> String {
         let names = ["name", "computer name", "device name", "host name", "hostname",
