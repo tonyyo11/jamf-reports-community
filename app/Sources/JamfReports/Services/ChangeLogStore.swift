@@ -44,6 +44,9 @@ enum ChangeLogStoreError: Error, LocalizedError, Equatable {
     case refused(String)
     case unreadable(month: String, SnapshotReadFailure)
     case badDay(String)
+    /// The log folder could not be listed, or its mark could not be read (an I/O error, not an
+    /// absent or foreign mark).
+    case folder(SnapshotReadFailure)
 
     var errorDescription: String? {
         switch self {
@@ -51,6 +54,8 @@ enum ChangeLogStoreError: Error, LocalizedError, Equatable {
         case .unreadable(let month, let failure):
             "change log: month \(month) could not be read (\(failure.text))"
         case .badDay(let day): "change log: \"\(day)\" is not a yyyy-MM-dd day"
+        case .folder(let failure):
+            "change log: the folder or its mark could not be read (\(failure.text))"
         }
     }
 }
@@ -116,17 +121,21 @@ struct ChangeLogStore: Sendable {
 
     // MARK: - Reading
 
-    /// The months with a file, newest first. A folder that is a link has none.
-    func months() -> [String] {
-        _ = mark
-        guard isUsable,
-              let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
-        else { return [] }
-        return names.compactMap { name -> String? in
+    /// The months with a file, newest first. A log with no folder has none; a folder that is a
+    /// link or not a folder, or one that cannot be listed, is a failure, never empty.
+    func months() -> Result<[String], SnapshotReadFailure> {
+        let log = Self.entry(logFolder), key = Self.entry(folder)
+        guard log != .other, key != .other else { return .failure(SnapshotReadFailure(.readError)) }
+        guard log == .folder, key == .folder else { return .success([]) }
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: folder.path) } catch {
+            return .failure(SnapshotReadFailure(error, file: folder))
+        }
+        return .success(names.compactMap { name -> String? in
             guard name.hasSuffix(".jsonl") else { return nil }
             let month = String(name.dropLast(6))
             return Self.isMonth(month) ? month : nil
-        }.sorted(by: >)
+        }.sorted(by: >))
     }
 
     /// A month's lines and how many non-blank lines were skipped. A month with no file has no
@@ -152,35 +161,41 @@ struct ChangeLogStore: Sendable {
 
     // MARK: - The mark
 
-    private enum MarkRead { case missing, invalid, valid(ChangeLogMark) }
+    /// `missing` is no mark, or a file that is not a schema-1 mark: a mark holds only the
+    /// workspace's identity and two throttle days, so the next write replaces it. `unreadable`
+    /// is an I/O error, which says nothing about the file and removes nothing.
+    private enum MarkRead {
+        case missing, unknownSchema, unreadable(SnapshotReadFailure), valid(ChangeLogMark)
+    }
 
     private static func readMark(in folder: URL) -> MarkRead {
         let url = folder.appendingPathComponent("mark.json")
+        let data: Data
         do {
-            let data = try BoundedFile.read(
+            data = try BoundedFile.read(
                 url, limit: BoundedFile.documentLimit, followSymlinks: false)
-            guard let mark = try? JSONDecoder().decode(ChangeLogMark.self, from: data),
-                  mark.schema == ChangeLogMark.currentSchema else { return .invalid }
-            return .valid(mark)
         } catch BoundedFile.Failure.unreadable(ENOENT) {
             return .missing
         } catch {
-            return .invalid
+            return .unreadable(SnapshotReadFailure(error, file: url))
         }
+        struct Schema: Decodable { var schema: Int }
+        let decoder = JSONDecoder()
+        if let found = try? decoder.decode(Schema.self, from: data),
+           found.schema != ChangeLogMark.currentSchema { return .unknownSchema }
+        return (try? decoder.decode(ChangeLogMark.self, from: data)).map(MarkRead.valid) ?? .missing
     }
 
-    /// The workspace's mark; nil when there is none. A mark of another schema, or one that
-    /// cannot be read, removes the folder: the next pass rebuilds it from the kept snapshots.
+    /// The workspace's mark; nil when there is none, it is of another schema or it could not be
+    /// read. Reading never removes anything: `prepare` clears a folder of an unknown schema.
     var mark: ChangeLogMark? {
         guard isUsable else { return nil }
         switch Self.readMark(in: folder) {
         case .valid(let mark): return mark
-        case .missing: return nil
-        case .invalid:
-            do { try FileManager.default.removeItem(at: folder) } catch {
-                AppLogger.event(.collect, .error,
-                    "change log: a folder with an unknown mark could not be removed")
-            }
+        case .missing, .unknownSchema: return nil
+        case .unreadable(let failure):
+            AppLogger.event(.collect, .error,
+                "change log: the mark could not be read (\(failure.text))")
             return nil
         }
     }
@@ -219,9 +234,16 @@ struct ChangeLogStore: Sendable {
         try ensureFolder(folder, name: "the workspace's folder")
     }
 
-    /// The folders and a mark exist, a mark of an unknown schema having removed the folder first.
+    /// The folders and a mark exist. A folder whose mark is of an unknown schema is removed
+    /// first and rebuilt from the kept snapshots; a mark that cannot be read stops the write.
     private func prepare() throws {
-        _ = mark
+        if isUsable {
+            switch Self.readMark(in: folder) {
+            case .unknownSchema: try FileManager.default.removeItem(at: folder)
+            case .unreadable(let failure): throw ChangeLogStoreError.folder(failure)
+            case .missing, .valid: break
+            }
+        }
         try ensureFolders()
         if mark == nil {
             try write(ChangeLogMark(
@@ -236,7 +258,11 @@ struct ChangeLogStore: Sendable {
     func apply(_ edits: ChangeLogEdits) throws -> [String] {
         let added = try Self.addedByMonth(edits)
         let replaced = try Set(edits.replaceDays.map { try Self.month(ofDay: $0.day) })
-        let existing = months()
+        let existing: [String]
+        switch months() {
+        case .success(let found): existing = found
+        case .failure(let failure): throw ChangeLogStoreError.folder(failure)
+        }
         var touched = Set(added.keys).union(replaced)
         // A rekey can reach any month, and a horizon every month up to its own.
         if edits.scanAllMonths { touched.formUnion(existing) }

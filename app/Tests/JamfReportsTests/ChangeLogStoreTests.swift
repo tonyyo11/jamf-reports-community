@@ -107,7 +107,7 @@ final class ChangeLogStoreTests: XCTestCase {
         try fm.removeItem(at: folder())
         try fm.createSymbolicLink(at: folder(), withDestinationURL: outside)
         try original.write(to: outside.appendingPathComponent("2026-12.jsonl"))
-        XCTAssertEqual(store().months(), [])
+        XCTAssertThrowsError(try store().months().get(), "a linked folder is not an empty log")
         XCTAssertThrowsError(try store().lines(month: "2026-12").get())
         XCTAssertThrowsError(try store().apply(edits([dayLine("2026-12-12")])))
         XCTAssertEqual(try Data(contentsOf: outside.appendingPathComponent("2026-12.jsonl")),
@@ -159,7 +159,7 @@ final class ChangeLogStoreTests: XCTestCase {
 
         cut.horizon[.jamfSchool] = "2026-11-01"
         XCTAssertEqual(try s.apply(cut), ["2026-10"])
-        XCTAssertEqual(s.months(), [])
+        XCTAssertEqual(try s.months().get(), [])
     }
 
     func testSecondApplyWithNothingNewWritesNothing() throws {
@@ -257,12 +257,35 @@ final class ChangeLogStoreTests: XCTestCase {
         let json = #"{"schema":2,"workspace":"prod","dataDir":"/x"}"#
         try Data(json.utf8).write(to: folder().appendingPathComponent("mark.json"))
         XCTAssertNil(s.mark)
-        XCTAssertFalse(fm.fileExists(atPath: folder().path))
+        XCTAssertTrue(fm.fileExists(atPath: folder().path), "reading never removes the log")
 
-        // The next run starts a fresh log.
+        // The next write starts a fresh log.
         try s.apply(edits([dayLine("2026-12-12")]))
         XCTAssertEqual(s.mark?.schema, 1)
         XCTAssertEqual(try lines("2026-12"), [dayLine("2026-12-12")])
+    }
+
+    func testMarkThatCannotBeReadKeepsTheHistoryAndStopsTheWrite() throws {
+        let s = store()
+        try s.apply(edits([dayLine("2026-12-11")]))
+        let markURL = folder().appendingPathComponent("mark.json")
+        // A folder where the file belongs reads as an I/O error, not as an absent file.
+        try fm.removeItem(at: markURL)
+        try fm.createDirectory(at: markURL, withIntermediateDirectories: false)
+        XCTAssertNil(s.mark)
+        XCTAssertEqual(try s.months().get(), ["2026-12"])
+        XCTAssertThrowsError(try s.apply(edits([dayLine("2026-12-12")])))
+        XCTAssertEqual(try lines("2026-12"), [dayLine("2026-12-11")])
+    }
+
+    func testMarkThatIsNotJSONIsReplacedAndTheHistoryStays() throws {
+        let s = store()
+        try s.apply(edits([dayLine("2026-12-11")]))
+        try Data("not json".utf8).write(to: folder().appendingPathComponent("mark.json"))
+        XCTAssertNil(s.mark)
+        try s.apply(edits([dayLine("2026-12-12")]))
+        XCTAssertEqual(s.mark?.workspace, "prod")
+        XCTAssertEqual(try lines("2026-12"), [dayLine("2026-12-11"), dayLine("2026-12-12")])
     }
 
     func testRekeyRewritesKOfTheOlderKeysLines() throws {
@@ -286,7 +309,7 @@ final class ChangeLogStoreTests: XCTestCase {
             change("2026-11-05", "udid:x"), change("2026-11-06", "udid:y"), dayLine("2026-12-05"),
         ]))
         let small = store(limit: 120)
-        XCTAssertEqual(small.months(), ["2026-12", "2026-11"])
+        XCTAssertEqual(try small.months().get(), ["2026-12", "2026-11"])
         guard case .failure(let failure) = small.lines(month: "2026-11") else {
             return XCTFail("a month over the limit must not read")
         }
