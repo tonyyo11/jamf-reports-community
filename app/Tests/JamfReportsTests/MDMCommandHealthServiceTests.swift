@@ -49,6 +49,17 @@ final class MDMCommandHealthServiceTests: XCTestCase {
         XCTAssertEqual(s.topFailedCommands.first?.count, 2)
     }
 
+    func testTopFailedCommandsGroupsSpellingsThatShowTheSame() throws {
+        let url = try write([
+            rec("1", failed: ["DeviceInformation"]), rec("2", failed: ["DEVICEINFORMATION"]),
+            rec("3", failed: ["DeviceLock"]),
+        ])
+        let top = MDMCommandHealthService.load(url: url).topFailedCommands
+        XCTAssertEqual(top.count, 2)
+        XCTAssertEqual(top.first?.count, 2)
+        XCTAssertEqual(top.first?.name, "DeviceInformation")
+    }
+
     /// A kind folder replaced with a link to a folder outside the data folder is not followed.
     func testALinkedKindFolderIsNotFollowed() throws {
         let base = FileManager.default.temporaryDirectory

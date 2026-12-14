@@ -38,21 +38,23 @@ enum DeviceColumns {
     }
 
     /// The columns the on-screen table draws: `shown` less what the name cell's second line or
-    /// the glyph already says (model, platform), then capped so the table fits the 640 pt page
-    /// (name 200 + five at 70). A fact the query filters on comes first, then reason, last
-    /// contact, OS, serial, user, risk; the export keeps every `shown` column.
+    /// the glyph already says (model, platform), then capped so the table fits the 640 pt page.
+    /// A fact the query filters on comes first, then reason, last contact, OS, user, risk,
+    /// serial; the export keeps every `shown` column.
     static func screenColumns(_ shown: [DeviceColumn], query: DeviceQuery) -> [DeviceColumn] {
         let filtered = Set(query.predicates.compactMap { predicate -> DeviceFact? in
             if case .reading(let fact, _) = predicate { fact } else { nil }
         })
         let priority: [DeviceColumn] = filtered.sorted { $0.rawValue < $1.rawValue }
-            .map(DeviceColumn.fact) + [.reason, .lastContact, .os, .serial, .user, .risk]
+            .map(DeviceColumn.fact) + [.reason, .lastContact, .os, .user, .risk, .serial]
         let keep = Set(priority.filter(shown.contains).prefix(maxDataColumns))
         return shown.filter { $0 == .name || keep.contains($0) }
     }
 
-    /// Columns after the name cell that fit 640 pt without a sideways scroll.
-    static let maxDataColumns = 5
+    /// Columns after the name cell that fit 640 pt without a sideways scroll. The 584 pt a page
+    /// holds takes the name at 200 plus four at 70 (480) with the cell spacing; five (550) did
+    /// not, the render clipped Last contact and scrolled sideways.
+    static let maxDataColumns = 4
 
     /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.
     static func nameDetail(_ device: FleetDevice) -> String {

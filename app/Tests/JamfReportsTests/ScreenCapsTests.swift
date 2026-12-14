@@ -6,6 +6,8 @@ final class ScreenCapsTests: XCTestCase {
         XCTAssertEqual("mSCP compliance".screenCaps, "mSCP COMPLIANCE")
         XCTAssertEqual("macOS and iPadOS".screenCaps, "macOS AND iPadOS")
         XCTAssertEqual("tvOS, visionOS".screenCaps, "tvOS, visionOS")
+        XCTAssertEqual("the (mSCP) baseline".screenCaps, "THE (mSCP) BASELINE")
+        XCTAssertEqual("mSCP: failing".screenCaps, "mSCP: FAILING")
     }
 
     func testOtherWordsAreUpperCased() {

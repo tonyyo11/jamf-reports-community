@@ -98,6 +98,8 @@ final class DevicePageRenderTests: XCTestCase {
                        "Declarative management")
         XCTAssertEqual(ManagementDetail.commandValue("INSTALL_PROFILE"), "Install profile")
         XCTAssertEqual(ManagementDetail.commandValue("XYZ"), "XYZ", "unknown all caps kept")
+        XCTAssertEqual(ManagementDetail.commandValue("ENABLELOSTMODE"), "Enable lost mode")
+        XCTAssertEqual(ManagementDetail.detailText("Uncategorised"), "Uncategorized")
     }
 
     func testGroupsSkipWhatIsNotSet() {

@@ -14,7 +14,10 @@ extension String {
     /// purpose; shouting it would turn "mSCP" into "MSCP".
     var screenCaps: String {
         split(separator: " ", omittingEmptySubsequences: false).map { word -> String in
-            let keepsCase = word.first?.isLowercase == true && word.dropFirst().contains { $0.isUppercase }
+            // "(mSCP)" and "mSCP:" are the same word; punctuation does not decide the case.
+            let core = word.drop { !$0.isLetter && !$0.isNumber }
+                .reversed().drop { !$0.isLetter && !$0.isNumber }.reversed()
+            let keepsCase = core.first?.isLowercase == true && core.dropFirst().contains { $0.isUppercase }
             return keepsCase ? String(word) : String(word).localizedUppercase
         }.joined(separator: " ")
     }

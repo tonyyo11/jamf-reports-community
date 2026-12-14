@@ -53,7 +53,7 @@ enum ManagementDetail {
         "CERTIFICATELIST": "Certificate list",
         "SECURITYINFO": "Security info",
         "PROVISIONINGPROFILELIST": "Provisioning profile list",
-        "ENABLELOSTMODE": "Enable Lost Mode",
+        "ENABLELOSTMODE": "Enable lost mode",
         "SCHEDULEOSUPDATE": "Schedule OS update",
         "SCHEDULEOSUPDATESCAN": "Schedule OS update scan",
         "AVAILABLEOSUPDATES": "Available OS updates",
@@ -68,7 +68,9 @@ enum ManagementDetail {
     /// jamf-cli's "1 computer(s) scoped directly" for the screen: "N word(s)" takes the singular
     /// for 1 and the plural otherwise. Workbook, HTML and CSV keep the raw sentence.
     static func detailText(_ raw: String) -> String {
-        raw.replacing(/(\d+) (\w+)\(s\)/) { m in
+        // jamf-cli words the no_category finding with the British spelling; the app is American.
+        if raw == "Uncategorised" { return L("Uncategorized") }
+        return raw.replacing(/(\d+) (\w+)\(s\)/) { m in
             "\(m.1) \(m.2)\(m.1 == "1" ? "" : "s")"
         }
     }

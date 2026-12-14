@@ -291,7 +291,9 @@ struct PatchView: View {
                 }
                 let failingDevices = snapshot.failingDevicesByTitle
                 // The table lays columns out at their ideal width plus about 17 pt of cell spacing
-                // each: ideals sum to 490 pt (609 with spacing), so it fits a 640 pt page.
+                // each: ideals sum to 418 pt (537 with spacing) against the 548 pt a card holds
+                // on a 640 pt page; the longer headers ("Latest Version", "Days Behind") did not
+                // fit their columns. The workbook keeps those names.
                 Table(sortedTitles) {
                     TableColumn("Title") { title in
                         Text(title.title)
@@ -301,9 +303,9 @@ struct PatchView: View {
                             .help(title.title)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: 96, ideal: 110)
+                    .width(min: 84, ideal: 84)
 
-                    TableColumn("Latest Version") { title in
+                    TableColumn("Latest") { title in
                         Text(title.latest)
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -311,7 +313,7 @@ struct PatchView: View {
                             .truncationMode(.middle)
                             .help(title.latest)
                     }
-                    .width(min: 60, ideal: 72)
+                    .width(min: 56, ideal: 56)
 
                     TableColumn("Released") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -320,9 +322,9 @@ struct PatchView: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .accessibilityLabel(dateStr.isEmpty ? L("No release date") : L("Released \(dateStr)"))
                     }
-                    .width(min: 66, ideal: 68)
+                    .width(min: 58, ideal: 58)
 
-                    TableColumn("Days Behind") { title in
+                    TableColumn("Behind") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
                         let days = PatchReleaseDateService.daysBehind(
                             releaseDate: dateStr, referenceDate: daysBehindReferenceDate)
@@ -341,7 +343,7 @@ struct PatchView: View {
                                     : L("\($0) days behind the latest release")
                             } ?? L("Days behind unavailable"))
                     }
-                    .width(min: 56, ideal: 56)
+                    .width(min: 48, ideal: 48)
 
                     TableColumn("Compliance") { title in
                         let pct = PatchStatusService.parseCompliancePct(title.compliancePct)
@@ -357,7 +359,7 @@ struct PatchView: View {
                         .accessibilityLabel(pct == nil ? L("No data yet")
                                             : L("\(title.compliancePct) compliance rate"))
                     }
-                    .width(min: 76, ideal: 76)
+                    .width(min: 70, ideal: 70)
 
                     // "N / M" under a short header: the 34 pt saved go to Title.
                     TableColumn("On Latest") { title in
@@ -370,7 +372,7 @@ struct PatchView: View {
                                 : L("\(title.onLatest) of \(title.total) devices on latest version"))
                             .countHelp(.patchOnLatest)
                     }
-                    .width(min: 60, ideal: 60)
+                    .width(min: 54, ideal: 54)
 
                     TableColumn("Failures") { title in
                         // No failure scan read: a dash, not 0 failing devices.

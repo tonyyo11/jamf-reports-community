@@ -355,14 +355,19 @@ struct ConfigView: View {
         ViewThatFits(in: .horizontal) {
             segments(\.label, scrolls: false)
             segments(\.shortLabel, scrolls: false)
-            ScrollView(.horizontal, showsIndicators: false) { segments(\.shortLabel, scrolls: false) }
+            // The icons cost about 15 pt a tab: without them the short labels fit 640 pt
+            // (the render with icons cut "From file" off at the right).
+            segments(\.shortLabel, scrolls: false, icons: false)
+            ScrollView(.horizontal, showsIndicators: false) { segments(\.shortLabel, scrolls: false, icons: false) }
         }
     }
 
-    private func segments(_ label: KeyPath<ConfigTab, String>, scrolls: Bool) -> some View {
+    private func segments(
+        _ label: KeyPath<ConfigTab, String>, scrolls: Bool, icons: Bool = true
+    ) -> some View {
         SegmentedControl(
             selection: Binding(get: { shownTab }, set: { tab = $0 }),
-            options: offeredTabs.map { ($0, $0[keyPath: label], $0.icon) },
+            options: offeredTabs.map { ($0, $0[keyPath: label], icons ? $0.icon : nil) },
             scrollsWhenNarrow: scrolls
         )
     }
@@ -1047,7 +1052,7 @@ private struct OutputTab: View {
         HStack(alignment: .top, spacing: 14) {
             Card(padding: 18) {
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionHeader(title: L("Output Directory")).padding(.bottom, 14)
+                    SectionHeader(title: L("Output")).padding(.bottom, 14)
                     FieldLabel(label: L("Output folder"), trailing: "output_dir")
                     HStack(spacing: 6) {
                         PNPTextField(value: $ws.configState.outputDir, mono: true)

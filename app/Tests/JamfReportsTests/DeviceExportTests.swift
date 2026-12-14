@@ -114,7 +114,7 @@ final class DeviceExportTests: XCTestCase {
             .contains(.fact(.fileVault)), "not reported is collected")
     }
 
-    /// The screen drops what the glyph and name line say and caps the rest at five; the export
+    /// The screen drops what the glyph and name line say and caps the rest at four (serial goes first); the export
     /// keeps every shown column.
     func testScreenColumnsFitTheMinimumWidth() {
         var mac = device("a", fileVault: .value(FleetDevice.on))
@@ -124,7 +124,7 @@ final class DeviceExportTests: XCTestCase {
         let pad = device("b", .iPadOS, passcode: .value(FleetDevice.on))
         let shown = DeviceColumns.shown(devices: [mac, pad], query: DeviceQuery())
         XCTAssertEqual(DeviceColumns.screenColumns(shown, query: DeviceQuery()),
-                       [.name, .serial, .os, .lastContact, .user, .risk])
+                       [.name, .os, .lastContact, .user, .risk])
         let query = DeviceQuery(predicates: [.reading(.fileVault, .off)])
         XCTAssertTrue(DeviceColumns.screenColumns(shown, query: query).contains(.fact(.fileVault)))
     }
