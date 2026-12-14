@@ -147,6 +147,79 @@ final class ProfileServiceTests: XCTestCase {
         return store
     }
 
+    // MARK: - Change log removal
+
+    /// A workspace folder with a change log of its own in the root's app-support folder.
+    private func workspaceWithLog(_ profile: String) throws -> (workspace: URL, folder: URL) {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let dataDir = try WorkspacePaths.dataDir(for: profile)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        var edits = ChangeLogEdits()
+        edits.add["2026-12-11"] = [
+            .day(DayLine(d: "2026-12-11", s: .jamfProComputer, st: .baseline, by: .collect,
+                         file: "f.json"))
+        ]
+        try ChangeLogStore(dataDir: dataDir, workspace: profile).apply(edits)
+        let folder = AppSupport.directory()
+            .appendingPathComponent("change-log", isDirectory: true)
+            .appendingPathComponent(PerMacStoreKey.forDataDir(dataDir), isDirectory: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "log was written")
+        return (workspace, folder)
+    }
+
+    func testTrashRemovesThatWorkspacesChangeLogOnly() throws {
+        let root = try temporaryWorkspaceRoot()
+        try withTemporaryWorkspaceRoot(root) {
+            let mine = try workspaceWithLog("mine")
+            let other = try workspaceWithLog("other")
+            XCTAssertTrue(try ProfileService.trashLocalWorkspace(profile: "mine") { _ in })
+            XCTAssertFalse(FileManager.default.fileExists(atPath: mine.folder.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: other.folder.path))
+        }
+    }
+
+    func testRemoveRemovesThatWorkspacesChangeLogOnly() throws {
+        let root = try temporaryWorkspaceRoot()
+        try withTemporaryWorkspaceRoot(root) {
+            let mine = try workspaceWithLog("mine")
+            let other = try workspaceWithLog("other")
+            XCTAssertTrue(try ProfileService.removeLocalWorkspace(profile: "mine"))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: mine.workspace.path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: mine.folder.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: other.folder.path))
+        }
+    }
+
+    func testMissingLogIsNotAnError() throws {
+        let root = try temporaryWorkspaceRoot()
+        try withTemporaryWorkspaceRoot(root) {
+            let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: "bare"))
+            try FileManager.default.createDirectory(
+                at: workspace, withIntermediateDirectories: true)
+            XCTAssertTrue(try ProfileService.removeLocalWorkspace(profile: "bare"))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: workspace.path))
+        }
+    }
+
+    func testLogRemovalFailureDoesNotStopTheRemoval() throws {
+        let root = try temporaryWorkspaceRoot()
+        try withTemporaryWorkspaceRoot(root) {
+            let mine = try workspaceWithLog("mine")
+            // A read-only parent makes the log folder's removal fail.
+            let parent = mine.folder.deletingLastPathComponent().path
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: parent)
+            defer {
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o700], ofItemAtPath: parent)
+            }
+            XCTAssertTrue(try ProfileService.removeLocalWorkspace(profile: "mine"))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: mine.workspace.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: mine.folder.path),
+                          "the failed log removal left the log; the workspace still went")
+        }
+    }
+
     private func temporaryWorkspaceRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
