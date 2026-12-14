@@ -1699,8 +1699,11 @@ struct ReportEngine: Sendable {
         do {
             return try WorkspacePaths.historicalDir(for: profile)
         } catch {
+            // Fixed wording: the raw error carries config.yaml text a peer can write.
+            let why = WorkspacePaths.refusal(
+                of: error, workspace: ProfileService.workspaceURL(for: profile))
             let msg = "[warn] could not resolve historical_csv_dir for '\(profile)': " +
-                      "\(error.englishDescription) — summary skipped"
+                      "\(why) — summary skipped"
             AppLogger.report.warning("\(msg, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: msg))
             return nil
@@ -1728,8 +1731,11 @@ struct ReportEngine: Sendable {
         do {
             return try WorkspacePaths.archiveDir(for: profile)
         } catch {
+            // Fixed wording: the raw error carries config.yaml text a peer can write.
+            let why = WorkspacePaths.refusal(
+                of: error, workspace: ProfileService.workspaceURL(for: profile))
             let msg = "[warn] could not resolve archive_dir for '\(profile)': " +
-                      "\(error.englishDescription) — run rotation skipped"
+                      "\(why) — run rotation skipped"
             AppLogger.report.warning("\(msg, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: msg))
             return nil

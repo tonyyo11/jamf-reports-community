@@ -145,6 +145,24 @@ final class SharedWorkspaceTests: XCTestCase {
         XCTAssertTrue(decoded.host.name.contains("[ok] exit 0"))
     }
 
+    /// With no name, `display` falls back to the peer-written id, so the id is filtered too.
+    func testDisplayFallbackFromAHostileIdHasNoMarkerOrNewline() {
+        for id in ["[fail]xxxxxxxx", "\n[fail]x", "[ok]xxxx"] {
+            let display = SharedWorkspace.Host(id: id, name: "").display
+            XCTAssertEqual(CLIBridge.LogLevel.from(line: "[info] skipping \(display)"), .info, id)
+            XCTAssertFalse(display.contains("\n"), id)
+        }
+        XCTAssertEqual(SharedWorkspace.Host(id: "[]", name: "").display, "unknown Mac")
+        XCTAssertEqual(SharedWorkspace.Host(id: "BBBB-2222-CCCC", name: "").display, "BBBB-222")
+    }
+
+    func testDisplayVersionIsFilteredAndCapped() {
+        XCTAssertEqual(SharedWorkspace.displayVersion("2.12.0"), "2.12.0")
+        let hostile = SharedWorkspace.displayVersion("[fail]\n" + String(repeating: "9", count: 80))
+        XCTAssertEqual(hostile.count, 32)
+        XCTAssertFalse(hostile.contains("[") || hostile.contains("\n"))
+    }
+
     /// A peer's claim text reaches this Mac's run log: no brackets, so no `[partial]` marker, and
     /// the operation is capped; `host.name` stays whole so it still compares to the current host.
     func testDecodingKeepsBracketsOutOfOperationAndHostDisplay() throws {

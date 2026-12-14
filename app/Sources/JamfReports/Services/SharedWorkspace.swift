@@ -43,6 +43,11 @@ enum SharedWorkspace {
         strippingControlCharacters(raw).filter { $0 != "[" && $0 != "]" }
     }
 
+    /// A peer's app version for a Doctor row: no control characters or brackets, 32 characters.
+    static func displayVersion(_ raw: String) -> String {
+        String(logSafe(raw).prefix(32))
+    }
+
     /// Whether `workspace` is shared with other Macs: `shared_workspace.enabled` when set,
     /// else `CloudStorage.isSharedStorage`. Behind `ReportEngine.coordinationGate`.
     /// `SharedConfigPin` and `BackupMaintenance` use the same storage test but not the opt-out:
@@ -73,7 +78,10 @@ enum SharedWorkspace {
         /// `Host.currentHost` still work.
         var display: String {
             let cleaned = SharedWorkspace.logSafe(name).prefix(64)
-            return cleaned.isEmpty ? String(id.prefix(8)) : String(cleaned)
+            if !cleaned.isEmpty { return String(cleaned) }
+            // The id is peer-written too, so the fallback goes through the same filter.
+            let shortID = SharedWorkspace.logSafe(String(id.prefix(8)))
+            return shortID.isEmpty ? "unknown Mac" : shortID
         }
     }
 
