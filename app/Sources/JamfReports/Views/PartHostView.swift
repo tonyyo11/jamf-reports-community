@@ -58,24 +58,23 @@ struct PartHostView: View {
     /// The switcher when two or more parts are visible, then the coverage row when it is
     /// expected, else the line the workspace's notice gives this part; nil when none is drawn.
     private var header: AnyView? {
-        let switcher = Self.switcherParts(visibleParts: visibleParts)
         let products = workspace.environmentProducts
-        let row = rowExpected && (coverage?.hasLine ?? true)
-        let notice = rowExpected ? nil : SecurityCoverage.notice(
-            in: .part(shown ?? selection), products: products)
-        guard switcher != nil || row || notice != nil else { return nil }
+        let choice = Self.headerChoice(
+            visibleParts: visibleParts, shown: shown ?? selection, products: products,
+            composition: workspace.environmentComposition, coverage: coverage)
+        guard choice.switcher != nil || choice.row || choice.notice != nil else { return nil }
         return AnyView(VStack(alignment: .leading, spacing: 12) {
-            if let switcher {
+            if let switcher = choice.switcher {
                 SegmentedControl(
                     selection: $selection,
                     options: switcher.map { ($0, Self.segmentLabel($0), nil) })
             }
-            if row {
+            if choice.row {
                 SecurityCoverageRow(
                     coverage: coverage,
                     notice: SecurityCoverage.notice(in: .row, products: products))
             }
-            if let notice {
+            if let notice = choice.notice {
                 Text(notice.text)
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -101,9 +100,11 @@ struct PartHostView: View {
     /// open, so a refresh redraws the last figures until the new ones land.
     private func loadCoverage() async {
         let source = "\(workspace.demoMode)|\(workspace.profile)"
-        if coverageSource != source { coverage = nil }
         let store = workspace.fleetDevices
-        guard rowExpected, store.state == .loaded else { coverage = nil; return }
+        coverage = Self.coverageKept(
+            coverage, loadedSource: coverageSource, source: source,
+            rowExpected: rowExpected, storeLoaded: store.state == .loaded)
+        guard rowExpected, store.state == .loaded else { return }
         let products = workspace.environmentProducts
         let inputs = (
             devices: store.devices, counted: SecurityCoverage.countedLayers(products: products),
@@ -116,7 +117,7 @@ struct PartHostView: View {
                 protect: store.layerDates[.protect],
                 securityCloud: store.layerDates[.securityCloud]))
         let key = coverageKey
-        guard let result = await ScreenLoad.paint(
+        let fresh = await ScreenLoad.paint(
             stillCurrent: { key == coverageKey },
             read: {
                 SecurityCoverage.compute(
@@ -126,12 +127,50 @@ struct PartHostView: View {
                     // The change log keeps no layer history yet, so the caption says so.
                     layerHistory: [])
             }
-        ) else { return }
-        coverage = result
-        coverageSource = source
+        )
+        coverage = Self.coverageAfterRead(current: coverage, fresh: fresh)
+        if fresh != nil { coverageSource = source }
     }
 
     // MARK: - Pure decisions
+
+    /// What the header above the selected part draws.
+    struct HeaderChoice: Equatable {
+        let switcher: [Tab]?
+        let row: Bool
+        /// The line under the switcher: only where no row is expected.
+        let notice: SecurityCoverage.Notice?
+    }
+
+    /// The row shows when it is expected and the last result has a line to draw (no result yet
+    /// shows its loading state); the part's notice shows only when no row is expected.
+    nonisolated static func headerChoice(
+        visibleParts: [Tab], shown: Tab, products: EnvironmentProducts,
+        composition: EnvironmentComposition, coverage: SecurityCoverage.Result?
+    ) -> HeaderChoice {
+        let expected = SecurityCoverage.rowExpected(products: products, composition: composition)
+        return HeaderChoice(
+            switcher: switcherParts(visibleParts: visibleParts),
+            row: expected && (coverage?.hasLine ?? true),
+            notice: expected ? nil : SecurityCoverage.notice(in: .part(shown), products: products))
+    }
+
+    /// The result to show before a read: the last one only while the same workspace stays open,
+    /// the row is expected and the store is loaded.
+    nonisolated static func coverageKept(
+        _ current: SecurityCoverage.Result?, loadedSource: String?, source: String,
+        rowExpected: Bool, storeLoaded: Bool
+    ) -> SecurityCoverage.Result? {
+        rowExpected && storeLoaded && !ScreenLoad.mustClear(
+            loadedSource: loadedSource, current: source) ? current : nil
+    }
+
+    /// A read that ended stale or cancelled (`fresh` nil) leaves the result on screen alone.
+    nonisolated static func coverageAfterRead(
+        current: SecurityCoverage.Result?, fresh: SecurityCoverage.Result?
+    ) -> SecurityCoverage.Result? {
+        fresh ?? current
+    }
 
     /// The parts the switcher draws, or nil when it draws nothing: fewer than two parts need
     /// no switcher.

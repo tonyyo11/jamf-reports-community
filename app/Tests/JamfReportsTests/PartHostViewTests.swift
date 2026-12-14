@@ -1,7 +1,7 @@
 import XCTest
 @testable import JamfReports
 
-/// What the Security host draws and loads, through its two pure functions. The `.task(id:)` and
+/// What the Security host draws and loads, through its pure functions. The `.task(id:)` and
 /// `.refreshActiveTab` modifiers only call `needsStore`; firing them takes a rendered view.
 @MainActor
 final class PartHostViewTests: XCTestCase {
@@ -61,5 +61,115 @@ final class PartHostViewTests: XCTestCase {
         XCTAssertFalse(PartHostView.needsStore(
             parts: [.securityPosture], products: products(.jamfPro, .protect),
             composition: .mobileOnly), "no Macs and no mobile layer: no row, so no load")
+    }
+
+    // MARK: - Header
+
+    private nonisolated static func coverage(devices: [FleetDevice]) -> SecurityCoverage.Result {
+        SecurityCoverage.compute(
+            devices: devices, counted: [.securityCloud], inventory: .jamfPro, protect: nil,
+            securityCloud: nil, withheld: [:], dates: .init(), layerHistory: [])
+    }
+
+    private var oneMac: FleetDevice {
+        FleetDevice(
+            key: "m1", source: .jamfProComputer, platform: .macOS, name: "m1", sourceID: "m1",
+            collected: Date(timeIntervalSince1970: 1_762_000_000))
+    }
+
+    private func header(
+        _ products: EnvironmentProducts, composition: EnvironmentComposition = .mixed,
+        shown: Tab = .securityPosture, parts: [Tab] = [.securityPosture],
+        coverage: SecurityCoverage.Result? = nil
+    ) -> PartHostView.HeaderChoice {
+        PartHostView.headerChoice(
+            visibleParts: parts, shown: shown, products: products, composition: composition,
+            coverage: coverage)
+    }
+
+    func testHeaderSchoolWithSecurityCloudShowsRowAndNoPartNotice() {
+        let school = products(.jamfSchool, .protect, .securityCloud)
+        let choice = header(school, shown: .securityCloud)
+        XCTAssertTrue(choice.row, "School with Protect has a counted layer, so the row is expected")
+        XCTAssertNil(choice.notice, "the School line is the row's caption, never also the part's")
+    }
+
+    func testHeaderSchoolWithSecurityCloudOnlyShowsNoRowAndThePartNotice() {
+        let school = products(.jamfSchool, .securityCloud)
+        let choice = header(school, shown: .securityCloud)
+        XCTAssertFalse(choice.row)
+        XCTAssertEqual(choice.notice, .schoolSecurityCloudNotMatched)
+        XCTAssertNil(header(school, shown: .securityPosture).notice)
+    }
+
+    func testHeaderMobileOnlyWithProtectOnlyShowsNothing() {
+        let choice = header(
+            products(.jamfPro, .protect), composition: .mobileOnly, shown: .protectDashboard,
+            parts: [.securityPosture, .protectDashboard])
+        XCTAssertFalse(choice.row, "no Macs and no mobile layer: nothing to cover")
+        XCTAssertNil(choice.notice)
+        XCTAssertEqual(choice.switcher, [.securityPosture, .protectDashboard])
+    }
+
+    func testHeaderMobileOnlyWithSecurityCloudShowsRow() {
+        XCTAssertTrue(header(
+            products(.jamfPro, .securityCloud), composition: .mobileOnly).row)
+    }
+
+    func testHeaderWorkspaceWithoutInventoryShowsTheNoInventoryNotice() {
+        let choice = header(products(.protect), shown: .protectDashboard)
+        XCTAssertFalse(choice.row)
+        XCTAssertEqual(choice.notice, .noInventory)
+    }
+
+    func testHeaderRowHidesWhenTheComputedResultHasNoLines() {
+        let cloud = products(.jamfPro, .securityCloud)
+        let empty = Self.coverage(devices: [])
+        XCTAssertFalse(empty.hasLine)
+        XCTAssertFalse(header(cloud, coverage: empty).row)
+        XCTAssertTrue(
+            header(cloud, coverage: nil).row, "no result yet: the row draws its loading state")
+        let withLine = Self.coverage(devices: [oneMac])
+        XCTAssertTrue(withLine.hasLine)
+        XCTAssertTrue(header(cloud, coverage: withLine).row)
+    }
+
+    // MARK: - Coverage reset
+
+    func testCoverageKeptKeepsTheResultForTheSameLoadedWorkspace() {
+        let result = Self.coverage(devices: [oneMac])
+        XCTAssertEqual(
+            PartHostView.coverageKept(
+                result, loadedSource: "false|a", source: "false|a", rowExpected: true,
+                storeLoaded: true), result)
+    }
+
+    func testCoverageKeptClearsOnSourceChangeStoreNotLoadedAndRowNotExpected() {
+        let result = Self.coverage(devices: [oneMac])
+        XCTAssertNil(PartHostView.coverageKept(
+            result, loadedSource: "false|a", source: "false|b", rowExpected: true,
+            storeLoaded: true), "another profile")
+        XCTAssertNil(PartHostView.coverageKept(
+            result, loadedSource: "false|a", source: "true|a", rowExpected: true,
+            storeLoaded: true), "demo mode flipped")
+        XCTAssertNil(PartHostView.coverageKept(
+            result, loadedSource: "false|a", source: "false|a", rowExpected: true,
+            storeLoaded: false))
+        XCTAssertNil(PartHostView.coverageKept(
+            result, loadedSource: "false|a", source: "false|a", rowExpected: false,
+            storeLoaded: true))
+        XCTAssertNil(PartHostView.coverageKept(
+            result, loadedSource: nil, source: "false|a", rowExpected: true, storeLoaded: true))
+    }
+
+    func testAStaleReadLeavesTheOldResultAlone() async {
+        let old = Self.coverage(devices: [oneMac])
+        let fresh = await ScreenLoad.paint(
+            stillCurrent: { false }, read: { Self.coverage(devices: []) })
+        XCTAssertNil(fresh, "the key moved on while the read ran")
+        XCTAssertEqual(PartHostView.coverageAfterRead(current: old, fresh: fresh), old)
+        let replacement = Self.coverage(devices: [])
+        XCTAssertEqual(
+            PartHostView.coverageAfterRead(current: old, fresh: replacement), replacement)
     }
 }
