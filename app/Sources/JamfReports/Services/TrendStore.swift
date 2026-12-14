@@ -622,7 +622,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             else { return nil }
             return L("A mobile device is now stale after more than \(after) days since its last inventory. Before, it was more than \(before) days, and those days could not be counted again.")
         case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis:
-            return L("Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
+            return L("The app now judges every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
         default:
             return nil
         }

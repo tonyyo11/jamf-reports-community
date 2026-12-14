@@ -84042,46 +84042,6 @@
         }
       }
     },
-    "Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 misst jedes Mobilgerät an den Versionen seiner eigenen Plattform, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 empezó a comparar cada dispositivo móvil con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 a commencé à comparer chaque appareil mobile aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 ha iniziato a valutare ogni dispositivo mobile rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 から、各モバイルデバイスを Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Jamf Reports 2.13 passou a avaliar cada dispositivo móvel pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
-          }
-        }
-      }
-    },
     "Jamf Reports Help" : {
       "localizations" : {
         "de" : {
@@ -144888,6 +144848,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não lê esta chave. Você quis dizer “%@”?"
+          }
+        }
+      }
+    },
+    "The app now judges every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App misst jedes Mobilgerät jetzt an den Versionen seiner eigenen Plattform, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app ahora compara cada dispositivo móvil con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'app compare désormais chaque appareil mobile aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'app ora valuta ogni dispositivo mobile rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリは、各モバイルデバイスを Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app agora avalia cada dispositivo móvel pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
           }
         }
       }
