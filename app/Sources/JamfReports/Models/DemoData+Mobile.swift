@@ -119,7 +119,8 @@ extension DemoData {
             passcodeCompliant: i % 8 != 0,
             dataProtectionEnabled: true,
             jailbreakDetected: "None",
-            enrollmentMethodPrestage: prestage
+            enrollmentMethodPrestage: prestage,
+            udid: mobileUDID(index: i)
         )
         let userLoc = MobileDeviceUserLocation(
             username: owner.user,

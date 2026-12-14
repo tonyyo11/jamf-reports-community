@@ -11,6 +11,12 @@ extension DemoData {
             FleetDeviceStore.schoolFacts(
                 into: &facts, snapshot: schoolSnapshot, locations: [:], protect: .empty)
         } else {
+            // Each layer the workspace has is dated at the reference date, so none is withheld.
+            if facts.source.protect { facts.layerStamps[.protect] = referenceDate }
+            if facts.source.securityCloud {
+                facts.layerStamps[.securityCloud] = referenceDate
+                facts.securityCloudRead = .rows(securityRiskRows)
+            }
             FleetDeviceStore.jamfProFacts(
                 into: &facts, inventory: deviceSnapshot, patchCollected: true,
                 mobile: DemoData.makeDemoSnapshot(), sites: [:], protect: protectSnapshot)

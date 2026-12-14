@@ -188,6 +188,7 @@ extension DemoData {
     private static func outreachRecord(_ mac: FleetMac) -> DeviceInventoryRecord {
         var record = DeviceInventoryRecord.empty(id: mac.jamfID, source: "demo")
         record.jamfID = mac.jamfID
+        record.udid = macUDID(jamfID: mac.jamfID)
         record.name = mac.name
         record.serial = mac.serial
         record.osVersion = mac.osVersion
@@ -576,7 +577,9 @@ extension DemoData {
         for (mac, agent) in zip(protectPilotMacs, protectAgentStates) {
             let osParts = osNumbers(mac.osVersion)
             var object: [String: Any] = [
-                "uuid": "meridian-protect-\(mac.jamfID)",
+                // The Mac's hardware UUID, lower-cased as Protect writes it, so the join by UDID
+                // that the Security Cloud rows also use finds the pilot Macs.
+                "uuid": macUDID(jamfID: mac.jamfID).lowercased(),
                 "hostname": mac.name,
                 "serial": mac.serial,
                 "osMajor": osParts[0], "osMinor": osParts[1], "osPatch": osParts[2],

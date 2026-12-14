@@ -5,7 +5,8 @@ import Foundation
 /// workspace picked in demo mode changes them as a live environment would. Reads no disk.
 extension DemoData {
 
-    /// meridian-prod: Jamf Pro, the Platform API and Jamf Protect. meridianedu: Jamf School.
+    /// meridian-prod: Jamf Pro, the Platform API, Jamf Protect and Jamf Security Cloud.
+    /// meridianedu: Jamf School.
     /// meridian-sandbox: Jamf Pro. meridian-msp: Jamf Pro and Jamf Protect. A name that is not a
     /// demo workspace reads as meridian-prod, which every other demo screen describes.
     static func environmentProfiles(for workspace: String) -> EnvironmentProfiles {
@@ -23,6 +24,7 @@ extension DemoData {
             profiles.jamfPro = org.profile
             profiles.platform = "\(org.profile)-platform"
             profiles.protect = "\(org.profile)-protect"
+            profiles.securityCloud = "\(org.profile)-security-cloud"
         }
         profiles.namedOwner = profiles.mdm
         return profiles
@@ -84,6 +86,7 @@ extension DemoData {
         return ProfileAuthMethod.Resolved(
             authMethod: name == environment.platform ? "platform" : school ? "apikey" : "oauth2",
             isTenantLevel: false,
-            product: school ? .school : name == environment.protect ? .protect : .pro)
+            product: school ? .school : name == environment.protect ? .protect
+                : name == environment.securityCloud ? .securityCloud : .pro)
     }
 }

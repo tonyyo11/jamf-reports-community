@@ -488,8 +488,13 @@ final class SecurityCloudSummaryTests: XCTestCase {
         try Data(proFile.utf8).write(to: config)
         store.refreshEnvironmentProducts()
         XCTAssertTrue(all.allSatisfy { rows().contains($0) })
-        XCTAssertFalse(WorkspaceStore(demoMode: true).scoreCardExtraMetrics
-            .contains(where: \.isSecurityCloud), "no demo environment has Security Cloud")
+        let demo = WorkspaceStore(demoMode: true)
+        XCTAssertEqual(demo.profile, DemoData.org.profile)
+        XCTAssertTrue(all.allSatisfy { demo.scoreCardExtraMetrics.contains($0) },
+                      "the largest demo workspace has Security Cloud")
+        demo.setProfile("meridian-msp")
+        XCTAssertFalse(demo.scoreCardExtraMetrics.contains(where: \.isSecurityCloud),
+                       "the smaller demo workspaces have none")
     }
 
     func testAlertKeyUnitsAndTheOverviewOfferOnAMobileOnlyEnvironment() {
@@ -526,7 +531,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertFalse(TrendStore(summaries: [day()]).offers(.securityCloudDevices))
     }
 
-    func testOfferedOnlyWithSecurityCloudInTheEnvironmentAndNeverInDemoMode() throws {
+    func testOfferedOnlyWithSecurityCloudInTheEnvironmentAndInTheLargestDemoWorkspace() throws {
         try makeRoot()
         let workspace = try WorkspacePaths.workspaceURL(for: WorkspaceID(validating: ws))
         let config = workspace.appendingPathComponent("config.yaml")
@@ -542,6 +547,9 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { store.isOffered($0) && store.availableMetrics.contains($0) })
         XCTAssertTrue(TrendSeries.Metric.protectMetrics.allSatisfy { !store.isOffered($0) })
         let demo = WorkspaceStore(demoMode: true)
+        XCTAssertEqual(demo.profile, DemoData.org.profile)
+        XCTAssertTrue(all.allSatisfy { demo.isOffered($0) && demo.availableMetrics.contains($0) })
+        demo.setProfile("meridian-sandbox")
         XCTAssertTrue(all.allSatisfy { !demo.isOffered($0) })
         XCTAssertTrue(Set(demo.availableMetrics).isDisjoint(with: all))
     }

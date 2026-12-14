@@ -307,7 +307,7 @@ final class WorkspaceStore {
         TrendSeries.Metric.mobileMetrics + productMetrics
     }
 
-    /// Likewise for Jamf Security Cloud, which no demo environment has.
+    /// Likewise for Jamf Security Cloud; of the demo workspaces only the largest has it.
     var securityCloudMetricsOffered: Bool { environmentProducts.has(.securityCloud) }
 
     /// Whether the Overview shows `metric` as a score card: an agent metric needs its agent
@@ -322,8 +322,9 @@ final class WorkspaceStore {
     /// shared store behind `environmentComposition` may not be loaded on a School or Protect-only
     /// workspace.
     func isOffered(_ metric: TrendSeries.Metric, in composition: EnvironmentComposition) -> Bool {
-        // A demo workspace offers a mobile or Protect card only where its history has a series.
-        if demoMode, metric.isMobile || metric.isProtect,
+        // A demo workspace offers a mobile, Protect or Security Cloud card only where its history
+        // has a series.
+        if demoMode, metric.isMobile || metric.isProtect || metric.isSecurityCloud,
            DemoData.trends(for: profile)[metric] == nil { return false }
         if metric.isProtect, !protectMetricsOffered { return false }
         if metric.isSecurityCloud, !securityCloudMetricsOffered { return false }

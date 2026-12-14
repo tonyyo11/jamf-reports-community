@@ -11,6 +11,17 @@ struct SecurityCloudSummaryFigures: Equatable, Sendable {
     var riskCounts: [String: Int]?
 }
 
+extension SecurityCloudSummaryFigures {
+    /// The one builder of the figures, for the engine and the demo: every row counts, the match
+    /// is the correlation's (nil when none could be made). In an extension to keep the
+    /// memberwise initializer.
+    init(rows: [SecurityRiskRow], correlation: SecurityCloudCorrelation?) {
+        self.init(
+            count: rows.count, matched: correlation?.matchedShare,
+            riskCounts: SecurityRiskRow.riskCounts(rows))
+    }
+}
+
 extension DailySummary {
     /// Devices in the HIGH risk category: a real 0 once risk counts are recorded and none is
     /// high, absent when they are not. The one reader for the alert key and the Trends metric.

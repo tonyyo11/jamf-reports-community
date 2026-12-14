@@ -20,6 +20,7 @@ extension DemoData {
         var series = trends
         if environment.composition != .macsOnly { series.merge(mobileTrends) { $1 } }
         if environment.has(.protect) { series.merge(protectTrends) { $1 } }
+        if environment.has(.securityCloud) { series.merge(securityCloudTrends) { $1 } }
         return series
     }
 
@@ -60,6 +61,36 @@ extension DemoData {
             .protectAgentBehind: (start: 6, jitter: 1.0, isCount: true),
             .protectDisconnected: (start: 2, jitter: 0.8, isCount: true),
         ])
+
+    // MARK: - Security Cloud
+
+    /// The device count grew with the rollout; the share of rows with a device and the HIGH count
+    /// settled. The last week is `securityRiskRows`.
+    private static let securityCloudTrends: [TrendSeries.Metric: [Double]] = endingOn(
+        DailySummary(date: "", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+                     staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+            .withEnvironment(
+                products: nil, protect: nil, securityCloud: securityCloudFigures(for: org.profile)),
+        [
+            .securityCloudDevices: (start: 410, jitter: 3, isCount: true),
+            .securityCloudMatched: (start: 90, jitter: 1.2, isCount: false),
+            .securityCloudHighRisk: (start: 31, jitter: 2, isCount: true),
+        ])
+
+    /// The Security Cloud figures of the three days before the newest: four fewer devices a day
+    /// back, all of them SECURE, and one more HIGH on the odd ones (one fewer SECURE), so the
+    /// risk counts still sum to the count. Older than that none was recorded.
+    private static func olderSecurityCloud(
+        _ newest: SecurityCloudSummaryFigures, back: Int
+    ) -> SecurityCloudSummaryFigures? {
+        guard back <= 3 else { return nil }
+        var older = newest
+        let high = back % 2
+        older.count = newest.count - back * 4
+        older.riskCounts?["high", default: 0] += high
+        older.riskCounts?["secure", default: 0] -= back * 4 + high
+        return older
+    }
 
     // MARK: - Mobile
 
@@ -141,6 +172,7 @@ extension DemoData {
         }
         let mixed = environment.composition != .macsOnly
         let protect = protectFigures(for: workspace)
+        let securityCloud = securityCloudFigures(for: workspace)
         return (0...lastIndex).map { i in
             let newest = i == lastIndex
             let back = lastIndex - i
@@ -164,14 +196,16 @@ extension DemoData {
                 osVersionCounts: maps.osVersion)
             guard newest else {
                 return summary.withEnvironment(
-                    products: nil, protect: protect.flatMap { olderProtect($0, back: back) })
+                    products: nil, protect: protect.flatMap { olderProtect($0, back: back) },
+                    securityCloud: securityCloud.flatMap { olderSecurityCloud($0, back: back) })
             }
             // The main workspace's newest run could not judge the agents' last contact (a baseline
             // under a day old, `ProtectSummaryFigures.Measured`), so that figure is not measured.
             var figures = protect
             if idx == 0 { figures?.agent?.disconnected = nil }
             return summary.withEnvironment(
-                products: environment.products.map(\.slotName).sorted(), protect: figures)
+                products: environment.products.map(\.slotName).sorted(), protect: figures,
+                securityCloud: securityCloud)
         }
     }
 

@@ -234,9 +234,7 @@ extension ReportEngine {
                     rows: rows, profile: workspace.name, mobile: mobile)
             }
         }
-        return .init(
-            count: rows.count, matched: correlation?.matchedShare,
-            riskCounts: SecurityRiskRow.riskCounts(rows))
+        return .init(rows: rows, correlation: correlation)
     }
 
     /// Adds `products` and the Protect figures to today's summary (P9-R1, R2, R4). Creates a

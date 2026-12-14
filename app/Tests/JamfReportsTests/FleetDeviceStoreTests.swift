@@ -899,6 +899,43 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.last?.layers[.securityCloud], .noRecord)
     }
 
+    /// The demo's largest workspace has the risk list and both layers' dates, so the demo
+    /// coverage row has its three dates and no layer is withheld (`DemoData+SecurityCloud`).
+    func testDemoFactsCarrySecurityCloudReadAndBothLayerStamps() async throws {
+        let source = FleetDeviceStore.Source(
+            workspace: "demo", demoMode: true, school: false, protect: true, securityCloud: true)
+        let facts = FleetDeviceStore.readFacts(source: source, stamps: [:])
+        guard case .rows(let rows)? = facts.securityCloudRead else {
+            return XCTFail("the demo reads its risk list")
+        }
+        XCTAssertEqual(rows, DemoData.securityRiskRows)
+        XCTAssertEqual(facts.layerStamps,
+                       [.protect: DemoData.referenceDate, .securityCloud: DemoData.referenceDate])
+        XCTAssertEqual(facts.layerWithheld, [:])
+        XCTAssertEqual(facts.mobileUDIDs.count, DemoData.mobileDeviceCount)
+        XCTAssertNotNil(facts.securityCloud, "the Security Cloud match is built from the demo UDIDs")
+
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        XCTAssertEqual(Set(store.layerDates.keys), [.protect, .securityCloud])
+        XCTAssertEqual(store.layerWithheld, [:])
+        let macs = store.devices.filter { $0.source == .jamfProComputer }
+        XCTAssertTrue(macs.contains { $0.layers[.securityCloud] == .record })
+        XCTAssertTrue(macs.contains { $0.layers[.securityCloud] == .noRecord })
+        XCTAssertEqual(macs.first?.securityCloud?.riskCategory, "HIGH")
+        let mobile = store.devices.filter { $0.source == .jamfProMobile }
+        XCTAssertTrue(mobile.contains { $0.layers[.securityCloud] == .record })
+        XCTAssertTrue(mobile.contains { $0.layers[.securityCloud] == .noRecord })
+    }
+
+    /// A demo workspace without the product has no Security Cloud layer at all.
+    func testDemoWithoutSecurityCloudHasNoSecurityCloudLayer() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: proOnly)
+        XCTAssertNil(store.securityCloudRead)
+        XCTAssertTrue(store.devices.allSatisfy { $0.layers[.securityCloud] == nil })
+    }
+
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.
