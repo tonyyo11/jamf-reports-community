@@ -307,6 +307,14 @@ final class CountLinkParityTests: XCTestCase {
             EnvironmentProducts(products: [.jamfSchool], composition: .unknown)))
     }
 
+    func testSecurityCloudCardsOpenTheSecurityCloudPart() {
+        for metric in TrendSeries.Metric.securityCloudMetrics {
+            XCTAssertEqual(
+                OverviewView.relatedDestinations(for: metric).map(\.tab), [.securityCloud],
+                "\(metric)")
+        }
+    }
+
     func testVersionRowsOpenTheirMajor() async throws {
         let store = await demoStore()
         let overview = DemoData.platformOverview(for: "demo")

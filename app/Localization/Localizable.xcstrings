@@ -110330,46 +110330,6 @@
         }
       }
     },
-    "Open Data Sources to see the Jamf Security Cloud collect." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie Datenquellen, um die Erfassung von Jamf Security Cloud zu sehen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Fuentes de datos para ver la recopilación de Jamf Security Cloud."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Sources de données pour voir la collecte de Jamf Security Cloud."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Origini dati per vedere la raccolta di Jamf Security Cloud."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Security Cloudの収集を確認するには、データソースを開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Fontes de dados para ver a coleta do Jamf Security Cloud."
-          }
-        }
-      }
-    },
     "Open Devices" : {
       "localizations" : {
         "de" : {
@@ -111086,6 +111046,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abra o Jamf Protect para inspecionar os registros atuais."
+          }
+        }
+      }
+    },
+    "Open Jamf Security Cloud to inspect current records." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie Jamf Security Cloud, um aktuelle Datensätze zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Jamf Security Cloud para inspeccionar los registros actuales."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Jamf Security Cloud pour inspecter les enregistrements actuels."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Jamf Security Cloud per esaminare i record attuali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のレコードを確認するには、Jamf Security Cloudを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o Jamf Security Cloud para inspecionar os registros atuais."
           }
         }
       }
