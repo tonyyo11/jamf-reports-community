@@ -63,6 +63,25 @@ struct PlatformOverview: Equatable, Sendable {
 
     var isEmpty: Bool { platforms.isEmpty }
 
+    /// What the section draws for a chosen platform: its card alone, or none and the platform
+    /// named when no card exists for it (no device reports a version, or it fell past the cap).
+    struct Showing: Equatable, Sendable {
+        let overview: PlatformOverview
+        let unlisted: DevicePlatform?
+    }
+
+    /// No choice returns the overview as it is. A choice keeps the card of that platform, with
+    /// the all-mobile figures dropped: beside a one-platform card they would read as its own.
+    func showing(_ choice: DevicePlatform?) -> Showing {
+        guard let choice else { return Showing(overview: self, unlisted: nil) }
+        let cards = platforms.filter { DevicePlatform(word: $0.name) == choice }
+        guard !cards.isEmpty else { return Showing(overview: .empty, unlisted: choice) }
+        return Showing(
+            overview: PlatformOverview(
+                platforms: cards, mobileOSCurrent: nil, mobileJailbroken: nil),
+            unlisted: nil)
+    }
+
     /// `"macOS 26"` as platform and major; nil when the last word is not a whole number.
     static func parts(_ key: String) -> (platform: String, major: Int)? {
         let words = key.split(separator: " ")

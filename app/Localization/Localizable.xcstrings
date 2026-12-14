@@ -103665,6 +103665,46 @@
         }
       }
     },
+    "No version data for %@ in the latest collect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Versionsdaten für %@ in der letzten Erfassung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay datos de versión de %@ en la última recopilación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée de version pour %@ dans la dernière collecte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dato sulla versione per %@ nell'ultima raccolta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の収集に%@のバージョンデータはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dado de versão para %@ na última coleta"
+          }
+        }
+      }
+    },
     "No volume purchasing locations" : {
       "localizations" : {
         "de" : {

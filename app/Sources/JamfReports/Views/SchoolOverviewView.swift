@@ -48,20 +48,26 @@ struct SchoolOverviewView: View {
                     let values = SchoolTileValues.make(
                         snapshot: snapshot, staleDays: staleDays,
                         now: workspace.demoMode ? DemoData.referenceDate : Date())
-                    SchoolDeviceTiles(values: values) { values.query($0).open() }
+                    captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
                 }
                 if let changes {
-                    OverviewChangesCard(
-                        changes: changes,
-                        today: workspace.demoMode
-                            ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()))
+                    captioned {
+                        OverviewChangesCard(
+                            changes: changes,
+                            today: workspace.demoMode
+                                ? changes.day
+                                : SummaryJSONParser.dateFormatter.string(from: Date()))
+                    }
                 }
-                PlatformOverviewSection(overview: platforms)
+                let shown = platforms.showing(workspace.platformLens)
+                PlatformOverviewSection(overview: shown.overview, unlisted: shown.unlisted)
                 if let health = SchoolDeviceHealth(snapshot, scanTurnedOff: scanTurnedOff) {
-                    SchoolDeviceHealthCard(health: health)
+                    captioned { SchoolDeviceHealthCard(health: health) }
                 }
-                if !snapshot.depDevices.isEmpty { SchoolADECard(devices: snapshot.depDevices) }
-                if !snapshot.overview.isEmpty { resourcesCard }
+                if !snapshot.depDevices.isEmpty {
+                    captioned { SchoolADECard(devices: snapshot.depDevices) }
+                }
+                if !snapshot.overview.isEmpty { captioned { resourcesCard } }
                 if !snapshot.isDetected { emptyState }
             }
         }
@@ -72,6 +78,12 @@ struct SchoolOverviewView: View {
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
+    }
+
+    private func captioned<Content: View>(
+        @ViewBuilder _ content: () -> Content
+    ) -> some View {
+        AllPlatformsCaptioned(lensed: workspace.platformLens != nil, content: content)
     }
 
     private var emptyState: some View {

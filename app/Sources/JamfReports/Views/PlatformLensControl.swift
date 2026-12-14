@@ -31,3 +31,24 @@ struct PlatformLensControl: View {
         Binding(get: { workspace.platformLens }, set: { workspace.platformLens = $0 })
     }
 }
+
+/// A section a platform choice leaves unchanged says so beneath it; with no choice it is drawn
+/// as it always was.
+struct AllPlatformsCaptioned<Content: View>: View {
+    let lensed: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if lensed {
+            VStack(alignment: .leading, spacing: 6) {
+                content
+                Text(L("All platforms"))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+        } else {
+            content
+        }
+    }
+}

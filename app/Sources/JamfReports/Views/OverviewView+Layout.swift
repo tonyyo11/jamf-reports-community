@@ -118,23 +118,13 @@ extension OverviewView {
         }
     }
 
-    /// A section a platform choice leaves unchanged says so beneath it; with no choice it is
-    /// drawn as it always was. (The AI card hides itself where its model is off, so a caption
-    /// there would label nothing, and it has none.)
+    /// A section a platform choice leaves unchanged says so beneath it. (The AI card hides
+    /// itself where its model is off, so a caption there would label nothing, and it has none.)
     @ViewBuilder
     private func allPlatformsCaptioned<Content: View>(
         @ViewBuilder _ content: () -> Content
     ) -> some View {
-        if workspace.platformLens == nil {
-            content()
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                content()
-                Text(L("All platforms"))
-                    .font(.caption)
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-            }
-        }
+        AllPlatformsCaptioned(lensed: workspace.platformLens != nil, content: content)
     }
 
     /// Why a section has nothing to show on this profile; nil when it has.
