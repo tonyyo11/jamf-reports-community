@@ -75,6 +75,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- MDM command names read as words on screen ("Declarative management", "Device information") in the Health Audit's Most failed pills and the device page's failed commands. On the device page, the Now section states where its readings came from once above each run of readings, not under every row. Dates and times on the device page, the Protect agents card and the update check use the same short form as the Health Audit's Last run. The workbook, CSV and HTML report keep the raw command names.
 - The Devices list leads each name with a small outlined glyph for the device: a laptop for a Mac, a tablet for an iPad, a phone for an iPhone, a TV for an Apple TV and a headset for a Vision Pro. A device of no known platform gets a dashed question mark. The glyph is grey and is not read out by VoiceOver, since the Platform column already says it.
 - An Overview score card whose figure is over your alert level now has an amber border, and its caption says so in place of the comparison day ("Below 80% · since Nov 12 (32 days measured)"), matching the Issues list. A share or score card turns red only when it falls by at least one point, so a small wobble no longer looks like a failure.
 - The Overview's Recent Activity table ends after its last Mac instead of padding with empty rows. Its Failed Rules column shows each count in a neutral pill and keeps PASS in teal, because how many rules a Mac fails depends on the size of the baseline.
