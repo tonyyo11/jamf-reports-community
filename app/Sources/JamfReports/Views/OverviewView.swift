@@ -29,7 +29,7 @@ struct OverviewView: View {
     /// toast can surface the first artifact's 12-char short hash. Cleared
     /// after each run completes. PR-15.
     @State var generatedHashes: [String: String] = [:]
-    @State private var health: OverviewHealth?
+    @State var health: OverviewHealth?
     @State private var collecting = CollectingSignals()
     @State var activitySelection: RecentDeviceRow.ID? = nil
     /// The Customize Overview sheet.

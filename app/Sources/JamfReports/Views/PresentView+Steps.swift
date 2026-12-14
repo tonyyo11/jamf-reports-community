@@ -50,7 +50,7 @@ struct PresentTileGrid: View {
         EqualHeightTileGrid(minTileWidth: 220) {
             ForEach(tiles) { tile in
                 Self.statTile(tile)
-                    .modifier(StatTileHealthModifier(isDanger: tile.figure.isDanger))
+                    .modifier(StatTileHealthModifier(figure: tile.figure))
             }
         }
     }

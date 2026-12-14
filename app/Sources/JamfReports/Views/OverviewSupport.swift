@@ -47,22 +47,25 @@ struct DrillDownChromeModifier: ViewModifier {
     }
 }
 
+/// A card's status chrome: amber when its figure is over the admin's level, red when it moved
+/// the wrong way (`ScoreCardFigure.isCrossed` wins), none otherwise.
 struct StatTileHealthModifier: ViewModifier {
-    let isDanger: Bool
+    let figure: ScoreCardFigure
+
+    private var tone: Color? {
+        figure.isCrossed ? Theme.Colors.warn : figure.isDanger ? Theme.Colors.danger : nil
+    }
 
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous)
-                    .fill(isDanger ? Theme.Colors.danger.opacity(0.08) : Color.clear)
+                    .fill(tone?.opacity(0.08) ?? Color.clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous)
-                    .strokeBorder(
-                        isDanger ? Theme.Colors.danger.opacity(0.35) : Color.clear,
-                        lineWidth: 0.5
-                    )
+                    .strokeBorder(tone?.opacity(0.35) ?? Color.clear, lineWidth: 0.5)
             )
             .clipShape(RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous))
     }

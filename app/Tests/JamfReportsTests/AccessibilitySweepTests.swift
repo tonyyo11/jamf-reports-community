@@ -203,6 +203,11 @@ final class AccessibilitySweepTests: XCTestCase {
         XCTAssertFalse(ScoreCardFigures.isDanger(
             metric: .fileVault, values: [90, 80], comparable: false, format: .standard))
         XCTAssertFalse(ScoreCardFigures.isDanger(metric: .fileVault, values: [], comparable: true, format: .standard))
+        // A share or score needs a fall of at least 1pp as shown.
+        XCTAssertFalse(ScoreCardFigures.isDanger(
+            metric: .securityScore, values: [80, 79.4], comparable: true, format: .standard))
+        XCTAssertTrue(ScoreCardFigures.isDanger(
+            metric: .securityScore, values: [80, 79], comparable: true, format: .standard))
     }
 
     /// The Overview tile takes its verdict from `Metric.polarity`, as the Trends hero does.

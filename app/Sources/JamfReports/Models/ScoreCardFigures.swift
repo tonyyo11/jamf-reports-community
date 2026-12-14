@@ -9,7 +9,10 @@ struct ScoreCardFigure: Equatable {
     /// Nil with fewer than two values.
     let deltaText: String?
     let trend: StatTile.Trend
+    /// Moved the wrong way by at least 1pp for a share or score; the red chrome.
     let isDanger: Bool
+    /// The figure is over the admin's level in the issues block; the amber chrome, which wins.
+    let isCrossed: Bool
     let sparkline: [Double]
     let sparkDomain: ClosedRange<Double>?
     let labelLineLimit: Int?
@@ -18,11 +21,15 @@ struct ScoreCardFigure: Equatable {
 enum ScoreCardFigures {
     /// `points` from `TrendStore.currentPoints(metric:)` (empty in demo mode), `demoValues` from
     /// `DemoData.trends(for:)` (nil live), `comparable` from
-    /// `TrendStore.latestValuesComparable(metric:)` (true in demo mode).
+    /// `TrendStore.latestValuesComparable(metric:)` (true in demo mode). `crossed` is the issues
+    /// block's row for this figure (`crossedRow(for:in:)`); its level and age replace the
+    /// comparison caption, so the card and the block never disagree. Present passes none: it
+    /// reads no `OverviewHealth`.
     @MainActor
     static func make(
         metric: TrendSeries.Metric, points: [TrendPoint], demoValues: [Double]?,
-        comparable: Bool, labels: MetricLabelInputs, format: PercentFormat, staleRule: StaleRule
+        comparable: Bool, labels: MetricLabelInputs, format: PercentFormat, staleRule: StaleRule,
+        crossed: IssueRow? = nil
     ) -> ScoreCardFigure {
         // points(), not values(): the delta compares the two most recent
         // samples, and the tile has to name WHICH day the older one is. That
@@ -42,8 +49,9 @@ enum ScoreCardFigures {
             metric: metric,
             title: metric.displayLabel(labels),
             valueText: valueText,
-            subText: subText(metric: metric, values: values, comparisonDate: comparisonDate,
-                             staleRule: staleRule),
+            subText: crossed.flatMap { IssuesBlockText.cardCaption($0, format: format) }
+                ?? subText(metric: metric, values: values, comparisonDate: comparisonDate,
+                           staleRule: staleRule),
             deltaText: values.count >= 2
                 ? deltaText(metric: metric, current: current, previous: prev,
                             comparable: comparable, format: format)
@@ -52,6 +60,7 @@ enum ScoreCardFigures {
                          comparable: comparable && lastValue != nil, format: format),
             isDanger: isDanger(metric: metric, values: values, comparable: comparable,
                                format: format),
+            isCrossed: crossed != nil,
             sparkline: values,
             // A share or score plots on 0-100, so a small move stays small.
             sparkDomain: metric.unit == "%" ? 0...100 : nil,
@@ -117,14 +126,24 @@ enum ScoreCardFigures {
         }
     }
 
-    /// The red chrome around a card follows the tile's verdict (`trend`), so the border
-    /// and the delta colour never disagree. Not limited to Stale: a rising Stale count is
-    /// as much "worse" as a rising mobile stale or jailbroken count.
+    /// The issues block's crossed row for a card's figure, through the alert metric's trend map.
+    static func crossedRow(for metric: TrendSeries.Metric, in health: OverviewHealth?) -> IssueRow? {
+        health?.crossed.first { $0.figure.metric.trendMetric == metric }
+    }
+
+    /// The red chrome around a card follows the tile's verdict (`trend`), so the border never
+    /// marks a move the delta calls better. A share or score must fall by at least 1pp as
+    /// shown, so a wobble does not read as a failure; a count needs any rise. Not limited to
+    /// Stale: a rising Stale count is as much "worse" as a rising mobile stale count.
     static func isDanger(
         metric: TrendSeries.Metric, values: [Double], comparable: Bool, format: PercentFormat
     ) -> Bool {
         guard let current = values.last else { return false }
         let previous = values.count > 1 ? values[values.count - 2] : current
+        if metric.unit == "%",
+           abs(format.roundedChange(format.rounded(current) - format.rounded(previous))) < 1 {
+            return false
+        }
         return trend(metric: metric, previous: previous, current: current,
                      comparable: comparable, format: format) == .down
     }

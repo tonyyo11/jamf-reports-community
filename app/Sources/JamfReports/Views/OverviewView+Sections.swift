@@ -139,13 +139,14 @@ extension OverviewView {
         EqualHeightTileGrid(minTileWidth: 220) {
             ForEach(offeredScoreCards) { metric in
                 let figure = scoreCardFigure(metric)
-                // A card with no values is never shown as unhealthy (`isDanger` on none is false).
+                // A card with no values is never shown as unhealthy (`isDanger` on none is false;
+                // a figure not measured on the judged day is never crossed).
                 let hasData = !figure.sparkline.isEmpty
                 Button {
                     drill = .metric(metric.rawValue)
                 } label: {
                     scoreCard(figure)
-                        .modifier(StatTileHealthModifier(isDanger: figure.isDanger))
+                        .modifier(StatTileHealthModifier(figure: figure))
                         .drillDownChrome()
                 }
                 .buttonStyle(.plain)
@@ -176,7 +177,8 @@ extension OverviewView {
             demoValues: workspace.demoMode
                 ? DemoData.trends(for: workspace.profile)[metric] ?? [] : nil,
             comparable: scoreCardComparable(metric), labels: metricLabelInputs,
-            format: percentFormat, staleRule: workspace.configState.staleRule)
+            format: percentFormat, staleRule: workspace.configState.staleRule,
+            crossed: ScoreCardFigures.crossedRow(for: metric, in: health))
     }
 
     private func scoreCard(_ figure: ScoreCardFigure) -> some View {

@@ -55,10 +55,25 @@ enum IssuesBlockText {
 
     /// "below 90%" or "above 5"; nil for a count over 0, where any count is over the level.
     static func level(_ row: IssueRow, format: PercentFormat) -> String? {
-        if !isPercent(row), row.comparison == .above, row.level == 0 { return nil }
-        let level = isPercent(row)
-            ? format.text(row.level) : MetricAlertEvaluator.trim(row.level)
+        guard let level = levelText(row, format: format) else { return nil }
         return row.comparison == .below ? L("below \(level)") : L("above \(level)")
+    }
+
+    /// The level as printed; nil for a count rule at 0, where "above 0" says nothing.
+    private static func levelText(_ row: IssueRow, format: PercentFormat) -> String? {
+        if !isPercent(row), row.comparison == .above, row.level == 0 { return nil }
+        return isPercent(row) ? format.text(row.level) : MetricAlertEvaluator.trim(row.level)
+    }
+
+    /// A score card's caption for its crossed figure: "Below 80% · since Nov 12 (32 days
+    /// measured)". Nil only when there is neither a level nor an age to say.
+    static func cardCaption(_ row: IssueRow, format: PercentFormat) -> String? {
+        let level = levelText(row, format: format).map {
+            row.comparison == .below ? L("Below \($0)") : L("Above \($0)")
+        }
+        let today = SummaryJSONParser.dateFormatter.string(from: Date())
+        let parts = [level, age(row, today: today)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// "since Dec 11 (3 days measured)"; a run that starts on the judged day is new. `today` is

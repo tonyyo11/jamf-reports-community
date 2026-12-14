@@ -75,6 +75,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- An Overview score card whose figure is over your alert level now has an amber border, and its caption says so in place of the comparison day ("Below 80% · since Nov 12 (32 days measured)"), matching the Issues list. A share or score card turns red only when it falls by at least one point, so a small wobble no longer looks like a failure.
 - The Overview's Recent Activity table ends after its last Mac instead of padding with empty rows. Its Failed Rules column shows each count in a neutral pill and keeps PASS in teal, because how many rules a Mac fails depends on the size of the baseline.
 - The Overview's Since last collect card puts the rows that changed first and folds the rest behind one line: "No change since Dec 12" when nothing in a group moved, "3 more unchanged" otherwise. A count of 0 reads "No change". A change for the worse (more stale Macs, FileVault turned off, a lower agent share) is marked in amber, and improvements stay plain. The Mac counts name the day they compare with, and an agent row opens that agent's card.
 - Jamf School's Overview says what each stale count counts. The Stale tile counts every platform, Macs included ("All platforms · no check-in for more than 30 days"), and the Issues row reads "Stale mobile devices". The row now opens only the mobile devices it counts. A change in a mobile count on the Overview reads "31 (1 more)" instead of "1 more".

@@ -30,6 +30,24 @@ final class IssuesBlockTextTests: XCTestCase {
         try XCTUnwrap(health.crossed.first { $0.figure == figure }, "\(health.crossed)")
     }
 
+    /// A crossed figure marks its score card with the block's level and age; a figure the
+    /// block does not list leaves its card alone.
+    @MainActor
+    func testACrossedFigureMarksItsScoreCard() throws {
+        let h = health([summary(8, fileVault: 85), summary(9, fileVault: 84)])
+        let row = try XCTUnwrap(ScoreCardFigures.crossedRow(for: .fileVault, in: h))
+        let caption = try XCTUnwrap(IssuesBlockText.cardCaption(row, format: .standard))
+        XCTAssertTrue(caption.hasPrefix("Below 90.0% · since "), caption)
+        XCTAssertNil(ScoreCardFigures.crossedRow(for: .stale, in: h))
+        let card = ScoreCardFigures.make(
+            metric: .fileVault, points: [], demoValues: [85, 84], comparable: true,
+            labels: MetricLabelInputs(benchmarkLabel: "CIS", edrAgentName: nil, complianceIsProxy: false,
+                                     staleDays: 30),
+            format: .standard, staleRule: StaleRule(days: 30), crossed: row)
+        XCTAssertTrue(card.isCrossed)
+        XCTAssertEqual(card.subText, caption)
+    }
+
     // MARK: - Value and level
 
     func testPercentFigureKeepsItsValueApartFromTheLevel() throws {
