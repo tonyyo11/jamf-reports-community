@@ -94,6 +94,19 @@ struct JamfReportsApp: App {
                     .disabled(presentController.windowsCovered)
             }
 
+            // The stock panel prints the bare short version; a beta must say so, and the build
+            // number goes in the parentheses the panel adds around `.version`.
+            CommandGroup(replacing: .appInfo) {
+                Button(L("About \(AppVersionState.appName)")) {
+                    NSApp.orderFrontStandardAboutPanel(options: [
+                        .applicationVersion: AppVersionState.displayVersion(
+                            version: AppVersionState.currentVersion,
+                            isBeta: AppVersionState.isBeta, build: nil),
+                        .version: AppVersionState.buildNumber ?? "",
+                    ])
+                }
+            }
+
             CommandGroup(after: .appInfo) {
                 Button(workspace.demoMode ? "Disable Demo Mode" : "Enable Demo Mode") {
                     workspace.setDemoMode(!workspace.demoMode)
