@@ -5,8 +5,8 @@ import XCTest
 @testable import JamfReports
 
 /// The grouped Trends picker over the demo workspaces' figures, drawn at the minimum page width
-/// and at the window minimum, dark, with a plain text pill. Opt-in: `JRC_TREND_FIXTURE_OUT=<folder>`
-/// saves each render as a PNG and the test is skipped without it. The folder stays off GitHub.
+/// and at the window minimum, dark, with a plain text pill. `JRC_TREND_FIXTURE_OUT=<folder>` also
+/// saves each render as a PNG; the width assertion runs without it. The folder stays off GitHub.
 @MainActor
 final class TrendPickerRenderTests: XCTestCase {
 
@@ -27,12 +27,11 @@ final class TrendPickerRenderTests: XCTestCase {
     }
 
     func testPickerFitsAtBothWidths() throws {
-        let environment = ProcessInfo.processInfo.environment
-        guard let folder = environment["JRC_TREND_FIXTURE_OUT"] else {
-            throw XCTSkip("set JRC_TREND_FIXTURE_OUT=<folder> to render the picker")
+        let out = ProcessInfo.processInfo.environment["JRC_TREND_FIXTURE_OUT"]
+            .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        if let out {
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         }
-        let out = URL(fileURLWithPath: folder, isDirectory: true)
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let minimum = PageScaffold<EmptyView>.minSupportedWidth
         let inputs = MetricLabelInputs(
             benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
@@ -64,7 +63,7 @@ final class TrendPickerRenderTests: XCTestCase {
                 host.frame = NSRect(x: 0, y: 0, width: width, height: ceil(size.height))
                 host.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                if let out, let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try rep.representation(using: .png, properties: [:])?.write(
                         to: out.appendingPathComponent("trend-picker-\(name)-\(Int(width)).png"))

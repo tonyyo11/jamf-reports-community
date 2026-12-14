@@ -7,8 +7,8 @@ import XCTest
 /// The Trends hero over `TrendFixtureHistory`, drawn at the minimum page width and at 960 pt,
 /// dark: the newest point, a hovered point, and a hover over an older point while the newest
 /// summary lacks the figure. The count line must not move the chart, so each state's height is
-/// compared with the idle one. Opt-in: `JRC_TREND_FIXTURE_OUT=<folder>` saves each render as a
-/// PNG and the test is skipped without it. The folder stays off GitHub.
+/// compared with the idle one. `JRC_TREND_FIXTURE_OUT=<folder>` also saves each render as a PNG;
+/// the height assertions run without it. The folder stays off GitHub.
 @MainActor
 final class TrendHeroRenderTests: XCTestCase {
     private let labels = MetricLabelInputs(
@@ -72,11 +72,11 @@ final class TrendHeroRenderTests: XCTestCase {
     }
 
     func testHeroKeepsItsHeightAcrossHoverAtBothWidths() throws {
-        guard let folder = ProcessInfo.processInfo.environment["JRC_TREND_FIXTURE_OUT"] else {
-            throw XCTSkip("set JRC_TREND_FIXTURE_OUT=<folder> to render the hero")
+        let out = ProcessInfo.processInfo.environment["JRC_TREND_FIXTURE_OUT"]
+            .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        if let out {
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         }
-        let out = URL(fileURLWithPath: folder, isDirectory: true)
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let full = TrendFixtureHistory.summaries()
         let empty = summariesWithAnEmptyNewestDay()
         let hovered = SummaryJSONParser.dateFormatter
@@ -99,6 +99,7 @@ final class TrendHeroRenderTests: XCTestCase {
                 if name != "protect-newest-missing" {
                     XCTAssertEqual(idle, over, "\(name) at \(Int(width)): hover moved the chart")
                 }
+                guard let out else { continue }
                 let states: [(String, Date?)] = [("idle", nil), ("hover", hovered)]
                 for (state, selection) in states {
                     try save(hero, selection: selection, width: width, to: out
