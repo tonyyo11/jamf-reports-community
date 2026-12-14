@@ -15,13 +15,19 @@ struct ManagementSummaryFigures: Equatable, Sendable {
 extension ReportEngine {
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,
     /// built as the workbook builds it (`ManagementReport.health`) with the configured
-    /// thresholds; nil when it judged none of the three.
+    /// thresholds; nil when it judged none of the three, or when `computers` did not land this
+    /// run and its newest snapshot is past `maxCacheAgeHours` (`<= 0` is no limit), as the
+    /// server-health figures refuse an old snapshot. The per-Mac section snapshots count at any
+    /// age (`MacSectionFacts.load`).
     static func managementSummaryFigures(
-        dataDir: URL, thresholds: ThresholdsConfig, now: Date
+        dataDir: URL, thresholds: ThresholdsConfig, landed: Set<String>, maxCacheAgeHours: Int,
+        now: Date
     ) -> ManagementSummaryFigures? {
         guard let file = FileManager.newestJSONFile(
                   in: dataDir.appendingPathComponent("computers", isDirectory: true)),
-              FileManager.snapshotDate(of: file, now: now) != nil,
+              let stamp = FileManager.snapshotDate(of: file, now: now),
+              landed.contains("computers") || maxCacheAgeHours <= 0
+                  || now.timeIntervalSince(stamp) <= Double(maxCacheAgeHours) * 3_600,
               let data = BoundedFile.readSnapshotLogged(file),
               let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
               let health = ManagementReport.health(

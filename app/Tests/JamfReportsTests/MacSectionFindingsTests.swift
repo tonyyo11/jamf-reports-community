@@ -433,14 +433,16 @@ final class MacSectionFindingsTests: XCTestCase {
 
     private var day: String { SummaryJSONParser.dateFormatter.string(from: now) }
 
-    private func finalizedSummary(yaml: String? = nil) throws -> DailySummary {
+    private func finalizedSummary(
+        yaml: String? = nil, landed: Set<String> = ["computers"]
+    ) throws -> DailySummary {
         try writeMDMSummary()
         let config = try ConfigLoader.loadFromString(yaml ?? proYAML)
         let environment = EnvironmentProfiles.resolve(config: config, workspace: ws)
         ReportEngine.finalizeEnvironmentSummary(
             summariesDir: try WorkspacePaths.summariesDir(for: ws), dataDir: try dataDir,
             environment: environment, workspace: try WorkspaceID(validating: ws),
-            landed: [.jamfPro: ["computers"]], day: now,
+            landed: [.jamfPro: landed], day: now,
             thresholds: config.thresholds ?? ThresholdsConfig(),
             onLine: { _ in })
         let file = try WorkspacePaths.summariesDir(for: ws)
@@ -555,6 +557,24 @@ final class MacSectionFindingsTests: XCTestCase {
         let rows = try workbookRows(yaml: levels)
         XCTAssertEqual(rows.first { $0[0] == "Boot volume at warning" }?[1], "2")
         XCTAssertEqual(rows.first { $0[0] == "Boot volume at critical" }?[1], "3")
+    }
+
+    /// A `computers` snapshot that did not land this run and is past `max_cache_age_hours` does
+    /// not stamp today's counts; one that landed does, whatever its age.
+    func testAnOldComputersSnapshotThatDidNotLandStampsNoCounts() throws {
+        try landComputers()
+        for kind in ReportEngine.inventorySectionKinds { try landReduced(kind) }
+        let fresh = try finalizedSummary(landed: [])
+        XCTAssertEqual(fresh.macsLowDiskCount, 4, "a day-old snapshot is inside the 168 hours")
+        let folder = try dataDir.appendingPathComponent("computers", isDirectory: true)
+        let old = folder.appendingPathComponent("computers_20261101T090000.json")
+        try FileManager.default.moveItem(
+            at: folder.appendingPathComponent("computers_\(stamp).json"), to: old)
+        let summaries = try WorkspacePaths.summariesDir(for: ws)
+        try FileManager.default.removeItem(at: summaries)
+        XCTAssertNil(try finalizedSummary(landed: []).macsLowDiskCount)
+        try FileManager.default.removeItem(at: summaries)
+        XCTAssertEqual(try finalizedSummary(landed: ["computers"]).macsLowDiskCount, 4)
     }
 
     func testAKindNotCollectedAndASchoolWorkspaceWriteNoCountAndNoRow() throws {
