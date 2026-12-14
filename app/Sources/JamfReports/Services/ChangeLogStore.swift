@@ -30,6 +30,9 @@ struct ChangeLogEdits: Sendable {
     /// whose kind (the part before the first `:`) is in `keepKinds` is dropped.
     var keep: [DeviceSource: Set<String>] = [:]
     var keepKinds: [DeviceSource: Set<String>] = [:]
+    /// Rewrites every existing month, so `keep` reaches months no other edit names (the
+    /// whole-log removal scan). Without it `keep` applies only to the months being written.
+    var scanAllMonths = false
     /// Per source, older key to newer key: a Mac that changed from an `id:` to a `udid:` key.
     var rekey: [DeviceSource: [String: String]] = [:]
     /// Per source, the oldest day still kept; an earlier line of that source is dropped.
@@ -236,6 +239,7 @@ struct ChangeLogStore: Sendable {
         let existing = months()
         var touched = Set(added.keys).union(replaced)
         // A rekey can reach any month, and a horizon every month up to its own.
+        if edits.scanAllMonths { touched.formUnion(existing) }
         if edits.rekey.values.contains(where: { !$0.isEmpty }) { touched.formUnion(existing) }
         if let cut = edits.horizon.values.max() {
             touched.formUnion(existing.filter { $0 <= String(cut.prefix(7)) })

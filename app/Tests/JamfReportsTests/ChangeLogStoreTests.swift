@@ -201,6 +201,20 @@ final class ChangeLogStoreTests: XCTestCase {
         ], "a kind on neither day, another source and the day line stay")
     }
 
+    func testKeepReachesAnOlderMonthOnlyWhenTheScanAsksForEveryMonth() throws {
+        let s = store()
+        try s.apply(edits([change("2026-11-01", "udid:out"), change("2026-11-01", "udid:in")]))
+        var keepOnly = ChangeLogEdits()
+        keepOnly.keep = [.jamfProComputer: ["udid:in"]]
+        keepOnly.keepKinds = [.jamfProComputer: ["udid"]]
+        XCTAssertEqual(try s.apply(keepOnly), [], "keep alone touches no month it is not writing")
+        XCTAssertEqual(try lines("2026-11").count, 2)
+
+        keepOnly.scanAllMonths = true
+        XCTAssertEqual(try s.apply(keepOnly), ["2026-11"])
+        XCTAssertEqual(try lines("2026-11"), [change("2026-11-01", "udid:in")])
+    }
+
     func testSourceWithNoKeepEntryIsLeftAlone() throws {
         let s = store()
         let line = change("2026-12-01", "udid:out", .jamfProMobile)
