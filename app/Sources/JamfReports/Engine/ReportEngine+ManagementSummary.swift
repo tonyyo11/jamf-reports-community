@@ -23,11 +23,12 @@ extension ReportEngine {
         dataDir: URL, thresholds: ThresholdsConfig, landed: Set<String>, maxCacheAgeHours: Int,
         now: Date
     ) -> ManagementSummaryFigures? {
-        guard let file = FileManager.newestJSONFile(
-                  in: dataDir.appendingPathComponent("computers", isDirectory: true)),
-              let stamp = FileManager.snapshotDate(of: file, now: now),
-              landed.contains("computers") || maxCacheAgeHours <= 0
-                  || now.timeIntervalSince(stamp) <= Double(maxCacheAgeHours) * 3_600,
+        // The shared age rule (`latestSnapshotURL`), as the server-health figures apply it; a
+        // snapshot that landed this run is current whatever the limit.
+        guard let file = try? latestSnapshotURL(
+                  kind: "computers", dataDir: dataDir,
+                  maxCacheAgeHours: landed.contains("computers") ? 0 : maxCacheAgeHours, now: now),
+              FileManager.snapshotDate(of: file, now: now) != nil,
               let data = BoundedFile.readSnapshotLogged(file),
               let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
               let health = ManagementReport.health(
