@@ -15,6 +15,9 @@ enum PageTableMetrics {
     /// the default text size). Two points taller than `rowHeight`: sized at 28, the last row of
     /// a short list would scroll.
     static let richRowHeight: CGFloat = 30
+    /// A row whose text wraps to two lines (the Health Audit findings at the minimum width). An
+    /// estimate, not yet measured: check the last row against a blank strip in a render.
+    static let wrappedRowHeight: CGFloat = 40
     /// The Overview Recent Activity rows, which render at about 26 (measured on beta 2908);
     /// sized at `richRowHeight` the table drew a blank strip under its last Mac.
     static let activityRowHeight: CGFloat = 26

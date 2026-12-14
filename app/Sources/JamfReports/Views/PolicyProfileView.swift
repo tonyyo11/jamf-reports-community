@@ -221,7 +221,8 @@ struct PolicyProfileView: View {
                     // scope"), so one column shows its sentence, or the check's name without one.
                     TableColumn("Finding") { finding in
                         Text(finding.detail.isEmpty
-                             ? ManagementDetail.policyCheckValue(finding.check) : finding.detail)
+                             ? ManagementDetail.policyCheckValue(finding.check)
+                             : ManagementDetail.detailText(finding.detail))
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .help(ManagementDetail.policyCheckValue(finding.check))
