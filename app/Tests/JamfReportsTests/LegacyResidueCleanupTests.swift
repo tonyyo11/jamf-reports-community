@@ -74,6 +74,36 @@ final class LegacyResidueCleanupTests: XCTestCase {
 
     // MARK: - Shared root
 
+    /// A hand-built plist that keeps the webhook in the `=` form, a shell string or the
+    /// environment is redacted and counted like the two-element form.
+    func testEveryFormOfTheWebhookCountsAsRedactedOnASharedRoot() throws {
+        let relay = "https://example.org/hook/secret-token"
+        let forms: [[String: Any]] = [
+            ["ProgramArguments": ["/bin/app", "--notify=\(webhook)"]],
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(webhook)"]],
+            ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["NOTIFY": webhook]],
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(relay)"]],
+            ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["NOTIFY": relay]],
+        ]
+        var urls: [URL] = []
+        for (n, form) in forms.enumerated() {
+            let url = oldFolder.appendingPathComponent("form\(n).plist")
+            try PropertyListSerialization.data(
+                fromPropertyList: (["Label": "form\(n)"] as [String: Any]).merging(form) { $1 },
+                format: .xml,
+                options: 0).write(to: url)
+            urls.append(url)
+        }
+
+        LegacyResidueCleanup.sweepPerMac(deps: deps(shared: true))
+
+        for url in urls {
+            XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("secret-token"))
+        }
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(logged[0].contains("redacted 5"), logged[0])
+    }
+
     func testASharedRootIsRedactedInPlaceAndNothingMoves() throws {
         let url = try plist("a", notify: true)
         let old = Date(timeIntervalSince1970: 1_700_000_000)

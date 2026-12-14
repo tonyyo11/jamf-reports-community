@@ -241,6 +241,22 @@ final class LogRedactorTests: XCTestCase {
         XCTAssertFalse(redacted.contains("webhook.office.com"))
     }
 
+    /// A command line echoed whole names the URL after `--notify` on any host, and the retired
+    /// Teams connector is served from outlook.office.com.
+    func testNotifyFlagValueIsRedactedOnAnyHost() {
+        for line in [
+            "/bin/app --notify https://relay.example/hook/secret-token --mode x",
+            "/bin/app --notify=https://relay.example/hook/secret-token",
+            "/bin/zsh -c \"/bin/app --notify 'https://relay.example/hook/secret-token'\"",
+            "/bin/app --notify https://outlook.office.com/webhook/aaaa@bbbb/IncomingWebhook/secret-token",
+        ] {
+            let redacted = LogRedactor.redact(line)
+            XCTAssertFalse(redacted.contains("secret-token"), redacted)
+            XCTAssertEqual(LogRedactor.redact(redacted), redacted, "redacting twice changes nothing")
+        }
+        XCTAssertTrue(LogRedactor.isKnownNotifyWebhookHost("outlook.office.com"))
+    }
+
     /// The webhook rules key on the endpoint shape, so an ordinary Jamf URL in
     /// a log line still passes through — this is a log redactor, not a URL
     /// stripper, and over-redaction costs diagnostic value.

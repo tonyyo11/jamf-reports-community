@@ -114,6 +114,7 @@ struct DeviceListView: View {
             }
         } else if let computed {
             changeBanners(computed)
+            noPrestageBanner(computed)
             filterBar(computed)
             if let shown = computed.query.shown, Self.isAsLinked(computed.query, linked),
                let line = DeviceListText.difference(
@@ -162,6 +163,17 @@ struct DeviceListView: View {
                 filter: filter, result: computed.inputs.changeResults[filter],
                 notInList: computed.inputs.notInList[filter],
                 onClear: { query = Self.showingAll(query) })
+        }
+    }
+
+    /// The No prestage list when its source could not be loaded: the empty list is not "none".
+    @ViewBuilder private func noPrestageBanner(_ computed: DeviceListComputed) -> some View {
+        if computed.inputs.noPrestageUnavailable {
+            InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+                Text(L("The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date"))
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

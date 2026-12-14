@@ -127,13 +127,15 @@ struct Sidebar: View {
                     .truncationMode(.tail)
                 Text("Jamf Reports · v\(appVersion)")
                     .font(.caption)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
     }
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        AppVersionState.screenVersion
     }
 
     // MARK: Nav section

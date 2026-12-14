@@ -603,6 +603,34 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertTrue(inputs.changeKeys.isEmpty, "a set no predicate asks for stays absent")
     }
 
+    /// A safety net that cannot be loaded is "not available", never an empty "no prestage" list.
+    func testAnUnloadableSafetyNetIsUnavailableNotEmpty() async throws {
+        let profile = "fleetnoprestage"
+        _ = try makeWorkspace(profile, computers: #"[{"id":"1","name":"A","serial":"S1"}]"#)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let stamps = EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)
+        let inputs = await store.resolve(DeviceQuery(predicates: [.noPrestage(stamps)]))
+        XCTAssertTrue(inputs.noPrestageUnavailable)
+        XCTAssertEqual(inputs.noPrestageKeys, [])
+
+        let demo = FleetDeviceStore()
+        await demo.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let judged = await demo.resolve(DeviceQuery(predicates: [.noPrestage(stamps)]))
+        XCTAssertFalse(judged.noPrestageUnavailable)
+    }
+
+    /// A change link with no comparison to run says it could not be read, not "no Macs".
+    func testAChangeFilterWithNoResolverIsUnreadableNotEmpty() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let filter = ChangeFilter(
+            kind: .joined, currentStamp: "20261102T060000", baselineStamp: "20261101T060000")
+        let inputs = await store.resolve(DeviceQuery(predicates: [.change(filter)]))
+        XCTAssertEqual(inputs.changeResults[filter]?.outcome, .unreadable(.readError))
+        XCTAssertEqual(inputs.changeKeys[filter], [])
+    }
+
     func testSkipReasonsMapToWhyAFactIsMissing() {
         XCTAssertEqual(FleetDeviceStore.reason(for: .platformOnly(authMethod: "oauth2")),
                        .needsPlatformAPI)

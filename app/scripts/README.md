@@ -28,6 +28,38 @@ NOTARY_KEYCHAIN_PROFILE="apple-id-profile" \
 
 Exit code 0 = success. Exit code 1 = failure (see stderr for details).
 
+## Betas
+
+A beta is built, signed and notarized by the same pipeline with `RELEASE_CHANNEL=beta`. It
+leaves out `RELEASE=1`, so the app is stamped `JRReleaseChannel` = `beta` and the artifacts are
+named `JamfReports-X.Y.Z-beta<build>.dmg` (and `.pkg`), where `<build>` is the git commit
+count. The app's own version stays `X.Y.Z`; the sidebar footer, About and diagnostic bundle
+add `beta` and the build number. `RELEASE_CHANNEL` takes `release` (the default) or `beta`;
+anything else stops the script before it builds.
+
+```bash
+cd app
+
+RELEASE_CHANNEL=beta \
+RELEASE_VERSION=X.Y.Z \
+DEVELOPER_ID_APP="Developer ID Application: Your Name (XXXXXXXXXX)" \
+NOTARY_KEYCHAIN_PROFILE="apple-id-profile" \
+./scripts/release.sh
+```
+
+1. Tag `vX.Y.Z-betaN` (`N` counts up from 1: `v3.0.0-beta1`, `v3.0.0-beta2`) and push the
+   tag. `release.yml` creates a draft GitHub Release and marks a tag with a `-` suffix as a
+   pre-release.
+2. Attach the `.dmg` (and the `.pkg`, if built), write the notes, publish the draft as a
+   pre-release.
+3. Tell testers where betas are published (the Releases page). The update check reads
+   `releases/latest`, which never lists a pre-release, so beta1 to beta2 is not announced in
+   the app. A beta-channel app is offered the stable `X.Y.Z` when it ships.
+4. For the final release, run the pipeline without `RELEASE_CHANNEL` and tag `vX.Y.Z`.
+
+`test-versioning.zsh` covers the channel switch and the artifact names it produces;
+`AppUpdateCheckTests` covers the update rule.
+
 ## Outputs
 
 After a successful release:
@@ -51,10 +83,11 @@ download the latest build.
 
 Top-level orchestrator. Runs steps in order: build → sign → notarize → package.
 
-**Environment variables (all required):**
-- `RELEASE_VERSION` — Version string (e.g., `X.Y.Z`)
-- `DEVELOPER_ID_APP` — Developer ID identity name (e.g., `Developer ID Application: Your Name (XXXXXXXXXX)`)
-- `NOTARY_KEYCHAIN_PROFILE` — Keychain profile name for notarization credentials
+**Environment variables:**
+- `RELEASE_CHANNEL` — optional, `release` (default) or `beta`; see Betas above
+- `RELEASE_VERSION` — Version string (e.g., `X.Y.Z`) (required)
+- `DEVELOPER_ID_APP` — Developer ID identity name (e.g., `Developer ID Application: Your Name (XXXXXXXXXX)`) (required)
+- `NOTARY_KEYCHAIN_PROFILE` — Keychain profile name for notarization credentials (required)
 
 **Exit codes:**
 - 0 = Success
@@ -199,4 +232,5 @@ All scripts are:
 - Idempotent where possible (safe to re-run)
 - Fail-fast with clear error messages
 
-Never run signing or notarization directly — use the orchestrator script `release.sh`.
+Never run signing or notarization directly — use the orchestrator script `release.sh`, with
+`RELEASE_CHANNEL=beta` for a beta.

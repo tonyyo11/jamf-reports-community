@@ -34574,6 +34574,46 @@
         }
       }
     },
+    "Alert rules could not be read; no alert levels are drawn" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warnregeln konnten nicht gelesen werden; es werden keine Warngrenzen angezeigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer las reglas de alerta; no se dibuja ningún nivel de alerta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les règles d'alerte n'ont pas pu être lues ; aucun niveau d'alerte n'est tracé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere le regole di avviso; non viene disegnato alcun livello di avviso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラートルールを読み込めませんでした。アラートのしきい値は表示されません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler as regras de alerta; nenhum nível de alerta é desenhado"
+          }
+        }
+      }
+    },
     "Alert rules could not be read; using built-in levels" : {
       "localizations" : {
         "de" : {
@@ -39705,6 +39745,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        }
+      }
+    },
+    "Back to Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zu den Geräten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a Dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour aux appareils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torna a Dispositivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスに戻る"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar para Dispositivos"
           }
         }
       }
@@ -84210,46 +84290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Jamf Reports %@ está disponível."
-          }
-        }
-      }
-    },
-    "Jamf Reports 2.13 started judging every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 misst jedes Mobilgerät an den Versionen seiner eigenen Plattform, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 empezó a comparar cada dispositivo móvil con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 a commencé à comparer chaque appareil mobile aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 ha iniziato a valutare ogni dispositivo mobile rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports 2.13 から、各モバイルデバイスを Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Jamf Reports 2.13 passou a avaliar cada dispositivo móvel pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
           }
         }
       }
@@ -144258,6 +144298,46 @@
         }
       }
     },
+    "The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste „Kein PreStage“ ist nicht verfügbar: Der Registrierungs-Snapshot wurde nicht erfasst, konnte nicht gelesen werden oder ist veraltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista «Sin PreStage» no está disponible: la instantánea de inscripción no se ha recopilado, no se pudo leer o está desactualizada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste « Aucun PreStage » n’est pas disponible : l’instantané d’inscription n’a pas été collecté, n’a pas pu être lu ou est périmé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco «Nessun PreStage» non è disponibile: lo snapshot di registrazione non è stato raccolto, non è stato possibile leggerlo o non è aggiornato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「PreStageなし」の一覧は利用できません。登録のスナップショットが収集されていないか、読み取れなかったか、期限が切れています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista “Sem PreStage” não está disponível: o snapshot de inscrição não foi coletado, não pôde ser lido ou está desatualizado"
+          }
+        }
+      }
+    },
     "The Overview counts %lld as active, every Mac that is not stale." : {
       "localizations" : {
         "de" : {
@@ -145060,6 +145140,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não lê esta chave. Você quis dizer “%@”?"
+          }
+        }
+      }
+    },
+    "The app now judges every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App misst jedes Mobilgerät jetzt an den Versionen seiner eigenen Plattform, einschließlich Apple TV und Vision Pro. Vorher wurden nur iPhones und iPads bewertet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app ahora compara cada dispositivo móvil con las versiones de su propia plataforma, incluidos Apple TV y Vision Pro. Antes solo se evaluaban los iPhone y los iPad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'app compare désormais chaque appareil mobile aux versions de sa propre plateforme, Apple TV et Vision Pro compris. Avant, seuls les iPhone et les iPad étaient évalués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'app ora valuta ogni dispositivo mobile rispetto alle versioni della propria piattaforma, Apple TV e Vision Pro inclusi. Prima venivano valutati solo iPhone e iPad."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリは、各モバイルデバイスを Apple TV と Vision Pro を含め、それぞれのプラットフォームのリリースと比較するようになりました。以前は iPhone と iPad のみを判定していました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app agora avalia cada dispositivo móvel pelas versões da sua própria plataforma, incluindo Apple TV e Vision Pro. Antes, só iPhones e iPads eram avaliados."
           }
         }
       }

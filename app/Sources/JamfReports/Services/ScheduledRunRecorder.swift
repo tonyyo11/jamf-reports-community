@@ -72,6 +72,7 @@ final class ScheduledRunRecorder: Sendable {
                 attributes: [.posixPermissions: 0o700]
             )
         } catch {
+            Self.warnUnrecorded("the logs folder could not be created: \(error)")
             return nil
         }
 
@@ -85,11 +86,18 @@ final class ScheduledRunRecorder: Sendable {
             contents: nil,
             attributes: [.posixPermissions: NSNumber(value: Int16(0o600))]
         ), let fh = try? FileHandle(forWritingTo: logURL) else {
+            Self.warnUnrecorded("the run log could not be opened")
             return nil
         }
         state.withLock { $0.handle = fh }
         Self.markRunInProgress(fh, label: label)
         record("[info] run started \(ISO8601Time.string(now)) for \(label)")
+    }
+
+    /// A run with no record never reaches Run History; the bundled agent's stderr goes nowhere,
+    /// so the loss is logged here, once for every caller.
+    private static func warnUnrecorded(_ reason: String) {
+        AppLogger.event(.schedule, .error, "Run not recorded in Run History: \(reason)")
     }
 
     /// Append one line to the per-run log. When the log handle is gone (already

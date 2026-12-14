@@ -73,6 +73,19 @@ final class RunStopTests: XCTestCase {
         XCTAssertTrue(isPending(now: now, appSupport: support))
     }
 
+    func testAnOversizeOrNonRegularRequestFileIsNoRequest() throws {
+        let support = root.appendingPathComponent("bounded-support", isDirectory: true)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let now = Date()
+        let big = Data((ISO8601Time.string(now) + "\n" + String(repeating: "a", count: 8_192)).utf8)
+        try big.write(to: ManualRefreshRequest.url(appSupport: support))
+        XCTAssertEqual(ManualRefreshRequest.pending(now: now, appSupport: support), .none)
+        ManualRefreshRequest.clear(appSupport: support)
+        try FileManager.default.createDirectory(
+            at: ManualRefreshRequest.url(appSupport: support), withIntermediateDirectories: false)
+        XCTAssertEqual(ManualRefreshRequest.pending(now: now, appSupport: support), .none)
+    }
+
     func testTheBudgetSettingsAreClampedAndAMistypedOneReadsAsTheDefault() throws {
         func config(_ yaml: String) throws -> JamfCLIConfig {
             try XCTUnwrap(ConfigLoader.loadFromString(yaml).jamfCli)

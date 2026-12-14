@@ -71,6 +71,7 @@ versions in this repository map to git tags.
 - `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
 - Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
 - Each chart in the workbook carries a short description for screen readers (the picture's alt text), such as "Line chart of fleet size over time, in Macs."
+- A beta build says so: the sidebar footer, About and the diagnostic bundle show "beta" and the build number after the version, such as 3.0.0 beta (812).
 
 ### Changed
 
@@ -152,6 +153,10 @@ versions in this repository map to git tags.
 
 - The Computers, Device Lookup, Mobile Devices and Jamf School Devices screens, replaced by Devices and each device's page. Some of what they showed has no new home: the list of snapshot files Computers read (each reading names its source and date instead), the Collect-now banner and freshness chips (the list shows the date of each source, and Refresh rereads them), the session-only "Stale after days" stepper (the stale rule in config is unchanged), Copy User Email, the risk colour key, Device Lookup's "Open Computers in Jamf Pro" button, Mobile Devices' configuration profile table (the workbook's Mobile Config Profiles tab keeps it), its managed-app count and prestage name per device, its version chart with Export PNG (Fleet shows the versions), and its Activation Lock share. Searching Jamf School devices by model or OS no longer works.
 ### Fixed
+- A beta build is offered the stable release of its own version in the update banner, so a tester learns when the final build is out. Before, it read "up to date".
+- A webhook kept in an old schedule's `--notify=<url>` form, a `zsh -c` string or an environment value is blanked in the archive copy of the plist, and the cleanup of older archives blanks it in place. Before, only the form with the URL as its own argument was.
+- The stale-days recount tries a snapshot again on the next load when its first read failed (a file that was evicted or busy). Before, the day kept the old rule's count for good. Two loads at once no longer drop each other's results.
+- The Managed Login Items profile matches the app's background item by label and the team that signed it, and no longer suggests a label alone, which would also approve a look-alike item.
 - Count charts on screen (the Trends chart for a count, the mSCP band chart and the Extension Attributes value chart) mark their axis in whole numbers, as the workbook's charts do; a short axis could show halves and print them rounded (2, 2, 1, 1, 0).
 - The Trends mSCP band chart, and its metric pill's sparkline, fit their axis to the tallest day's bands. It had a fixed 0 to 500 axis, so a small fleet's bands were a sliver along the bottom.
 - The Extension Attributes value chart shows the tick for its longest bar. With the axis ending at that bar, the last number was left off (two bars of 2 ran to the edge under ticks 0 and 1).
@@ -294,6 +299,13 @@ versions in this repository map to git tags.
 - Run state files, the daily summary, the shared-workspace claim, the retention marker and the device lookup cache's freshness file are now written readable by your user account only (0600), as the permission sweep after a run leaves them. Before, they were written at the default 0644 until that sweep, and kept it when a run stopped before the sweep. New folders inside the workspace are created owner-only (0700); the sweep tightens existing ones, and a finished workspace merge tightens the `_merged` folder. A report or retention archive folder outside the workspace keeps the default mode.
 - The upgrade step now also makes the default `~/Jamf-Reports` folder readable by your user account only (0700). Older builds created it at 0755, so other accounts on the Mac could list workspace names; new installs already create it owner-only. A workspaces folder you chose yourself, a link, or one on shared storage keeps its mode.
 - On a workspace marked shared only by `shared_workspace.enabled: true`, a config.yaml that does not decode no longer lets two Macs collect at the same time: the collect still takes the shared-workspace claim and checks for a peer's recent collect.
+- `jamf-reports schedules list` shows an all-profiles schedule's worst status across its workspaces, where it showed the first one's. STATUS is the fifth tab-separated field, in capitals, ahead of `(disabled)`.
+- Devices says when the No prestage list cannot be built because the enrollment snapshot is not collected, could not be read or is out of date, and when a "since last collect" list has no comparison to run. Before, either read as no matching devices.
+- The log now records a run that could not be written to Run History, a config.yaml that does not decode when Trends looks for alert levels, and a manual refresh request that could not be written.
+- Trends says so when config.yaml cannot be read and no alert levels are drawn, as the Overview already did, instead of leaving only a log line.
+- Logs and archived old background items now hide the address after `--notify` whatever its host, including inside a shell command and in an environment value, and recognise the retired Teams connector address.
+- The collect log counts a volume purchasing location whose id cannot be asked for.
+- The device page's Back button is read as "Back to Devices" by VoiceOver.
 
 ## [2.12.0] - 2026-11-23
 

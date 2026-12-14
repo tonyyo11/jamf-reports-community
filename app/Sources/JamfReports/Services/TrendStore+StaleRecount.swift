@@ -178,8 +178,9 @@ extension TrendStore {
             }
             let measured = measure(
                 snapshot, computers: computersFile?.url, rule: rule, at: instant, dataDir: dataDir)
-            store.record(key, measured)
-            return measured
+            // nil: a read failed, which a later load may not; record nothing so it retries.
+            if let outcome = measured { store.record(key, outcome) }
+            return measured.flatMap { $0 }
         }
         var measured: [String: StaleAgeCounts] = [:]
         // Newest days first, so a load that runs out of time has the recent history.
@@ -230,32 +231,49 @@ extension TrendStore {
         hours <= 0 || later.timeIntervalSince(earlier) <= Double(hours) * 3_600
     }
 
+    /// `.some(ages)` or `.some(nil)` for a file that will never be usable (it does not decode,
+    /// or is over the read limit), both worth recording; nil when a read failed for a reason
+    /// that may pass (an evicted or busy file), which must be tried again.
     private nonisolated static func measure(
         _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule, at instant: Date,
         dataDir: URL
-    ) -> StaleAgeCounts? {
-        guard let data = BoundedFile.readLogged(snapshot.url, inside: dataDir, category: .report),
-              let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
-        else { return nil }
+    ) -> StaleAgeCounts?? {
+        let read = BoundedFile.readLoggedResult(snapshot.url, inside: dataDir, category: .report)
+        guard case .success(let data) = read else { return refusedForGood(read) }
+        guard let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+        else { return .some(nil) }
         var index: ComputerDateIndex?
         if let computers {
-            index = BoundedFile.readLogged(computers, inside: dataDir, category: .report)
-                .flatMap(ComputerDateIndex.init(snapshot:))
-            guard index != nil else { return nil }
+            let computersRead = BoundedFile.readLoggedResult(
+                computers, inside: dataDir, category: .report)
+            guard case .success(let computersData) = computersRead else {
+                return refusedForGood(computersRead)
+            }
+            guard let parsed = ComputerDateIndex(snapshot: computersData) else { return .some(nil) }
+            index = parsed
         }
-        return StaleAgeCounts.measure(rows, rule: rule, computers: index, now: instant).ages
+        return .some(StaleAgeCounts.measure(rows, rule: rule, computers: index, now: instant).ages)
+    }
+
+    private nonisolated static func refusedForGood(
+        _ read: Result<Data, BoundedFile.Failure>
+    ) -> StaleAgeCounts?? {
+        if case .failure(.tooLarge) = read { return .some(nil) }
+        return nil
     }
 }
 
 /// This Mac's memory of each snapshot's ages, in Application Support (never the workspace,
 /// which other Macs may share), one file per data folder. A snapshot never changes once
 /// written, so an entry keyed by its name and size stays right; `nil` records a file that
-/// could not be used, which is not retried. Counts only, never a device.
+/// can never be used (undecodable or over the read limit), which is not retried. A read that
+/// failed is not recorded. Counts only, never a device.
 private final class StaleAgesStore: @unchecked Sendable {
     private static let memory = Mutex<[String: [String: StaleAgeCounts?]]>([:])
     private let file: URL
     private var entries: [String: StaleAgeCounts?]
     private var changed = false
+    private var keptNames: Set<String>?
 
     init(dataDir: URL) {
         let path = dataDir.resolvingSymlinksInPath().standardizedFileURL.path
@@ -291,6 +309,7 @@ private final class StaleAgesStore: @unchecked Sendable {
     /// Forgets the entries of snapshots that are gone (retention moved them), so the file
     /// holds at most one entry per kept snapshot and basis.
     func keepOnly(snapshotNames names: Set<String>) {
+        keptNames = names
         let kept = entries.filter { key, _ in
             names.contains(String(key.prefix { $0 != ":" }))
         }
@@ -305,10 +324,21 @@ private final class StaleAgesStore: @unchecked Sendable {
         changed = true
     }
 
-    /// Writes what this load measured; a failed write only costs measuring again.
+    /// Writes what this load measured, merged over what another load of the same data folder
+    /// saved meanwhile (this load wins per key), so overlapping loads do not drop each other's
+    /// entries. A failed write only costs measuring again.
     func save() {
-        Self.memory.withLock { $0[file.path] = entries }
-        guard changed, let data = try? JSONEncoder().encode(entries) else { return }
+        let merged = Self.memory.withLock { held -> [String: StaleAgeCounts?] in
+            var all = held[file.path] ?? [:]
+            all.merge(entries) { _, mine in mine }
+            if let keptNames {
+                all = all.filter { key, _ in keptNames.contains(String(key.prefix { $0 != ":" })) }
+            }
+            held[file.path] = all
+            return all
+        }
+        entries = merged
+        guard changed, let data = try? JSONEncoder().encode(merged) else { return }
         do {
             try AutomationStateFile.write(data, to: file)
         } catch {

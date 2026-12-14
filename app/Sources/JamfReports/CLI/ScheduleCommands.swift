@@ -18,31 +18,56 @@ struct Schedules: AsyncParsableCommand {
             if records.isEmpty { print("no hand-built schedules"); return }
             let discovered = records.contains(where: \.allWorkspaces)
                 ? ProfileService.discoverLocal() : []
-            let state = TickState.load()
+            let lines = Self.lines(
+                for: records, splitDay: TickState.load().splitDay,
+                workspaces: { r in
+                    r.allWorkspaces
+                        ? ProfileService.runnableWorkspaces(
+                            discovered, excluding: Set(r.excludedWorkspaces)).map(\.name)
+                        : [r.workspace]
+                },
+                runs: { RunHistoryService.newestFinishedRuns(profile: $0) })
+            lines.forEach { print($0) }
+        }
+
+        /// One row per record. A record's status is the worst of its workspaces', so an
+        /// all-profiles schedule does not read as OK while one workspace's last run failed.
+        static func lines(
+            for records: [ScheduleRecord], splitDay: [String: SplitDay],
+            workspaces: (ScheduleRecord) -> [String],
+            runs: (String) -> [String: RunHistoryService.RunSummary]
+        ) -> [String] {
             var runsByWorkspace: [String: [String: RunHistoryService.RunSummary]] = [:]
-            for r in records {
-                let workspace = r.allWorkspaces
-                    ? (ProfileService.runnableWorkspaces(
-                        discovered, excluding: Set(r.excludedWorkspaces)).first?.name
-                        ?? r.workspace)
-                    : r.workspace
-                if runsByWorkspace[workspace] == nil {
-                    runsByWorkspace[workspace] = RunHistoryService.newestFinishedRuns(
-                        profile: workspace)
+            return records.map { r in
+                // An all-profiles record with nothing runnable falls back to its stored name.
+                let runnable = workspaces(r)
+                let names = runnable.isEmpty ? [r.workspace] : runnable
+                let statuses = names.compactMap { workspace -> Schedule.LastStatus? in
+                    let known = runsByWorkspace[workspace] ?? runs(workspace)
+                    runsByWorkspace[workspace] = known
+                    // The GUI's rule (In progress on an open split day), not a second one.
+                    let status = WorkspaceStore.withLastRuns(
+                        [r.toSchedule()], known, splitDay: splitDay, workspace: workspace)
+                        .first?.lastStatus
+                    return known[r.label] != nil || status == .inProgress ? status : nil
                 }
-                // The GUI's rule (In progress on an open split day), not a second one.
-                let status = WorkspaceStore.withLastRuns(
-                    [r.toSchedule()], runsByWorkspace[workspace] ?? [:],
-                    splitDay: state.splitDay, workspace: workspace).first?.lastStatus
-                let finished = runsByWorkspace[workspace]?[r.label] != nil
-                    || status == .inProgress
-                print(Self.line(for: r, status: finished ? status : nil))
+                return line(for: r, status: statuses.max { severity($0) < severity($1) })
+            }
+        }
+
+        private static func severity(_ status: Schedule.LastStatus) -> Int {
+            switch status {
+            case .fail: 4
+            case .partial: 3
+            case .warn: 2
+            case .inProgress: 1
+            case .ok: 0
             }
         }
 
         /// One row: label, target, mode, cadence, the last run's status (English, `-` with no
-        /// finished run), and a disabled flag. An all-profiles record reads the first runnable
-        /// workspace's Run History.
+        /// finished run), and a disabled flag. An all-profiles record shows the worst status across
+        /// its runnable workspaces.
         static func line(for r: ScheduleRecord, status: Schedule.LastStatus?) -> String {
             let target = r.allWorkspaces ? "all-profiles" : r.workspace
             let flag = r.enabled ? "" : " (disabled)"

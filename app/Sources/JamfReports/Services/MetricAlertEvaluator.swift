@@ -248,13 +248,19 @@ struct AlertLevel: Equatable, Sendable {
         }
     }
 
-    /// The workspace's levels; none when config.yaml is missing or does not decode.
-    static func load(profile: String) -> [AlertLevel] {
-        guard let workspace = ProfileService.workspaceURL(for: profile) else { return [] }
+    /// The workspace's levels; none when config.yaml is missing. `unreadable` is true when it
+    /// exists and does not decode, so Trends can say why it draws no level (as
+    /// `WorkspaceStore.overviewRules` does for the Overview).
+    static func load(profile: String) -> (levels: [AlertLevel], unreadable: Bool) {
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return ([], false) }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let config = try? ConfigLoader.load(from: url) else { return [] }
-        return levels(in: config.alerts)
+        guard FileManager.default.fileExists(atPath: url.path) else { return ([], false) }
+        guard let config = try? ConfigLoader.load(from: url) else {
+            AppLogger.event(
+                .ui, .error, "config.yaml does not decode: Trends shows no alert levels")
+            return ([], true)
+        }
+        return (levels(in: config.alerts), false)
     }
 }
 

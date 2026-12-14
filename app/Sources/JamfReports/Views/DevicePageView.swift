@@ -61,6 +61,7 @@ struct DevicePageView: View {
             Label(L("Devices"), systemImage: "chevron.left")
         }
         .buttonStyle(.link)
+        .accessibilityLabel(L("Back to Devices"))
         // Cmd-[ is the View menu's Previous Tab, which goes back from a device page first.
     }
 

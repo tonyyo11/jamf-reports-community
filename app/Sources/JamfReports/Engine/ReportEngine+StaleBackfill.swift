@@ -43,7 +43,7 @@ extension ReportEngine {
                 + "snapshot that gives back their count"
             onLine(.init(timestamp: Date(), level: .info, text:
                 "[info] stale history: recorded the rule and stale ages of \(result.written) "
-                    + "days written before 2.13\(kept)"))
+                    + "days written before the app recorded them\(kept)"))
         }
         guard result.finished, result.writeFailures == 0 else { return }
         do {

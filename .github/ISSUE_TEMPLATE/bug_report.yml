@@ -36,7 +36,7 @@ body:
     attributes:
       label: Jamf Reports version
       description: From **Settings**, or the version shown in the release you installed.
-      placeholder: "e.g. 2.11.0 or 2.12.0-rc1"
+      placeholder: "e.g. 3.0.0 or 3.0.0 beta (812)"
     validations:
       required: true
 

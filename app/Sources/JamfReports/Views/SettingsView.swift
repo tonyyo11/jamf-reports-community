@@ -743,7 +743,7 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        AppVersionState.screenVersion
     }
 
     private func metaPair(label: String, value: String) -> some View {

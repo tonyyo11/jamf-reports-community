@@ -101,10 +101,13 @@ enum AppUpdateCheck {
         return String(text)
     }
 
-    /// A release newer than the running version is offered; a beta of the next version
-    /// (`2.11.0-beta1`) is ahead of `2.10.1` and is offered `2.11.0` when it ships.
-    static func outcome(current: String, release: Release) -> Outcome {
-        JamfCLIInstaller.compareVersions(current, release.version) == .orderedAscending
+    /// A release newer than the running version is offered. A beta carries the same version
+    /// as the release it leads to (`3.0.0` for `3.0.0-beta2`), so a beta-channel app is also
+    /// offered the stable release of its own version: that is how a tester learns the final
+    /// build is out. A beta ahead of the latest stable release is not offered the older one.
+    static func outcome(current: String, release: Release, isBeta: Bool = false) -> Outcome {
+        let order = JamfCLIInstaller.compareVersions(current, release.version)
+        return order == .orderedAscending || (isBeta && order == .orderedSame)
             ? .available(release) : .upToDate(latest: release.version)
     }
 
@@ -170,12 +173,13 @@ enum AppUpdateCheck {
 
     /// Fetches the latest release and compares it with `current`. Never throws.
     static func check(
-        current: String, fetch: @escaping Fetch, deadline: TimeInterval = overallDeadline
+        current: String, isBeta: Bool = false, fetch: @escaping Fetch,
+        deadline: TimeInterval = overallDeadline
     ) async -> Outcome {
         guard let request else { return .failed(L("the GitHub address could not be built")) }
         do {
             let data = try await Self.fetch(request, using: fetch, deadline: deadline)
-            return outcome(current: current, release: try release(from: data))
+            return outcome(current: current, release: try release(from: data), isBeta: isBeta)
         } catch let error as CheckError {
             return .failed(error.reason)
         } catch is DecodingError {
@@ -205,14 +209,17 @@ final class AppUpdateModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let fetch: AppUpdateCheck.Fetch
     @ObservationIgnored private let currentVersion: String
+    @ObservationIgnored private let isBeta: Bool
 
     init(
         defaults: UserDefaults = .standard,
         currentVersion: String = AppVersionState.currentVersion,
+        isBeta: Bool = AppVersionState.isBeta,
         fetch: @escaping AppUpdateCheck.Fetch = AppUpdateCheck.liveFetch
     ) {
         self.defaults = defaults
         self.currentVersion = currentVersion
+        self.isBeta = isBeta
         self.fetch = fetch
         isEnabled = Self.readEnabled(defaults)
         lastCheck = defaults.object(forKey: AppUpdateCheck.lastCheckKey) as? Date
@@ -221,7 +228,7 @@ final class AppUpdateModel {
         if let tag = defaults.string(forKey: AppUpdateCheck.latestTagKey),
            let stored = AppUpdateCheck.Release(tag: tag),
            case .available(let release) = AppUpdateCheck.outcome(
-               current: currentVersion, release: stored)
+               current: currentVersion, release: stored, isBeta: isBeta)
         {
             latest = release
         }
@@ -265,7 +272,8 @@ final class AppUpdateModel {
         guard isEnabled, !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
-        let outcome = await AppUpdateCheck.check(current: currentVersion, fetch: fetch)
+        let outcome = await AppUpdateCheck.check(
+            current: currentVersion, isBeta: isBeta, fetch: fetch)
         lastCheck = now
         defaults.set(now, forKey: AppUpdateCheck.lastCheckKey)
         if case .failed = outcome { lastCheckFailed = true } else { lastCheckFailed = false }
@@ -291,6 +299,12 @@ final class AppUpdateModel {
         defaults.set(version, forKey: AppUpdateCheck.skippedVersionKey)
     }
 
+    /// The running version as the user reads it: a beta says so, with its build number.
+    private var shownVersion: String {
+        AppVersionState.displayVersion(
+            version: currentVersion, isBeta: isBeta, build: AppVersionState.buildNumber)
+    }
+
     /// The Settings line under the switch.
     var statusText: String {
         if !isEnabled { return L("Off. Jamf Reports does not contact GitHub for updates.") }
@@ -299,6 +313,6 @@ final class AppUpdateModel {
         if let lastError { return L("Last check failed: \(lastError).") }
         guard let lastCheck else { return L("Checks GitHub once a day for a new stable release.") }
         let when = lastCheck.formatted(date: .abbreviated, time: .shortened)
-        return L("Up to date (\(currentVersion)). Last checked \(when).")
+        return L("Up to date (\(shownVersion)). Last checked \(when).")
     }
 }

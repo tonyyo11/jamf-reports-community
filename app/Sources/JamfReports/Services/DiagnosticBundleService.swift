@@ -1411,7 +1411,8 @@ enum DiagnosticBundleService {
     }
 
     private static func appVersion() -> String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "unknown"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] == nil
+            ? "unknown" : AppVersionState.displayVersion
     }
 
     private static func slug(_ profile: String) -> String {

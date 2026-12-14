@@ -23,16 +23,19 @@
 			<key>Rules</key>
 			<array>
 				<!--
-					TeamIdentifier matches items signed by the Jamf Reports Developer ID. To match
-					the app's one background item only, use RuleType Label, RuleValue
-					com.github.tonyyo11.jamf-reports-community.tick.
+					Matches the app's one background item by label, and only when the item is signed
+					by this Developer ID team: the TeamIdentifier key is a second test after the
+					label matches. A Label rule alone would approve any launch item that uses the
+					label, whoever signed it.
 				-->
 				<dict>
 					<key>Comment</key>
-					<string>Jamf Reports scheduled runs</string>
+					<string>Scheduled runs of the app</string>
 					<key>RuleType</key>
-					<string>TeamIdentifier</string>
+					<string>Label</string>
 					<key>RuleValue</key>
+					<string>com.github.tonyyo11.jamf-reports-community.tick</string>
+					<key>TeamIdentifier</key>
 					<string>HH6NWGU4G8</string>
 				</dict>
 			</array>

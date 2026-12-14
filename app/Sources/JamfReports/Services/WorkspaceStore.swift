@@ -446,6 +446,8 @@ final class WorkspaceStore {
     var percentFormat: PercentFormat = .standard
     /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
     var alertLevels: [AlertLevel] = []
+    /// config.yaml exists and does not decode, so `alertLevels` is empty for that reason.
+    var alertLevelsUnreadable = false
     /// Raised when a collect, a Refresh, an in-app background run or a config save ends, so
     /// the Overview's issues reload (`overviewHealthLoadKey`). A `--tick` run in another
     /// process is seen only by an Overview's minute poll (`noteBackgroundRunEnded`).
@@ -999,7 +1001,9 @@ final class WorkspaceStore {
         securityPolicy = SecurityPolicyConfigLoader.load(profile: profile)
         securityPolicyIssues = SecurityPolicyConfigLoader.issues(profile: profile)
         percentFormat = DisplayConfigLoader.percentFormat(profile: profile)
-        alertLevels = AlertLevel.load(profile: profile)
+        let alerts = AlertLevel.load(profile: profile)
+        alertLevels = alerts.levels
+        alertLevelsUnreadable = alerts.unreadable
         applyChartOptions(ChartsConfigLoader.load(profile: profile))
         do {
             let loaded = try ConfigService.load(profile: profile)
@@ -1218,6 +1222,7 @@ final class WorkspaceStore {
         securityPolicyIssues = []
         percentFormat = .standard
         alertLevels = []
+        alertLevelsUnreadable = false
         applyChartOptions(.defaults)
         rebuildCustomEAs()
     }
