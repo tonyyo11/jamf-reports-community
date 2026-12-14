@@ -126,4 +126,47 @@ final class ScoreCardFiguresTests: XCTestCase {
         XCTAssertEqual(CardTrendLines.key, "cardTrendLines")
         XCTAssertTrue(CardTrendLines.defaultValue)
     }
+
+    // MARK: - One value for one point (P1-6)
+
+    private let fixtureStore = TrendStore(
+        summaries: TrendFixtureHistory.summaries(), range: .all)
+
+    private func fixtureFigure(_ metric: TrendSeries.Metric) -> ScoreCardFigure {
+        ScoreCardFigures.make(
+            metric: metric, points: fixtureStore.currentPoints(metric: metric), demoValues: nil,
+            comparable: fixtureStore.latestValuesComparable(metric: metric), labels: labels,
+            format: .whole, staleRule: rule)
+    }
+
+    func testProtectMatchedCardPrintsNinetyNineLive() {
+        let card = fixtureFigure(.protectMatched)
+        XCTAssertEqual(card.valueText, "99%", "2499 of 2500, not the stored 100.0")
+        XCTAssertEqual(card.sparkline.last ?? 0, 99.96, accuracy: 0.0001)
+    }
+
+    func testSecurityCloudMatchedCardPrintsNinetyNineLive() {
+        let day = DailySummary(
+            date: "2026-11-14", totalDevices: 5, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", securityCloudMatched: .init(met: 2499, of: 2500))
+        let store = TrendStore(summaries: [day], range: .all)
+        let card = ScoreCardFigures.make(
+            metric: .securityCloudMatched,
+            points: store.currentPoints(metric: .securityCloudMatched),
+            demoValues: nil, comparable: true, labels: labels, format: .whole, staleRule: rule)
+        XCTAssertEqual(card.valueText, "99%")
+    }
+
+    func testSecurityCloudMatchedCardPrintsFiftySixLive() {
+        XCTAssertEqual(fixtureFigure(.securityCloudMatched).valueText, "56%")
+    }
+
+    func testDemoPathIsUnchanged() {
+        let demo = ScoreCardFigures.make(
+            metric: .protectMatched, points: [], demoValues: [91, 92.6], comparable: true,
+            labels: labels, format: .whole, staleRule: rule)
+        XCTAssertEqual(demo.valueText, "93%")
+        XCTAssertEqual(demo.sparkline, [91, 92.6])
+    }
 }

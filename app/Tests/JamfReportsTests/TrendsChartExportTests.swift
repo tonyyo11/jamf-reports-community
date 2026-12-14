@@ -61,4 +61,35 @@ final class TrendsChartExportTests: XCTestCase {
             XCTAssertTrue(subtitle.hasPrefix("Stale rose since \(englishDay). "), subtitle)
         }
     }
+
+    /// The Export PNG's subtitle carries the hero's takeaway, which prints 2499 of 2500 as 99%.
+    func testExportSubtitleTakeawayPrintsNinetyNine() {
+        let shares: [MobileSummary.Share] = [
+            .init(met: 2480, of: 2500), .init(met: 2450, of: 2500), .init(met: 2499, of: 2500),
+        ]
+        let summaries = shares.enumerated().map {
+            DailySummary(
+                date: TrendFixtureHistory.date($0.offset), totalDevices: 5, fileVaultPct: nil,
+                compliancePct: nil, staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil,
+                patchPct: nil, source: "jamf-cli", protectMatched: $0.element)
+        }
+        let hero = TrendsHeroModel.make(
+            store: TrendStore(summaries: summaries, range: .all), metric: .protectMatched,
+            range: .all, story: .guided,
+            labels: MetricLabelInputs(
+                benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
+            alertLevels: [], demoProfile: nil, percentFormat: .standard)
+        let titles = TrendsView.exportTitles(
+            points: hero.points, label: { hero.label }, takeaway: { hero.takeawayText })
+        let subtitle = titles.subtitle ?? ""
+        XCTAssertTrue(subtitle.contains("99%"), subtitle)
+        XCTAssertFalse(subtitle.contains("100%"), subtitle)
+    }
+
+    /// The export label prints the newest point through the one point formatter.
+    func testExportLabelUsesThePrintedValue() throws {
+        let point = TrendPoint(
+            date: points[0].date, value: 100, share: .init(met: 2499, of: 2500))
+        XCTAssertEqual(TrendsView.pointValueText(point, format: .standard, unit: "%"), "99.9%")
+    }
 }

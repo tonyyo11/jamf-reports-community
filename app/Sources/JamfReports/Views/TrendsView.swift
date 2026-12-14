@@ -305,6 +305,15 @@ struct TrendsView: View {
         return unit == "%" ? PercentFormat.whole.text(value) : "\(Int(value.rounded()))\(unit)"
     }
 
+    /// One point as a screen prints it: a share by its own counts (`TrendPoint.printedValue`)
+    /// through `format`, any other figure whole. The one formatter for a single point;
+    /// `metricValueText` stays for a bare number (an alert level, an average).
+    nonisolated static func pointValueText(
+        _ point: TrendPoint, format: PercentFormat, unit: String
+    ) -> String {
+        unit == "%" ? format.text(point.printedValue) : metricValueText(point.value, unit: unit)
+    }
+
     /// Min, max and mean of the values in range, or nil when there are none.
     nonisolated static func valueStats(
         _ values: [Double]

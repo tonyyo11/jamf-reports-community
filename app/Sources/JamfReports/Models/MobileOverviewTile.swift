@@ -38,15 +38,11 @@ extension MobileSummary {
             Self.devicesTile(formFactors, managed: managed)
                 .opening(DeviceQuery(platforms: mobile)),
             // A share opens the devices that keep it down.
-            Self.shareTile(L("OS current"), osCurrent, format: format) {
-                $0.of == 1 ? L("\($0.met) of \($0.of) device with a listed version")
-                    : L("\($0.met) of \($0.of) devices with a listed version")
-            }.opening(DeviceQuery(platforms: mobile, predicates: [.reason(.osBehind)])),
-            Self.shareTile(L("Passcode compliant"), passcode, format: format) {
-                // "0 of 1 device reporting" read as nothing reporting; the count is compliant.
-                $0.of == 1 ? L("\($0.met) of \($0.of) reporting device")
-                    : L("\($0.met) of \($0.of) reporting devices")
-            }.opening(DeviceQuery(platforms: mobile, predicates: [.reason(.passcode)])),
+            Self.shareTile(L("OS current"), osCurrent, noun: .withListedVersion, format: format)
+                .opening(DeviceQuery(platforms: mobile, predicates: [.reason(.osBehind)])),
+            // "0 of 1 device reporting" read as nothing reporting; the count is compliant.
+            Self.shareTile(L("Passcode compliant"), passcode, noun: .reporting, format: format)
+                .opening(DeviceQuery(platforms: mobile, predicates: [.reason(.passcode)])),
         ]
         if let attention = needsAttentionTile { tiles.append(attention) }
         return tiles
@@ -87,16 +83,16 @@ extension MobileSummary {
     }
 
     private static func shareTile(
-        _ label: String, _ share: Share?, format: PercentFormat, caption: (Share) -> String
+        _ label: String, _ share: Share?, noun: ShareNoun, format: PercentFormat
     ) -> MobileOverviewTile {
         // A pair with no devices behind it has no share (`Share.pct`), whatever `met` says.
-        guard let share, let pct = share.pct else {
+        guard let share, let pct = share.pct,
+              let caption = PercentFormat.countText(share, noun: noun) else {
             return MobileOverviewTile(
                 label: label, value: MobileOverviewTile.dash,
                 caption: MobileOverviewTile.unreported)
         }
         return MobileOverviewTile(
-            label: label, value: format.text(pct),
-            caption: caption(share))
+            label: label, value: format.text(pct), caption: caption)
     }
 }

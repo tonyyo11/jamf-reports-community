@@ -372,4 +372,44 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
         XCTAssertEqual(filled.count, TrendStore.mobileBackfillMaxDays)
         XCTAssertNil(filled["2026-09-01"], "the oldest day stays absent")
     }
+
+    // MARK: - The share behind a point
+
+    /// `share(_:in:)` reads the four mobile shares, their platform lines and the two match
+    /// shares; the three "behind" figures are stored as shares but drawn as counts of Macs.
+    func testShareReaderCoversSixShareFiguresAndNotTheBehindCounts() throws {
+        var mobile = MobileSummary(
+            managed: 30, unmanaged: 0, supervised: .init(met: 3, of: 4),
+            passcode: .init(met: 5, of: 6), dataProtection: .init(met: 7, of: 8),
+            osCurrent: .init(met: 1, of: 2), stale: 4, jailbroken: 1)
+        mobile.platforms = ["iPadOS": iPadEntry]
+        let summary = DailySummary(
+            date: "2026-10-19", totalDevices: 5, fileVaultPct: 90, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", mobile: mobile,
+            protectMatched: .init(met: 2499, of: 2500),
+            protectSignaturesBehind: .init(met: 3, of: 2500),
+            protectAgentBehind: .init(met: 4, of: 2500),
+            protectDisconnected: .init(met: 5, of: 2500),
+            securityCloudMatched: .init(met: 1129, of: 2000))
+        let expected: [(TrendSeries.Metric, MobileSummary.Share?)] = [
+            (.mobileSupervised, .init(met: 3, of: 4)), (.mobilePasscode, .init(met: 5, of: 6)),
+            (.mobileDataProtection, .init(met: 7, of: 8)), (.mobileOSCurrent, .init(met: 1, of: 2)),
+            (.mobilePlatform("iPadOS", .supervised), .init(met: 9, of: 12)),
+            (.mobilePlatform("iPadOS", .osCurrent), .init(met: 4, of: 8)),
+            (.protectMatched, .init(met: 2499, of: 2500)),
+            (.securityCloudMatched, .init(met: 1129, of: 2000)),
+            (.mobileManaged, nil), (.mobileStale, nil), (.mobileJailbroken, nil),
+            (.mobilePlatform("iPadOS", .stale), nil), (.mobilePlatform("tvOS", .passcode), nil),
+            (.protectSignaturesBehind, nil), (.protectAgentBehind, nil),
+            (.protectDisconnected, nil), (.fileVault, nil),
+        ]
+        for (metric, share) in expected {
+            XCTAssertEqual(TrendStore.share(metric, in: summary), share, metric.rawValue)
+        }
+        let store = TrendStore(summaries: [summary], range: .all)
+        for (metric, share) in expected where share != nil {
+            XCTAssertEqual(store.points(metric: metric).map(\.share), [share], metric.rawValue)
+        }
+    }
 }

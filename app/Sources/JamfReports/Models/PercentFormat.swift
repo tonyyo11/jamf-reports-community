@@ -94,6 +94,50 @@ struct PercentFormat: Hashable, Sendable {
     }
 }
 
+/// What a stored share counts, for the line under a figure ("120 of 210 reporting managed
+/// devices"). A figure with no noun (a Mac share, a count) prints its percentage alone.
+enum ShareNoun: Sendable {
+    case withListedVersion, reporting, managed, identifiedProtect, securityCloudInventory
+
+    /// The noun for a figure whose point carries a `Share` (`TrendStore.share(_:in:)`).
+    static func forMetric(_ metric: TrendSeries.Metric) -> ShareNoun? {
+        switch metric {
+        case .mobileOSCurrent, .mobilePlatform(_, .osCurrent): .withListedVersion
+        case .mobilePasscode, .mobileDataProtection,
+             .mobilePlatform(_, .passcode), .mobilePlatform(_, .dataProtection): .reporting
+        case .mobileSupervised, .mobilePlatform(_, .supervised): .managed
+        case .protectMatched: .identifiedProtect
+        case .securityCloudMatched: .securityCloudInventory
+        default: nil
+        }
+    }
+}
+
+extension PercentFormat {
+    /// "120 of 210 reporting managed devices": the devices behind a share. Nil when no device
+    /// reports the figure, so a share with nothing behind it prints no line.
+    static func countText(_ share: MobileSummary.Share, noun: ShareNoun) -> String? {
+        guard share.of > 0 else { return nil }
+        let met = share.met, of = share.of, one = of == 1
+        return switch noun {
+        case .withListedVersion:
+            one ? L("\(met) of \(of) device with a listed version")
+                : L("\(met) of \(of) devices with a listed version")
+        case .reporting:
+            one ? L("\(met) of \(of) reporting device") : L("\(met) of \(of) reporting devices")
+        case .managed:
+            one ? L("\(met) of \(of) reporting managed device")
+                : L("\(met) of \(of) reporting managed devices")
+        case .identifiedProtect:
+            one ? L("\(met) of \(of) identified Jamf Protect computer")
+                : L("\(met) of \(of) identified Jamf Protect computers")
+        case .securityCloudInventory:
+            one ? L("\(met) of \(of) Security Cloud device with an inventory ID")
+                : L("\(met) of \(of) Security Cloud devices with an inventory ID")
+        }
+    }
+}
+
 /// `display:` in config.yaml.
 struct DisplayConfig: Decodable, Sendable {
     /// `percent_decimals`: 0 or 1. Anything else reads as 1 rather than failing the decode,

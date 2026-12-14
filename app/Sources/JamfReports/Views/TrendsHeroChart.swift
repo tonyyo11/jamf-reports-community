@@ -28,7 +28,12 @@ struct TrendsHeroChart: View {
         let selectedPoint = model.nearestPoint(to: selection)
         return Card(padding: 22) {
             VStack(alignment: .leading, spacing: 16) {
-                header(selected: selectedPoint)
+                // The count line is a sibling of the header, not inside it, so its width never
+                // changes which arrangement the header's ViewThatFits picks.
+                VStack(alignment: .leading, spacing: 4) {
+                    header(selected: selectedPoint)
+                    countLine(selected: selectedPoint)
+                }
 
                 if metric == .mscpBandTrend, let actions, actions.baselineNames.count > 1 {
                     HStack {
@@ -108,11 +113,11 @@ struct TrendsHeroChart: View {
             Kicker(text: L("Min · Max · Avg"))
             // Over the days measured as the newest day was, as the takeaway reads.
             let run = model.statsRun
-            let stats = TrendsView.valueStats(run.map(\.value))
+            let stats = model.statsReadout
             HStack(spacing: 14) {
-                Text(TrendsView.metricValueText(stats?.min, unit: metric.unit))
-                Text(TrendsView.metricValueText(stats?.max, unit: metric.unit))
-                Text(TrendsView.metricValueText(stats?.avg, unit: metric.unit))
+                Text(stats?.min ?? "—")
+                Text(stats?.max ?? "—")
+                Text(stats?.avg ?? "—")
             }
             .font(Theme.Fonts.mono(12))
             .foregroundStyle(Theme.Colors.fg2)
@@ -123,6 +128,22 @@ struct TrendsHeroChart: View {
             }
         }
         .fixedSize()
+    }
+
+    /// The devices behind a share, under the value row, on the newest day and on a hovered
+    /// point. A share figure always keeps the line's height (hidden text when the shown point
+    /// has no counts) so hovering an older point cannot push the chart down.
+    @ViewBuilder
+    private func countLine(selected: TrendPoint?) -> some View {
+        let readout = model.readout(for: selected)
+        if readout.reservesCountLine {
+            Text(readout.countLine ?? " ")
+                .font(.caption)
+                .foregroundStyle(Theme.Text.secondary)
+                .lineLimit(1)
+                .opacity(readout.countLine == nil ? 0 : 1)
+                .accessibilityHidden(readout.countLine == nil)
+        }
     }
 
     /// The delta, plus the range pill when asked.
@@ -154,8 +175,7 @@ struct TrendsHeroChart: View {
     /// Number plus the delta (idle) or hovered date; the range pill joins only when asked.
     private func heroValueRow(showsRange: Bool, selected: TrendPoint?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(selected.map { TrendsView.metricValueText($0.value, unit: metric.unit) }
-                 ?? model.currentValueText)
+            Text(model.readout(for: selected).number)
                 .font(Theme.Fonts.serif(heroMetricSize, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .monospacedDigit()
@@ -350,7 +370,7 @@ struct TrendsHeroChart: View {
                 .foregroundStyle(colour)
                 .symbolSize(100)
                 .annotation(position: .top, spacing: 8) {
-                    Text(TrendsView.metricValueText(selectedPoint.value, unit: metric.unit))
+                    Text(model.readout(for: selectedPoint).number)
                         .font(Theme.Fonts.mono(12, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -509,7 +529,8 @@ struct TrendsHeroDescriptor: AXChartDescriptorRepresentable {
         guard model.metric == .mscpBandTrend else {
             return TrendLineChartDescriptor(
                 title: L("\(model.label) Trend"), seriesName: model.label,
-                dates: model.dates, values: model.values, unit: model.metric.unit,
+                dates: model.dates, values: model.points.map(\.printedValue),
+                unit: model.metric.unit,
                 percentFormat: model.percentFormat
             ).makeChartDescriptor()
         }

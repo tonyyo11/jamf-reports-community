@@ -49,7 +49,9 @@ extension OverviewView {
         let shown = metric.unit == "%" ? values.map(percentFormat.rounded) : values
         let figures = MetricDetailFigures.make(
             values: shown,
-            comparable: (workspace.demoMode ? values : trendStore.comparableValues(metric: metric))
+            // Printed values, so "Previous" is the figure the Trends hero printed that day.
+            comparable: (workspace.demoMode
+                ? values : trendStore.comparablePoints(metric: metric).map(\.printedValue))
                 .map { metric.unit == "%" ? percentFormat.rounded($0) : $0 },
             value: { metricValueLabel($0, metric: metric) },
             delta: { metricDeltaLabel($0, metric: metric) })
@@ -534,7 +536,7 @@ extension OverviewView {
         if workspace.demoMode {
             return DemoData.trends(for: workspace.profile)[metric] ?? []
         }
-        return trendStore.currentPoints(metric: metric).map(\.value)
+        return trendStore.currentPoints(metric: metric).map(\.printedValue)
     }
 
     private func metricValueLabel(_ value: Double, metric: TrendSeries.Metric) -> String {

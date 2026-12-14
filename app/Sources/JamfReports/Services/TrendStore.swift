@@ -5,8 +5,16 @@ import CoreGraphics
 struct TrendPoint: Identifiable, Sendable, Equatable {
     let date: Date
     let value: Double
+    /// The counts behind `value`, for a share figure (`TrendStore.share(_:in:)`); nil for any
+    /// other. It is the summary's own, so two summaries of one date keep one each.
+    var share: MobileSummary.Share? = nil
 
     var id: Date { date }
+
+    /// The value a screen prints for this point: the share's own percentage, not the stored
+    /// one, which the two match figures round to one decimal for the alerts. 2499 of 2500 is
+    /// stored as 100.0 and prints 99%.
+    var printedValue: Double { share?.pct ?? value }
 }
 
 @MainActor
@@ -357,7 +365,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     func points(metric: TrendSeries.Metric) -> [TrendPoint] {
         filteredSummaries.compactMap { summary -> TrendPoint? in
             guard let value = value(for: metric, in: summary) else { return nil }
-            return TrendPoint(date: summary.parsedDate, value: value)
+            return TrendPoint(
+                date: summary.parsedDate, value: value, share: Self.share(metric, in: summary))
         }
     }
 
@@ -449,13 +458,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .mobilePlatform(let word, let figure):
             return mobileValue(figure.metric, in: summary.mobile?.platforms?[word])
         case .protectComputers: return summary.protectComputerCount.map(Double.init)
-        case .protectMatched: return summary.protectMatched?.pctOneDecimal
+        case .protectMatched, .securityCloudMatched:
+            return share(metric, in: summary)?.pctOneDecimal
         case .protectOpenAlerts: return summary.protectOpenAlerts.map(Double.init)
         case .protectSignaturesBehind: return summary.protectSignaturesBehind.map { Double($0.met) }
         case .protectAgentBehind: return summary.protectAgentBehind.map { Double($0.met) }
         case .protectDisconnected: return summary.protectDisconnected.map { Double($0.met) }
         case .securityCloudDevices: return summary.securityCloudDeviceCount.map(Double.init)
-        case .securityCloudMatched: return summary.securityCloudMatched?.pctOneDecimal
         case .securityCloudHighRisk: return summary.securityCloudHighRiskCount.map(Double.init)
         case .serverCredentialSoonestDays: return summary.serverCredentialSoonestDays.map(Double.init)
         case .jamfProNotifications: return summary.jamfProNotificationCount.map(Double.init)
@@ -473,12 +482,40 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     ) -> Double? {
         switch metric {
         case .mobileManaged: mobile.map { Double($0.managed) }
-        case .mobileOSCurrent: mobile?.osCurrent?.pct
-        case .mobilePasscode: mobile?.passcode?.pct
-        case .mobileSupervised: mobile?.supervised?.pct
-        case .mobileDataProtection: mobile?.dataProtection?.pct
+        case .mobileOSCurrent, .mobilePasscode, .mobileSupervised, .mobileDataProtection:
+            mobileShare(metric, in: mobile)?.pct
         case .mobileStale: mobile?.stale.map(Double.init)
         case .mobileJailbroken: mobile?.jailbroken.map(Double.init)
+        default: nil
+        }
+    }
+
+    /// The counts behind a share figure in one summary: the four mobile shares, their platform
+    /// lines, and the two match shares. The one reader of a stored `Share` a point carries; the
+    /// three Protect "behind" figures are stored as shares but drawn as counts of Macs, so
+    /// they have none.
+    nonisolated static func share(
+        _ metric: TrendSeries.Metric, in summary: DailySummary
+    ) -> MobileSummary.Share? {
+        switch metric {
+        case .mobileOSCurrent, .mobilePasscode, .mobileSupervised, .mobileDataProtection:
+            mobileShare(metric, in: summary.mobile)
+        case .mobilePlatform(let word, let figure):
+            mobileShare(figure.metric, in: summary.mobile?.platforms?[word])
+        case .protectMatched: summary.protectMatched
+        case .securityCloudMatched: summary.securityCloudMatched
+        default: nil
+        }
+    }
+
+    private nonisolated static func mobileShare(
+        _ metric: TrendSeries.Metric, in mobile: MobileSummary?
+    ) -> MobileSummary.Share? {
+        switch metric {
+        case .mobileOSCurrent: mobile?.osCurrent
+        case .mobilePasscode: mobile?.passcode
+        case .mobileSupervised: mobile?.supervised
+        case .mobileDataProtection: mobile?.dataProtection
         default: nil
         }
     }
@@ -697,7 +734,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let points = summaries.sorted { $0.date < $1.date }.compactMap { day in
             let reading = read(day)
             return reading.value.map {
-                (point: TrendPoint(date: day.parsedDate, value: $0), basis: reading.basis)
+                (point: TrendPoint(
+                    date: day.parsedDate, value: $0, share: share(metric, in: day)),
+                 basis: reading.basis)
             }
         }
         switch metric {

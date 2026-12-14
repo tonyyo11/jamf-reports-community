@@ -84,7 +84,8 @@ extension TrendsView {
             // that stopped before the chart's newest day has none, never its old figure.
             if let last = points(for: metric).last {
                 let newest = comparedLines.compactMap { points(for: $0).last?.date }
-                Text(Self.isOnNewestDay(last.date, of: newest) ? percentFormat.text(last.value) : "—")
+                Text(Self.isOnNewestDay(last.date, of: newest)
+                    ? Self.pointValueText(last, format: percentFormat, unit: metric.unit) : "—")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }

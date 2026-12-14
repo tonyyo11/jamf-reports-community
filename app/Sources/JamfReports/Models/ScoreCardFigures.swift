@@ -36,7 +36,8 @@ enum ScoreCardFigures {
         // date is per-metric, not global — points() compactMaps away days where
         // this metric was unmeasured, so Active Devices can be comparing
         // against a different day than FileVault in the same render.
-        let values = demoValues ?? points.map(\.value)
+        // The printed value, so a card and the Trends hero never read two numbers for one point.
+        let values = demoValues ?? points.map(\.printedValue)
         let comparisonDate: Date? = points.count >= 2 ? points[points.count - 2].date : nil
         let lastValue = values.last
         let current = lastValue ?? 0

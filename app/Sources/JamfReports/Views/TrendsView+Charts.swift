@@ -42,7 +42,7 @@ extension TrendsView {
                     seriesList: drawnComparedLines.map { metric in
                         .init(name: comparedName(metric),
                               dates: points(for: metric).map(\.date),
-                              values: points(for: metric).map(\.value))
+                              values: points(for: metric).map(\.printedValue))
                     },
                     percentFormat: percentFormat
                 ))

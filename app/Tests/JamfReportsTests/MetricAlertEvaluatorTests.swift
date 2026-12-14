@@ -666,6 +666,26 @@ final class MetricAlertEvaluatorTests: XCTestCase {
         XCTAssertFalse(AlertMetric.jamfProNotificationCount.isPercentage)
     }
 
+    /// The hero prints 2499 of 2500 as 99% (P1-6), but an alert judges the stored one-decimal
+    /// value, 100.0, as before: "below 100" does not fire on it. The control, 2498 of 2500
+    /// (99.9), fires, so the first assertion is not an evaluator that returns nothing.
+    func testAlertJudgesTheStoredValueNotThePrintedOne() throws {
+        func protect(_ met: Int) -> DailySummary {
+            DailySummary(
+                date: "2026-11-14", totalDevices: 5, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "test", protectMatched: .init(met: met, of: 2500))
+        }
+        let below100 = rule("protect_matched_pct", "below", 100)
+        let newest = protect(2499)
+        XCTAssertEqual(AlertMetric.protectMatchedPct.value(in: newest), 100)
+        XCTAssertEqual(newest.protectMatched.map { PercentFormat.whole.text($0.pct ?? 0) }, "99%")
+        XCTAssertTrue(MetricAlertEvaluator.evaluate(
+            rules: [below100], current: newest, prior: nil).isEmpty)
+        XCTAssertEqual(MetricAlertEvaluator.evaluate(
+            rules: [below100], current: protect(2498), prior: nil).count, 1)
+    }
+
     // MARK: - Levels drawn on Trends
 
     /// Only an enabled block's `below` and `above` rules on a figure Trends charts become a

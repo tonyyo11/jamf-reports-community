@@ -49,7 +49,8 @@ extension TrendsView {
                         let v = currentMetricValues[safe: idx] ?? 0
                         let h = 4 + (v / rangeMax) * 36
                         TrendsArchiveBar(
-                            date: date, value: v, height: h, isLatest: isLatest, unit: metric.unit)
+                            date: date, point: points[idx], height: h, isLatest: isLatest,
+                            unit: metric.unit)
                     }
                 }
                 .frame(height: 56)
@@ -222,7 +223,8 @@ extension TrendsView {
     let top = max(values.max() ?? 1, 1)
     HStack(spacing: 4) {
         ForEach(Array(zip(TrendDemoSeries.dates, values).enumerated()), id: \.offset) { idx, pair in
-            TrendsArchiveBar(date: pair.0, value: pair.1, height: 4 + (pair.1 / top) * 36,
+            TrendsArchiveBar(date: pair.0, point: TrendPoint(date: pair.0, value: pair.1),
+                             height: 4 + (pair.1 / top) * 36,
                              isLatest: idx == values.count - 1, unit: metric.unit)
         }
     }

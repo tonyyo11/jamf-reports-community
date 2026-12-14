@@ -328,7 +328,7 @@ struct ChartExportView: View {
                 // Fitted to the plot, which is clipped to its rounded frame.
                 .annotation(position: .top, alignment: .trailing, spacing: 8,
                             overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) {
-                    Text(formatValue(lastPoint.value))
+                    Text(newestLabel)
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(Theme.Chart.textPrimary)
                         .padding(.horizontal, 9).padding(.vertical, 5)
@@ -378,8 +378,12 @@ struct ChartExportView: View {
         .accessibilityHidden(true)
     }
 
-    private func formatValue(_ value: Double) -> String {
-        isPercentMetric ? percentFormat.text(value) : "\(Int(value.rounded()))"
+    /// The newest point as the hero prints it, in the workspace's percent format; a count
+    /// carries no unit here, as before.
+    private var newestLabel: String {
+        trendPoints.last.map {
+            TrendsView.pointValueText($0, format: percentFormat, unit: isPercentMetric ? "%" : "")
+        } ?? ""
     }
 
     private func formatAxisValue(_ value: Double) -> String {
@@ -499,7 +503,8 @@ struct HeroSelectionHost<Key: Equatable, Content: View>: View {
 /// is this bar's own state, so moving the pointer redraws one bar, not the whole Trends page.
 struct TrendsArchiveBar: View {
     let date: Date
-    let value: Double
+    /// Drawn at `height`; its text is the point's printed value.
+    let point: TrendPoint
     let height: CGFloat
     let isLatest: Bool
     let unit: String
@@ -546,14 +551,18 @@ struct TrendsArchiveBar: View {
             .accessibilityLabel(label)
     }
 
+    private var valueText: String {
+        TrendsView.pointValueText(point, format: .whole, unit: unit)
+    }
+
     private var tooltip: String {
         let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
-        return "\(dateStr) · \(TrendsView.metricValueText(value, unit: unit))"
+        return "\(dateStr) · \(valueText)"
     }
 
     private var label: String {
         let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
-        let valueStr = TrendsView.metricValueText(value, unit: unit)
+        let valueStr = valueText
         return isLatest
             ? L("\(dateStr): \(valueStr), latest snapshot")
             : "\(dateStr): \(valueStr)"
