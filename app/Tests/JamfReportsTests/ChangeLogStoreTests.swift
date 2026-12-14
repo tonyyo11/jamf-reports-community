@@ -7,7 +7,7 @@ final class ChangeLogStoreTests: XCTestCase {
 
     private var root: URL!
     private var dataDir: URL!
-    private var fm: FileManager { .default }
+    private nonisolated var fm: FileManager { .default }
 
     override func setUpWithError() throws {
         let base = URL(fileURLWithPath: NSTemporaryDirectory())

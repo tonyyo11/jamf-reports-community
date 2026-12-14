@@ -11,7 +11,7 @@ import XCTest
 final class ChangeLogBuildTests: XCTestCase {
 
     private nonisolated(unsafe) var root: URL!
-    private var fm: FileManager { .default }
+    private nonisolated var fm: FileManager { .default }
 
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory())
