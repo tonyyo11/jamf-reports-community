@@ -116,6 +116,26 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertEqual(DeviceQuery.offeredGroupFields(in: [device("x", department: "A")]), [])
     }
 
+    /// Jamf's own "None" site and a missing site field are one "Not set" group, and "None" is
+    /// not a second site for the Group by control to offer.
+    func testJamfNoneSiteIsNotSet() throws {
+        var record = DeviceInventoryRecord.empty(id: "1", source: "test")
+        record.site = " None "
+        let converted = FleetDeviceConverters.device(
+            mac: record, collected: Date(), policy: .default, patchCollected: false)
+        XCTAssertNil(converted.groups.site)
+        var east = device("east"); east.groups = DeviceGroups(site: "East")
+        var none = device("none"); none.groups = DeviceGroups(site: "None")
+        let unset = device("unset")
+        let devices = [east, none, unset]
+        let result = DeviceQuery(group: .site).apply(to: devices, resolved: .none)
+        XCTAssertEqual(try XCTUnwrap(result.groups).map(\.name), ["East", ""])
+        XCTAssertEqual(result.groups?.map(\.rows.count), [1, 2])
+        XCTAssertEqual(DeviceQuery.offeredGroupFields(in: [none, unset]), [],
+                       "only None and unset: no site to group by")
+        XCTAssertEqual(DeviceGroups(site: "None Of Them").site, "None Of Them")
+    }
+
     /// A reason whose issues-block figure is over its level groups and sorts first; each part
     /// keeps the severity order.
     func testAReasonOverItsLevelComesFirst() throws {

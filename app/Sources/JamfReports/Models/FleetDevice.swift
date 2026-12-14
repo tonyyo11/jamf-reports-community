@@ -145,6 +145,24 @@ struct DeviceGroups: Sendable, Equatable {
     var building: String?
     var site: String?
     var location: String?
+
+    init(
+        department: String? = nil, building: String? = nil, site: String? = nil,
+        location: String? = nil
+    ) {
+        self.department = department
+        self.building = building
+        self.site = Self.siteName(site)
+        self.location = location
+    }
+
+    /// Jamf Pro names a device in no site "None" (site ID -1); on screen that is "Not set", the
+    /// same as a device with no site field. The literal is Jamf's value, not a translated word.
+    static func siteName(_ name: String?) -> String? {
+        guard let name, name.trimmingCharacters(in: .whitespaces).lowercased() != "none"
+        else { return nil }
+        return name
+    }
 }
 
 /// The workspace settings verdicts depend on. A change derives verdicts again without reading
