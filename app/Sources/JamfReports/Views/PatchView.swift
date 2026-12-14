@@ -290,24 +290,28 @@ struct PatchView: View {
                     .help("Save the patch titles table as a PNG image")
                 }
                 let failingDevices = snapshot.failingDevicesByTitle
-                // Ideal equals minimum: the table lays columns out at their ideal width plus about
-                // 17 pt of cell spacing each and does not shrink them, so a wider ideal pushed
-                // Failures under the scrollbar at the default window width.
+                // The table lays columns out at their ideal width plus about 17 pt of cell spacing
+                // each: ideals sum to 490 pt (609 with spacing), so it fits a 640 pt page.
                 Table(sortedTitles) {
                     TableColumn("Title") { title in
                         Text(title.title)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
+                            .lineLimit(1)
+                            .help(title.title)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: 184, ideal: 184)
+                    .width(min: 96, ideal: 110)
 
                     TableColumn("Latest Version") { title in
                         Text(title.latest)
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(title.latest)
                     }
-                    .width(min: 100, ideal: 100)
+                    .width(min: 60, ideal: 72)
 
                     TableColumn("Released") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -316,7 +320,7 @@ struct PatchView: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .accessibilityLabel(dateStr.isEmpty ? L("No release date") : L("Released \(dateStr)"))
                     }
-                    .width(min: 84, ideal: 84)
+                    .width(min: 66, ideal: 68)
 
                     TableColumn("Days Behind") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -337,7 +341,7 @@ struct PatchView: View {
                                     : L("\($0) days behind the latest release")
                             } ?? L("Days behind unavailable"))
                     }
-                    .width(min: 76, ideal: 76)
+                    .width(min: 56, ideal: 56)
 
                     TableColumn("Compliance") { title in
                         let pct = PatchStatusService.parseCompliancePct(title.compliancePct)
@@ -366,7 +370,7 @@ struct PatchView: View {
                                 : L("\(title.onLatest) of \(title.total) devices on latest version"))
                             .countHelp(.patchOnLatest)
                     }
-                    .width(min: 74, ideal: 74)
+                    .width(min: 60, ideal: 60)
 
                     TableColumn("Failures") { title in
                         // No failure scan read: a dash, not 0 failing devices.
@@ -381,9 +385,9 @@ struct PatchView: View {
                             } ?? L("No failure scan collected"))
                             .countHelp(.patchFailures(failureCount))
                     }
-                    .width(min: 60, ideal: 60)
+                    .width(min: 48, ideal: 48)
                 }
-                .pageTableHeight(rows: sortedTitles.count)
+                .pageTableHeight(rows: sortedTitles.count, rowHeight: PageTableMetrics.activityRowHeight)
             }
         }
     }
