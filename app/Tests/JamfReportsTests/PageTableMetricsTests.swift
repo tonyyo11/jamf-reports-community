@@ -57,6 +57,23 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertEqual(PageTableMetrics.wrappedRowHeight, 42)
     }
 
+    /// The Generated, Automation and Backups tables stop at their rows; they were fixed at 360,
+    /// a floor of 200 and 390 pt and drew empty striped rows under a short list.
+    func testReportScheduleAndBackupTablesStopAtTheirRows() {
+        XCTAssertEqual(PageTableMetrics.reportRowHeight, 24)
+        XCTAssertEqual(PageTableMetrics.backupRowHeight, 38)
+        XCTAssertEqual(PageTableMetrics.scheduleRowHeight, 58)
+        func height(_ rows: Int, _ rowHeight: CGFloat) -> CGFloat {
+            PageTableMetrics.height(
+                rows: rows, rowHeight: rowHeight, scrollsSideways: true, viewport: 900)
+        }
+        XCTAssertEqual(height(3, PageTableMetrics.reportRowHeight), 32 + 14 + 16 + 3 * 24)
+        XCTAssertLessThan(height(3, PageTableMetrics.reportRowHeight), 360)
+        XCTAssertEqual(height(1, PageTableMetrics.scheduleRowHeight), 32 + 14 + 16 + 58)
+        XCTAssertLessThan(height(1, PageTableMetrics.scheduleRowHeight), 200)
+        XCTAssertLessThan(height(5, PageTableMetrics.backupRowHeight), 390)
+    }
+
     /// Devices rows hold a two-line name cell; sized at the one-line 28 the table clipped its
     /// last rows under its own scroller (6 Macs showed 4).
     func testDevicesTableHeightUsesTheTwoLineRowHeight() {

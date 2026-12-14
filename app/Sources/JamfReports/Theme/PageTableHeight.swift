@@ -24,6 +24,15 @@ enum PageTableMetrics {
     /// The Overview Recent Activity rows, which hold pills (measured 26 in a render at 640 pt);
     /// sized at `richRowHeight` the table drew a blank strip under its last Mac.
     static let activityRowHeight: CGFloat = 26
+    /// A Generated reports row: an icon, a mono name and one-line cells (measured 24 in a render
+    /// at 640 pt, 2026-12-14).
+    static let reportRowHeight: CGFloat = 24
+    /// A Backups row: a two-line label cell and the row's buttons (measured 37 apart).
+    static let backupRowHeight: CGFloat = 38
+    /// An Automation schedule row: name, summary, label and two pill stacks (about 52 to 61 apart
+    /// in a render at 640 pt; sized at 54 the last row still scrolled). A row with the "Re-save to
+    /// migrate" line is about 13 taller and scrolls a little sooner.
+    static let scheduleRowHeight: CGFloat = 58
     /// The Devices name cell's minimum height: two lines (name, then model and kind), so a row
     /// without a second line is as tall as one with it and the computed height is exact.
     static let deviceNameMinHeight: CGFloat = 34

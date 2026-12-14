@@ -461,7 +461,9 @@ struct BackupsView: View {
                     }
                     .width(min: 112, ideal: 120, max: 320)
                 }
-                .frame(minHeight: 390)
+                .pageTableHeight(
+                    rows: backups.count, rowHeight: PageTableMetrics.backupRowHeight,
+                    scrollsSideways: true)
                 .scrollContentBackground(.hidden)
             }
         }
@@ -1142,3 +1144,7 @@ private struct DiffValuePair: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Backups") { pagePreview(BackupsView()) }
+#endif

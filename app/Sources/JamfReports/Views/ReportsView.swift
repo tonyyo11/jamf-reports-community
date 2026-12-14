@@ -4,7 +4,10 @@ import AppKit
 struct ReportsView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @State private var bridge = CLIBridge()
-    @State private var filter: String = "All"
+    @State private var filter: String
+
+    /// `filter` is the type tab it opens on; a preview passes another.
+    init(filter: String = "All") { _filter = State(initialValue: filter) }
     @State private var selectedReports = Set<Report.ID>()
     @State private var reports: [Report] = []
     /// Bumped to re-read the library after a run wrote a file.
@@ -157,7 +160,9 @@ struct ReportsView: View {
                         TableColumn("Generated") { r in Mono(text: r.date) }
                             .width(min: 96, ideal: 96, max: 140)
                     }
-                    .frame(minHeight: 360)
+                    .pageTableHeight(
+                        rows: filteredReports.count, rowHeight: PageTableMetrics.reportRowHeight,
+                        scrollsSideways: true)
                     .scrollContentBackground(.hidden)
                     // Double-click or Return opens a report, as Open does.
                     .contextMenu(forSelectionType: Report.ID.self, menu: { selection in
@@ -670,3 +675,8 @@ struct ReportsView: View {
 extension Notification.Name {
     static let requestOverviewTab = Notification.Name("JamfReports.requestOverviewTab")
 }
+
+#if DEBUG
+#Preview("Reports") { pagePreview(ReportsView()) }
+#Preview("Reports: HTML only, two reports") { pagePreview(ReportsView(filter: "html")) }
+#endif

@@ -544,8 +544,9 @@ struct SchedulesView: View {
                 }
                 .width(28)
             }
-            // Tall enough for its rows up to eight, so six schedules show without scrolling.
-            .frame(minHeight: min(max(CGFloat(filteredSchedules.count) * 64 + 34, 200), 546))
+            .pageTableHeight(
+                rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
+                scrollsSideways: true)
             .scrollContentBackground(.hidden)
         }
     }
@@ -1116,3 +1117,7 @@ private struct NewScheduleSheet: View {
         )
     }
 }
+
+#if DEBUG
+#Preview("Automation schedules") { pagePreview(SchedulesView()) }
+#endif
