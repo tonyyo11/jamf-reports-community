@@ -292,7 +292,7 @@ final class DeviceScanCollectTests: XCTestCase {
         try writeComputers([("1", "A", "m1", false)])
         try answer("hist-1", cleanHistory)
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
-        let now = Date()
+        let now = Date.testNoon
         store.record(.landed, report: "ddm-device-status", at: now)
         store.record(.failed(exitCode: nil), report: "mdm-command-health", at: now)
         let lines = try await runScan(force: false)
@@ -304,7 +304,7 @@ final class DeviceScanCollectTests: XCTestCase {
         try writeComputers([("1", "A", "m1", false)])
         try answer("hist-1", cleanHistory)
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
-        let now = Date()
+        let now = Date.testNoon
         store.record(.landed, report: "ddm-device-status", at: now)
         store.record(
             .landed, report: "mdm-command-health", at: now.addingTimeInterval(-8 * 86_400))
@@ -320,7 +320,7 @@ final class DeviceScanCollectTests: XCTestCase {
         try writeComputers([("1", "A", "m1", false)])
         try answer("hist-1", cleanHistory)
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
-        let now = Date()
+        let now = Date.testNoon
         store.record(.landed, report: "ddm-device-status", at: now)
         store.record(.failed(exitCode: nil), report: "mdm-command-health", at: now)
         _ = try await runScan(force: true)
@@ -775,16 +775,16 @@ final class DeviceScanCollectTests: XCTestCase {
     func testAFleetWithNoComputersSkipsTheScanAndRecordsNothing() async throws {
         let data = try WorkspacePaths.dataDir(for: profile)
         try GoldenFleetWorkspace.writeSnapshot(
-            kind: "overview", dataDir: data, at: Date().addingTimeInterval(-60), rows: [
+            kind: "overview", dataDir: data, at: Date.testNoon.addingTimeInterval(-60), rows: [
                 ["section": "Fleet", "resource": "Managed Computers", "value": 0],
                 ["section": "Fleet", "resource": "Unmanaged Computers", "value": 0],
                 ["section": "Fleet", "resource": "Managed Devices", "value": 4],
                 ["section": "Fleet", "resource": "Unmanaged Devices", "value": 0],
             ])
         try GoldenFleetWorkspace.writeSnapshot(
-            kind: "computers", dataDir: data, at: Date().addingTimeInterval(-60), rows: [])
+            kind: "computers", dataDir: data, at: Date.testNoon.addingTimeInterval(-60), rows: [])
         try GoldenFleetWorkspace.writeSnapshot(
-            kind: "mobile-devices-list", dataDir: data, at: Date().addingTimeInterval(-60),
+            kind: "mobile-devices-list", dataDir: data, at: Date.testNoon.addingTimeInterval(-60),
             rows: (0..<4).map { ["id": "\($0)", "name": "iPad \($0)", "deviceType": "iOS"] })
         let lines = try await runScan()
 

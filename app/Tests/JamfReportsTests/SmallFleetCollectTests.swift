@@ -133,7 +133,7 @@ final class SmallFleetCollectTests: XCTestCase {
                 XCTAssertNotNil(state.lastRun(report: "mdm-command-health"), tag)
                 XCTAssertNotNil(state.lastRun(report: "ddm-device-status"), tag)
                 XCTAssertNil(state.deviceScanRound(), "\(tag): no round left open")
-                XCTAssertFalse(DeviceScanPasses.scanInProgress(state, now: Date()), tag)
+                XCTAssertFalse(DeviceScanPasses.scanInProgress(state, now: .testNoon), tag)
                 XCTAssertNil(DeviceScanPasses.roundProgress(
                     dataDir: try WorkspacePaths.dataDir(for: profile), stateDir: stateDir), tag)
             }
@@ -180,11 +180,11 @@ final class SmallFleetCollectTests: XCTestCase {
                 // Held: the next day's unforced run does not scan; a week on, it does.
                 let held = ReportEngine.planDeviceScan(
                     tiers: [.scan], skipExpensive: false, force: false, stateStore: state,
-                    now: Date().addingTimeInterval(86_400))
+                    now: Date.testNoon.addingTimeInterval(86_400))
                 XCTAssertNotEqual(held, .due, tag)
                 let later = ReportEngine.planDeviceScan(
                     tiers: [.scan], skipExpensive: false, force: false, stateStore: state,
-                    now: Date().addingTimeInterval(8 * 86_400))
+                    now: Date.testNoon.addingTimeInterval(8 * 86_400))
                 XCTAssertEqual(later, .due, tag)
             } else {
                 XCTAssertNotNil(state.lastRun(report: "mdm-command-health"), tag)
