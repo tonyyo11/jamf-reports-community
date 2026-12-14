@@ -265,6 +265,71 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertTrue(ages.isEmpty)
     }
 
+    /// The one device-compliance snapshot in `dir`, and the day it counts for.
+    private func onlySnapshot(in dir: URL) throws -> (file: URL, day: String) {
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let name = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: folder.path).first)
+        return (folder.appendingPathComponent(name),
+                SummaryJSONParser.dateFormatter.string(from: now.addingTimeInterval(-3_600)))
+    }
+
+    /// A read that fails once (a file evicted or busy) records nothing, so the next load
+    /// measures the day instead of keeping its old-rule count for good.
+    func testASnapshotThatWasUnreadableOnceIsMeasuredOnTheNextLoad() throws {
+        let dir = try dataDir()
+        let (file, day) = try onlySnapshot(in: dir)
+        let rule = StaleRule(days: 45)
+        chmod(file.path, 0o000)
+        defer { chmod(file.path, 0o644) }
+        try XCTSkipIf(access(file.path, R_OK) == 0, "the file is readable whatever its mode")
+        XCTAssertNil(TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day])
+        chmod(file.path, 0o644)
+        XCTAssertNotNil(TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day])
+    }
+
+    /// A file that does not decode fails the same way every time, so it is recorded and not
+    /// read again while its name and size stay.
+    func testASnapshotThatDoesNotDecodeIsNotReadAgain() throws {
+        let dir = try dataDir()
+        let (file, day) = try onlySnapshot(in: dir)
+        let good = try Data(contentsOf: file)
+        try Data(repeating: 0x78, count: good.count).write(to: file)
+        let rule = StaleRule(days: 45)
+        XCTAssertNil(TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day])
+        try good.write(to: file)
+        XCTAssertNil(TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day],
+                     "the unusable record for this name and size stands")
+    }
+
+    /// A load that began before another saved still keeps what the other measured.
+    func testOverlappingLoadsKeepEachOthersMeasurements() throws {
+        let dir = try dataDir()
+        let (_, today) = try onlySnapshot(in: dir)
+        let earlier = now.addingTimeInterval(-10 * 86_400)
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyyMMdd'T'HHmmss"
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        try JSONSerialization.data(withJSONObject: complianceRows).write(
+            to: folder.appendingPathComponent("device-compliance_\(format.string(from: earlier)).json"))
+        let before = SummaryJSONParser.dateFormatter.string(from: earlier)
+        let rule = StaleRule(days: 45)
+        var interleaved = false
+        let first = TrendStore.measureStaleDays(
+            days: [today], rule: rule, dataDir: dir, shouldStop: {
+                if !interleaved {
+                    interleaved = true
+                    _ = TrendStore.snapshotStaleAges(days: [before], rule: rule, dataDir: dir)
+                }
+                return false
+            })
+        XCTAssertNotNil(first.ages[today])
+        let cached = TrendStore.snapshotStaleAges(
+            days: [today, before], rule: rule, dataDir: dir, budget: 0)
+        XCTAssertNotNil(cached[today])
+        XCTAssertNotNil(cached[before], "the overlapping load's entry survived this load's save")
+    }
+
     func testAnInventorySnapshotPastTheCacheAgeIsNotRead() throws {
         let dir = try dataDir(computers: true)
         let summary = try written("", dataDir: dir)

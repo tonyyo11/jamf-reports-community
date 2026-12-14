@@ -261,20 +261,31 @@ enum BoundedFile {
         _ url: URL, limit: Int? = nil, inside root: URL? = nil,
         category: AppLogger.Category = .collect
     ) -> Data? {
+        try? readLoggedResult(url, limit: limit, inside: root, category: category).get()
+    }
+
+    /// `readLogged` that keeps the failure, for a caller that must tell a refusal that will
+    /// repeat (`tooLarge`) from one a later read may not (a read error, a missing file).
+    static func readLoggedResult(
+        _ url: URL, limit: Int? = nil, inside root: URL? = nil,
+        category: AppLogger.Category = .collect
+    ) -> Result<Data, Failure> {
         let limit = limit ?? Self.limit(for: url)
         do {
-            return try read(url, limit: limit, followSymlinks: false, inside: root)
+            return .success(try read(url, limit: limit, followSymlinks: false, inside: root))
         } catch let failure as Failure {
             // EMLINK is logged by the open itself.
-            if failure == .unreadable(ENOENT) || failure == .unreadable(EMLINK) { return nil }
+            if failure == .unreadable(ENOENT) || failure == .unreadable(EMLINK) {
+                return .failure(failure)
+            }
             if failure == .tooLarge { noteSizeRefusal(url, limit: limit) }
             let name = ConfigSchema.displayText(url.lastPathComponent)
             let detail = failure == .tooLarge
                 ? "over \(limit / 1_048_576) MB" : failure.localizedDescription
             AppLogger.event(category, .error, "\(name) not read: \(detail)")
-            return nil
+            return .failure(failure)
         } catch {
-            return nil
+            return .failure(.unreadable(EIO))
         }
     }
 
