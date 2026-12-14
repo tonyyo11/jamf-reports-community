@@ -5814,6 +5814,12 @@ struct ReportEngine: Sendable {
         return (data, FileManager.snapshotDate(of: url, now: now))
     }
 
+    /// Whole hours from `earlier` to `later`, truncated: the one age that `max_cache_age_hours`
+    /// is compared against, by `latestSnapshotURL` and by `inventoryWithheldHours`.
+    static func wholeHours(from earlier: Date, to later: Date) -> Int {
+        Int(later.timeIntervalSince(earlier) / 3600)
+    }
+
     /// The newest snapshot `loadLatestSnapshotData` would read, with its age check, without
     /// reading it: an age test on a 13 MB `computers` file needs only the name.
     static func latestSnapshotURL(
@@ -5850,7 +5856,7 @@ struct ReportEngine: Sendable {
             throw ReportEngineError.snapshotParseError(kind)
         }
         if maxCacheAgeHours > 0 {
-            let ageHours = Int(now.timeIntervalSince(snapshotDate(url)) / 3600)
+            let ageHours = wholeHours(from: snapshotDate(url), to: now)
             if ageHours > maxCacheAgeHours {
                 throw SnapshotCacheExpired(kind: kind, ageHours: ageHours, limitHours: maxCacheAgeHours)
             }

@@ -192,7 +192,7 @@ extension ReportEngine {
         inventory: Date?, layer: Date?, maxCacheAgeHours: Int
     ) -> Int? {
         guard let inventory, let layer, maxCacheAgeHours > 0,
-              Int(layer.timeIntervalSince(inventory) / 3_600) > maxCacheAgeHours
+              wholeHours(from: inventory, to: layer) > maxCacheAgeHours
         else { return nil }
         return maxCacheAgeHours
     }

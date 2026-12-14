@@ -43,4 +43,33 @@ final class InventoryWithheldHoursTests: XCTestCase {
     func testAListOlderThanTheInventoryIsNotWithheld() {
         XCTAssertNil(withheld(hoursNewer: -500, limit: 48))
     }
+
+    /// The summary judges the inventory file against the clock (`latestSnapshotURL`); the store
+    /// judges it against the layer's stamp. Fed the same stamps, they must agree on every hour
+    /// and part-hour around the limit.
+    func testTheSummaryRuleAndTheStoreRuleAgreeAroundTheLimit() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("withheld-\(UUID().uuidString)")
+        let folder = dir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let file = folder.appendingPathComponent("computers_20250101T120000.json")
+        try Data("[]".utf8).write(to: file)
+        let stamp = try XCTUnwrap(FileManager.snapshotDate(of: file))
+        let limit = 48
+        for minutes in stride(from: 47 * 60, through: 50 * 60, by: 15) {
+            let later = stamp.addingTimeInterval(Double(minutes) * 60)
+            let summaryWithholds: Bool
+            do {
+                _ = try ReportEngine.latestSnapshotURL(
+                    kind: "computers", dataDir: dir, maxCacheAgeHours: limit, now: later)
+                summaryWithholds = false
+            } catch is ReportEngine.SnapshotCacheExpired {
+                summaryWithholds = true
+            }
+            let storeWithholds = ReportEngine.inventoryWithheldHours(
+                inventory: stamp, layer: later, maxCacheAgeHours: limit) != nil
+            XCTAssertEqual(storeWithholds, summaryWithholds, "\(minutes) minutes after the stamp")
+        }
+    }
 }
