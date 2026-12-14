@@ -602,7 +602,11 @@ final class WorkspaceStore {
     func revalidateLens(platforms: [DevicePlatform], for loadedProfile: String) {
         guard loadedProfile == profile else { return }
         lensPlatforms = platforms
-        if let lens = platformLens, !platforms.contains(lens) { platformLens = nil }
+        // With fewer than two platforms the control is hidden, so a lens left set could not be
+        // cleared by the person who set it.
+        if let lens = platformLens, !platforms.contains(lens) || !showsPlatformLens {
+            platformLens = nil
+        }
     }
 
     func setProfile(_ id: String) {

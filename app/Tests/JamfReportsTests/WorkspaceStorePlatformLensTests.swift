@@ -13,8 +13,21 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
     private let msp = "meridian-msp"
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
 
+    private nonisolated(unsafe) var savedCards: String?
+
+    override func setUp() {
+        super.setUp()
+        savedCards = UserDefaults.standard.string(forKey: WorkspaceStore.scoreCardsKey)
+    }
+
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        // The score-card selection persists to UserDefaults; put back what a test found.
+        if let savedCards {
+            UserDefaults.standard.set(savedCards, forKey: WorkspaceStore.scoreCardsKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: WorkspaceStore.scoreCardsKey)
+        }
         super.tearDown()
     }
 
@@ -227,5 +240,52 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
             platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: edu)), for: edu)
         XCTAssertGreaterThanOrEqual(store.lensPlatforms.count, 2)
         XCTAssertTrue(store.showsPlatformLens)
+    }
+
+    // MARK: - The lens never edits the stored score cards (spec 2.3)
+
+    private func scoreCardsString() -> String? {
+        UserDefaults.standard.string(forKey: WorkspaceStore.scoreCardsKey)
+    }
+
+    func testSettingTheLensNeverEditsTheStoredSelection() {
+        let store = demoStore()
+        let cardsBefore = store.selectedScoreCards
+        let storedBefore = scoreCardsString()
+
+        chooseIPadOS(in: store)
+        XCTAssertEqual(store.selectedScoreCards, cardsBefore)
+        XCTAssertEqual(scoreCardsString(), storedBefore)
+
+        store.platformLens = nil
+        XCTAssertEqual(store.selectedScoreCards, cardsBefore)
+        XCTAssertEqual(scoreCardsString(), storedBefore)
+    }
+
+    func testMovingOrTogglingACardUnderALensStoresNoPlatformValue() throws {
+        let store = demoStore()
+        chooseIPadOS(in: store)
+        let cards = store.selectedScoreCards
+        let first = try XCTUnwrap(cards.first)
+        let last = try XCTUnwrap(cards.last)
+
+        store.moveScoreCard(first, to: last)
+        store.setScoreCard(.mobileManaged, shown: true)
+        store.setScoreCard(.mobileManaged, shown: false)
+
+        XCTAssertFalse(store.selectedScoreCards.contains(where: \.isPlatformLine))
+        XCTAssertFalse(
+            (scoreCardsString() ?? "").contains(TrendSeries.Metric.platformPrefix))
+    }
+
+    func testALensStaysOnlyWhileTheControlIsOffered() {
+        let store = demoStore()
+        chooseIPadOS(in: store)
+
+        // The workspace now holds one platform: no control to clear a lens, so no lens.
+        report([day("2026-10-20", mobile: devices("iPadOS", 3))], to: store)
+
+        XCTAssertEqual(store.lensPlatforms, [.iPadOS])
+        XCTAssertNil(store.platformLens)
     }
 }
