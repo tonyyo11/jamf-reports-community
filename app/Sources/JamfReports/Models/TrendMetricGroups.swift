@@ -26,4 +26,27 @@ enum TrendMetricGroups {
             TrendSeries.MobileFigure.allCases.map { Metric.mobilePlatform(platform.key, $0) }
         }
     }
+
+    /// What the picker offers: the platforms that head it, the offered figures and their groups.
+    struct PickerOffer {
+        let platforms: [TrendPlatform]
+        let metrics: [Metric]
+
+        var groups: [(group: Metric.Group, metrics: [Metric])] {
+            TrendMetricGroups.grouped(metrics, platforms: platforms)
+        }
+    }
+
+    /// The one composition behind the picker, the opening figure and the tests: the platform list
+    /// (demo reads its own workspace's, never the shared store's, which can hold the last live
+    /// workspace's history), `available` plus that list's platform lines, each through `offer`.
+    @MainActor
+    static func pickerOffer(
+        demoMode: Bool, demoPlatforms: @autoclosure () -> [TrendPlatform],
+        livePlatforms: [TrendPlatform], available: [Metric], offer: ([Metric]) -> [Metric]
+    ) -> PickerOffer {
+        let platforms = demoMode ? demoPlatforms() : livePlatforms
+        return PickerOffer(
+            platforms: platforms, metrics: offer(available) + offer(platformLines(for: platforms)))
+    }
 }

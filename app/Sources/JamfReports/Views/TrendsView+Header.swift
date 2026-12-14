@@ -64,9 +64,7 @@ extension TrendsView {
     // MARK: Metric picker pills
 
     var metricPicker: some View {
-        TrendsMetricPicker(
-            groups: TrendMetricGroups.grouped(pickerMetrics, platforms: pickerPlatforms)
-        ) { metricPill($0) }
+        TrendsMetricPicker(groups: pickerOffer.groups) { metricPill($0) }
     }
 
     /// The metrics this workspace's Trends offers (`TrendMetricOffer`).
@@ -74,16 +72,14 @@ extension TrendsView {
         offered(workspaceStore.availableMetrics)
     }
 
-    /// `availableMetrics` plus the per-platform lines a day carries: what the picker, and so the
-    /// opening figure, choose from. The compared chart reads `availableMetrics`, not this.
-    var pickerMetrics: [TrendSeries.Metric] {
-        availableMetrics + offered(TrendMetricGroups.platformLines(for: pickerPlatforms))
-    }
-
-    /// The platforms that head the picker. Demo reads its own workspace's list, never the
-    /// shared store's, which can hold the last live workspace's history.
-    var pickerPlatforms: [TrendPlatform] {
-        workspaceStore.demoMode ? DemoData.platforms(for: workspaceStore.profile) : trendStore.platforms
+    /// What the picker, and so the opening figure, choose from: `availableMetrics` plus the
+    /// per-platform lines a day carries. The compared chart reads `availableMetrics`, not this.
+    var pickerOffer: TrendMetricGroups.PickerOffer {
+        TrendMetricGroups.pickerOffer(
+            demoMode: workspaceStore.demoMode,
+            demoPlatforms: DemoData.platforms(for: workspaceStore.profile),
+            livePlatforms: trendStore.platforms, available: workspaceStore.availableMetrics,
+            offer: offered)
     }
 
     private func offered(_ candidates: [TrendSeries.Metric]) -> [TrendSeries.Metric] {

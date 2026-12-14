@@ -436,7 +436,7 @@ struct TrendsView: View {
     /// A workspace whose summary lacks the selected metric (School has no Mac figures) shows
     /// its first pill as the hero instead.
     private func ensureOfferedMetric() {
-        let offered = pickerMetrics
+        let offered = pickerOffer.metrics
         if !offered.contains(metric), let first = offered.first {
             metric = first
         }
@@ -455,9 +455,9 @@ struct TrendsView: View {
     }
 
     private func openOnLargestPlatform() {
-        let platforms = pickerPlatforms
-        let groups = TrendMetricGroups.grouped(pickerMetrics, platforms: platforms)
-        if let figure = TrendOpeningFigure.openingMetric(groups: groups, platforms: platforms) {
+        let offer = pickerOffer
+        if let figure = TrendOpeningFigure.openingMetric(
+            groups: offer.groups, platforms: offer.platforms) {
             metric = figure
         }
     }

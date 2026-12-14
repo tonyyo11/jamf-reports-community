@@ -4,6 +4,7 @@ import XCTest
 
 /// The picker's headings and their order, from the figures a workspace offers and its platform
 /// list (`TrendMetricGroups.grouped`), for each kind of workspace.
+@MainActor
 final class TrendMetricGroupsTests: XCTestCase {
     typealias Metric = TrendSeries.Metric
     typealias Group = TrendSeries.Metric.Group
@@ -106,6 +107,53 @@ final class TrendMetricGroupsTests: XCTestCase {
         XCTAssertEqual(Group.platform("Other").title, "Other mobile devices")
     }
 
+    // MARK: pickerOffer
+
+    /// A store that holds another workspace's history: iPadOS and visionOS only.
+    private let liveStore = TrendStore(summaries: TrendFixtureHistory.summaries(), range: .all)
+
+    /// Offers every candidate it is given, so a test sees the composition and not the filter.
+    private let everything: ([Metric]) -> [Metric] = { $0 }
+
+    func testDemoReadsItsOwnPlatformsNotTheSharedStores() {
+        let demo = DemoData.platforms(for: DemoData.org.profile)
+        XCTAssertNotEqual(demo.map(\.key), liveStore.platforms.map(\.key))
+        let offer = TrendMetricGroups.pickerOffer(
+            demoMode: true, demoPlatforms: demo, livePlatforms: liveStore.platforms,
+            available: macs, offer: everything)
+        XCTAssertEqual(offer.platforms.map(\.key), demo.map(\.key))
+        let liveOnly = Set(liveStore.platforms.map(\.key)).subtracting(demo.map(\.key))
+        XCTAssertFalse(liveOnly.isEmpty, "the fixture history has a platform the demo lacks")
+        XCTAssertFalse(offer.metrics.contains { liveOnly.contains($0.mobilePlatformKey ?? "") })
+        XCTAssertTrue(offer.groups.map(\.group).allSatisfy {
+            if case .platform(let key) = $0 { !liveOnly.contains(key) } else { true }
+        })
+    }
+
+    func testLiveReadsTheStoresPlatformsAndNeverBuildsTheDemoList() {
+        var demoRead = false
+        let offer = TrendMetricGroups.pickerOffer(
+            demoMode: false, demoPlatforms: { demoRead = true; return [] }(),
+            livePlatforms: liveStore.platforms, available: macs, offer: everything)
+        XCTAssertFalse(demoRead, "a live workspace must not build the demo fleets")
+        XCTAssertEqual(offer.platforms.map(\.key), liveStore.platforms.map(\.key))
+        XCTAssertEqual(
+            offer.metrics,
+            macs + TrendMetricGroups.platformLines(for: liveStore.platforms))
+    }
+
+    /// The filter sees the available figures and the platform lines as two lists, in that order.
+    func testEachListGoesThroughTheOfferFilter() {
+        var seen: [[Metric]] = []
+        let platforms = [platform("macOS", 5), platform("iOS", 3)]
+        let offer = TrendMetricGroups.pickerOffer(
+            demoMode: false, demoPlatforms: [], livePlatforms: platforms, available: macs,
+            offer: { seen.append($0); return $0.filter { $0 != .stale } })
+        XCTAssertEqual(seen, [macs, TrendMetricGroups.platformLines(for: platforms)])
+        XCTAssertFalse(offer.metrics.contains(.stale))
+        XCTAssertEqual(offer.groups.map(\.group), [.macs, .platform("iOS")])
+    }
+
     func testTheFixedHeadingsReadAsTheDesignNamesThem() {
         XCTAssertEqual(
             [Group.macs, .allMobile, .protect, .securityCloud, .server, .deployment].map(\.title),
@@ -115,6 +163,10 @@ final class TrendMetricGroupsTests: XCTestCase {
 }
 
 private extension TrendSeries.Metric {
+    var mobilePlatformKey: String? {
+        if case .mobilePlatform(let key, _) = self { key } else { nil }
+    }
+
     var mobilePlatformFigure: TrendSeries.MobileFigure? {
         if case .mobilePlatform(_, let figure) = self { figure } else { nil }
     }

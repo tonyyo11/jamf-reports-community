@@ -25,13 +25,14 @@ final class TrendOpeningFigureTests: XCTestCase {
             source: "jamf-cli", mobileDeviceCount: block?.managed, mobile: block)
     }
 
-    /// What `TrendsView.pickerMetrics` offers: two Mac figures, the all-mobile figure and every
+    /// What `TrendsView.pickerOffer` offers: two Mac figures, the all-mobile figure and every
     /// platform line the list holds.
     private func opening(_ platforms: [TrendPlatform], macs: Bool = true) -> Metric? {
-        let offered: [Metric] = (macs ? [.stability, .activeDevices] : [])
-            + [.mobileManaged] + TrendMetricGroups.platformLines(for: platforms)
-        return TrendOpeningFigure.openingMetric(
-            groups: TrendMetricGroups.grouped(offered, platforms: platforms), platforms: platforms)
+        let offer = TrendMetricGroups.pickerOffer(
+            demoMode: false, demoPlatforms: [], livePlatforms: platforms,
+            available: (macs ? [.stability, .activeDevices] : []) + [.mobileManaged],
+            offer: { $0 })
+        return TrendOpeningFigure.openingMetric(groups: offer.groups, platforms: offer.platforms)
     }
 
     func testMacsLargestOpensOnTheFirstMacFigure() {
