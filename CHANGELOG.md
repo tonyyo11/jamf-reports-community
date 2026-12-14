@@ -74,6 +74,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- Jamf School's Overview says what each stale count counts. The Stale tile counts every platform, Macs included ("All platforms · no check-in for more than 30 days"), and the Issues row reads "Stale mobile devices". The row now opens only the mobile devices it counts. A change in a mobile count on the Overview reads "31 (1 more)" instead of "1 more".
 - The Issues block on the Overview reads more plainly. Lines about a figure that is not measured or not collected name its group ("On current OS · Mobile"), so a mobile gap no longer reads as a Mac one. A count says what it counts ("2 devices", "1 alert"), and a count over 0 no longer adds "above 0". A problem that started on the newest day reads "new today", and an older one "since Dec 11 (3 days measured)".
 - The Overview writes every day the same way, such as "Dec 13": the header, the Since last collect section, the mobile card and the score cards no longer mix in "2026-12-13". The collecting line no longer repeats the figures' day, which the Issues heading already names. The Health Audit's mobile findings name their comparison day the same way.
 - Trends no longer shows a second compliance band chart under the main one when mSCP Compliance Bands is picked. Days rebuilt from a partial snapshot are marked on the main chart, and VoiceOver reads them as partial data.

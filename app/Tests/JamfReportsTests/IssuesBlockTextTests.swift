@@ -127,7 +127,7 @@ final class IssuesBlockTextTests: XCTestCase {
         ])
         XCTAssertEqual(
             IssuesBlockText.notCollected(result.notCollected),
-            "Not collected in this workspace: Stale devices · Mobile, On current OS · Mobile, "
+            "Not collected in this workspace: Stale mobile devices · Mobile, On current OS · Mobile, "
                 + "Jailbroken devices · Mobile")
         XCTAssertNil(IssuesBlockText.notCollected([]))
     }
@@ -181,8 +181,8 @@ final class IssuesBlockTextTests: XCTestCase {
             shown: ShownFigure(count: 3, figure: .staleMacs)))
         let school = EnvironmentProducts(products: [.jamfSchool], composition: .unknown)
         XCTAssertNil(IssueFigure.staleMacs.query(shown: 3, in: school))
-        XCTAssertEqual(IssueFigure.staleDevices.query(shown: 4, in: school)?.platforms, [],
-                       "a School workspace holds only School devices")
+        XCTAssertEqual(IssueFigure.staleDevices.query(shown: 4, in: school)?.platforms,
+                       DevicePlatform.mobile, "School's summary counts its Macs apart")
         XCTAssertNil(IssueFigure.protectHighAlerts.query(shown: 2, in: school), "alerts, not devices")
     }
 

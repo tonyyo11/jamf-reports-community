@@ -86,8 +86,10 @@ enum IssueFigure: String, CaseIterable, Sendable {
     /// The device list behind a crossed row; nil for alerts, which are not devices, and for stale
     /// Macs on Jamf School. A count carries the figure shown; a share does not, because a
     /// percentage cannot be compared with a list count. On current OS opens the devices behind.
+    /// A mobile figure lists mobile devices on Jamf School too: School's summary counts its Macs
+    /// apart, so a list of every School device would hold more than the row's count.
     func query(shown count: Int?, in products: EnvironmentProducts) -> DeviceQuery? {
-        let mobile: Set<DevicePlatform> = products.isSchool ? [] : DevicePlatform.mobile
+        let mobile = DevicePlatform.mobile
         func list(
             _ platforms: Set<DevicePlatform>, _ predicate: DevicePredicate,
             _ figure: ShownFigure.Figure? = nil
@@ -116,7 +118,7 @@ enum IssueFigure: String, CaseIterable, Sendable {
         case .fileVault: L("FileVault")
         case .patch: L("Patch compliance")
         case .staleMacs: L("Stale Macs")
-        case .staleDevices: L("Stale devices")
+        case .staleDevices: L("Stale mobile devices")
         case .onCurrentOS: L("On current OS")
         case .jailbroken: L("Jailbroken devices")
         case .protectHighAlerts: L("High-severity open alerts")

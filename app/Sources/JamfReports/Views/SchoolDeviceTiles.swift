@@ -34,7 +34,8 @@ struct SchoolDeviceTiles: View {
                      actionHint: hint(.supervised, L("supervised devices")))
             StatTile(label: L("Stale"),
                      value: "\(values.stale)",
-                     sub: L("No check-in for more than \(values.staleDays) days"),
+                     // Every platform, Macs included; the issues block counts mobile apart.
+                     sub: L("All platforms · no check-in for more than \(values.staleDays) days"),
                      fillsHeight: true,
                      action: action(.stale, available: true),
                      actionHint: hint(.stale, L("stale devices")))

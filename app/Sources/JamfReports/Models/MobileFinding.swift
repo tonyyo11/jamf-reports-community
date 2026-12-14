@@ -90,13 +90,13 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
     }
 
     /// "3 fewer than on 2026-10-18", for the card's change against the previous summary.
-    /// With no `date` it reads "3 fewer": the Overview's rows sit under a caption that names
-    /// both days.
+    /// With no `date` it reads "31 (3 fewer)", the count before its change: the Overview's rows
+    /// sit under a caption that names both days.
     static func changeText(current: Int, previous: Int, since date: String?) -> String {
         let difference = current - previous, size = abs(difference)
         guard let date else {
             if difference == 0 { return L("No change") }
-            return difference < 0 ? L("\(size) fewer") : L("\(size) more")
+            return difference < 0 ? L("\(current) (\(size) fewer)") : L("\(current) (\(size) more)")
         }
         if difference == 0 { return L("No change since \(date)") }
         return (difference < 0 ? L("\(size) fewer than on \(date)") : L("\(size) more than on \(date)"))

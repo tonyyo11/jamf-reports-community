@@ -381,8 +381,8 @@ final class FleetChangeSurfaceTests: XCTestCase {
             "On current OS",
         ], "Apple TVs are on one day only, so that row is left out")
         XCTAssertEqual(mobile.rows.map(\.value), [
-            "3 more", "No change",
-            "2 more", "2 fewer",
+            "43 (3 more)", "No change",
+            "32 (2 more)", "3 (2 fewer)",
             "No change", "84% → 81%",
         ])
         XCTAssertEqual(Set(mobile.rows.map(\.id)).count, mobile.rows.count)
