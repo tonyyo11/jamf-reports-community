@@ -680,8 +680,8 @@ whenever those snapshots exist.
 The Compliance Benchmarks and DDM Blueprints screens do not share one test. Compliance
 Benchmarks and the blueprint sections need a Platform API profile; the DDM screen works on
 any profile, from the per-device scan or from inventory saying DDM is enabled. The
-Platform API left Settings → Experimental Features when it became a supported connection;
-a leftover stored opt-in is ignored.
+Platform API is a supported connection with no switch of its own; a leftover stored
+opt-in from an earlier version is ignored.
 
 Those are the only gates. There is no `platform.enabled` setting (a Config screen switch of
 that name changed nothing and was removed in 2.9), and

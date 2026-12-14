@@ -598,9 +598,7 @@ ai:
 #   jamf-cli config add-profile <name> --auth-method platform \
 #     --url https://<region>.api.jamfcloud.com --environment-id <id>
 # A tenant-level profile (--tenant-id) skips compliance-rules, compliance-devices
-# and blueprint-status, which Jamf Account does not grant at that level. The
-# Compliance Benchmarks and DDM Blueprints screens are also behind Settings →
-# Experimental Features → Platform API.
+# and blueprint-status, which Jamf Account does not grant at that level.
 #
 # Leave compliance_benchmarks empty to collect every benchmark on the tenant, or
 # list titles to collect only those. Titles match exactly and are case-sensitive
