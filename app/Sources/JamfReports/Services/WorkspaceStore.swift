@@ -577,9 +577,18 @@ final class WorkspaceStore {
 
     // MARK: Profile switching
 
-    func setProfile(_ id: String) {
+    /// What a screen holds for one workspace: its device rows and verdicts, the change-filter
+    /// results and any list or reduce a screen queued for it. Every path that changes the
+    /// workspace or the demo state drops it, so the new one never shows the old one's.
+    private func clearWorkspaceState() {
         pendingAccountNameReduce = nil
         pendingDeviceQuery = nil
+        changeFilterCache = [:]
+        fleetDevices.clear()
+    }
+
+    func setProfile(_ id: String) {
+        clearWorkspaceState()
         // An `.error` profile never becomes active: a case variant's paths reach
         // another profile's folder, and Audit and Refresh write there unchecked.
         if profiles.first(where: { $0.name == id })?.status == .error {
@@ -596,8 +605,6 @@ final class WorkspaceStore {
         profile = id
         authStatus = nil
         if switched { refreshWorkspaceHealth() }
-        changeFilterCache = [:]
-        fleetDevices.clear()
         if !demoMode {
             org = Self.org(for: profiles.first(where: { $0.name == id }))
             // PR-24: a profile switch backfills the new profile's Refresh-tier
@@ -655,6 +662,13 @@ final class WorkspaceStore {
             profile = DemoData.org.profile
             profiles = DemoData.cliProfiles
             schedules = DemoData.scheduledRuns
+            if !wasDemo {
+                // As `setDemoMode(true)`: the live workspace's rows, config and health strip
+                // would otherwise label the demo until the next load.
+                clearWorkspaceState()
+                AutomationHealthModel.shared.clearWorkspaceState()
+                applyDemoConfig()
+            }
         } else {
             demoMode = false
             refreshToolStatus()
@@ -667,6 +681,7 @@ final class WorkspaceStore {
                 profile = next
                 switched = true
             }
+            if wasDemo || switched { clearWorkspaceState() }
             org = Self.org(for: real.first(where: { $0.name == profile }))
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
@@ -698,8 +713,7 @@ final class WorkspaceStore {
     }
 
     func setDemoMode(_ enabled: Bool) {
-        pendingAccountNameReduce = nil
-        fleetDevices.clear()
+        clearWorkspaceState()
         UserDefaults.standard.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {
             if !demoMode { profileBeforeDemo = profile }
