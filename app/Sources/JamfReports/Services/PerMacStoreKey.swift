@@ -5,7 +5,12 @@ import Foundation
 /// folder's resolved path, in hex. A link to the folder and the folder itself share a key.
 enum PerMacStoreKey {
     static func forDataDir(_ dataDir: URL) -> String {
-        let path = dataDir.resolvingSymlinksInPath().standardizedFileURL.path
-        return SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
+        SHA256.hash(data: Data(resolvedPath(dataDir).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The key's input, for a record that names the folder it was made for.
+    static func resolvedPath(_ dataDir: URL) -> String {
+        dataDir.resolvingSymlinksInPath().standardizedFileURL.path
     }
 }
