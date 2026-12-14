@@ -16,6 +16,9 @@ struct ProtectView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var snapshot: ProtectDashboardService.Snapshot = .empty
+    /// The age bands and the ordered alerts for `snapshot`, made where it is decoded: both parse
+    /// every alert's date, which a body would repeat on each render.
+    @State private var alertViews = AlertViews.empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
@@ -152,6 +155,23 @@ struct ProtectView: View {
 
     // MARK: - Data loading
 
+    struct AlertViews: Sendable {
+        let ages: [ProtectDashboardService.AgeBandCount]?
+        let recent: [ProtectAlertRow]
+        static let empty = AlertViews(ages: nil, recent: [])
+
+        init(ages: [ProtectDashboardService.AgeBandCount]?, recent: [ProtectAlertRow]) {
+            self.ages = ages
+            self.recent = recent
+        }
+
+        init(_ snapshot: ProtectDashboardService.Snapshot, asOf: Date?) {
+            self.init(
+                ages: ProtectDashboardService.openAlertAges(snapshot.alerts, asOf: asOf),
+                recent: ProtectDashboardService.recentAlerts(snapshot.alerts))
+        }
+    }
+
     /// Decodes off the main thread; the task is cancelled when `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
@@ -159,21 +179,27 @@ struct ProtectView: View {
         if loadedSource != source {
             loadedSource = nil
             snapshot = .empty
+            alertViews = .empty
             environment = .none
         }
         // The demo's rows are drawn by the same code as a live tenant's, and its
         // counts are taken from those rows.
         if workspace.demoMode {
             snapshot = DemoData.protectSnapshot
+            alertViews = AlertViews(snapshot, asOf: DemoData.referenceDate)
             environment = .none
         } else {
             guard let loaded = await ScreenLoad.paint(
                 stillCurrent: { source == dataSource },
-                read: { (ProtectDashboardService.load(profile: profile),
-                         EnvironmentProfiles.read(workspace: profile)) }
+                read: {
+                    let snapshot = ProtectDashboardService.load(profile: profile)
+                    return (snapshot, EnvironmentProfiles.read(workspace: profile),
+                            AlertViews(snapshot, asOf: snapshot.sourceDates["protect-alerts"]))
+                }
             ) else { return }
             snapshot = loaded.0
             environment = loaded.1
+            alertViews = loaded.2
         }
         loadedSource = source
     }
@@ -352,14 +378,11 @@ struct ProtectView: View {
 
     // MARK: - Open alerts by age
 
-    /// The alerts file's own date. The demo's alerts are aged from the demo's reference date,
-    /// not today's, so the card reads the same whenever the demo is open.
-    private var alertsDate: Date? {
-        workspace.demoMode ? DemoData.referenceDate : snapshot.sourceDates["protect-alerts"]
-    }
+    // The ages are aged against the alerts file's own date; the demo's against its reference
+    // date, not today's, so the card reads the same whenever the demo is open (see `load`).
 
     private var openAlertAgeCard: some View {
-        let ages = ProtectDashboardService.openAlertAges(snapshot.alerts, asOf: alertsDate)
+        let ages = alertViews.ages
         let open = snapshot.openAlertCount
         return Card {
             VStack(alignment: .leading, spacing: 12) {
@@ -563,7 +586,7 @@ struct ProtectView: View {
                     trailing: snapshot.alerts.count > 50
                         ? L("Showing 50 of \(snapshot.alerts.count)") : nil)
 
-                let sortedAlerts = ProtectDashboardService.recentAlerts(snapshot.alerts)
+                let sortedAlerts = alertViews.recent
 
                 if !sortedAlerts.isEmpty {
                     VStack(spacing: 0) {
