@@ -24,7 +24,7 @@ final class ProvenanceBadgeTests: XCTestCase {
             sources: ["computers": "cache", "patch-status": "live"]
         )
         // 1 cached — note must appear in the label
-        XCTAssertTrue(badge.label.contains("2026-06-01"))
+        XCTAssertTrue(badge.label.contains(IssuesBlockText.day("2026-06-01")))
         XCTAssertTrue(badge.label.contains("cached"))
     }
 
