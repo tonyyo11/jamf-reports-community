@@ -299,7 +299,7 @@ struct SecurityCloudCorrelation: Sendable {
     }
 
     /// A record carrying only a UDID, for a device whose snapshot offers nothing else to join on.
-    private static func udidRecord(_ udid: String?, source: String) -> DeviceInventoryRecord {
+    static func udidRecord(_ udid: String?, source: String) -> DeviceInventoryRecord {
         var record = DeviceInventoryRecord.empty(id: source, source: source)
         record.udid = udid ?? ""
         return record

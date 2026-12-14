@@ -30,6 +30,11 @@ struct FleetDevice: Sendable, Equatable, Identifiable {
     /// Macs only: the `ManagementHealth` findings whose Macs include this one.
     var managementFindings: Set<ManagementHealth.Finding> = []
     var protect: ProtectFacts?
+    /// The matched Security Cloud risk row; nil when no row matches or the layer is not matched.
+    var securityCloud: SecurityCloudFacts?
+    /// Per layer, whether a record of it names this device and why not. No entry: the layer's
+    /// product is not in the workspace, or does not run on this platform.
+    var layers: [SecurityLayer: LayerState] = [:]
     var groups = DeviceGroups()
     /// Most severe first (`AttentionReason.allInOrder`).
     var reasons: [AttentionReason] = []
@@ -121,6 +126,46 @@ enum Reading<Value: Sendable & Equatable>: Sendable, Equatable {
 enum NotCollectedReason: Sendable, Equatable, Hashable {
     case neverCollected, turnedOff, needsProduct(String), needsPlatformAPI
     case unreadable(String), collectFailed(Date)
+    /// The device's source holds no value the layer joins on.
+    case noJoinKey(JoinGap)
+    /// The layer's list is newer than the inventory by more than `max_cache_age_hours`, so the
+    /// match is left out (the summary's rule).
+    case inventoryOlderThanSource(hours: Int)
+}
+
+/// Why a device cannot be joined to Security Cloud. A type, not prose: the reason is compared
+/// and used as a dictionary value.
+enum JoinGap: Sendable, Hashable {
+    case schoolManagementID, mobileListWithoutUDID
+}
+
+/// The products whose records the device list joins to a device.
+enum SecurityLayer: String, Codable, Hashable, Sendable {
+    case protect, securityCloud
+}
+
+/// What one layer says about one device.
+enum LayerState: Sendable, Equatable {
+    /// A record of the layer names this device.
+    case record
+    /// The layer was read and no record names it.
+    case noRecord
+    /// The device carries no identifier the layer joins on, or only a placeholder one.
+    case noIdentifier
+    /// A record could be this device and others.
+    case ambiguous
+    case notCollected(NotCollectedReason)
+}
+
+/// The Security Cloud row that describes a device, as written; `riskCategory` is lowercased
+/// where it is counted (`SecurityRiskRow.riskCounts`).
+struct SecurityCloudFacts: Sendable, Equatable {
+    var riskCategory: String?
+    var status: String?
+    var connectorState: String?
+    var deploymentState: String?
+    var osType: String?
+    var lastDnsTraffic: Date?
 }
 
 struct LastContact: Sendable, Equatable {

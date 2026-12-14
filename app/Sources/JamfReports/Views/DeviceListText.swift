@@ -173,6 +173,17 @@ enum DeviceListText {
         case .unreadable: L("could not be read")
         case .collectFailed(let date):
             L("collect failed \(date.formatted(date: .abbreviated, time: .omitted))")
+        case .noJoinKey(.schoolManagementID):
+            L("""
+                not matchable: Jamf School devices reach Security Cloud by management ID, \
+                which is not collected
+                """)
+        case .noJoinKey(.mobileListWithoutUDID):
+            L("not matchable: the mobile device list carries no UDID")
+        case .inventoryOlderThanSource(let hours):
+            hours == 1
+                ? L("not matched: the inventory is more than \(hours) hour older than this list")
+                : L("not matched: the inventory is more than \(hours) hours older than this list")
         }
     }
 

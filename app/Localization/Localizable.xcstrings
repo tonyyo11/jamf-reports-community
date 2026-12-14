@@ -174028,6 +174028,166 @@
         }
       }
     },
+    "not matchable: Jamf School devices reach Security Cloud by management ID, which is not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zuordenbar: Jamf School-Geräte erreichen Security Cloud über die Verwaltungs-ID, die nicht erfasst wird"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se puede asociar: los dispositivos de Jamf School llegan a Security Cloud mediante el ID de gestión, que no se recopila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "association impossible : les appareils Jamf School rejoignent Security Cloud par l’ID de gestion, qui n’est pas collecté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associabile: i dispositivi Jamf School raggiungono Security Cloud tramite l’ID di gestione, che non viene raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合できません: Jamf School のデバイスは管理 ID で Security Cloud に対応付けられますが、この ID は収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é possível associar: os dispositivos do Jamf School chegam ao Security Cloud pelo ID de gerenciamento, que não é coletado"
+          }
+        }
+      }
+    },
+    "not matchable: the mobile device list carries no UDID" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zuordenbar: die Liste der Mobilgeräte enthält keine UDID"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se puede asociar: la lista de dispositivos móviles no incluye el UDID"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "association impossible : la liste des appareils mobiles ne contient pas d’UDID"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associabile: l’elenco dei dispositivi mobili non contiene l’UDID"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合できません: モバイルデバイスの一覧に UDID が含まれていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é possível associar: a lista de dispositivos móveis não contém UDID"
+          }
+        }
+      }
+    },
+    "not matched: the inventory is more than %lld hour older than this list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zugeordnet: das Inventar ist mehr als %lld Stunde älter als diese Liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no asociado: el inventario es más de %lld hora más antiguo que esta lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associé : l’inventaire est antérieur de plus de %lld heure à cette liste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associato: l’inventario è più vecchio di questa lista di oltre %lld ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合されません: インベントリがこの一覧より %lld 時間を超えて古くなっています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não associado: o inventário é mais de %lld hora mais antigo que esta lista"
+          }
+        }
+      }
+    },
+    "not matched: the inventory is more than %lld hours older than this list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zugeordnet: das Inventar ist mehr als %lld Stunden älter als diese Liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no asociado: el inventario es más de %lld horas más antiguo que esta lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associé : l’inventaire est antérieur de plus de %lld heures à cette liste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associato: l’inventario è più vecchio di questa lista di oltre %lld ore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合されません: インベントリがこの一覧より %lld 時間を超えて古くなっています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não associado: o inventário é mais de %lld horas mais antigo que esta lista"
+          }
+        }
+      }
+    },
     "not read: %@ has no grace period" : {
       "localizations" : {
         "de" : {

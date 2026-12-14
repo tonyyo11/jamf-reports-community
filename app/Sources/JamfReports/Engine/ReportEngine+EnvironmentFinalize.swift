@@ -184,6 +184,19 @@ extension ReportEngine {
         return nil
     }
 
+    /// The hours a layer's list is allowed to be newer than its inventory, when it is newer by
+    /// more: the summary's rule (`staleInventoryKind`) read from two stamps, so the device store
+    /// judges a match from the stamps its facts are cached on, not from the clock. Nil when
+    /// either stamp is missing, the limit is 0 or less (no limit) or the list is not too new.
+    static func inventoryWithheldHours(
+        inventory: Date?, layer: Date?, maxCacheAgeHours: Int
+    ) -> Int? {
+        guard let inventory, let layer, maxCacheAgeHours > 0,
+              Int(layer.timeIntervalSince(inventory) / 3_600) > maxCacheAgeHours
+        else { return nil }
+        return maxCacheAgeHours
+    }
+
     /// One `[info]` line, never `[partial]`: a match left out for old inventory is not a failure.
     private static func logMatchLeftOut(
         _ product: String, kind: String, hours: Int,

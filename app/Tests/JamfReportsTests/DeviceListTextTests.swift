@@ -253,4 +253,21 @@ final class DeviceListTextTests: XCTestCase {
             DeviceGroup(name: "x", rows: Array(rows.prefix(25)))))
         XCTAssertFalse(DeviceTable.startsExpanded(DeviceGroup(name: "x", rows: rows)))
     }
+
+    func testTheLayerReasonsSayWhyADeviceIsNotMatched() {
+        XCTAssertEqual(
+            DeviceListText.reasonText(.noJoinKey(.schoolManagementID)),
+            "not matchable: Jamf School devices reach Security Cloud by management ID, "
+                + "which is not collected")
+        XCTAssertEqual(
+            DeviceListText.reasonText(.noJoinKey(.mobileListWithoutUDID)),
+            "not matchable: the mobile device list carries no UDID")
+        XCTAssertEqual(
+            DeviceListText.reasonText(.inventoryOlderThanSource(hours: 48)),
+            "not matched: the inventory is more than 48 hours older than this list")
+        XCTAssertEqual(
+            DeviceListText.reasonText(.inventoryOlderThanSource(hours: 1)),
+            "not matched: the inventory is more than 1 hour older than this list")
+        XCTAssertFalse(DeviceListText.isWarning(.inventoryOlderThanSource(hours: 48)))
+    }
 }
