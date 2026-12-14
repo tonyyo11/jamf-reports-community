@@ -290,6 +290,13 @@ versions in this repository map to git tags.
 - Run state files, the daily summary, the shared-workspace claim, the retention marker and the device lookup cache's freshness file are now written readable by your user account only (0600), as the permission sweep after a run leaves them. Before, they were written at the default 0644 until that sweep, and kept it when a run stopped before the sweep. New folders inside the workspace are created owner-only (0700); the sweep tightens existing ones, and a finished workspace merge tightens the `_merged` folder. A report or retention archive folder outside the workspace keeps the default mode.
 - The upgrade step now also makes the default `~/Jamf-Reports` folder readable by your user account only (0700). Older builds created it at 0755, so other accounts on the Mac could list workspace names; new installs already create it owner-only. A workspaces folder you chose yourself, a link, or one on shared storage keeps its mode.
 - On a workspace marked shared only by `shared_workspace.enabled: true`, a config.yaml that does not decode no longer lets two Macs collect at the same time: the collect still takes the shared-workspace claim and checks for a peer's recent collect.
+- A Security Posture exposure row's link lists every Mac on that release, including ones that report it as "26.7.0" when the row says "26.7".
+- Server Health keeps the volume purchasing locations that need action (used up, then not reporting licences, then fewest left) when it shows only five.
+- Config Doctor ends its list of text-list problems with "N more problems not shown" when there are more than 20.
+- A host name or app version a Mac on shared storage writes can no longer pass for a run-log marker or fill a Config Doctor row: the host's short id is filtered like its name, and the version is cut to 32 characters. A folder the config names that the app cannot resolve is now logged and shown with fixed wording instead of the config's own text.
+- The legacy-residue sweep and the workspace upgrade step wait for the next launch when the app opens in demo mode, so demo mode changes nothing on this Mac.
+- A School collect that crosses midnight is dated by the day it began, as the Jamf Pro collect is: its summary, the once-a-day device scan, the source refresh stamps and the history marker agree. Protect and Security Cloud collects take the same day.
+- A last-contact date ahead of this Mac's clock reads as 0 days in the Devices list, the Groups analysis age and the dashboard, as the HTML report already did, instead of -1.
 
 ## [2.12.0] - 2026-11-23
 
