@@ -245,6 +245,7 @@ struct AuditView: View {
                         ("Config", L("Config Doctor"), "stethoscope")
                     ]
                 )
+                .layoutPriority(1)
 
                 if selectedTab == 0 {
                     HStack(spacing: 8) {
@@ -258,7 +259,8 @@ struct AuditView: View {
                             .focused($isSearchFocused)
                     }
                     .padding(.horizontal, 10)
-                    .frame(width: 240, height: 28)
+                    .frame(minWidth: 120, idealWidth: 240, maxWidth: 240)
+                    .frame(height: 28)
                     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
@@ -621,7 +623,7 @@ struct AuditView: View {
                                     .frame(width: 3)
                                     .frame(maxHeight: .infinity)
                                 severityIcon(f.severity)
-                                Text(f.label).font(.callout.weight(.semibold)).help(f.label)
+                                Text(f.label).font(.callout.weight(.semibold)).lineLimit(2).help(f.label)
                                 if newFindingKeys.contains(f.driftKey) {
                                     Pill(text: L("New"), tone: .gold, icon: "sparkle")
                                         .transition(.scale.combined(with: .opacity))
@@ -632,15 +634,15 @@ struct AuditView: View {
                         }
                         // The table shares spare width out evenly, so the three middle columns
                         // are capped and the two text columns take what is left.
-                        .width(min: 190, ideal: 190, max: 220)
+                        .width(min: 150, ideal: 190, max: 220)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
-                        .width(min: 70, ideal: 78, max: 90)
+                        .width(min: 64, ideal: 78, max: 90)
                         TableColumn("Category", value: \.category) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
-                        .width(min: 64, ideal: 68, max: 100)
+                        .width(min: 56, ideal: 68, max: 100)
                         TableColumn("Affected", value: \.affected) { f in
                             AffectedBar(
                                 value: f.affected,
@@ -650,24 +652,27 @@ struct AuditView: View {
                             )
                             .countHelp(.auditAffected(f))
                         }
-                        .width(min: 80, ideal: 90, max: 120)
+                        .width(min: 64, ideal: 90, max: 120)
                         TableColumn("Recommendation") { f in
-                            HStack(spacing: 8) {
-                                Text(f.recommendation)
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                                    .lineLimit(1)
-                                    .help(f.recommendation)
-                                Spacer(minLength: 0)
-                                PNPButton(title: L("Details"), icon: "info.circle", size: .sm) {
-                                    selectedFinding = f
-                                }
-                            }
+                            Text(f.recommendation)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.Text.tertiary(contrast))
+                                .lineLimit(2)
+                                .help(f.recommendation)
                         }
-                        .width(min: 160, ideal: 260)
+                        .width(min: 100, ideal: 260)
+                        TableColumn("") { f in
+                            Button { selectedFinding = f } label: {
+                                Image(systemName: "info.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .help(L("Details"))
+                            .accessibilityLabel(L("Details"))
+                        }
+                        .width(28)
                     }
                     .pageTableHeight(
-                        rows: filteredFindings.count, rowHeight: PageTableMetrics.richRowHeight)
+                        rows: filteredFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight)
                     .popover(item: $selectedFinding) { finding in
                         FindingDetailPopover(finding: finding, tone: pillTone(finding.severity))
                     }
