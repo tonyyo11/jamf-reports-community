@@ -24,6 +24,12 @@ enum PageTableMetrics {
     /// The Overview Recent Activity rows, which hold pills (measured 26 in a render at 640 pt);
     /// sized at `richRowHeight` the table drew a blank strip under its last Mac.
     static let activityRowHeight: CGFloat = 26
+    /// The Devices name cell's minimum height: two lines (name, then model and kind), so a row
+    /// without a second line is as tall as one with it and the computed height is exact.
+    static let deviceNameMinHeight: CGFloat = 34
+    /// A Devices row (measured 42 in a render at 640 pt, 2026-12-14). Sized at
+    /// `rowHeight` the table clipped its last two rows under its own scroller.
+    static let deviceRowHeight: CGFloat = 42
     /// The horizontal scroller a table shows when its columns are wider than the card; it sits
     /// over the last row unless the height leaves room. Added only for a table that says it
     /// scrolls sideways (`scrollsSideways`): on a table that fits it showed as an empty striped

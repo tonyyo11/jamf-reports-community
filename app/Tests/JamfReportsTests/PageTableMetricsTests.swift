@@ -57,6 +57,18 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertEqual(PageTableMetrics.wrappedRowHeight, 42)
     }
 
+    /// Devices rows hold a two-line name cell; sized at the one-line 28 the table clipped its
+    /// last rows under its own scroller (6 Macs showed 4).
+    func testDevicesTableHeightUsesTheTwoLineRowHeight() {
+        XCTAssertEqual(PageTableMetrics.deviceRowHeight, 42)
+        XCTAssertGreaterThanOrEqual(
+            PageTableMetrics.deviceRowHeight, PageTableMetrics.deviceNameMinHeight + 8)
+        let height = PageTableMetrics.height(
+            rows: 6, rowHeight: PageTableMetrics.deviceRowHeight, viewport: 900)
+        XCTAssertEqual(height, 32 + 14 + 6 * 42)
+        XCTAssertGreaterThan(height, PageTableMetrics.height(rows: 6, viewport: 900))
+    }
+
     func testTallerRowsScaleTheContentHeight() {
         XCTAssertEqual(PageTableMetrics.contentHeight(rows: 4, rowHeight: 40), 206)
     }

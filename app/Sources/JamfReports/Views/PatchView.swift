@@ -313,7 +313,7 @@ struct PatchView: View {
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .lineLimit(1)
-                            .truncationMode(.middle)
+                            .truncationMode(.tail)
                             .help(title.latest)
                     }
                     .width(min: 56, ideal: 60, max: 72)

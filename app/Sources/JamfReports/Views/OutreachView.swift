@@ -272,6 +272,7 @@ struct OutreachView: View {
                                         .lineLimit(1)
                                         .foregroundStyle(Theme.Colors.fg)
                                 }
+                                .frame(minHeight: PageTableMetrics.deviceNameMinHeight, alignment: .leading)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityLabel("\(device.displayName), device name")
                             }
@@ -328,7 +329,9 @@ struct OutreachView: View {
                         }
                         .width(min: 80, ideal: 80)
                     }
-                    .pageTableHeight(rows: devices.count, scrollsSideways: true)
+                    .pageTableHeight(
+                        rows: devices.count, rowHeight: PageTableMetrics.deviceRowHeight,
+                        scrollsSideways: true)
                     .contextMenu(forSelectionType: DeviceInventoryRecord.ID.self) { ids in
                         if let id = ids.first, let device = devices.first(where: { $0.id == id }) {
                             Button(L("Copy Name")) { copy(text: device.displayName, then: L("Copied name")) }

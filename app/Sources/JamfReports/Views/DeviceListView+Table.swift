@@ -142,6 +142,7 @@ private struct DeviceTableCell: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.Colors.fg)
                     .lineLimit(1)
+                    .frame(minHeight: PageTableMetrics.deviceNameMinHeight, alignment: .leading)
             }
         }
     }

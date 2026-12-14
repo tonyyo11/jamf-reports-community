@@ -139,7 +139,8 @@ struct DeviceListView: View {
             // Every row up to a screenful, as the other page tables size (a fixed height
             // stopped a tall window at about 15 rows); group headers count as rows.
             .pageTableHeight(
-                rows: computed.result.rows.count + (computed.result.groups?.count ?? 0))
+                rows: computed.result.rows.count + (computed.result.groups?.count ?? 0),
+                rowHeight: PageTableMetrics.deviceRowHeight)
         } else if Self.onlyNeedsAttention(computed.query) {
             Text(DeviceListText.nothingToDo(notChecked: DeviceListText.notChecked(
                 notCollected: store.notCollected, unreadable: store.unreadable)))
@@ -447,6 +448,11 @@ struct DeviceListComputed: Sendable {
 
 #if DEBUG
 #Preview("Devices") { pagePreview(DeviceListView()) }
+
+// Eight Macs: every row has to show, with no inner scroller (the name cell is two lines tall).
+#Preview("Devices: Macs") {
+    pagePreview(DeviceListView(query: DeviceQuery(platforms: [.macOS])))
+}
 
 // The demo has no prestage source, so the list shows the "not available" note.
 #Preview("Devices: No prestage, not available") {

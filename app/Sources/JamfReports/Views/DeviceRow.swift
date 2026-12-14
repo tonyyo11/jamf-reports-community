@@ -44,6 +44,7 @@ struct DeviceCell: View {
             }
         }
         .padding(.vertical, 2)
+        .frame(minHeight: PageTableMetrics.deviceNameMinHeight, alignment: .leading)
     }
 
     /// Why a "Not collected" cell has no value; empty for any other cell.
