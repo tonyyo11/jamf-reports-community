@@ -369,4 +369,18 @@ final class MobileOnlySummaryReaderTests: XCTestCase {
         XCTAssertEqual(glance.omission, "the fleet has no Macs, and the six figures are Mac figures")
         XCTAssertTrue(glance.html.isEmpty)
     }
+
+    /// The Live Workspace tile counts every summary, as the sidebar badge does, whatever the range.
+    @MainActor
+    func testSummaryCountIgnoresTheChartRange() {
+        func day(_ date: String) -> DailySummary {
+            DailySummary(date: date, totalDevices: 1, fileVaultPct: nil, compliancePct: nil,
+                         staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+        }
+        let store = TrendStore(summaries: [day("2025-01-02"), day("2026-12-10"), day("2026-12-13")],
+                               range: .w4)
+        XCTAssertLessThan(store.filteredSummaries.count, 3)
+        XCTAssertEqual(store.summaryCount, 3)
+        XCTAssertEqual(store.oldestSummaryDay, "2025-01-02")
+    }
 }

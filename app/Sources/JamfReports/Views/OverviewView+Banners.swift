@@ -176,21 +176,27 @@ extension OverviewView {
                 }
 
                 HStack(spacing: 12) {
+                    // Paths stay in the help tag, off a screen that is presented or captured.
                     liveStateTile(
                         label: "jamf-cli",
                         value: workspace.jamfCLIVersion ?? L("Missing"),
-                        sub: workspace.jamfCLIPath ?? L("Not found"),
-                        ok: workspace.jamfCLIPath != nil
+                        sub: workspace.jamfCLIPath == nil ? L("Not found") : L("Installed"),
+                        ok: workspace.jamfCLIPath != nil,
+                        help: workspace.jamfCLIPath
                     )
+                    // Every summary, as the sidebar's Trends badge counts them, not the chart range.
                     liveStateTile(
                         label: L("Trend summaries"),
-                        value: "\(trendStore.filteredSummaries.count)",
-                        sub: WorkspaceRootStore.displayPath(profile: workspace.profile) + "/",
-                        ok: !trendStore.filteredSummaries.isEmpty
+                        value: "\(trendStore.summaryCount)",
+                        sub: trendStore.oldestSummaryDay.map {
+                            L("since \(IssuesBlockText.day($0))")
+                        } ?? L("None yet"),
+                        ok: trendStore.summaryCount > 0,
+                        help: WorkspaceRootStore.displayPath(profile: workspace.profile) + "/"
                     )
                 }
 
-                if trendStore.filteredSummaries.isEmpty {
+                if trendStore.summaryCount == 0 {
                     Divider().background(Theme.Colors.hairline)
                     Text("No cached tenant summaries are available for this profile yet.")
                         .font(.footnote)
@@ -200,7 +206,9 @@ extension OverviewView {
         }
     }
 
-    private func liveStateTile(label: String, value: String, sub: String, ok: Bool) -> some View {
+    private func liveStateTile(
+        label: String, value: String, sub: String, ok: Bool, help: String?
+    ) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Kicker(text: label, tone: ok ? .teal : .muted)
             Text(value)
@@ -218,5 +226,6 @@ extension OverviewView {
                 .strokeBorder(ok ? Theme.Colors.hairlineStrong : Theme.Colors.warn.opacity(0.45), lineWidth: 0.5)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .help(help ?? "")
     }
 }

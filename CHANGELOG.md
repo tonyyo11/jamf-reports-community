@@ -637,6 +637,7 @@ files another Mac writes into a shared workspace.
 
 ### Fixed
 
+- The Overview's Live Workspace card counts every trend summary, the same number as the sidebar's Trends badge, and says since when. The jamf-cli tile shows the version. File paths moved into the tiles' tooltips, so they stay off a presented or captured screen.
 - Counts of one no longer read "1 devices" or "1 versions" on the Overview, Compliance, Patch, Extension Attributes and Trends screens or in the profile menu. Recent Activity's count now names its unit ("10 of 482 Macs"), and the failing-rules link reads "View all 38 rules".
 - On the Overview, days now follow your language and region ("13 déc." in French) instead of always printing an English month.
 - An Overview security agent card at exactly 80% coverage no longer shows an amber bar while saying nothing is wrong. Below 80% the bar is amber and the card names the Macs without the agent; at 80% or above it is green.

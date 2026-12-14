@@ -39,6 +39,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         overviewChangesCache = (format, built)
         return built
     }
+    /// Every summary on disk, not only the chosen range: the count the sidebar's Trends badge shows.
+    var summaryCount: Int { allSummaries.count }
+    /// The oldest summary's `yyyy-MM-dd`; nil with none.
+    var oldestSummaryDay: String? { allSummaries.map(\.date).min() }
+
     private(set) var currentProfile: String?
     private(set) var currentRange: TrendRange = .w4
     /// Most-recent summary file mtime for the active profile, captured at
