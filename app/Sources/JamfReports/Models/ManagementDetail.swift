@@ -18,6 +18,18 @@ enum ManagementDetail {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
+    /// A Jamf Protect alert `eventType` for the screen: it arrives in lower case (`close`,
+    /// `signal`), shown capitalized with underscores as spaces. A mixed-case value is kept
+    /// as given, and the raw value stays the grouping key.
+    static func eventTypeValue(_ raw: String) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.allSatisfy({ $0.isLowercase || $0 == "_" }) else {
+            return displayValue(text)
+        }
+        let words = text.replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
     /// Jamf's `appleEnrollmentType` (macOS 27 or later, Jamf Pro 11.32) in Jamf Pro's words. The
     /// API sends it in lower case (`none`, `supervised`, `device`, `user`, `unknown`), which
     /// `displayValue` leaves as given.

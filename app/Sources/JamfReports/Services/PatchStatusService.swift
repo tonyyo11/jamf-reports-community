@@ -72,7 +72,7 @@ struct PatchStatusService: Sendable {
 
         /// Total unique devices that have at least one patch failure.
         var devicesWithFailures: Int {
-            Set(failures.map(\.deviceId)).count
+            Set(failures.map { $0.deviceId.isEmpty ? $0.device : $0.deviceId }).count
         }
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind

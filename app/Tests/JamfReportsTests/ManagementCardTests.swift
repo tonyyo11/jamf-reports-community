@@ -388,6 +388,9 @@ final class ManagementDisplayValueTests: XCTestCase {
         XCTAssertEqual(ManagementDetail.disconnectReasonValue("CONNECTION_LOST"), "Connection lost")
         XCTAssertEqual(ManagementDetail.disconnectReasonValue("SERVER_INITIATED_DISCONNECT"),
                        "Server initiated disconnect")
+        XCTAssertEqual(ManagementDetail.eventTypeValue("close"), "Close")
+        XCTAssertEqual(ManagementDetail.eventTypeValue("kill_chain"), "Kill chain")
+        XCTAssertEqual(ManagementDetail.eventTypeValue("Signal"), "Signal")
         XCTAssertEqual(ManagementDetail.policyCheckValue("no_scope"), "No scope")
         XCTAssertEqual(ManagementDetail.policyCheckValue("future_check"), "future_check")
         XCTAssertEqual(ManagementDetail.deviceTypeValue("Mobile"), "Mobile")

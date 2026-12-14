@@ -92,6 +92,28 @@ final class PatchStatusServiceTests: XCTestCase {
 
     /// Prod shape: jamf-cli 1.28 and 1.29 write `attempt` as text. A strict Int
     /// decode dropped the whole array and Patch read "Devices with Failures: 0".
+    func testFailingDevicesFallBackToTheNameWhenTheIdIsEmpty() throws {
+        let failuresJSON = """
+        [
+          {"policy": "Firefox", "device": "Mac-001", "device_id": ""},
+          {"policy": "Firefox", "device": "Mac-001", "device_id": ""},
+          {"policy": "Firefox", "device": "Mac-002", "device_id": ""}
+        ]
+        """
+        let tmp = FileManager.default.temporaryDirectory
+        let titlesURL = tmp.appendingPathComponent("titles-\(UUID().uuidString).json")
+        let failuresURL = tmp.appendingPathComponent("failures-\(UUID().uuidString).json")
+        try Data("[]".utf8).write(to: titlesURL)
+        try Data(failuresJSON.utf8).write(to: failuresURL)
+        defer {
+            try? FileManager.default.removeItem(at: titlesURL)
+            try? FileManager.default.removeItem(at: failuresURL)
+        }
+        let snapshot = try XCTUnwrap(
+            PatchStatusService.load(from: titlesURL, failuresURL: failuresURL))
+        XCTAssertEqual(snapshot.devicesWithFailures, 2, "two devices, not one empty id")
+    }
+
     func testFailureRowsDecodeWhenAttemptIsText() throws {
         let failuresJSON = """
         [

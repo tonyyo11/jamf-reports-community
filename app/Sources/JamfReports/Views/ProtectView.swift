@@ -144,11 +144,18 @@ struct ProtectView: View {
         let parts: [String] = [
             computersPart,
             !snapshot.alerts.isEmpty
-                ? (snapshot.alerts.count == 1 ? L("\(snapshot.alerts.count) alert") : L("\(snapshot.alerts.count) alerts")) :
+                ? Self.alertCountText(total: snapshot.alerts.count, open: severityAlertCount) :
                 (severityAlertCount > 0 ?
                  (severityAlertCount == 1 ? L("\(severityAlertCount) alert") : L("\(severityAlertCount) alerts")) : nil)
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " • ")
+    }
+
+    /// The header counts every alert row, the severity chart only open ones; say both when
+    /// they differ.
+    nonisolated static func alertCountText(total: Int, open: Int) -> String {
+        if open == total { return total == 1 ? L("\(total) alert") : L("\(total) alerts") }
+        return total == 1 ? L("\(total) alert (\(open) open)") : L("\(total) alerts (\(open) open)")
     }
 
     // MARK: - Data loading
@@ -336,7 +343,7 @@ struct ProtectView: View {
         let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(stage)
+                Text(ManagementDetail.eventTypeValue(stage))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.Colors.fg)
                 Spacer()
@@ -636,7 +643,7 @@ struct ProtectView: View {
                     .frame(width: 124, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(alert.eventType ?? L("Unknown"))
+                    Text(alert.eventType.map(ManagementDetail.eventTypeValue) ?? L("Unknown"))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.Colors.fg)
                         .lineLimit(1)
@@ -1264,3 +1271,6 @@ private struct ProtectAlertsSeverityExport: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+#if DEBUG
+#Preview("Protect") { pagePreview(ProtectView()) }
+#endif

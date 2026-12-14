@@ -218,7 +218,7 @@ struct UpdatesView: View {
                         planStateDonut
                             .frame(width: 220, height: 220)
                         planStateLegend
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: 320, alignment: .leading)
                     }
                 }
             }
@@ -413,12 +413,13 @@ struct UpdatesView: View {
                     .width(min: 80, ideal: 80)
 
                     TableColumn("Error") { plan in
-                        Text(truncatedError(plan.error))
+                        Text(truncatedError(ManagementDetail.displayValue(plan.error)))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .lineLimit(1)
+                            .help(plan.error)
                     }
-                    .width(min: 150, ideal: 150)
+                    .width(min: 150, ideal: 240)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
                     if let plan = snapshot.failedPlans.first(where: { $0.id == ids.first }),
@@ -426,7 +427,7 @@ struct UpdatesView: View {
                         Button(L("Copy Serial Number")) { SystemActions.copyToClipboard(plan.serial) }
                     }
                 }
-                .frame(minHeight: 200)
+                .pageTableHeight(rows: snapshot.failedPlans.count)
             }
         }
     }
@@ -474,7 +475,7 @@ struct UpdatesView: View {
                         Button(L("Copy Serial Number")) { SystemActions.copyToClipboard(device.serial) }
                     }
                 }
-                .frame(minHeight: 150)
+                .pageTableHeight(rows: snapshot.errorDevices.count)
             }
         }
     }
@@ -632,3 +633,6 @@ private struct UpdatesPlanStateDonutExport: View {
         }
     }
 }
+#if DEBUG
+#Preview("Updates") { pagePreview(UpdatesView()) }
+#endif
