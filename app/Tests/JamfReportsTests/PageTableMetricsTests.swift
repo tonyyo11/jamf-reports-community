@@ -4,9 +4,9 @@ import XCTest
 final class PageTableMetricsTests: XCTestCase {
 
     func testAShortListStopsAtItsRows() {
-        // 32 header + 14 insets + 16 scroller + 5 * 28 = 202, well inside a 760 pt viewport.
-        XCTAssertEqual(PageTableMetrics.height(rows: 5, viewport: 760), 202)
-        XCTAssertEqual(PageTableMetrics.height(rows: 0, viewport: 760), 90, "one row's height")
+        // 32 header + 14 insets + 5 * 28 = 186, well inside a 760 pt viewport.
+        XCTAssertEqual(PageTableMetrics.height(rows: 5, viewport: 760), 186)
+        XCTAssertEqual(PageTableMetrics.height(rows: 0, viewport: 760), 74, "one row's height")
     }
 
     /// A long list is one screenful, not the 200 pt (seven rows) it was before, and not the
@@ -18,13 +18,13 @@ final class PageTableMetricsTests: XCTestCase {
     }
 
     func testAShortViewportStillShowsAFewRows() {
-        XCTAssertEqual(PageTableMetrics.height(rows: 500, viewport: 100), 32 + 14 + 16 + 3 * 28)
+        XCTAssertEqual(PageTableMetrics.height(rows: 500, viewport: 100), 32 + 14 + 3 * 28)
     }
 
     func testAnUnusableViewportShowsEveryRow() {
-        XCTAssertEqual(PageTableMetrics.height(rows: 10, viewport: 0), 342)
-        XCTAssertEqual(PageTableMetrics.height(rows: 10, viewport: .infinity), 342)
-        XCTAssertEqual(PageTableMetrics.height(rows: 10, viewport: .nan), 342)
+        XCTAssertEqual(PageTableMetrics.height(rows: 10, viewport: 0), 326)
+        XCTAssertEqual(PageTableMetrics.height(rows: 10, viewport: .infinity), 326)
+        XCTAssertEqual(PageTableMetrics.height(rows: 10, viewport: .nan), 326)
     }
 
     /// The Health Audit's six findings sat in a 264 pt table (36 pt a row plus 48), which drew
@@ -32,22 +32,33 @@ final class PageTableMetricsTests: XCTestCase {
     func testAShortListOfRichRowsStopsAtItsRows() {
         let height = PageTableMetrics.height(
             rows: 6, rowHeight: PageTableMetrics.richRowHeight, viewport: 900)
-        XCTAssertEqual(height, 32 + 14 + 16 + 6 * 30)
+        XCTAssertEqual(height, 32 + 14 + 6 * 30)
         XCTAssertLessThan(height, 264)
     }
 
     /// A table wider than its card scrolls sideways, and the scroller covers the last row unless
-    /// the height holds it.
-    func testTheHeightLeavesRoomForTheHorizontalScroller() {
-        XCTAssertGreaterThanOrEqual(
-            PageTableMetrics.contentHeight(rows: 1) - PageTableMetrics.headerHeight
-                - PageTableMetrics.rowInsets - PageTableMetrics.rowHeight,
-            PageTableMetrics.scrollerAllowance)
-        XCTAssertEqual(PageTableMetrics.scrollerAllowance, 16)
+    /// the height holds it; a table that fits keeps no such strip, which drew as an empty row.
+    func testOnlyASidewaysScrollingTableLeavesRoomForTheScroller() {
+        let fits = PageTableMetrics.contentHeight(rows: 4, rowHeight: 24)
+        let scrolls = PageTableMetrics.contentHeight(
+            rows: 4, rowHeight: 24, scrollsSideways: true)
+        XCTAssertEqual(scrolls - fits, PageTableMetrics.scrollerAllowance)
+        XCTAssertEqual(fits, 32 + 14 + 4 * 24)
+        XCTAssertEqual(
+            PageTableMetrics.height(rows: 4, rowHeight: 24, scrollsSideways: true, viewport: 900),
+            scrolls)
+        XCTAssertEqual(PageTableMetrics.height(rows: 4, rowHeight: 24, viewport: 900), fits)
+    }
+
+    /// Measured in renders at 640 pt (2026-12-14): the Patch Titles and Recent Activity rows.
+    func testRowHeightsAreTheMeasuredOnes() {
+        XCTAssertEqual(PageTableMetrics.textRowHeight, 24)
+        XCTAssertEqual(PageTableMetrics.activityRowHeight, 26)
+        XCTAssertEqual(PageTableMetrics.wrappedRowHeight, 42)
     }
 
     func testTallerRowsScaleTheContentHeight() {
-        XCTAssertEqual(PageTableMetrics.contentHeight(rows: 4, rowHeight: 40), 222)
+        XCTAssertEqual(PageTableMetrics.contentHeight(rows: 4, rowHeight: 40), 206)
     }
 
     /// A two-row table scrolled and clipped its first row on macOS 27.3: measured, it needs a

@@ -236,7 +236,7 @@ struct PolicyProfileView: View {
                             url: Int(finding.policyId).flatMap { workspace.consoleURL(forPolicyID: $0) })
                     }
                 }
-                .pageTableHeight(rows: sortedFindings.count)
+                .pageTableHeight(rows: sortedFindings.count, scrollsSideways: true)
             }
         }
     }
@@ -390,7 +390,7 @@ struct PolicyProfileView: View {
                         Button(L("Copy Profile Name")) { SystemActions.copyToClipboard(profile.name) }
                     }
                 }
-                .pageTableHeight(rows: snapshot.profiles.count)
+                .pageTableHeight(rows: snapshot.profiles.count, scrollsSideways: true)
             }
         }
     }

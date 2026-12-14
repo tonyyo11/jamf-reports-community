@@ -62,9 +62,14 @@ struct DeviceCell: View {
                     .foregroundStyle(Self.color(tone, contrast: contrast))
                     .accessibilityHidden(true)
             }
-            Mono(text: DeviceColumns.text(.lastContact, of: device),
-                 color: Self.color(tone, contrast: contrast))
+            Mono(text: shownContactText, color: Self.color(tone, contrast: contrast))
+            if fromInventory {
+                // The "(inventory)" note does not fit a 640 pt table; the help and the spoken
+                // value carry it.
+                Text(verbatim: "·").foregroundStyle(Theme.Text.secondary).accessibilityHidden(true)
+            }
         }
+        .help(fromInventory ? DeviceColumns.text(.lastContact, of: device) : "")
         .accessibilityElement(children: .ignore)
         .accessibilityValue(Self.contactAccessibilityValue(device, rule: staleRule))
     }
@@ -77,6 +82,15 @@ struct DeviceCell: View {
     }
 
     // MARK: - Last contact
+
+    private var fromInventory: Bool { device.lastContact?.kind == .inventory }
+
+    private var shownContactText: String {
+        guard let contact = device.lastContact, fromInventory else {
+            return DeviceColumns.text(.lastContact, of: device)
+        }
+        return DeviceColumns.lastContactText(contact, inventoryNote: false)
+    }
 
     enum ContactTone: Equatable { case normal, warn, danger }
 

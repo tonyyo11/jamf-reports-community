@@ -51,10 +51,26 @@ enum DeviceColumns {
         return shown.filter { $0 == .name || keep.contains($0) }
     }
 
-    /// Columns after the name cell that fit 640 pt without a sideways scroll. The 584 pt a page
-    /// holds takes the name at 200 plus four at 70 (480) with the cell spacing; five (550) did
-    /// not, the render clipped Last contact and scrolled sideways.
+    /// Columns after the name cell that fit 640 pt without a sideways scroll. A table column
+    /// costs its width plus about 16 pt of cell spacing (measured in renders), and the page
+    /// holds about 565 pt of table.
     static let maxDataColumns = 4
+
+    /// A column's minimum and ideal width on screen. The ideals of a full set (name and four
+    /// data columns) plus spacing stay inside 565 pt: a table whose ideals do not fit scrolls
+    /// sideways instead of narrowing.
+    static func screenWidth(_ column: DeviceColumn) -> (min: CGFloat, ideal: CGFloat) {
+        switch column {
+        case .name: (120, 176)
+        case .os: (48, 52)
+        case .lastContact: (84, 92)
+        case .user: (64, 80)
+        case .risk: (64, 72)
+        case .reason: (80, 100)
+        case .fact: (60, 76)
+        case .serial, .model, .platform: (80, 96)
+        }
+    }
 
     /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.
     static func nameDetail(_ device: FleetDevice) -> String {
@@ -134,10 +150,13 @@ enum DeviceColumns {
         return device.riskScore.map { "\(level.displayLabel) · \($0)" } ?? level.displayLabel
     }
 
-    static func lastContactText(_ contact: LastContact, export: Bool = false) -> String {
+    /// `inventoryNote` false leaves the "(inventory)" off, for a narrow cell that marks it instead.
+    static func lastContactText(
+        _ contact: LastContact, export: Bool = false, inventoryNote: Bool = true
+    ) -> String {
         let date = export
             ? day(contact.date) : IssuesBlockText.day(contact.date, yearUnlessCurrent: true)
-        return contact.kind == .inventory ? L("\(date) (inventory)") : date
+        return contact.kind == .inventory && inventoryNote ? L("\(date) (inventory)") : date
     }
 
     /// With no date: "Never" for a device the source says never checked in, its day count when

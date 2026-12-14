@@ -631,18 +631,22 @@ struct AuditView: View {
                             }
                             .motionSafeAnimation(.spring(response: 0.35, dampingFraction: 0.7),
                                        value: newFindingKeys.contains(f.driftKey))
+                            // A uniform row, whether a name or a recommendation wraps.
+                            .frame(minHeight: 34)
                         }
                         // The table shares spare width out evenly, so the three middle columns
-                        // are capped and the two text columns take what is left.
-                        .width(min: 150, ideal: 190, max: 220)
+                        // are capped and the two text columns take what is left. Ideals plus
+                        // about 16 pt of spacing a column stay inside the 582 pt card: ideals
+                        // that did not fit made the table scroll sideways.
+                        .width(min: 110, ideal: 130, max: 220)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
-                        .width(min: 64, ideal: 78, max: 90)
+                        .width(min: 72, ideal: 72, max: 90)
                         TableColumn("Category", value: \.category) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
-                        .width(min: 56, ideal: 68, max: 100)
+                        .width(min: 56, ideal: 56, max: 100)
                         TableColumn("Affected", value: \.affected) { f in
                             AffectedBar(
                                 value: f.affected,
@@ -652,7 +656,7 @@ struct AuditView: View {
                             )
                             .countHelp(.auditAffected(f))
                         }
-                        .width(min: 64, ideal: 90, max: 120)
+                        .width(min: 64, ideal: 64, max: 120)
                         TableColumn("Recommendation") { f in
                             Text(f.recommendation)
                                 .font(.footnote)
@@ -660,7 +664,7 @@ struct AuditView: View {
                                 .lineLimit(2)
                                 .help(f.recommendation)
                         }
-                        .width(min: 100, ideal: 260)
+                        .width(min: 100, ideal: 116)
                         TableColumn("") { f in
                             Button { selectedFinding = f } label: {
                                 Image(systemName: "info.circle")

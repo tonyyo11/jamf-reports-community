@@ -286,11 +286,13 @@ extension OverviewView {
         let rows = recentRows
         return Table(rows, selection: $activitySelection) {
             // Ideals equal the minimums: the table sizes to their sum and shares any spare
-            // width out, so a larger ideal only made it scroll sideways in a narrow card.
+            // width out, so a larger ideal only made it scroll sideways in a narrow card. Each
+            // column also costs about 16 pt of spacing, so seven columns fit the 582 pt card at
+            // 640 pt; Department is not drawn (the workbook keeps it).
             TableColumn("Device") { d in
                 Text(Self.shownOrDash(d.name)).font(.callout.weight(.semibold)).lineLimit(1)
             }
-            .width(min: 90, ideal: 90)
+            .width(min: 84, ideal: 84)
             TableColumn("Serial") { d in Mono(text: Self.shownOrDash(d.serial)) }
                 .width(min: 80, ideal: 80)
             TableColumn("macOS") { d in Mono(text: Self.shownOrDash(d.os)) }
@@ -299,18 +301,16 @@ extension OverviewView {
                 Text(Self.shownOrDash(d.user)).font(.footnote).foregroundStyle(.cellSecondary)
                     .lineLimit(1)
             }
-            .width(min: 70, ideal: 70)
-            TableColumn("Department") { d in Text(d.department ?? "—").font(.footnote) }
-                .width(min: 50, ideal: 50)
+            .width(min: 56, ideal: 56)
             TableColumn("FV") { d in fileVaultMark(d.fileVault) }
                 .width(28)
             TableColumn("Failed Rules") { d in failurePill(d.failedRules) }
-                .width(min: 40, ideal: 40)
+                .width(min: 44, ideal: 44)
             TableColumn("Last Seen") { d in
                 Mono(text: Self.shownOrDash(d.lastSeen),
                      color: d.isStale ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
             }
-            .width(min: 60, ideal: 60)
+            .width(min: 68, ideal: 68)
         }
         .pageTableHeight(rows: rows.count, rowHeight: PageTableMetrics.activityRowHeight)
         .scrollContentBackground(.hidden)

@@ -63,8 +63,8 @@ struct DeviceTable: View {
                         staleRule: staleRule, fileVaultNoted: fileVaultNoted)
                 }
                 // The first column also carries each group's name and count.
-                .width(min: column == columns.first ? 200 : 70,
-                       ideal: column == columns.first ? 240 : 110)
+                .width(min: DeviceColumns.screenWidth(column).min,
+                       ideal: DeviceColumns.screenWidth(column).ideal)
             }
         } rows: {
             if let groups = result.groups {

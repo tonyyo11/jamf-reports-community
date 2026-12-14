@@ -13189,17 +13189,6 @@
         }
       }
     },
-    "%lld / %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld / %2$lld"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
     "%lld Apple TV" : {
       "localizations" : {
         "de" : {
@@ -19900,52 +19889,6 @@
         }
       }
     },
-    "%lld of %lld devices on latest version" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von %lld Geräten auf der neuesten Version"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld devices on latest version"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivos en la versión más reciente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld appareils sur %lld à la dernière version"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld di %lld dispositivi all'ultima versione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld 台が最新バージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld dispositivos na versão mais recente"
-          }
-        }
-      }
-    },
     "%lld of %lld devices with a listed version" : {
       "localizations" : {
         "de" : {
@@ -21004,46 +20947,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de 1 computador"
-          }
-        }
-      }
-    },
-    "%lld of 1 device on latest version" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von 1 Gerät auf der neuesten Version"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de 1 dispositivo en la versión más reciente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld appareil sur 1 à la dernière version"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld di 1 dispositivo all'ultima versione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / 1 台が最新バージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de 1 dispositivo na versão mais recente"
           }
         }
       }

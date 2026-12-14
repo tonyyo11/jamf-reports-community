@@ -427,7 +427,7 @@ struct UpdatesView: View {
                         Button(L("Copy Serial Number")) { SystemActions.copyToClipboard(plan.serial) }
                     }
                 }
-                .pageTableHeight(rows: snapshot.failedPlans.count)
+                .pageTableHeight(rows: snapshot.failedPlans.count, scrollsSideways: true)
             }
         }
     }
@@ -475,7 +475,7 @@ struct UpdatesView: View {
                         Button(L("Copy Serial Number")) { SystemActions.copyToClipboard(device.serial) }
                     }
                 }
-                .pageTableHeight(rows: snapshot.errorDevices.count)
+                .pageTableHeight(rows: snapshot.errorDevices.count, scrollsSideways: true)
             }
         }
     }

@@ -835,7 +835,7 @@ struct SourcesView: View {
                         }
                         .width(min: 80)
                     }
-                    .pageTableHeight(rows: families.count)
+                    .pageTableHeight(rows: families.count, scrollsSideways: true)
                     .scrollContentBackground(.hidden)
                     Text(isSchoolWorkspace
                         ? "Families appear as snapshot types are archived: summaries (daily trend data: a day's first collect writes it, and each later collect that fetches new data rebuilds it) plus dated Jamf School device, group, and user archives."

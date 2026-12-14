@@ -70,6 +70,26 @@ final class DeviceRowTests: XCTestCase {
         XCTAssertEqual(DeviceColumns.text(.platform, of: pad), "iPadOS")
     }
 
+    /// The list's cell marks an inventory date with a glyph, so the date never truncates; the
+    /// text keeps the note for the help, the spoken value and the device page.
+    func testALastContactFromInventoryCanDropItsNote() {
+        let contact = LastContact(date: DemoData.referenceDate, kind: .inventory)
+        XCTAssertTrue(DeviceColumns.lastContactText(contact).hasSuffix(" (inventory)"))
+        XCTAssertFalse(DeviceColumns.lastContactText(contact, inventoryNote: false)
+            .contains("inventory"))
+    }
+
+    /// A full table (name and four data columns) must fit the 565 pt a 640 pt page holds, at
+    /// about 16 pt of cell spacing a column; ideals that do not fit make it scroll sideways.
+    func testAFullSetOfScreenColumnsFitsTheMinimumPage() {
+        let worst: [DeviceColumn] = [.name, .fact(.fileVault), .reason, .lastContact, .os]
+        let ideals = worst.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +)
+        XCTAssertLessThanOrEqual(ideals + CGFloat(worst.count) * 16, 565)
+        let typical: [DeviceColumn] = [.name, .os, .lastContact, .user, .risk]
+        XCTAssertLessThanOrEqual(
+            typical.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +) + 80, 565)
+    }
+
     func testANotCollectedCellSaysWhy() {
         var pad = device(.jamfProMobile)
         pad.readings[.passcode] = .notCollected(.needsProduct("Jamf Protect"))

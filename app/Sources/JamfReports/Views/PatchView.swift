@@ -303,8 +303,11 @@ struct PatchView: View {
                             .help(title.title)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: 84, ideal: 84)
+                    .width(min: 120, ideal: 130)
 
+                    // Seven columns did not fit the 548 pt card (each costs about 16 pt of
+                    // spacing), so On Latest is not drawn here; the workbook keeps it. Ideals
+                    // plus spacing stay inside the card, and Title is the one uncapped column.
                     TableColumn("Latest") { title in
                         Text(title.latest)
                             .font(Theme.Fonts.mono(11))
@@ -313,7 +316,7 @@ struct PatchView: View {
                             .truncationMode(.middle)
                             .help(title.latest)
                     }
-                    .width(min: 56, ideal: 56)
+                    .width(min: 56, ideal: 60, max: 72)
 
                     TableColumn("Released") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -322,7 +325,7 @@ struct PatchView: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .accessibilityLabel(dateStr.isEmpty ? L("No release date") : L("Released \(dateStr)"))
                     }
-                    .width(min: 58, ideal: 58)
+                    .width(min: 58, ideal: 62, max: 70)
 
                     TableColumn("Behind") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -343,7 +346,7 @@ struct PatchView: View {
                                     : L("\($0) days behind the latest release")
                             } ?? L("Days behind unavailable"))
                     }
-                    .width(min: 48, ideal: 48)
+                    .width(min: 46, ideal: 48, max: 56)
 
                     TableColumn("Compliance") { title in
                         let pct = PatchStatusService.parseCompliancePct(title.compliancePct)
@@ -359,20 +362,7 @@ struct PatchView: View {
                         .accessibilityLabel(pct == nil ? L("No data yet")
                                             : L("\(title.compliancePct) compliance rate"))
                     }
-                    .width(min: 70, ideal: 70)
-
-                    // "N / M" under a short header: the 34 pt saved go to Title.
-                    TableColumn("On Latest") { title in
-                        Text("\(title.onLatest) / \(title.total)")
-                            .font(Theme.Fonts.mono(11))
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .monospacedDigit()
-                            .accessibilityLabel(title.total == 1
-                                ? L("\(title.onLatest) of 1 device on latest version")
-                                : L("\(title.onLatest) of \(title.total) devices on latest version"))
-                            .countHelp(.patchOnLatest)
-                    }
-                    .width(min: 54, ideal: 54)
+                    .width(min: 76, ideal: 80, max: 90)
 
                     TableColumn("Failures") { title in
                         // No failure scan read: a dash, not 0 failing devices.
@@ -387,9 +377,9 @@ struct PatchView: View {
                             } ?? L("No failure scan collected"))
                             .countHelp(.patchFailures(failureCount))
                     }
-                    .width(min: 48, ideal: 48)
+                    .width(min: 54, ideal: 56, max: 64)
                 }
-                .pageTableHeight(rows: sortedTitles.count, rowHeight: PageTableMetrics.activityRowHeight)
+                .pageTableHeight(rows: sortedTitles.count, rowHeight: PageTableMetrics.textRowHeight)
             }
         }
     }
@@ -687,7 +677,7 @@ struct PatchView: View {
                         }
                         .width(min: 90, ideal: 130)
                     }
-                    .pageTableHeight(rows: recentFailures.count)
+                    .pageTableHeight(rows: recentFailures.count, scrollsSideways: true)
                 }
             }
         }
