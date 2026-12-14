@@ -245,14 +245,13 @@ extension ConfigDoctorService {
         // Every entry: a peer that plants files must not push an older Mac out of view.
         guard let hostsDir, let entries = FileManager.snapshotFolderEntries(
             in: hostsDir, includingPropertiesForKeys: nil) else { return nil }
-        let dates = ISO8601DateFormatter()
         for file in entries.filter({ $0.pathExtension == "json" })
             .sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             guard let data = BoundedFile.stateData(file),
                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let host = object["host"] as? [String: Any], let id = host["id"] as? String,
                   id != me,
-                  let collected = (object["lastCollectAt"] as? String).flatMap(dates.date(from:)),
+                  let collected = (object["lastCollectAt"] as? String).flatMap(ISO8601Time.parse),
                   collected > since.addingTimeInterval(-SharedWorkspace.clockSkewTolerance)
             else { continue }
             let version = object["appVersion"] as? String

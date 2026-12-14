@@ -94,10 +94,7 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
         if let milliseconds = try? c.decodeIfPresent(Double.self, forKey: .lastDnsTraffic) {
             date = Date(timeIntervalSince1970: milliseconds / 1_000)
         } else if let text = try? c.decodeIfPresent(String.self, forKey: .lastDnsTraffic) {
-            let plain = ISO8601DateFormatter()
-            let fractional = ISO8601DateFormatter()
-            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            date = fractional.date(from: text) ?? plain.date(from: text)
+            date = ISO8601Time.parse(text)
         } else {
             date = nil
         }
