@@ -97,6 +97,7 @@ enum CollectRouter {
         _ workspacePaths: WorkspacePaths.Type,
         _ tiers: Set<CollectionTier>,
         _ force: Bool,
+        _ now: Date,
         _ onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws -> Void
 
@@ -148,7 +149,8 @@ enum CollectRouter {
     ///     entry, before the product probe below, so the probe's time never moves the day.
     ///   - proCollect: Closure wrapping `ReportEngine.collect`; nil is the real one.
     ///   - schoolCollect: Closure wrapping `ReportEngine.schoolCollect`. Defaults to the real static.
-    ///   - protectCollect: Closure wrapping `ReportEngine.protectCollect`. Defaults to the real static.
+    ///   - protectCollect, securityCollect: Closures wrapping the engine's collects; nil is the
+    ///     real one, dated by `now`.
     ///   - resolved: The Jamf Pro slot's resolved auth method and product
     ///     (`ProfileAuthMethod.resolve`).
     ///     Nil means "could not ask" and runs the collect.
@@ -168,8 +170,8 @@ enum CollectRouter {
         proCollect: ProCollect? = nil,
         proEngine: @escaping ProEngine = realProEngine,
         schoolCollect: SchoolCollect = defaultSchoolCollect,
-        protectCollect: ProtectCollect = defaultProtectCollect,
-        securityCollect: SecurityCollect = defaultSecurityCollect,
+        protectCollect: ProtectCollect? = nil,
+        securityCollect: SecurityCollect? = nil,
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved? = {
             ProfileAuthMethod.resolve(profile: $0)
         },
@@ -185,8 +187,9 @@ enum CollectRouter {
                 workspace: workspace, tiers: tiers, skipExpensive: skipExpensive, force: force,
                 config: config, workspacePaths: workspacePaths,
                 proCollect: proCollect ?? defaultProCollect(now: now, engine: proEngine),
-                schoolCollect: schoolCollect, protectCollect: protectCollect,
-                securityCollect: securityCollect,
+                schoolCollect: schoolCollect,
+                protectCollect: protectCollect ?? defaultProtectCollect(now: now),
+                securityCollect: securityCollect ?? defaultSecurityCollect(now: now),
                 resolved: resolved, gate: gate, locateJamfCLI: locateJamfCLI,
                 schoolScanLimits: schoolScanLimits, claimRenewal: claimRenewal, now: now,
                 onLine: onLine)
@@ -334,7 +337,7 @@ enum CollectRouter {
                     try await ReportEngine.$landedSources.withValue(landed) {
                         try await runProducts(
                             detected: detected, workspace: workspace, mdm: mdm, tiers: tiers,
-                            skipExpensive: skipExpensive, force: force,
+                            skipExpensive: skipExpensive, force: force, now: now,
                             workspacePaths: workspacePaths, proCollect: proCollect,
                             schoolCollect: schoolCollect, followWithAddOns: followWithAddOns,
                             onLine: watched)
@@ -390,7 +393,7 @@ enum CollectRouter {
                let summariesDir = try? workspacePaths.summariesDir(for: workspace.name) {
                 ReportEngine.backfillStaleHistoryOnce(
                     dataDir: dataDir, summariesDir: summariesDir,
-                    maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
+                    maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168, now: now,
                     shouldStop: {
                         ReportEngine.passShouldStop(
                             passStart: passStart, now: Date(), budget: budget, runStop: runStop)
@@ -429,6 +432,7 @@ enum CollectRouter {
         tiers: Set<CollectionTier>,
         skipExpensive: Bool,
         force: Bool,
+        now: Date,
         workspacePaths: WorkspacePaths.Type,
         proCollect: ProCollect,
         schoolCollect: SchoolCollect,
@@ -441,7 +445,7 @@ enum CollectRouter {
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[info] routing \(profile) → Jamf School collect"))
             do {
-                try await schoolCollect(workspace, mdm, workspacePaths, tiers, force, onLine)
+                try await schoolCollect(workspace, mdm, workspacePaths, tiers, force, now, onLine)
             } catch let verdict as ReportEngineError where verdict.isCollectVerdict {
                 await followWithAddOns(.collected)
                 throw verdict
@@ -745,37 +749,39 @@ try await ReportEngine.collect(
 
     /// Default production closure wrapping `ReportEngine.schoolCollect`.
     static let defaultSchoolCollect: SchoolCollect = {
-        workspace, profile, workspacePaths, tiers, force, onLine in
+        workspace, profile, workspacePaths, tiers, force, now, onLine in
         try await Localization.english {
-try await ReportEngine.schoolCollect(
-            workspace: workspace,
-            profile: profile,
-            workspacePaths: workspacePaths,
-            tiers: tiers,
-            force: force,
-            onLine: onLine
-        )
-}
-    }
-
-    /// Default production closure wrapping `ReportEngine.securityCollect`.
-    static let defaultSecurityCollect: SecurityCollect = { profile, dataDir, skip, onLine in
-        try await Localization.english {
-            try await ReportEngine.securityCollect(
-                profile: profile, dataDir: dataDir, collectSkip: skip, onLine: onLine)
+            try await ReportEngine.schoolCollect(
+                workspace: workspace,
+                profile: profile,
+                workspacePaths: workspacePaths,
+                tiers: tiers,
+                force: force,
+                now: now,
+                onLine: onLine
+            )
         }
     }
 
-    /// Default production closure wrapping `ReportEngine.protectCollect`.
-    static let defaultProtectCollect: ProtectCollect = { profile, dataDir, collectSkip, onLine in
-        try await Localization.english {
-return try await ReportEngine.protectCollect(
-            profile: profile,
-            dataDir: dataDir,
-            collectSkip: collectSkip,
-            onLine: onLine
-        )
-}
+    /// Default production closure wrapping `ReportEngine.securityCollect`, dated by `now`.
+    static func defaultSecurityCollect(now: Date) -> SecurityCollect {
+        { profile, dataDir, skip, onLine in
+            try await Localization.english {
+                try await ReportEngine.securityCollect(
+                    profile: profile, dataDir: dataDir, collectSkip: skip, now: now, onLine: onLine)
+            }
+        }
+    }
+
+    /// Default production closure wrapping `ReportEngine.protectCollect`, dated by `now`.
+    static func defaultProtectCollect(now: Date) -> ProtectCollect {
+        { profile, dataDir, collectSkip, onLine in
+            try await Localization.english {
+                try await ReportEngine.protectCollect(
+                    profile: profile, dataDir: dataDir, collectSkip: collectSkip, now: now,
+                    onLine: onLine)
+            }
+        }
     }
 }
 

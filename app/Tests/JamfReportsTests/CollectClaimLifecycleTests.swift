@@ -272,7 +272,7 @@ final class CollectClaimLifecycleTests: XCTestCase {
         try await CollectRouter.run(
             workspace: WorkspaceID(validating: profile), force: true, config: config,
             workspacePaths: WorkspacePaths.self,
-            schoolCollect: { _, _, _, _, _, _ in
+            schoolCollect: { _, _, _, _, _, _, _ in
                 heldDuringRun.set(FileManager.default.fileExists(atPath: claimFile.path))
             },
             resolved: { _ in nil }, onLine: { _ in })

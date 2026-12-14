@@ -25,7 +25,7 @@ extension ReportEngine {
     /// recording one the pass waits for a later collect. The marker is written only when every
     /// day was tried and every write landed, so a stopped or failed pass resumes.
     static func backfillStaleHistoryOnce(
-        dataDir: URL, summariesDir: URL, maxCacheAgeHours: Int,
+        dataDir: URL, summariesDir: URL, maxCacheAgeHours: Int, now: Date,
         shouldStop: () -> Bool = { false },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
@@ -51,7 +51,7 @@ extension ReportEngine {
                 at: stateDir, withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
             try AtomicInstall.write(
-                Data(SummaryJSONParser.dateFormatter.string(from: Date()).utf8), to: marker,
+                Data(SummaryJSONParser.dateFormatter.string(from: now).utf8), to: marker,
                 mode: 0o600)
         } catch {
             onLine(.init(timestamp: Date(), level: .warn,

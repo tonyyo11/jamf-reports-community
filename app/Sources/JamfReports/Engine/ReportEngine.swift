@@ -2609,7 +2609,9 @@ struct ReportEngine: Sendable {
         // the cadence filter skips reports that aren't due yet.
         let stateStore: StateFileStore? = (try? workspacePaths.stateDir(for: workspace.name))
             .map(StateFileStore.init(directory:))
-        let collectStart = Date()
+        // The run's one clock: same-day rules and state stamps read the day the summary is
+        // written for, so a run that crosses midnight does not split between two days.
+        let collectStart = collectDay
 
         // --no-hints/--no-version-check only on a binary known to meet the floor: a pre-1.18
         // binary exits 1 on them and skips every snapshot, and an unknown version may be one.
@@ -2897,7 +2899,7 @@ struct ReportEngine: Sendable {
         )
         recordSiteScope(
             workspacePaths: workspacePaths, profile: profile, auth: profileAuth?.method,
-            dataDir: dataDir, savedKinds: savedKinds, onLine: onLine)
+            dataDir: dataDir, savedKinds: savedKinds, now: collectDay, onLine: onLine)
 
         return .collected
     }
@@ -3057,7 +3059,7 @@ struct ReportEngine: Sendable {
     /// stays in use. Shared by the Jamf Pro and Jamf School collects.
     static func fetchSOFAIfPlanned(
         afterMatrix: [String], profile: String, dataDir: URL, refreshSOFA: SOFARefresh,
-        stateStore: StateFileStore?, onLine: @Sendable (CLIBridge.LogLine) -> Void
+        stateStore: StateFileStore?, now: Date, onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) async -> Bool {
         guard afterMatrix.contains(Self.sofaKind) else { return false }
         onLine(.init(timestamp: Date(), level: .info,
@@ -3067,7 +3069,7 @@ struct ReportEngine: Sendable {
             onLine(.init(timestamp: Date(), level: .warn, text: "[warn] \(w)"))
         }
         let succeeded = !sofaSnapshot.rows.isEmpty
-        stateStore?.record(succeeded ? .landed : .failed(exitCode: nil), report: "sofa", at: Date())
+        stateStore?.record(succeeded ? .landed : .failed(exitCode: nil), report: "sofa", at: now)
         onLine(.init(timestamp: Date(), level: succeeded ? .ok : .warn,
                      text: succeeded
                         ? "[ok] sofa: feeds refreshed"
@@ -3140,7 +3142,7 @@ struct ReportEngine: Sendable {
         // refresh tier hourly for nothing.
         let sofaRefreshSucceeded = await fetchSOFAIfPlanned(
             afterMatrix: afterMatrix, profile: profile, dataDir: dataDir,
-            refreshSOFA: refreshSOFA, stateStore: stateStore, onLine: onLine)
+            refreshSOFA: refreshSOFA, stateStore: stateStore, now: day, onLine: onLine)
 
         // Patch release dates: collect per-title definitions after patch-status.
         // Gated on the "patch-release-dates" kind being in the requested tiers
@@ -3156,10 +3158,10 @@ struct ReportEngine: Sendable {
             ) {
                 switch result {
                 case .landed:
-                    stateStore?.record(.landed, report: "patch-release-dates", at: Date())
+                    stateStore?.record(.landed, report: "patch-release-dates", at: day)
                 case .failed(let exitCode):
                     stateStore?.record(
-                        .failed(exitCode: exitCode), report: "patch-release-dates", at: Date())
+                        .failed(exitCode: exitCode), report: "patch-release-dates", at: day)
                     onLine(.init(timestamp: Date(), level: .warn, text: Self.unlandedSourcesLine(
                         [Self.patchReleaseDatesKind], attempted: 1)))
                 }
@@ -4715,7 +4717,7 @@ struct ReportEngine: Sendable {
         }
 
         let bridge = CLIBridge()
-        let collectStart = Date()
+        let collectStart = now
         var schoolOutcomes: [CollectOutcome] = []
         var schoolSaved: Set<String> = []
         var unlanded: [String] = []
@@ -4808,7 +4810,7 @@ struct ReportEngine: Sendable {
         // guard, as in the Pro path: a dead tenant fetches nothing.
         _ = await fetchSOFAIfPlanned(
             afterMatrix: afterMatrix, profile: profile, dataDir: dataDir,
-            refreshSOFA: refreshSOFA, stateStore: stateStore, onLine: onLine)
+            refreshSOFA: refreshSOFA, stateStore: stateStore, now: now, onLine: onLine)
         landedSources?.record(.jamfSchool, schoolSaved)
         writeSchoolSummaryAfterCollect(
             profile: workspace.name, dataDir: dataDir, workspacePaths: workspacePaths,
@@ -4910,6 +4912,7 @@ struct ReportEngine: Sendable {
         readVersion: @Sendable (URL) async -> String? = {
             await JamfCLIInstaller.installedVersionOffMain(at: $0)
         },
+        now: Date = Date(),
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws -> [String] {
         guard let bin = locateJamfCLI() else {
@@ -4923,7 +4926,7 @@ struct ReportEngine: Sendable {
         let stateStore = WorkspacePaths
             .confinedFolderOrWarn(["state"], under: dataDir, onLine: onLine)
             .map(StateFileStore.init(directory:))
-        let collectStart = Date()
+        let collectStart = now
         let matrix = protectCommandMatrix(profile: profile)
         let asksVersion = matrix.contains {
             minimumJamfCLI[$0.kind] != nil && !collectSkip.contains($0.kind)

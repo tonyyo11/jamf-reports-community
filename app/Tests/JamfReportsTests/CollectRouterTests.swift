@@ -216,6 +216,26 @@ final class CollectRouterTests: XCTestCase {
         XCTAssertEqual(spy.protectCallCount, 0, "no Protect without protect.enabled")
     }
 
+    /// The School collect gets the run's start too, so a run that crosses midnight dates its
+    /// summary, scan day and backfill marker by the day it began.
+    func test_router_handsTheRunsStartToTheSchoolCollect() async throws {
+        let config = try ConfigLoader.loadFromString(
+            "school_cli:\n  enabled: true\n  profile: testschool\n")
+        let seen = RouterDates()
+
+        try await CollectRouter.run(
+            workspace: WorkspaceID(validating: "testschool"),
+            config: config,
+            workspacePaths: WorkspacePaths.self,
+            now: .testNoon,
+            schoolCollect: { _, _, _, _, _, now, _ in seen.add(now) },
+            protectCollect: { _, _, _, _ in [] },
+            onLine: { _ in }
+        )
+
+        XCTAssertEqual(seen.values, [.testNoon])
+    }
+
     /// A Jamf Pro workspace holding a foreign school_cli.profile (written by earlier builds)
     /// collects Jamf Pro again, and Protect when enabled; School collect is never called.
     func test_router_foreignSchoolProfile_collectsProNotSchool() async throws {
@@ -312,7 +332,7 @@ final class CollectRouterTests: XCTestCase {
             config: config,
             workspacePaths: WorkspacePaths.self,
             proCollect: { _, _, _, _, _, _, _ in .collected },
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, _, _ in throw NSError(domain: "test", code: 42) },
             onLine: { line in
                 watcher.observe(line.text)
@@ -436,7 +456,7 @@ final class CollectRouterTests: XCTestCase {
                 capturedForce.set(force)
                 return .collected
             },
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, _, _ in ["protect-alerts"] },
             onLine: { _ in }
         )
@@ -1039,7 +1059,7 @@ private struct RouterSpy {
     var schoolCollect: CollectRouter.SchoolCollect {
         let counter = schoolCounter
         let error = schoolError
-        return { _, _, _, _, _, _ in
+        return { _, _, _, _, _, _, _ in
             counter.increment()
             if let error { throw error }
         }
@@ -1080,7 +1100,7 @@ final class ScheduledCollectForceTests: XCTestCase {
             workspace: WorkspaceID(validating: "testschool"),
             force: mode.forcesCollect(for: ProfileProductType.detect(from: config, profile: "testschool").type),
             config: config,
-            schoolCollect: { _, _, _, _, force, _ in seen.set(force) },
+            schoolCollect: { _, _, _, _, force, _, _ in seen.set(force) },
             protectCollect: { _, _, _, _ in ["protect-alerts"] },
             onLine: { _ in })
         XCTAssertEqual(seen.value, true)

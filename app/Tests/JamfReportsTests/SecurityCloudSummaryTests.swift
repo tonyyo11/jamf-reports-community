@@ -377,7 +377,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
                     to: dir.appendingPathComponent("summary_\(today).json"), onLine: nil)
                 return .collected
             },
-            schoolCollect: { _, _, _, _, _, _ in },
+            schoolCollect: { _, _, _, _, _, _, _ in },
             protectCollect: { _, _, _, _ in [] },
             securityCollect: { _, _, _, _ in
                 try ReportEngine.saveSnapshot(data: reduced, kind: "security-risk", dataDir: dir)

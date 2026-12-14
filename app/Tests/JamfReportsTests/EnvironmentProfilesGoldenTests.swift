@@ -218,7 +218,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
             proCollect: { _, profile, _, _, _, _, _ in
                 calls.add(product: "pro", profile: profile); return .collected
             },
-            schoolCollect: { _, profile, _, _, _, _ in
+            schoolCollect: { _, profile, _, _, _, _, _ in
                 calls.add(product: "school", profile: profile)
             },
             protectCollect: { profile, _, _, _ in
