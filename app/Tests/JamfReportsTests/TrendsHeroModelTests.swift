@@ -75,6 +75,10 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertTrue(guided.shadesAlerts)
         let plain = model(story: .plain)
         XCTAssertEqual(plain.yDomain, 0...100)
+        // A zero floor drops 2% below it for the plot; ticks and the area floor stay on 0.
+        XCTAssertEqual(plain.plotDomain, -2...100)
+        XCTAssertEqual(plain.percentTicks.first, 0)
+        XCTAssertEqual(guided.plotDomain, 75...95)
         XCTAssertNil(plain.takeawayText)
         XCTAssertFalse(plain.shadesAlerts)
         XCTAssertNil(plain.highlights)

@@ -208,7 +208,7 @@ struct TrendsHeroChart: View {
                 domain: domain,
                 range: .plotDimension(padding: metric == .mscpBandTrend ? 0 : 10)
             )
-            .chartYScale(domain: model.yDomain)
+            .chartYScale(domain: model.plotDomain)
             .chartXSelection(value: $selection)
             .chartXAxis {
                 Self.trendXAxisMarks(for: model.range, domain: domain, contrast: contrast)

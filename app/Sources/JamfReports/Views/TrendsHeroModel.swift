@@ -11,6 +11,13 @@ struct TrendsHeroModel {
     let definitionChanges: [Date]
     let domain: ClosedRange<Date>?
     let yDomain: ClosedRange<Double>
+    /// What the chart's y scale spans: `yDomain`, with a floor of 0 dropped 2% of the span below
+    /// it so points on the baseline do not sit on the date labels. Ticks and the area floor stay
+    /// on `yDomain`.
+    var plotDomain: ClosedRange<Double> {
+        guard yDomain.lowerBound == 0 else { return yDomain }
+        return -(yDomain.upperBound * 0.02)...yDomain.upperBound
+    }
     /// The percentage axis's ticks: quarters on 0–100, else steps that fit the fitted span.
     let percentTicks: [Double]
     /// A count axis's whole-number ticks.
