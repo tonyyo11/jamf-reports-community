@@ -411,6 +411,12 @@ struct Sidebar: View {
         return (count == 1 ? L("\(count) workspace") : L("\(count) workspaces"))
     }
 
+    /// The first four characters, without a trailing separator: "nfr-pro" reads "NFR", not "NFR-".
+    nonisolated static func monogram(_ profile: String) -> String {
+        String(profile.prefix(4)).trimmingCharacters(in: CharacterSet(charactersIn: "-_. "))
+            .uppercased()
+    }
+
     /// Distinctive avatar: gradient derived from a hue keyed off the profile's first
     /// letter, so each workspace gets a stable but unique tint. Adds a gold ring when
     /// the chip is engaged. The monogram shows the first four characters of the
@@ -418,7 +424,7 @@ struct Sidebar: View {
     /// apart at a glance.
     @ViewBuilder
     private func workspaceAvatar(engaged: Bool) -> some View {
-        let monogram = String(workspace.profile.prefix(4)).uppercased()
+        let monogram = Self.monogram(workspace.profile)
         let hue = avatarHue(for: workspace.profile)
         ZStack {
             RoundedRectangle(cornerRadius: 5, style: .continuous)

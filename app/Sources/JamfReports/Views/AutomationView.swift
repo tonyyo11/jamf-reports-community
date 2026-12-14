@@ -279,7 +279,7 @@ struct AutomationView: View {
                 // The policy covers every workspace; Jamf Pro and Jamf School each have a scan.
                 Text(workspace.isSchoolWorkspace
                     ? "Once a week, reads each device's details (enrollment type, storage, battery) one device at a time. This setting applies to every workspace."
-                    : "The two per-device --scan-failures queries (patch + update failures) that can stall on-prem Jamf Pro — run weekly, never daily.")
+                    : "The two heavy per-device scans (patch and update failures) can stall on-prem Jamf Pro. Run them weekly, never daily.")
                     .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
             }
         }
@@ -809,3 +809,7 @@ func tickerDisabledBannerShouldShow(
     WorkspaceStore.wantsTicker(policy: policy, hasHandBuilt: hasHandBuilt)
         && (tickerStatus == .requiresApproval || tickerStatus == .notRegistered)
 }
+
+#if DEBUG
+#Preview("Automation") { pagePreview(AutomationView()) }
+#endif

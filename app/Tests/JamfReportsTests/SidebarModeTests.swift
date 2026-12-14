@@ -64,3 +64,12 @@ final class SidebarModeTests: XCTestCase {
             PageScaffold<EmptyView>.minSupportedWidth)
     }
 }
+
+final class SidebarMonogramTests: XCTestCase {
+    func testMonogramDropsATrailingSeparator() {
+        XCTAssertEqual(Sidebar.monogram("nfr-pro"), "NFR")
+        XCTAssertEqual(Sidebar.monogram("prod-dr"), "PROD")
+        XCTAssertEqual(Sidebar.monogram("a_b.c"), "A_B")
+        XCTAssertEqual(Sidebar.monogram("x"), "X")
+    }
+}

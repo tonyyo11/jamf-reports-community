@@ -41,4 +41,21 @@ enum JamfCLIAuthMethod: Equatable, Sendable {
     }
 
     var isPlatform: Bool { self == .platform }
+
+    /// The method in words for a screen; `rawValue` stays for comparing and log lines.
+    /// An unknown value shows as jamf-cli wrote it, through `ConfigSchema.displayText`.
+    var displayName: String {
+        switch self {
+        case .oauth2: "OAuth2"
+        case .platform: L("Platform")
+        case .apiKey: L("API key")
+        case .security: L("Security Cloud")
+        case .other(let value): ConfigSchema.displayText(value)
+        }
+    }
+
+    /// `displayName` for a value that may be missing: a dash when jamf-cli says nothing.
+    static func displayName(raw: String?) -> String {
+        JamfCLIAuthMethod(raw: raw)?.displayName ?? "—"
+    }
 }

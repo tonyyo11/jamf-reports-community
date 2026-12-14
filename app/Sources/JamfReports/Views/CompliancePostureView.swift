@@ -238,8 +238,8 @@ struct CompliancePostureView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         SectionHeader(
-                            title: L("mSCP Compliance"),
-                            trailing: result.name
+                            title: result.name,
+                            trailing: L("mSCP Compliance")
                         )
                         PNPButton(
                             title: L("Export PNG"),

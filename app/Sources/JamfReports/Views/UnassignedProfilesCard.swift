@@ -5,7 +5,7 @@ enum UnassignedProfilesCardText {
     /// `URL(string:)?.host`, else the url as stored, through `ConfigSchema.displayText`.
     static func subtitle(for row: AddSheetPlan.UnassignedProfile) -> String {
         let host = URL(string: row.url)?.host ?? row.url
-        return [row.product.displayName, row.authMethod, host]
+        return [row.product.displayName, JamfCLIAuthMethod(raw: row.authMethod)?.displayName ?? "", host]
             .map(ConfigSchema.displayText)
             .filter { !$0.isEmpty }
             .joined(separator: " · ")

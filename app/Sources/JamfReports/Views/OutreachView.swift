@@ -212,6 +212,7 @@ struct OutreachView: View {
                     action: copyEmailList
                 )
                 .accessibilityLabel("Copy email list for \(selectedTier.label)")
+                .disabled(selectedTierIsEmpty)
 
                 PNPButton(
                     title: L("Copy table (CSV)"),
@@ -219,6 +220,7 @@ struct OutreachView: View {
                     style: .neutral,
                     action: copyTableCSV
                 )
+                .disabled(selectedTierIsEmpty)
 
                 PNPButton(
                     title: L("Export CSV"),
@@ -361,6 +363,11 @@ struct OutreachView: View {
         }
     }
 
+    /// Both copy buttons act on the selected tier only; Export CSV covers every tier.
+    private var selectedTierIsEmpty: Bool {
+        (snapshot.devicesByTier[selectedTier] ?? []).isEmpty
+    }
+
     private func copyEmailList() {
         guard let devices = snapshot.devicesByTier[selectedTier] else { return }
         let recipients = StaleDeviceService.recipientList(from: devices.map(\.email))
@@ -467,3 +474,7 @@ struct OutreachView: View {
     }()
 
 }
+
+#if DEBUG
+#Preview("Outreach") { pagePreview(OutreachView()) }
+#endif

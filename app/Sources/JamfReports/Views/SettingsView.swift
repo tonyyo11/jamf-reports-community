@@ -723,7 +723,7 @@ struct SettingsView: View {
         if let reason = profile.unusableReason { return reason }
         let product = profile.product.displayName
         if profile.authMethod.isEmpty { return L("\(product) profile") }
-        return "\(product) · \(profile.authMethod)"
+        return "\(product) · \(JamfCLIAuthMethod.displayName(raw: profile.authMethod))"
     }
 
     private func dotTone(for profile: JamfCLIProfile) -> Pill.Tone {

@@ -324,8 +324,8 @@ final class DevicePageRenderTests: XCTestCase {
         record.inventoryDate = Date(timeIntervalSince1970: 1_788_000_000)
         XCTAssertNil(DevicePageView.lastInventoryText(record))
         record.checkInDate = Date(timeIntervalSince1970: 1_788_100_000)
-        XCTAssertEqual(DevicePageView.lastInventoryText(record), record.inventoryDate?
-            .formatted(date: .abbreviated, time: .omitted))
+        XCTAssertEqual(DevicePageView.lastInventoryText(record), record.inventoryDate
+            .map(DeviceListText.day))
         XCTAssertNil(DevicePageView.lastInventoryText(nil))
     }
 

@@ -610,7 +610,7 @@ struct SourcesView: View {
         VStack(alignment: .leading, spacing: 0) {
             doctorRow(L("Profile"), report.profile?.name ?? "—")
             doctorRow(L("Server"), report.profile?.effectiveUrl ?? report.profile?.url ?? "—")
-            doctorRow(L("Auth method"), report.profile?.authMethod ?? "—")
+            doctorRow(L("Auth method"), JamfCLIAuthMethod.displayName(raw: report.profile?.authMethod))
             doctorRow(L("Credentials"), Self.credentialSummary(report))
             doctorRow(L("Connectivity"), report.health == .notChecked
                 ? Self.noConnectionCheckNote : Self.connectivitySummary(report.connectivity))
@@ -812,7 +812,7 @@ struct SourcesView: View {
                         }
                         .width(min: 90, ideal: 150, max: 220)
                         TableColumn("Globs") { f in
-                            Mono(text: f.glob).lineLimit(1).truncationMode(.middle)
+                            Mono(text: f.glob).lineLimit(1).truncationMode(.middle).help(f.glob)
                         }
                         .width(min: 80, ideal: 170, max: 260)
                         TableColumn("Snapshots") { f in Mono(text: "\(f.snapshotCount)") }
@@ -831,6 +831,7 @@ struct SourcesView: View {
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
+                                .help(f.usedBy)
                         }
                         .width(min: 80)
                     }
@@ -1286,3 +1287,7 @@ struct SourcesView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Sources") { pagePreview(SourcesView()) }
+#endif

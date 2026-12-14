@@ -18,6 +18,13 @@ final class JamfCLIAuthMethodTests: XCTestCase {
         XCTAssertNil(JamfCLIAuthMethod(raw: nil))
     }
 
+    func testDisplayNameIsWordsForKnownMethodsAndTheValueForOthers() {
+        XCTAssertEqual(JamfCLIAuthMethod.displayName(raw: "oauth2"), "OAuth2")
+        XCTAssertEqual(JamfCLIAuthMethod.displayName(raw: "apikey"), "API key")
+        XCTAssertEqual(JamfCLIAuthMethod.displayName(raw: "token"), "token")
+        XCTAssertEqual(JamfCLIAuthMethod.displayName(raw: nil), "—")
+    }
+
     func testOnlyTheWholeWordIsPlatform() {
         XCTAssertFalse(JamfCLIAuthMethod(raw: "platform-legacy")?.isPlatform ?? true)
         XCTAssertFalse(JamfCLIAuthMethod(raw: "(same folder as prod-platform)")?.isPlatform ?? true)
