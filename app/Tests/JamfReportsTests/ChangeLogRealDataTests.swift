@@ -23,7 +23,7 @@ final class ChangeLogRealDataTests: XCTestCase {
     func testMeasuresTheNamedWorkspace() throws {
         let environment = ProcessInfo.processInfo.environment
         let folder = try ChangeLogRealData.dataFolder(environment: environment)
-        let reports = ChangeLogRealData.measure(dataDir: folder)
+        let reports = try ChangeLogRealData.measure(dataDir: folder)
         XCTAssertFalse(reports.isEmpty, "no device snapshots under \(folder.path)")
         for report in reports { print(report.text) }
         guard environment["JRC_CHANGELOG_SYNTHETIC"] != "1" else {
@@ -32,6 +32,43 @@ final class ChangeLogRealDataTests: XCTestCase {
         }
         let failures = reports.flatMap { $0.gateFailures() }
         XCTAssertTrue(failures.isEmpty, failures.joined(separator: "\n"))
+    }
+
+    /// An unreadable day is one `notCompared` line, and the day after it compares with the day
+    /// before it, as the app's log does, not as a new baseline.
+    func testADayAfterAnUnreadableDayComparesWithTheDayBeforeIt() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("jrc-changelog-gap-\(UUID().uuidString)", isDirectory: true)
+        let dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = TestFixtures.dir("jamf-cli-data")
+            .appendingPathComponent("computers-v4/computers-v4.json")
+        var rows = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: source)) as? [[String: Any]])
+        let compliance = dataDir.appendingPathComponent("device-compliance", isDirectory: true)
+        try FileManager.default.createDirectory(at: compliance, withIntermediateDirectories: true)
+        func write(_ data: Data, _ stamp: String) throws {
+            try data.write(to: folder.appendingPathComponent("computers_\(stamp).json"))
+            try Data("[]".utf8).write(
+                to: compliance.appendingPathComponent("device-compliance_\(stamp).json"))
+        }
+        func setVersions(_ version: String) throws -> Data {
+            for index in rows.indices { rows[index]["operatingSystem"] = ["version": version] }
+            return try JSONSerialization.data(withJSONObject: rows)
+        }
+        try write(setVersions("26.1"), "20261210T060000")
+        try write(Data("not json".utf8), "20261211T060000")
+        try write(setVersions("26.2"), "20261212T060000")
+
+        let report = try XCTUnwrap(
+            ChangeLogRealData.measure(dataDir: dataDir).first { $0.source == .jamfProComputer })
+        XCTAssertEqual(report.baselineDays, 1)
+        XCTAssertEqual(report.comparedDays, 1, "the day after the gap compares with the day before")
+        XCTAssertEqual(report.notCompared.values.reduce(0, +), 1)
+        XCTAssertGreaterThan(report.facts[.os]?.written ?? 0, 0)
     }
 
     // MARK: - The analysis over lines
@@ -220,13 +257,24 @@ enum ChangeLogRealData {
 
     // MARK: - The lines of a workspace
 
-    /// One report per source with at least one dated snapshot.
-    static func measure(dataDir: URL) -> [Report] {
-        DeviceSource.allCases.compactMap { source in
+    /// One report per source with at least one dated snapshot, judged under the workspace's
+    /// stale rule, as the app writes the log.
+    static func measure(dataDir: URL) throws -> [Report] {
+        let rule = try staleRule(dataDir: dataDir)
+        return DeviceSource.allCases.compactMap { source in
             let days = Self.days(of: source, in: dataDir)
             guard !days.isEmpty else { return nil }
-            return run(source: source, days: days, dataDir: dataDir)
+            return run(source: source, days: days, dataDir: dataDir, rule: rule)
         }
+    }
+
+    /// The rule in the `config.yaml` beside the data folder, or the 30-day default when there is
+    /// none; a config that is there and does not load throws, so a gate never runs under a
+    /// rule nobody set.
+    static func staleRule(dataDir: URL) throws -> StaleRule {
+        let file = dataDir.deletingLastPathComponent().appendingPathComponent("config.yaml")
+        guard FileManager.default.fileExists(atPath: file.path) else { return StaleRule(days: 30) }
+        return try ConfigLoader.load(from: file).staleRule
     }
 
     private static func kinds(of source: DeviceSource) -> [String] {
@@ -243,9 +291,12 @@ enum ChangeLogRealData {
         return Array(Set(found)).sorted()
     }
 
-    /// Each day is compared with the one before it; a day that cannot be read is a gap, and the
-    /// next readable day is a baseline (a change across an absent day is not recorded).
-    private static func run(source: DeviceSource, days: [String], dataDir: URL) -> Report {
+    /// Each readable day is compared with the last readable one before it: a day that cannot be
+    /// read is a `notCompared` line and the next readable day compares with the day before the
+    /// gap, as `ChangeLogCompare.compare` does in the app.
+    private static func run(
+        source: DeviceSource, days: [String], dataDir: URL, rule: StaleRule
+    ) -> Report {
         let workspace = dataDir.deletingLastPathComponent().lastPathComponent
         var report = Report(label: "\(source.rawValue) \(workspace)", source: source)
         var lines: [ChangeLogLine] = []
@@ -254,8 +305,6 @@ enum ChangeLogRealData {
         func gap(_ why: NotComparedWhy, _ day: String, _ file: String) {
             lines.append(ChangeLogCompare.notCompared(
                 why, source: source, day: day, file: file, by: .build))
-            prior = nil
-            priorFields = [:]
         }
         for day in days {
             // A day's rows are autoreleased Foundation objects; the app drains them per task,
@@ -291,7 +340,7 @@ enum ChangeLogRealData {
                     gap(why, day, files.file.lastPathComponent)
                 case .success(let facts):
                     lines += ChangeLogCompare.compare(
-                        prior: prior, current: facts, keep: nil, rule: StaleRule(days: 30),
+                        prior: prior, current: facts, keep: nil, rule: rule,
                         by: .build)
                     prior = facts
                     if source == .jamfProComputer {
