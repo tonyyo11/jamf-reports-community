@@ -13,7 +13,7 @@ import XCTest
 final class CollectRouterChangeLogTests: XCTestCase {
 
     private nonisolated(unsafe) var root: URL!
-    private nonisolated(unsafe) let fm = FileManager.default
+    private var fm: FileManager { .default }
     private let dayOne = "2026-12-10"
     private let dayTwo = "2026-12-11"
     private let dayThree = "2026-12-12"
