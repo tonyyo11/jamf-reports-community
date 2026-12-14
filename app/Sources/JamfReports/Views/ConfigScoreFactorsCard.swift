@@ -275,7 +275,8 @@ private struct ScoreFactorsHeader: View {
         HStack {
             SectionHeader(title: L("Security Score Factors"))
             Spacer()
-            Pill(text: isDefault ? L("Defaults") : L("\(count) factors"), tone: .teal,
+            Pill(text: isDefault ? L("Defaults")
+                    : count == 1 ? L("\(count) factor") : L("\(count) factors"), tone: .teal,
                  icon: isDefault ? "checkmark" : "slider.horizontal.3")
             PNPButton(title: L("Use defaults"), size: .sm, action: onDefaults)
                 .disabled(demo || isDefault)

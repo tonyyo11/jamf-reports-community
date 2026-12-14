@@ -755,7 +755,9 @@ struct AuditView: View {
                         SectionHeader(title: L("Duplicate Serials"))
                         Spacer()
                         Pill(
-                            text: L("\(duplicateSerials.affectedRecordCount) records affected"),
+                            text: duplicateSerials.affectedRecordCount == 1
+                                ? L("\(duplicateSerials.affectedRecordCount) record affected")
+                                : L("\(duplicateSerials.affectedRecordCount) records affected"),
                             tone: .warn
                         )
                         .countHelp(.duplicateSerials)
