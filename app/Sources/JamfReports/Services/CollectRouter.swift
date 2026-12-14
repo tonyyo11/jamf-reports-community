@@ -360,8 +360,8 @@ enum CollectRouter {
             let peer = livePeerClaim(profile: profile)
             if let peer {
                 onLine(.init(timestamp: Date(), level: .info, text:
-                    "[info] credential scrub, account-name and stale history passes skipped: "
-                    + "\(peer.host.display) holds the shared-workspace claim "
+                    "[info] credential scrub, account-name, stale history and change log passes "
+                    + "skipped: \(peer.host.display) holds the shared-workspace claim "
                     + "(\(peer.operation)); they run after a later collect"))
             } else {
                 ReportEngine.scrubCredentials(
@@ -397,6 +397,11 @@ enum CollectRouter {
                     },
                     onLine: onLine)
             }
+            if peer == nil, environment.mdm != nil {
+                recordDeviceChangeLog(
+                    detected: detected, workspace: workspace, dataDir: dataDir, config: config,
+                    now: now, onLine: onLine)
+            }
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
         if landed.schoolScanPlan == .due,
@@ -410,6 +415,25 @@ enum CollectRouter {
             plan: landed.schoolScanPlan ?? .stateUnavailable,
             devicesData: landed.schoolDevices, locateJamfCLI: locateJamfCLI,
             limits: limits, now: now, onLine: onLine)
+    }
+
+    /// Today's device changes, written before a Jamf School scan can stop the run. A peer's
+    /// merge can move snapshots mid-read, so the caller skips this beside a live claim; the day
+    /// is then compared by the next collect. The history build is a scheduled run's (later).
+    private static func recordDeviceChangeLog(
+        detected: DetectedProduct, workspace: WorkspaceID, dataDir: URL, config: ReportConfig?,
+        now: Date, onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        let profile = workspace.name
+        let sources: [DeviceSource] = detected.type == .jamfSchool
+            ? [.jamfSchool] : [.jamfProComputer, .jamfProMobile]
+        var pass = ReportEngine.recordChangeLog(
+            workspace: profile, dataDir: dataDir, sources: sources,
+            policy: SecurityPolicyConfigLoader.load(profile: profile),
+            staleRule: TrendStore.staleRule(for: config, profile: profile),
+            maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
+            skipAboveBytes: nil, now: now, onLine: onLine)
+        ReportEngine.flushChangeLog(&pass, workspace: profile, dataDir: dataDir, onLine: onLine)
     }
 
     /// Another host's live claim, read now: this run's own is released by here, and a forced run

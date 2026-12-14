@@ -47,9 +47,12 @@ enum ChangeLogStoreError: Error, LocalizedError, Equatable {
     /// The log folder could not be listed, or its mark could not be read (an I/O error, not an
     /// absent or foreign mark).
     case folder(SnapshotReadFailure)
+    /// The workspace's folder was removed while a pass ran; nothing was written.
+    case workspaceGone
 
     var errorDescription: String? {
         switch self {
+        case .workspaceGone: "change log: the workspace folder is gone, so nothing more was written"
         case .refused(let name): "change log: \(name) is not a plain folder, so it was not used"
         case .unreadable(let month, let failure):
             "change log: month \(month) could not be read (\(failure.text))"

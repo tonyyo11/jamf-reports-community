@@ -68,17 +68,61 @@ enum ChangeLogFacts {
     /// files; the log does not. A Mac workspace with only those gets a `legacyLayout` day, dated
     /// by the newest such file's stamp.
     private static func legacyMacFile(on day: String, in dataDir: URL) -> URL? {
+        legacyMacFiles(in: dataDir).filter { ChangeLogLine.dayString($0.date) == day }
+            .max { $0.date < $1.date }?.url
+    }
+
+    /// The dated flat `<name>_*.json` files at the top of the data folder, which the Devices list
+    /// reads as Mac lists. The `computers-list` folders are `datedFiles`' business.
+    private static func flatMacFiles(in dataDir: URL) -> [(url: URL, date: Date)] {
         let names = ["computers-list", "computers_list", "computers"]
-        var found = datedFiles(["computers-list", "computers_list"], on: day, in: dataDir)
-        for url in FileManager.snapshotFolderEntries(in: dataDir) ?? []
-        where url.pathExtension.lowercased() == "json" && FileManager.isSelectableSnapshot(url) {
+        return (FileManager.snapshotFolderEntries(in: dataDir) ?? []).compactMap { url in
             let name = url.lastPathComponent
-            guard names.contains(where: { name == "\($0).json" || name.hasPrefix("\($0)_") }),
-                  let date = CloudStorage.trustedSnapshotTimestamp(of: url),
-                  ChangeLogLine.dayString(date) == day else { continue }
-            found.append((url: url, date: date))
+            guard url.pathExtension.lowercased() == "json", FileManager.isSelectableSnapshot(url),
+                  names.contains(where: { name == "\($0).json" || name.hasPrefix("\($0)_") }),
+                  let date = CloudStorage.trustedSnapshotTimestamp(of: url) else { return nil }
+            return (url: url, date: date)
         }
-        return found.max { $0.date < $1.date }?.url
+    }
+
+    private static func legacyMacFiles(in dataDir: URL) -> [(url: URL, date: Date)] {
+        flatMacFiles(in: dataDir)
+            + ["computers-list", "computers_list"].flatMap {
+                TrendStore.datedSnapshots(of: $0, in: dataDir)
+            }
+    }
+
+    // MARK: - Which days a source has
+
+    /// The kind folders a source's days come from. A Mac day also counts a legacy list file
+    /// (`legacyLayout`); a mobile day counts the inventory-details and the list folder.
+    private static func dayKinds(_ source: DeviceSource) -> [String] {
+        switch source {
+        case .jamfProComputer: ["computers", "computers-list", "computers_list"]
+        case .jamfProMobile: [MobileFleetService.legacyInventoryKind, MobileFleetService.deviceKind]
+        case .jamfSchool: [SchoolFleetService.devicesKind]
+        }
+    }
+
+    /// Every local day `source` has a selectable, trusted-stamp snapshot on, oldest first. Nil
+    /// when the data folder or a kind folder that exists cannot be listed (a volume that is not
+    /// mounted, a link): unreadable is never empty, so nothing is pruned from it. A kind folder
+    /// that is not there is a kind never collected, and is no days.
+    static func snapshotDays(_ source: DeviceSource, in dataDir: URL) -> [String]? {
+        guard (try? FileManager.default.contentsOfDirectory(atPath: dataDir.path)) != nil
+        else { return nil }
+        var dates: [Date] = []
+        for kind in dayKinds(source) {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            var info = stat()
+            if lstat(dir.path, &info) != 0, errno == ENOENT { continue }
+            guard let entries = FileManager.snapshotFolderEntries(in: dir) else { return nil }
+            dates += entries.filter {
+                $0.pathExtension.lowercased() == "json" && FileManager.isSelectableSnapshot($0)
+            }.compactMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
+        }
+        if source == .jamfProComputer { dates += flatMacFiles(in: dataDir).map(\.date) }
+        return Array(Set(dates.map(ChangeLogLine.dayString))).sorted()
     }
 
     /// The selectable snapshots of `kinds` whose trusted stamp is on `day`, oldest first.

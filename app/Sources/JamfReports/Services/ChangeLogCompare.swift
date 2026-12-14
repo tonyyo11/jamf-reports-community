@@ -69,12 +69,12 @@ enum ChangeLogCompare {
     /// snapshot (the legacy file, for `legacyLayout`).
     static func notCompared(
         _ why: NotComparedWhy, source: DeviceSource, day: String, file: String,
-        by: WrittenBy = .collect
+        cfile: String? = nil, by: WrittenBy = .collect
     ) -> ChangeLogLine {
         var file = file
         if case .legacyLayout(let legacy) = why { file = legacy }
         return .day(DayLine(
-            d: day, s: source, st: .notCompared, why: why.why, by: by, file: file))
+            d: day, s: source, st: .notCompared, why: why.why, by: by, file: file, cfile: cfile))
     }
 
     /// What a pass may remove, or nil when it may remove nothing: only when `current` was
@@ -95,6 +95,25 @@ enum ChangeLogCompare {
         keys.formUnion(map.current.values)
         return Keep(
             keys: keys, kinds: Set(prior.keyKinds.keys).intersection(current.keyKinds.keys))
+    }
+
+    /// Older key to the newer key of every device a pair names (one non-empty server ID under an
+    /// `id:` key on one day and another kind of key on the other): what `ChangeLogEdits.rekey`
+    /// rewrites. Found whether or not the day was compared, since a pair is one device either way.
+    static func rekeys(
+        prior: DayFacts, current: DayFacts, newestKeys: [String: String]? = nil
+    ) -> [String: String] {
+        KeyMap(prior: prior, current: current, newest: newestKeys).prior
+    }
+
+    /// A day's keys by server ID; an ID two keys share names no device.
+    static func keysByServerID(_ day: DayFacts) -> [String: String] {
+        var found: [String: String] = [:], shared: Set<String> = []
+        for (key, id) in day.serverIDs where day.devices[key] != nil {
+            if found[id] != nil { shared.insert(id) }
+            found[id] = key
+        }
+        return found.filter { !shared.contains($0.key) }
     }
 
     // MARK: - Keys
@@ -121,7 +140,8 @@ enum ChangeLogCompare {
         var pairs = 0
 
         init(prior before: DayFacts, current now: DayFacts, newest: [String: String]?) {
-            let old = Self.byServerID(before), new = Self.byServerID(now)
+            let old = ChangeLogCompare.keysByServerID(before)
+            let new = ChangeLogCompare.keysByServerID(now)
             for (id, key) in new {
                 if let other = old[id], other != key, isID(other) != isID(key) { pairs += 1 }
             }
@@ -149,16 +169,6 @@ enum ChangeLogCompare {
         func originals(of key: String) -> [String] {
             prior.filter { $0.value == key }.map(\.key) + current.filter { $0.value == key }
                 .map(\.key)
-        }
-
-        /// A server ID that two keys of one day share names no device.
-        private static func byServerID(_ day: DayFacts) -> [String: String] {
-            var found: [String: String] = [:], shared: Set<String> = []
-            for (key, id) in day.serverIDs where day.devices[key] != nil {
-                if found[id] != nil { shared.insert(id) }
-                found[id] = key
-            }
-            return found.filter { !shared.contains($0.key) }
         }
     }
 
