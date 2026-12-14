@@ -162,7 +162,7 @@ extension OverviewView {
                     Text(r.ruleID)
                         .font(Theme.Fonts.mono(11.5))
                         .foregroundStyle(Theme.Colors.fg2)
-                        .frame(minWidth: 260, alignment: .leading)
+                        .frame(width: 290, alignment: .leading)
                         .lineLimit(Self.failingRuleLineLimit(for: dynamicTypeSize))
                         .truncationMode(.middle)
                         .help(r.ruleID)

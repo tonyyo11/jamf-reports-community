@@ -307,7 +307,7 @@ extension OverviewView {
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(Theme.Colors.fg2)
                 .lineLimit(2)
-                .frame(minWidth: 260, alignment: .leading)
+                .frame(width: 260, alignment: .leading)
             GeometryReader { geo in
                 let width = maxValue == 0 ? 0 : min(value / maxValue, 1) * geo.size.width
                 ZStack(alignment: .leading) {
