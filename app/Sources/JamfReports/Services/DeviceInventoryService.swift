@@ -771,7 +771,8 @@ private extension DeviceInventoryService {
             return days
         }
         guard let date = parseDate(trimmed) else { return nil }
-        return Calendar.current.dateComponents([.day], from: date, to: now).day
+        // A contact date ahead of now (clock skew) is today, as the report reads it.
+        return Calendar.current.dateComponents([.day], from: date, to: now).day.map { max($0, 0) }
     }
 
     static func flattened(_ dict: [String: Any]) -> [String: Any] {

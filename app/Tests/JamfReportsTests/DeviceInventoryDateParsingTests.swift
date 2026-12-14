@@ -26,6 +26,13 @@ final class DeviceInventoryDateParsingTests: XCTestCase {
         XCTAssertEqual(contactAge(stamp(daysAgo: 3, fractionalSeconds: false)), 3)
     }
 
+    /// A contact time ahead of the Mac's clock is today, as the HTML report reads it, not -1.
+    func testAContactTimeAheadOfNowIsZeroDaysAgo() {
+        XCTAssertEqual(contactAge(stamp(daysAgo: -2, fractionalSeconds: false)), 0)
+        let now = Date()
+        XCTAssertEqual(GroupsView.analysisAge(now.addingTimeInterval(2 * 86_400), now: now), 0)
+    }
+
     func testOtherContactFormatsStillParseAndTextDoesNot() {
         XCTAssertNotNil(contactAge("2015-02-17T21:33:23.712Z"))
         XCTAssertNotNil(contactAge("2015-02-17"))
