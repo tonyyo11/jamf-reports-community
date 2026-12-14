@@ -248,9 +248,8 @@ final class DemoDataSecurityTests: XCTestCase {
 
     // MARK: - Jamf Protect
 
-    /// Every tile, bar and deep-dive chart counts the rows the screen lists. The
-    /// old demo left the arrays empty and drew rows separately, so the High Alerts
-    /// tile vanished and the timeline found no devices beside 8 alerts.
+    /// Every tile and bar counts the rows the screen lists. The old demo left the arrays
+    /// empty and drew rows separately, so the High Alerts tile vanished beside 8 alerts.
     func testProtectCountsComeFromItsRows() {
         let snapshot = DemoData.protectSnapshot
         XCTAssertEqual(snapshot.computers.count, 12)
@@ -263,8 +262,6 @@ final class DemoDataSecurityTests: XCTestCase {
         XCTAssertEqual(snapshot.webProtectionActiveCount, 10)
         XCTAssertEqual(snapshot.fullDiskAccessCount, 9)
         XCTAssertEqual(snapshot.connectedCount, 10)
-        let stages = ProtectDashboardService.killChainBuckets(snapshot.alerts)
-        XCTAssertEqual(stages.reduce(0) { $0 + $1.count }, snapshot.alerts.count)
         let versions = ProtectDashboardService.agentVersionDistribution(snapshot.computers)
         XCTAssertEqual(versions.map { $0.count }, [8, 3, 1])
     }
@@ -285,8 +282,6 @@ final class DemoDataSecurityTests: XCTestCase {
             XCTAssertTrue(hosts.contains(host), host)
             let created = try XCTUnwrap(parser.date(from: alert.created ?? ""))
             XCTAssertLessThan(created, DemoData.referenceDate)
-            XCTAssertFalse(
-                ProtectDashboardService.alertTimeline(for: host, in: snapshot.alerts).isEmpty)
         }
         for computer in snapshot.computers {
             XCTAssertTrue(versions.contains(computer.osString ?? ""), computer.osString ?? "")

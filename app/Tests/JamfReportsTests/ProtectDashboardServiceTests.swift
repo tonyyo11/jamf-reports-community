@@ -350,48 +350,6 @@ final class ProtectDashboardServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.cacheSource, .stale(at: stale))
     }
 
-    // MARK: - Kill-chain bucketing (v2.1.0 deep-dive)
-
-    func testKillChainBucketsGroupsAlertsByEventType() throws {
-        let tempDir = FileManager.default.temporaryDirectory
-        let alertsFile = tempDir.appendingPathComponent("alerts-kc-test.json")
-        let alertsJSON = """
-        [
-          {"created": "2026-05-01T08:00:00.000Z", "eventType": "GPProcessEvent",
-           "received": "2026-05-01T08:00:01.000Z", "severity": "High", "status": "New",
-           "uuid": "a1"},
-          {"created": "2026-05-01T09:00:00.000Z", "eventType": "GPProcessEvent",
-           "received": "2026-05-01T09:00:01.000Z", "severity": "High", "status": "New",
-           "uuid": "a2"},
-          {"created": "2026-05-01T10:00:00.000Z", "eventType": "GPFSEvent",
-           "received": "2026-05-01T10:00:01.000Z", "severity": "Medium", "status": "New",
-           "uuid": "a3"},
-          {"created": "2026-05-01T11:00:00.000Z", "eventType": "GPUSBEvent",
-           "received": "2026-05-01T11:00:01.000Z", "severity": "Low", "status": "New",
-           "uuid": "a4"},
-          {"created": "2026-05-01T12:00:00.000Z", "eventType": "",
-           "received": "2026-05-01T12:00:01.000Z", "severity": "Low", "status": "New",
-           "uuid": "a5"}
-        ]
-        """
-        try alertsJSON.write(to: alertsFile, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: alertsFile) }
-
-        let snapshot = ProtectDashboardService.load(
-            overviewURL: nil, alertsURL: alertsFile, computersURL: nil
-        )
-        let buckets = ProtectDashboardService.killChainBuckets(snapshot.alerts)
-        XCTAssertEqual(buckets.count, 4)
-        XCTAssertEqual(buckets[0].stage, "GPProcessEvent")
-        XCTAssertEqual(buckets[0].count, 2)
-        let unknown = buckets.first { $0.stage == "Unknown" }
-        XCTAssertEqual(unknown?.count, 1)
-    }
-
-    func testKillChainBucketsEmptyAlerts() {
-        XCTAssertTrue(ProtectDashboardService.killChainBuckets([]).isEmpty)
-    }
-
     // MARK: - Agent version distribution
 
     func testAgentVersionDistributionCountsAndSortsByCount() throws {
@@ -421,37 +379,6 @@ final class ProtectDashboardServiceTests: XCTestCase {
 
     func testAgentVersionDistributionEmpty() {
         XCTAssertTrue(ProtectDashboardService.agentVersionDistribution([]).isEmpty)
-    }
-
-    // MARK: - Per-device alert timeline
-
-    func testAlertTimelineFiltersByHostnameCaseInsensitive() throws {
-        let tempDir = FileManager.default.temporaryDirectory
-        let alertsFile = tempDir.appendingPathComponent("alerts-timeline-test.json")
-        let alertsJSON = """
-        [
-          {"computer": "Mac-001.example", "created": "2026-05-01T08:00:00.000Z", "uuid": "a1"},
-          {"computer": "mac-001.example", "created": "2026-05-03T08:00:00.000Z", "uuid": "a2"},
-          {"computer": "Mac-002.example", "created": "2026-05-02T08:00:00.000Z", "uuid": "a3"},
-          {"created": "2026-05-04T08:00:00.000Z", "uuid": "a4"}
-        ]
-        """
-        try alertsJSON.write(to: alertsFile, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: alertsFile) }
-
-        let snapshot = ProtectDashboardService.load(
-            overviewURL: nil, alertsURL: alertsFile, computersURL: nil
-        )
-        let timeline = ProtectDashboardService.alertTimeline(
-            for: "mac-001.example", in: snapshot.alerts)
-        XCTAssertEqual(snapshot.alerts.count, 4)
-        XCTAssertEqual(timeline.map(\.uuid), ["a2", "a1"])
-    }
-
-    func testAlertTimelineEmptyForUnknownDevice() {
-        XCTAssertTrue(
-            ProtectDashboardService.alertTimeline(for: "nonexistent", in: []).isEmpty
-        )
     }
 
     // MARK: - sourceDates (freshness chip row)

@@ -19,8 +19,6 @@ struct ProtectView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
-    @State private var experimentalFeatures = ExperimentalFeatureService()
-    @State private var selectedTimelineDevice: String?
     @State private var environment = EnvironmentProfiles.none
     @State private var showingConnect = false
     @State private var proMatch = ProMatchState.pending
@@ -41,12 +39,6 @@ struct ProtectView: View {
         workspace.environmentProducts.has(.protect)
     }
 
-    /// The demo shows the deep dive: its data is populated, and a locked card on
-    /// top of it read as a feature the demo tenant could not have.
-    private var deepDiveEnabled: Bool {
-        workspace.demoMode || experimentalFeatures.isEnabled(.protect)
-    }
-
     var body: some View {
         PageScaffold {
             if let header { header }
@@ -56,8 +48,7 @@ struct ProtectView: View {
                 subtitle: subtitle,
                 // The demo dataset is fixed; an age measured from today would grow
                 // for as long as the demo stays open.
-                lastModified: workspace.demoMode ? nil : snapshot.snapshotDate,
-                trailing: { if deepDiveEnabled { ExperimentalBadge() } }
+                lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
 
             if loadedSource != dataSource {
@@ -94,7 +85,6 @@ struct ProtectView: View {
                 if !protectConnected && !snapshot.isDetected && snapshot.unreadableKinds.isEmpty {
                     notConnectedState
                 } else {
-                    if !deepDiveEnabled { lockedDeepDiveState }
                     if snapshot.isDetected {
                         dataSections
                     } else if snapshot.unreadableKinds.isEmpty {
@@ -107,10 +97,6 @@ struct ProtectView: View {
         .loadsOverviewHealth(into: $health, when: asOverview)
         .tracksCollecting(into: $collecting, when: asOverview)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
-        .onChange(of: dataSource) { _, _ in
-            // The picked device belongs to the old source; a real host name must not outlive it.
-            selectedTimelineDevice = nil
-        }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -217,14 +203,8 @@ struct ProtectView: View {
             alertsBySeverityCard
             recentAlertsCard
         }
-        if deepDiveEnabled {
-            if !snapshot.alerts.isEmpty {
-                killChainStageCard
-                deviceTimelineCard
-            }
-            if !snapshot.computers.isEmpty {
-                agentVersionCard
-            }
+        if Self.showsAgentVersions(snapshot) {
+            agentVersionCard
         }
         if !snapshot.computers.isEmpty {
             computersCard
@@ -286,57 +266,8 @@ struct ProtectView: View {
         }
     }
 
-    private var lockedDeepDiveState: some View {
-        Card(padding: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.shield")
-                        .font(.title3)
-                        .foregroundStyle(Theme.Colors.goldBright)
-                    Text("Experimental — Protect Deep Dive")
-                        .font(.headline)
-                        .foregroundStyle(Theme.Colors.fg)
-                }
-                Text("Kill-chain stage breakdown, per-device alert timeline, and endpoint agent version distribution.")
-                    .font(.callout)
-                    .foregroundStyle(Theme.Colors.fgMuted)
-                Text("Requires a configured Jamf Protect tenant. Enable in Settings → Experimental Features.")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                if let url = ExperimentalFeatureService.Feature.protect.discussionURL {
-                    Link("Learn more \u{2192}", destination: url)
-                        .font(.caption)
-                        .foregroundStyle(Theme.Colors.gold)
-                }
-            }
-        }
-    }
-
-    private var killChainStageCard: some View {
-        let buckets = ProtectDashboardService.killChainBuckets(snapshot.alerts)
-        let total = buckets.reduce(0) { $0 + $1.count }
-        return Card {
-            VStack(alignment: .leading, spacing: 12) {
-                // Every alert, resolved ones too, unlike the open-alert severity card above.
-                SectionHeader(title: L("Kill-Chain Stage"),
-                              trailingTag: L("All alerts, open and resolved"))
-                if total == 0 {
-                    Text("No alert event types to bucket.")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
-                } else {
-                    VStack(spacing: 6) {
-                        ForEach(buckets.prefix(8), id: \.stage) { bucket in
-                            killChainBar(stage: bucket.stage, count: bucket.count, total: total)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     @ViewBuilder
-    private func killChainBar(stage: String, count: Int, total: Int) -> some View {
+    private func distributionBar(stage: String, count: Int, total: Int) -> some View {
         let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -370,6 +301,11 @@ struct ProtectView: View {
         .accessibilityLabel("\(stage): \(count) of \(total), \(PercentFormat.whole.numberText(pct)) percent")
     }
 
+    /// The card was the deep dive's; any workspace with Jamf Protect computers shows it.
+    static func showsAgentVersions(_ snapshot: ProtectDashboardService.Snapshot) -> Bool {
+        !snapshot.computers.isEmpty
+    }
+
     private var agentVersionCard: some View {
         let versions = ProtectDashboardService.agentVersionDistribution(snapshot.computers)
         let total = versions.reduce(0) { $0 + $1.count }
@@ -383,64 +319,12 @@ struct ProtectView: View {
                 } else {
                     VStack(spacing: 6) {
                         ForEach(versions.prefix(8), id: \.version) { entry in
-                            killChainBar(stage: entry.version, count: entry.count, total: total)
+                            distributionBar(stage: entry.version, count: entry.count, total: total)
                         }
                     }
                 }
             }
         }
-    }
-
-    private var deviceTimelineCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: L("Per-Device Alert Timeline"))
-                let devices = uniqueDeviceIdentifiers
-                if devices.isEmpty {
-                    Text("No devices with alert history.")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
-                } else {
-                    Picker("Device", selection: Binding(
-                        get: { selectedTimelineDevice ?? devices.first ?? "" },
-                        set: { selectedTimelineDevice = $0 }
-                    )) {
-                        ForEach(devices, id: \.self) { device in
-                            Text(device).tag(device)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .accessibilityLabel("Choose device for alert timeline")
-                    let device = selectedTimelineDevice ?? devices.first ?? ""
-                    let timeline = ProtectDashboardService.alertTimeline(
-                        for: device, in: snapshot.alerts
-                    )
-                    if timeline.isEmpty {
-                        Text("No alerts for \(device).")
-                            .font(.caption.monospaced())
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(Array(timeline.enumerated()), id: \.offset) { index, alert in
-                                alertRow(alert, isLast: index == timeline.count - 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var uniqueDeviceIdentifiers: [String] {
-        var seen = Set<String>()
-        var ordered: [String] = []
-        for alert in snapshot.alerts {
-            let key = alert.hostName?.trimmingCharacters(in: .whitespaces) ?? ""
-            guard !key.isEmpty, !seen.contains(key.lowercased()) else { continue }
-            seen.insert(key.lowercased())
-            ordered.append(key)
-        }
-        return ordered.sorted()
     }
 
     /// Tiles with and without a caption share a row, so the grid evens each row's height.

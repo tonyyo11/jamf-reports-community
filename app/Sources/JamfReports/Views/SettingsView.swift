@@ -15,8 +15,6 @@ struct SettingsView: View {
     @AppStorage("autoUpdateJamfCLI") private var autoUpdate = false
     private var autoUpdateManaged: Bool { ManagedPreference.isForced("autoUpdateJamfCLI") }
     @State private var bridge = CLIBridge()
-    @State private var experimentalFeatures = ExperimentalFeatureService()
-    @State private var experimentalExpanded = false
     @State private var testingProfile: String? = nil
     @State private var testResults: [String: Bool] = [:]
     @State private var testErrors: [String: String] = [:]
@@ -74,7 +72,6 @@ struct SettingsView: View {
                     aiInsightsCard
                 }
                 sidebarVisibilityCard
-                experimentalFeaturesCard
                 appUpdatesCard
                 aboutCard
             }
@@ -1181,65 +1178,6 @@ struct SettingsView: View {
             }
             isGeneratingBundle = false
         }
-    }
-
-    // MARK: - Experimental features
-
-    /// Collapsible section listing opt-in preview features. Each feature has a
-    /// toggle, a description and a discussion link; all are off by default.
-    private var experimentalFeaturesCard: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                DisclosureGroup(isExpanded: $experimentalExpanded) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        ForEach(ExperimentalFeatureService.Feature.allCases, id: \.self) { feature in
-                            experimentalFeatureRow(feature)
-                            if feature != ExperimentalFeatureService.Feature.allCases.last {
-                                Divider().background(Theme.Hairline.standard)
-                            }
-                        }
-                    }
-                    .padding(.top, 10)
-                } label: {
-                    SectionHeader(title: L("Experimental Features"))
-                }
-                .accessibilityHint("Opt-in toggles for preview features")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Experimental features")
-    }
-
-    private func experimentalFeatureRow(
-        _ feature: ExperimentalFeatureService.Feature
-    ) -> some View {
-        let toggleBinding = Binding<Bool>(
-            get: { experimentalFeatures.isEnabled(feature) },
-            set: { experimentalFeatures.setEnabled(feature, $0) }
-        )
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(feature.displayName)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(Theme.Text.primary)
-                experimentalBadge
-                Spacer()
-                PNPToggle(isOn: toggleBinding, label: L("\(feature.displayName) toggle"))
-            }
-            Text(feature.description)
-                .font(.caption.monospaced())
-                .foregroundStyle(Theme.Text.tertiary(contrast))
-                .fixedSize(horizontal: false, vertical: true)
-            if let url = feature.discussionURL {
-                Link("Learn more \u{2192}", destination: url)
-                    .font(.caption)
-                    .foregroundStyle(Theme.Colors.gold)
-            }
-        }
-    }
-
-    private var experimentalBadge: some View {
-        ExperimentalBadge()
     }
 
     /// The inventory tab as the sidebar names it.
