@@ -21,7 +21,7 @@ struct DrillDownChromeModifier: ViewModifier {
         content
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .foregroundStyle(Theme.Colors.goldBright)
                     .padding(8)
                     .background(.ultraThinMaterial, in: Circle())
@@ -99,7 +99,7 @@ struct AgentCardView: View {
             HStack(spacing: 6) {
                 Mono(text: agentInstalledOverTotalLabel(installed: agent.installed, fleetCount: fleetCount), size: 10.5)
                 if agent.trend == .up {
-                    Image(systemName: "arrow.up").font(.system(size: 9, weight: .bold))
+                    Image(systemName: "arrow.up").font(.caption2.weight(.bold))
                         .foregroundStyle(Theme.Colors.ok)
                         .accessibilityHidden(true)
                 }

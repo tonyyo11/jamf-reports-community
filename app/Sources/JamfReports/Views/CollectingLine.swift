@@ -143,10 +143,10 @@ struct CollectingLineRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
                 .fill(tint.opacity(status.isWarning ? 0.08 : 0.04))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
                         .strokeBorder(tint.opacity(status.isWarning ? 0.35 : 0.2), lineWidth: 0.5)))
     }
 

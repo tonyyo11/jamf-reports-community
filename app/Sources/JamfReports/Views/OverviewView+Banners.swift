@@ -106,7 +106,7 @@ extension OverviewView {
         Card(padding: 16) {
             HStack(alignment: .center, spacing: 14) {
                 Image(systemName: "folder.badge.plus")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(Theme.Colors.gold)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Configuration incomplete")

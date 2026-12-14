@@ -143,7 +143,7 @@ struct OverviewChangesCard: View {
             Spacer(minLength: 8)
             if worse {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(Theme.Colors.warn)
                     .accessibilityLabel(L("Worse"))
             }
@@ -154,7 +154,7 @@ struct OverviewChangesCard: View {
                 .monospacedDigit()
             if linked {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(Theme.Colors.fgMuted)
             }
         }
