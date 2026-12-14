@@ -21,7 +21,18 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         didSet {
             latestComplianceIsProxy = filteredSummaries.filter { $0.compliancePct != nil }
                 .max { $0.date < $1.date }?.complianceIsProxy == true
+            refreshHistoryReaders()
         }
+    }
+    /// The platforms that head the Trends picker, over all loaded history and not the shown
+    /// range. Stored, not computed: the picker reads it in a view body.
+    private(set) var platforms: [TrendPlatform] = []
+
+    /// Rebuilds what is read from the whole history. Called from `filteredSummaries`' `didSet`
+    /// only: every assignment to `allSummaries` (`init`, `apply`, `backfillHistory`,
+    /// `clearForProfileSwitch`) is followed by one to `filteredSummaries`.
+    private func refreshHistoryReaders() {
+        platforms = TrendPlatforms.ordered(allSummaries)
     }
     /// Whether the newest compliance figure in range is the four-control proxy, which names
     /// the figure on every screen instead of the configured benchmark. Stored, not computed:
