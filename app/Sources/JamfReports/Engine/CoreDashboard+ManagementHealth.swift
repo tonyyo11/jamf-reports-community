@@ -40,7 +40,7 @@ extension CoreDashboard {
         row = writeManagementValues(ws, health, row: row + 1)
         row = writeEnrollmentTokens(ws, dataDir: dataDir, warningDays: warningDays, now: now,
                                     row: row + 1)
-        row = writeManagementDetail(ws, ManagementReport.detailRows(health, now: now),
+        row = writeManagementDetail(ws, ManagementReport.detailRows(health, now: now, percent: config.percentFormat),
                                     judgedGapsOrWarnings: health.judgedGapsOrWarnings,
                                     row: row + 1)
         if let net = enrollmentSafetyNet(computers: computers) {

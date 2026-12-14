@@ -295,7 +295,7 @@ struct UpdatesView: View {
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(name), \(slice.count) plans, \(PercentFormat.whole.numberText(pct)) percent")
+                .accessibilityLabel("\(name), \(slice.count) plans, \(percentFormat.numberText(pct)) percent")
             }
         }
     }

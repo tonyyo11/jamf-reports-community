@@ -507,7 +507,7 @@ struct PatchView: View {
                     // measured day has no line, and the symbol keeps it visible.
                     .symbol(.circle)
                     .symbolSize(16)
-                    .accessibilityLabel("\(title.title): \(PercentFormat.whole.text(pct)) adopted")
+                    .accessibilityLabel("\(title.title): \(percentFormat.text(pct)) adopted")
                 }
             }
             if guided {

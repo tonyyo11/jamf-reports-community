@@ -7,6 +7,7 @@ import Charts
 /// blueprint adoption rate, deployment status breakdown, and a
 /// per-source declaration table.
 struct DDMBlueprintView: View {
+    @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var snapshot: DDMBlueprintService.Snapshot = .empty
@@ -207,6 +208,7 @@ struct DDMBlueprintView: View {
                                                     failing: agg.failing,
                                                     pending: agg.pending,
                                                     rate: snapshot.adoptionRate,
+                                                    percentFormat: percentFormat,
                                                     contrast: contrast)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -349,7 +351,8 @@ struct DDMBlueprintView: View {
             Mono(text: group.id)
                 .lineLimit(1)
             Spacer()
-            Pill(text: L("\(group.entries.count) declarations"), tone: .muted)
+            Pill(text: group.entries.count == 1 ? L("\(group.entries.count) declaration")
+                    : L("\(group.entries.count) declarations"), tone: .muted)
             Pill(text: HtmlSectionFormatters.plural(group.deviceCount, "device"), tone: .muted)
             if group.invalid > 0 { Pill(text: L("\(group.invalid) invalid"), tone: .danger) }
         }
@@ -543,6 +546,7 @@ struct DDMBlueprintView: View {
                                        failing: Int,
                                        pending: Int,
                                        rate: Double,
+                                       percentFormat: PercentFormat,
                                        contrast: ColorSchemeContrast) -> some View {
         // Only the donut's two slices get a swatch; failures and pending, drawn by no slice,
         // read as a line under them.
@@ -550,7 +554,7 @@ struct DDMBlueprintView: View {
             (L("Deployed"), deployed, Theme.Colors.ok),
             (L("Not deployed"), notDeployed, Theme.Colors.warn),
         ]
-        let percent = PercentFormat.whole.text(rate * 100)
+        let percent = percentFormat.text(rate * 100)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(verbatim: percent)

@@ -3588,7 +3588,7 @@ struct CoreDashboard: Sendable {
         // Metric rows: (label, rawValue, pctValue for RAG, security control the policy grades)
         let metrics: [(label: String, value: String, pct: Double?, control: SecurityControl?)] = [
             ("Device Compliance (managed %)",
-             deviceTotal > 0 ? PercentFormat.whole.text(compliancePct) : "\u{2014}",
+             deviceTotal > 0 ? config.percentFormat.text(compliancePct) : "\u{2014}",
              deviceTotal > 0 ? compliancePct : nil, nil),
             ("FileVault Encrypted",
              onLabel(.fileVault, asInt(secSummary["filevault_encrypted"])),
@@ -3603,7 +3603,7 @@ struct CoreDashboard: Sendable {
              onLabel(.gatekeeper, asInt(secSummary["gatekeeper_enabled"])),
              nil, .gatekeeper),
             ("Patch Compliance (devices on latest)",
-             patchPct.map { PercentFormat.whole.text($0) } ?? "\u{2014}",
+             patchPct.map { config.percentFormat.text($0) } ?? "\u{2014}",
              patchPct, nil),
             ("Stale Devices (>\(config.thresholds?.resolvedStaleDays ?? 30) days)",
              "\(staleCount)",

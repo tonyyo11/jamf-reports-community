@@ -344,7 +344,7 @@ struct ProtectView: View {
                     .font(.caption.monospaced().weight(.semibold))
                     .foregroundStyle(Theme.Colors.fg2)
                     .monospacedDigit()
-                Text(PercentFormat.whole.text(pct))
+                Text(percentFormat.text(pct))
                     .font(.caption.monospaced())
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .frame(width: 48, alignment: .trailing)
@@ -363,7 +363,7 @@ struct ProtectView: View {
             .frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stage): \(count) of \(total), \(PercentFormat.whole.numberText(pct)) percent")
+        .accessibilityLabel("\(stage): \(count) of \(total), \(percentFormat.numberText(pct)) percent")
     }
 
     private var agentVersionCard: some View {
@@ -454,7 +454,7 @@ struct ProtectView: View {
                 StatTile(
                     label: L("Web Protection"),
                     value: "\(snapshot.webProtectionActiveCount)",
-                    sub: L("\(snapshot.webProtectionActiveCount) of \(snapshot.totalComputers) (\(PercentFormat.whole.text(snapshot.totalComputers > 0 ? Double(snapshot.webProtectionActiveCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
+                    sub: L("\(snapshot.webProtectionActiveCount) of \(snapshot.totalComputers) (\(percentFormat.text(snapshot.totalComputers > 0 ? Double(snapshot.webProtectionActiveCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
                     fillsHeight: true
                 )
             }
@@ -463,7 +463,7 @@ struct ProtectView: View {
                 StatTile(
                     label: L("Full Disk Access"),
                     value: "\(snapshot.fullDiskAccessCount)",
-                    sub: L("\(snapshot.fullDiskAccessCount) of \(snapshot.totalComputers) (\(PercentFormat.whole.text(snapshot.totalComputers > 0 ? Double(snapshot.fullDiskAccessCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
+                    sub: L("\(snapshot.fullDiskAccessCount) of \(snapshot.totalComputers) (\(percentFormat.text(snapshot.totalComputers > 0 ? Double(snapshot.fullDiskAccessCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
                     fillsHeight: true
                 )
             }
@@ -579,7 +579,7 @@ struct ProtectView: View {
                     .font(.caption.monospaced().weight(.semibold))
                     .foregroundStyle(Theme.Colors.fg2)
                     .monospacedDigit()
-                Text(PercentFormat.whole.text(pct))
+                Text(percentFormat.text(pct))
                     .font(.caption.monospaced())
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .frame(width: 48, alignment: .trailing)
@@ -600,7 +600,7 @@ struct ProtectView: View {
             .frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) severity alerts: \(count) of \(total) total, \(PercentFormat.whole.numberText(pct)) percent")
+        .accessibilityLabel("\(label) severity alerts: \(count) of \(total) total, \(percentFormat.numberText(pct)) percent")
     }
 
     private var recentAlertsCard: some View {

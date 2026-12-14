@@ -308,6 +308,14 @@ final class MacSectionFindingsTests: XCTestCase {
         XCTAssertTrue(facts.bootPercentUsed.isEmpty)
     }
 
+    func testABootVolumeBesideItsLevelNeverRoundsUpToIt() {
+        var sections = MacSectionFacts()
+        sections.bootPercentUsed = ["1": 89.6]
+        let rows = ManagementReport.detailRows(
+            health([record("1")], sections), now: now, percent: .whole)
+        XCTAssertEqual(rows.first { $0.finding == .bootVolumeWarning }?.value, "89.6% used")
+    }
+
     // MARK: - Findings
 
     func testIdentityCertificatesExpiredExpiringBeyondAndUnknown() {
@@ -381,7 +389,8 @@ final class MacSectionFindingsTests: XCTestCase {
         sections.certificates = ["1": .init(identityExpiries: [expiry], identityUnknown: false)]
         sections.accounts = ["1": .init(admins: 3, adminsWithoutFileVault: 2)]
         sections.bootPercentUsed = ["1": 91]
-        let rows = ManagementReport.detailRows(health([record("1")], sections), now: now)
+        let rows = ManagementReport.detailRows(
+            health([record("1")], sections), now: now, percent: .whole)
         func row(_ finding: ManagementHealth.Finding) -> ManagementReport.DetailRow? {
             rows.first { $0.finding == finding }
         }

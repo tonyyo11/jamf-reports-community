@@ -606,7 +606,7 @@ struct SecurityPostureView: View {
             )
             .foregroundStyle(by: .value("Version", row.osVersion))
             .accessibilityLabel(row.osVersion)
-            .accessibilityValue("\(row.count) devices, \(PercentFormat.whole.text(row.pct))")
+            .accessibilityValue("\(row.count) devices, \(percentFormat.text(row.pct))")
         }
         .chartForegroundStyleScale(
             domain: orderedKeys, range: Self.versionColors(orderedKeys, other: osOtherLabel))
@@ -686,6 +686,7 @@ private struct ScoreRing: View {
 /// Stands alone so `ImageRenderer` can capture it without the dashboard's
 /// dark `Theme` context bleeding through.
 private struct SecurityPostureOSDonutExport: View {
+    @Environment(\.percentFormat) private var percentFormat
     let rows: [SecurityPostureService.Snapshot.OSVersion]
     let otherLabel: String?
     let totalDevices: Int
@@ -721,7 +722,7 @@ private struct SecurityPostureOSDonutExport: View {
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x111827))
                             .monospacedDigit()
-                        Text(PercentFormat.whole.text(row.pct))
+                        Text(percentFormat.text(row.pct))
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x475569))
                             .frame(width: 40, alignment: .trailing)
