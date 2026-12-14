@@ -1028,7 +1028,7 @@ private struct OutputTab: View {
             for: .xlsx, profile: ws.profile,
             schoolMode: ws.environmentProducts.has(.jamfSchool), prefix: prefix)
         return VStack(alignment: .leading, spacing: 4) {
-            FieldLabel(label: "file_prefix")
+            FieldLabel(label: L("File name prefix"), trailing: "file_prefix")
             PNPTextField(
                 value: $ws.configState.filePrefix,
                 placeholder: ExportNaming.defaultFilePrefix, mono: true)
@@ -1048,7 +1048,7 @@ private struct OutputTab: View {
             Card(padding: 18) {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader(title: L("Output Directory")).padding(.bottom, 14)
-                    FieldLabel(label: "output_dir")
+                    FieldLabel(label: L("Output folder"), trailing: "output_dir")
                     HStack(spacing: 6) {
                         PNPTextField(value: $ws.configState.outputDir, mono: true)
                         PNPButton(title: "", icon: "folder", size: .md) {
@@ -1057,7 +1057,7 @@ private struct OutputTab: View {
                     }
                     FieldHelp(text: L("Relative paths resolve from config.yaml's folder"))
                     VStack(alignment: .leading, spacing: 4) {
-                        FieldLabel(label: "archive_dir")
+                        FieldLabel(label: L("Archive folder"), trailing: "archive_dir")
                         HStack(spacing: 6) {
                             PNPTextField(value: $ws.configState.archiveDir, mono: true)
                             PNPButton(title: "", icon: "folder", size: .md) {
@@ -1083,7 +1083,7 @@ private struct OutputTab: View {
                     )
                     Divider().background(Theme.Hairline.standard).padding(.vertical, 10)
                     VStack(alignment: .leading, spacing: 4) {
-                        FieldLabel(label: "keep_latest_runs")
+                        FieldLabel(label: L("Runs to keep"), trailing: "keep_latest_runs")
                         PNPTextField(value: $ws.configState.keepLatestRuns, mono: true)
                             .frame(width: 80)
                     }
