@@ -137,6 +137,7 @@ final class ChangeLogBuildTests: XCTestCase {
     private func route(
         _ space: Space, config: String? = nil, tiers: Set<CollectionTier> = [.refresh],
         scheduled: Bool = true, now: Date = Date(),
+        scanLimits: ReportEngine.SchoolDeviceScanLimits = .init(),
         stop: (@Sendable () -> ReportEngine.RunStop?)? = nil
     ) async throws -> [String] {
         let lines = Lines()
@@ -157,7 +158,7 @@ final class ChangeLogBuildTests: XCTestCase {
                         gate: { _, _, _, _, _, _ in
                             .proceed(holdsClaim: false, coordinating: false)
                         },
-                        locateJamfCLI: { nil },
+                        locateJamfCLI: { nil }, schoolScanLimits: scanLimits,
                         onLine: { lines.append($0.text) })
                 }
             }
@@ -623,6 +624,18 @@ final class ChangeLogBuildTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try? encoder.encode(claim).write(to: file)
+    }
+
+    func testSchoolScanThatUsedTheScanBudgetSkipsTheBuildWithOneInfoLine() async throws {
+        let space = try schoolSpace()
+
+        let lines = try await route(
+            space, config: schoolConfig, tiers: [.scan], scanLimits: .init(budget: 0))
+
+        XCTAssertEqual(lines.filter { $0 == "[info] history build skipped: scan budget used" }.count,
+                       1, "\(lines)")
+        XCTAssertEqual(try dayLines(space, .jamfSchool).map(\.d), [days[2]], "today only")
+        XCTAssertFalse(try dayLines(space, .jamfSchool).contains { $0.by == .build })
     }
 
     func testSchoolScanThatDidNotStopTheRunBuildsAfterItWithTheLockHeldAndNoPeer() async throws {

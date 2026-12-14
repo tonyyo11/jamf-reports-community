@@ -356,11 +356,13 @@ enum CollectRouter {
         // place, so they run only while this process holds the tick lock.
         // On the run's remaining budget, capped at the scan budget from here (a GUI collect
         // has no run budget); never `stopsRun`, so a stop opens no split day. The School
-        // history build runs after the scan and reads the same clock.
+        // history build runs after the scan and reads the same clock; the scan limits' budget
+        // (tests only) shrinks both.
         let passBudget = ReportEngine.ChangeLogBudget(
             passStart: Date(),
-            budget: TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
-                ?? JamfCLIConfig.defaultScanBudgetMinutes)),
+            budget: schoolScanLimits.budget ?? TimeInterval(
+                60 * (config?.jamfCli?.resolvedScanBudgetMinutes
+                    ?? JamfCLIConfig.defaultScanBudgetMinutes)),
             runStop: ReportEngine.runStop)
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
             // Both passes rewrite files a peer's merge or account-name pass may be planning
