@@ -77,10 +77,13 @@ final class LegacyResidueCleanupTests: XCTestCase {
     /// A hand-built plist that keeps the webhook in the `=` form, a shell string or the
     /// environment is redacted and counted like the two-element form.
     func testEveryFormOfTheWebhookCountsAsRedactedOnASharedRoot() throws {
+        let relay = "https://example.org/hook/secret-token"
         let forms: [[String: Any]] = [
             ["ProgramArguments": ["/bin/app", "--notify=\(webhook)"]],
             ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(webhook)"]],
             ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["NOTIFY": webhook]],
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(relay)"]],
+            ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["NOTIFY": relay]],
         ]
         var urls: [URL] = []
         for (n, form) in forms.enumerated() {
@@ -98,7 +101,7 @@ final class LegacyResidueCleanupTests: XCTestCase {
             XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("secret-token"))
         }
         XCTAssertEqual(logged.count, 1)
-        XCTAssertTrue(logged[0].contains("redacted 3"), logged[0])
+        XCTAssertTrue(logged[0].contains("redacted 5"), logged[0])
     }
 
     func testASharedRootIsRedactedInPlaceAndNothingMoves() throws {

@@ -626,11 +626,22 @@ final class LaunchAgentServiceTests: XCTestCase {
     /// The `=` form, a `zsh -c` string and an environment value carry the webhook as well.
     func testRedactedPlistDataScrubsEveryFormTheWebhookCanTake() throws {
         let url = "https://example.webhook.office.com/secret-token-xyz"
+        let relay = "https://example.org/hook/secret-token"
+        let teamsConnector = "https://outlook.office.com/webhook/aaaa@bbbb/IncomingWebhook/secret-token"
         let forms: [[String: Any]] = [
             ["ProgramArguments": ["/bin/app", "--notify=\(url)", "--mode", "snapshot-only"]],
             ["ProgramArguments": ["/bin/app", "--notify=https://example.org/hook"]],
             ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(url) --mode x"]],
             ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["JRC_NOTIFY": url]],
+            // A host the app does not know: the flag and a URL value are the evidence.
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(relay) --mode x"]],
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify='\(relay)'"]],
+            ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["JRC_NOTIFY": relay]],
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(teamsConnector)"]],
+            // One member that is not a string leaves the rest redacted.
+            ["ProgramArguments": ["/bin/app", 7, "--notify=\(relay)"]],
+            ["ProgramArguments": ["/bin/app"],
+             "EnvironmentVariables": ["N": 1, "JRC_NOTIFY": relay]],
         ]
         for (n, form) in forms.enumerated() {
             let file = try writePlist(

@@ -30,6 +30,8 @@ enum LogRedactor {
     /// redaction patterns below and Config Doctor's known-host check both read it.
     static let notifyWebhookHosts: [(host: String, path: String)] = [
         (#"hooks\.slack\.com"#, "/services"),
+        // The retired Teams connector: outlook.office.com/webhook/<tenant>@<tenant>/... .
+        (#"outlook\.office(?:365)?\.com"#, "/webhook"),
         (#"[A-Za-z0-9.\-]+\.webhook\.office\.com"#, "/"),
         (#"[A-Za-z0-9.\-]+\.logic\.azure\.(?:com|us)"#, "/"),
         // Power Platform trigger hosts: commercial, GCC (`api.gov.powerplatform.microsoft.us`),
@@ -145,6 +147,15 @@ enum LogRedactor {
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_WEBHOOK_URL$3"
+        ))
+
+        // A command line echoed whole (a log line, a `zsh -c` string) carries the URL after
+        // `--notify` or `--notify=`, on any host the app is told to post to; the host
+        // patterns below only know the usual ones.
+        built.append(Pattern(
+            regex: try! NSRegularExpression(
+                pattern: #"(--notify(?:=|\s+)["']?)[^\s"']+"#, options: []),
+            template: "$1REDACTED_WEBHOOK_URL"
         ))
 
         // The key-based rule above misses this app's own webhook: NotifyConfig

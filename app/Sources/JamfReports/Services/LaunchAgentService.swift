@@ -265,8 +265,9 @@ enum LaunchAgentService {
 
     /// The plist with secret values redacted, or nil when it has none to redact or can't be
     /// parsed. The slot after a `--notify` flag and the value of `--notify=<url>` are replaced
-    /// whole; every other argument (a `zsh -c` string carries the flag inside one) and every
-    /// `EnvironmentVariables` value runs through `LogRedactor.redact`. A value that is already
+    /// whole; every other argument runs through `LogRedactor.redact`, whose `--notify` rule takes
+    /// the flag inside a `zsh -c` string on any host. An `EnvironmentVariables` value holding a
+    /// URL is replaced whole, and the others run through `redact`. A value that is already
     /// redacted is no change, so a copy redacted once reads as clean (nil) from then on.
     static func redactedPlistData(_ data: Data) -> Data? {
         guard let parsed = try? PropertyListSerialization.propertyList(
@@ -275,10 +276,11 @@ enum LaunchAgentService {
             return nil
         }
         var redacted = false
-        if var args = plist["ProgramArguments"] as? [String] {
+        // `as? [Any]`: one member that is not a string must not skip the others.
+        if var args = plist["ProgramArguments"] as? [Any] {
             var secretSlot = false
             for i in args.indices {
-                let arg = args[i]
+                guard let arg = args[i] as? String else { secretSlot = false; continue }
                 let scrubbed: String
                 if secretSlot {
                     scrubbed = redactedArgPlaceholder
@@ -292,10 +294,13 @@ enum LaunchAgentService {
             }
             plist["ProgramArguments"] = args
         }
-        if var env = plist["EnvironmentVariables"] as? [String: String] {
+        // A value that holds a URL is blanked whole, whatever its host: the app posts to any.
+        if var env = plist["EnvironmentVariables"] as? [String: Any] {
             for (key, value) in env {
-                let scrubbed = LogRedactor.redact(value)
-                if scrubbed != value { env[key] = scrubbed; redacted = true }
+                guard let text = value as? String else { continue }
+                let scrubbed = text.contains("://")
+                    ? redactedArgPlaceholder : LogRedactor.redact(text)
+                if scrubbed != text { env[key] = scrubbed; redacted = true }
             }
             plist["EnvironmentVariables"] = env
         }
