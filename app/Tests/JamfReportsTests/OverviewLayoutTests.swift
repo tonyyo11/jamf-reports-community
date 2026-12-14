@@ -254,4 +254,29 @@ final class OverviewLayoutPlanTests: XCTestCase {
             demoMode: false, aiSupported: true)
         XCTAssertEqual(plan.first { $0.section == .mobileDevices }?.availability, .hiddenByLayout)
     }
+
+    // MARK: - The platform lens
+
+    func testLeavesOutNamesTheThreeMacSectionsUnderAMobileLens() {
+        for lens in [DevicePlatform.iPadOS, .iOS, .tvOS, .visionOS] {
+            let left = OverviewSection.allCases.filter {
+                OverviewLayout.leavesOut($0, lens: lens)
+            }
+            XCTAssertEqual(
+                Set(left), [.osDistribution, .topFailingRules, .securityAgents], "\(lens)")
+        }
+    }
+
+    func testLeavesOutNamesMobileDevicesUnderTheMacOSLens() {
+        let left = OverviewSection.allCases.filter {
+            OverviewLayout.leavesOut($0, lens: .macOS)
+        }
+        XCTAssertEqual(left, [.mobileDevices])
+    }
+
+    func testLeavesOutNothingWithoutALens() {
+        for section in OverviewSection.allCases {
+            XCTAssertFalse(OverviewLayout.leavesOut(section, lens: nil), section.rawValue)
+        }
+    }
 }

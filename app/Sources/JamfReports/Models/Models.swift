@@ -1086,6 +1086,15 @@ struct TrendSeries: Identifiable, Sendable {
     enum MobileFigure: String, CaseIterable, Hashable, Sendable {
         case managed, osCurrent, passcode, supervised, dataProtection, stale, jailbroken
 
+        /// The figure `metric` is the all-mobile pool of; nil for any other metric, a platform
+        /// line included.
+        init?(metric: Metric) {
+            guard let figure = Self.allCases.first(where: { $0.metric == metric }) else {
+                return nil
+            }
+            self = figure
+        }
+
         /// The all-mobile figure this one is the per-platform cut of.
         var metric: Metric {
             switch self {
@@ -1237,6 +1246,34 @@ struct TrendSeries: Identifiable, Sendable {
                  .adeSyncFailing: .server
             case .appInstallersAtLevel, .patchPoliciesAtLevel: .deployment
             case .mobilePlatform(let word, _): .platform(word)
+            }
+        }
+
+        /// What a figure counts (the Covers column of the figure table): the Overview's platform
+        /// lens keeps, swaps or leaves out a card by it.
+        enum Coverage: Sendable {
+            /// Macs, Macs from the server (a server-side count of Mac work), one mobile
+            /// platform, every mobile device, Jamf Protect computers, Security Cloud devices
+            /// on any platform, and the Jamf Pro server itself.
+            case macs, macsFromServer, platform, allMobile, protectComputers, securityCloud, server
+        }
+
+        /// No default, so a new figure needs a Covers value here (as `group` needs a heading).
+        var covers: Coverage {
+            switch self {
+            case .stability, .activeDevices, .compliance, .fileVault, .osCurrent, .edrAgent,
+                 .stale, .patch, .securityScore, .mscpBandTrend, .managedDevices, .sip,
+                 .firewall, .gatekeeper, .agent: .macs
+            case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+                 .mobileDataProtection, .mobileStale, .mobileJailbroken: .allMobile
+            case .protectComputers, .protectMatched, .protectOpenAlerts,
+                 .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
+                .protectComputers
+            case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+                .securityCloud
+            case .serverCredentialSoonestDays, .jamfProNotifications, .adeSyncFailing: .server
+            case .lapsPending, .appInstallersAtLevel, .patchPoliciesAtLevel: .macsFromServer
+            case .mobilePlatform: .platform
             }
         }
 

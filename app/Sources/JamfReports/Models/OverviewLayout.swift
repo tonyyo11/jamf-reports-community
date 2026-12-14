@@ -218,6 +218,20 @@ struct OverviewLayout: Equatable, Sendable {
         return rows
     }
 
+    /// Whether a platform choice leaves a section out: the three Mac sections under a mobile
+    /// platform, the mobile section under macOS, nothing under no choice. The lens is a
+    /// parameter, so this file never names the store that holds it. Not a reason `plan` gives:
+    /// those say what a workspace cannot fill, and this one is the person's choice.
+    static func leavesOut(_ section: OverviewSection, lens: DevicePlatform?) -> Bool {
+        guard let lens else { return false }
+        switch section {
+        case .osDistribution, .topFailingRules, .securityAgents: return lens != .macOS
+        case .mobileDevices: return lens == .macOS
+        case .aiInsight, .changes, .managedDevices, .scoreCards, .recentActivity,
+             .workspaceStatus: return false
+        }
+    }
+
     // MARK: Persistence
 
     private struct Stored: Codable {
@@ -395,5 +409,117 @@ extension Array where Element: Equatable {
             return self
         }
         return moving(element, by: to - from)
+    }
+}
+
+/// The Overview's score cards under a platform choice (spec 2.1). A card that counts the chosen
+/// platform alone is drawn as that platform's; one that counts it and more stays, with a note
+/// saying what it covers; one that counts only other platforms is left out and named. The
+/// choice is a parameter and the stored selection is never edited: a swapped card is a
+/// `mobilePlatform` metric, which a stored list refuses.
+enum OverviewLens {
+    typealias Metric = TrendSeries.Metric
+
+    /// What a card that stays with more than the chosen platform covers.
+    enum Note: Equatable, Sendable {
+        case coversAllMobile, coversSecurityCloud, coversEveryPlatform
+
+        var text: String {
+            switch self {
+            case .coversAllMobile: L("Covers all mobile devices")
+            case .coversSecurityCloud: L("Covers Security Cloud devices on every platform")
+            case .coversEveryPlatform: L("Covers every platform")
+            }
+        }
+    }
+
+    /// `shown` is the card in the person's selection, `drawn` the figure it reads now.
+    struct Card: Equatable, Identifiable {
+        let shown: Metric
+        let drawn: Metric
+        let note: Note?
+
+        var id: String { shown.rawValue }
+    }
+
+    struct Result: Equatable {
+        let cards: [Card]
+        /// The shown cards the choice leaves out, which the "Not shown for" line counts.
+        let leftOut: [Metric]
+    }
+
+    /// `offered` holds the chosen platform's lines the Trends picker offers
+    /// (`TrendMetricOffer`), so a swap never draws a figure that platform has no series for.
+    static func cards(shown: [Metric], lens: DevicePlatform?, offered: Set<Metric>) -> Result {
+        guard let lens else {
+            return Result(cards: shown.map { Card(shown: $0, drawn: $0, note: nil) }, leftOut: [])
+        }
+        let isMac = lens == .macOS
+        var cards: [Card] = []
+        var leftOut: [Metric] = []
+        for metric in shown {
+            switch metric.covers {
+            case .macs, .macsFromServer, .protectComputers:
+                if isMac { cards.append(Card(shown: metric, drawn: metric, note: nil)) }
+                else { leftOut.append(metric) }
+            case .platform:
+                if case .mobilePlatform(let word, _) = metric, !isMac, word == lens.rawValue {
+                    cards.append(Card(shown: metric, drawn: metric, note: nil))
+                } else {
+                    leftOut.append(metric)
+                }
+            case .allMobile:
+                if isMac { leftOut.append(metric); continue }
+                let line = TrendSeries.MobileFigure(metric: metric)
+                    .map { Metric.mobilePlatform(lens.rawValue, $0) }
+                if let line, offered.contains(line) {
+                    cards.append(Card(shown: metric, drawn: line, note: nil))
+                } else {
+                    cards.append(Card(shown: metric, drawn: metric, note: .coversAllMobile))
+                }
+            case .securityCloud:
+                cards.append(Card(shown: metric, drawn: metric, note: .coversSecurityCloud))
+            case .server:
+                cards.append(Card(shown: metric, drawn: metric, note: .coversEveryPlatform))
+            }
+        }
+        return Result(cards: cards, leftOut: leftOut)
+    }
+
+    /// The one line under the header naming what the choice left out; nil when nothing is.
+    /// `sections` are the ones the Overview would draw without the choice, `cards` the count
+    /// `cards(...)` left out.
+    static func notShownLine(
+        lens: DevicePlatform, sections: [OverviewSection], cards: Int
+    ) -> String? {
+        var parts = sections.filter { OverviewLayout.leavesOut($0, lens: lens) }.map(\.title)
+        if cards > 0 {
+            parts.append(lens == .macOS
+                ? (cards == 1 ? L("\(cards) mobile score card") : L("\(cards) mobile score cards"))
+                : (cards == 1 ? L("\(cards) Mac score card") : L("\(cards) Mac score cards")))
+        }
+        guard !parts.isEmpty else { return nil }
+        return L("Not shown for \(LShown(lens.rawValue)): \(parts.joined(separator: ", "))")
+    }
+
+    /// The Devices tile's count: the Macs for macOS, else the platform's own device count from
+    /// the summary's per-platform figures. nil where the summary has no entry, never 0.
+    static func devicesCount(
+        lens: DevicePlatform, totalDevices: Int?, platforms: [String: MobileSummary]?
+    ) -> Int? {
+        lens == .macOS ? totalDevices : platforms?[lens.rawValue]?.devices
+    }
+
+    /// The summary's form-factor counts cut to the platform's own device type, for the mobile
+    /// section's Devices line. nil in, nil out.
+    static func formFactors(_ counts: [String: Int]?, lens: DevicePlatform) -> [String: Int]? {
+        let key: String? = switch lens {
+        case .iPadOS: "iPad"
+        case .iOS: "iPhone"
+        case .tvOS: "Apple TV"
+        case .visionOS: "Vision Pro"
+        case .macOS, .watchOS, .unknown: nil
+        }
+        return counts.map { all in all.filter { $0.key == key } }
     }
 }

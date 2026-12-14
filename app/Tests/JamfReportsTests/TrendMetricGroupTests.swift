@@ -73,4 +73,30 @@ final class TrendMetricGroupTests: XCTestCase {
             XCTAssertEqual(Metric.mobilePlatform("Other", figure).group, .platform("Other"))
         }
     }
+
+    /// Table 1.1's Covers column, written out so a wrong switch and a wrong list cannot agree.
+    func testCoversMatchesTableRowsForEveryMetric() {
+        let table: [(Metric, Metric.Coverage)] = [
+            (.stability, .macs), (.activeDevices, .macs), (.compliance, .macs),
+            (.fileVault, .macs), (.osCurrent, .macs), (.edrAgent, .macs), (.stale, .macs),
+            (.patch, .macs), (.securityScore, .macs), (.mscpBandTrend, .macs),
+            (.managedDevices, .macs), (.sip, .macs), (.firewall, .macs), (.gatekeeper, .macs),
+            (.agent("X"), .macs),
+            (.mobileManaged, .allMobile), (.mobileOSCurrent, .allMobile),
+            (.mobilePasscode, .allMobile), (.mobileSupervised, .allMobile),
+            (.mobileDataProtection, .allMobile), (.mobileStale, .allMobile),
+            (.mobileJailbroken, .allMobile),
+            (.protectComputers, .protectComputers), (.protectMatched, .protectComputers),
+            (.protectOpenAlerts, .protectComputers), (.protectSignaturesBehind, .protectComputers),
+            (.protectAgentBehind, .protectComputers), (.protectDisconnected, .protectComputers),
+            (.securityCloudDevices, .securityCloud), (.securityCloudMatched, .securityCloud),
+            (.securityCloudHighRisk, .securityCloud),
+            (.serverCredentialSoonestDays, .server), (.jamfProNotifications, .server),
+            (.lapsPending, .macsFromServer), (.adeSyncFailing, .server),
+            (.appInstallersAtLevel, .macsFromServer), (.patchPoliciesAtLevel, .macsFromServer),
+            (.mobilePlatform("iPadOS", .managed), .platform),
+        ]
+        XCTAssertEqual(table.count, 38)
+        for (metric, covers) in table { XCTAssertEqual(metric.covers, covers, metric.rawValue) }
+    }
 }

@@ -31,9 +31,12 @@ extension MobileSummary {
 
     /// The section's lines in display order: Devices, the OS current and passcode shares, then
     /// Needs attention, which is left out when it is 0. `formFactors` is the same summary's
-    /// `mobileFormFactorCounts`.
-    func overviewTiles(format: PercentFormat, formFactors: [String: Int]?) -> [MobileOverviewTile] {
-        let mobile = DevicePlatform.mobile
+    /// `mobileFormFactorCounts`. `platforms` is what each line opens: every mobile platform, or
+    /// the one the Overview is narrowed to.
+    func overviewTiles(
+        format: PercentFormat, formFactors: [String: Int]?,
+        platforms mobile: Set<DevicePlatform> = DevicePlatform.mobile
+    ) -> [MobileOverviewTile] {
         var tiles = [
             Self.devicesTile(formFactors, managed: managed)
                 .opening(DeviceQuery(platforms: mobile)),

@@ -26,7 +26,9 @@ extension OverviewView {
     /// <past date>" answer. Demo mode shows the demo fleet and its iPads.
     @ViewBuilder
     var managedDevicesSection: some View {
-        if workspace.demoMode {
+        if let lens = workspace.platformLens {
+            lensDevicesTile(lens)
+        } else if workspace.demoMode {
             managedDevicesTile(
                 computers: DemoData.totalDevices,
                 mobile: DemoData.mobileDeviceCount,
@@ -52,6 +54,13 @@ extension OverviewView {
         workspace.demoMode ? DemoData.mobileSummary : trendStore.filteredSummaries.last?.mobile
     }
 
+    /// What the Mobile Devices section reads: the chosen mobile platform's own entry of
+    /// `mobileSummary` (same type), or the whole pool with no choice.
+    var shownMobileSummary: MobileSummary? {
+        guard let lens = workspace.platformLens, lens != .macOS else { return mobileSummary }
+        return mobileSummary?.platforms?[lens.rawValue]
+    }
+
     var overviewChanges: OverviewChanges? {
         workspace.demoMode
             ? DemoData.overviewChanges(for: workspace.profile, format: percentFormat)
@@ -72,12 +81,21 @@ extension OverviewView {
     }
 
     /// The Overview's device-list links; nil where the workspace has no device list.
-    static func mobileListQuery(opensDeviceList: Bool) -> DeviceQuery? {
-        opensDeviceList ? DeviceQuery(platforms: DevicePlatform.mobile) : nil
+    static func mobileListQuery(
+        opensDeviceList: Bool, platforms: Set<DevicePlatform> = DevicePlatform.mobile
+    ) -> DeviceQuery? {
+        opensDeviceList ? DeviceQuery(platforms: platforms) : nil
     }
 
-    static func devicesTileQuery(opensDeviceList: Bool) -> DeviceQuery? {
-        opensDeviceList ? DeviceQuery() : nil
+    /// With a platform chosen the tile opens that platform's devices and carries the count it
+    /// shows, so the list can state any difference from it.
+    static func devicesTileQuery(
+        opensDeviceList: Bool, lens: DevicePlatform? = nil, count: Int? = nil
+    ) -> DeviceQuery? {
+        guard opensDeviceList else { return nil }
+        guard let lens else { return DeviceQuery() }
+        return DeviceQuery(
+            platforms: [lens], shown: count.map { ShownFigure(count: $0, figure: .fleet) })
     }
 
     static func allMacsQuery(opensDeviceList: Bool) -> DeviceQuery? {
@@ -89,21 +107,55 @@ extension OverviewView {
         let subtitle = workspace.demoMode
             ? L("Demo fleet") : latest.map { L("Daily summary \(IssuesBlockText.day($0.date))") }
                 ?? L("Daily summary")
+        let lens = workspace.platformLens
+        let forms = workspace.demoMode
+            ? DemoData.mobileFormFactorCounts : latest?.mobileFormFactorCounts
+        let platforms = lens.map { [$0] } ?? DevicePlatform.mobile
         return Group {
-            if let summary = mobileSummary {
+            if let summary = shownMobileSummary {
                 MobileOverviewCard(
                     summary: summary,
-                    formFactors: workspace.demoMode
-                        ? DemoData.mobileFormFactorCounts : latest?.mobileFormFactorCounts,
+                    formFactors: lens.map { OverviewLens.formFactors(forms, lens: $0) } ?? forms,
                     subtitle: subtitle,
-                    onOpen: Self.mobileListQuery(opensDeviceList: workspace.opensDeviceList)
+                    onOpen: Self.mobileListQuery(
+                        opensDeviceList: workspace.opensDeviceList, platforms: platforms)
                         .map { query in { query.open() } },
                     onOpenAudit: {
                         navigate(to: .audit, userInfo: [
                             MobileDevicesSection.userInfoKey: MobileDevicesSection.anchorID])
-                    })
+                    },
+                    platforms: platforms)
             }
         }
+    }
+
+    /// The Devices tile narrowed to one platform: its count from the summary's per-platform
+    /// figures (the Macs for macOS), its spark line the matching managed line, and no platform
+    /// bar, which would show the whole fleet.
+    private func lensDevicesTile(_ lens: DevicePlatform) -> some View {
+        let count = OverviewLens.devicesCount(
+            lens: lens,
+            totalDevices: workspace.demoMode
+                ? DemoData.totalDevices : trendStore.filteredSummaries.last?.totalDevices,
+            platforms: mobileSummary?.platforms)
+        let sparkMetric: TrendSeries.Metric = lens == .macOS
+            ? .managedDevices : .mobilePlatform(lens.rawValue, .managed)
+        let spark = workspace.demoMode
+            ? DemoData.trends(for: workspace.profile)[sparkMetric] ?? []
+            : trendStore.values(metric: sparkMetric)
+        return StatTile(
+            label: L("Devices"),
+            value: count.map(String.init) ?? "--",
+            sub: L("\(LShown(lens.rawValue)) only"),
+            sparkValues: showsCardTrendLines ? spark : nil,
+            sparkColor: Color(hex: sparkMetric.colorHex),
+            action: Self.devicesTileQuery(
+                opensDeviceList: workspace.opensDeviceList, lens: lens, count: count)
+                .map { query in { query.open() } },
+            actionHint: L("Opens Devices, \(LShown(lens.rawValue)) devices in the latest inventory")
+        )
+        .lineLimit(1)
+        .truncationMode(.tail)
     }
 
     /// The computer count with the optional mobile count beside it — the
@@ -137,15 +189,16 @@ extension OverviewView {
     /// tops out of line.
     var statRow: some View {
         EqualHeightTileGrid(minTileWidth: 220) {
-            ForEach(offeredScoreCards) { metric in
+            ForEach(lensCards.cards) { card in
+                let metric = card.drawn
                 let figure = scoreCardFigure(metric)
                 // A card with no values is never shown as unhealthy (`isDanger` on none is false;
                 // a figure not measured on the judged day is never crossed).
                 let hasData = !figure.sparkline.isEmpty
                 Button {
-                    drill = .metric(metric.rawValue)
+                    drill = .metric(metric)
                 } label: {
-                    scoreCard(figure)
+                    scoreCard(figure, note: card.note)
                         .modifier(StatTileHealthModifier(figure: figure))
                         .drillDownChrome()
                 }
@@ -164,6 +217,26 @@ extension OverviewView {
     /// selection is not edited, so a card returns with its control or its devices.
     var offeredScoreCards: [TrendSeries.Metric] { workspace.shownScoreCards }
 
+    /// The cards under the platform choice, read by `statRow` and the "Not shown for" line
+    /// alike so what is drawn and what is named never disagree. The swap happens here, after
+    /// `shownScoreCards`: nothing a lens makes reaches the stored selection.
+    var lensCards: OverviewLens.Result {
+        OverviewLens.cards(
+            shown: offeredScoreCards, lens: workspace.platformLens, offered: lensOffered)
+    }
+
+    /// The chosen mobile platform's lines the Trends picker would offer (`TrendMetricOffer`),
+    /// so a card swaps only to a line that platform has a series for.
+    private var lensOffered: Set<TrendSeries.Metric> {
+        guard let lens = workspace.platformLens, lens != .macOS else { return [] }
+        return Set(TrendMetricOffer.offered(
+            candidates: TrendMetricGroups.platformLines(
+                for: [TrendPlatform(key: lens.rawValue, devices: 0)]),
+            demoMode: workspace.demoMode, isSchool: workspace.isSchoolWorkspace,
+            storeOffers: { trendStore.offers($0) }, hasMSCPBandHistory: false,
+            hasPoints: { !metricValues($0).isEmpty }))
+    }
+
     /// Two figures on different definitions (the score's basis, proxy against benchmark
     /// compliance, the patch basis) have no change between them.
     private func scoreCardComparable(_ metric: TrendSeries.Metric) -> Bool {
@@ -181,14 +254,18 @@ extension OverviewView {
             crossed: ScoreCardFigures.crossedRow(for: metric, in: health))
     }
 
-    private func scoreCard(_ figure: ScoreCardFigure) -> some View {
+    private func scoreCard(_ figure: ScoreCardFigure, note: OverviewLens.Note? = nil) -> some View {
         // Two lines hold "Security Score (Weighted)" or "CrowdStrike Falcon
         // Installed" at 220 pt and the default text size; the row shares its
         // tallest tile's height, so a wrapped title stays aligned. The compliance
         // title is the operator's baseline label, often one long audit-plist file name
         // with no break to wrap at; it takes one line so its figure stays level with
         // its neighbours, and the tooltip carries the whole name.
-        return StatTile(figure: figure, showsTrendLine: showsCardTrendLines)
+        // The note leads and the figure's own caption (its day, or the level it crossed) follows.
+        let caption = note.map {
+            [$0.text, figure.subText].compactMap { $0 }.joined(separator: " · ")
+        }
+        return StatTile(figure: figure, caption: caption, showsTrendLine: showsCardTrendLines)
             .help(figure.title)
             // The label can be an operator-configured string (compliance baseline
             // name, EDR agent name) with no length guarantee — in the field these

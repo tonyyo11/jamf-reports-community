@@ -27,7 +27,9 @@ final class OverviewLensRenderTests: XCTestCase {
         let choices = TrendPlatforms.lensChoices(DemoData.platforms(for: workspace.profile))
         workspace.revalidateLens(platforms: choices, for: workspace.profile)
         XCTAssertTrue(workspace.showsPlatformLens, "\(name): the demo offers fewer than two")
-        for lens in [nil, workspace.lensPlatforms.last] {
+        let lenses: [DevicePlatform?] = school ? [nil, workspace.lensPlatforms.last]
+            : [nil, .iPadOS, .macOS]
+        for lens in lenses {
             workspace.platformLens = lens
             for width in [PageScaffold<EmptyView>.minSupportedWidth, 960] {
                 let page = TabPage(tab: .overview, onboardingRun: 0)
@@ -37,7 +39,7 @@ final class OverviewLensRenderTests: XCTestCase {
                 let controller = NSHostingController(rootView: AnyView(page))
                 controller.sizingOptions = []
                 let host = controller.view
-                host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
+                host.frame = NSRect(x: 0, y: 0, width: width, height: 2200)
                 let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
                                       backing: .buffered, defer: false)
                 window.contentViewController = controller

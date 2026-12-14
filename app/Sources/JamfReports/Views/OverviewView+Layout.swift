@@ -12,8 +12,34 @@ extension OverviewView {
 
     /// Visible sections that exist in this mode: the AI card needs macOS 27 and
     /// a live profile, and Workspace Status describes a real workspace.
-    private var renderedSections: [OverviewSection] {
+    private var shownSections: [OverviewSection] {
         plannedSections.filter(\.availability.isShown).map(\.section)
+    }
+
+    /// `shownSections` without what a platform choice leaves out (`OverviewLayout.leavesOut`),
+    /// and without the score cards when it leaves out every one of them. Dropped here, the one
+    /// list `sectionRows` and `sectionView` read, so no half-width slot is left empty.
+    private var renderedSections: [OverviewSection] {
+        let lens = workspace.platformLens
+        let cards = lensCards
+        let noCardsLeft = lens != nil && cards.cards.isEmpty && !cards.leftOut.isEmpty
+        return shownSections.filter {
+            !OverviewLayout.leavesOut($0, lens: lens) && !($0 == .scoreCards && noCardsLeft)
+        }
+    }
+
+    /// One line under the header naming what the platform choice left out, so a missing
+    /// section or card reads as left out, not lost.
+    @ViewBuilder
+    var lensNotShownLine: some View {
+        if let lens = workspace.platformLens, let line = OverviewLens.notShownLine(
+            lens: lens, sections: shownSections,
+            cards: shownSections.contains(.scoreCards) ? lensCards.leftOut.count : 0) {
+            Text(line)
+                .font(.caption)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     /// One line per section the Overview does not draw, with the reason.
@@ -79,15 +105,34 @@ extension OverviewView {
         } else {
             switch section {
             case .aiInsight: aiInsightCard
-            case .changes: changesSection
+            case .changes: allPlatformsCaptioned { changesSection }
             case .managedDevices: managedDevicesSection
             case .mobileDevices: mobileDevicesSection
             case .scoreCards: statRow
             case .osDistribution: osDistributionCard
             case .topFailingRules: failingRulesCard
             case .securityAgents: securityAgents
-            case .recentActivity: recentActivity
+            case .recentActivity: allPlatformsCaptioned { recentActivity }
             case .workspaceStatus: liveWorkspaceState
+            }
+        }
+    }
+
+    /// A section a platform choice leaves unchanged says so beneath it; with no choice it is
+    /// drawn as it always was. (The AI card hides itself where its model is off, so a caption
+    /// there would label nothing, and it has none.)
+    @ViewBuilder
+    private func allPlatformsCaptioned<Content: View>(
+        @ViewBuilder _ content: () -> Content
+    ) -> some View {
+        if workspace.platformLens == nil {
+            content()
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                content()
+                Text(L("All platforms"))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
     }
@@ -112,7 +157,7 @@ extension OverviewView {
                 ? OverviewUnavailable(reason: L("No daily summary yet. A collect writes one."))
                 : nil
         case .mobileDevices:
-            return mobileSummary == nil
+            return shownMobileSummary == nil
                 ? OverviewUnavailable(
                     reason: L("The latest daily summary has no mobile figures yet. A collect writes them."))
                 : nil
@@ -195,7 +240,8 @@ extension OverviewView {
 
     /// Visible data-driven sections: what the live read covers.
     private var visibleLiveSections: Set<OverviewSection> {
-        Set(renderedSections).intersection(OverviewLiveData.sections)
+        // Before the platform choice: a choice must not drop a section's read and refetch it.
+        Set(shownSections).intersection(OverviewLiveData.sections)
     }
 
     var liveTaskID: String {

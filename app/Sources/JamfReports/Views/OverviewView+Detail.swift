@@ -6,10 +6,8 @@ extension OverviewView {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
                 switch destination {
-                case .metric(let raw):
-                    if let metric = TrendSeries.Metric(rawValue: raw) {
-                        metricDetail(metric)
-                    }
+                case .metric(let metric):
+                    metricDetail(metric)
                 case .osDistribution:
                     osDistributionDetail
                 case .failingRules:

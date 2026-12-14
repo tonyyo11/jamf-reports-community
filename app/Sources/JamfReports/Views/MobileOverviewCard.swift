@@ -13,6 +13,8 @@ struct MobileOverviewCard: View {
     /// Nil where the workspace has no device list.
     let onOpen: (() -> Void)?
     let onOpenAudit: () -> Void
+    /// What the lines open: every mobile platform, or the one the Overview is narrowed to.
+    var platforms: Set<DevicePlatform> = DevicePlatform.mobile
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
 
@@ -39,7 +41,9 @@ struct MobileOverviewCard: View {
                 }
                 // Two columns fit a half-width card at the minimum window width.
                 EqualHeightTileGrid(minTileWidth: 120, spacing: 10, idealColumns: 2) {
-                    ForEach(summary.overviewTiles(format: percentFormat, formFactors: formFactors)) { tile in
+                    ForEach(summary.overviewTiles(
+                        format: percentFormat, formFactors: formFactors,
+                        platforms: platforms)) { tile in
                         if tile.opensAudit {
                             MobileAttentionButton(
                                 tile: tile, opens: Tab.audit.label, action: onOpenAudit)
