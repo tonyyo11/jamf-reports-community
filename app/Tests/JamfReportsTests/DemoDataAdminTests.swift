@@ -169,10 +169,10 @@ final class DemoDataAdminTests: XCTestCase {
 
     /// Only a whole leading folder becomes `~`; a path that merely contains the name does not.
     func testLogPathLabelAnchorsTheHomeSubstitution() {
-        let homes = ["/Users/alyoung", "/Users/demo"]
+        let homes = ["/Users/sample", "/Users/demo"]
         XCTAssertEqual(RunsView.displayPath("/Users/demo/Jamf-Reports/a.log", homes: homes),
                        "~/Jamf-Reports/a.log")
-        XCTAssertEqual(RunsView.displayPath("/Users/alyoung/x.log", homes: homes), "~/x.log")
+        XCTAssertEqual(RunsView.displayPath("/Users/sample/x.log", homes: homes), "~/x.log")
         XCTAssertEqual(RunsView.displayPath("/Users/demo", homes: homes), "~")
         XCTAssertEqual(RunsView.displayPath("/Volumes/x/Users/demonstrator/a.log", homes: homes),
                        "/Volumes/x/Users/demonstrator/a.log")
