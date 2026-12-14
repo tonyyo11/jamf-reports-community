@@ -312,7 +312,7 @@ extension OverviewView {
             }
             .width(min: 60, ideal: 60)
         }
-        .pageTableHeight(rows: rows.count, rowHeight: PageTableMetrics.richRowHeight)
+        .pageTableHeight(rows: rows.count, rowHeight: PageTableMetrics.activityRowHeight)
         .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: RecentDeviceRow.ID.self) { selection in
             if let id = selection.first, let device = rows.first(where: { $0.id == id }) {

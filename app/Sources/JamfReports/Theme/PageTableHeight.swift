@@ -15,6 +15,9 @@ enum PageTableMetrics {
     /// the default text size). Two points taller than `rowHeight`: sized at 28, the last row of
     /// a short list would scroll.
     static let richRowHeight: CGFloat = 30
+    /// The Overview Recent Activity rows, which render at about 26 (measured on beta 2908);
+    /// sized at `richRowHeight` the table drew a blank strip under its last Mac.
+    static let activityRowHeight: CGFloat = 26
     /// What a page keeps back from the viewport for the card's title and the page's padding, so
     /// a table at its limit still ends above the bottom edge.
     static let reserved: CGFloat = 120
