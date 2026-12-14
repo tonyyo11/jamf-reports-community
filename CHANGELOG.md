@@ -195,7 +195,7 @@ versions in this repository map to git tags.
 - Health Audit opens faster: its findings show as soon as they are read, and the integrity check and the cards below fill in after. Picking the newest saved snapshot is also quicker on every screen, most in a workspace with months of history.
 - On Patch Compliance, a Recent Failures action that reads "Error: … not successfully installed" is red, not green, and the Status Date shows the date and time in full.
 - Groups & Searches no longer draws a group's Empty and Unused labels over its member count, and Group Hygiene's group names have room.
-- On Patch Compliance, the Failures column of the Patch Titles table no longer sits under the scrollbar at the default window width. The "On Latest / Total" column header is now "On Latest", and the room goes to the title.
+- On Patch Compliance, the Failures column of the Patch Titles table no longer sits under the scrollbar at the default window width. The "On Latest / Total" column header is now "On Latest", and the room goes to the title. The table now fits the smallest window width, ends after its last title with no blank rows, and shows a long title or version in full on hover.
 - On Jamf Protect, a long plan name in the Computers list takes two lines at most; hover shows the whole name.
 - The AI insight no longer calls the benchmark figure and patch compliance both "compliance". The benchmark figure is named "Compliance benchmark".
 - When the on-device model is still downloading (often right after a macOS update), an AI insight card now has a **Try again** button, and Run History shows "Explain this run" when you next select a failed run after the model is ready. Before, the card kept saying the model was still preparing and the button stayed hidden until you switched workspace.
@@ -331,7 +331,7 @@ versions in this repository map to git tags.
 - The sidebar's workspace badge reads "NFR" for a workspace called "nfr-pro", not "NFR-".
 - Automation's Data Freshness note names the two heavy per-device scans in words, not a command-line flag.
 - Offline Outreach's Copy email list and Copy table buttons are off while the selected tier has no Macs.
-- Compliance Posture titles each mSCP card with its baseline's name, so two baselines no longer both read "mSCP Compliance".
+- Compliance Posture titles each mSCP card with its baseline's name, so two baselines no longer both read "mSCP Compliance". Small capital labels keep "mSCP", "macOS" and "iPadOS" as written instead of "MSCP".
 - The Devices search box is wide enough to show its whole hint at the smallest window.
 - The Health Audit's Command health and Platform checks times read like "Last run" (Dec 14, 06:05), not "Dec 13, 2026 at 2:26 PM".
 - Settings says "Up to date: 3.0.0 beta (2908)" instead of nesting one set of brackets in another.

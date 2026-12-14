@@ -8,6 +8,18 @@ struct Breadcrumb: Identifiable, Sendable {
     var action: (@MainActor @Sendable () -> Void)? = nil
 }
 
+extension String {
+    /// Upper case for the small caption styles. A word that starts lower case and has a capital
+    /// inside ("mSCP", "macOS", "iPadOS") is a product name or acronym written that way on
+    /// purpose; shouting it would turn "mSCP" into "MSCP".
+    var screenCaps: String {
+        split(separator: " ", omittingEmptySubsequences: false).map { word -> String in
+            let keepsCase = word.first?.isLowercase == true && word.dropFirst().contains { $0.isUppercase }
+            return keepsCase ? String(word) : String(word).localizedUppercase
+        }.joined(separator: " ")
+    }
+}
+
 struct Kicker: View {
     enum Tone { case muted, gold, teal, warn, danger }
     let text: String
@@ -26,7 +38,7 @@ struct Kicker: View {
                         }
                     }
                 } label: {
-                    Text(crumb.label.uppercased())
+                    Text(crumb.label.screenCaps)
                         .font(Theme.Fonts.mono(10.5, weight: .semibold))
                         .tracking(1.5)
                         .foregroundStyle(color)
@@ -41,7 +53,7 @@ struct Kicker: View {
                     .accessibilityHidden(true)
             }
 
-            Text(LShown(text).localizedUppercase)
+            Text(LShown(text).screenCaps)
                 .font(Theme.Fonts.mono(10.5, weight: .semibold))
                 .tracking(1.5)
                 .foregroundStyle(color)
@@ -260,7 +272,7 @@ struct Pill: View {
                 Image(systemName: glyph).font(.system(size: 9, weight: .semibold))
                     .accessibilityHidden(true)
             }
-            Text(LShown(text).localizedUppercase)
+            Text(LShown(text).screenCaps)
         }
         .font(Theme.Fonts.mono(10.5, weight: .semibold))
         .tracking(0.6)
