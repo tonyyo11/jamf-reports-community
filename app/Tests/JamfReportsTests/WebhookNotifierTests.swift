@@ -45,6 +45,31 @@ final class WebhookNotifierTests: XCTestCase {
         XCTAssertTrue(mrkdwn.contains("*Status:* Success"))
     }
 
+    // MARK: - Change log
+
+    /// Change log section 8: a payload is built from strings the caller passes (`Fact` holds
+    /// two), and no file that builds or sends one names the change log.
+    func testNoWebhookPayloadBuilderTakesChangeLogInput() throws {
+        XCTAssertEqual(
+            Mirror(reflecting: facts[0]).children.compactMap(\.label), ["label", "value"])
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let enumerator = try XCTUnwrap(FileManager.default.enumerator(
+            at: sources, includingPropertiesForKeys: nil))
+        var users: [String] = []
+        for case let url as URL in enumerator where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            guard text.contains("WebhookNotifier") else { continue }
+            users.append(url.lastPathComponent)
+            XCTAssertFalse(
+                text.contains("ChangeLog") || text.contains("change-log"),
+                "\(url.lastPathComponent) names the change log and builds a webhook payload")
+        }
+        XCTAssertTrue(users.contains("WebhookNotifier.swift"), "scanned: \(users)")
+        XCTAssertTrue(users.contains("ScheduledRunSignals.swift"), "scanned: \(users)")
+    }
+
     // MARK: - NotifyConfig gating
 
     func testNotifyConfigUsabilityGate() {
