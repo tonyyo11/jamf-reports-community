@@ -484,9 +484,10 @@ struct SecurityPostureView: View {
         predicates: [.anyOf((SecurityControl.allCases.map(\.fact) + [.bootstrapToken])
             .map { .reading($0, .off) })])
 
-    /// The Macs on one exposed version, carrying their count.
+    /// The Macs on one exposed version, carrying their count. The row's version is merged
+    /// ("26.7.0" folded into "26.7"), so the list matches the release, not the raw spelling.
     nonisolated static func exposureQuery(_ row: ExploitedExposure.Version) -> DeviceQuery {
-        DeviceQuery(platforms: [.macOS], predicates: [.field(.osVersion, row.version)],
+        DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, row.version)],
                     shown: ShownFigure(count: row.macs, figure: .other))
     }
 
