@@ -247,6 +247,12 @@ final class IssuesBlockTextTests: XCTestCase {
             XCTAssertFalse(text.contains("safeDate("), file)
         }
         XCTAssertEqual(IssuesBlockText.day("2026-12-13"), "Dec 13")
+        XCTAssertEqual(IssuesBlockText.day("2026-12-13T08:00:00Z"), "Dec 13")
+        let date = SummaryJSONParser.dateFormatter.date(from: "2025-03-02")!
+        let now = SummaryJSONParser.dateFormatter.date(from: "2026-12-14")!
+        let en = Locale(identifier: "en_US")
+        XCTAssertEqual(IssuesBlockText.day(date, locale: en, yearUnlessCurrent: true, now: now), "Mar 2, 2025")
+        XCTAssertEqual(IssuesBlockText.day(date, locale: en, yearUnlessCurrent: true, now: date), "Mar 2")
         XCTAssertEqual(IssuesBlockText.day("not a day"), "not a day")
     }
 }

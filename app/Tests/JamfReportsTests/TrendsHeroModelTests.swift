@@ -63,7 +63,7 @@ final class TrendsHeroModelTests: XCTestCase {
             label: hero.label, unit: "%", first: 79, last: 82,
             since: TrendsView.takeawaySince(hero.statsRun[0].date), format: .whole,
             range: TrendChange.range(of: [79, 80, 82])))
-        XCTAssertEqual(hero.rangeBadgeText, "2026-10-01 → 2026-10-05 · 1 week")
+        XCTAssertEqual(hero.rangeBadgeText, "\(IssuesBlockText.day("2026-10-01", yearUnlessCurrent: true)) → \(IssuesBlockText.day("2026-10-05", yearUnlessCurrent: true)) · 1 week")
     }
 
     /// Guided fits the percentage axis to the values and the alert level; plain draws 0–100
@@ -104,7 +104,7 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertEqual(nearest?.value, 80)
         XCTAssertEqual(hero.displayValue(nearest), 80)
         XCTAssertEqual(hero.displayValue(nil), 82)
-        XCTAssertEqual(hero.displayDate(nil), "2026-10-05")
+        XCTAssertEqual(hero.displayDate(nil), IssuesBlockText.day("2026-10-05", yearUnlessCurrent: true))
         XCTAssertNil(hero.nearestPoint(to: nil))
         XCTAssertEqual(hero.currentValueText, "82%")
     }

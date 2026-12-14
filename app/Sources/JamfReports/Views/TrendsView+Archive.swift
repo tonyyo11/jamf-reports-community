@@ -58,11 +58,11 @@ extension TrendsView {
 
                 Divider().background(Theme.Colors.hairline)
                 HStack {
-                    Text(SummaryJSONParser.dateFormatter.string(from: trendDates.first ?? Date()))
+                    Text(IssuesBlockText.day(trendDates.first ?? Date(), yearUnlessCurrent: true))
                     Spacer()
-                    Text(SummaryJSONParser.dateFormatter.string(from: trendDates[safe: trendDates.count / 2] ?? Date()))
+                    Text(IssuesBlockText.day(trendDates[safe: trendDates.count / 2] ?? Date(), yearUnlessCurrent: true))
                     Spacer()
-                    Text("\(SummaryJSONParser.dateFormatter.string(from: trendDates.last ?? Date())) · latest")
+                    Text("\(IssuesBlockText.day(trendDates.last ?? Date(), yearUnlessCurrent: true)) · latest")
                         .foregroundStyle(Theme.Colors.goldBright)
                 }
                 .font(Theme.Fonts.mono(10.5))

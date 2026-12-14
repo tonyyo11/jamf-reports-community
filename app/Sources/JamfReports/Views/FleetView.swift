@@ -64,7 +64,7 @@ struct FleetView: View {
             kicker: workspace.profile,
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigate(to: .overview) })],
             title: L("Fleet"),
-            subtitle: current?.summary.map { L("Latest summary \($0.date)") }
+            subtitle: current?.summary.map { L("Latest summary \(IssuesBlockText.day($0.date))") }
                 ?? L("No successful summary found for this workspace")
         ) {
             HStack(spacing: 8) {
@@ -204,3 +204,7 @@ struct FleetView: View {
         isLoading = false
     }
 }
+
+#if DEBUG
+#Preview("Fleet") { pagePreview(FleetView()) }
+#endif
