@@ -162,7 +162,7 @@ versions in this repository map to git tags.
 - Config's Output & Branding fields say what they are (Output folder, Archive folder, File name prefix, Runs to keep) with the config key beside them, as Thresholds does.
 - Config's tab strip switches to short tab names and then scrolls when the window is narrow, instead of cutting the last tab's name off.
 - Settings > Connections shows each connection's host on one line and its type and sign-in method on the next, shortened in the middle with the full text on hover instead of breaking mid-word.
-- On-screen text uses American spelling (color, organization, gray, licenses, recognize). Config keys such as `colour_blind_safe` (which still accepts `color_blind_safe`), the workbook, the CLI and log lines keep their wording.
+- On-screen text uses American spelling (color, organization, gray, licenses, recognize). Config keys such as `colour_blind_safe` (which still accepts `color_blind_safe`), the workbook, the CLI and log lines keep their wording, and so do the few lines the workbook shares with the screen (such as "licences not reported" and the Config Doctor's color notes).
 
 ### Removed
 

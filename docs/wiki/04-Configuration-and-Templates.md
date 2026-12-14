@@ -484,7 +484,7 @@ The **Customize** screen holds the report options that are not in Config:
   A day a figure started being measured differently is marked at every level, with what changed and why, and
   a break in the line because no snapshots were taken is named as a gap. At Guided and Annotated a
   percentage axis fits its values instead of running 0 to 100. **Colours**
-  (`charts.palette`): standard, or **Colour-blind safe** (`colour_blind_safe`), six hues that
+  (`charts.palette`): standard, or **Color-blind safe** (`colour_blind_safe`), six hues that
   stay apart for red-green and blue-yellow colour blindness, with compliance bands from blue
   (Pass) to orange (High). The standard bands also stay apart, but mostly by lightness. Both settings apply to the screens and the workbook's charts; the colours also
   to the HTML report's bars.
