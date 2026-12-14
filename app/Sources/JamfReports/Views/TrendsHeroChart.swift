@@ -405,7 +405,7 @@ struct TrendsHeroChart: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "info.circle").font(.system(size: 11))
-                Text("\(TrendsView.archivedSummaries(model.points.count))").font(.caption)
+                Text("\(TrendsView.summariesInRange(model.points.count))").font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
             Spacer()

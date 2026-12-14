@@ -19,6 +19,17 @@ final class TrendsViewNoDataTests: XCTestCase {
         XCTAssertEqual(TrendsView.metricValueText(524, unit: ""), "524")
     }
 
+    func testNonWholeCountKeepsATenth() {
+        XCTAssertEqual(TrendsView.metricValueText(1.5, unit: ""), "1.5")
+        XCTAssertEqual(TrendsView.metricValueText(2.0, unit: ""), "2")
+        XCTAssertEqual(TrendsView.metricValueText(1.5, unit: "d"), "1.5d")
+    }
+
+    func testNoFiguresCaptionNamesOnlyTheMissing() {
+        XCTAssertNil(TrendsView.noFiguresCaption([]))
+        XCTAssertEqual(TrendsView.noFiguresCaption(["FileVault"]), "No figures in this range: FileVault")
+    }
+
     func testNoValuesHaveNoStats() {
         XCTAssertNil(TrendsView.valueStats([]))
     }

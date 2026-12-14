@@ -20,7 +20,7 @@ extension TrendsView {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         SectionHeader(title: L("Security Posture · Compared"))
-                        Text(Self.namesList(comparedLines.map(comparedName)))
+                        Text(Self.namesList(drawnComparedLines.map(comparedName)))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -28,6 +28,12 @@ extension TrendsView {
                     comparedLinesMenu
                 }
                 multilineComparisonChart
+                if let gap = Self.noFiguresCaption(
+                    comparedLines.filter { !drawnComparedLines.contains($0) }.map(comparedName)) {
+                    Text(gap)
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                }
                 FlowLayout(spacing: 14) {
                     ForEach(Array(drawnComparedLines.enumerated()), id: \.element) { index, metric in
                         comparedLegendItem(metric, position: index)
@@ -129,6 +135,12 @@ extension TrendsView {
         .fixedSize()
         .accessibilityLabel("Figures in the comparison chart")
         .help(L("Choose up to \(ComparedChartSelection.limit) figures to compare"))
+    }
+
+    /// Names the chosen figures with no point in range, so the chart's three lines do not
+    /// read as a missing fourth; nil when every chosen figure is drawn.
+    nonisolated static func noFiguresCaption(_ names: [String]) -> String? {
+        names.isEmpty ? nil : L("No figures in this range: \(namesList(names))")
     }
 
     /// A list of names as the reader's language joins them ("A, B and C").
