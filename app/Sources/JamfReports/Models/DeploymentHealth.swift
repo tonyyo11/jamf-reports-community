@@ -546,7 +546,7 @@ extension DeploymentHealth {
         case .critical: L("At critical")
         case .warning: L("At warning")
         case .belowLevels: L("Below the levels")
-        case .belowMinimumScope: L("Fewer than \(minimumInScope) Macs in scope")
+        case .belowMinimumScope: L("Under \(minimumInScope) Macs")
         case .nothingInScope: L("Nothing in scope")
         case .unmeasured: L("Unmeasured")
         case .notJudged: L("Not enabled")

@@ -31,6 +31,11 @@ final class DeploymentHealthTests: XCTestCase {
                        .belowLevels)
     }
 
+    /// The workbook and HTML report print `judgementText`, so its wording is a report contract.
+    func testTheBelowMinimumJudgementKeepsItsReportWording() {
+        XCTAssertEqual(DeploymentHealth.judgementText(.belowMinimumScope), "Under 10 Macs")
+    }
+
     func testExactlyALevelIsAtThatLevel() {
         XCTAssertEqual(DeploymentHealth.judge(app(failed: 10, inScope: 100), levels: levels),
                        .warning)
