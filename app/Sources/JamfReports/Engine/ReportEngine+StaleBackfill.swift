@@ -24,17 +24,21 @@ extension ReportEngine {
     /// .upgradeStaleRule`), never today's config, which may have changed since; with no summary
     /// recording one the pass waits for a later collect. The marker is written only when every
     /// day was tried and every write landed, so a stopped or failed pass resumes.
+    /// Returns what the pass did, or nil when it could not fill anything (no confined `state`
+    /// folder, the marker already there, no summary records a rule): the change log's history
+    /// build reads nil as "cannot fill" and stops holding legacy Mac days.
+    @discardableResult
     static func backfillStaleHistoryOnce(
         dataDir: URL, summariesDir: URL, maxCacheAgeHours: Int,
         shouldStop: () -> Bool = { false },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
-    ) {
+    ) -> StaleBackfillResult? {
         guard let stateDir = WorkspacePaths.confinedFolderOrWarn(
-            ["state"], under: dataDir, onLine: onLine) else { return }
+            ["state"], under: dataDir, onLine: onLine) else { return nil }
         let marker = stateDir.appendingPathComponent(staleBackfillMarker)
-        guard BoundedFile.stateText(marker) == nil else { return }
+        guard BoundedFile.stateText(marker) == nil else { return nil }
         let summaries = SummaryJSONParser.parseDirectory(summariesDir)
-        guard let rule = TrendStore.upgradeStaleRule(summaries) else { return }
+        guard let rule = TrendStore.upgradeStaleRule(summaries) else { return nil }
         let result = backfillStaleSummaries(
             summaries, rule: rule, dataDir: dataDir, summariesDir: summariesDir,
             maxCacheAgeHours: maxCacheAgeHours, shouldStop: shouldStop)
@@ -45,7 +49,7 @@ extension ReportEngine {
                 "[info] stale history: recorded the rule and stale ages of \(result.written) "
                     + "days written before the app recorded them\(kept)"))
         }
-        guard result.finished, result.writeFailures == 0 else { return }
+        guard result.finished, result.writeFailures == 0 else { return result }
         do {
             try FileManager.default.createDirectory(
                 at: stateDir, withIntermediateDirectories: true,
@@ -58,6 +62,7 @@ extension ReportEngine {
                 text: "[warn] stale history backfill marker not written: "
                     + "\(error.englishDescription)"))
         }
+        return result
     }
 
     /// Adds `staleRule` and `staleAges` to each summary in `summaries` that has a stale count

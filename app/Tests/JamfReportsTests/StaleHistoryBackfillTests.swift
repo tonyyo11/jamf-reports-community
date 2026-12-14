@@ -58,7 +58,10 @@ final class StaleHistoryBackfillTests: XCTestCase {
         try Data(contentsOf: dir.appendingPathComponent("summaries/summary_\(day).json"))
     }
 
-    private func run(_ dir: URL, shouldStop: @escaping () -> Bool = { false }) {
+    @discardableResult
+    private func run(
+        _ dir: URL, shouldStop: @escaping () -> Bool = { false }
+    ) -> ReportEngine.StaleBackfillResult? {
         ReportEngine.backfillStaleHistoryOnce(
             dataDir: dir.appendingPathComponent("data"),
             summariesDir: dir.appendingPathComponent("summaries"), maxCacheAgeHours: 168,
@@ -102,6 +105,24 @@ final class StaleHistoryBackfillTests: XCTestCase {
             .sorted { $0.date < $1.date }
         XCTAssertEqual(recounted.map(\.staleCount), [2, 2, 2, 2])
         XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: recounted).isEmpty)
+    }
+
+    func testTheReturnValueIsTheResultWhenItRanAndNilFromEachEarlyReturn() throws {
+        let dir = try workspace()
+        let ran = try XCTUnwrap(run(dir))
+        XCTAssertTrue(ran.finished)
+        XCTAssertGreaterThan(ran.written, 0)
+        XCTAssertNil(run(dir), "the marker is there")
+        let none = try folder()
+        try snapshot("2026-02-24", in: none)
+        summary("2026-02-24", stale: 3, in: none)
+        XCTAssertNil(run(none), "no summary records a rule")
+        let noState = try folder()
+        let data = noState.appendingPathComponent("data")
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: data.appendingPathComponent("state"), withDestinationURL: noState)
+        XCTAssertNil(run(noState), "the state folder is not confined to the data folder")
     }
 
     func testASecondRunChangesNothing() throws {

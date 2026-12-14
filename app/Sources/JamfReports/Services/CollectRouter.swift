@@ -354,6 +354,14 @@ enum CollectRouter {
         // a pass or scan that fails, stalls or is killed costs nothing but itself. Reached only
         // when the gate let the run in and nothing threw. The workspace passes rewrite files in
         // place, so they run only while this process holds the tick lock.
+        // On the run's remaining budget, capped at the scan budget from here (a GUI collect
+        // has no run budget); never `stopsRun`, so a stop opens no split day. The School
+        // history build runs after the scan and reads the same clock.
+        let passBudget = ReportEngine.ChangeLogBudget(
+            passStart: Date(),
+            budget: TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
+                ?? JamfCLIConfig.defaultScanBudgetMinutes)),
+            runStop: ReportEngine.runStop)
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
             // Both passes rewrite files a peer's merge or account-name pass may be planning
             // over; neither writes its day marker or record, so a later run retries.
@@ -368,39 +376,33 @@ enum CollectRouter {
                     workspace: workspacePaths.workspaceURL(for: workspace), dataDir: dataDir,
                     now: now, onLine: onLine)
             }
-            // On the run's remaining budget, capped at the scan budget from here (a GUI collect
-            // has no run budget); never `stopsRun`, so a stop opens no split day.
-            let passStart = Date()
-            let budget = TimeInterval(60 * (config?.jamfCli?.resolvedScanBudgetMinutes
-                ?? JamfCLIConfig.defaultScanBudgetMinutes))
-            let runStop = ReportEngine.runStop
             if peer == nil {
                 ReportEngine.reduceAccountNames(
                     workspace: workspace, mode: .automatic, now: now,
                     shouldStop: {
-                        ReportEngine.passShouldStop(
-                            passStart: passStart, now: Date(), budget: budget, runStop: runStop)
+                        passBudget.shouldStop
                     },
                     savedThisRun: [landed.computerFile?.url].compactMap { $0 },
                     onLine: onLine)
             }
             // Jamf School counts stale Macs from its own device list, which the recount does
             // not measure again, so its older days keep their counts and are marked instead.
+            var staleBackfill: ReportEngine.StaleBackfillResult?
             if peer == nil, detected.type != .jamfSchool, environment.mdm != nil,
                let summariesDir = try? workspacePaths.summariesDir(for: workspace.name) {
-                ReportEngine.backfillStaleHistoryOnce(
+                staleBackfill = ReportEngine.backfillStaleHistoryOnce(
                     dataDir: dataDir, summariesDir: summariesDir,
                     maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
                     shouldStop: {
-                        ReportEngine.passShouldStop(
-                            passStart: passStart, now: Date(), budget: budget, runStop: runStop)
+                        passBudget.shouldStop
                     },
                     onLine: onLine)
             }
             if peer == nil, environment.mdm != nil {
                 recordDeviceChangeLog(
-                    detected: detected, workspace: workspace, dataDir: dataDir, config: config,
-                    now: now, onLine: onLine)
+                    detected: detected, workspace: workspace, workspacePaths: workspacePaths,
+                    dataDir: dataDir, config: config, now: now, budget: passBudget,
+                    staleBackfill: staleBackfill, onLine: onLine)
             }
         }
         guard detected.type == .jamfSchool, let mdm = environment.mdm else { return }
@@ -415,24 +417,78 @@ enum CollectRouter {
             plan: landed.schoolScanPlan ?? .stateUnavailable,
             devicesData: landed.schoolDevices, locateJamfCLI: locateJamfCLI,
             limits: limits, now: now, onLine: onLine)
+        buildSchoolChangeLog(
+            workspace: workspace, workspacePaths: workspacePaths, config: config, now: now,
+            budget: passBudget, onLine: onLine)
     }
 
     /// Today's device changes, written before a Jamf School scan can stop the run. A peer's
     /// merge can move snapshots mid-read, so the caller skips this beside a live claim; the day
-    /// is then compared by the next collect. The history build is a scheduled run's (later).
+    /// is then compared by the next collect. A scheduled run then builds the earlier days of
+    /// Jamf Pro on the same pass; Jamf School's build comes after its scan.
     private static func recordDeviceChangeLog(
-        detected: DetectedProduct, workspace: WorkspaceID, dataDir: URL, config: ReportConfig?,
-        now: Date, onLine: @Sendable (CLIBridge.LogLine) -> Void
+        detected: DetectedProduct, workspace: WorkspaceID, workspacePaths: WorkspacePaths.Type,
+        dataDir: URL, config: ReportConfig?, now: Date, budget: ReportEngine.ChangeLogBudget,
+        staleBackfill: ReportEngine.StaleBackfillResult?,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         let profile = workspace.name
-        let sources: [DeviceSource] = detected.type == .jamfSchool
-            ? [.jamfSchool] : [.jamfProComputer, .jamfProMobile]
+        let isSchool = detected.type == .jamfSchool
         var pass = ReportEngine.recordChangeLog(
-            workspace: profile, dataDir: dataDir, sources: sources,
+            workspace: profile, dataDir: dataDir, sources: changeLogSources(isSchool: isSchool),
             policy: SecurityPolicyConfigLoader.load(profile: profile),
             staleRule: TrendStore.staleRule(for: config, profile: profile),
             maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
             skipAboveBytes: nil, now: now, onLine: onLine)
+        ReportEngine.flushChangeLog(&pass, workspace: profile, dataDir: dataDir, onLine: onLine)
+        guard ReportEngine.scheduledRun, !isSchool else { return }
+        buildChangeLogHistory(
+            &pass, profile: profile, isSchool: false, workspacePaths: workspacePaths,
+            dataDir: dataDir, config: config, now: now, budget: budget,
+            staleBackfill: staleBackfill, onLine: onLine)
+    }
+
+    private static func changeLogSources(isSchool: Bool) -> [DeviceSource] {
+        isSchool ? [.jamfSchool] : [.jamfProComputer, .jamfProMobile]
+    }
+
+    /// Jamf School's history build, after its scan: the scan runs for up to its own budget, so
+    /// the lock, the peer claim and the stop are asked again, and the pass starts empty (the
+    /// build reads today's keep from the log).
+    private static func buildSchoolChangeLog(
+        workspace: WorkspaceID, workspacePaths: WorkspacePaths.Type, config: ReportConfig?,
+        now: Date, budget: ReportEngine.ChangeLogBudget,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        guard ReportEngine.scheduledRun, TickLock.bodyHoldsLock,
+              let dataDir = try? workspacePaths.dataDir(for: workspace.name),
+              livePeerClaim(profile: workspace.name) == nil else { return }
+        var pass = ChangeLogPass()
+        buildChangeLogHistory(
+            &pass, profile: workspace.name, isSchool: true, workspacePaths: workspacePaths,
+            dataDir: dataDir, config: config, now: now, budget: budget, staleBackfill: nil,
+            onLine: onLine)
+    }
+
+    private static func buildChangeLogHistory(
+        _ pass: inout ChangeLogPass, profile: String, isSchool: Bool,
+        workspacePaths: WorkspacePaths.Type, dataDir: URL, config: ReportConfig?, now: Date,
+        budget: ReportEngine.ChangeLogBudget,
+        staleBackfill: ReportEngine.StaleBackfillResult?,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        if let reason = budget.skipReason {
+            onLine(.init(timestamp: Date(), level: .info, text:
+                "[info] history build skipped: \(reason)"))
+            return
+        }
+        ReportEngine.buildChangeLogHistory(
+            &pass, workspace: profile, dataDir: dataDir,
+            summariesDir: try? workspacePaths.summariesDir(for: profile),
+            sources: changeLogSources(isSchool: isSchool),
+            policy: SecurityPolicyConfigLoader.load(profile: profile),
+            maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168, now: now,
+            staleBackfill: staleBackfill, shouldStop: { budget.shouldStop }, onLine: onLine)
         ReportEngine.flushChangeLog(&pass, workspace: profile, dataDir: dataDir, onLine: onLine)
     }
 
