@@ -117,6 +117,9 @@ struct SchoolOverviewView: View {
             // The demo district, never this Mac's workspace; its checklist is done.
             snapshot = DemoData.schoolSnapshot
             platforms = DemoData.platformOverview(for: profile)
+            workspace.revalidateLens(
+                platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: profile)),
+                for: profile)
             changes = DemoData.overviewChanges(for: profile, format: percentFormat)
             loadedSource = source
             return
@@ -127,7 +130,9 @@ struct SchoolOverviewView: View {
         }
         let connected = !workspace.profiles.isEmpty
         let format = percentFormat
-        guard let (loaded, scheduled, reported, scanOff, built, changed) = await ScreenLoad.paint(
+        guard let (
+            loaded, scheduled, reported, scanOff, built, changed, choices
+        ) = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: {
                 let loaded = SchoolFleetService.load(profile: profile)
@@ -142,13 +147,15 @@ struct SchoolOverviewView: View {
                 let summaries = TrendStore.readSummaries(profile: profile)
                 let built = PlatformOverview.build(summaries)
                 let changed = OverviewChanges.build(summaries: summaries, format: format)
-                return (loaded, scheduled, reported, scanOff, built, changed)
+                let choices = TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries))
+                return (loaded, scheduled, reported, scanOff, built, changed, choices)
             }
         ) else { return }
         snapshot = loaded
         scanTurnedOff = scanOff
         platforms = built
         changes = changed
+        workspace.revalidateLens(platforms: choices, for: profile)
         checklist = .buildSchool(
             connected: connected, collected: loaded.isDetected,
             scheduled: scheduled, reported: reported)

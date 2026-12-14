@@ -38,4 +38,11 @@ enum TrendPlatforms {
             ($1.devices, rank($0.key), $0.key) < ($0.devices, rank($1.key), $1.key)
         }
     }
+
+    /// The platforms the Overviews' lens offers: the heading list without the ones that hold no
+    /// devices (a platform that went to zero keeps its Trends heading but is nothing to look at)
+    /// and without "Other". Keys map exactly, as `mobileKeys` admits them; order is kept.
+    static func lensChoices(_ platforms: [TrendPlatform]) -> [DevicePlatform] {
+        platforms.filter { $0.devices > 0 }.compactMap { DevicePlatform(rawValue: $0.key) }
+    }
 }

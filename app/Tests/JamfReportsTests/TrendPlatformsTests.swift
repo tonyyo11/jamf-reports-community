@@ -220,4 +220,46 @@ final class TrendPlatformsTests: XCTestCase {
             TrendPlatform(key: "iOS", devices: 4), TrendPlatform(key: "tvOS", devices: 2),
         ])
     }
+
+    // MARK: - Lens choices (spec 2.1, 2.6)
+
+    func testLensChoicesDropsAPlatformWithNoDevices() {
+        let summaries = [
+            day("2026-10-18", mobile: devices("iPadOS", 4) + devices("tvOS", 9)),
+            day("2026-10-19", mobile: devices("iPadOS", 4)),
+        ]
+        XCTAssertEqual(TrendPlatforms.ordered(summaries).map(\.key), ["iPadOS", "tvOS"])
+        XCTAssertEqual(TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries)), [.iPadOS])
+    }
+
+    func testLensChoicesDropsOtherAndKeepsOrder() {
+        let summaries = [day("2026-10-19", macs: 2, mobile:
+            devices("iOS", 6) + devices(nil, 9) + devices("iPadOS", 4))]
+        XCTAssertEqual(TrendPlatforms.ordered(summaries).map(\.key),
+                       ["Other", "iOS", "iPadOS", "macOS"], "Other heads by its devices")
+        XCTAssertEqual(
+            TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries)), [.iOS, .iPadOS, .macOS])
+    }
+
+    func testLensChoicesKeepsMacOSAboveZero() {
+        let summaries = [day("2026-10-19", macs: 3, mobile: devices("iPadOS", 1))]
+        XCTAssertEqual(
+            TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries)), [.macOS, .iPadOS])
+        XCTAssertEqual(TrendPlatforms.lensChoices(
+            [TrendPlatform(key: "macOS", devices: 0)]), [])
+    }
+
+    func testAPlatformAtZeroDoesNotCountTowardTheTwo() {
+        let summaries = [
+            day("2026-10-18", mobile: devices("iPadOS", 4) + devices("tvOS", 9)),
+            day("2026-10-19", mobile: devices("iPadOS", 4)),
+        ]
+        let store = WorkspaceStore(
+            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+        store.revalidateLens(
+            platforms: TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries)),
+            for: store.profile)
+        XCTAssertEqual(store.lensPlatforms.count, 1)
+        XCTAssertFalse(store.showsPlatformLens)
+    }
 }

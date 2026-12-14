@@ -49,8 +49,15 @@ extension OverviewView {
     /// when it ran synchronously from `.onAppear`; cached data stays on screen
     /// while it runs, so re-entering Overview never beachballs.
     func loadTrendsOffMain() async {
-        guard !workspace.demoMode else { return }
         let profile = workspace.profile
+        guard !workspace.demoMode else {
+            workspace.revalidateLens(
+                platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: profile)),
+                for: profile)
+            return
+        }
+        // Re-entry keeps the store's data on screen, so the control does not wait for the scan.
+        if trendStore.isLoaded(for: profile) { revalidateLens(for: profile) }
         // On a profile switch, drop the previous tenant's data so the overlay
         // (not stale data) shows during the new scan; same-profile is a no-op.
         trendStore.clearForProfileSwitch(to: profile)
@@ -62,6 +69,13 @@ extension OverviewView {
         trendStore.apply(
             snapshot, profile: profile, range: defaultTrendRange, generation: generation)
         await trendStore.backfillHistory(profile: profile)
+        // `backfillHistory` returns without a signal when the load was overtaken.
+        if !Task.isCancelled, trendStore.isLoaded(for: profile) { revalidateLens(for: profile) }
+    }
+
+    private func revalidateLens(for profile: String) {
+        workspace.revalidateLens(
+            platforms: TrendPlatforms.lensChoices(trendStore.platforms), for: profile)
     }
 
     /// First-load overlay: shown only while the initial scan runs with no cached
