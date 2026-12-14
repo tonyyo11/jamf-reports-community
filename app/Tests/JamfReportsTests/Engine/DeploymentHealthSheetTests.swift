@@ -92,7 +92,9 @@ final class DeploymentHealthSheetTests: XCTestCase {
         try reduced.write(to: kindDir.appendingPathComponent(
             "\(ReportEngine.patchTitleConfigurationsKind)_20261125T110000.json"))
         let workbook = Workbook()
-        try CoreDashboard(config: ReportConfig(), dataDir: dir, workbook: workbook)
+        // The day the fixture was collected: a bare config judges age by the 168-hour default.
+        let collected = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-25T12:00:00Z"))
+        try CoreDashboard(config: ReportConfig(), dataDir: dir, workbook: workbook, now: collected)
             .writeDeploymentHealth()
         let rows = texts(try XCTUnwrap(workbook.sheet(named: "Deployment Health")))
         let heading = try XCTUnwrap(rows.first { $0.value[0] == "Patch source off" }?.key)
