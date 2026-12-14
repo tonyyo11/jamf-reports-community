@@ -136,7 +136,7 @@ enum NotCollectedReason: Sendable, Equatable, Hashable {
 /// Why a device cannot be joined to Security Cloud. A type, not prose: the reason is compared
 /// and used as a dictionary value.
 enum JoinGap: Sendable, Hashable {
-    case schoolManagementID, mobileListWithoutUDID
+    case mobileListWithoutUDID
 }
 
 /// The products whose records the device list joins to a device.

@@ -555,10 +555,10 @@ final class FleetDeviceStore {
             ProtectProCorrelation.build(protect: $0, school: devices)
         }
         // School devices are not rebuilt when verdicts are derived, so their layers are set here,
-        // once, with or without Protect: Security Cloud has no join key for them either way.
+        // once, with or without Protect. `layerInputs` leaves Security Cloud out for School.
         FleetDeviceConverters.attachLayers(
             &facts.school, correlations: LayerCorrelations(protect: facts.protect),
-            inputs: layerInputs(facts), recordOffset: 0, securityCloudJoinGap: .schoolManagementID)
+            inputs: layerInputs(facts), recordOffset: 0)
     }
 
     /// The School devices in snapshot order, so a Protect match's record index is the device's.
@@ -638,7 +638,9 @@ final class FleetDeviceStore {
 
     /// Which layers the workspace has and why a layer's list cannot be used, for
     /// `FleetDeviceConverters.attachLayers`. A layer of a product the workspace lacks is not
-    /// present: it has no entry, not a needs-product reason.
+    /// present: it has no entry, not a needs-product reason. Security Cloud is not a layer of a
+    /// Jamf School workspace (its devices cannot be matched; `SecurityCoverage.countedLayers`
+    /// leaves it out too), so no column, filter or device-page line draws for it.
     nonisolated static func layerInputs(_ facts: Facts) -> LayerInputs {
         var inputs = LayerInputs()
         if facts.source.protect {
@@ -649,7 +651,7 @@ final class FleetDeviceStore {
                 inputs.unavailable[.protect] = .inventoryOlderThanSource(hours: hours)
             }
         }
-        if facts.source.securityCloud {
+        if facts.source.securityCloud, !facts.source.school {
             inputs.present.insert(.securityCloud)
             switch facts.securityCloudRead {
             case .rows(let rows)?:

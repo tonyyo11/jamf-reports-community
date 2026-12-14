@@ -177346,46 +177346,6 @@
         }
       }
     },
-    "not matchable: Jamf School devices reach Security Cloud by management ID, which is not collected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nicht zuordenbar: Jamf School-Geräte erreichen Security Cloud über die Verwaltungs-ID, die nicht erfasst wird"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "no se puede asociar: los dispositivos de Jamf School llegan a Security Cloud mediante el ID de gestión, que no se recopila"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "association impossible : les appareils Jamf School rejoignent Security Cloud par l’ID de gestion, qui n’est pas collecté"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "non associabile: i dispositivi Jamf School raggiungono Security Cloud tramite l’ID di gestione, che non viene raccolto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照合できません: Jamf School のデバイスは管理 ID で Security Cloud に対応付けられますが、この ID は収集されていません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "não é possível associar: os dispositivos do Jamf School chegam ao Security Cloud pelo ID de gerenciamento, que não é coletado"
-          }
-        }
-      }
-    },
     "not matchable: the mobile device list carries no UDID" : {
       "localizations" : {
         "de" : {

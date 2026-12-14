@@ -256,10 +256,6 @@ final class DeviceListTextTests: XCTestCase {
 
     func testTheLayerReasonsSayWhyADeviceIsNotMatched() {
         XCTAssertEqual(
-            DeviceListText.reasonText(.noJoinKey(.schoolManagementID)),
-            "not matchable: Jamf School devices reach Security Cloud by management ID, "
-                + "which is not collected")
-        XCTAssertEqual(
             DeviceListText.reasonText(.noJoinKey(.mobileListWithoutUDID)),
             "not matchable: the mobile device list carries no UDID")
         XCTAssertEqual(

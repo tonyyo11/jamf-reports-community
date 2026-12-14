@@ -272,7 +272,7 @@ final class FleetDeviceLayerTests: XCTestCase {
 
     // MARK: - Jamf School
 
-    func testSchoolWithProtectAndSecurityCloudSetsProtectRecordAndSecurityCloudNoJoinKey() throws {
+    func testSchoolWithProtectAndSecurityCloudSetsProtectRecordAndNoSecurityCloudEntry() throws {
         var facts = facts(school: true, protect: true, securityCloud: true)
         facts.securityCloudRead = try fixtureRisk()
         FleetDeviceStore.schoolFacts(
@@ -282,10 +282,14 @@ final class FleetDeviceLayerTests: XCTestCase {
                 schoolDevice("2", os: "iPadOS 18", serial: "TAB", udid: "TAB-UDID"),
             ]),
             locations: [:], protect: fixtureProtect())
-        XCTAssertEqual(facts.school[0].layers, [
-            .protect: .record,
-            .securityCloud: .notCollected(.noJoinKey(.schoolManagementID)),
-        ])
+        XCTAssertEqual(facts.school[0].layers, [.protect: .record])
+        // Hidden on School: no column to draw, and the same gate leaves a Pro workspace its own.
+        XCTAssertFalse(DeviceColumns.shown(devices: facts.school, query: DeviceQuery())
+            .contains(.securityCloudRisk))
+        var proFacts = self.facts(protect: true, securityCloud: true)
+        proFacts.securityCloudRead = try fixtureRisk()
+        XCTAssertEqual(FleetDeviceStore.layerInputs(proFacts).present, [.protect, .securityCloud])
+        XCTAssertEqual(FleetDeviceStore.layerInputs(facts).present, [.protect])
         XCTAssertEqual(facts.school[1].layers, [:],
                        "both layers run on Macs; a School iPad has no entry for either")
         XCTAssertNil(facts.securityCloud, "no Security Cloud match runs against School")
