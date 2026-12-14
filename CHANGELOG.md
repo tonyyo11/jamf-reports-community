@@ -74,6 +74,7 @@ versions in this repository map to git tags.
 - A beta build says so: the sidebar footer, About and the diagnostic bundle show "beta" and the build number after the version, such as 3.0.0 beta (812).
 - Trends groups its buttons under headings: Macs, each mobile platform, all mobile devices, Jamf Protect, Jamf Security Cloud, Server and Deployment.
 - Each mobile platform has its own lines on Trends, from the first collect that recorded per-platform figures.
+- The Overview can show one platform: a control in the header limits the Devices tile, the score cards and the mobile section to it, and names what it leaves out. The Jamf School Overview shows that platform's card alone. The choice lasts until you switch workspace or quit.
 
 ### Changed
 
@@ -154,6 +155,7 @@ versions in this repository map to git tags.
 - Double-click or Return on a report in Generated opens it, as Open in its right-click menu does.
 - Trends opens on the first figure of the platform with the most devices.
 - A share on Trends shows how many devices it counts, for example 120 of 210 reporting managed devices.
+- A figure that covers more than the chosen platform stays on the Overview, labelled with what it covers.
 
 ### Removed
 
