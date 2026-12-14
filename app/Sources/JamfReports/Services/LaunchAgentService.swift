@@ -263,31 +263,43 @@ enum LaunchAgentService {
 
     static let redactedArgPlaceholder = "<redacted-on-archive>"
 
-    /// The plist with secret arg values redacted, or nil when it has none to redact or can't be
-    /// parsed. A value that is already the placeholder is no change, so a copy redacted once
-    /// reads as clean (nil) from then on.
+    /// The plist with secret values redacted, or nil when it has none to redact or can't be
+    /// parsed. The slot after a `--notify` flag and the value of `--notify=<url>` are replaced
+    /// whole; every other argument (a `zsh -c` string carries the flag inside one) and every
+    /// `EnvironmentVariables` value runs through `LogRedactor.redact`. A value that is already
+    /// redacted is no change, so a copy redacted once reads as clean (nil) from then on.
     static func redactedPlistData(_ data: Data) -> Data? {
         guard let parsed = try? PropertyListSerialization.propertyList(
                   from: data, options: [], format: nil),
-              var plist = parsed as? [String: Any],
-              var args = plist["ProgramArguments"] as? [String] else {
+              var plist = parsed as? [String: Any] else {
             return nil
         }
         var redacted = false
-        var i = 0
-        while i + 1 < args.count {
-            if secretArgFlags.contains(args[i]) {
-                if args[i + 1] != redactedArgPlaceholder {
-                    args[i + 1] = redactedArgPlaceholder
-                    redacted = true
+        if var args = plist["ProgramArguments"] as? [String] {
+            var secretSlot = false
+            for i in args.indices {
+                let arg = args[i]
+                let scrubbed: String
+                if secretSlot {
+                    scrubbed = redactedArgPlaceholder
+                } else if let flag = secretArgFlags.first(where: { arg.hasPrefix($0 + "=") }) {
+                    scrubbed = flag + "=" + redactedArgPlaceholder
+                } else {
+                    scrubbed = LogRedactor.redact(arg)
                 }
-                i += 2
-            } else {
-                i += 1
+                secretSlot = secretArgFlags.contains(arg)
+                if scrubbed != arg { args[i] = scrubbed; redacted = true }
             }
+            plist["ProgramArguments"] = args
+        }
+        if var env = plist["EnvironmentVariables"] as? [String: String] {
+            for (key, value) in env {
+                let scrubbed = LogRedactor.redact(value)
+                if scrubbed != value { env[key] = scrubbed; redacted = true }
+            }
+            plist["EnvironmentVariables"] = env
         }
         guard redacted else { return nil }
-        plist["ProgramArguments"] = args
         return try? PropertyListSerialization.data(
             fromPropertyList: plist, format: .xml, options: 0)
     }

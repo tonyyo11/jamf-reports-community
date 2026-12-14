@@ -623,6 +623,37 @@ final class LaunchAgentServiceTests: XCTestCase {
         XCTAssertTrue(args.contains("snapshot-only"), "non-secret args are preserved")
     }
 
+    /// The `=` form, a `zsh -c` string and an environment value carry the webhook as well.
+    func testRedactedPlistDataScrubsEveryFormTheWebhookCanTake() throws {
+        let url = "https://example.webhook.office.com/secret-token-xyz"
+        let forms: [[String: Any]] = [
+            ["ProgramArguments": ["/bin/app", "--notify=\(url)", "--mode", "snapshot-only"]],
+            ["ProgramArguments": ["/bin/app", "--notify=https://example.org/hook"]],
+            ["ProgramArguments": ["/bin/zsh", "-c", "/bin/app --notify \(url) --mode x"]],
+            ["ProgramArguments": ["/bin/app"], "EnvironmentVariables": ["JRC_NOTIFY": url]],
+        ]
+        for (n, form) in forms.enumerated() {
+            let file = try writePlist(
+                (["Label": "\(prefix).dummy.form\(n)"] as [String: Any]).merging(form) { $1 })
+            let data = try XCTUnwrap(
+                LaunchAgentService.redactedPlistData(try Data(contentsOf: file)), "form \(n)")
+            let text = String(decoding: data, as: UTF8.self)
+            XCTAssertFalse(text.contains("secret-token"), "form \(n)")
+            XCTAssertFalse(text.contains("example.org"), "form \(n)")
+            XCTAssertNil(LaunchAgentService.redactedPlistData(data), "form \(n) is clean once redacted")
+        }
+        let file = try writePlist([
+            "Label": "\(prefix).dummy.eq", "ProgramArguments": ["/bin/app", "--notify=\(url)", "--mode", "x"],
+        ])
+        let data = try XCTUnwrap(LaunchAgentService.redactedPlistData(try Data(contentsOf: file)))
+        let plist = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+                as? [String: Any])
+        XCTAssertEqual(
+            plist["ProgramArguments"] as? [String],
+            ["/bin/app", "--notify=" + LaunchAgentService.redactedArgPlaceholder, "--mode", "x"])
+    }
+
     /// A copy already redacted is not a change, so a sweep of a shared archive folder that leaves
     /// its files in place rewrites and logs nothing on the next wake.
     func testRedactedPlistDataReturnsNilWhenAlreadyRedacted() throws {
