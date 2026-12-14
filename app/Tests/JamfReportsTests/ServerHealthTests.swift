@@ -412,10 +412,18 @@ final class ServerHealthTests: XCTestCase {
                        atomically: true, encoding: .utf8)
     }
 
+    func testAnAccountsSnapshotWithoutItsUnknownTalliesIsNotRead() throws {
+        try hygiene("admin-accounts", #"{"total":4,"fullAccessLocal":1,"fullAccessFederated":0,"#
+            + #""withFailedLogins":2,"passwordOlderThanYear":1,"passwordAgeUnknown":0}"#)
+        let health = ServerHealth.load(
+            dataDir: dir, warningDays: 90, now: now, optIn: ["admin-accounts"])
+        if case .value = health.adminHygiene.first?.fact { XCTFail("a missing tally read as 0") }
+    }
+
     func testAnOptedInSourceReadsItsCountsAndAnotherIsHidden() throws {
         try hygiene("laps-pending-rotations", #"{"totalCount":3}"#)
         try hygiene("admin-accounts", #"{"total":4,"fullAccessLocal":1,"fullAccessFederated":0,"#
-            + #""withFailedLogins":2,"passwordOlderThanYear":1,"passwordAgeUnknown":0}"#)
+            + #""withFailedLogins":2,"passwordOlderThanYear":1,"passwordAgeUnknown":0,"failedLoginsUnknown":0}"#)
         let none = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
         XCTAssertTrue(none.adminHygiene.isEmpty, "opted out: the snapshot on disk is not shown")
         XCTAssertFalse(none.hasAttempt)

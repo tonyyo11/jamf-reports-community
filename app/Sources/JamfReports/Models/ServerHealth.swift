@@ -346,19 +346,22 @@ struct ServerHealth: Sendable, Equatable {
                   let federated = count("fullAccessFederated"),
                   let failed = count("withFailedLogins"),
                   let older = count("passwordOlderThanYear"),
-                  let unknown = count("passwordAgeUnknown") else { return nil }
-            // The unknown tallies are new; a snapshot saved before them had none to report.
+                  let unknown = count("passwordAgeUnknown"),
+                  let failedUnknown = count("failedLoginsUnknown") else { return nil }
+            // Every producer writes the unknown tallies; a snapshot without one is damaged, and
+            // a missing tally must not read as "all measured".
             return .accounts(Accounts(
                 total: total, fullAccessLocal: local, fullAccessFederated: federated,
                 withFailedLogins: failed, passwordOlderThanYear: older,
-                passwordAgeUnknown: unknown, failedLoginsUnknown: count("failedLoginsUnknown") ?? 0))
+                passwordAgeUnknown: unknown, failedLoginsUnknown: failedUnknown))
         default:
             guard let total = count("total"), let disabled = count("disabled"),
-                  let long = count("enabledWithTokenOverOneDay") else { return nil }
+                  let long = count("enabledWithTokenOverOneDay"),
+                  let lifetimeUnknown = count("tokenLifetimeUnknown"),
+                  let enabledUnknown = count("enabledUnknown") else { return nil }
             return .apiClients(APIClients(
                 total: total, disabled: disabled, enabledWithTokenOverOneDay: long,
-                tokenLifetimeUnknown: count("tokenLifetimeUnknown") ?? 0,
-                enabledUnknown: count("enabledUnknown") ?? 0))
+                tokenLifetimeUnknown: lifetimeUnknown, enabledUnknown: enabledUnknown))
         }
     }
 
