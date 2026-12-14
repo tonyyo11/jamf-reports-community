@@ -10,7 +10,7 @@ Refreshed: 2026-10-10 (2.9.0: SMAppService background item, shared workspaces, j
 Refreshed: 2026-11-12 (2.12: docs review pass — T-23, T-26, T-13 and §9 corrected to the shipped state; new entries T-28..T-33)
 Refreshed: 2026-11-15 (against `dev/2-12-0` at 531bafb8: §1, §2 (TB-6, TB-9), §3, §4, §5, T-1, T-5, T-8, T-12, T-13, T-15..T-19, T-21..T-23, T-28, T-31, §7..§12 corrected to the code; new entries T-34..T-38)
 
-Refreshed: 2026-12-13 (against `development` at c81d59bf, the 3.0 beta, written as 2.13 in the code and specs: new entries T-39..T-42 for the legacy launchd cleanup, the in-place credential scrub and account-name reduce, the operator reduce action and the Present window; TB-5, TB-12, TB-13, §1, §5, T-6, T-15 (renamed), T-31, §7..§10 updated. Written from the code read at that commit; nothing was run)
+Refreshed: 2026-12-13 (against `development` at c81d59bf, the 3.0 beta: new entries T-39..T-42 for the legacy launchd cleanup, the in-place credential scrub and account-name reduce, the operator reduce action and the Present window; TB-5, TB-12, TB-13, §1, §5, T-6, T-15 (renamed), T-31, §7..§10 updated. Written from the code read at that commit; nothing was run)
 
 Scope basis: full repo (`app/`, CI workflows, scripts)
 
@@ -74,8 +74,8 @@ Operator-facing version of the controls below: [Security & Operational Considera
 | TB-8 | Repo CI workflows ↔ release artifacts and maintainer credentials | `.github/workflows/{ci,release,issue-triage}.yml`. Every third-party action is pinned to a commit SHA. `release.yml` builds a source zip only; it holds no signing material. `issue-triage.yml` is the one workflow that feeds untrusted text (issue title and body from anyone) to a model; what bounds it is in T-27. |
 | TB-9 | **(NEW)** Build host ↔ external recipient | Notarized DMG and PKG installer downloaded by other-org Mac admins via GitHub Releases (the app has no Homebrew cask or tap; only jamf-cli is installed through Homebrew, see T-19). Integrity hint via GitHub-served SHA-256 only; no signed manifest of releases. See "External Distribution Annex" §11. |
 | TB-10 | **(NEW)** PKG installer pre/post-install scripts ↔ recipient root | Only relevant if the PKG runs scripts with root privileges (current default for `productbuild`-style packages). Privilege boundary; currently nothing in scope requires root install. Documented to avoid scope creep. |
-| TB-12 | **(2.13)** App ↔ files outside the workspace that earlier builds wrote (`~/Library/LaunchAgents`, `~/Library/Logs/JamfReports`, `<root>/_archived-launchagents`) | `LegacyResidueCleanup` (R5, R6, R10), run by the tick and at GUI launch, never by the CLI. Opens folders with `O_DIRECTORY\|O_NOFOLLOW`, judges entries with `fstatat(AT_SYMLINK_NOFOLLOW)` and checks device and inode again before it moves or removes one. Moves folders to the Trash, archives a plist before it removes it, and logs counts (a retire also names the label), never contents or paths. See T-39. |
-| TB-13 | **(2.13)** Present window ↔ a shared screen, projector or recording | `PresentSnapshot` holds aggregate figures only and is built from summaries passed through `forPresenting()`; every main window is replaced by a cover while Present is up. See T-42. |
+| TB-12 | **(3.0)** App ↔ files outside the workspace that earlier builds wrote (`~/Library/LaunchAgents`, `~/Library/Logs/JamfReports`, `<root>/_archived-launchagents`) | `LegacyResidueCleanup` (R5, R6, R10), run by the tick and at GUI launch, never by the CLI. Opens folders with `O_DIRECTORY\|O_NOFOLLOW`, judges entries with `fstatat(AT_SYMLINK_NOFOLLOW)` and checks device and inode again before it moves or removes one. Moves folders to the Trash, archives a plist before it removes it, and logs counts (a retire also names the label), never contents or paths. See T-39. |
+| TB-13 | **(3.0)** Present window ↔ a shared screen, projector or recording | `PresentSnapshot` holds aggregate figures only and is built from summaries passed through `forPresenting()`; every main window is replaced by a cover while Present is up. See T-42. |
 
 ---
 
@@ -308,7 +308,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - Run logs in `automation/logs/` record warnings.
   - **Collect timeouts (2.10):** every jamf-cli call a collect makes has a limit: 60 minutes per kind (`ReportEngine.collectKindTimeout`), 180 s per device-scan and patch-definition call, 60 s for the auth probes (`authProbeTimeout`, `CLIBridge.tokenProbeTimeout`) and 2 hours for `pro backup` (`CLIBridge.backupTimeout`). A call that hits its limit is terminated and recorded as a failed attempt, so a stalled server shows as a failure instead of holding the tick lock. Not verified at this refresh: the full list of calls left unbounded on purpose.
 
-  - **PR-7 stale banner** on the device page (was `DeviceLookupView` until 2.13) surfaces last-fetched-X-ago via `RelativeDateTimeFormatter` when live calls fall back to cache.
+  - **PR-7 stale banner** on the device page (was `DeviceLookupView` before 3.0) surfaces last-fetched-X-ago via `RelativeDateTimeFormatter` when live calls fall back to cache.
   - **PR-8 partial-status pill:** `Schedule.LastStatus.partial` case rendered with distinct icon (`exclamationmark.triangle.fill`) in `RunsView` + `SchedulesView`. Run History derives it from the `[partial]` lines in the run log; the schedule list derives it from the run's status JSON. T-12 describes both, and the gaps in each.
 - **Likelihood:** Medium (auth/privilege drift is common).
 - **Impact:** Low–Medium.
@@ -413,7 +413,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
     `CLIBridge.writeDeviceDetailFreshnessSidecar` on every successful live-data refresh.
     The sidecar holds `{"generated_at": "<ISO-8601 UTC>"}` and is removed before each
     fresh write so a forged-old-timestamp sidecar cannot survive a live refresh.
-  - `freshnessTimestamp(for:)` (the device page, since 2.13) prefers the sidecar over mtime.
+  - `freshnessTimestamp(for:)` (the device page, since 3.0) prefers the sidecar over mtime.
     It falls back to `contentModificationDate` only when the sidecar is absent (caches
     written before this fix) or unparseable (truncated write).
   - **Reduced before it is written (2.12):** the live answer goes to the screen unchanged; the cached copy goes through `ReportEngine.reducingDeviceDetail` first (the snapshot reduction of T-31, plus the flat contact and logged-in-user rows `pro device` prints, outside the MDM-command and policy history sections). When the reduction fails, nothing is cached and a warning is logged (`CLIBridge.swift`, `deviceDetail`). With `jamf_cli.keep_account_names` confirmed on this Mac, names are kept as for snapshots.
@@ -421,7 +421,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - The sidecar uses `.meta` extension (not `.json`) so it is invisible to all services
 
     that scan `jamf-cli-data/` with `pathExtension == "json"` filters
-    (DeviceLookupIndex until 2.13, CompliancePostureService, PolicyHealthService, PatchStatusService).
+    (DeviceLookupIndex before 3.0, CompliancePostureService, PolicyHealthService, PatchStatusService).
     `SnapshotManifest` was intentionally not extended — an optional Decodable field with
     no reader is unwired scaffolding; the device-detail cache is a Swift on-demand write,
     never manifested.
@@ -606,7 +606,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
  Not verified at this refresh: that every builder of `FleetInsightInput` omits names.
 - **Likelihood:** Low. **Impact:** Low. **Priority: LOW.**
 
-### T-39. Legacy launchd cleanup removes or moves files outside the workspace (NEW, 2.13)
+### T-39. Legacy launchd cleanup removes or moves files outside the workspace (NEW, 3.0)
 - **Goal:** Make the cleanup remove, move or unload something that is not 2.0 to 2.12 residue: an operator's own plist or log folder, a file a link points to, or a job the operator runs on purpose.
 - **Path:** R5 (`retireAfterSuccess`) runs after a schedule's run succeeds, a Run now included, under the tick's lock: it retires the pre-2.8 `~/Library/LaunchAgents/<label>.plist` of that schedule (archives the plist, then removes it once the job is unloaded). The per-Mac sweep (R6, R10) runs after the tick's due schedules, never on a Run now, and at GUI launch on a detached task; the CLI runs none. R6 (`trashLaunchdLogs`) moves `~/Library/Logs/JamfReports/<label>/` folders to the Trash. R10 (`moveArchivedPlists`) redacts the plists earlier builds archived in `<root>/_archived-launchagents`, and on a local root moves them into Application Support. A1 (or P1 on a shared root) puts a link, a folder of other files, a plist that runs another program, or a swap between the check and the move where a step looks.
 - **Existing mitigations (read in `LegacyResidueCleanup.swift`; the architecture notes are `app-architecture.md`, "Legacy residue (2.13, W9)"):**
@@ -618,7 +618,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Residual:** A1 who can write `~/Library/LaunchAgents` already has user-level persistence; the cleanup only lets A1 cause a log folder A1 made (log files only, a valid label) to go to the Trash, or a plist that runs the app itself to be retired. R6's Trash move leaves a copy only until the Trash is emptied. The GUI launch and the tick can race; a folder another sweep already moved counts as done. The `launchctl` answers are exercised through injected stubs; a live answer was not checked at this refresh.
 - **Likelihood:** Low. **Impact:** Low. **Priority: LOW.**
 
-### T-40. In-place rewrite of snapshots, backups and run logs on possibly shared storage (NEW, 2.13)
+### T-40. In-place rewrite of snapshots, backups and run logs on possibly shared storage (NEW, 3.0)
 - **Goal:** Make a collect's trailing passes destroy or corrupt saved history, write through a link outside the workspace, or run on storage whose owner did not agree to a rewrite.
 - **Path:** After a collect, only while the run holds the tick lock and no peer holds a live shared-workspace claim: `scrubCredentials` (R8, R9) redacts `config.yaml.bak-*` copies and `automation/logs/*.log` for every product, on shared storage too; `reduceAccountNames` in `.automatic` mode (R1, R15) applies the 2.12 reducers to every saved snapshot of six kinds, the retention archive and both device-page cache folders, on storage `AccountNameReduceGate` calls local. P1 or a sync provider replaces a folder or file with a link or a hard link, appends to a file mid-rewrite, plants a `credential-scrub.<host>.done` marker, an `account-names.checked` list or a result record, or sets `jamf_cli.keep_account_names`.
 - **Existing mitigations (read):**
@@ -630,7 +630,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Residual:** The removal cannot be undone and keeps no copy; a copy in a sync provider's version history, Time Machine or another backup is not reached. The credential scrub runs on shared storage, so a provider propagates its rewrites to peers. A peer on an older build writes names again, and the next pass removes them. The day marker, the checked list and the result record are peer-writable gates: a forged one can keep a pass from running or checking a file (names or secrets stay), and cannot make it rewrite more; Config Doctor reports the pass's state (T-41 for how it trusts the record). The stale-history backfill (`backfillStaleHistoryOnce`) that runs in the same trailing slot was not read for this refresh.
 - **Likelihood:** Low. **Impact:** Medium (a rewrite that goes wrong damages saved history; the intended effect cannot be reversed). **Priority: LOW–MEDIUM.**
 
-### T-41. Operator-started account-name removal on a shared workspace (NEW, 2.13)
+### T-41. Operator-started account-name removal on a shared workspace (NEW, 3.0)
 - **Goal:** Make one Mac rewrite a shared workspace's snapshots while peers collect or merge, or make Config Doctor report a pass complete that was not.
 - **Path:** A person confirms Config Doctor's Remove account names action (`ReportEngine.reduceAccountNamesForOperator`), the one route to the pass on shared storage. P1 plants or holds a claim, writes a result record that says complete, or changes `keep_account_names` while the pass runs.
 - **Existing mitigations (read):**
@@ -642,7 +642,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Residual:** A claim is a file on the shared storage. Claims are advisory files: a peer that does not check them, such as an older build, is not stopped from writing during the pass. A peer can hold a forged live claim and so keep the pass from starting (a refusal, with the peer named). The rewrite is irreversible and reaches every Mac that reads the folder. The action needs a person; nothing starts it unattended.
 - **Likelihood:** Low. **Impact:** Medium. **Priority: LOW.**
 
-### T-42. Present window: data on a shared screen or off the Mac (NEW, 2.13)
+### T-42. Present window: data on a shared screen or off the Mac (NEW, 3.0)
 - **Goal:** Show device-, user-, host-, tenant- or credential-level data, or the rest of the app, on a projector, a video call or a recording while presenting; or have Present save data the person did not choose to save.
 - **Path:** The operator opens View › Present for a meeting. A summary field that names a Mac, host or credential reaches a tile or chart; another window, a sheet or a workspace switch appears on the shared screen; a figure added later carries a name; the saved image or copied description is shared on.
 - **Existing mitigations (read):**

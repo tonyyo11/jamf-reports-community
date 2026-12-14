@@ -179,9 +179,9 @@ says which step you are on. The steps that have nothing to show drop out.
    its device counts; a Jamf Protect-only workspace and other add-on workspaces show the
    figures they collect. Trend lines are never drawn, whatever the Settings switch says.
 2. **What changed**: the Overview's **Since last collect** card, with rows that open nothing.
-   It needs a Jamf Pro workspace with Macs and at least two collects.
+   It needs a Jamf Pro workspace with Macs and daily summaries from at least two days.
 3. **Over time**: the Trends chart for one metric, with a **Metric** menu and a range switch.
-   Changing the range here does not change the range on Trends. It needs at least two collects.
+   Changing the range here does not change the range on Trends. It needs daily summaries from at least two days.
 
 Under the adoption chart and the step 3 chart, **Save image for slide** writes a PNG (the save
 panel opens on the Desktop, named by the chart and its date) and **Copy description** copies a

@@ -115,14 +115,17 @@ and keep it on, deploy a Managed Login Items rule (macOS 13 or later):
    **Computer Level**.
 2. Add the **Managed Login Items** payload and turn on **Include** for **Managed Login Item
    rules**.
-3. Set **Rule type** to **Team Identifier** and **Rule value** to `HH6NWGU4G8`, the
-   Developer ID Jamf Reports is signed with. Add a comment if you like.
+3. Set **Rule type** to **Label**, **Rule value** to
+   `com.github.tonyyo11.jamf-reports-community.tick`, and **Team identifier** to `HH6NWGU4G8`,
+   the Developer ID the app is signed with. The label approves only this one item, and the Team
+   identifier stops a look-alike item with the same label from being approved. Add a comment if
+   you like.
 4. Scope it to the same Macs as the policy, and save.
 
-![The Managed Login Items payload with a Team Identifier rule for HH6NWGU4G8](images/deploy/managed-login-items.png)
+![The Managed Login Items payload with a rule for the app's background item](images/deploy/managed-login-items.png)
 
-To approve only this one item instead of everything signed by the same team, use **Rule
-type** **Label** with the value `com.github.tonyyo11.jamf-reports-community.tick`.
+Do not use a label rule without the Team identifier: it would also approve any other item that
+uses the same label.
 
 The same rule is in
 [`jamf-reports-background-item.mobileconfig`](https://github.com/tonyyo11/jamf-reports-community/blob/main/application_management/jamf-reports-background-item.mobileconfig),
