@@ -421,17 +421,25 @@ struct PNPToggle: View {
 struct SegmentedControl<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, label: String, icon: String?)]
+    /// False when a caller's own `ViewThatFits` picks between label sets: a scrolling
+    /// fallback in here is flexible, so the caller would always accept the first set.
+    var scrollsWhenNarrow = true
 
-    init(selection: Binding<Value>, options: [(Value, String, String?)]) {
+    init(selection: Binding<Value>, options: [(Value, String, String?)], scrollsWhenNarrow: Bool = true) {
         self._selection = selection
         self.options = options.map { ($0.0, $0.1, $0.2) }
+        self.scrollsWhenNarrow = scrollsWhenNarrow
     }
 
     /// A row too long for the window (German runs long) scrolls instead of widening the page.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
+        if scrollsWhenNarrow {
+            ViewThatFits(in: .horizontal) {
+                segments
+                ScrollView(.horizontal, showsIndicators: false) { segments }
+            }
+        } else {
             segments
-            ScrollView(.horizontal, showsIndicators: false) { segments }
         }
     }
 

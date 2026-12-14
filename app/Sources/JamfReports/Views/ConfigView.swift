@@ -353,16 +353,17 @@ struct ConfigView: View {
     /// sidebar expanded, and a wider row pushes the sidebar off the window.
     private var tabStrip: some View {
         ViewThatFits(in: .horizontal) {
-            segments(\.label)
-            segments(\.shortLabel)
-            ScrollView(.horizontal, showsIndicators: false) { segments(\.shortLabel) }
+            segments(\.label, scrolls: false)
+            segments(\.shortLabel, scrolls: false)
+            ScrollView(.horizontal, showsIndicators: false) { segments(\.shortLabel, scrolls: false) }
         }
     }
 
-    private func segments(_ label: KeyPath<ConfigTab, String>) -> some View {
+    private func segments(_ label: KeyPath<ConfigTab, String>, scrolls: Bool) -> some View {
         SegmentedControl(
             selection: Binding(get: { shownTab }, set: { tab = $0 }),
-            options: offeredTabs.map { ($0, $0[keyPath: label], $0.icon) }
+            options: offeredTabs.map { ($0, $0[keyPath: label], $0.icon) },
+            scrollsWhenNarrow: scrolls
         )
     }
 
