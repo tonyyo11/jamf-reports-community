@@ -588,7 +588,8 @@ final class WorkspaceStore {
     }
 
     func setProfile(_ id: String) {
-        clearWorkspaceState()
+        pendingAccountNameReduce = nil
+        pendingDeviceQuery = nil
         // An `.error` profile never becomes active: a case variant's paths reach
         // another profile's folder, and Audit and Refresh write there unchecked.
         if profiles.first(where: { $0.name == id })?.status == .error {
@@ -605,6 +606,7 @@ final class WorkspaceStore {
         profile = id
         authStatus = nil
         if switched { refreshWorkspaceHealth() }
+        clearWorkspaceState()
         if !demoMode {
             org = Self.org(for: profiles.first(where: { $0.name == id }))
             // PR-24: a profile switch backfills the new profile's Refresh-tier
