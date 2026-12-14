@@ -252,18 +252,22 @@ final class DemoDataSecurityTests: XCTestCase {
     /// empty and drew rows separately, so the High Alerts tile vanished beside 8 alerts.
     func testProtectCountsComeFromItsRows() {
         let snapshot = DemoData.protectSnapshot
-        XCTAssertEqual(snapshot.computers.count, 12)
+        XCTAssertEqual(snapshot.computers.count,
+                       DemoData.totalDevices - DemoData.protectGapMacs.count)
         XCTAssertEqual(snapshot.totalComputers, snapshot.computers.count)
         XCTAssertEqual(snapshot.alerts.count, 8)
         XCTAssertEqual(snapshot.highAlerts + snapshot.mediumAlerts + snapshot.lowAlerts
             + snapshot.informationalAlerts, snapshot.openAlertCount)
         XCTAssertEqual(snapshot.openAlertCount, 3, "five of the eight are Resolved or AutoResolved")
         XCTAssertEqual(snapshot.highAlerts, 2)
-        XCTAssertEqual(snapshot.webProtectionActiveCount, 10)
-        XCTAssertEqual(snapshot.fullDiskAccessCount, 9)
-        XCTAssertEqual(snapshot.connectedCount, 10)
+        // The 12 hand-written agents hold the offline, behind and unreported ones; the rest of the
+        // fleet runs the current agent.
+        let total = snapshot.computers.count
+        XCTAssertEqual(snapshot.webProtectionActiveCount, total - 2)
+        XCTAssertEqual(snapshot.fullDiskAccessCount, total - 3)
+        XCTAssertEqual(snapshot.connectedCount, total - 2)
         let versions = ProtectDashboardService.agentVersionDistribution(snapshot.computers)
-        XCTAssertEqual(versions.map { $0.count }, [8, 3, 1])
+        XCTAssertEqual(versions.map { $0.count }, [total - 4, 3, 1])
     }
 
     /// The pilot's Macs are fleet Macs on the fleet's macOS versions; every alert
@@ -296,19 +300,21 @@ final class DemoDataSecurityTests: XCTestCase {
         }
     }
 
-    /// The Protect screen's "Jamf Pro match" card: the pilot's 12 Macs are 12 of the fleet's
-    /// 524, matched by serial, and the rest of the fleet has no Protect record.
-    func testProtectPilotMatchesTheFleetBySerial() {
+    /// The Protect screen's "Jamf Pro match" card: every Protect computer is one of the fleet's
+    /// 524 Macs, matched by serial, and only the deliberate gaps have no Protect record.
+    func testProtectMatchesTheFleetBySerial() {
         let match = ProtectProCorrelation.build(
             protect: DemoData.protectSnapshot.computers, pro: DemoData.outreachRecords)
         XCTAssertEqual(Set(DemoData.fleetMacs.map(\.serial)).count, DemoData.totalDevices)
-        XCTAssertEqual(match.protectCount, 12)
-        XCTAssertEqual(match.matched, 12)
+        let protectCount = DemoData.totalDevices - DemoData.protectGapMacs.count
+        XCTAssertEqual(match.protectCount, protectCount)
+        XCTAssertEqual(match.matched, protectCount)
         XCTAssertTrue(match.notInPro.isEmpty)
         XCTAssertEqual(match.ambiguous + match.noIdentifier, 0)
-        XCTAssertEqual(match.proWithoutProtect.count, DemoData.totalDevices - 12)
+        XCTAssertEqual(Set(match.proWithoutProtect.map(\.id)), DemoData.protectGapMacs)
         XCTAssertEqual(ProtectView.matchSummary(match),
-                       "12 of 12 Protect computers match a Jamf Pro computer.")
+                       "\(protectCount) of \(protectCount) Protect computers match a Jamf Pro "
+                           + "computer.")
     }
 
     // MARK: - Security Posture

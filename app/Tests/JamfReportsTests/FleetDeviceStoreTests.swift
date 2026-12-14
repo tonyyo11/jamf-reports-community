@@ -191,9 +191,9 @@ final class FleetDeviceStoreTests: XCTestCase {
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         XCTAssertEqual(store.state, .loaded)
         let bySource = Dictionary(grouping: store.devices, by: \.source)
-        XCTAssertEqual(bySource[.jamfProComputer]?.count, DemoData.deviceSnapshot.devices.count)
+        XCTAssertEqual(bySource[.jamfProComputer]?.count, DemoData.fleetInventory.devices.count)
         XCTAssertEqual(bySource[.jamfProMobile]?.count, DemoData.mobileDeviceCount)
-        XCTAssertEqual(store.macRecords.count, DemoData.deviceSnapshot.devices.count)
+        XCTAssertEqual(store.macRecords.count, DemoData.fleetInventory.devices.count)
         XCTAssertTrue(store.devices.contains { !$0.reasons.isEmpty })
         XCTAssertTrue(store.devices.filter { $0.source == .jamfProComputer }
             .allSatisfy { $0.riskLevel != nil })
@@ -247,7 +247,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         let macs = store.devices.filter { $0.source == .jamfProComputer }
         XCTAssertEqual(macs.filter { $0.reasons.contains(.stale) }.count,
-                       DemoData.deviceSnapshot.devices.filter { $0.isStale(rule, now: now) }.count)
+                       DemoData.fleetInventory.devices.filter { $0.isStale(rule, now: now) }.count)
 
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: school)
         XCTAssertEqual(store.devices.filter { $0.reasons.contains(.stale) }.count,

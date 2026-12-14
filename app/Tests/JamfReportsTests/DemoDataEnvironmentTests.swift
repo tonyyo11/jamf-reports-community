@@ -197,14 +197,13 @@ final class DemoDataEnvironmentTests: XCTestCase {
 
     func testProtectSeriesEndOnTheProtectScreensRows() throws {
         let figures = try XCTUnwrap(DemoData.protectFigures(for: prod))
-        XCTAssertEqual(figures.computers?.count, DemoData.protectPilotMacs.count)
         XCTAssertEqual(figures.computers?.count, DemoData.protectSnapshot.computers.count)
-        XCTAssertEqual(figures.computers?.matched?.met, DemoData.protectPilotMacs.count,
-                       "every pilot Mac is in the demo inventory")
+        XCTAssertEqual(figures.computers?.matched?.met, DemoData.protectSnapshot.computers.count,
+                       "every Protect computer is in the demo inventory")
         XCTAssertEqual(figures.alerts?.open, DemoData.protectSnapshot.alerts.filter(\.isOpen).count)
         XCTAssertEqual(figures.alerts?.counts?.values.reduce(0, +), figures.alerts?.open)
         let series = DemoData.trends(for: prod)
-        XCTAssertEqual(series[.protectComputers]?.last, Double(DemoData.protectPilotMacs.count))
+        XCTAssertEqual(series[.protectComputers]?.last, Double(DemoData.protectSnapshot.computers.count))
         XCTAssertEqual(series[.protectMatched]?.last, figures.computers?.matched?.pctOneDecimal)
         XCTAssertEqual(series[.protectOpenAlerts]?.last, figures.alerts.map { Double($0.open) })
         XCTAssertNil(DemoData.protectFigures(for: sandbox))

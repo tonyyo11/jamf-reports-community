@@ -42,22 +42,27 @@ extension DemoData {
         "SECURE", "MEDIUM",
     ]
 
-    /// A Mac in nine has no row (the Devices screen's fifth, index 4, is one), and so does a
-    /// mobile device in six.
+    /// Story: Jamf Pro manages these Macs but Security Cloud never registered them (positions in
+    /// `fleetMacs`; 4 is on the Devices screen, 6 is also missing from Protect), and two mobile
+    /// devices (numbers in `mobileDeviceCount`) are missing too.
+    static let securityCloudGapMacs: Set<String> = Set(
+        [4, 6, 95, 330, 407].map { fleetMacs[$0].jamfID })
+    static let securityCloudGapMobile: Set<Int> = [7, 19]
+
     private static func makeSecurityRiskRows() -> [SecurityRiskRow] {
         var objects: [[String: Any]] = []
-        for (index, mac) in fleetMacs.enumerated() where index % 9 != 4 {
+        for (index, mac) in fleetMacs.enumerated() where !securityCloudGapMacs.contains(mac.jamfID) {
             objects.append(riskObject(
                 udid: macUDID(jamfID: mac.jamfID), osType: "macOS",
                 category: riskCycle[index % riskCycle.count], minutesAgo: 5 + index * 53 % 2_000))
         }
-        for number in 1...mobileDeviceCount where number % 6 != 0 {
+        for number in 1...mobileDeviceCount where !securityCloudGapMobile.contains(number) {
             objects.append(riskObject(
                 udid: mobileUDID(index: number), osType: number <= 15 ? "iPadOS" : "iOS",
                 category: riskCycle[(number + 3) % riskCycle.count],
                 minutesAgo: 20 + number * 41 % 1_500))
         }
-        // Rows no demo device claims: Android devices, two iPhones that are not enrolled, one
+        // Story: rows for devices Jamf Pro does not manage: Android devices, two iPhones that are not enrolled, one
         // row with no identifier, and an older row of the first Mac (the newest row wins).
         for number in 1...3 {
             objects.append(riskObject(

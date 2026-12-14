@@ -27,7 +27,7 @@ extension DemoData {
     // MARK: - Protect
 
     /// The Protect figures a summary records from the Protect screen's own demo rows: the
-    /// pilot's computers matched by the Protect screen's calculator, and its open alerts.
+    /// fleet's computers matched by the Protect screen's calculator, and its open alerts.
     static func protectFigures(for workspace: String) -> ProtectSummaryFigures? {
         guard environmentProfiles(for: workspace).protect != nil else { return nil }
         let computers = protectSnapshot.computers
@@ -51,10 +51,10 @@ extension DemoData {
             .withEnvironment(products: nil, protect: protectFigures(for: org.profile))
     }
 
-    /// The pilot grew from 6 Macs; the last week is the Protect screen's.
+    /// The rollout reached the fleet from a 6-Mac pilot; the last week is the Protect screen's.
     private static let protectTrends: [TrendSeries.Metric: [Double]] = endingOn(
         protectSummary, [
-            .protectComputers: (start: 6, jitter: 0.6, isCount: true),
+            .protectComputers: (start: 380, jitter: 3, isCount: true),
             .protectMatched: (start: 92, jitter: 1.5, isCount: false),
             .protectOpenAlerts: (start: 5, jitter: 1.2, isCount: true),
             .protectSignaturesBehind: (start: 5, jitter: 1.0, isCount: true),

@@ -512,12 +512,17 @@ extension DemoData {
 
     // MARK: - Jamf Protect
 
-    /// The Jamf Protect pilot: the first 12 IT and Engineering Macs on macOS 14 or
-    /// later that checked in on the reference day. Protect runs on these 12 of the
-    /// fleet's 524 Macs.
+    /// Story: Jamf Protect runs on every fleet Mac except these, which Jamf Pro manages but
+    /// never registered with Protect (positions in `fleetMacs`; 2 is on the Devices screen, 6 is
+    /// also missing from Security Cloud).
+    static let protectGapMacs: Set<String> = Set([2, 6, 41, 213].map { fleetMacs[$0].jamfID })
+
+    /// The Macs whose Protect agent and alerts are written by hand: the first 12 IT and
+    /// Engineering Macs on macOS 14 or later that checked in on the reference day. The rest of
+    /// the fleet runs a healthy agent (`protectDefaultAgent`).
     static let protectPilotMacs: [FleetMac] = Array(fleetMacs.filter { mac in
         ["IT", "Engineering"].contains(mac.department) && mac.daysSinceContact == 0
-            && mac.osMajor >= 14
+            && mac.osMajor >= 14 && !protectGapMacs.contains(mac.jamfID)
     }.prefix(12))
 
     /// Each pilot Mac's agent, in `protectPilotMacs` order: plan, version (nil when
@@ -572,9 +577,21 @@ extension DemoData {
         return (parts + [0, 0, 0]).prefix(3).map { $0 }
     }
 
+    /// The agent of a fleet Mac nobody wrote a story for: current, connected, last seen a few
+    /// minutes ago (`position` spreads the times).
+    private static func protectDefaultAgent(position: Int) -> (
+        plan: String, version: String?, web: Bool, fullDisk: Bool, connected: Bool,
+        lastSeenMinutes: Int
+    ) {
+        ("Standard", demoProtectInstaller, true, true, true, 1 + position * 7 % 55)
+    }
+
     private static func protectComputerRows() -> [ProtectComputerRow] {
         var objects: [[String: Any]] = []
-        for (mac, agent) in zip(protectPilotMacs, protectAgentStates) {
+        let stories = Dictionary(
+            uniqueKeysWithValues: zip(protectPilotMacs.map(\.jamfID), protectAgentStates))
+        for (position, mac) in fleetMacs.enumerated() where !protectGapMacs.contains(mac.jamfID) {
+            let agent = stories[mac.jamfID] ?? protectDefaultAgent(position: position)
             let osParts = osNumbers(mac.osVersion)
             var object: [String: Any] = [
                 // The Mac's hardware UUID, lower-cased as Protect writes it, so the join by UDID
