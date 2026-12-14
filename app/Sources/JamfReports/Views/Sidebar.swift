@@ -450,3 +450,20 @@ struct Sidebar: View {
         return ((base + 0.30).truncatingRemainder(dividingBy: 1.0))
     }
 }
+
+#if DEBUG
+// The footer version reads the app bundle, which a preview process does not carry the beta
+// stamp of, so the beta form is not shown here (`AppVersionState.displayVersion` has its tests).
+#Preview("Sidebar") { sidebarPreview(.expanded, width: Theme.Metrics.sidebarWidthExpanded) }
+
+#Preview("Sidebar, compact") { sidebarPreview(.compact, width: Theme.Metrics.sidebarWidthCompact) }
+
+@MainActor
+private func sidebarPreview(_ mode: SidebarMode, width: CGFloat) -> some View {
+    Sidebar(activeTab: .constant(.overview), mode: mode)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: width, height: 800)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif

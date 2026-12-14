@@ -373,3 +373,38 @@ internal func freshnessTimestamp(for cacheURL: URL?) -> Date? {
     let values = try? cacheURL.resourceValues(forKeys: [.contentModificationDateKey])
     return values?.contentModificationDate
 }
+
+#if DEBUG
+/// A demo device's page: the first device of the demo workspace, loaded the way the list loads it.
+private struct DevicePagePreviewHost: View {
+    let profile: String?
+    @State private var workspace = WorkspaceStore(demoMode: true)
+    @State private var device: FleetDevice?
+
+    var body: some View {
+        Group {
+            if let device { DevicePageView(input: .device(device), onBack: {}) }
+        }
+        .environment(workspace)
+        .task {
+            if let profile { workspace.setProfile(profile) }
+            await workspace.loadFleetDevices()
+            device = workspace.fleetDevices.devices.first
+        }
+    }
+}
+
+#Preview("Device page") {
+    DevicePagePreviewHost(profile: nil)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Device page: School device") {
+    DevicePagePreviewHost(profile: DemoData.schoolWorkspace)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif
