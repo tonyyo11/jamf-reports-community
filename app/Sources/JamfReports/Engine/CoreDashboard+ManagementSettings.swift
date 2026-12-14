@@ -5,7 +5,7 @@ extension CoreDashboard {
     /// group with every saved value and its last change. Facts, never judged.
     func writeManagementSettings() throws {
         let settings = ManagementSettings.load(
-            dataDir: dataDir, maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
+            dataDir: dataDir, maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
         for state in settings.groups where state.fact == .unreadable {
             let line = "[warn] Management Settings: the \(state.group.rawValue) snapshot could "
                 + "not be read."

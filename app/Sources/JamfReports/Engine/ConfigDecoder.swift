@@ -162,7 +162,17 @@ struct JamfCLIConfig: Decodable, Sendable {
     /// ancient cache surfaces as absent instead of rendering as current.
     /// `0` or negative preserves the keep-forever escape hatch (returned
     /// verbatim; downstream treats `<= 0` as unlimited).
-    var resolvedMaxCacheAgeHours: Int { maxCacheAgeHours ?? 168 }
+    var resolvedMaxCacheAgeHours: Int { maxCacheAgeHours ?? Self.defaultMaxCacheAgeHours }
+
+    static let defaultMaxCacheAgeHours = 168
+}
+
+extension ReportConfig {
+    /// The cache-age limit a screen judges a snapshot by. A config that did not load is the
+    /// default, never "no limit": a snapshot weeks old must not read as current.
+    static func cacheAgeHours(_ config: ReportConfig?) -> Int {
+        config?.jamfCli?.resolvedMaxCacheAgeHours ?? JamfCLIConfig.defaultMaxCacheAgeHours
+    }
 }
 
 /// One list item that reads as nil, not as a failed decode, when it is not a string.
@@ -1527,6 +1537,17 @@ enum ConfigLoader {
         @unknown default:
             return nil
         }
+    }
+
+    /// A workspace's config for a screen that holds only its name. `unreadable` is true when
+    /// config.yaml is there and does not load, so a screen can say so instead of reading the
+    /// defaults as the user's choice.
+    static func read(profile: String) -> (config: ReportConfig?, unreadable: Bool) {
+        guard let url = ProfileService.workspaceURL(for: profile)?
+            .appendingPathComponent("config.yaml") else { return (nil, false) }
+        guard FileManager.default.fileExists(atPath: url.path) else { return (nil, false) }
+        guard let config = try? load(from: url) else { return (nil, true) }
+        return (config, false)
     }
 
     /// Decode a `ReportConfig` directly from a YAML string (convenience for tests).

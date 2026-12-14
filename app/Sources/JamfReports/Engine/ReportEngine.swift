@@ -821,7 +821,7 @@ struct ReportEngine: Sendable {
         // max_cache_age_hours enforcement: an over-age snapshot is treated as
         // ABSENT (skipped + warned, named by kind/age/key) so the daily digest
         // and the freshness signal it feeds never silently absorb ancient cache.
-        let maxCacheAgeHours = config.jamfCli?.resolvedMaxCacheAgeHours ?? 168
+        let maxCacheAgeHours = ReportConfig.cacheAgeHours(config)
         // A source turned off stops updating: its last snapshot must not feed today's figures.
         // A skipped fleet side's old snapshots are absent too (`FleetState`).
         let fleetSides = FleetState.load(dataDir: dataDir, now: now)
@@ -1427,7 +1427,7 @@ struct ReportEngine: Sendable {
             SummaryJSONParser.parseDirectory(summariesDir), dataDir: dataDir)
         let summaries = TrendStore.resolvingStale(
             patched, rule: config.staleRule, dataDir: dataDir,
-            computersMaxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours ?? 168)
+            computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
             .sorted { $0.parsedDate < $1.parsedDate }
         let baselines = config.compliance?.resolvedBaselines ?? []
 

@@ -300,7 +300,7 @@ enum CollectRouter {
                 finalizeEnvironment(
                     environment: environment, workspace: workspace, workspacePaths: workspacePaths,
                     landed: landed.all, day: now, announcesWrite: !landed.mdmSummaryUnwritten,
-                    maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
+                    maxCacheAgeHours: ReportConfig.cacheAgeHours(config),
                     deploymentLevels: config?.thresholds?.resolvedDeploymentLevels ?? .defaults,
                     thresholds: config?.thresholds ?? ThresholdsConfig(),
                     onLine: onLine)
@@ -393,7 +393,7 @@ enum CollectRouter {
                let summariesDir = try? workspacePaths.summariesDir(for: workspace.name) {
                 ReportEngine.backfillStaleHistoryOnce(
                     dataDir: dataDir, summariesDir: summariesDir,
-                    maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168, now: now,
+                    maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now,
                     shouldStop: {
                         ReportEngine.passShouldStop(
                             passStart: passStart, now: Date(), budget: budget, runStop: runStop)

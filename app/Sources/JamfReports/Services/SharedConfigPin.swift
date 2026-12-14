@@ -992,17 +992,6 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 .effective)
     }
 
-    /// `collectOptIn` for a screen that holds only the workspace's name.
-    static func collectOptIn(
-        profile: String, appSupport: URL = AppSupport.directory()
-    ) -> Set<String> {
-        let config = ProfileService.workspaceURL(for: profile).flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-        }
-        return collectOptIn(
-            configured: config?.jamfCli?.collectOptIn, profile: profile, appSupport: appSupport)
-    }
-
     /// The kinds `collect_skip` turns off on this Mac (`collectSkipList`, then the dependents).
     static func collectSkip(
         configured: [String]?, profile: String, protectOnly: Bool = false,

@@ -127,6 +127,8 @@ struct AuditView: View {
     @State private var serverHealth: ServerHealth?
     @State private var deploymentCard: DeploymentHealthCard?
     @State private var managementSettings: ManagementSettings?
+    /// config.yaml is there and does not load: the cards below judge by the built-in defaults.
+    @State private var configUnreadable = false
     @State private var mobileFindingList: [AuditFinding] = []
 
     @State private var isRunningAudit = false
@@ -675,6 +677,10 @@ struct AuditView: View {
             duplicateSerialsSection
             commandHealthSection
             ContactGapSection(findings: contactGapList)
+            if configUnreadable {
+                Text(L("config.yaml could not be read, so the cards below use the app's default levels and cache-age limit. Fix it in Config Doctor."))
+                    .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+            }
             ManagementHealthSection(card: managementCard)
             if workspace.environmentProducts.has(.jamfPro) {
                 ServerHealthSection(health: serverHealth)
@@ -1245,6 +1251,7 @@ struct AuditView: View {
             serverHealth = DemoData.serverHealth
             deploymentCard = DemoData.deploymentHealth
             managementSettings = DemoData.managementSettings
+            configUnreadable = false
             mobileFindingList = DemoData.mobileAuditFindings
             findingsLoadedKey = key
             loadedKey = key
@@ -1270,6 +1277,7 @@ struct AuditView: View {
         serverHealth = nil
         deploymentCard = nil
         managementSettings = nil
+        configUnreadable = false
         mobileFindingList = []
         hasPreviousAudit = false
         let loadProfile = workspace.profile
@@ -1369,25 +1377,28 @@ struct AuditView: View {
                               ?? ManagementHealth.defaultWarningDays, 1)
         let hasJamfPro = workspace.environmentProducts.has(.jamfPro)
         let diskLevels = workspace.configState.diskLevels
+        let (maxAge, optIn, unreadable) = await Task.detached(priority: .userInitiated) {
+            let (config, unreadable) = ConfigLoader.read(profile: profile)
+            // The reports' cache-age rule, so the cards mark an aged value "as of" as they do.
+            return (
+                ReportConfig.cacheAgeHours(config),
+                SharedConfigPin.collectOptIn(
+                    configured: config?.jamfCli?.collectOptIn, profile: profile),
+                unreadable)
+        }.value
+        guard !superseded() else { return }
+        configUnreadable = unreadable
         let card = await Task.detached(priority: .userInitiated) {
-            let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
-                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-            }?.jamfCli?.resolvedMaxCacheAgeHours
-            return ManagementCard.load(
+            ManagementCard.load(
                 profile: profile, inventory: inventory, warningDays: warningDays,
                 diskLevels: diskLevels, hasJamfPro: hasJamfPro, maxCacheAgeHours: maxAge)
         }.value
         guard !superseded() else { return }
         managementCard = card
         let health = await Task.detached(priority: .userInitiated) {
-            // The reports' cache-age rule, so the card marks an aged value "as of" as they do.
-            let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
-                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-            }?.jamfCli?.resolvedMaxCacheAgeHours
-            return (try? WorkspacePaths.dataDir(for: profile)).map {
+            (try? WorkspacePaths.dataDir(for: profile)).map {
                 ServerHealth.load(
-                    dataDir: $0, warningDays: warningDays,
-                    optIn: SharedConfigPin.collectOptIn(profile: profile), maxAgeHours: maxAge)
+                    dataDir: $0, warningDays: warningDays, optIn: optIn, maxAgeHours: maxAge)
             }
         }.value
         guard !superseded() else { return }
@@ -1400,9 +1411,6 @@ struct AuditView: View {
             stillCurrent: { profile == workspace.profile && !workspace.demoMode },
             read: { () -> ManagementSettings? in
                 guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
-                let maxAge = ProfileService.workspaceURL(for: profile).flatMap {
-                    try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-                }?.jamfCli?.resolvedMaxCacheAgeHours
                 return ManagementSettings.load(dataDir: dataDir, maxCacheAgeHours: maxAge)
             }
         ) { managementSettings = settings }

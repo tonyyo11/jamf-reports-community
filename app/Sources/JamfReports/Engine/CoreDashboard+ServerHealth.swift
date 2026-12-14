@@ -10,7 +10,7 @@ extension CoreDashboard {
             ?? ManagementHealth.defaultWarningDays
         let health = ServerHealth.load(
             dataDir: dataDir, warningDays: warningDays, now: now, optIn: optInKinds,
-            maxAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours)
+            maxAgeHours: ReportConfig.cacheAgeHours(config))
         try requireServerHealthData(health)
 
         let ws = workbook.addSheet(SheetID.serverAdminHealth.rawValue)

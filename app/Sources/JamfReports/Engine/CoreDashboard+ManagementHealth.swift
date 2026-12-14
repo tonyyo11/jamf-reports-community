@@ -78,7 +78,7 @@ extension CoreDashboard {
             records: computers?.map {
                 DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
             },
-            maxCacheAgeHours: config.jamfCli?.resolvedMaxCacheAgeHours, now: now)
+            maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
     }
 
     private func writeManagementHeader(_ ws: Worksheet, warningDays: Int, now: Date) -> Int {
