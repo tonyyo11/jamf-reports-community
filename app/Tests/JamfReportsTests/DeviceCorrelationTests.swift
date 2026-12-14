@@ -50,7 +50,18 @@ final class DeviceCorrelationTests: XCTestCase {
     func testOneSerialOnTwoRecordsIsAmbiguous() {
         let correlation = DeviceCorrelation(
             records: [pro("1", serial: "C02ABC"), pro("2", serial: "C02ABC")])
-        XCTAssertEqual(correlation.match(probe(serial: "C02ABC")), .ambiguous(2))
+        XCTAssertEqual(correlation.match(probe(serial: "C02ABC")), .ambiguous([0, 1]))
+    }
+
+    func testUsableIdentifiersAt50And51SharedHolders() {
+        let cap = DeviceRecordMerger.maxRecordsPerSharedIdentifier
+        for (holders, usable) in [(cap, true), (cap + 1, false)] {
+            let records = (0..<holders).map { pro("\($0)", udid: "U\($0)", serial: "0") }
+            let correlation = DeviceCorrelation(records: records)
+            let kinds = correlation.usableIdentifiers(of: records[0]).map(\.kind)
+            XCTAssertEqual(kinds.contains(.serial), usable, "\(holders) records hold the serial")
+            XCTAssertTrue(kinds.contains(.udid), "a unique UDID stays usable")
+        }
     }
 
     func testStrongIdentifierBeatsSerialCandidate() {
@@ -207,5 +218,39 @@ final class DeviceCorrelationTests: XCTestCase {
         XCTAssertEqual(c.matchedShare, .init(met: 2, of: 3), "a repeat leaves the denominator")
         c.noIdentifier = 5
         XCTAssertNil(c.matchedShare)
+    }
+
+    // MARK: - Records no row can reach and records more than one row claims
+
+    func testNoIdentifierRecordsForJamfProRecords() throws {
+        let cap = DeviceRecordMerger.maxRecordsPerSharedIdentifier
+        let shared = (0...cap).map { pro("s\($0)", serial: "0") }
+        let records = [pro("1"), pro("2", serial: "C02B"), pro("3", udid: "AAA")] + shared
+        let result = ProtectProCorrelation.build(protect: [], pro: records)
+        XCTAssertEqual(result.noIdentifierRecords, Set([0]).union(3...(3 + cap)),
+                       "none, and a serial 51 records share")
+    }
+
+    func testNoIdentifierRecordsForSchoolDevices() throws {
+        let school = [
+            schoolDevice("Lab-1"), schoolDevice("Lab-2", serial: "C02X"),
+            schoolDevice("Lab-3", udid: "AAAA"),
+        ]
+        let result = ProtectProCorrelation.build(protect: [], school: school)
+        XCTAssertEqual(result.noIdentifierRecords, [0])
+    }
+
+    func testAmbiguousRecordsAreTheCandidatesOfEveryAmbiguousProtectRow() throws {
+        let rows = [
+            try protectRow(uuid: nil, serial: "DUP"), try protectRow(uuid: nil, serial: "TWIN"),
+            try protectRow(uuid: "AAA", serial: nil),
+        ]
+        let records = [
+            pro("1", serial: "DUP"), pro("2", serial: "DUP"), pro("3", udid: "aaa"),
+            pro("4", serial: "TWIN"), pro("5", serial: "TWIN"),
+        ]
+        let result = ProtectProCorrelation.build(protect: rows, pro: records)
+        XCTAssertEqual(result.ambiguousRecords, [0, 1, 3, 4])
+        XCTAssertEqual(result.ambiguous, 2)
     }
 }

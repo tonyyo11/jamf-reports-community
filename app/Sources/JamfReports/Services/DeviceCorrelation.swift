@@ -9,7 +9,8 @@ struct DeviceCorrelation: Sendable {
     enum Match: Equatable, Sendable {
         case matched(Int, via: DeviceIdentifier)
         case unmatched
-        case ambiguous(Int)
+        /// The positions of every record the row could be.
+        case ambiguous([Int])
         case noIdentifier
     }
 
@@ -25,6 +26,22 @@ struct DeviceCorrelation: Sendable {
             }
         }
         self.index = index
+    }
+
+    /// The identifiers of `record`, a record of this list, that `match` can use: one held by more
+    /// than `DeviceRecordMerger.maxRecordsPerSharedIdentifier` records is a placeholder.
+    func usableIdentifiers(
+        of record: DeviceInventoryRecord
+    ) -> [(kind: DeviceIdentifier, value: String)] {
+        let cap = DeviceRecordMerger.maxRecordsPerSharedIdentifier
+        return record.identifiers.filter { (index[$0.kind]?[$0.value]?.count ?? 0) <= cap }
+    }
+
+    /// The positions of the records with none of `kinds` usable: nothing a row could match.
+    func positionsWithoutUsable(_ kinds: Set<DeviceIdentifier>) -> Set<Int> {
+        Set(records.indices.filter { position in
+            !usableIdentifiers(of: records[position]).contains { kinds.contains($0.kind) }
+        })
     }
 
     /// `probe` carries the identifiers of the row to place (a record with only those set).
@@ -46,7 +63,7 @@ struct DeviceCorrelation: Sendable {
         switch pool.count {
         case 0: return .unmatched
         case 1: return pool.first.map { .matched($0.key, via: $0.value) } ?? .unmatched
-        default: return .ambiguous(pool.count)
+        default: return .ambiguous(pool.keys.sorted())
         }
     }
 }
@@ -77,6 +94,10 @@ struct ProtectProCorrelation: Sendable {
     /// on a duplicate only the first row in file order. `protectIndex` is the row's position in
     /// `protect`, which `ProtectAgentHealth.macs` follows.
     var pairs: [Pair] = []
+    /// Positions of the records some ambiguous Protect row could be.
+    var ambiguousRecords = Set<Int>()
+    /// Positions of the records with no usable UDID or serial: no Protect row can reach them.
+    var noIdentifierRecords = Set<Int>()
 
     struct Pair: Sendable {
         let protect: ProtectComputerRow
@@ -114,10 +135,13 @@ struct ProtectProCorrelation: Sendable {
                     result.duplicates += 1
                 }
             case .unmatched: result.notInPro.append(row)
-            case .ambiguous: result.ambiguous += 1
+            case .ambiguous(let positions):
+                result.ambiguous += 1
+                result.ambiguousRecords.formUnion(positions)
             case .noIdentifier: result.noIdentifier += 1
             }
         }
+        result.noIdentifierRecords = correlation.positionsWithoutUsable([.udid, .serial])
         // A record with no UDID or serial can never match, so it is not inventory to match against.
         result.inventorySize = pro.filter {
             $0.identifier(.udid) != nil || $0.identifier(.serial) != nil
@@ -178,15 +202,42 @@ struct SecurityCloudCorrelation: Sendable {
     var noIdentifier = 0
     /// Rows that matched a device an earlier row already claimed, as Protect counts them.
     var duplicates = 0
+    /// Each device and the row that describes it: the row with the newest `lastDnsTraffic`, a
+    /// row with none after every dated one, ties in file order. `rowIndex` is the position in
+    /// `rows`, `recordIndex` the position in the inventory `build` was given.
+    var pairs: [Pair] = []
+    /// Positions of the records some ambiguous row could be.
+    var ambiguousRecords = Set<Int>()
+    /// Positions of the records with no usable UDID: no row can reach them.
+    var noIdentifierRecords = Set<Int>()
+    /// Identified rows whose `osType` is not one of Apple's five
+    /// (`SecurityRiskRow.isApplePlatform`), whether they matched a device or not; the screens
+    /// count them apart.
+    var otherPlatformRows = 0
+    private var appleIdentified = 0
+    private var appleMatched = 0
+    private var appleDuplicates = 0
+
+    struct Pair: Equatable, Sendable {
+        let rowIndex: Int
+        let recordIndex: Int
+    }
 
     /// Rows that carry an `externalId`: the denominator of the match.
     var identified: Int { securityCount - noIdentifier }
 
     /// matched of the identified rows less duplicates, so each device counts once; nil with no
-    /// inventory or no identified row.
+    /// inventory or no identified row. Spans every row: the summary, Config Doctor and Trends
+    /// read it.
     var matchedShare: MobileSummary.Share? {
         let of = identified - duplicates
         return inventorySize > 0 && of > 0 ? .init(met: matched, of: of) : nil
+    }
+
+    /// `matchedShare` over the Apple rows alone, the figure the Security screens show.
+    var appleShare: MobileSummary.Share? {
+        let of = appleIdentified - appleDuplicates
+        return inventorySize > 0 && of > 0 ? .init(met: appleMatched, of: of) : nil
     }
 
     static func build(
@@ -197,21 +248,54 @@ struct SecurityCloudCorrelation: Sendable {
         var result = SecurityCloudCorrelation(
             securityCount: rows.count,
             inventorySize: records.filter { $0.identifier(.udid) != nil }.count)
+        result.noIdentifierRecords = correlation.positionsWithoutUsable([.udid])
         var claimed = Set<Int>()
-        for row in rows {
-            switch correlation.match(udidRecord(row.externalId, source: "security-cloud")) {
-            case .matched(let position, _):
-                if claimed.insert(position).inserted {
-                    result.matched += 1
-                } else {
-                    result.duplicates += 1
-                }
-            case .unmatched: break
-            case .ambiguous: result.ambiguous += 1
-            case .noIdentifier: result.noIdentifier += 1
-            }
+        for index in visitOrder(rows) {
+            let row = rows[index]
+            let match = correlation.match(udidRecord(row.externalId, source: "security-cloud"))
+            result.tally(
+                match, rowIndex: index, apple: SecurityRiskRow.isApplePlatform(row.osType),
+                claimed: &claimed)
         }
         return result
+    }
+
+    /// Newest `lastDnsTraffic` first, so a device with an old HIGH row and a current SECURED row
+    /// reads SECURED; the order decides only which row is paired, not any count.
+    private static func visitOrder(_ rows: [SecurityRiskRow]) -> [Int] {
+        rows.indices.sorted { a, b in
+            switch (rows[a].lastDnsTraffic, rows[b].lastDnsTraffic) {
+            case let (x?, y?) where x != y: return x > y
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return a < b
+            }
+        }
+    }
+
+    private mutating func tally(
+        _ match: DeviceCorrelation.Match, rowIndex: Int, apple: Bool, claimed: inout Set<Int>
+    ) {
+        if case .noIdentifier = match {
+            noIdentifier += 1
+            return
+        }
+        if apple { appleIdentified += 1 } else { otherPlatformRows += 1 }
+        switch match {
+        case .matched(let position, _):
+            if claimed.insert(position).inserted {
+                matched += 1
+                if apple { appleMatched += 1 }
+                pairs.append(Pair(rowIndex: rowIndex, recordIndex: position))
+            } else {
+                duplicates += 1
+                if apple { appleDuplicates += 1 }
+            }
+        case .ambiguous(let positions):
+            ambiguous += 1
+            ambiguousRecords.formUnion(positions)
+        case .unmatched, .noIdentifier: break
+        }
     }
 
     /// A record carrying only a UDID, for a device whose snapshot offers nothing else to join on.
