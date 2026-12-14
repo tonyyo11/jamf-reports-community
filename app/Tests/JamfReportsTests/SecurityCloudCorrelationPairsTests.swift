@@ -96,20 +96,30 @@ final class SecurityCloudCorrelationPairsTests: XCTestCase {
         XCTAssertEqual(result.otherPlatformRows, 1)
     }
 
-    func testUnrecognisedRowIsCountedAsOtherPlatform() {
+    func testNamedNonAppleUnmatchedRowsAreOtherAndBlankOnesAreUnrecognised() {
         let result = build(
             [row("aaa"), row("zzz", os: "ZEPHYR"), row("yyy", os: nil), row("xxx", os: " ")],
             [record("AAA")])
         XCTAssertEqual(result.appleShare, .init(met: 1, of: 1))
-        XCTAssertEqual(result.otherPlatformRows, 3, "only the five Apple names count")
+        XCTAssertEqual(result.otherPlatformRows, 1, "a named platform that is not Apple's five")
+        XCTAssertEqual(result.unrecognisedPlatformRows, 2, "no osType, or a blank one")
     }
 
-    func testNonAppleRowThatMatchedADeviceIsStillOtherPlatform() {
-        let result = build([row("aaa"), row("bbb", os: "ANDROID")], [record("AAA"), record("BBB")])
+    func testRowThatMatchedADeviceIsAppleWhateverItsOsType() {
+        let result = build(
+            [row("aaa"), row("bbb", os: "ANDROID"), row("ccc", os: nil), row("ddd", os: "")],
+            [record("AAA"), record("BBB"), record("CCC"), record("DDD")])
+        XCTAssertEqual(result.appleShare, .init(met: 4, of: 4))
+        XCTAssertEqual(result.otherPlatformRows, 0)
+        XCTAssertEqual(result.unrecognisedPlatformRows, 0)
+        XCTAssertEqual(result.appleShare?.met, result.matchedShare?.met,
+                       "the share and the layer reading `.record` agree")
+    }
+
+    func testDuplicateRowOfAMatchedDeviceIsAppleWhateverItsOsType() {
+        let result = build([row("aaa"), row("AAA", os: nil)], [record("AAA")])
         XCTAssertEqual(result.appleShare, .init(met: 1, of: 1))
-        XCTAssertEqual(result.otherPlatformRows, 1)
-        XCTAssertEqual(result.matchedShare, .init(met: 2, of: 2),
-                       "the summary's figure is unchanged")
+        XCTAssertEqual(result.unrecognisedPlatformRows, 0)
     }
 
     func testNonAppleAmbiguousRowIsLeftOutOfOfAndCounted() {

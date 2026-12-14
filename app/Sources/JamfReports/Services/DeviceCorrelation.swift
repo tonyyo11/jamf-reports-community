@@ -210,10 +210,13 @@ struct SecurityCloudCorrelation: Sendable {
     var ambiguousRecords = Set<Int>()
     /// Positions of the records with no usable UDID: no row can reach them.
     var noIdentifierRecords = Set<Int>()
-    /// Identified rows whose `osType` is not one of Apple's five
-    /// (`SecurityRiskRow.isApplePlatform`), whether they matched a device or not; the screens
-    /// count them apart.
+    /// Identified rows that matched no device and whose `osType` is named but not one of Apple's
+    /// five (`SecurityRiskRow.isApplePlatform`); the screens count them apart. A row that
+    /// matched a device is Apple whatever its `osType`, since inventory holds Apple devices only.
     var otherPlatformRows = 0
+    /// Identified rows that matched no device and carry no `osType`, or a blank one: not known to
+    /// be another platform, so not counted as one. Left out of the Apple share.
+    var unrecognisedPlatformRows = 0
     private var appleIdentified = 0
     private var appleMatched = 0
     private var appleDuplicates = 0
@@ -253,9 +256,7 @@ struct SecurityCloudCorrelation: Sendable {
         for index in visitOrder(rows) {
             let row = rows[index]
             let match = correlation.match(udidRecord(row.externalId, source: "security-cloud"))
-            result.tally(
-                match, rowIndex: index, apple: SecurityRiskRow.isApplePlatform(row.osType),
-                claimed: &claimed)
+            result.tally(match, rowIndex: index, osType: row.osType, claimed: &claimed)
         }
         return result
     }
@@ -274,13 +275,21 @@ struct SecurityCloudCorrelation: Sendable {
     }
 
     private mutating func tally(
-        _ match: DeviceCorrelation.Match, rowIndex: Int, apple: Bool, claimed: inout Set<Int>
+        _ match: DeviceCorrelation.Match, rowIndex: Int, osType: String?, claimed: inout Set<Int>
     ) {
         if case .noIdentifier = match {
             noIdentifier += 1
             return
         }
-        if apple { appleIdentified += 1 } else { otherPlatformRows += 1 }
+        var apple = SecurityRiskRow.isApplePlatform(osType)
+        if case .matched = match { apple = true }
+        if apple {
+            appleIdentified += 1
+        } else if osType?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+            unrecognisedPlatformRows += 1
+        } else {
+            otherPlatformRows += 1
+        }
         switch match {
         case .matched(let position, _):
             if claimed.insert(position).inserted {
