@@ -238,7 +238,7 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             if unrecognised > 0 {
                 lines.append(SecurityCoverageText.unrecognisedPlatformText(unrecognised))
             }
-            lines.append(L("Config Doctor and Trends count every row against the inventory as it stood at the last collect, so their figure can differ."))
+            lines.append(SecurityCoverageText.differsLine)
             return lines
         }
     }

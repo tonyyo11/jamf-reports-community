@@ -150,7 +150,7 @@ struct PartHostView: View {
     nonisolated static func needsStore(
         parts: [Tab], products: EnvironmentProducts, composition: EnvironmentComposition
     ) -> Bool {
-        let hasInventory = products.has(.jamfPro) || products.has(.jamfSchool)
+        let hasInventory = SecurityCoverage.hasInventory(products)
         return SecurityCoverage.rowExpected(products: products, composition: composition)
             || parts.contains(.securityCloud)
             || (parts.contains(.protectDashboard) && hasInventory)

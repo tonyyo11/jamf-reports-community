@@ -124,8 +124,7 @@ struct ProtectDashboardService: Sendable {
             // Not a file the agent loader refused as planted: the caption dates a file that was read.
             guard !ServerHealth.newestIsPlanted(dataDir: dir, kind: kind),
                   let url = FileManager.newestJSONFile(in: dir.appendingPathComponent(kind)),
-                  let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                      .contentModificationDate else { continue }
+                  let date = FileManager.snapshotDate(of: url) else { continue }
             snapshot.sourceDates[kind] = date
         }
         return snapshot
@@ -166,17 +165,11 @@ struct ProtectDashboardService: Sendable {
 
         let hasData = readSomething
 
-        // Find most recent source file across all loaded data
+        // Find the newest source file across all loaded data, by the date its name carries: a
+        // sync re-stamp moves a file's modified time, not the collect it holds.
         let allURLs = [overviewURL, alertsURL, computersURL, plansURL].compactMap { $0 }
-        let sourceFile = allURLs.max { lhs, rhs in
-            let lDate = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-            let rDate = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-            return lDate < rDate
-        }
-
-        let snapshotDate = sourceFile.flatMap { url in
-            (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        }
+        let sourceFile = allURLs.max { FileManager.isOlderSnapshot($0, than: $1) }
+        let snapshotDate = sourceFile.flatMap { FileManager.snapshotDate(of: $0) }
 
         // Compute aggregates
         let totalComputers = computers.count
@@ -194,10 +187,7 @@ struct ProtectDashboardService: Sendable {
             ("protect-computers", computersURL), ("protect-plans", plansURL),
         ] {
             guard let url, FileManager.default.fileExists(atPath: url.path),
-                  let d = (try? url.resourceValues(
-                      forKeys: [.contentModificationDateKey]
-                  ))?.contentModificationDate
-            else { continue }
+                  let d = FileManager.snapshotDate(of: url) else { continue }
             sourceDates[kind] = d
         }
 
@@ -323,5 +313,84 @@ struct ProtectDashboardService: Sendable {
         }
 
         return (high, medium, low, informational)
+    }
+
+    // MARK: - Open alerts by age
+
+    /// The bands an open alert's age falls in, `[lower, upper)`; an alert with no readable
+    /// `created` is in `noDate`.
+    enum AlertAgeBand: CaseIterable, Sendable, Equatable {
+        case underDay, oneToSevenDays, sevenToThirtyDays, thirtyDaysOrMore, noDate
+
+        var label: String {
+            switch self {
+            case .underDay: L("Under 24 hours")
+            case .oneToSevenDays: L("1 to 7 days")
+            case .sevenToThirtyDays: L("7 to 30 days")
+            case .thirtyDaysOrMore: L("30 days or more")
+            case .noDate: L("No date")
+            }
+        }
+    }
+
+    struct AgeBandCount: Sendable, Equatable {
+        let band: AlertAgeBand
+        let count: Int
+    }
+
+    /// Every band in order, over the open alerts, aged against `asOf`, the alerts snapshot's own
+    /// date (never today, which would age a file as it sits). Nil with no date: "Not collected".
+    /// A `created` after `asOf` is in the first band.
+    static func openAlertAges(_ alerts: [ProtectAlertRow], asOf: Date?) -> [AgeBandCount]? {
+        guard let asOf else { return nil }
+        var counts: [AlertAgeBand: Int] = [:]
+        for alert in alerts where alert.isOpen {
+            counts[ageBand(created: alert.created, asOf: asOf), default: 0] += 1
+        }
+        return AlertAgeBand.allCases.map { AgeBandCount(band: $0, count: counts[$0] ?? 0) }
+    }
+
+    private static func ageBand(created: String?, asOf: Date) -> AlertAgeBand {
+        guard let created, let date = ISO8601Time.parse(created) else { return .noDate }
+        let day: TimeInterval = 86_400
+        switch asOf.timeIntervalSince(date) {
+        case ..<day: return .underDay
+        case ..<(7 * day): return .oneToSevenDays
+        case ..<(30 * day): return .sevenToThirtyDays
+        default: return .thirtyDaysOrMore
+        }
+    }
+
+    // MARK: - Recent alerts
+
+    /// High, Medium, Low, Informational, then any other value alphabetically, then none. Trimmed
+    /// and case-insensitive; the alert shows the value as written.
+    private static func severityKey(_ severity: String?) -> (tier: Int, name: String) {
+        let name = (severity ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        if name.isEmpty { return (5, "") }
+        let known = ["high", "medium", "low", "informational"]
+        return (known.firstIndex(of: name) ?? 4, name)
+    }
+
+    /// Open before closed, then by severity, then newest first (an alert with no readable date
+    /// last), then as listed; cut to `limit` after that order, so a closed alert never displaces
+    /// an open one.
+    static func recentAlerts(_ alerts: [ProtectAlertRow], limit: Int = 50) -> [ProtectAlertRow] {
+        let keyed = alerts.enumerated().map {
+            (index: $0.offset, alert: $0.element, severity: severityKey($0.element.severity),
+             date: $0.element.created.flatMap(ISO8601Time.parse))
+        }
+        let sorted = keyed.sorted { lhs, rhs in
+            if lhs.alert.isOpen != rhs.alert.isOpen { return lhs.alert.isOpen }
+            if lhs.severity.tier != rhs.severity.tier { return lhs.severity.tier < rhs.severity.tier }
+            if lhs.severity.name != rhs.severity.name { return lhs.severity.name < rhs.severity.name }
+            switch (lhs.date, rhs.date) {
+            case let (l?, r?) where l != r: return l > r
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return lhs.index < rhs.index
+            }
+        }
+        return sorted.prefix(limit).map(\.alert)
     }
 }

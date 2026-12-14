@@ -410,4 +410,194 @@ final class ProtectDashboardServiceTests: XCTestCase {
         )
         XCTAssertTrue(snapshot.sourceDates.isEmpty)
     }
+
+    // MARK: - Open alerts by age
+
+    private let asOf = Date(timeIntervalSince1970: 1_780_000_000)
+    private let day: TimeInterval = 86_400
+
+    private func alert(
+        _ uuid: String, created: String?, severity: String? = "High", status: String? = "New"
+    ) throws -> ProtectAlertRow {
+        var object: [String: Any] = ["uuid": uuid]
+        if let created { object["created"] = created }
+        if let severity { object["severity"] = severity }
+        if let status { object["status"] = status }
+        return try JSONDecoder().decode(
+            ProtectAlertRow.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    private func aged(
+        _ seconds: TimeInterval, uuid: String = "a", status: String? = "New"
+    ) throws -> ProtectAlertRow {
+        try alert(uuid, created: ISO8601Time.string(asOf.addingTimeInterval(-seconds)),
+                  status: status)
+    }
+
+    private func ageCounts(_ alerts: [ProtectAlertRow], asOf date: Date? = nil)
+        -> [Int]? {
+        ProtectDashboardService.openAlertAges(alerts, asOf: date ?? asOf)?.map(\.count)
+    }
+
+    func testOpenAlertAgeBandsAcrossEachEdge() throws {
+        // Bands are [lower, upper): the edge itself belongs to the older band.
+        let alerts = try [
+            aged(day - 1, uuid: "1"), aged(day, uuid: "2"), aged(7 * day - 1, uuid: "3"),
+            aged(7 * day, uuid: "4"), aged(30 * day - 1, uuid: "5"), aged(30 * day, uuid: "6"),
+        ]
+        XCTAssertEqual(ageCounts(alerts), [1, 2, 2, 1, 0])
+        XCTAssertEqual(
+            ProtectDashboardService.openAlertAges(alerts, asOf: asOf)?.map(\.band),
+            [.underDay, .oneToSevenDays, .sevenToThirtyDays, .thirtyDaysOrMore, .noDate])
+    }
+
+    func testFutureCreatedCountsInUnderTwentyFourHours() throws {
+        XCTAssertEqual(ageCounts([try aged(-3_600)]), [1, 0, 0, 0, 0])
+    }
+
+    func testUnparseableCreatedIsNoDate() throws {
+        let alerts = try [
+            alert("a", created: "yesterday"), alert("b", created: nil), alert("c", created: ""),
+            aged(2 * day, uuid: "d"),
+        ]
+        XCTAssertEqual(ageCounts(alerts), [0, 1, 0, 0, 3])
+    }
+
+    func testCreatedWithAFractionOfASecondIsParsed() throws {
+        let plain = ISO8601Time.string(asOf.addingTimeInterval(-2 * day))
+        let fractional = plain.replacingOccurrences(of: "Z", with: ".250Z")
+        XCTAssertNotEqual(plain, fractional)
+        XCTAssertEqual(ageCounts([try alert("a", created: fractional)]), [0, 1, 0, 0, 0])
+    }
+
+    func testResolvedAndAutoResolvedAreNotCounted() throws {
+        let alerts = try [
+            aged(2 * day, uuid: "a", status: "Resolved"),
+            aged(2 * day, uuid: "b", status: "AutoResolved"),
+            aged(2 * day, uuid: "c", status: nil), aged(2 * day, uuid: "d", status: "InProgress"),
+        ]
+        XCTAssertEqual(ageCounts(alerts), [0, 2, 0, 0, 0], "a missing status counts as open")
+    }
+
+    func testNoSnapshotDateIsNotCollected() throws {
+        XCTAssertNil(ProtectDashboardService.openAlertAges([try aged(day)], asOf: nil),
+                     "ages measured from today would grow for as long as the file sits there")
+    }
+
+    func testNoOpenAlertsIsAllZeroNotNil() throws {
+        XCTAssertEqual(ageCounts([try aged(day, status: "Resolved")]), [0, 0, 0, 0, 0])
+        XCTAssertEqual(ageCounts([]), [0, 0, 0, 0, 0])
+    }
+
+    func testAgeBandLabels() {
+        XCTAssertEqual(ProtectDashboardService.AlertAgeBand.allCases.map(\.label),
+                       ["Under 24 hours", "1 to 7 days", "7 to 30 days", "30 days or more",
+                        "No date"])
+    }
+
+    // MARK: - Recent alerts
+
+    private func order(_ alerts: [ProtectAlertRow], limit: Int = 50) -> [String] {
+        ProtectDashboardService.recentAlerts(alerts, limit: limit).compactMap(\.uuid)
+    }
+
+    func testRecentAlertsOrderOpenThenSeverityThenNewestBeforeTheCap() throws {
+        let alerts = try [
+            alert("resolved-high-newest", created: "2026-05-09T10:00:00Z", status: "Resolved"),
+            alert("low-newer", created: "2026-05-08T10:00:00Z", severity: "Low"),
+            alert("high-older", created: "2026-05-01T10:00:00Z"),
+            alert("high-newer", created: "2026-05-02T10:00:00.500Z"),
+            alert("medium", created: "2026-05-09T09:00:00Z", severity: "Medium"),
+        ]
+        XCTAssertEqual(
+            order(alerts),
+            ["high-newer", "high-older", "medium", "low-newer", "resolved-high-newest"])
+        // The cap comes after the order: a closed alert never displaces an open one.
+        let crowd = try (0..<55).map { try alert("low-\($0)", created: "2026-05-01T10:00:00Z",
+                                                 severity: "Low") } + [alerts[0]]
+        let kept = order(crowd)
+        XCTAssertEqual(kept.count, 50)
+        XCTAssertFalse(kept.contains("resolved-high-newest"))
+    }
+
+    func testSeverityOrderWithUnknownAndNoSeverity() throws {
+        let alerts = try [
+            alert("none", created: nil, severity: nil),
+            alert("zeta", created: nil, severity: "Zeta"),
+            alert("low", created: nil, severity: "low"),
+            alert("alpha", created: nil, severity: "alpha"),
+            alert("high", created: nil, severity: "HIGH"),
+            alert("medium", created: nil, severity: " Medium "),
+            alert("info", created: nil, severity: "Informational"),
+        ]
+        XCTAssertEqual(order(alerts), ["high", "medium", "low", "info", "alpha", "zeta", "none"])
+    }
+
+    func testAnAlertWithNoDateSortsAfterDatedOnesOfTheSameSeverity() throws {
+        let alerts = try [
+            alert("undated", created: nil), alert("old", created: "2026-01-01T00:00:00Z"),
+            alert("new", created: "2026-02-01T00:00:00Z"),
+        ]
+        XCTAssertEqual(order(alerts), ["new", "old", "undated"])
+    }
+
+    // MARK: - Snapshot dates are the file-name stamp
+
+    private func stamp(_ month: Int, _ day: Int, _ hour: Int) throws -> Date {
+        try XCTUnwrap(Calendar(identifier: .iso8601).date(from: DateComponents(
+            year: 2026, month: month, day: day, hour: hour)))
+    }
+
+    /// Writes `[]` to `folder/<name>`, with a modified time that is not the name's stamp.
+    private func write(_ name: String, in folder: URL, modified: Date) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try "[]".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        return url
+    }
+
+    private func scratch() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("protect-dates-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testSnapshotDateIsTheFileNameStamp() throws {
+        let dir = try scratch()
+        // The alerts file carries the newer stamp and the older modified time.
+        let alerts = try write("alerts_20260305T120000.json", in: dir, modified: stamp(1, 1, 0))
+        let computers = try write(
+            "computers_20260301T120000.json", in: dir, modified: stamp(6, 1, 0))
+        let snapshot = ProtectDashboardService.load(
+            overviewURL: nil, alertsURL: alerts, computersURL: computers)
+        XCTAssertEqual(snapshot.snapshotDate, try stamp(3, 5, 12))
+        XCTAssertEqual(snapshot.sourceFile, alerts, "the newest stamp, not the newest write")
+    }
+
+    func testEverySourceDateIsTheFileNameStamp() throws {
+        let dir = try scratch()
+        let modified = try stamp(6, 1, 0)
+        for (kind, name) in [
+            ("protect-alerts", "protect-alerts_20260301T120000.json"),
+            ("protect-computers", "protect-computers_20260302T120000.json"),
+            (ReportEngine.protectSignatureVersionsKind,
+             "\(ReportEngine.protectSignatureVersionsKind)_20260303T120000.json"),
+            (ReportEngine.protectInstallerKind,
+             "\(ReportEngine.protectInstallerKind)_20260304T120000.json"),
+        ] {
+            _ = try write(name, in: dir.appendingPathComponent(kind), modified: modified)
+        }
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertEqual(snapshot.sourceDates["protect-alerts"], try stamp(3, 1, 12))
+        XCTAssertEqual(snapshot.sourceDates["protect-computers"], try stamp(3, 2, 12))
+        XCTAssertEqual(snapshot.sourceDates[ReportEngine.protectSignatureVersionsKind],
+                       try stamp(3, 3, 12))
+        XCTAssertEqual(snapshot.sourceDates[ReportEngine.protectInstallerKind],
+                       try stamp(3, 4, 12))
+        XCTAssertEqual(snapshot.snapshotDate, try stamp(3, 2, 12),
+                       "the newest of the four page kinds, by stamp")
+    }
 }

@@ -21,16 +21,11 @@ struct ProtectView: View {
     @State private var reloads = 0
     @State private var environment = EnvironmentProfiles.none
     @State private var showingConnect = false
-    @State private var proMatch = ProMatchState.pending
+    /// The "no Protect record" counts, built off the main actor from the store's devices.
+    @State private var noRecord: ProtectPartModel.NoRecordLines?
     @State private var health: OverviewHealth?
     @State private var collecting = CollectingSignals()
     @State private var isCollecting = false
-
-    /// The "Jamf Pro match" card ("Jamf School match" on a School workspace): nothing until the
-    /// match has run, then either the result or the reason there is none.
-    private enum ProMatchState {
-        case pending, noInventory(ProtectProCorrelation.Inventory), ready(ProtectProCorrelation)
-    }
 
     /// Protect is connected to this workspace (`EnvironmentProfiles.protect`). Before 2.10
     /// the screen decided from snapshots on disk alone, so an unconnected workspace was told
@@ -48,7 +43,7 @@ struct ProtectView: View {
                 subtitle: subtitle,
                 // The demo dataset is fixed; an age measured from today would grow
                 // for as long as the demo stays open.
-                lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
+                lastModified: workspace.demoMode ? nil : headerDate
             )
 
             if loadedSource != dataSource {
@@ -97,6 +92,7 @@ struct ProtectView: View {
         .loadsOverviewHealth(into: $health, when: asOverview)
         .tracksCollecting(into: $collecting, when: asOverview)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: noRecordKey) { await loadNoRecord() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -122,7 +118,9 @@ struct ProtectView: View {
     private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
 
     private var subtitle: String? {
-        guard snapshot.isDetected else { return nil }
+        // Protect runs on Macs only; School + Protect shows iPads beside this page.
+        let covers = L("Covers: \("macOS")")
+        guard snapshot.isDetected else { return covers }
         let severityAlertCount = snapshot.highAlerts + snapshot.mediumAlerts
             + snapshot.lowAlerts + snapshot.informationalAlerts
         // Protect covers 12 of the demo fleet's 524 Macs; say it is a pilot rather
@@ -138,8 +136,19 @@ struct ProtectView: View {
                 (severityAlertCount > 0 ?
                  (severityAlertCount == 1 ? L("\(severityAlertCount) alert") : L("\(severityAlertCount) alerts")) : nil)
         ].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " • ")
+        return ([covers] + parts).joined(separator: " • ")
     }
+
+    /// The page is dated as the coverage row dates the match once the store has landed under
+    /// the host; otherwise by the newest Protect file it read itself.
+    private var headerDate: Date? {
+        let store = workspace.fleetDevices
+        return ProtectPartModel.headerDate(
+            layerDates: store.layerDates, serviceDate: snapshot.snapshotDate,
+            hasInventory: hasInventory, storeLoaded: store.state == .loaded).date
+    }
+
+    private var hasInventory: Bool { SecurityCoverage.hasInventory(workspace.environmentProducts) }
 
     // MARK: - Data loading
 
@@ -151,7 +160,6 @@ struct ProtectView: View {
             loadedSource = nil
             snapshot = .empty
             environment = .none
-            proMatch = .pending
         }
         // The demo's rows are drawn by the same code as a live tenant's, and its
         // counts are taken from those rows.
@@ -168,25 +176,38 @@ struct ProtectView: View {
             environment = loaded.1
         }
         loadedSource = source
-        await loadProMatch(source: source, profile: profile)
     }
 
-    /// The `computers` snapshot can be about 13 MB, so the match runs after the screen paints.
-    private func loadProMatch(source: String, profile: String) async {
-        guard !snapshot.computers.isEmpty else {
-            proMatch = .pending
-            return
-        }
-        let protect = snapshot.computers
-        let demo = workspace.demoMode
-        let school = workspace.isSchoolWorkspace
-        guard let result = await ScreenLoad.paint(
-            stillCurrent: { source == dataSource },
-            read: { ProtectProCorrelation.load(
-                protect: protect, profile: profile, demoMode: demo, school: school) }
+    /// Changes when the workspace does and when the store lands different devices or a
+    /// different withheld verdict, so the counts follow each input they are made from.
+    private var noRecordKey: String {
+        let store = workspace.fleetDevices
+        return "\(dataSource)|\(store.revision)|\(store.state == .loaded)"
+            + "|\(store.layerWithheld[.protect].map(String.init) ?? "")|\(hasInventory)"
+            + "|\(workspace.environmentProducts.isSchool)|\(workspace.opensDeviceList)"
+    }
+
+    /// Counts the Macs off the main actor: the store holds every device in the workspace. Until
+    /// the store has loaded there are no counts, since 0 would read as "none are missing".
+    private func loadNoRecord() async {
+        let store = workspace.fleetDevices
+        guard hasInventory, store.state == .loaded else { noRecord = nil; return }
+        let inputs = (
+            devices: store.devices,
+            inventory: workspace.environmentProducts.isSchool
+                ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro,
+            withheld: store.layerWithheld[.protect], opens: workspace.opensDeviceList)
+        let key = noRecordKey
+        guard let made = await ScreenLoad.paint(
+            stillCurrent: { key == noRecordKey },
+            read: {
+                ProtectPartModel.noRecordLines(
+                    devices: inputs.devices, inventory: inputs.inventory,
+                    withheldHours: inputs.withheld, opensDeviceList: inputs.opens,
+                    hasInventory: true)
+            }
         ) else { return }
-        proMatch = result.map(ProMatchState.ready)
-            ?? .noInventory(school ? .jamfSchool : .jamfPro)
+        noRecord = made
     }
 
     // MARK: - Sections
@@ -201,6 +222,7 @@ struct ProtectView: View {
         }
         if !snapshot.alerts.isEmpty {
             alertsBySeverityCard
+            openAlertAgeCard
             recentAlertsCard
         }
         if Self.showsAgentVersions(snapshot) {
@@ -309,19 +331,61 @@ struct ProtectView: View {
     private var agentVersionCard: some View {
         let versions = ProtectDashboardService.agentVersionDistribution(snapshot.computers)
         let total = versions.reduce(0) { $0 + $1.count }
+        let shown = ProtectPartModel.agentVersionRows(versions)
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: L("Endpoint Agent Versions"))
+                SectionHeader(title: L("Endpoint Agent Versions"), trailing: shown.note)
                 if total == 0 {
                     Text("No Protect computers reporting agent version.")
                         .font(.caption.monospaced())
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 } else {
                     VStack(spacing: 6) {
-                        ForEach(versions.prefix(8), id: \.version) { entry in
+                        ForEach(shown.rows, id: \.version) { entry in
                             distributionBar(stage: entry.version, count: entry.count, total: total)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // MARK: - Open alerts by age
+
+    /// The alerts file's own date. The demo's alerts are aged from the demo's reference date,
+    /// not today's, so the card reads the same whenever the demo is open.
+    private var alertsDate: Date? {
+        workspace.demoMode ? DemoData.referenceDate : snapshot.sourceDates["protect-alerts"]
+    }
+
+    private var openAlertAgeCard: some View {
+        let ages = ProtectDashboardService.openAlertAges(snapshot.alerts, asOf: alertsDate)
+        let open = snapshot.openAlertCount
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: L("Open Alerts by Age"))
+                if let ages {
+                    if open == 0 {
+                        Text("No open alerts. Resolved and AutoResolved alerts are not counted.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    } else {
+                        VStack(spacing: 6) {
+                            // "No date" appears only when an alert has none.
+                            ForEach(ages.filter { $0.band != .noDate || $0.count > 0 },
+                                    id: \.band) { entry in
+                                distributionBar(
+                                    stage: entry.band.label, count: entry.count, total: open)
+                            }
+                        }
+                    }
+                } else {
+                    Text(L("Not collected"))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.Colors.fg)
+                    Text(L("The alerts file has no date, so the age of an alert cannot be worked out."))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
             }
         }
@@ -499,12 +563,11 @@ struct ProtectView: View {
                     trailing: snapshot.alerts.count > 50
                         ? L("Showing 50 of \(snapshot.alerts.count)") : nil)
 
-                let sortedAlerts = snapshot.alerts
-                    .sorted { ($0.created ?? "") > ($1.created ?? "") }
-                    .prefix(50)
+                let sortedAlerts = ProtectDashboardService.recentAlerts(snapshot.alerts)
 
                 if !sortedAlerts.isEmpty {
                     VStack(spacing: 0) {
+                        alertHeaderRow
                         ForEach(Array(sortedAlerts.enumerated()), id: \.offset) { index, alert in
                             alertRow(alert, isLast: index == sortedAlerts.count - 1)
                         }
@@ -512,6 +575,50 @@ struct ProtectView: View {
                 }
             }
         }
+    }
+
+    /// Headings over the same widths as `alertRow`.
+    private var alertHeaderRow: some View {
+        let heading = { (title: String) in
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.Text.secondary)
+        }
+        return VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                heading(L("Severity")).frame(width: 124, alignment: .leading)
+                heading(L("Rule")).frame(maxWidth: .infinity, alignment: .leading)
+                heading(L("Created")).frame(width: 80, alignment: .trailing)
+                heading(L("Status")).frame(width: 128, alignment: .trailing)
+            }
+            .padding(.bottom, 6)
+            .accessibilityHidden(true)
+            Divider().background(Theme.Colors.hairline)
+        }
+    }
+
+    /// The rule, as Protect names its analytics, over the event type and the host. A long
+    /// list of analytics keeps one line; the whole text is on hover.
+    private func alertRuleColumn(_ alert: ProtectAlertRow) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: alert.analytics ?? "—")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.Colors.fg)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(alert.analytics ?? "")
+            if let eventType = alert.eventType {
+                Text(verbatim: eventType)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .lineLimit(1)
+            }
+            if let host = alert.hostName {
+                Text(host)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -523,26 +630,13 @@ struct ProtectView: View {
                 severityPill(alert.severity)
                     .frame(width: 124, alignment: .leading)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(alert.eventType ?? L("Unknown"))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Theme.Colors.fg)
-                        .lineLimit(1)
+                alertRuleColumn(alert)
 
-                    if let host = alert.hostName {
-                        Text(host)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let created = alert.created {
-                    Text(formatCreatedDate(created))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(Theme.Text.tertiary(contrast))
-                        .frame(width: 80, alignment: .trailing)
-                }
+                // A missing date keeps its column, so the status pill stays in line.
+                Text(alert.created.map(formatCreatedDate) ?? "—")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .frame(width: 80, alignment: .trailing)
 
                 statusPill(alert.status)
                     .frame(width: 128, alignment: .trailing)
@@ -767,23 +861,49 @@ struct ProtectView: View {
 
     private static let proMatchRowLimit = 50
 
+    /// The match the store holds, which the coverage row's Protect figure is too. A workspace with
+    /// no inventory, or a list newer than its inventory by too much, draws a fixed line and reads
+    /// nothing from the store.
     @ViewBuilder
     private var proMatchCard: some View {
-        switch proMatch {
-        case .pending:
-            EmptyView()
-        case .noInventory(let inventory):
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: L("\(inventory.product) match"))
-                    matchExperimentalNote(inventory)
-                    Text(Self.noInventoryText(inventory))
+        let store = workspace.fleetDevices
+        let inventory = workspace.environmentProducts.isSchool
+            ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro
+        let card = ProtectPartModel.matchCard(
+            hasInventory: hasInventory, withheldHours: store.layerWithheld[.protect])
+        switch card {
+        case .noInventory:
+            fixedMatchCard(title: L("Inventory match"), text: card.text)
+        case .withheld:
+            fixedMatchCard(title: L("\(inventory.product) match"), text: card.text)
+        case .fromStore:
+            if store.state == .loaded, let match = store.protectCorrelation {
+                storeMatchCard(match)
+            }
+        }
+    }
+
+    private func fixedMatchCard(title: String, text: String?) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(title: title)
+                if let text {
+                    Text(text)
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
             }
-        case .ready(let match):
-            let product = match.inventory.product
+        }
+    }
+
+    @ViewBuilder
+    private func storeMatchCard(_ match: ProtectProCorrelation) -> some View {
+        let product = match.inventory.product
+        // No inventory record to match against: a workspace with Jamf Pro whose computers have
+        // not been collected. The figures would all read 0.
+        if match.inventorySize == 0 {
+            fixedMatchCard(title: L("\(product) match"), text: Self.noInventoryText(match.inventory))
+        } else {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     SectionHeader(title: L("\(product) match"))
@@ -796,7 +916,11 @@ struct ProtectView: View {
                             .font(.footnote)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
+                    noRecordLines
                     Text(Self.matchFootnote)
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                    Text(SecurityCoverageText.differsLine)
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                     if !match.notInPro.isEmpty {
@@ -806,16 +930,43 @@ struct ProtectView: View {
                                 ($0.hostName ?? L("Unknown"), $0.serial ?? "—")
                             })
                     }
-                    if !match.proWithoutProtect.isEmpty {
-                        unmatchedList(
-                            title: L("\(product) Macs without Protect"),
-                            total: match.proWithoutProtect.count,
-                            rows: match.proWithoutProtect.prefix(Self.proMatchRowLimit).map {
-                                ($0.displayName, $0.serial.isEmpty ? "—" : $0.serial)
-                            })
-                    }
                 }
             }
+        }
+    }
+
+    /// The Macs the match leaves out, as counts that open Devices. A zero count draws no line.
+    @ViewBuilder
+    private var noRecordLines: some View {
+        if case .lines(let noRecord, let other)? = noRecord {
+            if noRecord.n > 0 {
+                countLine(ProtectPartModel.noRecordText(noRecord), noRecord.query)
+            }
+            if other.n > 0 {
+                countLine(ProtectPartModel.noIdentifierText(other), other.query)
+            }
+        }
+    }
+
+    /// A link while it opens Devices, plain text without one.
+    @ViewBuilder
+    private func countLine(_ text: String, _ query: DeviceQuery?) -> some View {
+        if let query {
+            Button { query.open() } label: {
+                HStack(spacing: 4) {
+                    Text(text)
+                    Image(systemName: "chevron.right").font(.caption2)
+                        .accessibilityHidden(true)
+                }
+                .font(.footnote)
+            }
+            .buttonStyle(.plain)
+            .help(L("Open Devices filtered to these devices."))
+            .accessibilityHint(L("Opens Devices filtered to these devices."))
+        } else {
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
         }
     }
 
@@ -869,18 +1020,17 @@ struct ProtectView: View {
         return (many ? L("\(match.matched) of \(match.protectCount) Protect computers match a \(match.inventory.product) computer.") : L("\(match.matched) of \(match.protectCount) Protect computer matches a \(match.inventory.product) computer."))
     }
 
-    /// One line per nonzero count, singular or plural.
+    /// One line per nonzero count, singular or plural. The Macs with no Protect record are the
+    /// linked count beside these, from the store.
     nonisolated static func matchNotes(_ match: ProtectProCorrelation) -> [String] {
         func protectLine(_ count: Int, one: String, many: String) -> String? {
             count == 0 ? nil
                 : (count == 1 ? L("\(count) Protect computer \(one)") : L("\(count) Protect computers \(many)"))
         }
-        let proCount = match.proWithoutProtect.count
         let product = match.inventory.product
         return [
             protectLine(match.notInPro.count, one: L("has no \(product) record."),
                         many: L("have no \(product) record.")),
-            proCount == 0 ? nil : (proCount == 1 ? L("\(proCount) \(product) Mac has no Protect record.") : L("\(proCount) \(product) Macs have no Protect record.")),
             protectLine(match.ambiguous,
                         one: L("matches more than one \(product) computer and is not counted."),
                         many: L("match more than one \(product) computer and are not counted.")),
@@ -1152,3 +1302,16 @@ private struct ProtectAlertsSeverityExport: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+#if DEBUG
+/// The demo part under the Security host, dark, at the minimum page width.
+@MainActor
+func protectPartPreview() -> some View {
+    PartHostView(selection: .constant(.protectDashboard))
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Jamf Protect") { protectPartPreview() }
+#endif

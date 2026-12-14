@@ -158,7 +158,7 @@ enum SecurityCoverage {
         }
     }
 
-    private static func hasInventory(_ products: EnvironmentProducts) -> Bool {
+    static func hasInventory(_ products: EnvironmentProducts) -> Bool {
         products.has(.jamfPro) || products.has(.jamfSchool)
     }
 
@@ -390,6 +390,12 @@ enum SecurityCoverageText {
         hours == 1
             ? L("Not matched: the inventory is more than 1 hour older than this list.")
             : L("Not matched: the inventory is more than \(hours) hours older than this list.")
+    }
+
+    /// Said once on each part's match card: Config Doctor and Trends read the daily summary,
+    /// not the device store the card reads.
+    static var differsLine: String {
+        L("Config Doctor and Trends count every row against the inventory as it stood at the last collect, so their figure can differ.")
     }
 
     static func otherPlatformText(_ count: Int) -> String {

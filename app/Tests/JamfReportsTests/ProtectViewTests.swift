@@ -82,6 +82,28 @@ final class ProtectViewTests: XCTestCase {
             ProtectView.spokenState(false, trueWord: "granted", falseWord: "denied"), "denied")
     }
 
+    /// The alert fixture is synthetic (its README says so); its first two alerts carry the
+    /// comma-joined analytic names Protect writes, the third carries none.
+    func testAnalyticsIsDecodedAsRule() throws {
+        let fixtures = TestFixtures.dir("jamf-cli-data")
+        let alerts = ProtectDashboardService.load(
+            overviewURL: nil,
+            alertsURL: fixtures.appendingPathComponent("protect-alerts/alerts_happy.json"),
+            computersURL: nil).alerts
+        XCTAssertEqual(alerts[0].analytics,
+                       "Suspicious Process Execution, Unsigned Binary Launch")
+        XCTAssertEqual(alerts[1].analytics, "Document Drop")
+        XCTAssertNil(alerts[2].analytics, "an absent analytics is nil, not an empty rule")
+    }
+
+    /// The Mac count and its link replaced the "Macs have no Protect record" line and the
+    /// capped list: the note list no longer carries it.
+    func testMatchNotesNoLongerCarryTheMacsWithoutProtectLine() {
+        let match = ProtectProCorrelation(
+            protectCount: 3, matched: 1, proWithoutProtect: [proMac("A")])
+        XCTAssertEqual(ProtectView.matchNotes(match), [])
+    }
+
     // MARK: - Jamf Pro match text
 
     private func protectRows(_ count: Int) throws -> [ProtectComputerRow] {
@@ -109,7 +131,6 @@ final class ProtectViewTests: XCTestCase {
             notInPro: try protectRows(3), proWithoutProtect: [proMac("A"), proMac("B")])
         XCTAssertEqual(ProtectView.matchNotes(match), [
             "3 Protect computers have no Jamf Pro record.",
-            "2 Jamf Pro Macs have no Protect record.",
             "2 Protect computers match more than one Jamf Pro computer and are not counted.",
             "2 Protect computers repeat a matched Jamf Pro computer and are counted once.",
             "2 Protect computers report no UUID or serial.",
@@ -124,7 +145,6 @@ final class ProtectViewTests: XCTestCase {
                        "0 of 1 Protect computer matches a Jamf Pro computer.")
         XCTAssertEqual(ProtectView.matchNotes(match), [
             "1 Protect computer has no Jamf Pro record.",
-            "1 Jamf Pro Mac has no Protect record.",
             "1 Protect computer matches more than one Jamf Pro computer and is not counted.",
             "1 Protect computer repeats a matched Jamf Pro computer and is counted once.",
             "1 Protect computer reports no UUID or serial.",
@@ -140,7 +160,6 @@ final class ProtectViewTests: XCTestCase {
                        "1 of 2 Protect computers match a Jamf School computer.")
         XCTAssertEqual(ProtectView.matchNotes(match), [
             "1 Protect computer has no Jamf School record.",
-            "1 Jamf School Mac has no Protect record.",
         ])
         XCTAssertEqual(ProtectView.noInventoryText(.jamfSchool),
                        "Collect Jamf School inventory to match Protect computers to Jamf School.")
