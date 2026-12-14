@@ -101,11 +101,22 @@ final class VolumePurchasingHealthTests: XCTestCase {
 
     func testMoreThanFiveLocationsSayHowManyThereAre() {
         let figures = (1...7).map {
-            ServerHealth.Licences(name: "L\($0)", used: $0, purchased: 10)
+            ServerHealth.Licences(name: "L\($0)", used: 5, purchased: 10)
         }
         let text = ServerHealth.licencesText(figures)
         XCTAssertTrue(text.hasSuffix(" · 5 of 7 locations"), text)
         XCTAssertFalse(text.contains("L6"), text)
+    }
+
+    func testTheCapKeepsTheLocationsThatNeedAction() {
+        var figures = (1...6).map {
+            ServerHealth.Licences(name: "L\($0)", used: 1, purchased: 10)
+        }
+        figures.append(ServerHealth.Licences(name: "Exhausted", used: 50, purchased: 50))
+        figures.append(ServerHealth.Licences(name: "Silent", used: nil, purchased: nil))
+        let text = ServerHealth.licencesText(figures)
+        XCTAssertTrue(text.hasPrefix("Exhausted: 50 of 50 used, Silent: licences not reported"), text)
+        XCTAssertTrue(text.hasSuffix(" · 5 of 8 locations"), text)
     }
 
     func testARepeatedLocationIdKeepsBothRowsInOrder() throws {

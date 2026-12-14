@@ -504,9 +504,12 @@ extension ServerHealth {
     }
 
     /// "Main: 80 of 100 used, Schools: 12 of 50 used", five locations with "5 of M locations".
+    /// The cap keeps the locations that need action: exhausted ones, then ones that report no
+    /// licences, then fewest left.
     static func licencesText(_ figures: [Licences]) -> String {
         guard !figures.isEmpty else { return L("No volume purchasing locations") }
-        let shown = figures.prefix(Notifications.maxShownTypes).map { figure in
+        let ordered = figures.sorted(by: needsActionFirst)
+        let shown = ordered.prefix(Notifications.maxShownTypes).map { figure in
             let name = figure.name ?? L("Unknown location")
             guard let used = figure.used, let purchased = figure.purchased else {
                 return name + ": " + L("licences not reported")
@@ -516,6 +519,18 @@ extension ServerHealth {
         let more = figures.count > shown.count
             ? " · " + L("\(shown.count) of \(figures.count) locations") : ""
         return shown.joined(separator: ", ") + more
+    }
+
+    private static func needsActionFirst(_ lhs: Licences, _ rhs: Licences) -> Bool {
+        // Exhausted, then not reported, then the rest by fewest left, then by name.
+        func rank(_ figure: Licences) -> (Int, Int) {
+            guard let used = figure.used, let purchased = figure.purchased else { return (1, 0) }
+            let left = purchased - used
+            return left <= 0 ? (0, 0) : (2, left)
+        }
+        let (a, b) = (rank(lhs), rank(rhs))
+        if a != b { return a < b }
+        return (lhs.name ?? "").localizedStandardCompare(rhs.name ?? "") == .orderedAscending
     }
 
     /// "3 (A: 2, B: 1)", the five most common types with "5 of M types" when there are more.
