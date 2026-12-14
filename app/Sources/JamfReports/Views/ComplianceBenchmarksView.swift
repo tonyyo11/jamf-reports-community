@@ -22,6 +22,14 @@ struct ComplianceBenchmarksView: View {
         !workspace.demoMode && workspace.activeCLIProfile?.platformLevel == .tenant
     }
     @State private var selectedBenchmark = ""
+    /// What demo mode shows; a preview passes another to draw a state demo data lacks.
+    private let demoSnapshot: ComplianceBenchmarksService.Snapshot
+
+    init(
+        demoSnapshot: ComplianceBenchmarksService.Snapshot = DemoData.complianceBenchmarksSnapshot
+    ) {
+        self.demoSnapshot = demoSnapshot
+    }
 
     /// Tri-state lock decision the view's body switches on.
     enum LockState: Equatable {
@@ -99,7 +107,8 @@ struct ComplianceBenchmarksView: View {
         case .unlockedWithData:
             if snapshot.benchmarks.count > 1 { benchmarkPicker }
             ruleAggregateCard
-            ruleDistributionCard
+            // The aggregate card says no rule has a result; a list of empty bars would repeat it.
+            if shown.hasRuleResults { ruleDistributionCard }
             deviceTableCard
         }
     }
@@ -232,7 +241,7 @@ struct ComplianceBenchmarksView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: L("Rule Pass / Fail"), trailing: shown.totalRules == 1 ? L("1 rule") : L("\(shown.totalRules) rules"))
                 // Rules with no result from any device are not zero failures.
-                if agg.passed + agg.failed + agg.unknown == 0 {
+                if !shown.hasRuleResults {
                     Text("No device has reported a result for these rules yet.")
                         .font(.callout)
                         .foregroundStyle(Theme.Text.secondary)
@@ -314,7 +323,7 @@ struct ComplianceBenchmarksView: View {
         let source = dataSource
         if loadedSource != source { loadedSource = nil; snapshot = .empty }
         guard !workspace.demoMode else {
-            snapshot = DemoData.complianceBenchmarksSnapshot
+            snapshot = demoSnapshot
             loadedSource = source
             return
         }
@@ -492,4 +501,14 @@ struct ComplianceBenchmarksView: View {
 
 #if DEBUG
 #Preview("Compliance Benchmarks") { pagePreview(ComplianceBenchmarksView()) }
+#Preview("Compliance Benchmarks: no device has reported") {
+    let rules = (1...3).map {
+        ComplianceBenchmarksService.Snapshot.Rule(
+            rule: "rule_\($0)", passed: 0, failed: nil, unknown: 0, devices: 0, passRate: "",
+            ruleId: "rule_\($0)", benchmark: "CIS Level 1")
+    }
+    return pagePreview(ComplianceBenchmarksView(demoSnapshot: .init(
+        rules: rules, devices: [], rulesSourceFile: nil, devicesSourceFile: nil,
+        snapshotDate: nil)))
+}
 #endif

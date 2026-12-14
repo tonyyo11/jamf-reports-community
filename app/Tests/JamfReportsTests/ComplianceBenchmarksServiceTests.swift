@@ -22,6 +22,24 @@ final class ComplianceBenchmarksServiceTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    /// The per-rule list is drawn only when some rule has a result: a rule with no `failed` key
+    /// and no passed or unknown device counts as nothing, a rule with a result counts.
+    func testHasRuleResultsIsFalseUntilADeviceReports() {
+        typealias Rule = ComplianceBenchmarksService.Snapshot.Rule
+        func snapshot(_ rules: [Rule]) -> ComplianceBenchmarksService.Snapshot {
+            .init(rules: rules, devices: [], rulesSourceFile: nil, devicesSourceFile: nil,
+                  snapshotDate: nil)
+        }
+        let silent = Rule(rule: "a", passed: 0, failed: nil, unknown: 0, devices: 0, passRate: "")
+        XCTAssertFalse(ComplianceBenchmarksService.Snapshot.empty.hasRuleResults)
+        XCTAssertFalse(snapshot([silent, silent]).hasRuleResults)
+        XCTAssertTrue(snapshot([silent, Rule(
+            rule: "b", passed: 0, failed: 0, unknown: 1, devices: 1, passRate: "")]).hasRuleResults)
+        XCTAssertTrue(snapshot([Rule(
+            rule: "c", passed: 2, failed: nil, unknown: 0, devices: 2, passRate: "")]).hasRuleResults,
+            "a count with no failure figure is unknown devices, which is a result")
+    }
+
     // MARK: - Empty paths
 
     func testLoadWithNonexistentProfileReturnsEmpty() {

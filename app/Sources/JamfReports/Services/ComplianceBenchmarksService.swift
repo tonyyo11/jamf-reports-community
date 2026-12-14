@@ -89,6 +89,13 @@ struct ComplianceBenchmarksService: Sendable {
             return (passed, failed, unknown)
         }
 
+        /// False when no device has reported a result for any rule: the pass / fail card says so
+        /// and a per-rule list would be every rule with an empty bar.
+        var hasRuleResults: Bool {
+            let total = ruleAggregate
+            return total.passed + total.failed + total.unknown > 0
+        }
+
         /// Devices grouped by whether they have known failures, are fully
         /// passing, or are in an unknown state. Drives the device-table
         /// counter cards.
