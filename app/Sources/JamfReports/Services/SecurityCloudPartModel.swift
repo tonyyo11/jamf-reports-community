@@ -191,8 +191,8 @@ struct SecurityCloudPartModel: Sendable, Equatable {
     }
 
     private static func overTime(_ rows: [SecurityRiskRow], collected: Date?) -> OverTime? {
-        guard !rows.isEmpty else { return nil }
-        let counts = SecurityRiskRow.riskCounts(rows) ?? [:]
+        // No category on any row is absent, not zero: Trends leaves the figure out the same way.
+        guard let counts = SecurityRiskRow.riskCounts(rows) else { return nil }
         return OverTime(
             high: counts["high"] ?? 0, medium: counts["medium"] ?? 0, date: collected,
             opens: .trends)

@@ -263,6 +263,7 @@ final class SecurityCloudPartTests: XCTestCase {
         XCTAssertEqual(overTime.high, 0)
         XCTAssertEqual(overTime.medium, 0)
         XCTAssertNil(make(read: .rows([])).overTime, "no list, no line")
+        XCTAssertNil(make(read: rows([nil, " "])).overTime, "no category on any row is absent")
     }
 
     func testOverTimeCarriesTheTrendsDestination() throws {
