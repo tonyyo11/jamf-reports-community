@@ -59,7 +59,7 @@ has been over it.
 
 Where the environment has them, Trends also offers Jamf Protect series (computers, the share
 matched to inventory, open alerts) and Jamf Security Cloud series (devices, matched share,
-high-risk devices). A Protect-only workspace keeps the Trends tab with the Protect figures only.
+high-risk devices, medium-risk devices). A Protect-only workspace keeps the Trends tab with the Protect figures only.
 
 ## Compliance band history
 
