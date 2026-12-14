@@ -297,6 +297,14 @@ versions in this repository map to git tags.
 - The legacy-residue sweep and the workspace upgrade step wait for the next launch when the app opens in demo mode, so demo mode changes nothing on this Mac.
 - A School collect that crosses midnight is dated by the day it began, as the Jamf Pro collect is: its summary, the once-a-day device scan, the source refresh stamps and the history marker agree. Protect and Security Cloud collects take the same day.
 - A last-contact date ahead of this Mac's clock reads as 0 days in the Devices list, the Groups analysis age and the dashboard, as the HTML report already did, instead of -1.
+- When config.yaml cannot be read, the Audit cards for Management Health, Server and admin health, Deployments and Management settings judge snapshots by the 168-hour cache-age limit, as the reports do, and say so, instead of showing an old snapshot as current.
+- Shares on the Compliance, Updates, Extension Attributes, Security Posture, Protect, Patch, DDM and School device screens, and in the workbook and HTML report's compliance and agent figures, follow the decimals setting. A boot volume at 89.6% no longer prints as "90% used" under the warning list.
+- Counts of one read "1 record affected", "1 declaration", "1 item", "1 field", "1 factor" and "1 attempt" instead of the plural.
+- Management Health says when a certificates, local accounts or storage snapshot exists but could not be read, instead of showing those findings as not collected.
+- A day's stale count is recounted under a new stale rule only when the day's own ages reproduce the count it recorded; damaged ages no longer turn a stale fleet into 0 stale.
+- A missing exploited-vulnerability or release list in the macOS feed counts the Macs behind it as not judged, instead of clean or current, and a server-health snapshot that lacks a "not measured" tally reads as unreadable.
+- The management counts in the daily summary (expiring identity certificates, more than one local admin, low disk) are no longer written from a computers list that did not land and is older than the cache-age limit.
+- Moving to the demo or to the next workspace when the active one disappears drops the previous workspace's device list, filter results and queued list.
 
 ## [2.12.0] - 2026-11-23
 
