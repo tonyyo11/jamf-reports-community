@@ -85,7 +85,8 @@ recurring controller steps are project skills in `.claude/skills/`: `review-pack
 wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.js`), `verify`,
 which runs the included CLI on the committed fixtures before a change is called done, and
 `format-diff`, which diffs the workbook, HTML headings, CLI help, config keys and catalog keys
-between two refs so an unannounced layout or contract change shows up without reading code.
+between two refs so an unannounced layout or contract change shows up without reading code. `render-previews` renders the `#Preview`s a change touches through the Xcode MCP and lists
+changed views that have none.
 
 **No scaffolding without wiring.** Do not add a new
 Service/View/Model/Engine file unless a caller for it lands in the same
@@ -100,8 +101,10 @@ committing any change to `HStack`, `VStack`, `LazyVGrid`, `frame`,
 `layoutPriority`, `Spacer`, padding, or spacing values, launch the app
 or describe explicitly how you verified the layout at
 `PageScaffold.minSupportedWidth`. "Looks reasonable in the code" is not
-verification. If you can't visually verify in the session, mark the
-commit body `DRAFT — needs visual verification` and ask the user to
+verification. Render the changed views' `#Preview`s with the `render-previews` skill (Xcode's
+RenderPreview); a changed view with no preview gets one inside `#if DEBUG` in the same change, and a
+preview that crashes is a finding. The PNGs feed the visual-reviewer seat. Renders are evidence,
+not sign-off: mark the commit body `DRAFT — needs visual verification` and ask the user to
 verify before merging.
 
 **No same-session self-reverts without explanation.** If you find
