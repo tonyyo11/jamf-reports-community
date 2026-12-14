@@ -62,6 +62,7 @@ extension ReportEngine {
                     + "locations lacking fields"))
         }
         var gone: Set<Int> = []
+        var unaskable = 0
         let walkStart = Date()
         let walked = Array(lacking.prefix(maxVolumePurchasingDetails))
         for (position, index) in walked.enumerated() {
@@ -75,7 +76,10 @@ extension ReportEngine {
             guard var row = rows[index] as? [String: Any],
                   let id = idText(row["id"]),
                   // The id is server data in a positional slot: never a flag.
-                  isSafeKeyPart(id), CLIBridge.isSafeDeviceIdentifier(id) else { continue }
+                  isSafeKeyPart(id), CLIBridge.isSafeDeviceIdentifier(id) else {
+                unaskable += 1
+                continue
+            }
             if runStop?() != nil { return .stopped }
             let watcher = StderrSignalWatcher()
             guard let (exitCode, data) = await invokeWithRetry(
@@ -122,6 +126,12 @@ extension ReportEngine {
                 if let value = detail[key] { row[key] = value }
             }
             rows[index] = row
+        }
+        if unaskable > 0 {
+            // An [info] line, not [partial]: like the cap, a retry cannot ask for these ids.
+            onLine(.init(timestamp: Date(), level: .info, text:
+                "[info] \(kind): \(unaskable) location(s) have an id that cannot be asked for; "
+                    + "their fields read as not reported"))
         }
         let kept = rows.indices.filter { !gone.contains($0) }.map { rows[$0] }
         guard let merged = try? JSONSerialization.data(withJSONObject: kept) else {

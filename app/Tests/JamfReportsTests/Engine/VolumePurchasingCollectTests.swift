@@ -221,9 +221,14 @@ final class VolumePurchasingCollectTests: XCTestCase {
         let rows: [[String: Any]] = [["id": "--name", "locationName": "x"],
                                      ["id": "-v", "locationName": "y"]]
         let list = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
-        try await collect(list: list)
+        let (log, _) = try await collect(list: list)
         XCTAssertTrue(getCalls.isEmpty)
         XCTAssertEqual(try saved()?.count, 2, "the rows still land, short")
+        XCTAssertTrue(log.contains {
+            $0.hasPrefix("[info] \(kind): 2 location(s) have an id that cannot be asked for")
+        }, "\(log)")
+        XCTAssertFalse(log.contains { $0.contains("--name") }, "the id is never logged")
+        XCTAssertTrue(partial(log).isEmpty, "\(log)")
     }
 
     func testTheWalkStopsAtTwentyLocations() async throws {
