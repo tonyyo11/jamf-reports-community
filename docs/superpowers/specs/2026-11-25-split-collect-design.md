@@ -768,7 +768,7 @@ check), and passes the suite on its own. Test paths are under `app/Tests/JamfRep
 
 *   **Build**: `cd app && swift build --build-tests` after each phase.
 *   **Tests**: full suite through the `tip-test` skill on the PR head; the Swift 6.1 floor in the
-    `ci-macos15-xcode16.4` VM through `vm-test`.
+    macOS 15 CI-parity VM through `vm-test`.
 *   **Lint**: `xcrun swift-format lint` on touched files as a hint; `LocalizationCatalogTests`.
 *   **Measurement gate**: as in the Technical Plan.
 *   **Visual**: phase 4 is marked DRAFT; render `SplitCollectCard` previews at

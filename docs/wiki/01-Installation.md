@@ -24,6 +24,18 @@ builds are signed with a Developer ID and notarized by Apple: the `.pkg` install
 `/Applications` and suits deployment through Jamf Pro, and the `.dmg` is for dragging the app in
 by hand.
 
+**Beta.** Version 3.0 is in beta. Each beta is a prerelease on the
+[Releases page](https://github.com/tonyyo11/jamf-reports-community/releases); GitHub's "latest
+release" link never lists a prerelease, so open the list and pick the newest beta.
+The beta changes the layout: Computers, Mobile Devices and Device Lookup became Devices and a
+page for each device, and the workbook has new tabs and rows. The Changed and Removed lists
+under Unreleased in the
+[CHANGELOG](https://github.com/tonyyo11/jamf-reports-community/blob/main/CHANGELOG.md) name each
+change. Report bugs as
+[GitHub issues](https://github.com/tonyyo11/jamf-reports-community/issues/new/choose). The app's
+update check looks only for stable releases and gives no prompt for a prerelease, so install each
+new beta over the old one by hand.
+
 **Or build from source.** The app is a SwiftPM project (no `.xcodeproj`):
 
 ```bash

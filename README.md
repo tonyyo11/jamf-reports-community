@@ -89,6 +89,18 @@ The repository is `jamf-reports-community`. The app is featured in the
 | Jamf | Jamf Pro (Jamf Cloud or on-premises) or Jamf School. Jamf Protect is optional. |
 | Access | A read-only API role or Jamf Account integration, see [Permissions & Access](https://github.com/tonyyo11/jamf-reports-community/wiki/13-Permissions-and-Access) |
 
+## Beta
+
+Version 3.0 is in beta. Each beta is a prerelease on the
+[releases list](https://github.com/tonyyo11/jamf-reports-community/releases); the release badge
+at the top and the "latest release" link below show the last stable release and never list a
+prerelease. The beta changes the layout: the Computers, Mobile Devices and Device Lookup screens
+became Devices and a page for each device, and the workbook has new tabs and rows. The
+Changed and Removed lists under Unreleased in [`CHANGELOG.md`](CHANGELOG.md) name each change.
+Report bugs as [GitHub issues](https://github.com/tonyyo11/jamf-reports-community/issues/new/choose).
+The app's update check looks only for stable releases and gives no prompt for a prerelease, so
+install each new beta over the old one by hand.
+
 ## Install
 
 **1. Install the app.** Download `JamfReports-<version>.pkg` or `JamfReports-<version>.dmg` from

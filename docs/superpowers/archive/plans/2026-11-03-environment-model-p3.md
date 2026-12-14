@@ -14,7 +14,7 @@ Status: shipped in 2.12 on `dev/2-12-0`. The boxes below are the original task l
 
 ## Global Constraints
 
-- macOS 15 floor; CI builds with Swift 6.1, 6.2 and 6.4. Run `swift build --build-tests` in the `ci-macos15-xcode16.4` VM (`/vm-test`) before pushing.
+- macOS 15 floor; CI builds with Swift 6.1, 6.2 and 6.4. Run `swift build --build-tests` in the macOS 15 CI-parity VM (`/vm-test`) before pushing.
 - No new Swift package.
 - Functions ≤100 lines, cyclomatic complexity ≤8, lines ≤100 characters, no force unwrap.
 - Tests never run the installed jamf-cli. A stub must not be named `jamf-cli` (`CLIBridge.codesignGate`).
@@ -1047,4 +1047,4 @@ git add CLAUDE.md AGENTS.md config.example.yaml CHANGELOG.md docs/superpowers/sp
 git commit -m "Document the Platform route, its pin and per-profile verdicts"
 ```
 
-Then run `/vm-test` on `ci-macos15-xcode16.4` (Swift 6.1 floor) before pushing.
+Then run `/vm-test` on the macOS 15 CI-parity VM (Swift 6.1 floor) before pushing.
