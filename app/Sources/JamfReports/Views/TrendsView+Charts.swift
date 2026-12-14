@@ -21,7 +21,9 @@ extension TrendsView {
                         }
                     }
                 }
-                .chartXScale(domain: domain)
+                .chartXScale(
+                    domain: domain,
+                    range: .plotDimension(endPadding: TrendAxis.endLabelPadding))
                 .chartYScale(domain: 0...100)
                 .chartXAxis {
                     TrendsHeroChart.trendXAxisMarks(for: range, domain: domain, contrast: contrast)

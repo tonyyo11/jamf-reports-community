@@ -21,13 +21,18 @@ enum PageTableMetrics {
     /// The Overview Recent Activity rows, which render at about 26 (measured on beta 2908);
     /// sized at `richRowHeight` the table drew a blank strip under its last Mac.
     static let activityRowHeight: CGFloat = 26
+    /// The horizontal scroller a table shows when its columns are wider than the card; it sits
+    /// over the last row unless the height leaves room (a one-row Failed Plans table and a
+    /// six-Mac Devices table both lost their last row to it). A table that does not scroll
+    /// sideways keeps a thin strip under its last row.
+    static let scrollerAllowance: CGFloat = 16
     /// What a page keeps back from the viewport for the card's title and the page's padding, so
     /// a table at its limit still ends above the bottom edge.
     static let reserved: CGFloat = 120
 
     /// The table's own height when every row is shown, never less than one row's.
     static func contentHeight(rows: Int, rowHeight: CGFloat = rowHeight) -> CGFloat {
-        headerHeight + rowInsets + CGFloat(max(rows, 1)) * rowHeight
+        headerHeight + rowInsets + scrollerAllowance + CGFloat(max(rows, 1)) * rowHeight
     }
 
     /// Every row when they fit in the viewport, otherwise one screenful that scrolls inside.

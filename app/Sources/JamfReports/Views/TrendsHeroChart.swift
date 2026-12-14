@@ -206,7 +206,9 @@ struct TrendsHeroChart: View {
             // plot edge; the band chart has no markers and fills the full width.
             .chartXScale(
                 domain: domain,
-                range: .plotDimension(padding: metric == .mscpBandTrend ? 0 : 10)
+                range: metric == .mscpBandTrend
+                    ? .plotDimension(padding: 0)
+                    : .plotDimension(startPadding: 10, endPadding: TrendAxis.endLabelPadding)
             )
             .chartYScale(domain: model.plotDomain)
             .chartXSelection(value: $selection)

@@ -171,10 +171,12 @@ versions in this repository map to git tags.
 - On the Overview, the longest rule ID in Top Failing Rules no longer pushes its bar to the right of the others, and the Recent Activity table no longer leaves a blank strip under its last Mac. The Health Trends detail rows keep their bars aligned the same way.
 - Trends no longer rounds an average count to a whole number: Min · Max · Avg and the "Average" line show 1.5 where the average is 1.5.
 - The Trends "Security Posture · Compared" subtitle names only the figures the chart draws, and a line under the chart names any chosen figure with no snapshots in range.
-- The Trends Snapshot Archive and the hero chart label their snapshot count as "N in this range", since it counts the range shown and not the files in the summaries folder.
+- The Trends subtitle, the Snapshot Archive and the hero chart label their snapshot count as "N in this range", since it counts the range shown and not the files in the summaries folder.
 - A beta build is offered the stable release of its own version in the update banner, so a tester learns when the final build is out. Before, it read "up to date".
 - Dates on screen read like "Dec 14" (with the year when it is not this year) on Fleet, the Trends range pill, hover text and Snapshot Archive, and the Patch Titles and OS Updates release columns, instead of "2026-12-14". Reports and exports keep the full date.
-- The Fleet macOS and iPadOS adoption charts no longer cut off the last date on their horizontal axis.
+- The Fleet macOS and iPadOS adoption charts, and the Trends charts, no longer cut off the last date on their horizontal axis.
+- A table on a page (Devices, OS Updates Failed Plans and the others) is tall enough that its horizontal scroller no longer covers the last row; Devices with a few Macs no longer scrolls inside itself.
+- Devices shows Last contact as "Nov 30" (with the year only when it is not this year), so "(inventory)" after it is no longer cut off.
 - A webhook kept in an old schedule's `--notify=<url>` form, a `zsh -c` string or an environment value is blanked in the archive copy of the plist, and the cleanup of older archives blanks it in place. Before, only the form with the URL as its own argument was.
 - The stale-days recount tries a snapshot again on the next load when its first read failed (a file that was evicted or busy). Before, the day kept the old rule's count for good. Two loads at once no longer drop each other's results.
 - The Managed Login Items profile matches the app's background item by label and the team that signed it, and no longer suggests a label alone, which would also approve a look-alike item.

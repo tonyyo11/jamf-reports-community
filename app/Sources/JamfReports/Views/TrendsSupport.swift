@@ -422,6 +422,11 @@ struct TrendsAIInsightCard: View {
 /// long ranges, because a 28-day step put two ticks in one month and two labels read
 /// "Jun 26"; the year is four digits because "Jun 26" also reads as the 26th of June.
 enum TrendAxis {
+    /// Room kept after the last x position for its centred date label: half of "Dec 14" in the
+    /// caption monospaced font is about 20 pt, and a label wider than the room left is cut to
+    /// "Dec…". A chart whose last tick can sit on its last point sets its plot range with this.
+    static let endLabelPadding: CGFloat = 30
+
     /// The calendar step between labels, holding about 6 to 13 labels however wide the range
     /// is. Nil for `.all`, whose spacing Charts chooses.
     static func step(for range: TrendRange) -> (component: Calendar.Component, count: Int)? {

@@ -134,7 +134,7 @@ enum DeviceColumns {
 
     static func lastContactText(_ contact: LastContact, export: Bool = false) -> String {
         let date = export
-            ? day(contact.date) : contact.date.formatted(date: .abbreviated, time: .omitted)
+            ? day(contact.date) : IssuesBlockText.day(contact.date, yearUnlessCurrent: true)
         return contact.kind == .inventory ? L("\(date) (inventory)") : date
     }
 

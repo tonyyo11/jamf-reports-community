@@ -280,10 +280,6 @@ struct TrendsView: View {
         return zip(dates, dates.dropFirst()).filter { $1.timeIntervalSince($0) > limit }
     }
 
-    nonisolated static func snapshotCountText(_ count: Int) -> String {
-        (count == 1 ? L("\(count) snapshot") : L("\(count) snapshots"))
-    }
-
     /// What one point of the line is, from the lower median gap between the snapshots: a
     /// daily history reads "Daily snapshot", not the weekly one a legacy import had.
     nonisolated static func snapshotCadenceLabel(_ dates: [Date]) -> String {

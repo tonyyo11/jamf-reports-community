@@ -245,7 +245,7 @@ private struct PlatformAdoptionChart: View {
                     }
                 }
             }
-            .chartXScale(range: .plotDimension(padding: 14))
+            .chartXScale(range: .plotDimension(startPadding: 14, endPadding: TrendAxis.endLabelPadding))
             .chartYScale(domain: 0...100)
             .chartYAxis {
                 AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { value in

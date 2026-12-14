@@ -57,11 +57,6 @@ final class TrendChangeTests: XCTestCase {
 
     // MARK: - Hero and pill entry points
 
-    func testSnapshotCountIsPlural() {
-        XCTAssertEqual(TrendsView.snapshotCountText(1), "1 snapshot")
-        XCTAssertEqual(TrendsView.snapshotCountText(45), "45 snapshots")
-    }
-
     func testNoPointsHasNoChange() {
         XCTAssertNil(TrendsView.trendChange(metric: .patch, series: [], format: .standard))
         XCTAssertEqual(TrendsView.trendChange(metric: .patch, series: [70, 72], format: .standard)?.size, "2.0 pp")
