@@ -9,12 +9,13 @@ enum IssuesBlockText {
         return day(date)
     }
 
-    /// "Dec 9": short by design; a year is only ambiguous for data over a year old, which the
-    /// freshness line already flags.
-    static func day(_ date: Date) -> String {
+    /// "Dec 9" ("9 déc." in French): short by design; a year is only ambiguous for data over a
+    /// year old, which the freshness line already flags. Screen text only, so the user's locale;
+    /// a report or log formats its own days in POSIX.
+    static func day(_ date: Date, locale: Locale = .current) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.setLocalizedDateFormatFromTemplate(L("MMMd"))
+        formatter.locale = locale
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
         return formatter.string(from: date)
     }
 

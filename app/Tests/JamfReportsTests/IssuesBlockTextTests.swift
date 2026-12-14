@@ -211,6 +211,13 @@ final class IssuesBlockTextTests: XCTestCase {
 
     /// Every day a screen shows reads "Dec 13": no view formats a day with the AI input's
     /// sanitiser, which prints "unknown date" for a day it cannot read.
+    /// The day follows the user's locale, so a translated sentence does not carry an English month.
+    func testDayFollowsTheLocale() throws {
+        let date = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-13"))
+        XCTAssertEqual(IssuesBlockText.day(date, locale: Locale(identifier: "en_US")), "Dec 13")
+        XCTAssertTrue(IssuesBlockText.day(date, locale: Locale(identifier: "fr")).contains("déc"))
+    }
+
     func testNoScreenFormatsADayWithTheAIInputSanitiser() throws {
         let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/JamfReports/Views").standardized
