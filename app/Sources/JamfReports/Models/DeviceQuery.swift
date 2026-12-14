@@ -16,12 +16,8 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     static let userInfoKey = "deviceQuery"
 
     func apply(to devices: [FleetDevice], resolved: DeviceQueryInputs) -> DeviceQueryResult {
-        let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let rows = devices.filter { device in
-            (platforms.isEmpty || platforms.contains(device.platform))
-                && predicates.allSatisfy { $0.matches(device, resolved: resolved) }
-                && (needle.isEmpty || Self.searchable(device).contains(needle))
-        }
+        let needle = normalizedSearch
+        let rows = devices.filter { matches($0, needle: needle, resolved: resolved) }
         let sorted = sort.sorted(rows, reasonOrder: resolved.reasonOrder)
         guard let group else {
             return DeviceQueryResult(rows: sorted, groups: nil, total: rows.count)
@@ -29,6 +25,25 @@ struct DeviceQuery: Codable, Sendable, Equatable {
         return DeviceQueryResult(
             rows: sorted, groups: Self.groups(sorted, by: group, order: resolved.reasonOrder),
             total: rows.count)
+    }
+
+    /// How many devices `apply` keeps: the same filter, with no sort and no row array, so a
+    /// count and the list it opens cannot disagree.
+    func count(in devices: [FleetDevice], resolved: DeviceQueryInputs) -> Int {
+        let needle = normalizedSearch
+        return devices.reduce(0) { $0 + (matches($1, needle: needle, resolved: resolved) ? 1 : 0) }
+    }
+
+    private var normalizedSearch: String {
+        search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func matches(
+        _ device: FleetDevice, needle: String, resolved: DeviceQueryInputs
+    ) -> Bool {
+        (platforms.isEmpty || platforms.contains(device.platform))
+            && predicates.allSatisfy { $0.matches(device, resolved: resolved) }
+            && (needle.isEmpty || Self.searchable(device).contains(needle))
     }
 
     /// The fields Group by offers: those with at least two distinct non-empty values over the

@@ -391,4 +391,36 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertEqual(keys(.field(.securityCloudRisk, ""), in: [noCategory]), [],
                        "an absent value matches no value, not the empty one")
     }
+
+    /// A count is `apply`'s total for the same query, whatever the predicate, platform or search.
+    func testCountEqualsApplyTotalForEveryPredicateCase() {
+        var mac = device("a", age: .days(40), reasons: [.stale], fileVault: .value(FleetDevice.on))
+        mac.layers = [.protect: .record, .securityCloud: .noIdentifier]
+        mac.securityCloud = SecurityCloudFacts(riskCategory: " High ")
+        var pad = device("b", .iPadOS, age: .never)
+        pad.layers = [.securityCloud: .record]
+        let devices = [mac, pad, device("c"), device("d", age: .days(3))]
+        let change = ChangeFilter(kind: .joined, currentStamp: "20261019T080000",
+                                  baselineStamp: "20261012T080000")
+        let predicates: [DevicePredicate] = [
+            .needsAttention, .reason(.stale), .ageBand(overDays: 30, upToDays: nil),
+            .ageBand(overDays: 0, upToDays: 6), .neverSeen,
+            .reading(.fileVault, .on), .reading(.fileVault, .notReported),
+            .field(.securityCloudRisk, "high"), .field(.osVersion, "none"),
+            .anyOf([.layerState(.protect, .record), .layerState(.securityCloud, .record)]),
+            .layerState(.securityCloud, .noIdentifier), .layerState(.protect, .notCollected),
+            .change(change), .noPrestage(EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)),
+        ]
+        var queries = predicates.map { DeviceQuery(predicates: [$0]) }
+        queries += [DeviceQuery(), DeviceQuery(platforms: [.macOS]),
+                    DeviceQuery(platforms: DevicePlatform.mobile, predicates: [.neverSeen]),
+                    DeviceQuery(predicates: [.needsAttention], search: "A"),
+                    DeviceQuery(search: "zzz")]
+        for query in queries {
+            XCTAssertEqual(query.count(in: devices, resolved: .none),
+                           query.apply(to: devices, resolved: .none).total, "\(query)")
+        }
+        XCTAssertGreaterThan(DeviceQuery().count(in: devices, resolved: .none), 0)
+        XCTAssertEqual(DeviceQuery(search: "zzz").count(in: devices, resolved: .none), 0)
+    }
 }

@@ -217,20 +217,14 @@ struct SecurityCloudPartModel: Sendable, Equatable {
         case .notMatchable:
             return []
         case .withheld(let hours):
-            return [
-                L("Not matched: the inventory is more than \(hours) hours older than this list.")
-            ]
+            return [SecurityCoverageText.withheldLine(hours: hours)]
         case .share(let share, let other, let unrecognised):
             var lines = [share.map {
                 L("\($0.met) of \($0.of) Security Cloud devices match a Jamf Pro device.")
             } ?? L("No match figure yet: no inventory device or no row with an identifier.")]
-            if other > 0 {
-                lines.append(other == 1 ? L("1 other-platform row not counted")
-                             : L("\(other) other-platform rows not counted"))
-            }
+            if other > 0 { lines.append(SecurityCoverageText.otherPlatformText(other)) }
             if unrecognised > 0 {
-                lines.append(unrecognised == 1 ? L("1 row with no OS type not counted")
-                             : L("\(unrecognised) rows with no OS type not counted"))
+                lines.append(SecurityCoverageText.unrecognisedPlatformText(unrecognised))
             }
             lines.append(L("Config Doctor and Trends count every row against the inventory as it stood at the last collect, so their figure can differ."))
             return lines

@@ -45,4 +45,21 @@ final class PartHostViewTests: XCTestCase {
         XCTAssertFalse(PartHostView.needsStore(
             parts: [.protectDashboard], products: products(.protect), composition: .mixed))
     }
+
+    func testNeedsStoreTrueForProtectWithPostureOnlyVisible() {
+        XCTAssertTrue(PartHostView.needsStore(
+            parts: [.securityPosture], products: products(.jamfPro, .protect),
+            composition: .mixed), "the coverage row reads the store whichever part is visible")
+        XCTAssertTrue(PartHostView.needsStore(
+            parts: [.securityPosture], products: products(.jamfPro, .securityCloud),
+            composition: .unknown))
+    }
+
+    func testNeedsStoreFalseForPostureOnlyWithNoAddOnOrNoMacsToCover() {
+        XCTAssertFalse(PartHostView.needsStore(
+            parts: [.securityPosture], products: products(.jamfPro), composition: .mixed))
+        XCTAssertFalse(PartHostView.needsStore(
+            parts: [.securityPosture], products: products(.jamfPro, .protect),
+            composition: .mobileOnly), "no Macs and no mobile layer: no row, so no load")
+    }
 }

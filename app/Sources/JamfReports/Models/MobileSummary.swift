@@ -10,6 +10,10 @@ struct MobileSummary: Codable, Sendable, Equatable {
 
         /// `met / of` on 0-100; nil when no device reports the field.
         var pct: Double? { of > 0 ? Double(met) / Double(of) * 100 : nil }
+
+        /// Under half of at least 5 (`of < 5` is too few to judge). Written `met < of - met`, not
+        /// `met * 2 < of`, so no `met` up to `of` can overflow.
+        var isLowMatch: Bool { of >= 5 && met < of - met }
     }
 
     var managed: Int
