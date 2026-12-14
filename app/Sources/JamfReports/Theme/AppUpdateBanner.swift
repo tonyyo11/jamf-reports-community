@@ -21,7 +21,7 @@ struct AppUpdateBanner: View {
                         .font(.callout)
                         .foregroundStyle(InlineBannerTone.info.color)
                     HStack(spacing: 6) {
-                        Text(Self.detail(current: AppVersionState.currentVersion))
+                        Text(Self.detail(current: AppVersionState.displayVersion))
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.fgMuted)
                         Button("Skip this version") { model.skip(release.version) }

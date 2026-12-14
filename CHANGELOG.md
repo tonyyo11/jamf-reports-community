@@ -71,6 +71,7 @@ versions in this repository map to git tags.
 - `application_management/jamf-reports-background-item.mobileconfig`, a Managed Login Items profile that approves the app's background item, so scheduled runs cannot be turned off in Login Items.
 - Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
 - Each chart in the workbook carries a short description for screen readers (the picture's alt text), such as "Line chart of fleet size over time, in Macs."
+- A beta build says so: the sidebar footer, About and the diagnostic bundle show "beta" and the build number after the version, such as 3.0.0 beta (812).
 
 ### Changed
 
@@ -148,6 +149,7 @@ versions in this repository map to git tags.
 
 - The Computers, Device Lookup, Mobile Devices and Jamf School Devices screens, replaced by Devices and each device's page. Some of what they showed has no new home: the list of snapshot files Computers read (each reading names its source and date instead), the Collect-now banner and freshness chips (the list shows the date of each source, and Refresh rereads them), the session-only "Stale after days" stepper (the stale rule in config is unchanged), Copy User Email, the risk colour key, Device Lookup's "Open Computers in Jamf Pro" button, Mobile Devices' configuration profile table (the workbook's Mobile Config Profiles tab keeps it), its managed-app count and prestage name per device, its version chart with Export PNG (Fleet shows the versions), and its Activation Lock share. Searching Jamf School devices by model or OS no longer works.
 ### Fixed
+- A beta build is offered the stable release of its own version in the update banner, so a tester learns when the final build is out. Before, it read "up to date".
 - Count charts on screen (the Trends chart for a count, the mSCP band chart and the Extension Attributes value chart) mark their axis in whole numbers, as the workbook's charts do; a short axis could show halves and print them rounded (2, 2, 1, 1, 0).
 - The Trends mSCP band chart, and its metric pill's sparkline, fit their axis to the tallest day's bands. It had a fixed 0 to 500 axis, so a small fleet's bands were a sliver along the bottom.
 - The Extension Attributes value chart shows the tick for its longest bar. With the axis ending at that bar, the last number was left off (two bars of 2 ran to the edge under ticks 0 and 1).

@@ -113,15 +113,53 @@ final class AppUpdateCheckTests: XCTestCase {
                        .upToDate(latest: "2.10.1"))
     }
 
-    /// Someone on a beta of the next version is not offered the older stable release, and is
-    /// offered that version's final release when it ships.
-    func testABetaOfTheNextVersionWaitsForItsRelease() {
-        let older = stable("v2.10.1")
-        let final = stable("v2.11.0")
-        XCTAssertEqual(AppUpdateCheck.outcome(current: "2.11.0-beta1", release: older),
-                       .upToDate(latest: "2.10.1"))
-        XCTAssertEqual(AppUpdateCheck.outcome(current: "2.11.0-beta1", release: final),
+    /// A beta carries the version of the release it leads to, so on the beta channel the stable
+    /// release of that same version is an update; on the release channel it is not.
+    func testABetaIsOfferedTheStableReleaseOfItsOwnVersion() {
+        let older = stable("v2.12.0")
+        let final = stable("v3.0.0")
+        XCTAssertEqual(AppUpdateCheck.outcome(current: "3.0.0", release: older, isBeta: true),
+                       .upToDate(latest: "2.12.0"))
+        XCTAssertEqual(AppUpdateCheck.outcome(current: "3.0.0", release: final, isBeta: true),
                        .available(final))
+        XCTAssertEqual(AppUpdateCheck.outcome(current: "3.0.0", release: final),
+                       .upToDate(latest: "3.0.0"))
+        XCTAssertEqual(AppUpdateCheck.outcome(current: "3.0.0", release: stable("v3.0.1"),
+                                              isBeta: true), .available(stable("v3.0.1")))
+        XCTAssertEqual(AppUpdateCheck.outcome(current: "3.1.0", release: final, isBeta: true),
+                       .upToDate(latest: "3.0.0"))
+    }
+
+    func testABetaModelShowsTheBannerWhenTheFinalReleaseShips() async {
+        let github = FakeGitHub(.success(releaseJSON(tag: "v3.0.0")))
+        let beta = AppUpdateModel(
+            defaults: defaults, currentVersion: "3.0.0", isBeta: true, fetch: github.fetch)
+        await beta.checkNow()
+        XCTAssertEqual(beta.bannerRelease?.version, "3.0.0")
+        XCTAssertEqual(
+            AppUpdateModel(defaults: defaults, currentVersion: "3.0.0", isBeta: true,
+                           fetch: github.fetch).bannerRelease?.version, "3.0.0",
+            "kept across launches")
+
+        let finalDefaults = UserDefaults(suiteName: suite + "-final")!
+        defer { finalDefaults.removePersistentDomain(forName: suite + "-final") }
+        let final = AppUpdateModel(
+            defaults: finalDefaults, currentVersion: "3.0.0", isBeta: false, fetch: github.fetch)
+        await final.checkNow()
+        XCTAssertNil(final.bannerRelease)
+    }
+
+    func testTheVersionShownNamesABetaAndItsBuild() {
+        XCTAssertEqual(
+            AppVersionState.displayVersion(version: "3.0.0", isBeta: false, build: "812"), "3.0.0")
+        XCTAssertEqual(AppVersionState.displayVersion(version: "3.0.0", isBeta: true, build: "812"),
+                       "3.0.0 beta (812)")
+        XCTAssertEqual(AppVersionState.displayVersion(version: "3.0.0", isBeta: true, build: nil),
+                       "3.0.0 beta")
+        XCTAssertEqual(AppVersionState.displayVersion(version: "3.0.0", isBeta: true, build: ""),
+                       "3.0.0 beta")
+        XCTAssertFalse(AppVersionState.isBeta, "a test run has no JRReleaseChannel")
+        XCTAssertEqual(AppVersionState.displayVersion, AppVersionState.currentVersion)
     }
 
     // MARK: - Throttle and size cap
