@@ -23844,52 +23844,6 @@
         }
       }
     },
-    "%lld under %lld Macs" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld unter %2$lld Macs"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld under %2$lld Macs"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld con menos de %2$lld Macs"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld avec moins de %2$lld Mac"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld con meno di %2$lld Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld 件は %2$lld 台未満"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld com menos de %2$lld Macs"
-          }
-        }
-      }
-    },
     "%lld unmanaged" : {
       "localizations" : {
         "de" : {
@@ -24206,6 +24160,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld semanas"
+          }
+        }
+      }
+    },
+    "%lld with fewer than %lld Macs in scope" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld mit weniger als %2$lld Macs im Geltungsbereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld with fewer than %2$lld Macs in scope"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld con menos de %2$lld Macs en el ámbito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld avec moins de %2$lld Mac dans le périmètre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld con meno di %2$lld Mac nell’ambito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象が%2$lld台未満: %1$lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld com menos de %2$lld Macs no escopo"
           }
         }
       }
@@ -71712,6 +71712,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poucos computadores do Jamf Protect correspondem a este ambiente"
+          }
+        }
+      }
+    },
+    "Fewer than %lld Macs in scope" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger als %lld Macs im Geltungsbereich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de %lld Macs en el ámbito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins de %lld Mac dans le périmètre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meno di %lld Mac nell’ambito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象が%lld台未満"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de %lld Macs no escopo"
           }
         }
       }
@@ -155460,46 +155500,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desmarque para usar snapshots em cache sem uma chamada ao jamf-cli em tempo real."
-          }
-        }
-      }
-    },
-    "Under %lld Macs" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unter %lld Macs"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menos de %lld Macs"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moins de %lld Mac"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meno di %lld Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 台未満"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menos de %lld Macs"
           }
         }
       }

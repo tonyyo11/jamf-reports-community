@@ -155,7 +155,7 @@ struct DeploymentHealthSection: View {
         let parts: [String] = [
             counts[.notJudged].map { L("\($0) not enabled") },
             counts[.nothingInScope].map { L("\($0) nothing in scope") },
-            counts[.belowMinimumScope].map { L("\($0) under \(DeploymentHealth.minimumInScope) Macs") },
+            counts[.belowMinimumScope].map { L("\($0) with fewer than \(DeploymentHealth.minimumInScope) Macs in scope") },
             counts[.unmeasured].map { L("\($0) unmeasured") },
         ].compactMap { $0 }
         if !parts.isEmpty {

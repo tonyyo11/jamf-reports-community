@@ -75,6 +75,10 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- The Health Audit's findings table fits at the narrowest window: Finding and Recommendation wrap to two lines instead of scrolling sideways, Details is an icon beside the row, and the Health Audit, Group Hygiene and Config Doctor tabs keep their full names beside the search field.
+- The Deployments card's "Not judged" line says "N with fewer than 10 Macs in scope", and the row's badge reads "Fewer than 10 Macs in scope".
+- Policies & Profiles findings read "1 computer scoped directly" and "3 computers scoped directly" instead of "computer(s)". The workbook, HTML report and CSV keep Jamf's text.
+- The value counts under Management Health (and Jamf School device health) read "Supervised ×2 · Device ×1", so a count no longer looks like part of the value.
 - The Devices list leads each name with a small outlined glyph for the device: a laptop for a Mac, a tablet for an iPad, a phone for an iPhone, a TV for an Apple TV and a headset for a Vision Pro. A device of no known platform gets a dashed question mark. The glyph is grey and is not read out by VoiceOver, since the Platform column already says it.
 - An Overview score card whose figure is over your alert level now has an amber border, and its caption says so in place of the comparison day ("Below 80% · since Nov 12 (32 days measured)"), matching the Issues list. A share or score card turns red only when it falls by at least one point, so a small wobble no longer looks like a failure.
 - The Overview's Recent Activity table ends after its last Mac instead of padding with empty rows. Its Failed Rules column shows each count in a neutral pill and keeps PASS in teal, because how many rules a Mac fails depends on the size of the baseline.

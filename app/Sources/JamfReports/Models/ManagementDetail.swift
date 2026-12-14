@@ -18,6 +18,14 @@ enum ManagementDetail {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
+    /// jamf-cli's "1 computer(s) scoped directly" for the screen: "N word(s)" takes the singular
+    /// for 1 and the plural otherwise. Workbook, HTML and CSV keep the raw sentence.
+    static func detailText(_ raw: String) -> String {
+        raw.replacing(/(\d+) (\w+)\(s\)/) { m in
+            "\(m.1) \(m.2)\(m.1 == "1" ? "" : "s")"
+        }
+    }
+
     /// A Jamf Protect alert `eventType` for the screen: it arrives in lower case (`close`,
     /// `signal`), shown capitalized with underscores as spaces. A mixed-case value is kept
     /// as given, and the raw value stays the grouping key.

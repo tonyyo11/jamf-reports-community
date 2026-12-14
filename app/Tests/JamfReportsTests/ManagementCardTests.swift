@@ -65,6 +65,14 @@ final class ManagementCardTests: XCTestCase {
         XCTAssertNil(approved?.opens)
     }
 
+    func testDetailTextMakesJamfCliCountsSingularOrPlural() {
+        XCTAssertEqual(ManagementDetail.detailText("1 computer(s) scoped directly"),
+                       "1 computer scoped directly")
+        XCTAssertEqual(ManagementDetail.detailText("3 computer(s) scoped directly"),
+                       "3 computers scoped directly")
+        XCTAssertEqual(ManagementDetail.detailText("No scope"), "No scope")
+    }
+
     func testToggleReportsNotReportedAsManagedLessEvaluated() {
         let list = [
             mac("a") { $0.recoveryLockEnabled = true }, mac("b") { $0.recoveryLockEnabled = false },
@@ -87,7 +95,7 @@ final class ManagementCardTests: XCTestCase {
                        "Jamf binary behind the newest binary in this fleet (11.33)")
         XCTAssertEqual(row(card, "finding.binaryBehind")?.tone, .neutral)
         XCTAssertEqual(row(card, "finding.attestationProblem")?.breakdown,
-                       "Device properties mismatch 1")
+                       "Device properties mismatch ×1")
     }
 
     func testBinaryRowNamesTheServerVersionWhenThereIsOne() {
@@ -228,7 +236,7 @@ final class ManagementCardTests: XCTestCase {
         ]
         let card = ManagementCard.build(health: health(list), tokens: .empty)
         XCTAssertEqual(row(card, "values.appleEnrollmentType")?.breakdown,
-                       "Supervised 2 · Device 1")
+                       "Supervised ×2 · Device ×1")
     }
 
     func testRemediationFollowsTheGaps() {

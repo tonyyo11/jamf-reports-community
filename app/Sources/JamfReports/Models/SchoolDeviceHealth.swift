@@ -275,7 +275,7 @@ struct SchoolDeviceHealth: Sendable, Equatable {
 
     static func line(_ values: Values, shown: (String) -> String = { $0 }) -> String? {
         guard values.distinct > 0 else { return nil }
-        let text = values.shown.map { "\(shown($0.value)) \($0.count)" }.joined(separator: " · ")
+        let text = values.shown.map { "\(shown($0.value)) ×\($0.count)" }.joined(separator: " · ")
         return values.distinct > values.shown.count
             ? text + " · " + L("\(values.shown.count) of \(values.distinct) values") : text
     }
