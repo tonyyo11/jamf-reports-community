@@ -256,10 +256,13 @@ struct ContentView: View {
                 // MFS-2: one-shot Spotlight + permissions backfill on existing workspaces, once per
                 // app version (`OnboardingFlow.createWorkspace` covers new ones), then this
                 // Mac's legacy-residue sweep. Both walk folders and the first runs mdutil, so
-                // they stay off the main actor.
-                Task.detached(priority: .utility) {
-                    WorkspaceMigration.runIfNeeded()
-                    LegacyResidueCleanup.sweepPerMac()
+                // they stay off the main actor. Demo mode touches nothing on this Mac; the next
+                // launch (or the tick) runs them.
+                if !workspace.demoMode {
+                    Task.detached(priority: .utility) {
+                        WorkspaceMigration.runIfNeeded()
+                        LegacyResidueCleanup.sweepPerMac()
+                    }
                 }
                 // v2.2.0 managed automation: make Login Items agree with the
                 // policy-driven schedule. No-op in demo mode.
