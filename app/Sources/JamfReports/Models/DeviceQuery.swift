@@ -154,6 +154,9 @@ struct DeviceQueryInputs: Sendable, Equatable {
     var changeResults: [ChangeFilter: ChangeFilterResult] = [:]
     var notInList: [ChangeFilter: Int] = [:]
     var noPrestageKeys: Set<String>?
+    /// The safety net could not be loaded (not collected, undecodable or out of date), so
+    /// `noPrestageKeys` is empty because nothing is known, not because every Mac has a prestage.
+    var noPrestageUnavailable = false
     /// The order reasons group and sort in (`DeviceRules.reasonOrder`).
     var reasonOrder = AttentionReason.allInOrder
 

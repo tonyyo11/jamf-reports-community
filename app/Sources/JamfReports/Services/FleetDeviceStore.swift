@@ -218,8 +218,10 @@ final class FleetDeviceStore {
     // MARK: - Resolve
 
     /// The device keys each `change` filter and the `noPrestage` predicate name, from the kept
-    /// Mac records, with the existing calculators. Every set a predicate asks
-    /// for is settled, empty when it cannot be worked out; one no predicate asks for is absent.
+    /// Mac records, with the existing calculators. Every set a predicate asks for is settled;
+    /// one that cannot be worked out is empty and says why (`changeResults`,
+    /// `noPrestageUnavailable`), so the list shows a note instead of a bare "no match". One no
+    /// predicate asks for is absent.
     func resolve(_ query: DeviceQuery) async -> DeviceQueryInputs {
         var inputs = DeviceQueryInputs()
         inputs.reasonOrder = rules?.reasonOrder ?? AttentionReason.allInOrder
@@ -229,7 +231,11 @@ final class FleetDeviceStore {
             case .change(let filter):
                 guard inputs.changeKeys[filter] == nil else { continue }
                 inputs.changeKeys[filter] = []
-                guard let rules, let resolveChange else { continue }
+                guard let rules, let resolveChange else {
+                    inputs.changeResults[filter] = ChangeFilterResult(
+                        outcome: .unreadable(.readError))
+                    continue
+                }
                 let result = await resolveChange(filter, rules.staleRule, rules.securityPolicy)
                 inputs.changeResults[filter] = result
                 guard case .macs(let keys) = result.outcome else { continue }
@@ -239,8 +245,12 @@ final class FleetDeviceStore {
                     records.filter(match.contains).map(FleetDeviceConverters.key(mac:)))
             case .noPrestage:
                 inputs.noPrestageKeys = inputs.noPrestageKeys ?? []
-                guard let source = facts?.source else { continue }
-                let keys = await Self.noPrestageSerialKeys(source: source, records: records)
+                guard let source = facts?.source,
+                      let keys = await Self.noPrestageSerialKeys(source: source, records: records)
+                else {
+                    inputs.noPrestageUnavailable = true
+                    continue
+                }
                 inputs.noPrestageKeys = Set(records.filter { record in
                     HardwareEncryption.serialKey(record.serial).map(keys.contains) ?? false
                 }.map(FleetDeviceConverters.key(mac:)))
@@ -257,10 +267,11 @@ final class FleetDeviceStore {
         }
     }
 
-    /// The no-prestage set from today's safety net, off the main actor.
+    /// The no-prestage set from today's safety net, off the main actor; nil when the net cannot
+    /// be loaded, which is not the same as no Mac without a prestage.
     private static func noPrestageSerialKeys(
         source: Source, records: [DeviceInventoryRecord]
-    ) async -> Set<String> {
+    ) async -> Set<String>? {
         let profile = source.workspace
         let demo = source.demoMode
         let net = await Task.detached { () -> EnrollmentSafetyNet? in
@@ -272,7 +283,7 @@ final class FleetDeviceStore {
             return EnrollmentSafetyNet.load(
                 dataDir: dataDir, records: records, maxCacheAgeHours: maxAge)
         }.value
-        return net?.noPrestageKeys ?? []
+        return net?.noPrestageKeys
     }
 
     // MARK: - Reading

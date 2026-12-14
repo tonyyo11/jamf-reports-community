@@ -144046,6 +144046,46 @@
         }
       }
     },
+    "The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste „Kein PreStage“ ist nicht verfügbar: Der Registrierungs-Snapshot wurde nicht erfasst, konnte nicht gelesen werden oder ist veraltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista «Sin PreStage» no está disponible: la instantánea de inscripción no se ha recopilado, no se pudo leer o está desactualizada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste « Aucun PreStage » n’est pas disponible : l’instantané d’inscription n’a pas été collecté, n’a pas pu être lu ou est périmé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco «Nessun PreStage» non è disponibile: lo snapshot di registrazione non è stato raccolto, non è stato possibile leggerlo o non è aggiornato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「PreStageなし」の一覧は利用できません。登録のスナップショットが収集されていないか、読み取れなかったか、期限が切れています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista “Sem PreStage” não está disponível: o snapshot de inscrição não foi coletado, não pôde ser lido ou está desatualizado"
+          }
+        }
+      }
+    },
     "The Overview counts %lld as active, every Mac that is not stale." : {
       "localizations" : {
         "de" : {
