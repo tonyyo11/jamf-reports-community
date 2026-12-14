@@ -123,6 +123,14 @@ struct SecurityPostureService: Sendable {
         }
     }
 
+    /// The line that stands in for the empty state where the workspace has no Macs, which are
+    /// all this report counts; nil for every other composition.
+    static func mobileOnlyLine(composition: EnvironmentComposition) -> String? {
+        composition == .mobileOnly
+            ? L("This workspace has no Macs. Posture covers Macs; mobile readings are on Fleet and Devices.")
+            : nil
+    }
+
     /// The workspace's decoded config.yaml; nil when absent or unreadable (the score then
     /// counts the native factors).
     private static func reportConfig(profile: String) -> ReportConfig? {
@@ -176,10 +184,10 @@ struct SecurityPostureService: Sendable {
         let total = summary?.totalDevices ?? 0
         let fleet = SecurityFleetCounts.build(items: items, hardware: hardware, policy: policy)
             ?? .empty
-        let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
+        // The filename stamp dates the collect; a sync re-stamp moves only the mtime.
+        let collected = FileManager.snapshotDate(of: url)
         var sourceDates: [String: Date] = [:]
-        if let mtime { sourceDates["security"] = mtime }
+        if let collected { sourceDates["security"] = collected }
         return Snapshot(
             totalDevices: total,
             fileVaultEncrypted: fleet.onCount(.fileVault, reported: summary?.fileVaultEncrypted),
@@ -191,7 +199,7 @@ struct SecurityPostureService: Sendable {
             }).map { Snapshot.OSVersion(osVersion: $0.version, count: $0.count, pct: $0.pct) }
                 .sorted { $0.osVersion > $1.osVersion },
             sourceFile: url,
-            snapshotDate: mtime,
+            snapshotDate: collected,
             sourceDates: sourceDates,
             hasTotal: summary?.totalDevices != nil,
             fleetCounts: fleet,

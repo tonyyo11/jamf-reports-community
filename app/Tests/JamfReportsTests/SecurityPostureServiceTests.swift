@@ -27,6 +27,38 @@ final class SecurityPostureServiceTests: XCTestCase {
         XCTAssertTrue(SecurityPostureService.Snapshot.empty.hasTotal)
     }
 
+    // MARK: - Mobile-only line and snapshot date
+
+    func testMobileOnlyLineForMobileOnlyAndNilForEveryOtherComposition() {
+        XCTAssertEqual(
+            SecurityPostureService.mobileOnlyLine(composition: .mobileOnly),
+            "This workspace has no Macs. Posture covers Macs; mobile readings are on Fleet and Devices.")
+        for composition in [EnvironmentComposition.macsOnly, .mixed, .unknown] {
+            XCTAssertNil(SecurityPostureService.mobileOnlyLine(composition: composition),
+                         "\(composition) has Macs or no evidence of their absence")
+        }
+    }
+
+    /// A sync that re-stamps the file moves its mtime; the page dates the collect, which is
+    /// the stamp in the name.
+    func testSnapshotDateIsTheFileNameStampNotTheModifiedTime() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("posture-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("security_20260101T000000.json")
+        try Data(#"[{"section":"summary","data":{"total_devices":3}}]"#.utf8).write(to: url)
+        let stamp = try XCTUnwrap(FileManager.snapshotDate(of: url))
+        let modified = stamp.addingTimeInterval(40 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        XCTAssertEqual(try XCTUnwrap(FileManager.snapshotDate(of: url)), stamp,
+                       "the stamp survives the re-stamp, so the fixture can tell the readers apart")
+        let snapshot = try SecurityPostureService.load(from: url, policy: .default, hardware: [:])
+        XCTAssertEqual(snapshot.snapshotDate, stamp)
+        XCTAssertEqual(snapshot.sourceDates["security"], stamp)
+        XCTAssertNotEqual(snapshot.snapshotDate, modified)
+    }
+
     // MARK: - CacheSource derivation
 
     func testCacheSourceWithNilSnapshotDate() {

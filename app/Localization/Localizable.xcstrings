@@ -68289,6 +68289,52 @@
         }
       }
     },
+    "Evidence: the workbook's %@ sheet, the HTML report's %@ block, or Devices filtered to a control that is off and exported to CSV." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachweis: das Tabellenblatt %@ der Arbeitsmappe, der Block %@ des HTML-Berichts oder Geräte, gefiltert auf ein deaktiviertes Steuerelement und als CSV exportiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Evidence: the workbook's %1$@ sheet, the HTML report's %2$@ block, or Devices filtered to a control that is off and exported to CSV."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidencia: la hoja %@ del libro, el bloque %@ del informe HTML o Dispositivos filtrado por un control desactivado y exportado a CSV."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuve : la feuille %@ du classeur, le bloc %@ du rapport HTML, ou Appareils filtré sur un contrôle désactivé et exporté en CSV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidenza: il foglio %@ della cartella di lavoro, il blocco %@ del report HTML, oppure Dispositivi filtrato su un controllo disattivato ed esportato in CSV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証拠資料: ワークブックのシート「%@」、HTMLレポートの「%@」ブロック、または無効の制御で絞り込んでCSVに書き出したデバイス一覧。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidência: a planilha %@ da pasta de trabalho, o bloco %@ do relatório HTML ou Dispositivos filtrado por um controle desativado e exportado em CSV."
+          }
+        }
+      }
+    },
     "Exact titles, case-sensitive. Empty collects every benchmark." : {
       "localizations" : {
         "de" : {
@@ -154146,6 +154192,46 @@
         }
       }
     },
+    "This workspace has no Macs. Posture covers Macs; mobile readings are on Fleet and Devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich enthält keine Macs. Status gilt für Macs; mobile Messwerte stehen unter Flotte und Geräte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo no tiene Macs. Postura cubre los Macs; las lecturas de los dispositivos móviles están en Flota y Dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail ne contient aucun Mac. Posture couvre les Mac ; les mesures des appareils mobiles se trouvent dans Parc et Appareils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro non ha Mac. Postura copre i Mac; le letture dei dispositivi mobili sono in Parco dispositivi e Dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースにはMacがありません。状況はMacが対象です。モバイルデバイスの読み取り値は「フリート」と「デバイス」にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho não tem Macs. Postura cobre os Macs; as leituras dos dispositivos móveis estão em Frota e Dispositivos."
+          }
+        }
+      }
+    },
     "This workspace is %@. %@ %@" : {
       "localizations" : {
         "de" : {
@@ -155552,6 +155638,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Total de computadores"
+          }
+        }
+      }
+    },
+    "Total Computers counts the security report; the Macs figure above counts the inventory." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer gesamt zählt den Sicherheitsbericht; die Mac-Zahl oben zählt das Inventar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total de ordenadores cuenta el informe de seguridad; la cifra de Macs de arriba cuenta el inventario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total des ordinateurs compte le rapport de sécurité ; le nombre de Mac ci-dessus compte l'inventaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer totali conta il report di sicurezza; il numero di Mac qui sopra conta l'inventario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コンピュータの合計」はセキュリティレポートの件数です。上のMacの数はインベントリの件数です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total de computadores conta o relatório de segurança; o número de Macs acima conta o inventário."
           }
         }
       }
