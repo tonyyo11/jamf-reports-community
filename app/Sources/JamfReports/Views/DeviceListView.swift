@@ -439,3 +439,14 @@ struct DeviceListComputed: Sendable {
         }.count
     }
 }
+
+#if DEBUG
+#Preview("Devices") { pagePreview(DeviceListView()) }
+
+// The demo has no prestage source, so the list shows the "not available" note.
+#Preview("Devices: No prestage, not available") {
+    pagePreview(DeviceListView(query: DeviceQuery(predicates: [
+        .noPrestage(EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)),
+    ])))
+}
+#endif

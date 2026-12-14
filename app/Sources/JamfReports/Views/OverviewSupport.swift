@@ -271,4 +271,16 @@ func overviewSectionPreview(_ section: OverviewSection) -> some View {
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
+
+/// A screen over the demo workspace, dark, at the minimum page width.
+@MainActor
+func pagePreview(
+    _ page: some View, workspace: WorkspaceStore = WorkspaceStore(demoMode: true)
+) -> some View {
+    page
+        .environment(workspace)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
 #endif

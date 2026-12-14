@@ -489,3 +489,7 @@ struct ComplianceBenchmarksView: View {
         return L("\(name), \(device.rulesPassed) passed, \(failed)")
     }
 }
+
+#if DEBUG
+#Preview("Compliance Benchmarks") { pagePreview(ComplianceBenchmarksView()) }
+#endif

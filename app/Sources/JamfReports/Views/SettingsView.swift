@@ -1336,3 +1336,7 @@ struct SettingsView: View {
         .padding(.vertical, 2)
     }
 }
+
+#if DEBUG
+#Preview("Settings") { pagePreview(SettingsView()) }
+#endif
