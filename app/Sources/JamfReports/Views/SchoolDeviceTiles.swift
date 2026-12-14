@@ -61,3 +61,23 @@ struct SchoolDeviceTiles: View {
         percentFormat.text(share.met, of: share.of)
     }
 }
+
+#if DEBUG
+#Preview("School device tiles") {
+    pagePreview(
+        SchoolDeviceTiles(values: SchoolTileValues(
+            total: 1240,
+            platformCounts: [.init(platform: "iPadOS", count: 880), .init(platform: "macOS", count: 360)],
+            managed: .init(met: 1180, of: 1240), supervised: .init(met: 960, of: 1180),
+            stale: 37, staleDays: 14))
+        .padding(Theme.Metrics.pagePadH),
+        workspace: WorkspaceStore(demoMode: true))
+}
+
+#Preview("School device tiles, not reported") {
+    pagePreview(
+        SchoolDeviceTiles(values: SchoolTileValues(
+            total: 0, platformCounts: [], managed: nil, supervised: nil, stale: 0, staleDays: 30))
+        .padding(Theme.Metrics.pagePadH))
+}
+#endif

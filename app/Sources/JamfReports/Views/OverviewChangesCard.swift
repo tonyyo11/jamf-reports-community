@@ -161,3 +161,29 @@ struct OverviewChangesCard: View {
         .contentShape(Rectangle())
     }
 }
+
+#if DEBUG
+/// The card over the demo fleet's changes, dark, at the minimum page width. Read on a later day
+/// than the summary's, it adds the "From the summary of" line.
+@MainActor
+func changesCardPreview(readOnSummaryDay: Bool) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    let changes = DemoData.overviewChanges(for: workspace.profile, format: .standard)
+    return Group {
+        if let changes {
+            OverviewChangesCard(
+                changes: changes,
+                today: readOnSummaryDay
+                    ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()))
+        }
+    }
+    .padding(Theme.Metrics.pagePadH)
+    .environment(workspace)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Overview: Since last collect") { changesCardPreview(readOnSummaryDay: true) }
+#Preview("Since last collect, read a day later") { changesCardPreview(readOnSummaryDay: false) }
+#endif

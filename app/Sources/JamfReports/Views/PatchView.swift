@@ -858,3 +858,7 @@ struct PatchTitlesTableExport: View {
         .colorScheme(.light)
     }
 }
+
+#if DEBUG
+#Preview("Patch") { pagePreview(PatchView()) }
+#endif

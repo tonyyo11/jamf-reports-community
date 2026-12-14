@@ -761,3 +761,7 @@ private struct MSCPComplianceBandsDonutExport: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Compliance Posture") { pagePreview(CompliancePostureView()) }
+#endif

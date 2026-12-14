@@ -206,10 +206,11 @@ extension OverviewView {
 }
 
 // The AI insight card needs macOS 27 and a live profile, and Workspace Status a real
-// workspace, so neither shows in demo mode and neither has a preview.
+// workspace, so neither shows in demo mode and neither has a preview. "Since last collect" is
+// previewed in OverviewChangesCard.swift: Xcode's preview JIT crashed in `changesSection`'s
+// Optional card, which the hosted-view tests draw without trouble.
 #if DEBUG
 #Preview("Overview: Devices") { overviewSectionPreview(.managedDevices) }
-#Preview("Overview: Since last collect") { overviewSectionPreview(.changes) }
 #Preview("Overview: Mobile Devices") { overviewSectionPreview(.mobileDevices) }
 #Preview("Overview: Score Cards") { overviewSectionPreview(.scoreCards) }
 #endif

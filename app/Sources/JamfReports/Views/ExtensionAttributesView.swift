@@ -759,3 +759,7 @@ private struct BarChartExportView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Extension Attributes") { pagePreview(ExtensionAttributesView()) }
+#endif

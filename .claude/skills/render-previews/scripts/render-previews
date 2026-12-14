@@ -1,0 +1,80 @@
+#!/bin/zsh
+# Prepare a ref for Xcode's RenderPreview and list the previews to render.
+#
+# Usage:
+#   render-previews prepare --dir DIR REF   check REF out in DIR (a detached worktree, reused)
+#   render-previews list --dir DIR [--base BASE]
+#       print one line per #Preview: <Xcode path>\t<index in file>\t<name>. With --base, only
+#       files changed between BASE and DIR's HEAD; then also print "NO-PREVIEW\t<path>" for each
+#       changed view file under Views/ or Theme/ that has no #Preview.
+#
+# DIR is reused, never removed: Xcode asks the owner once per folder before it opens a workspace
+# there, so a fixed folder keeps that approval. Its path comes from the private notes, not here.
+# Exit: 0 done, 1 a git step failed, 2 usage.
+set -euo pipefail
+
+self="$0"
+usage() { sed -n '2,13p' "${self}"; exit 2; }
+(($#)) || usage
+cmd="$1"; shift
+dir=""; base=""
+while (($#)); do
+  case "$1" in
+  --dir) dir="${2:?render-previews: --dir needs a folder}"; shift 2 ;;
+  --base) base="${2:?render-previews: --base needs a ref}"; shift 2 ;;
+  -h | --help) usage ;;
+  -*) print -u2 "render-previews: unknown option $1"; exit 2 ;;
+  *) break ;;
+  esac
+done
+[[ -n "${dir}" ]] || { print -u2 "render-previews: --dir is required"; exit 2; }
+
+case "${cmd}" in
+prepare)
+  (($# == 1)) || usage
+  ref="$1"
+  git rev-parse --verify --quiet "${ref}^{commit}" >/dev/null || {
+    print -u2 "render-previews: REF is not a commit: ${ref}"; exit 2; }
+  sha="$(git rev-parse "${ref}^{commit}")"
+  if [[ -e "${dir}/.git" ]]; then
+    [[ -z "$(git -C "${dir}" status --porcelain)" ]] || {
+      print -u2 "render-previews: ${dir} has uncommitted changes; not touching it"; exit 1; }
+    git -C "${dir}" checkout -q --detach "${sha}"
+  elif [[ -e "${dir}" ]]; then
+    print -u2 "render-previews: ${dir} exists and is not a worktree"; exit 1
+  else
+    git worktree add -q --detach "${dir}" "${sha}"
+  fi
+  print "prepared ${dir} at $(git -C "${dir}" rev-parse --short HEAD); open ${dir}/app, scheme JamfReportsKit"
+  ;;
+list)
+  (($# == 0)) || usage
+  [[ -e "${dir}/.git" ]] || { print -u2 "render-previews: run prepare first"; exit 2; }
+  cd "${dir}"
+  if [[ -n "${base}" ]]; then
+    files=("${(@f)$(git diff --name-only --diff-filter=AM "${base}" HEAD -- 'app/Sources/*.swift')}")
+  else
+    files=("${(@f)$(git grep -l '^[[:space:]]*#Preview' -- 'app/Sources/*.swift')}")
+  fi
+  for f in "${files[@]}"; do
+    [[ -n "${f}" && -f "${f}" ]] || continue
+    # Xcode names package files by package name, not by folder: app/ -> JamfReports/.
+    xpath="JamfReports/${f#app/}"
+    n=0
+    while IFS= read -r line; do
+      name="${line#*\#Preview}"
+      name="${name#\(\"}"; name="${name%%\"*}"
+      [[ "${name}" == *"{"* || -z "${name}" ]] && name="(unnamed)"
+      print -r -- "${xpath}"$'\t'"${n}"$'\t'"${name}"
+      n=$((n + 1))
+    done < <(grep -E '^[[:space:]]*#Preview' "${f}" || true)
+    if [[ -n "${base}" && ${n} -eq 0 ]]; then
+      case "${f}" in
+      app/Sources/JamfReports/Views/* | app/Sources/JamfReports/Theme/*)
+        print -r -- "NO-PREVIEW"$'\t'"${f}" ;;
+      esac
+    fi
+  done
+  ;;
+*) usage ;;
+esac
