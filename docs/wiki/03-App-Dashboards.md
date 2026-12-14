@@ -104,7 +104,7 @@ Overview, Devices and Trends screens and a workbook of its own; see
   from compliance data, including Macs with no Jamf binary, and the list counts from the
   device inventory and lists those Macs under their own reason. The list says so when you open
   it from the figure.
-  Data source: the same collected inventory (tier 1).
+  Data source: the collected inventory of every platform (tier 1).
 - **Trends** — historical charts over archived snapshots, including SIP, firewall and
   Gatekeeper lines and, on macOS 27, an AI Trend Insight card that summarises how the
   offered metrics moved over the selected range. See
@@ -286,7 +286,6 @@ A Jamf School workspace gets a Device health card instead; see
   adds no risk points; otherwise it reads plain "Off". A value Jamf
   did not collect shows neutral, not red.
 
-
 ![Jamf Protect on a test server](images/live/jamf-protect.png)
 *Test server: a Jamf Pro NFR server with four virtual Macs.*
 
@@ -297,11 +296,12 @@ A Jamf School workspace gets a Device health card instead; see
   disconnection reason, and a line above it says how many computers are behind the newest
   signatures in the tenant (the newest version any computer reports). A **Protect agents**
   card counts the computers whose signatures are behind, whose agent is behind the installer
-  and that have been disconnected for more than a day, each as "N of M computers" with the
-  version it was compared with, or "Not evaluated" and the reason. Below it, the disconnect
-  reasons are counted. A count opens Devices filtered to those Macs, except in a Jamf
-  Protect-only workspace, which has no device list. An agent on a plan with automatic updates off can be held back on
-  purpose, so the card says so. Shows an explicit
+  and that have been disconnected for more than a day, each as "N of M computers", or "Not
+  evaluated" and the reason. The signatures and agent counts name the version they were
+  compared with; the disconnected count does not. Below it, the disconnect reasons are
+  counted. A count opens Devices filtered to those Macs, except in a Jamf Protect-only
+  workspace, which has no device list. An agent on a plan with automatic updates off can be
+  held back on purpose, so the card says so once the agent count is evaluated. Shows an explicit
   "Protect not detected" state for tenants that do not run Jamf Protect.
   Data source: Jamf Protect GraphQL API (separate OAuth2 credentials, tier 2).
 - **Groups & Searches** — computer and mobile-device group inventory (smart vs. static)
