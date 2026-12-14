@@ -2,7 +2,8 @@
 # Version, release-channel and artifact-naming rules shared by build-app.sh
 # (the build number and channel it stamps into Info.plist, and its Swift
 # toolchain check), build-pkg.sh and scripts/package-dmg.sh (the names they give
-# the .pkg and .dmg), and scripts/release.sh (the DMG path it prints). One copy,
+# the .pkg and .dmg), and scripts/release.sh (the channel it builds and the DMG path
+# it prints). One copy,
 # so they cannot drift apart; scripts/test-versioning.zsh covers it in CI.
 #
 # Sourced, never executed. It defines jr_* functions and nothing else (no
@@ -19,6 +20,21 @@ jr_release_channel() {
   else
     printf 'beta\n'
   fi
+}
+
+# jr_release_flag <channel>
+# Prints the RELEASE value that builds <channel>: 1 for "release", 0 for "beta".
+# Anything else (including empty) fails with status 2, so a typo in
+# RELEASE_CHANNEL stops release.sh instead of cutting a release by accident.
+jr_release_flag() {
+  case "${1-}" in
+    release) printf '1\n' ;;
+    beta) printf '0\n' ;;
+    *)
+      printf 'jr_release_flag: channel must be "release" or "beta", got "%s"\n' "${1-}" >&2
+      return 2
+      ;;
+  esac
 }
 
 # jr_package_channel <build configuration> <app channel>

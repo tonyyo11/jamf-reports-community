@@ -8,7 +8,9 @@
 #   NOTARY_KEYCHAIN_PROFILE="apple-id-profile" \
 #   ./scripts/release.sh
 #
-# All environment variables are required. Exits 1 on missing vars or step failure.
+# The three variables above are required. RELEASE_CHANNEL=beta builds a signed, notarized
+# beta instead (no RELEASE=1, so the artifacts are named X.Y.Z-beta<build>); it defaults to
+# release. Exits 1 on missing vars, an unknown channel or step failure.
 
 set -euo pipefail
 
@@ -24,6 +26,9 @@ source "${PWD}/scripts/lib/versioning.zsh"
 : "${DEVELOPER_ID_APP:?DEVELOPER_ID_APP env var not set (e.g. Developer ID Application: Tony Young (XXXXXXXXXX))}"
 : "${NOTARY_KEYCHAIN_PROFILE:?NOTARY_KEYCHAIN_PROFILE env var not set (notarytool keychain profile name)}"
 
+# "release" (default) or "beta"; anything else stops here.
+RELEASE_FLAG="$(jr_release_flag "${RELEASE_CHANNEL:-release}")" || exit 1
+
 export DEVELOPER_ID_APP NOTARY_KEYCHAIN_PROFILE RELEASE_VERSION
 # package-dmg.sh reads the profile under its own name; without this bridge the DMG
 # notarizes only when the profile happens to be called JamfReports-Notary.
@@ -31,12 +36,13 @@ export NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE}"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "JamfReports Release Pipeline"
-echo "Version: ${RELEASE_VERSION}"
+echo "Version: ${RELEASE_VERSION} ($(jr_release_channel "${RELEASE_FLAG}"))"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo
 
 # Step 1: Build release bundle.
-# RELEASE=1 stamps the release channel into Info.plist; MARKETING_VERSION pins
+# RELEASE=1 (the release channel) or RELEASE=0 (beta) stamps the channel into Info.plist,
+# and package-dmg.sh names the DMG from it; MARKETING_VERSION pins
 # the .app's semver to the declared RELEASE_VERSION so the two never drift.
 # SKIP_NOTARIZE=1 defers notarization to the dedicated step 3 (notarize-release.sh)
 # so the .app is not notarized+stapled here and then immediately re-signed in
@@ -50,7 +56,7 @@ if [[ -z "$BUILD_TEAM_ID" ]]; then
   echo "✗ could not read the team ID from ${DEVELOPER_ID_APP}" >&2
   exit 1
 fi
-if ! RELEASE=1 MARKETING_VERSION="${RELEASE_VERSION}" SKIP_NOTARIZE=1 \
+if ! RELEASE="${RELEASE_FLAG}" MARKETING_VERSION="${RELEASE_VERSION}" SKIP_NOTARIZE=1 \
     TEAM_ID="${BUILD_TEAM_ID}" SIGNING_IDENTITY="${DEVELOPER_ID_APP}" ./build-app.sh release; then
   echo "✗ build-app.sh release failed" >&2
   exit 1
@@ -87,9 +93,9 @@ echo
 
 # Summary
 APP_PATH="$(pwd)/build/JamfReports.app"
-# Step 1 builds with RELEASE=1, so the DMG carries the release name.
+# package-dmg.sh named the DMG from the channel step 1 stamped.
 DMG_PATH="$(jr_artifact_path "$(pwd)/build" "${RELEASE_VERSION}" "$(jr_build_number)" \
-  "$(jr_release_channel 1)" dmg)"
+  "$(jr_release_channel "${RELEASE_FLAG}")" dmg)"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "Release Complete"

@@ -53,6 +53,27 @@ expect "jr_release_channel with no argument" beta "$(jr_release_channel)"
 # build-app.sh passes "${RELEASE:-0}", so an unset RELEASE is a beta build.
 expect "RELEASE unset" beta "$(unset RELEASE; jr_release_channel "${RELEASE:-0}")"
 
+# --- RELEASE_CHANNEL for release.sh: the RELEASE value each channel builds with --
+# flag_row <channel> <expected flag>
+flag_row() { expect "jr_release_flag '$1'" "$2" "$(jr_release_flag "$1" 2>/dev/null)"; }
+flag_row release 1
+flag_row beta 0
+# Anything else stops the pipeline instead of building a release (or a beta) by guess.
+for bad_channel in "" Release BETA rc 1 0 true; do
+  expect "jr_release_flag '$bad_channel' is rejected" reject "$(verdict jr_release_flag "$bad_channel")"
+done
+expect "jr_release_flag with no argument is rejected" reject "$(verdict jr_release_flag)"
+# The orchestrator's chain: RELEASE_CHANNEL -> RELEASE -> JRReleaseChannel -> artifact name.
+expect "RELEASE_CHANNEL=beta builds as a beta" beta \
+  "$(jr_release_channel "$(jr_release_flag beta)")"
+expect "RELEASE_CHANNEL=release builds as a release" release \
+  "$(jr_release_channel "$(jr_release_flag release)")"
+expect "RELEASE_CHANNEL=beta names the DMG X.Y.Z-beta<build>" \
+  /tmp/app/build/JamfReports-3.0.0-beta812.dmg \
+  "$(jr_artifact_path /tmp/app/build 3.0.0 812 "$(jr_release_channel "$(jr_release_flag beta)")" dmg)"
+expect "RELEASE_CHANNEL=release names the DMG X.Y.Z" /tmp/app/build/JamfReports-3.0.0.dmg \
+  "$(jr_artifact_path /tmp/app/build 3.0.0 812 "$(jr_release_channel "$(jr_release_flag release)")" dmg)"
+
 # --- Build number: BUILD_NUMBER, else the git commit count, else 0 -------------
 tmp_root="$(mktemp -d)"
 trap 'rm -rf "$tmp_root"' EXIT
@@ -281,7 +302,10 @@ wired build-pkg.sh jr_is_valid_marketing_version jr_is_valid_build_number \
   jr_package_channel jr_artifact_path jr_artifact_version
 wired scripts/package-dmg.sh jr_is_valid_marketing_version jr_is_valid_build_number \
   jr_artifact_path
-wired scripts/release.sh jr_artifact_path jr_release_channel
+wired scripts/release.sh jr_artifact_path jr_release_channel jr_release_flag
+# release.sh once passed RELEASE=1 itself, which made a beta impossible.
+expect "scripts/release.sh does not hardcode RELEASE=1 for the build" no "$(
+  grep -qE '^[^#]*RELEASE=1' "${APP_DIR}/scripts/release.sh" && echo yes || echo no)"
 
 # --- Summary -------------------------------------------------------------------
 total=$((passed + failed))
