@@ -224,7 +224,7 @@ extension TrendStore {
     }
 
     /// True when `earlier` is no more than `hours` before `later`; 0 or less is no limit.
-    private nonisolated static func within(
+    nonisolated static func within(
         _ hours: Int, from earlier: Date, to later: Date
     ) -> Bool {
         hours <= 0 || later.timeIntervalSince(earlier) <= Double(hours) * 3_600

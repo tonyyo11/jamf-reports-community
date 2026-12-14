@@ -495,17 +495,27 @@ final class FleetDeviceStore {
     nonisolated static func schoolDevices(
         _ snapshot: SchoolFleetService.Snapshot, locations: [String: String]
     ) -> [FleetDevice] {
+        var seen = Set<String>()
+        return schoolDevicesBeforeUnique(snapshot, locations: locations).map {
+            var device = $0
+            device.key = FleetDevice.unique(device.key, in: &seen)
+            return device
+        }
+    }
+
+    /// `schoolDevices` before `FleetDevice.unique` suffixes a repeated key, so a caller can count
+    /// the repeats first, as `mobileDevices` does for mobile.
+    nonisolated static func schoolDevicesBeforeUnique(
+        _ snapshot: SchoolFleetService.Snapshot, locations: [String: String]
+    ) -> [FleetDevice] {
         let byLocation = FleetDeviceConverters.depLocations(
             snapshot.depDevices, locations: locations)
         let collected = snapshot.devicesDate ?? Date.distantPast
-        var seen = Set<String>()
         return snapshot.devices.map {
-            var device = FleetDeviceConverters.device(
+            FleetDeviceConverters.device(
                 school: $0, collected: collected, detail: snapshot.deviceDetail,
                 detailFailedAt: snapshot.deviceDetailFailedAt,
                 location: $0.serial.isEmpty ? nil : byLocation[$0.serial])
-            device.key = FleetDevice.unique(device.key, in: &seen)
-            return device
         }
     }
 

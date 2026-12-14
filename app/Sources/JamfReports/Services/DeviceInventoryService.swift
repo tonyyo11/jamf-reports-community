@@ -169,6 +169,21 @@ enum DeviceInventoryService {
         return merger
     }
 
+    /// The rows of a snapshot's bytes: the top-level array, or the first list under an envelope
+    /// key; nil when the bytes are not JSON. JSON with neither is no rows, or nil when `strict`,
+    /// so a caller that treats missing rows as departures never reads an object as an empty
+    /// list. The one reader of a snapshot's shape, for the newest-file load and a per-day read.
+    static func rows(decoding data: Data, strict: Bool = false) -> [[String: Any]]? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        if let rows = object as? [[String: Any]] { return rows }
+        if let dict = object as? [String: Any] {
+            for key in ["results", "computers", "devices", "data", "error_devices", "failed_plans"] {
+                if let rows = dict[key] as? [[String: Any]] { return rows }
+            }
+        }
+        return strict ? nil : []
+    }
+
     /// A merged record's `stale` from the stale rule. The merge keeps the newest source's
     /// dates but ORs the flags, so a Mac an older snapshot saw past the threshold would stay
     /// stale after a newer one saw it check in. A record with none of the rule's dates keeps
@@ -683,17 +698,11 @@ private extension DeviceInventoryService {
               let data = readData(file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings) else {
             return nil
         }
-        guard let object = try? JSONSerialization.jsonObject(with: data) else {
+        guard let rows = rows(decoding: data) else {
             warnings.append("Could not parse \(url.lastPathComponent)")
             return nil
         }
-        if let rows = object as? [[String: Any]] { return rows }
-        if let dict = object as? [String: Any] {
-            for key in ["results", "computers", "devices", "data", "error_devices", "failed_plans"] {
-                if let rows = dict[key] as? [[String: Any]] { return rows }
-            }
-        }
-        return []
+        return rows
     }
 
     static func readText(

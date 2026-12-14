@@ -51,6 +51,73 @@ struct SeenLine: Codable, Sendable, Equatable {
     var k: String
 }
 
+/// What the stale rule reads of one device on one day, kept so the day can be judged under any
+/// rule: the Mac's dates, a mobile device's last seen, a School device's last check-in.
+enum DayStaleInputs: Sendable, Equatable {
+    case mac(StaleInputs, binaryMissing: Bool)
+    case mobile(lastSeen: Date?)
+    case school(lastCheckin: Date?)
+}
+
+/// One source's day, compact and in memory only. A key left out of `devices` (repeated, or built
+/// from a row position or a name) is in `repeatedKeys`; `rep` on the day line is its count.
+struct DayFacts: Sendable {
+    var source: DeviceSource
+    /// `yyyy-MM-dd`, the local day of the filename stamp.
+    var day: String
+    /// The snapshot file name, never a path; a mobile day's inventory-details file when it has one.
+    var file: String
+    /// The merged `device-compliance` file (Macs) or the list file (mobile).
+    var complianceFile: String?
+    /// Distinct keys per kind (`udid`, `serial`, `id`), repeated ones included.
+    var keyKinds: [String: Int]
+    var repeatedKeys: Set<String>
+    /// Only the values the device reported: a missing fact is absent, never empty.
+    var devices: [String: [ChangeFact: String]]
+    /// The non-empty server ID of each key, for the pair rule.
+    var serverIDs: [String: String]
+    var staleInputs: [String: DayStaleInputs]
+    var snapshotDate: Date
+    /// Lookup files the day's names come from that could not be read.
+    var lookupUnread: Int
+}
+
+/// The files a source's day is read from. A Mac day: `computers` and the `device-compliance`
+/// file paired with it. A mobile day: the inventory-details file when there is one, else the
+/// list file, and the list file as `complianceFile` when both exist. A School day: the one file.
+struct DayFiles: Sendable, Equatable {
+    var file: URL
+    var complianceFile: URL?
+}
+
+/// The same-day lookup files a day's names come from, each nil when the day has none
+/// (`ChangeLogFacts` picks them).
+struct DayInputs: Sendable, Equatable {
+    var departments: URL?
+    var buildings: URL?
+    var sites: URL?
+    var schoolLocations: URL?
+    var schoolDepDevices: URL?
+}
+
+/// Why a day cannot be compared. `why` is the stored string of the day line;
+/// `ComputerChanges.UnreadableReason` keeps its three cases, the rest live here.
+enum NotComparedWhy: Error, Sendable, Equatable {
+    case noCompliance
+    case legacyLayout(file: String)
+    case lightList
+    case unreadable(SnapshotReadFailure)
+
+    var why: String {
+        switch self {
+        case .noCompliance: "noCompliance"
+        case .legacyLayout: "legacyLayout"
+        case .lightList: "lightList"
+        case .unreadable(let failure): failure.reason.rawValue
+        }
+    }
+}
+
 /// One line of a month file: a JSON object with sorted keys and a `t` that names its case.
 enum ChangeLogLine: Sendable, Equatable {
     case day(DayLine)
