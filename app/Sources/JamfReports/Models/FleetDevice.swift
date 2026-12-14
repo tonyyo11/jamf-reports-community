@@ -155,6 +155,21 @@ enum LayerState: Sendable, Equatable {
     /// A record could be this device and others.
     case ambiguous
     case notCollected(NotCollectedReason)
+
+    /// The state without its reason: what a saved query names (`DevicePredicate.layerState`).
+    enum Kind: String, Codable, Hashable, Sendable {
+        case record, noRecord, noIdentifier, ambiguous, notCollected
+    }
+
+    var kind: Kind {
+        switch self {
+        case .record: .record
+        case .noRecord: .noRecord
+        case .noIdentifier: .noIdentifier
+        case .ambiguous: .ambiguous
+        case .notCollected: .notCollected
+        }
+    }
 }
 
 /// The Security Cloud row that describes a device, as written; `riskCategory` is lowercased

@@ -56,10 +56,32 @@ enum DeviceListText {
         case .neverSeen: L("Never seen")
         case .reading(let fact, let state): L("\(fact.title): \(stateText(state))")
         case .field(let field, let value): L("\(fieldTitle(field)): \(value)")
+        case .layerState(let layer, let kind): L("\(layerName(layer)): \(layerStateText(kind))")
         case .anyOf(let options):
-            L("Any of: \(options.map { words($0, rule: rule, sources: sources) }.joined(separator: ", "))")
+            checkedWords(options) ?? L("Any of: \(anyOfList(options, rule: rule, sources: sources))")
         case .change(let filter): filter.kind.label
         case .noPrestage: L("No prestage")
+        }
+    }
+
+    private static func anyOfList(
+        _ options: [DevicePredicate], rule: StaleRule, sources: Set<DeviceSource>
+    ) -> String {
+        options.map { words($0, rule: rule, sources: sources) }.joined(separator: ", ")
+    }
+
+    /// "Managed reported" for the pair of an on and an off reading of one fact, and "Jamf
+    /// Protect checked" for a record and a no record of one layer: the two ends of "of the
+    /// Macs that said, or that were checked", which "Any of: Managed: On, Managed: Off" does
+    /// not say. Nil for any other options.
+    private static func checkedWords(_ options: [DevicePredicate]) -> String? {
+        guard options.count == 2 else { return nil }
+        switch (options[0], options[1]) {
+        case let (.reading(fact, .on), .reading(other, .off)) where fact == other:
+            return L("\(fact.title) reported")
+        case let (.layerState(layer, .record), .layerState(other, .noRecord)) where layer == other:
+            return L("\(layerName(layer)) checked")
+        default: return nil
         }
     }
 
@@ -117,12 +139,30 @@ enum DeviceListText {
         }
     }
 
+    static func layerName(_ layer: SecurityLayer) -> String {
+        switch layer {
+        case .protect: L("Jamf Protect")
+        case .securityCloud: L("Jamf Security Cloud")
+        }
+    }
+
+    static func layerStateText(_ kind: LayerState.Kind) -> String {
+        switch kind {
+        case .record: L("record")
+        case .noRecord: L("no record")
+        case .noIdentifier: L("no identifier")
+        case .ambiguous: L("ambiguous")
+        case .notCollected: L("not collected")
+        }
+    }
+
     static func fieldTitle(_ field: DeviceField) -> String {
         switch field {
         case .osVersion, .osMajor, .osRelease: L("OS")
         case .model: L("Model")
         case .modelFamily: L("Model family")
         case .enrollmentMethod: L("Enrollment method")
+        case .securityCloudRisk: L("Security Cloud risk")
         }
     }
 

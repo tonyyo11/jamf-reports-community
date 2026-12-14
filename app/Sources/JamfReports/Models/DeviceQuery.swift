@@ -114,6 +114,8 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
     case anyOf([DevicePredicate])
     case change(ChangeFilter)
     case noPrestage(EnrollmentSafetyNet.Stamps)
+    /// The layer's state for the device; a device with no entry for the layer matches nothing.
+    case layerState(SecurityLayer, LayerState.Kind)
 
     func matches(_ device: FleetDevice, resolved: DeviceQueryInputs) -> Bool {
         switch self {
@@ -133,6 +135,7 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         // Matches nothing while its set is still being resolved.
         case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false
         case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
+        case .layerState(let layer, let kind): return device.layers[layer]?.kind == kind
         }
     }
 
@@ -185,6 +188,9 @@ enum DeviceField: String, Codable, Sendable {
     case osMajor
     /// "15.4": the release, with "15.4.0" read as "15.4" as the macOS Distribution rows count it.
     case osRelease
+    /// The risk category of the device's Security Cloud row, keyed as the summary counts it
+    /// (`SecurityRiskRow.riskCounts`): trimmed and lower-cased; blank is none.
+    case securityCloudRisk
 
     func value(of device: FleetDevice) -> String? {
         switch self {
@@ -195,6 +201,10 @@ enum DeviceField: String, Codable, Sendable {
         case .osMajor:
             SummaryDeviceMaps.osMajorKey(platform: device.platform.rawValue, version: device.osVersion)
         case .osRelease: device.osVersion.map(OSVersionName.normalized)
+        case .securityCloudRisk:
+            device.securityCloud?.riskCategory
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                .flatMap { $0.isEmpty ? nil : $0 }
         }
     }
 }

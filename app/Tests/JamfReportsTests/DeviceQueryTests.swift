@@ -263,4 +263,132 @@ final class DeviceQueryTests: XCTestCase {
             DeviceQuery().navigationUserInfo(), destination: .devices))
         XCTAssertFalse(DeviceQuery.refusedLink(["tab": "devices"], destination: .devices))
     }
+
+    // MARK: - Layer state and the Security Cloud risk field
+
+    private func layered(
+        _ key: String, protect: LayerState? = nil, securityCloud: LayerState? = nil,
+        risk: String? = nil
+    ) -> FleetDevice {
+        var device = device(key)
+        if let protect { device.layers[.protect] = protect }
+        if let securityCloud { device.layers[.securityCloud] = securityCloud }
+        if let risk { device.securityCloud = SecurityCloudFacts(riskCategory: risk) }
+        return device
+    }
+
+    private func keys(_ predicate: DevicePredicate, in devices: [FleetDevice]) -> [String] {
+        DeviceQuery(predicates: [predicate]).apply(to: devices, resolved: .none).rows
+            .map(\.key).sorted()
+    }
+
+    func testLayerStateMatchesEachKind() {
+        let devices = [
+            layered("record", protect: .record),
+            layered("none", protect: .noRecord),
+            layered("noid", protect: .noIdentifier),
+            layered("many", protect: .ambiguous),
+            layered("off", protect: .notCollected(.neverCollected)),
+            layered("cloud", securityCloud: .record),
+        ]
+        XCTAssertEqual(keys(.layerState(.protect, .record), in: devices), ["record"])
+        XCTAssertEqual(keys(.layerState(.protect, .noRecord), in: devices), ["none"])
+        XCTAssertEqual(keys(.layerState(.protect, .noIdentifier), in: devices), ["noid"])
+        XCTAssertEqual(keys(.layerState(.protect, .ambiguous), in: devices), ["many"])
+        XCTAssertEqual(keys(.layerState(.protect, .notCollected), in: devices), ["off"],
+                       "the kind ignores the reason")
+        XCTAssertEqual(keys(.layerState(.securityCloud, .record), in: devices), ["cloud"],
+                       "a layer is read from its own entry")
+    }
+
+    func testAbsentLayerEntryMatchesNothing() {
+        let devices = [device("a"), layered("b", securityCloud: .record)]
+        for kind in [LayerState.Kind.record, .noRecord, .noIdentifier, .ambiguous, .notCollected] {
+            XCTAssertEqual(keys(.layerState(.protect, kind), in: devices), [], "\(kind)")
+        }
+    }
+
+    /// `reading(.protectConnection, .notReported)` also holds a paired Mac whose Protect status
+    /// is blank; the layer state does not, so a Mac with a record is never "no record".
+    func testPairedMacWithBlankProtectStatusIsRecordNotNoRecord() {
+        var paired = layered("paired", protect: .record)
+        paired.readings[.protectConnection] = .notReported
+        XCTAssertEqual(keys(.reading(.protectConnection, .notReported), in: [paired]), ["paired"])
+        XCTAssertEqual(keys(.layerState(.protect, .record), in: [paired]), ["paired"])
+        XCTAssertEqual(keys(.layerState(.protect, .noRecord), in: [paired]), [])
+    }
+
+    func testDeviceWithNoIdentifierIsNotNoRecord() {
+        let noID = layered("noid", protect: .noIdentifier, securityCloud: .noIdentifier)
+        XCTAssertEqual(keys(.layerState(.protect, .noRecord), in: [noID]), [])
+        XCTAssertEqual(keys(.layerState(.securityCloud, .noRecord), in: [noID]), [])
+        XCTAssertEqual(keys(.anyOf([.layerState(.protect, .record), .layerState(.protect, .noRecord)]),
+                            in: [noID]), [], "it is not among the Macs the layer checked")
+    }
+
+    func testLayerStatePredicateRoundTripsThroughCodable() throws {
+        let query = DeviceQuery(platforms: [.macOS], predicates: [
+            .layerState(.securityCloud, .ambiguous),
+            .anyOf([.layerState(.protect, .record), .layerState(.protect, .noRecord)]),
+            .field(.securityCloudRisk, "high"),
+        ])
+        let decoded = try JSONDecoder().decode(DeviceQuery.self, from: JSONEncoder().encode(query))
+        XCTAssertEqual(decoded, query)
+        XCTAssertEqual(DeviceQuery(userInfo: query.navigationUserInfo()), query)
+    }
+
+    /// The text a saved query or a link stores. Pinned by hand: a round trip passes for any
+    /// encoding, so it would not catch a renamed case or raw value.
+    func testEncodedJSONOfALayerStateQueryIsFixed() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = String(decoding: try encoder.encode(
+            DevicePredicate.layerState(.protect, .noRecord)), as: UTF8.self)
+        XCTAssertEqual(json, #"{"layerState":{"_0":"protect","_1":"noRecord"}}"#)
+    }
+
+    func testEncodedJSONOfAFieldSecurityCloudRiskQueryIsFixed() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = String(decoding: try encoder.encode(
+            DevicePredicate.field(.securityCloudRisk, "high")), as: UTF8.self)
+        XCTAssertEqual(json, #"{"field":{"_0":"securityCloudRisk","_1":"high"}}"#)
+    }
+
+    func testSecurityLayerAndLayerStateKindRawValuesAreTheLiteralStrings() {
+        XCTAssertEqual(SecurityLayer.protect.rawValue, "protect")
+        XCTAssertEqual(SecurityLayer.securityCloud.rawValue, "securityCloud")
+        let kinds: [LayerState.Kind: String] = [
+            .record: "record", .noRecord: "noRecord", .noIdentifier: "noIdentifier",
+            .ambiguous: "ambiguous", .notCollected: "notCollected",
+        ]
+        for (kind, raw) in kinds { XCTAssertEqual(kind.rawValue, raw) }
+        XCTAssertEqual(kinds.count, 5)
+        let states: [LayerState] = [
+            .record, .noRecord, .noIdentifier, .ambiguous, .notCollected(.turnedOff),
+        ]
+        XCTAssertEqual(states.map(\.kind.rawValue),
+                       ["record", "noRecord", "noIdentifier", "ambiguous", "notCollected"])
+    }
+
+    func testSecurityCloudRiskFieldTrimsAndLowercases() {
+        let devices = [
+            layered("a", risk: " High "), layered("b", risk: "HIGH"), layered("c", risk: "Medium"),
+            layered("d", risk: "  "),
+        ]
+        XCTAssertEqual(DeviceField.securityCloudRisk.value(of: devices[0]), "high")
+        XCTAssertEqual(keys(.field(.securityCloudRisk, "high"), in: devices), ["a", "b"])
+        XCTAssertEqual(keys(.field(.securityCloudRisk, "medium"), in: devices), ["c"])
+        XCTAssertNil(DeviceField.securityCloudRisk.value(of: devices[3]),
+                     "a blank category is no category, as the summary's counts read it")
+    }
+
+    func testSecurityCloudRiskIsNilWithoutFacts() {
+        var noCategory = layered("b")
+        noCategory.securityCloud = SecurityCloudFacts()
+        XCTAssertNil(DeviceField.securityCloudRisk.value(of: layered("a", securityCloud: .noRecord)))
+        XCTAssertNil(DeviceField.securityCloudRisk.value(of: noCategory))
+        XCTAssertEqual(keys(.field(.securityCloudRisk, ""), in: [noCategory]), [],
+                       "an absent value matches no value, not the empty one")
+    }
 }
