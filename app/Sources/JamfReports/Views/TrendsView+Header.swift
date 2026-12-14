@@ -110,6 +110,7 @@ extension TrendsView {
         let isBadTrend = verdict == .worse
 
         return Button {
+            opening.userPicked()
             withMotionSafeAnimation(.snappy(duration: 0.25)) { metric = m }
         } label: {
             HStack(spacing: 8) {

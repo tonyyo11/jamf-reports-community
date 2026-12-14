@@ -18,6 +18,9 @@ struct TrendsView: View {
     var trendStore: TrendStore { workspaceStore.trendStore }
     @State var bridge = CLIBridge()
     @State var metric: TrendSeries.Metric = .stability
+    /// When the opening rule runs (`OpeningFigureState`); not private, the pill action is in
+    /// `TrendsView+Header`.
+    @State var opening = OpeningFigureState()
     /// Bumped to re-run the keyed load task (refresh, archive).
     @State var reloadCount = 0
     @State var range: TrendRange = .w4
@@ -393,8 +396,18 @@ struct TrendsView: View {
         // cancels the scan in flight.
         .task(id: TrendsLoadKey(profile: workspaceStore.profile, demoMode: workspaceStore.demoMode,
                                 reloads: reloadCount)) {
+            let entry = OpeningFigureState.Entry(
+                profile: workspaceStore.profile, demoMode: workspaceStore.demoMode)
+            opening.begin(entry: entry)
             ensureOfferedMetric()
-            await loadTrendsOffMain()
+            if workspaceStore.demoMode {
+                // The load returns at once in demo, and the demo fleet's newest day has mobile.
+                openFigure(afterApplyFor: entry, newestHasMobile: true)
+            } else if trendStore.isLoaded(for: entry.profile) {
+                // Re-entry: the cached history is already on screen, so do not wait for the scan.
+                openFigure(afterApplyFor: entry, newestHasMobile: newestHasMobile)
+            }
+            await loadTrendsOffMain(entry: entry)
         }
         .onChange(of: range) { _, newValue in
             // A managed default stays as the profile sets it; the picker changes this view only.
@@ -420,10 +433,30 @@ struct TrendsView: View {
         }
     }
 
+    /// Whether the newest loaded summary carries a `mobile` block: only when it does not can
+    /// the backfill change the newest counts.
+    private var newestHasMobile: Bool { trendStore.filteredSummaries.last?.mobile != nil }
+
+    /// Opens on the largest platform's first figure when the state says the rule runs now.
+    private func openFigure(afterApplyFor entry: OpeningFigureState.Entry, newestHasMobile: Bool) {
+        ensureOfferedMetric()
+        if opening.afterApply(entry: entry, newestHasMobile: newestHasMobile) {
+            openOnLargestPlatform()
+        }
+    }
+
+    private func openOnLargestPlatform() {
+        let platforms = pickerPlatforms
+        let groups = TrendMetricGroups.grouped(pickerMetrics, platforms: platforms)
+        if let figure = TrendOpeningFigure.openingMetric(groups: groups, platforms: platforms) {
+            metric = figure
+        }
+    }
+
     /// Run the trend-store disk scan OFF the main thread, then publish on the
     /// main actor — keeps entering Trends from freezing the UI. Cached charts
     /// stay visible while it runs.
-    private func loadTrendsOffMain() async {
+    private func loadTrendsOffMain(entry: OpeningFigureState.Entry) async {
         guard !workspaceStore.demoMode else { return }
         let profile = workspaceStore.profile
         // Profile switch: drop the previous tenant's data so the loading state
@@ -435,7 +468,15 @@ struct TrendsView: View {
         }.value
         // The range as it is now: a range picked during the scan already filtered the store.
         trendStore.apply(snapshot, profile: profile, range: range, generation: generation)
+        // A cancelled task would run the rule over a cleared store, which offers every Mac figure.
+        if !Task.isCancelled, trendStore.isLoaded(for: profile) {
+            openFigure(afterApplyFor: entry, newestHasMobile: newestHasMobile)
+        }
         await trendStore.backfillHistory(profile: profile)
+        if !Task.isCancelled, trendStore.isLoaded(for: profile),
+           opening.afterBackfill(entry: entry) {
+            openOnLargestPlatform()
+        }
     }
 
     /// First-load placeholder: shown only while the initial scan runs with no
@@ -460,7 +501,7 @@ struct TrendsView: View {
 /// sections read the screen's own state, so a preview shows the whole page, not one section.
 @MainActor
 func trendsPreview(_ metric: TrendSeries.Metric = .stability) -> some View {
-    TrendsView(metric: metric)
+    TrendsView(metric: metric, opening: OpeningFigureState(done: true))
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
         .background(Theme.Colors.winBG)
