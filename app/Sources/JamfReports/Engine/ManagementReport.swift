@@ -34,8 +34,7 @@ enum ManagementReport {
 
     /// Gap and warning findings only, gaps first, each in `Finding` order, Macs by name.
     static func detailRows(
-        _ health: ManagementHealth, now: Date, percent: PercentFormat,
-        calendar: Calendar = .current
+        _ health: ManagementHealth, now: Date, calendar: Calendar = .current
     ) -> [DetailRow] {
         let findings = Finding.allCases.filter { $0.kind != .neutral }
             .sorted { ($0.kind == .gap ? 0 : 1) < ($1.kind == .gap ? 0 : 1) }
@@ -44,13 +43,13 @@ enum ManagementReport {
             let records = (health.figures[finding]?.records ?? []).sorted {
                 ($0.name, $0.serial) < ($1.name, $1.serial)
             }
-            return records.map { detailRow($0, finding, health, today: today, percent: percent, calendar: calendar) }
+            return records.map { detailRow($0, finding, health, today: today, calendar: calendar) }
         }
     }
 
     private static func detailRow(
         _ record: DeviceInventoryRecord, _ finding: Finding, _ health: ManagementHealth,
-        today: Date, percent: PercentFormat, calendar: Calendar
+        today: Date, calendar: Calendar
     ) -> DetailRow {
         func dated(_ expiry: Date?) -> DetailRow {
             let days = expiry.flatMap {
@@ -81,7 +80,8 @@ enum ManagementReport {
                 record: record, finding: finding,
                 value: used.map {
                     // 89.6 beside a critical level of 90 must not print as "90%".
-                    percent.text($0, beside: Double(health.diskLevels.critical)) + " used"
+                    PercentFormat.whole.text($0, beside: Double(health.diskLevels.critical))
+                        + " used"
                 } ?? "", days: nil)
         default:
             return DetailRow(record: record, finding: finding, value: "No", days: nil)

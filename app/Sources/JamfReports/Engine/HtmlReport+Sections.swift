@@ -751,7 +751,7 @@ extension HtmlReport {
             ])
             barCards.append(HtmlSectionFormatters.SectionCard(
                 name: agent.name,
-                value: pct.map { config.percentFormat.text($0) } ?? "\u{2014}",
+                value: pct.map { PercentFormat.whole.text($0) } ?? "\u{2014}",
                 sublabel: agent.reporting > 0
                     ? "\(agent.installed) of \(total) installed"
                     : "no Mac reports \(agent.column)"

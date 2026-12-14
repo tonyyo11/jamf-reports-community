@@ -270,7 +270,7 @@ struct HtmlReport: Sendable {
         let colorCls = pct >= 95 ? "compliance-hero-green"
                        : pct >= 80 ? "compliance-hero-amber"
                        : "compliance-hero-red"
-        let pctStr = config.percentFormat.text(pct)
+        let pctStr = PercentFormat.whole.text(pct)
         let label = "\(pctStr) Computer Compliance &middot; \(failing) of \(total) "
             + "computer\(total == 1 ? "" : "s") have failures"
         return """

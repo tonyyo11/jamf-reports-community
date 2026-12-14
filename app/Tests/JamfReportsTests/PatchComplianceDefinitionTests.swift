@@ -236,11 +236,10 @@ final class PatchComplianceDefinitionTests: XCTestCase {
         let dash = try dashboard(patchRows: threeTitleSnapshotRows)
         try dash.writeCompliancePosture()
 
-        // 78.689 prints in the report's default format (one decimal); the old title average
-        // rendered 70%.
+        // 78.689 rounds to 79%; the old title average rendered 70%.
         XCTAssertEqual(
             try sheetValue(dash, sheet: "Compliance Posture", labelPrefix: "Patch Compliance"),
-            "78.7%")
+            "79%")
     }
 
     func testComplianceSheetRowIsADashWhenNoTitleHasDevices() throws {
