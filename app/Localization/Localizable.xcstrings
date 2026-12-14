@@ -38087,6 +38087,46 @@
         }
       }
     },
+    "Archive folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier d'archive"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella di archivio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーカイブフォルダ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta de arquivo"
+          }
+        }
+      }
+    },
     "Archive generated successfully" : {
       "localizations" : {
         "de" : {
@@ -49104,7 +49144,7 @@
         }
       }
     },
-    "Colour-blind safe" : {
+    "Color-blind safe" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49144,7 +49184,7 @@
         }
       }
     },
-    "Colour-blind safe uses six hues that stay apart for red-green and blue-yellow colour blindness. It also colours compliance bands from blue (Pass) to orange (High)." : {
+    "Color-blind safe uses six hues that stay apart for red-green and blue-yellow color blindness. It also colors compliance bands from blue (Pass) to orange (High)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49184,7 +49224,7 @@
         }
       }
     },
-    "Colours" : {
+    "Colors" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -71872,6 +71912,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indicadores do gráfico de comparação"
+          }
+        }
+      }
+    },
+    "File name prefix" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Präfix der Dateinamen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefijo de los nombres de archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préfixe des noms de fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefisso dei nomi file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル名の接頭辞"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefixo dos nomes de arquivo"
           }
         }
       }
@@ -112684,46 +112764,6 @@
         }
       }
     },
-    "Organisation name" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name der Organisation"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre de la organización"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom de l’organisation"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nome dell’organizzazione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "組織名"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nome da organização"
-          }
-        }
-      }
-    },
     "Organization" : {
       "localizations" : {
         "de" : {
@@ -112760,6 +112800,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Organização"
+          }
+        }
+      }
+    },
+    "Organization name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name der Organisation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la organización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de l’organisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome dell’organizzazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "組織名"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome da organização"
           }
         }
       }
@@ -129545,6 +129625,46 @@
         }
       }
     },
+    "Runs to keep" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufzubewahrende Läufe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuciones que conservar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécutions à conserver"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esecuzioni da conservare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持する実行数"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Execuções a manter"
+          }
+        }
+      }
+    },
     "SAVED — VALIDATION FAILED, RETRY" : {
       "localizations" : {
         "de" : {
@@ -141487,7 +141607,7 @@
         }
       }
     },
-    "Standard colours" : {
+    "Standard colors" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -147512,7 +147632,7 @@
         }
       }
     },
-    "The gateway does not recognise this environment ID. Copy the platform environment ID from Jamf Account: open the integration and click the environment pill in Integration details. A tenant ID or client ID here is rejected." : {
+    "The gateway does not recognize this environment ID. Copy the platform environment ID from Jamf Account: open the integration and click the environment pill in Integration details. A tenant ID or client ID here is rejected." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -147552,7 +147672,7 @@
         }
       }
     },
-    "The gateway recognises this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. Jamf Reports reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant." : {
+    "The gateway recognizes this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. Jamf Reports reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -147592,7 +147712,7 @@
         }
       }
     },
-    "The gateway recognises this tenant ID, but it is not a Jamf Pro tenant. If it is Jamf School, set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it is Jamf Protect or Jamf Security Cloud, Jamf Reports cannot report from it on its own: Jamf Protect is added to a Jamf Pro or Jamf School workspace (Data Sources › Add Jamf Protect), and Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own." : {
+    "The gateway recognizes this tenant ID, but it is not a Jamf Pro tenant. If it is Jamf School, set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it is Jamf Protect or Jamf Security Cloud, Jamf Reports cannot report from it on its own: Jamf Protect is added to a Jamf Pro or Jamf School workspace (Data Sources › Add Jamf Protect), and Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -148490,7 +148610,7 @@
         }
       }
     },
-    "The macOS donuts on Overview and Security Posture show the %lld versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version." : {
+    "The macOS donuts on Overview and Security Posture show the %lld versions with the most Macs, and the newest release, and put the rest in one gray Other slice. The details list every version." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160195,7 +160315,7 @@
         }
       }
     },
-    "Volume purchasing licences" : {
+    "Volume purchasing licenses" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {

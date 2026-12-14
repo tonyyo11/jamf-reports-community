@@ -353,16 +353,17 @@ struct ConfigView: View {
     /// sidebar expanded, and a wider row pushes the sidebar off the window.
     private var tabStrip: some View {
         ViewThatFits(in: .horizontal) {
-            segments(\.label)
-            segments(\.shortLabel)
-            ScrollView(.horizontal, showsIndicators: false) { segments(\.shortLabel) }
+            segments(\.label, scrolls: false)
+            segments(\.shortLabel, scrolls: false)
+            ScrollView(.horizontal, showsIndicators: false) { segments(\.shortLabel, scrolls: false) }
         }
     }
 
-    private func segments(_ label: KeyPath<ConfigTab, String>) -> some View {
+    private func segments(_ label: KeyPath<ConfigTab, String>, scrolls: Bool) -> some View {
         SegmentedControl(
             selection: Binding(get: { shownTab }, set: { tab = $0 }),
-            options: offeredTabs.map { ($0, $0[keyPath: label], $0.icon) }
+            options: offeredTabs.map { ($0, $0[keyPath: label], $0.icon) },
+            scrollsWhenNarrow: scrolls
         )
     }
 
@@ -1027,7 +1028,7 @@ private struct OutputTab: View {
             for: .xlsx, profile: ws.profile,
             schoolMode: ws.environmentProducts.has(.jamfSchool), prefix: prefix)
         return VStack(alignment: .leading, spacing: 4) {
-            FieldLabel(label: "file_prefix")
+            FieldLabel(label: L("File name prefix"), trailing: "file_prefix")
             PNPTextField(
                 value: $ws.configState.filePrefix,
                 placeholder: ExportNaming.defaultFilePrefix, mono: true)
@@ -1047,7 +1048,7 @@ private struct OutputTab: View {
             Card(padding: 18) {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader(title: L("Output Directory")).padding(.bottom, 14)
-                    FieldLabel(label: "output_dir")
+                    FieldLabel(label: L("Output folder"), trailing: "output_dir")
                     HStack(spacing: 6) {
                         PNPTextField(value: $ws.configState.outputDir, mono: true)
                         PNPButton(title: "", icon: "folder", size: .md) {
@@ -1056,7 +1057,7 @@ private struct OutputTab: View {
                     }
                     FieldHelp(text: L("Relative paths resolve from config.yaml's folder"))
                     VStack(alignment: .leading, spacing: 4) {
-                        FieldLabel(label: "archive_dir")
+                        FieldLabel(label: L("Archive folder"), trailing: "archive_dir")
                         HStack(spacing: 6) {
                             PNPTextField(value: $ws.configState.archiveDir, mono: true)
                             PNPButton(title: "", icon: "folder", size: .md) {
@@ -1082,7 +1083,7 @@ private struct OutputTab: View {
                     )
                     Divider().background(Theme.Hairline.standard).padding(.vertical, 10)
                     VStack(alignment: .leading, spacing: 4) {
-                        FieldLabel(label: "keep_latest_runs")
+                        FieldLabel(label: L("Runs to keep"), trailing: "keep_latest_runs")
                         PNPTextField(value: $ws.configState.keepLatestRuns, mono: true)
                             .frame(width: 80)
                     }
@@ -1112,7 +1113,7 @@ private struct OutputTab: View {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: L("Branding"))
                         VStack(alignment: .leading, spacing: 4) {
-                            FieldLabel(label: L("Organisation name"))
+                            FieldLabel(label: L("Organization name"))
                             PNPTextField(value: $ws.configState.orgName, placeholder: ws.org.name)
                         }
                         VStack(alignment: .leading, spacing: 4) {

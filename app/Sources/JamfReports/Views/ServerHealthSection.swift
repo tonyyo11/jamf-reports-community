@@ -28,7 +28,7 @@ struct ServerHealthSection: View {
                         }
                     }
                     if health.volumePurchasing != .notCollected {
-                        rowView(title: L("Volume purchasing licences"),
+                        rowView(title: L("Volume purchasing licenses"),
                                 fact: health.volumePurchasing)
                     }
                     if health.notifications != .notCollected {

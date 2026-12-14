@@ -157,6 +157,10 @@ versions in this repository map to git tags.
 - Stale-data warnings now go by how often each source is collected: a warning shows after three missed collects of that source. That is 36 hours for data refreshed every 12 hours (as before), 6 days for inventory data collected every 2 days, and 21 days for the weekly per-device scan. Screen banners and freshness chips used 36 hours for everything, and the Overview's inventory and scan prompt used 2 days, so weekly scan data read as stale days before its next run. This changes when the banner shows on Extension Attributes, Groups & Searches, Offline Outreach, Compliance Benchmarks, OS Updates, DDM and the Profiles part of Policies & Profiles.
 
 - Double-click or Return on a report in Generated opens it, as Open in its right-click menu does.
+- Config's Output & Branding fields say what they are (Output folder, Archive folder, File name prefix, Runs to keep) with the config key beside them, as Thresholds does.
+- Config's tab strip switches to short tab names and then scrolls when the window is narrow, instead of cutting the last tab's name off.
+- Settings > Connections shows each connection's host on one line and its type and sign-in method on the next, shortened in the middle with the full text on hover instead of breaking mid-word.
+- On-screen text uses American spelling (color, organization, gray, licenses, recognize). Config keys such as `colour_blind_safe` (which still accepts `color_blind_safe`), the workbook, the CLI and log lines keep their wording.
 
 ### Removed
 

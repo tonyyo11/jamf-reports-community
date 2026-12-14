@@ -413,7 +413,12 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(c.name).font(.footnote.weight(.medium))
                                     .foregroundStyle(isUnsupported ? Theme.Text.disabled(contrast) : Theme.Text.primary)
-                                Mono(text: "\(c.url) · \(profileType(c))", size: 10.5)
+                                // Host and type on their own lines, each on one line: a combined
+                                // string wrapped mid-host ("meridian.jam/fcloud...") and mid-name.
+                                Mono(text: c.url, size: 10.5)
+                                    .lineLimit(1).truncationMode(.middle).help(c.url)
+                                Mono(text: profileType(c), size: 10.5)
+                                    .lineLimit(1).truncationMode(.tail).help(profileType(c))
                                 tokenStatusLabel(for: c.name)
                             }
                             Spacer()
@@ -799,7 +804,7 @@ struct SettingsView: View {
                     label: L("Group small macOS versions"),
                     sub: ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey)
                         ? ManagedPreference.note
-                        : L("The macOS donuts on Overview and Security Posture show the \(OSVersionName.donutSlices) versions with the most Macs, and the newest release, and put the rest in one grey Other slice. The details list every version."),
+                        : L("The macOS donuts on Overview and Security Posture show the \(OSVersionName.donutSlices) versions with the most Macs, and the newest release, and put the rest in one gray Other slice. The details list every version."),
                     trailing: PNPToggle(isOn: $groupsSmallOSVersions)
                         .disabled(ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey))
                 )
