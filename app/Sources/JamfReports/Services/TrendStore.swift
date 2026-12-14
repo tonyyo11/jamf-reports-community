@@ -23,6 +23,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         didSet {
             newestTwoSummaries = Self.newestTwo(of: allSummaries)
             overviewChangesCache = nil
+            readCaches = .init()
         }
     }
     private(set) var filteredSummaries: [DailySummary] = [] {
@@ -30,7 +31,18 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             latestComplianceIsProxy = filteredSummaries.filter { $0.compliancePct != nil }
                 .max { $0.date < $1.date }?.complianceIsProxy == true
             refreshHistoryReaders()
+            readCaches = .init()
         }
+    }
+
+    /// What `points(metric:)` and `offers(_:)` answered for the loaded history: the Trends picker
+    /// asks both for every figure on each body pass, and a year of days is 18 ms of that in an
+    /// optimized build. Cleared when either summary list changes; the mSCP band trend reads the
+    /// selected baseline too and is never kept.
+    @ObservationIgnored private var readCaches = ReadCaches()
+    private struct ReadCaches {
+        var points: [TrendSeries.Metric: [TrendPoint]] = [:]
+        var offers: [TrendSeries.Metric: Bool] = [:]
     }
     /// The platforms that head the Trends picker, over all loaded history and not the shown
     /// range. Stored, not computed: the picker reads it in a view body.
@@ -363,11 +375,14 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// crowdstrike, stability) are omitted when nil while keeping each value
     /// attached to its original snapshot date.
     func points(metric: TrendSeries.Metric) -> [TrendPoint] {
-        filteredSummaries.compactMap { summary -> TrendPoint? in
+        if let kept = readCaches.points[metric] { return kept }
+        let built = filteredSummaries.compactMap { summary -> TrendPoint? in
             guard let value = value(for: metric, in: summary) else { return nil }
             return TrendPoint(
                 date: summary.parsedDate, value: value, share: Self.share(metric, in: summary))
         }
+        if metric != .mscpBandTrend { readCaches.points[metric] = built }
+        return built
     }
 
     /// `points(metric:)` for a tile that states the CURRENT figure: empty when the newest summary
@@ -524,6 +539,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// mobile metric needs a day that carries it, a Mac metric a day with Macs. With no history
     /// loaded yet every Mac metric stays offered, so a load in flight keeps the selection.
     func offers(_ metric: TrendSeries.Metric) -> Bool {
+        if let kept = readCaches.offers[metric] { return kept }
+        let answer = offersUncached(metric)
+        readCaches.offers[metric] = answer
+        return answer
+    }
+
+    private func offersUncached(_ metric: TrendSeries.Metric) -> Bool {
         if metric.isMobile || metric.isPlatformLine || metric.isProtect || metric.isSecurityCloud
             || metric.isServerHealth || metric.isDeployment {
             return allSummaries.contains { value(for: metric, in: $0) != nil }

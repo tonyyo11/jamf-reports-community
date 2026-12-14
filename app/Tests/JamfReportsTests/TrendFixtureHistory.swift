@@ -20,17 +20,32 @@ enum TrendFixtureHistory {
         "ios": [18: "18.4"], "tvos": [18: "18.4"], "visionos": [2: "2.4"],
     ]
 
-    static func date(_ day: Int) -> String { String(format: "2026-11-%02d", day + 1) }
+    /// Day 0 is 2026-11-01; days past November roll into later months.
+    static func date(_ day: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let first = calendar.date(from: DateComponents(year: 2026, month: 11, day: 1))
+            ?? .distantPast
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        formatter.timeZone = calendar.timeZone
+        return formatter.string(from: calendar.date(byAdding: .day, value: day, to: first) ?? first)
+    }
 
-    static func summaries() -> [DailySummary] { (0..<dayCount).map(summary) }
+    static func summaries() -> [DailySummary] { summaries(days: dayCount) }
 
-    private static func summary(_ day: Int) -> DailySummary {
+    /// `days` summaries on consecutive dates, the fourteen-day shape repeated, for timing.
+    static func summaries(days: Int) -> [DailySummary] {
+        (0..<days).map { summary($0 % dayCount, dated: $0) }
+    }
+
+    private static func summary(_ day: Int, dated: Int) -> DailySummary {
         let recorded = !(2...3).contains(day)
         let fromDay4 = day >= 4
         let mobile = recorded ? MobileSummary.build(
             mobileDevices(day), latestByFeed: latestByFeed, staleDays: 30, now: now) : nil
         return DailySummary(
-            date: date(day), totalDevices: 100, fileVaultPct: 90, compliancePct: nil,
+            date: date(dated), totalDevices: 100, fileVaultPct: 90, compliancePct: nil,
             staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
             source: "jamf-cli", mobileDeviceCount: mobile?.managed, mobile: mobile,
             protectComputerCount: fromDay4 ? 2500 : nil,
@@ -40,7 +55,7 @@ enum TrendFixtureHistory {
             securityCloudMatched: fromDay4 ? .init(met: 1129 - (dayCount - 1 - day) * 3, of: 2000)
                 : nil,
             serverCredentialExpiries: fromDay4
-                ? ["token": CredentialExpiryEntry(expires: "2027-03-01", asOf: date(day))] : nil,
+                ? ["token": CredentialExpiryEntry(expires: "2027-03-01", asOf: date(dated))] : nil,
             jamfProNotificationCount: fromDay4 ? 3 : nil,
             lapsPendingCount: fromDay4 ? 2 : nil,
             appInstallersHealth: fromDay4 ? DeploymentSummaryGroup(

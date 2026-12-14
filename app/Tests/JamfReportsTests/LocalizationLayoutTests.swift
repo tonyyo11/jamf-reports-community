@@ -165,6 +165,39 @@ final class LocalizationLayoutTests: XCTestCase {
         Self.replacement = nil
         XCTAssertTrue(overflows.isEmpty, "wider than \(Int(width)) pt: \(overflows)")
     }
+
+    /// The grouped Trends picker over `TrendFixtureHistory` at both widths under each language:
+    /// a heading or button row wider than the page and than its English self is a failure.
+    func testTrendPickerFitsInEveryLanguage() throws {
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JRC_PREVIEW_OUT"]
+            ?? NSTemporaryDirectory() + "jrc-l10n-layout", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-l10n-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        _ = Self.swizzle
+        Localization.useAppLanguage()
+        let store = TrendStore(summaries: TrendFixtureHistory.summaries(), range: .all)
+        var englishHeight: [CGFloat: CGFloat] = [:]
+        var problems: [String] = []
+        for language in ["en"] + LocalizationCatalogTests.languages {
+            Self.replacement = language == "en" ? nil : try bundle(for: language, in: folder)
+            let groups = TrendPickerRenderTests.fixtureGroups(store)
+            for width in [PageScaffold<EmptyView>.minSupportedWidth, 960] {
+                let size = try TrendPickerRenderTests.render(
+                    groups, width: width, language: language,
+                    to: out.appendingPathComponent("\(language)-trend-picker-\(Int(width)).png"),
+                    series: { store.points(metric: $0).map(\.value) })
+                if language == "en" { englishHeight[width] = size.height }
+                if size.width > width + 1 {
+                    problems.append("\(language) \(Int(width)): needs \(Int(size.width)) pt")
+                }
+                print("trend picker \(language) \(Int(width)) pt: \(Int(size.height)) pt high, "
+                    + "English \(Int(englishHeight[width] ?? 0)) pt")
+            }
+        }
+        Self.replacement = nil
+        XCTAssertTrue(problems.isEmpty, "\(problems)")
+    }
 }
 
 extension Bundle {

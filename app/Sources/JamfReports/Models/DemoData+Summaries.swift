@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Each demo workspace's history: the Trends series, the Overview score cards and Fleet
 /// Overview's summaries. A series a workspace's products cannot fill is absent, never zero,
@@ -14,15 +15,19 @@ extension DemoData {
         Dictionary(cliProfiles.map { ($0.name, buildTrends(for: $0.name)) },
                    uniquingKeysWith: { first, _ in first })
 
-    /// The mobile platforms `workspace`'s demo history holds, in Trends' heading order, stored per
-    /// demo workspace so a view body never rebuilds the summaries they come from.
+    /// The mobile platforms `workspace`'s demo history holds, in Trends' heading order. Built for
+    /// the workspace asked about on first read and kept, so a view body never rebuilds the
+    /// summaries they come from, and the first read does not build every demo workspace's.
     static func platforms(for workspace: String) -> [TrendPlatform] {
-        platformsByWorkspace[workspace] ?? platformsByWorkspace[org.profile] ?? []
+        let key = cliProfiles.contains { $0.name == workspace } ? workspace : org.profile
+        if let kept = platformCache.withLock({ $0[key] }) { return kept }
+        let built = TrendPlatforms.ordered(fleetSummaries(for: key))
+        platformCache.withLock { $0[key] = built }
+        return built
     }
 
-    private static let platformsByWorkspace: [String: [TrendPlatform]] =
-        Dictionary(cliProfiles.map { ($0.name, TrendPlatforms.ordered(fleetSummaries(for: $0.name))) },
-                   uniquingKeysWith: { first, _ in first })
+    private static let platformCache = OSAllocatedUnfairLock(
+        initialState: [String: [TrendPlatform]]())
 
     private static func buildTrends(for workspace: String) -> [TrendSeries.Metric: [Double]] {
         let environment = environmentProducts(for: workspace)
