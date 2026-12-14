@@ -1205,6 +1205,20 @@ struct TrendSeries: Identifiable, Sendable {
         /// The Trends heading a figure sits under. `platform` is one mobile platform's own lines.
         enum Group: Hashable, Sendable {
             case macs, allMobile, platform(String), protect, securityCloud, server, deployment
+
+            /// The heading's words. A platform word is a fixed English name shown as it is.
+            var title: String {
+                switch self {
+                case .macs: L("Macs")
+                case .allMobile: L("All mobile devices")
+                case .platform(let word):
+                    word == TrendPlatforms.otherKey ? L("Other mobile devices") : LShown(word)
+                case .protect: L("Jamf Protect")
+                case .securityCloud: L("Jamf Security Cloud")
+                case .server: L("Server")
+                case .deployment: L("Deployment")
+                }
+            }
         }
 
         /// No default, so a new figure needs a heading here (as `polarity` needs a direction).

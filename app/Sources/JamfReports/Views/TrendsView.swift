@@ -414,7 +414,8 @@ struct TrendsView: View {
     /// A workspace whose summary lacks the selected metric (School has no Mac figures) shows
     /// its first pill as the hero instead.
     private func ensureOfferedMetric() {
-        if !availableMetrics.contains(metric), let first = availableMetrics.first {
+        let offered = pickerMetrics
+        if !offered.contains(metric), let first = offered.first {
             metric = first
         }
     }

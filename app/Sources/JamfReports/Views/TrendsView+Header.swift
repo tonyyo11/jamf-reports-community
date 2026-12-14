@@ -64,17 +64,31 @@ extension TrendsView {
     // MARK: Metric picker pills
 
     var metricPicker: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(availableMetrics) { m in
-                metricPill(m)
-            }
-        }
+        TrendsMetricPicker(
+            groups: TrendMetricGroups.grouped(pickerMetrics, platforms: pickerPlatforms)
+        ) { metricPill($0) }
     }
 
     /// The metrics this workspace's Trends offers (`TrendMetricOffer`).
     var availableMetrics: [TrendSeries.Metric] {
+        offered(workspaceStore.availableMetrics)
+    }
+
+    /// `availableMetrics` plus the per-platform lines a day carries: what the picker, and so the
+    /// opening figure, choose from. The compared chart reads `availableMetrics`, not this.
+    var pickerMetrics: [TrendSeries.Metric] {
+        availableMetrics + offered(TrendMetricGroups.platformLines(for: pickerPlatforms))
+    }
+
+    /// The platforms that head the picker. Demo reads its own workspace's list, never the
+    /// shared store's, which can hold the last live workspace's history.
+    var pickerPlatforms: [TrendPlatform] {
+        workspaceStore.demoMode ? DemoData.platforms(for: workspaceStore.profile) : trendStore.platforms
+    }
+
+    private func offered(_ candidates: [TrendSeries.Metric]) -> [TrendSeries.Metric] {
         TrendMetricOffer.offered(
-            candidates: workspaceStore.availableMetrics, demoMode: workspaceStore.demoMode,
+            candidates: candidates, demoMode: workspaceStore.demoMode,
             isSchool: workspaceStore.isSchoolWorkspace, storeOffers: { trendStore.offers($0) },
             hasMSCPBandHistory: trendStore.hasMSCPBandHistory,
             hasPoints: { !points(for: $0).isEmpty })
@@ -159,5 +173,30 @@ extension TrendsView {
         ))
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .help("Show \(metricLabel(m)) trend")
+    }
+}
+
+/// The Trends buttons under their headings: a heading above each group's wrapping row of
+/// buttons. `TrendsView` hands it the groups of `TrendMetricGroups.grouped` and draws each
+/// button itself, so a button keeps reading the screen's state.
+struct TrendsMetricPicker<Pill: View>: View {
+    let groups: [(group: TrendSeries.Metric.Group, metrics: [TrendSeries.Metric])]
+    @ViewBuilder let pill: (TrendSeries.Metric) -> Pill
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(groups, id: \.group) { entry in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(entry.group.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .accessibilityAddTraits(.isHeader)
+                    FlowLayout(spacing: 8) {
+                        ForEach(entry.metrics) { pill($0) }
+                    }
+                }
+            }
+        }
     }
 }

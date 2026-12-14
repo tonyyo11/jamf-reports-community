@@ -64,6 +64,30 @@ final class TrendMetricOfferTests: XCTestCase {
                        "demo reads its own series, not the store")
     }
 
+    /// The demo offers a platform line only where its own series has points: the School demo
+    /// caches no SOFA feed, so none of its platforms has an OS-current line.
+    func testDemoOffersAPlatformLineOnlyWhereItsSeriesHasPoints() {
+        for workspace in [DemoData.org.profile, DemoData.schoolWorkspace] {
+            let lines = TrendMetricGroups.platformLines(for: DemoData.platforms(for: workspace))
+            XCTAssertFalse(lines.isEmpty, workspace)
+            let hasPoints: (TrendSeries.Metric) -> Bool = {
+                !TrendDemoSeries.points(for: $0, range: .all, workspace: workspace).isEmpty
+            }
+            let offered = TrendMetricOffer.offered(
+                candidates: lines, demoMode: true, isSchool: workspace == DemoData.schoolWorkspace,
+                storeOffers: { _ in false }, hasMSCPBandHistory: false, hasPoints: hasPoints)
+            XCTAssertEqual(offered, lines.filter(hasPoints), workspace)
+            XCTAssertFalse(offered.isEmpty, workspace)
+        }
+        let school = DemoData.schoolWorkspace
+        for platform in ["iPadOS", "tvOS"] {
+            XCTAssertTrue(TrendDemoSeries.points(
+                for: .mobilePlatform(platform, .osCurrent), range: .all, workspace: school).isEmpty)
+            XCTAssertFalse(TrendDemoSeries.points(
+                for: .mobilePlatform(platform, .managed), range: .all, workspace: school).isEmpty)
+        }
+    }
+
     /// The Trends tab and the filter agree on the demo workspace.
     func testTheDemoWorkspaceOffersWhatTheTabOffers() {
         let workspace = WorkspaceStore(demoMode: true)

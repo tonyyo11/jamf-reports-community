@@ -14,11 +14,24 @@ extension DemoData {
         Dictionary(cliProfiles.map { ($0.name, buildTrends(for: $0.name)) },
                    uniquingKeysWith: { first, _ in first })
 
+    /// The mobile platforms `workspace`'s demo history holds, in Trends' heading order, stored per
+    /// demo workspace so a view body never rebuilds the summaries they come from.
+    static func platforms(for workspace: String) -> [TrendPlatform] {
+        platformsByWorkspace[workspace] ?? platformsByWorkspace[org.profile] ?? []
+    }
+
+    private static let platformsByWorkspace: [String: [TrendPlatform]] =
+        Dictionary(cliProfiles.map { ($0.name, TrendPlatforms.ordered(fleetSummaries(for: $0.name))) },
+                   uniquingKeysWith: { first, _ in first })
+
     private static func buildTrends(for workspace: String) -> [TrendSeries.Metric: [Double]] {
         let environment = environmentProducts(for: workspace)
-        if environment.isSchool { return schoolTrends }
+        if environment.isSchool { return schoolTrends.merging(schoolPlatformTrends) { $1 } }
         var series = trends
-        if environment.composition != .macsOnly { series.merge(mobileTrends) { $1 } }
+        if environment.composition != .macsOnly {
+            series.merge(mobileTrends) { $1 }
+            series.merge(mobilePlatformTrends) { $1 }
+        }
         if environment.has(.protect) { series.merge(protectTrends) { $1 } }
         return series
     }
@@ -63,19 +76,45 @@ extension DemoData {
 
     // MARK: - Mobile
 
-    /// The 25 demo mobile devices' history, ending on `mobileSummary`.
-    private static let mobileTrends: [TrendSeries.Metric: [Double]] = endingOn(
+    private typealias SeriesSpec = (start: Double, jitter: Double, isCount: Bool)
+
+    private static let mobileSpecs: [TrendSeries.Metric: SeriesSpec] = [
+        .mobileManaged: (start: -4, jitter: 0.8, isCount: true),
+        .mobileOSCurrent: (start: -22, jitter: 4, isCount: false),
+        .mobilePasscode: (start: -10, jitter: 2, isCount: false),
+        .mobileSupervised: (start: -6, jitter: 1.5, isCount: false),
+        .mobileDataProtection: (start: -8, jitter: 2, isCount: false),
+        .mobileStale: (start: 3, jitter: 0.8, isCount: true),
+        .mobileJailbroken: (start: 0, jitter: 0, isCount: true),
+    ]
+
+    private static func mobileDay(_ mobile: MobileSummary?) -> DailySummary {
         DailySummary(date: "", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
                      staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
-                     mobile: mobileSummary), [
-            .mobileManaged: (start: -4, jitter: 0.8, isCount: true),
-            .mobileOSCurrent: (start: -22, jitter: 4, isCount: false),
-            .mobilePasscode: (start: -10, jitter: 2, isCount: false),
-            .mobileSupervised: (start: -6, jitter: 1.5, isCount: false),
-            .mobileDataProtection: (start: -8, jitter: 2, isCount: false),
-            .mobileStale: (start: 3, jitter: 0.8, isCount: true),
-            .mobileJailbroken: (start: 0, jitter: 0, isCount: true),
-        ], relative: true)
+                     mobile: mobile)
+    }
+
+    /// The 25 demo mobile devices' history, ending on `mobileSummary`.
+    private static let mobileTrends: [TrendSeries.Metric: [Double]] =
+        endingOn(mobileDay(mobileSummary), mobileSpecs, relative: true)
+
+    /// Each demo platform's cut of those figures, ending on its entry in `mobileSummary`.
+    private static let mobilePlatformTrends: [TrendSeries.Metric: [Double]] =
+        platformTrends(of: mobileSummary, specs: mobileSpecs)
+
+    /// `specs` for each platform entry of `mobile`, as `.mobilePlatform` series. A figure the
+    /// entry lacks (an Apple TV has no tvOS feed) gets no series.
+    private static func platformTrends(
+        of mobile: MobileSummary?, specs: [TrendSeries.Metric: SeriesSpec]
+    ) -> [TrendSeries.Metric: [Double]] {
+        let perPlatform: [TrendSeries.Metric: SeriesSpec] = (mobile?.platforms ?? [:]).keys
+            .reduce(into: [:]) { out, word in
+                for figure in TrendSeries.MobileFigure.allCases {
+                    out[.mobilePlatform(word, figure)] = specs[figure.metric]
+                }
+            }
+        return endingOn(mobileDay(mobile), perPlatform, relative: true)
+    }
 
     // MARK: - Jamf School
 
@@ -93,12 +132,18 @@ extension DemoData {
                 start: Double(stale + 9), end: Double(stale), jitter: 2,
                 pinnedLast: Double(stale))).map { max($0, 0) }
         }
-        return series.merging(endingOn(summary, [
-            .mobileManaged: (start: -28, jitter: 2, isCount: true),
-            .mobileSupervised: (start: -5, jitter: 1, isCount: false),
-            .mobileStale: (start: 6, jitter: 1.5, isCount: true),
-        ], relative: true)) { $1 }
+        return series.merging(endingOn(summary, schoolMobileSpecs, relative: true)) { $1 }
     }()
+
+    private static let schoolMobileSpecs: [TrendSeries.Metric: SeriesSpec] = [
+        .mobileManaged: (start: -28, jitter: 2, isCount: true),
+        .mobileSupervised: (start: -5, jitter: 1, isCount: false),
+        .mobileStale: (start: 6, jitter: 1.5, isCount: true),
+    ]
+
+    /// Each School platform's cut of the same figures, ending on its entry in `schoolSummary`.
+    private static let schoolPlatformTrends: [TrendSeries.Metric: [Double]] =
+        platformTrends(of: schoolSummary?.mobile, specs: schoolMobileSpecs)
 
     // MARK: - Helpers
 
@@ -107,7 +152,7 @@ extension DemoData {
     /// 0-100, counts are whole and never negative.
     private static func endingOn(
         _ summary: DailySummary,
-        _ specs: [TrendSeries.Metric: (start: Double, jitter: Double, isCount: Bool)],
+        _ specs: [TrendSeries.Metric: SeriesSpec],
         relative: Bool = false
     ) -> [TrendSeries.Metric: [Double]] {
         specs.reduce(into: [:]) { series, entry in
