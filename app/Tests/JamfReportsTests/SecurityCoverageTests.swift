@@ -273,6 +273,17 @@ final class SecurityCoverageTests: XCTestCase {
         ])
     }
 
+    func testASingleRowShareAndAOneHourLimitReadInTheSingular() {
+        let lines = SecurityCoverageText.matchLines(compute(
+            protect: protectMatch(1, of: 1), cloud: cloudMatch(met: 1, of: 1)))
+        XCTAssertTrue(lines.contains("Protect match: 1 of 1 Protect computer"))
+        XCTAssertTrue(lines.contains("Security Cloud match: 1 of 1 Security Cloud device"))
+        XCTAssertEqual(SecurityCoverageText.withheldLine(hours: 1),
+                       "Not matched: the inventory is more than 1 hour older than this list.")
+        XCTAssertEqual(SecurityCoverageText.withheldLine(hours: 2),
+                       "Not matched: the inventory is more than 2 hours older than this list.")
+    }
+
     func testTheLeadSentencePluralises() throws {
         let macs = try XCTUnwrap(compute().macs)
         XCTAssertEqual(SecurityCoverageText.leadText(macs), "1 of 4 Macs have every layer")

@@ -230,7 +230,9 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             return [SecurityCoverageText.withheldLine(hours: hours)]
         case .share(let share, let other, let unrecognised):
             var lines = [share.map {
-                L("\($0.met) of \($0.of) Security Cloud devices match a Jamf Pro device.")
+                $0.of == 1
+                    ? L("\($0.met) of 1 Security Cloud device matches a Jamf Pro device.")
+                    : L("\($0.met) of \($0.of) Security Cloud devices match a Jamf Pro device.")
             } ?? L("No match figure yet: no inventory device or no row with an identifier.")]
             if other > 0 { lines.append(SecurityCoverageText.otherPlatformText(other)) }
             if unrecognised > 0 {

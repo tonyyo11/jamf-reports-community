@@ -20974,6 +20974,46 @@
         }
       }
     },
+    "%lld of 1 Security Cloud device matches a Jamf Pro device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Security-Cloud-Gerät entspricht einem Jamf-Pro-Gerät."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 dispositivo de Security Cloud coincide con un dispositivo de Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil Security Cloud sur 1 correspond à un appareil Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo Security Cloud su 1 corrisponde a un dispositivo Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud のデバイス 1 台中 %lld 台が Jamf Pro のデバイスと一致しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 dispositivo do Security Cloud corresponde a um dispositivo do Jamf Pro."
+          }
+        }
+      }
+    },
     "%lld of 1 computer" : {
       "localizations" : {
         "de" : {
@@ -107130,6 +107170,46 @@
         }
       }
     },
+    "Not matched: the inventory is more than 1 hour older than this list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht zugeordnet: Das Inventar ist mehr als 1 Stunde älter als diese Liste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin coincidencias: el inventario es más de 1 hora más antiguo que esta lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de correspondance : l'inventaire a plus de 1 heure de plus que cette liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna corrispondenza: l'inventario è più vecchio di questo elenco di oltre 1 ora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合なし: インベントリがこの一覧より 1 時間以上古くなっています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem correspondência: o inventário é mais de 1 hora mais antigo que esta lista."
+          }
+        }
+      }
+    },
     "Not measured" : {
       "localizations" : {
         "de" : {
@@ -121096,6 +121176,46 @@
         }
       }
     },
+    "Protect match: %lld of 1 Protect computer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect-Zuordnung: %lld von 1 Protect-Computer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Protect: %lld de 1 ordenador de Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Protect : %lld sur 1 ordinateur Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Protect: %lld su 1 computer Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect との一致: Protect のコンピュータ 1 台中 %lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Protect: %lld de 1 computador do Protect"
+          }
+        }
+      }
+    },
     "Protect published no signature versions" : {
       "localizations" : {
         "de" : {
@@ -135056,6 +135176,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correspondência do Security Cloud: %lld de %lld dispositivos do Security Cloud"
+          }
+        }
+      }
+    },
+    "Security Cloud match: %lld of 1 Security Cloud device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Zuordnung: %lld von 1 Security-Cloud-Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Security Cloud: %lld de 1 dispositivo de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Security Cloud : %lld sur 1 appareil Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Security Cloud: %lld su 1 dispositivo Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud との一致: Security Cloud のデバイス 1 台中 %lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Security Cloud: %lld de 1 dispositivo do Security Cloud"
           }
         }
       }

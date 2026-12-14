@@ -387,7 +387,9 @@ enum SecurityCoverageText {
     /// "Not matched: the inventory is more than N hours older than this list." on the row and on
     /// the Security Cloud part's card.
     static func withheldLine(hours: Int) -> String {
-        L("Not matched: the inventory is more than \(hours) hours older than this list.")
+        hours == 1
+            ? L("Not matched: the inventory is more than 1 hour older than this list.")
+            : L("Not matched: the inventory is more than \(hours) hours older than this list.")
     }
 
     static func otherPlatformText(_ count: Int) -> String {
@@ -423,9 +425,12 @@ enum SecurityCoverageText {
 
     private static func matchLine(_ layer: SecurityLayer, _ share: MobileSummary.Share) -> String {
         switch layer {
-        case .protect: L("Protect match: \(share.met) of \(share.of) Protect computers")
+        case .protect:
+            share.of == 1 ? L("Protect match: \(share.met) of 1 Protect computer")
+                : L("Protect match: \(share.met) of \(share.of) Protect computers")
         case .securityCloud:
-            L("Security Cloud match: \(share.met) of \(share.of) Security Cloud devices")
+            share.of == 1 ? L("Security Cloud match: \(share.met) of 1 Security Cloud device")
+                : L("Security Cloud match: \(share.met) of \(share.of) Security Cloud devices")
         }
     }
 

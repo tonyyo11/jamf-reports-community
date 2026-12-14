@@ -179,6 +179,19 @@ final class SecurityCloudPartTests: XCTestCase {
         XCTAssertNil(model.categories.first?.query, "nothing to open for 0 devices")
     }
 
+    func testTheMatchCardReadsInTheSingularForOneRow() {
+        XCTAssertEqual(
+            SecurityCloudPartModel.matchLines(
+                .share(MobileSummary.Share(met: 1, of: 1), otherPlatformRows: 0,
+                       unrecognisedPlatformRows: 0)).first,
+            "1 of 1 Security Cloud device matches a Jamf Pro device.")
+        XCTAssertEqual(
+            SecurityCloudPartModel.matchLines(
+                .share(MobileSummary.Share(met: 1, of: 2), otherPlatformRows: 0,
+                       unrecognisedPlatformRows: 0)).first,
+            "1 of 2 Security Cloud devices match a Jamf Pro device.")
+    }
+
     func testWithheldKeepsRowCountsAndDropsDevicesAndQueries() {
         let model = make(
             read: rows(["HIGH", "HIGH"]), devices: [device("a", category: "HIGH")], withheld: 168)
