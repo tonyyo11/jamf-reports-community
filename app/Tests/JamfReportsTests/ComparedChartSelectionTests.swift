@@ -34,12 +34,10 @@ final class ComparedChartSelectionTests: XCTestCase {
         XCTAssertEqual(ComparedChartSelection.toggling(.patch, in: [.patch]), [.patch])
     }
 
-    func testTheDefaultsKeepTheirOwnMetricColours() {
-        for (metric, slot) in zip(ComparedChartSelection.defaults, ComparedChartSelection.slots)
-            .prefix(3) {
-            XCTAssertEqual(ChartPalette.hex(slot: slot, scheme: .dark),
-                           ChartPalette.hex(forMetric: metric, scheme: .dark), "\(metric)")
-        }
+    /// Only the first line keeps its metric's colour; the others are picked to stay apart.
+    func testTheFirstLineKeepsFileVaultsColour() {
+        XCTAssertEqual(ChartPalette.hex(slot: ComparedChartSelection.slots[0], scheme: .dark),
+                       ChartPalette.hex(forMetric: .fileVault, scheme: .dark))
     }
 
     func testALineBreaksWhereItsDefinitionChanged() {

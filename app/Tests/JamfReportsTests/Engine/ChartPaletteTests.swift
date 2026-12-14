@@ -108,8 +108,8 @@ final class ChartPaletteTests: XCTestCase {
     }
 
     /// Status colours say ok/warn/danger and nothing else: no series colour may be one exactly.
-    /// Near matches are accepted (the FileVault green and the stale orange sit beside the
-    /// status green and amber); a metric's meaning is in its label and legend, and CLAUDE.md's
+    /// Near matches are accepted (the stale orange sits beside the status amber; green has
+    /// its own test below); a metric's meaning is in its label and legend, and CLAUDE.md's
     /// rule is that a series never *borrows* `Theme.Colors`, which this still catches.
     func testNoSeriesColourIsAStatusColour() {
         let status: Set<UInt32> = [0x30D158, 0xFF9F0A, 0xFF453A, 0xFFA39A, 0xFFCE7A, 0x0A84FF]
@@ -121,6 +121,26 @@ final class ChartPaletteTests: XCTestCase {
                         : ChartPalette.hex(agentSlot: slot - ChartPalette.slotCount,
                                            shade: shade, scheme: scheme)
                     XCTAssertFalse(status.contains(hex))
+                }
+            }
+        }
+    }
+
+    /// Green is the status colour: no standard slot, in any shade, sits in the green hues
+    /// (HSV hue 75 to 165 degrees with real saturation), so a series never reads as "ok".
+    func testNoStandardSlotIsGreen() {
+        ChartPalette.$reportColourSet.withValue(.standard) {
+            for slot in 0..<ChartPalette.slotCount {
+                for shade in 0..<ChartPalette.shadeCount {
+                    for scheme in [ChartPalette.Scheme.dark, .light] {
+                        let hex = ChartPalette.hex(slot: slot, shade: shade, scheme: scheme)
+                        let color = NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                                            green: CGFloat((hex >> 8) & 0xFF) / 255,
+                                            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+                        let hue = color.hueComponent * 360
+                        XCTAssertFalse(hue >= 75 && hue <= 165 && color.saturationComponent > 0.25,
+                                       "\(scheme) slot \(slot).\(shade) is green")
+                    }
                 }
             }
         }

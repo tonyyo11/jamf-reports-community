@@ -8,13 +8,12 @@ enum ComparedChartSelection {
     static let defaults: [TrendSeries.Metric] = [.fileVault, .firewall, .osCurrent, .patch]
 
     /// Colour slot by line position, so any four lines differ, in both colour sets, for
-    /// colour-blind readers too (`ChartColourVisionTests`). The first three defaults keep the
-    /// colours their metrics have elsewhere. The fourth line takes slot 4 in the standard set,
-    /// since patch compliance's own slot (3) is too close to macOS current's (2) for red-green
-    /// colour blindness, and slot 3 (blue) in the colour-blind-safe set, where slot 4 is a
-    /// light orange beside the first line's orange.
+    /// colour-blind readers too (`ChartColourVisionTests`). The first line keeps FileVault's
+    /// colour; the rest are chosen for the four to stay apart, since the metrics' own colours
+    /// (orchid, coral, blue, pink) cannot all be told apart from one another for red-green colour
+    /// blindness once no slot is green. The colour-blind-safe set keeps its own picks.
     static var slots: [Int] {
-        [6, 11, 2, ChartPalette.colourSet == .colourBlindSafe ? 3 : 4]
+        ChartPalette.colourSet == .colourBlindSafe ? [6, 11, 2, 3] : [6, 10, 5, 1]
     }
 
     /// The stored choice as written: unknown raw values are skipped, never removed from it.

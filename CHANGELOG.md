@@ -75,6 +75,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- No chart series is drawn in green any more, since green means "ok" on its own. FileVault, Jamf Protect agent behind and mobile passcode use orchid, and Firewall and mobile supervised use coral, on the Trends charts and tiles, the Overview and everywhere else a figure has a colour.
 - The Devices list leads each name with a small outlined glyph for the device: a laptop for a Mac, a tablet for an iPad, a phone for an iPhone, a TV for an Apple TV and a headset for a Vision Pro. A device of no known platform gets a dashed question mark. The glyph is grey and is not read out by VoiceOver, since the Platform column already says it.
 - An Overview score card whose figure is over your alert level now has an amber border, and its caption says so in place of the comparison day ("Below 80% · since Nov 12 (32 days measured)"), matching the Issues list. A share or score card turns red only when it falls by at least one point, so a small wobble no longer looks like a failure.
 - The Overview's Recent Activity table ends after its last Mac instead of padding with empty rows. Its Failed Rules column shows each count in a neutral pill and keeps PASS in teal, because how many rules a Mac fails depends on the size of the baseline.
