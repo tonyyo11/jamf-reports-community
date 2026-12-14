@@ -252,8 +252,12 @@ struct AlertLevel: Equatable, Sendable {
     static func load(profile: String) -> [AlertLevel] {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return [] }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let config = try? ConfigLoader.load(from: url) else { return [] }
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        guard let config = try? ConfigLoader.load(from: url) else {
+            AppLogger.event(
+                .ui, .error, "config.yaml does not decode: Trends shows no alert levels")
+            return []
+        }
         return levels(in: config.alerts)
     }
 }

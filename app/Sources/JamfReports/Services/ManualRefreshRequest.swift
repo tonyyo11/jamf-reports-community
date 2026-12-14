@@ -7,6 +7,8 @@ import Foundation
 /// quit cannot stop every scheduled run after it.
 enum ManualRefreshRequest {
     static let lifetime: TimeInterval = 2_100
+    /// A request is a timestamp and a workspace name; anything larger is not one.
+    private static let maxBytes = 4_096
 
     static func url(appSupport: URL = AppSupport.directory()) -> URL {
         appSupport.appendingPathComponent("refresh-requested", isDirectory: false)
@@ -39,8 +41,13 @@ enum ManualRefreshRequest {
         let file = url(appSupport: appSupport)
         var lines = [ISO8601Time.string(now)]
         if let workspace { lines += [workspace, full ? "full" : "tiers"] }
-        try? AtomicInstall.write(
-            Data(lines.joined(separator: "\n").utf8), to: file, mode: 0o600)
+        do {
+            try AtomicInstall.write(
+                Data(lines.joined(separator: "\n").utf8), to: file, mode: 0o600)
+        } catch {
+            // A lost request means the scheduled run does not yield its lock.
+            AppLogger.event(.schedule, .error, "manual refresh request not written: \(error)")
+        }
     }
 
     static func clear(appSupport: URL = AppSupport.directory()) {
@@ -49,7 +56,9 @@ enum ManualRefreshRequest {
 
     /// A request posted within `lifetime`. One dated ahead of now is not trusted.
     static func pending(now: Date = Date(), appSupport: URL = AppSupport.directory()) -> Pending {
-        guard let text = try? String(contentsOf: url(appSupport: appSupport), encoding: .utf8)
+        guard let data = BoundedFile.readLogged(
+            url(appSupport: appSupport), limit: maxBytes, category: .schedule),
+            let text = String(data: data, encoding: .utf8)
         else { return .none }
         let lines = text.components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }

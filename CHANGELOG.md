@@ -297,6 +297,7 @@ versions in this repository map to git tags.
 - On a workspace marked shared only by `shared_workspace.enabled: true`, a config.yaml that does not decode no longer lets two Macs collect at the same time: the collect still takes the shared-workspace claim and checks for a peer's recent collect.
 - `jamf-reports schedules list` shows an all-profiles schedule's worst status across its workspaces, where it showed the first one's. STATUS is the fifth tab-separated field, in capitals, ahead of `(disabled)`.
 - Devices says when the No prestage list cannot be built because the enrollment snapshot is not collected, could not be read or is out of date, and when a "since last collect" list has no comparison to run. Before, either read as no matching devices.
+- The log now records a run that could not be written to Run History, a config.yaml that does not decode when Trends looks for alert levels, and a manual refresh request that could not be written.
 - The collect log counts a volume purchasing location whose id cannot be asked for.
 
 ## [2.12.0] - 2026-11-23
