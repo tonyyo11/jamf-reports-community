@@ -1056,4 +1056,114 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.activationLockEnabledCount, 0)
         XCTAssertEqual(snapshot.jailbreakDetectedCount, 0)
     }
+
+    // MARK: - Per-file entry points (change log step 2)
+
+    private func capturedBytes(_ path: String) throws -> Data {
+        try Data(contentsOf: TestFixtures.dir("jamf-cli-data/\(path)"))
+    }
+
+    /// The converted devices stand in for the rows: the row types are not Equatable.
+    private func devices(_ snapshot: MobileFleetService.Snapshot) -> [FleetDevice] {
+        FleetDeviceStore.mobileDevices(
+            snapshot, collected: Date(timeIntervalSince1970: 1_800_000_000), sites: [:]
+        ).map(\.device)
+    }
+
+    func testBytesEntryPointEqualsFileLoad() throws {
+        let list = TestFixtures.dir("jamf-cli-data/mobile-devices-list/mobile-devices-list.json")
+        let inventory = TestFixtures.dir(
+            "jamf-cli-data/mobile-device-inventory-details/mobile-device-inventory-details.json")
+        let fromFiles = MobileFleetService.load(
+            listURL: list, inventoryURL: inventory, profilesURL: nil)
+        let fromBytes = try MobileFleetService.snapshot(
+            listData: try Data(contentsOf: list), inventoryData: try Data(contentsOf: inventory))
+
+        XCTAssertFalse(fromFiles.lightDevices.isEmpty)
+        XCTAssertFalse(fromFiles.richDevices.isEmpty)
+        XCTAssertEqual(fromBytes.lightDevices.map(\.id), fromFiles.lightDevices.map(\.id))
+        XCTAssertEqual(fromBytes.richDevices.map(\.mobileDeviceId),
+                       fromFiles.richDevices.map(\.mobileDeviceId))
+        XCTAssertEqual(devices(fromBytes), devices(fromFiles))
+        XCTAssertEqual(fromBytes.isDetected, fromFiles.isDetected)
+        XCTAssertEqual(fromBytes.inventoryCollected, fromFiles.inventoryCollected)
+
+        let listOnly = try MobileFleetService.snapshot(
+            listData: try Data(contentsOf: list), inventoryData: nil)
+        XCTAssertEqual(listOnly.lightDevices.count, fromFiles.lightDevices.count)
+        XCTAssertTrue(listOnly.richDevices.isEmpty)
+        let none = try MobileFleetService.snapshot(listData: nil, inventoryData: nil)
+        XCTAssertFalse(none.isDetected)
+    }
+
+    /// `inventoryRows(at:)` answers nil for a file that did not read and one that did not decode;
+    /// the bytes entry point says which.
+    func testDecodeFailureThrowsUndecodableNotNil() throws {
+        let broken = Data("{\"not\": \"a list\"}".utf8)
+        XCTAssertThrowsError(
+            try MobileFleetService.snapshot(listData: broken, inventoryData: nil)
+        ) {
+            XCTAssertEqual(($0 as? SnapshotReadFailure)?.reason, .undecodable)
+        }
+        XCTAssertThrowsError(
+            try MobileFleetService.snapshot(listData: nil, inventoryData: broken)
+        ) {
+            XCTAssertEqual(($0 as? SnapshotReadFailure)?.reason, .undecodable)
+        }
+        let good = try capturedBytes("mobile-devices-list/mobile-devices-list.json")
+        XCTAssertThrowsError(try MobileFleetService.snapshot(listData: good, inventoryData: broken))
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mobile-broken-\(UUID().uuidString).json")
+        try broken.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertNil(MobileFleetService.inventoryRows(at: url))
+    }
+
+    func testInventoryChoiceOverBytesMatchesInventorySource() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mobile-choice-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let flatList = folder.appendingPathComponent("mobile-devices-list_20261102T060000.json")
+        let rich = folder.appendingPathComponent(
+            "mobile-device-inventory-details_20261101T060000.json")
+        let undecodable = folder.appendingPathComponent(
+            "mobile-device-inventory-details_20261103T060000.json")
+        try capturedBytes("mobile-devices-list/mobile-devices-list.json").write(to: flatList)
+        try capturedBytes(
+            "mobile-device-inventory-details/mobile-device-inventory-details.json"
+        ).write(to: rich)
+        try Data("nope".utf8).write(to: undecodable)
+
+        // The newer flat list has no inventory rows and the newest file does not decode: the
+        // older file that has rows is the one chosen.
+        let candidates = [flatList, rich, undecodable]
+        let fromFiles = try XCTUnwrap(MobileFleetService.inventorySource(among: candidates))
+        let fromBytes = try XCTUnwrap(MobileFleetService.inventoryChoice(among: candidates) {
+            try? Data(contentsOf: $0)
+        })
+        XCTAssertEqual(fromBytes.url, rich)
+        XCTAssertEqual(fromBytes.url, fromFiles.url)
+        XCTAssertFalse(fromBytes.devices.isEmpty)
+        XCTAssertEqual(
+            fromBytes.devices.map(\.mobileDeviceId), fromFiles.devices.map(\.mobileDeviceId))
+        XCTAssertEqual(fromBytes.data, fromFiles.data)
+
+        // Only the flat list: readable but empty, the newest readable file, still chosen.
+        let flatOnly = try XCTUnwrap(MobileFleetService.inventoryChoice(among: [flatList]) {
+            try? Data(contentsOf: $0)
+        })
+        XCTAssertEqual(flatOnly.url, flatList)
+        XCTAssertTrue(flatOnly.devices.isEmpty)
+        XCTAssertEqual(MobileFleetService.inventorySource(among: [flatList])?.url, flatList)
+
+        // Lazy: the older file is not asked for once the newest candidate has rows.
+        var asked: [URL] = []
+        _ = MobileFleetService.inventoryChoice(among: [rich, flatList]) { url in
+            asked.append(url)
+            return try? Data(contentsOf: url)
+        }
+        XCTAssertEqual(asked, [flatList, rich])
+    }
 }

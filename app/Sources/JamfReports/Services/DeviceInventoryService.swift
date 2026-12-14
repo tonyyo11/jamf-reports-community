@@ -36,10 +36,14 @@ enum DeviceInventoryService {
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
         warnings.append(contentsOf: linkedFolderWarnings(config: config, root: root))
-        var merger = DeviceRecordMerger()
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var unreadable: [String: String] = [:]
+        var computerRows: [[String: Any]] = []
+        var complianceRows: [[String: Any]] = []
+        var computersSource = "computers"
+        var complianceSource = "device-compliance"
+        var locations = LocationNames.Maps.empty
 
         if let computers = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
@@ -47,12 +51,13 @@ enum DeviceInventoryService {
             root: root
         ) {
             let before = warnings.count
-            if !loadComputersList(computers, root: root, into: &merger, warnings: &warnings,
-                                  staleThresholdDays: config.staleDeviceDays, now: now,
-                                  locations: LocationNames.load(
-                                      dataDir: config.jamfCLIDataDir, root: root)) {
+            locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
+            if let rows = jsonRows(from: computers, root: root, warnings: &warnings) {
+                computerRows = rows
+            } else {
                 unreadable["computers"] = refusal(warnings, since: before)
             }
+            computersSource = computers.lastPathComponent
             sourceFiles.append(displayPath(computers, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(computers))
         }
@@ -63,13 +68,20 @@ enum DeviceInventoryService {
             root: root
         ) {
             let before = warnings.count
-            if !loadDeviceCompliance(compliance, root: root, into: &merger, warnings: &warnings,
-                                     staleThresholdDays: config.staleDeviceDays, now: now) {
+            if let rows = jsonRows(from: compliance, root: root, warnings: &warnings) {
+                complianceRows = rows
+            } else {
                 unreadable["device-compliance"] = refusal(warnings, since: before)
             }
+            complianceSource = compliance.lastPathComponent
             sourceFiles.append(displayPath(compliance, root: root))
             newestSourceDate = maxDate(newestSourceDate, modificationDate(compliance))
         }
+
+        var merger = records(
+            computerRows: computerRows, complianceRows: complianceRows, snapshotDate: now,
+            locations: locations, staleThresholdDays: config.staleDeviceDays,
+            computersSource: computersSource, complianceSource: complianceSource)
 
         if let patchFailures = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
@@ -128,6 +140,33 @@ enum DeviceInventoryService {
             contactGapDays: config.contactGapDays,
             unreadable: unreadable
         )
+    }
+
+    /// The Mac records of one day's `computers` and `device-compliance` rows, merged one per Mac.
+    /// The one body of the newest-file load and of a per-day read: `snapshotDate` is the instant
+    /// the rows age against, and `computersSource` and `complianceSource` are the file names the
+    /// records and the left-out warning carry. The merger comes back open so a caller can add
+    /// more sources before taking `records` and `leftOutRows`.
+    static func records(
+        computerRows: [[String: Any]], complianceRows: [[String: Any]], snapshotDate: Date,
+        locations: LocationNames.Maps = .empty, staleThresholdDays: Int = 30,
+        computersSource: String = "computers", complianceSource: String = "device-compliance"
+    ) -> DeviceRecordMerger {
+        var merger = DeviceRecordMerger()
+        // Converted across the cores, merged in file order: the merge assigns record IDs.
+        // Safe across threads: the shared formatters are only read (DateFormatter is thread-safe
+        // since macOS 10.9), and each row builds its own record.
+        let computers = concurrentMap(computerRows) {
+            recordFromComputer($0, source: computersSource, staleThresholdDays: staleThresholdDays,
+                               now: snapshotDate, locations: locations)
+        }
+        for record in computers { merger.upsert(record) }
+        for item in complianceRows {
+            merger.upsert(recordFromCompliance(
+                item, source: complianceSource, staleThresholdDays: staleThresholdDays,
+                now: snapshotDate))
+        }
+        return merger
     }
 
     /// A merged record's `stale` from the stale rule. The merge keeps the newest source's
@@ -403,44 +442,6 @@ private extension DeviceInventoryService {
 // MARK: - Inventory sources
 
 private extension DeviceInventoryService {
-
-    static func loadComputersList(
-        _ url: URL,
-        root: URL,
-        into merger: inout DeviceRecordMerger,
-        warnings: inout [String],
-        staleThresholdDays: Int = 30,
-        now: Date = Date(),
-        locations: LocationNames.Maps = .empty
-    ) -> Bool {
-        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
-        let source = url.lastPathComponent
-        // Converted across the cores, merged in file order: the merge assigns record IDs.
-        // Safe across threads: the shared formatters are only read (DateFormatter is thread-safe
-        // since macOS 10.9), and each row builds its own record.
-        let records = concurrentMap(rows) {
-            recordFromComputer($0, source: source, staleThresholdDays: staleThresholdDays,
-                               now: now, locations: locations)
-        }
-        for record in records { merger.upsert(record) }
-        return true
-    }
-
-    static func loadDeviceCompliance(
-        _ url: URL,
-        root: URL,
-        into merger: inout DeviceRecordMerger,
-        warnings: inout [String],
-        staleThresholdDays: Int = 30,
-        now: Date = Date()
-    ) -> Bool {
-        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
-        for item in rows {
-            merger.upsert(recordFromCompliance(item, source: url.lastPathComponent,
-                                               staleThresholdDays: staleThresholdDays, now: now))
-        }
-        return true
-    }
 
     static func loadPatchFailures(
         _ url: URL,

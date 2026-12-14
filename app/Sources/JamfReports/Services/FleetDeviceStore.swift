@@ -426,28 +426,36 @@ final class FleetDeviceStore {
         // The filename stamp where there is one; the loader's date is the file's modified time.
         let collected = facts.judgedAt[.jamfProMobile] ?? mobile.snapshotDate ?? Date.distantPast
         if let date = mobile.snapshotDate { facts.collected[.jamfProMobile] = date }
-        let context = MobileFinding.Context(
-            latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
-            updateErrors: mobile.updateErrors)
         var seen = Set<String>()
-        if mobile.richDevices.isEmpty {
-            facts.mobile = mobile.lightDevices.map {
-                var device = FleetDeviceConverters.device(mobileRow: $0, collected: collected)
-                device.key = FleetDevice.unique(device.key, in: &seen)
-                return device
-            }
-        } else {
-            for item in mobile.richDevices {
-                var converted = FleetDeviceConverters.device(
-                    mobile: item, collected: collected, context: context, sites: sites)
-                converted.device.key = FleetDevice.unique(converted.device.key, in: &seen)
-                facts.mobile.append(converted.device)
-                facts.mobileFindings[converted.device.key] = converted.findings
-            }
+        for var entry in mobileDevices(mobile, collected: collected, sites: sites) {
+            entry.device.key = FleetDevice.unique(entry.device.key, in: &seen)
+            facts.mobile.append(entry.device)
+            if let findings = entry.findings { facts.mobileFindings[entry.device.key] = findings }
         }
         let records = facts.macRecords
         attachProtectFacts(&facts, protect: protect) {
             ProtectProCorrelation.build(protect: $0, pro: records)
+        }
+    }
+
+    /// The mobile devices of a snapshot as the converters build them, before `FleetDevice.unique`
+    /// suffixes a repeated key, so a caller can count the repeats first. The inventory rows when
+    /// there are any, else the light list, which carries no findings.
+    nonisolated static func mobileDevices(
+        _ mobile: MobileFleetService.Snapshot, collected: Date, sites: [String: String]
+    ) -> [(device: FleetDevice, findings: Set<MobileFinding>?)] {
+        guard !mobile.richDevices.isEmpty else {
+            return mobile.lightDevices.map {
+                (FleetDeviceConverters.device(mobileRow: $0, collected: collected), nil)
+            }
+        }
+        let context = MobileFinding.Context(
+            latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
+            updateErrors: mobile.updateErrors)
+        return mobile.richDevices.map {
+            let converted = FleetDeviceConverters.device(
+                mobile: $0, collected: collected, context: context, sites: sites)
+            return (converted.device, converted.findings)
         }
     }
 

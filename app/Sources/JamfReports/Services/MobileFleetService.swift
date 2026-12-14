@@ -538,15 +538,35 @@ struct MobileFleetService: Sendable {
     private static func inventoryRead(
         at url: URL, inside root: URL?
     ) -> (rows: [MobileDeviceInventoryItem], data: Data)? {
-        guard let data = BoundedFile.readLogged(url, inside: root) else { return nil }
+        guard let data = BoundedFile.readLogged(url, inside: root),
+              let rows = inventoryRows(from: data, file: url) else { return nil }
+        return (rows, data)
+    }
+
+    /// The inventory rows in a file's bytes: only the rows that carry an inventory section.
+    /// Throws `.undecodable` where `inventoryRows(at:)` returns nil for a read and a decode
+    /// failure alike.
+    static func inventoryRows(decoding data: Data) throws -> [MobileDeviceInventoryItem] {
         guard let devices = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
-        else {
+        else { throw SnapshotReadFailure(.undecodable) }
+        return devices.filter(carriesInventory)
+    }
+
+    private static func inventoryRows(from data: Data, file: URL) -> [MobileDeviceInventoryItem]? {
+        guard let rows = try? inventoryRows(decoding: data) else {
             AppLogger.collect.info(
-                "MobileFleetService: failed to decode \(url.lastPathComponent, privacy: .private)"
+                "MobileFleetService: failed to decode \(file.lastPathComponent, privacy: .private)"
             )
             return nil
         }
-        return (devices.filter(carriesInventory), data)
+        return rows
+    }
+
+    /// The light list's rows in a file's bytes; throws `.undecodable`.
+    static func listRows(decoding data: Data) throws -> [MobileDeviceListRow] {
+        guard let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data)
+        else { throw SnapshotReadFailure(.undecodable) }
+        return devices
     }
 
     /// The newest of `candidates` that holds inventory rows, by filename stamp. A newer
@@ -556,13 +576,23 @@ struct MobileFleetService: Sendable {
     static func inventorySource(
         among candidates: [URL], inside root: URL? = nil
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
+        inventoryChoice(among: candidates) { BoundedFile.readLogged($0, inside: root) }
+    }
+
+    /// The choice `inventorySource` makes, with the bytes of a candidate supplied by `bytes`
+    /// (nil: unreadable). `inventorySource` reads each file only when the walk reaches it; a
+    /// caller that already holds the bytes of a day's files returns them from the closure.
+    static func inventoryChoice(
+        among candidates: [URL], bytes: (URL) -> Data?
+    ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
         let newestFirst = FileManager.sortedBySnapshotAge(
             candidates.filter(FileManager.isSelectableSnapshot), newestFirst: true) { $0 }
         var readableButEmpty: (url: URL, data: Data)?
         for url in newestFirst {
-            guard let read = inventoryRead(at: url, inside: root) else { continue }
-            if !read.rows.isEmpty { return (url, read.rows, read.data) }
-            readableButEmpty = readableButEmpty ?? (url, read.data)
+            guard let data = bytes(url), let rows = inventoryRows(from: data, file: url)
+            else { continue }
+            if !rows.isEmpty { return (url, rows, data) }
+            readableButEmpty = readableButEmpty ?? (url, data)
         }
         return readableButEmpty.map { (url: $0.url, devices: [], data: $0.data) }
     }
@@ -627,6 +657,19 @@ struct MobileFleetService: Sendable {
         )
     }
 
+    /// The devices of one day's files, from bytes the caller already read: a nil argument is a
+    /// file the day does not have. Unlike the newest-file load, which logs a file that does not
+    /// decode and keeps the other kind, this throws `.undecodable`, so a caller comparing two days
+    /// never takes half a day for the whole.
+    static func snapshot(listData: Data?, inventoryData: Data?) throws -> Snapshot {
+        let light = try listData.map(listRows(decoding:))
+        let rich = try inventoryData.map(inventoryRows(decoding:))
+        let read = light != nil || rich != nil
+        return Snapshot(
+            isDetected: read, lightDevices: light ?? [], richDevices: rich ?? [], profiles: [],
+            sourceFile: nil, snapshotDate: nil, inventoryCollected: read)
+    }
+
     // MARK: - Summary count derivation
 
     /// Device count from a raw `mobile-devices-list` snapshot's bytes, for the
@@ -657,7 +700,7 @@ struct MobileFleetService: Sendable {
     ) -> [MobileDeviceListRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
-        guard let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data) else {
+        guard let devices = try? listRows(decoding: data) else {
             AppLogger.collect.info(
                 "MobileFleetService: failed to decode mobile-devices-list at \(url.lastPathComponent, privacy: .private)"
             )

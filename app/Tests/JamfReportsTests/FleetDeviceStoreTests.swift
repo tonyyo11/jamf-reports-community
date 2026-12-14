@@ -728,6 +728,36 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.factReads, reads, "a rules change reads no files")
         XCTAssertEqual(store.devices.first?.managementFindings, [])
     }
+
+    /// A repeated UDID: the change log counts the repeats before `unique` suffixes them, and the
+    /// device list still shows each one, the second as `#2`.
+    func testMobileDevicesBeforeUniqueKeepsRepeatedKeys() async throws {
+        let fixture = TestFixtures.dir(
+            "jamf-cli-data/mobile-device-inventory-details/mobile-device-inventory-details.json")
+        let all = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [[String: Any]])
+        let first = try XCTUnwrap(all.first { ($0["general"] as? [String: Any])?["udid"] != nil })
+        let udid = try XCTUnwrap((first["general"] as? [String: Any])?["udid"] as? String)
+        let rows = [first, first]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
+        let snapshot = try MobileFleetService.snapshot(
+            listData: nil, inventoryData: Data(json.utf8))
+
+        let before = FleetDeviceStore.mobileDevices(
+            snapshot, collected: Date(timeIntervalSince1970: 1_800_000_000), sites: [:])
+        let key = "udid:\(udid.lowercased())"
+        XCTAssertEqual(before.map(\.device.key), [key, key])
+        XCTAssertNotNil(before.first?.findings)
+
+        let profile = "fleetmobilerepeat"
+        let write = try makeWorkspace(profile, computers: "[]")
+        try write(json, MobileFleetService.legacyInventoryKind, "20261101T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(
+            store.devices.filter { $0.source == .jamfProMobile }.map(\.key).sorted(),
+            [key, key + "#2"])
+    }
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.

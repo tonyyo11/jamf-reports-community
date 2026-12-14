@@ -203,7 +203,7 @@ enum SchoolFleetService {
         return devicesSnapshot(rows: rows, date: date)
     }
 
-    private static func devicesSnapshot(rows: [[String: Any]], date: Date) -> Snapshot {
+    static func devicesSnapshot(rows: [[String: Any]], date: Date) -> Snapshot {
         var snapshot = Snapshot()
         let (members, trashed) = partitionFleet(rows)
         snapshot.devices = members.enumerated().map { device(from: $1, index: $0) }
@@ -261,13 +261,19 @@ enum SchoolFleetService {
     static func loadLocations(dataDir: URL) -> [String: String] {
         for kind in ["school-locations", "school_locations"] {
             guard case .rows(let rows, _) = readRows(kind: kind, in: dataDir) else { continue }
-            return rows.reduce(into: [:]) { acc, row in
-                let id = text(row, "id")
-                let name = nonEmpty(text(row, "name"), text(row, "locationName"))
-                if !id.isEmpty, !name.isEmpty { acc[id] = name }
-            }
+            return locations(rows: rows)
         }
         return [:]
+    }
+
+    /// Location ID to name from the rows of one `school-locations` file; a row with no ID or no
+    /// name is skipped.
+    static func locations(rows: [[String: Any]]) -> [String: String] {
+        rows.reduce(into: [:]) { acc, row in
+            let id = text(row, "id")
+            let name = nonEmpty(text(row, "name"), text(row, "locationName"))
+            if !id.isEmpty, !name.isEmpty { acc[id] = name }
+        }
     }
 
     static func overviewRow(from row: [String: Any]) -> OverviewRow? {
