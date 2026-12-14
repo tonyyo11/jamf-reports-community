@@ -217,7 +217,7 @@ the app copies it to `config.yaml.bak-<date-time>` beside it (the newest five
 are kept). The copy holds what the file holds except the webhook and timestamp
 authority addresses, and sits in the same folder, so on a synced workspace it
 syncs like config.yaml itself. Copies made before 2.10 still held the webhook
-address; from 2.13 it is removed from them in place once a day after a collect.
+address; from 3.0 it is removed from them in place once a day after a collect.
 
 **Keep every Mac on the same app version.** Versions before 2.7.0 order
 snapshots by modification date and prune backups without checking whose they
@@ -384,7 +384,7 @@ tail -f ~/Jamf-Reports/<profile>/automation/logs/*.log | nc -q1 siem.example.com
 Logs include timestamps, profile name, command, exit status, and error details — but NOT
 credential/secret material. As of this version credentials are masked in the log file itself
 when each line is written, not only when Run History displays it. Logs written before 2.10
-were not masked; from 2.13 they are masked in place once a day after a collect, keeping each
+were not masked; from 3.0 they are masked in place once a day after a collect, keeping each
 file's date, except a log written in the last six hours, one a run is still writing, or one
 an old schedule file still names.
 

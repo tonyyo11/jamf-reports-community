@@ -64,7 +64,7 @@ Or open Console.app and filter on the subsystem.
 
 ### Legacy cleanup log
 
-From 2.13 the app cleans up files earlier versions left on this Mac, outside every workspace.
+From 3.0 the app cleans up files earlier versions left on this Mac, outside every workspace.
 The background item does it after its scheduled runs, and the app does it when it opens. Each
 cleanup that changes something adds one line with counts, never file contents, to
 `~/Library/Logs/JamfReports/legacy-cleanup.log` (readable by your user account only, emptied

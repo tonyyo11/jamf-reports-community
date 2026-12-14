@@ -113,7 +113,7 @@ under the retire rules below, and the import writes one line with the counts to
 background item retires it after its schedule's next successful run.
 
 A hand-built one stays loaded at first: it now runs from the background item, but its old
-legacy file is still loaded too, so it can fire twice. From 2.13 the background item retires
+legacy file is still loaded too, so it can fire twice. From 3.0 the background item retires
 it on its own. After it runs that schedule to the end (not a run that was refused, skipped or
 stopped at its time budget; for a schedule over several workspaces, every workspace it ran
 finished, and a workspace it refuses or skips is not counted), it retires
@@ -274,7 +274,7 @@ holds the lock leaves no entry, and a manual collect is never counted as a sched
 
 A scheduled run gives the lock up between sources once it has held it for
 `jamf_cli.run_budget_minutes` (45 by default) and logs `stopped early` with what is left. From
-2.13 the background item **continues** that collect: at the next wake where the lock is free and
+3.0 the background item **continues** that collect: at the next wake where the lock is free and
 nothing else is due (within about five minutes), it runs again, collecting only the sources still
 due, and keeps doing so until everything has landed or local midnight. A continuation is not a
 retry: it does not use the 1, 2 and 4 hour retries kept for failures, and it is never turned into
