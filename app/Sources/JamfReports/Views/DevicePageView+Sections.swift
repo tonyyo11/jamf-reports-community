@@ -69,7 +69,7 @@ extension DevicePageView {
         if !device.reasons.isEmpty {
             section(L("Attention")) {
                 ForEach(device.reasons, id: \.self) { reason in
-                    Text(reason.title).font(.footnote).foregroundStyle(Theme.Colors.fg2)
+                    Text(reason.screenTitle).font(.footnote).foregroundStyle(Theme.Colors.fg2)
                 }
             }
         }

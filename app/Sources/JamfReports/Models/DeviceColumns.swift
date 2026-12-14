@@ -37,6 +37,37 @@ enum DeviceColumns {
         return columns
     }
 
+    /// The columns the on-screen table draws: `shown` less what the name cell's second line or
+    /// the glyph already says (model, platform), then capped so the table fits the 640 pt page
+    /// (name 200 + five at 70). A fact the query filters on comes first, then reason, last
+    /// contact, OS, serial, user, risk; the export keeps every `shown` column.
+    static func screenColumns(_ shown: [DeviceColumn], query: DeviceQuery) -> [DeviceColumn] {
+        let filtered = Set(query.predicates.compactMap { predicate -> DeviceFact? in
+            if case .reading(let fact, _) = predicate { fact } else { nil }
+        })
+        let priority: [DeviceColumn] = filtered.sorted { $0.rawValue < $1.rawValue }
+            .map(DeviceColumn.fact) + [.reason, .lastContact, .os, .serial, .user, .risk]
+        let keep = Set(priority.filter(shown.contains).prefix(maxDataColumns))
+        return shown.filter { $0 == .name || keep.contains($0) }
+    }
+
+    /// Columns after the name cell that fit 640 pt without a sideways scroll.
+    static let maxDataColumns = 5
+
+    /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.
+    static func nameDetail(_ device: FleetDevice) -> String {
+        let kind: String? = if device.readings[.sharedIPad] == .value(FleetDevice.on) {
+            L("Shared iPad")
+        } else if device.readings[.supervised] == .value(FleetDevice.on) {
+            L("Supervised")
+        } else if device.platform == .macOS {
+            L("Mac")
+        } else {
+            nil
+        }
+        return [device.model, kind].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     /// The `DeviceSort.column` a table column sorts by.
     static func sortColumn(_ column: DeviceColumn) -> String {
         switch column {
@@ -86,7 +117,8 @@ enum DeviceColumns {
             device.lastContact.map { lastContactText($0, export: export) }
                 ?? ageText(device.staleAge)
         case .risk: riskText(device)
-        case .reason: device.reasons.map(\.title).joined(separator: ", ")
+        case .reason:
+            device.reasons.map { export ? $0.title : $0.screenTitle }.joined(separator: ", ")
         case .fact(.fileVault) where fileVaultNoted
             && device.readings[.fileVault] == .value(FleetDevice.off):
             SecurityControlPolicy.hardwareEncryptedFileVaultOffShortLabel
@@ -125,12 +157,14 @@ enum DeviceColumns {
 
     /// A group's name in words: a reason's title, or "Not set" for no value. A School device
     /// outside Automated Device Enrollment has no location, so that group says why.
-    static func groupTitle(_ name: String, field: DeviceGroupField?) -> String {
+    static func groupTitle(
+        _ name: String, field: DeviceGroupField?, screen: Bool = false
+    ) -> String {
         if name.isEmpty {
             return field == .location
                 ? L("Not set: not in Automated Device Enrollment or no location") : L("Not set")
         }
-        if field == .reason { return AttentionReason.title(forKey: name) ?? name }
+        if field == .reason { return AttentionReason.title(forKey: name, screen: screen) ?? name }
         return name
     }
 
@@ -194,8 +228,15 @@ extension AttentionReason {
         }
     }
 
+    /// The reason as a screen shows it. `title` stays the export's wording; `highRisk` covers
+    /// Critical too, which only the screen says.
+    var screenTitle: String {
+        if case .highRisk = self { return L("High or critical risk") }
+        return title
+    }
+
     /// The group name for a `DeviceGroupField.reason` key, in words; nil for an unknown key.
-    static func title(forKey key: String) -> String? {
-        allInOrder.first { $0.key == key }?.title
+    static func title(forKey key: String, screen: Bool = false) -> String? {
+        allInOrder.first { $0.key == key }.map { screen ? $0.screenTitle : $0.title }
     }
 }

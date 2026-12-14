@@ -132,7 +132,7 @@ struct DeviceListView: View {
     @ViewBuilder private func rows(_ computed: DeviceListComputed) -> some View {
         if computed.result.total > 0 {
             DeviceTable(
-                result: computed.result, columns: computed.columns, field: computed.query.group,
+                result: computed.result, columns: computed.screenColumns, field: computed.query.group,
                 staleRule: workspace.configState.staleRule,
                 fileVaultNoted: store.fileVaultNoted(), sort: $query.sort,
                 onOpen: { page = .device($0) })
@@ -354,7 +354,7 @@ struct DeviceListView: View {
     nonisolated static func reasonMenuTitle(_ choice: ReasonChoice) -> String {
         switch choice {
         case .all: L("All reasons")
-        case .one(let reason): reason.title
+        case .one(let reason): reason.screenTitle
         case .several: L("Several reasons")
         }
     }
@@ -388,6 +388,9 @@ struct DeviceListComputed: Sendable {
     let inputs: DeviceQueryInputs
     let result: DeviceQueryResult
     let columns: [DeviceColumn]
+    /// `columns` as the table draws them (`DeviceColumns.screenColumns`); the export and the
+    /// not-collected line use `columns`.
+    let screenColumns: [DeviceColumn]
     let offered: [DeviceGroupField]
     let platformCounts: [(platform: DevicePlatform, count: Int)]
     /// The Reason menu's reasons, counted with every reason filter off; empty while it is hidden.
@@ -411,6 +414,7 @@ struct DeviceListComputed: Sendable {
         undated = query.shown?.figure == .activeMacs ? Self.undatedMacs(devices) : 0
         result = query.apply(to: devices, resolved: inputs)
         columns = DeviceColumns.shown(devices: devices, query: query)
+        screenColumns = DeviceColumns.screenColumns(columns, query: query)
         deviceNotCollected = DeviceListText.notCollected(in: result.rows, shown: columns)
         offered = DeviceQuery.offeredGroupFields(in: devices)
         // The menu counts what every filter but the platform keeps (the list itself when no

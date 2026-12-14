@@ -30,10 +30,20 @@ struct DeviceCell: View {
     private var nameCell: some View {
         HStack(spacing: 8) {
             DevicePlatformGlyph(platform: device.platform)
-            Text(DeviceColumns.text(.name, of: device, fileVaultNoted: fileVaultNoted))
-                .lineLimit(1)
-                .foregroundStyle(Theme.Colors.fg)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(DeviceColumns.text(.name, of: device, fileVaultNoted: fileVaultNoted))
+                    .lineLimit(1)
+                    .foregroundStyle(Theme.Colors.fg)
+                let detail = DeviceColumns.nameDetail(device)
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(.footnote)
+                        .lineLimit(1)
+                        .foregroundStyle(Theme.Text.secondary)
+                }
+            }
         }
+        .padding(.vertical, 2)
     }
 
     /// Why a "Not collected" cell has no value; empty for any other cell.

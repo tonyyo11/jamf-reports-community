@@ -114,6 +114,39 @@ final class DeviceExportTests: XCTestCase {
             .contains(.fact(.fileVault)), "not reported is collected")
     }
 
+    /// The screen drops what the glyph and name line say and caps the rest at five; the export
+    /// keeps every shown column.
+    func testScreenColumnsFitTheMinimumWidth() {
+        var mac = device("a", fileVault: .value(FleetDevice.on))
+        mac.model = "MacBook Air"
+        mac.user = "u"
+        mac.riskLevel = .low
+        let pad = device("b", .iPadOS, passcode: .value(FleetDevice.on))
+        let shown = DeviceColumns.shown(devices: [mac, pad], query: DeviceQuery())
+        XCTAssertEqual(DeviceColumns.screenColumns(shown, query: DeviceQuery()),
+                       [.name, .serial, .os, .lastContact, .user, .risk])
+        let query = DeviceQuery(predicates: [.reading(.fileVault, .off)])
+        XCTAssertTrue(DeviceColumns.screenColumns(shown, query: query).contains(.fact(.fileVault)))
+    }
+
+    func testNameDetailIsModelThenKind() {
+        var mac = device("a")
+        mac.model = "MacBook Air"
+        XCTAssertEqual(DeviceColumns.nameDetail(mac), "MacBook Air · Mac")
+        var pad = device("b", .iPadOS)
+        pad.model = "iPad (10th generation)"
+        XCTAssertEqual(DeviceColumns.nameDetail(pad), "iPad (10th generation)")
+        pad.readings[.sharedIPad] = .value(FleetDevice.on)
+        XCTAssertEqual(DeviceColumns.nameDetail(pad), "iPad (10th generation) · Shared iPad")
+    }
+
+    /// The screen says "High or critical risk"; the export's Reason cell keeps "High risk".
+    func testHighRiskReasonIsRenamedOnScreenOnly() {
+        let high = device("a", reasons: [.highRisk])
+        XCTAssertEqual(DeviceColumns.text(.reason, of: high), "High or critical risk")
+        XCTAssertEqual(DeviceColumns.text(.reason, of: high, export: true), "High risk")
+    }
+
     func testTheRiskColumnIsTheLevelAndScore() {
         var rated = device("a")
         rated.riskLevel = .low

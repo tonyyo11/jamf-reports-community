@@ -5,7 +5,7 @@ enum DeviceListText {
     /// "Engineering · 12": the group's name and its rows. The list's total is in the page's
     /// kicker; "12 of 40" read as 40 devices in the group.
     static func groupHeader(_ group: DeviceGroup, field: DeviceGroupField?) -> String {
-        let title = DeviceColumns.groupTitle(group.name, field: field)
+        let title = DeviceColumns.groupTitle(group.name, field: field, screen: true)
         return L("\(title) · \(group.rows.count)")
     }
 
@@ -44,7 +44,7 @@ enum DeviceListText {
         switch predicate {
         case .needsAttention: L("Needs attention")
         case .reason(.stale): L("Stale: \(staleRule(rule, sources: sources))")
-        case .reason(let reason): reason.title
+        case .reason(let reason): reason.screenTitle
         // Fleet's last-seen bands (`FleetDeviceMapTile`) in its own words; under a day takes in
         // the negative days a future date gives.
         case .ageBand(let over, 0?, _) where over < 0: L("Last seen under a day")
@@ -110,8 +110,8 @@ enum DeviceListText {
         switch state {
         case .on: L("On")
         case .off: L("Off")
-        case .some: L("Some")
-        case .noneOf: L("None")
+        case .some: L("1 or more")
+        case .noneOf: L("none")
         case .notReported: L("Not reported")
         case .notCollected: L("Not collected")
         }

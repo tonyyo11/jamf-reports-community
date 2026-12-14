@@ -394,7 +394,7 @@ extension OverviewView {
         var label: String? {
             switch query?.predicates.first {
             case nil: nil
-            case .reason(let reason)?: reason.title
+            case .reason(let reason)?: reason.screenTitle
             case .reading(.patchFailures, _)?: L("Patch")
             case .reading(.fileVault, .off)?: L("FileVault off")
             case .reading(.sip, .off)?: L("SIP off")
