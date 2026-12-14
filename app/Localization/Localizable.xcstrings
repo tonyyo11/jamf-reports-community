@@ -5200,48 +5200,94 @@
         }
       }
     },
-    "%@ has failed %lld collect %@ in a row" : {
+    "%@ has failed %lld collect attempt in a row" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ist bei %lld Erfassung%@ in Folge fehlgeschlagen"
+            "value" : "%@ ist bei %lld Erfassungsversuch in Folge fehlgeschlagen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ has failed %2$lld collect %3$@ in a row"
+            "value" : "%1$@ has failed %2$lld collect attempt in a row"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado en la recopilación %lld %@ seguidas"
+            "value" : "%@ ha fallado en %lld intento de recopilación seguido"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : %lld échecs de collecte %@ d’affilée"
+            "value" : "%@ : %lld échec de collecte d’affilée"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallito la raccolta %lld %@ di fila"
+            "value" : "%@ ha fallito %lld tentativo di raccolta di fila"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@は収集に連続%2$lld%3$@失敗しました"
+            "value" : "%@は収集に連続%lld回失敗しました"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou em %lld %@ de coleta consecutivas"
+            "value" : "%@ falhou em %lld tentativa de coleta consecutiva"
+          }
+        }
+      }
+    },
+    "%@ has failed %lld collect attempts in a row" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist bei %lld Erfassungsversuchen in Folge fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has failed %2$lld collect attempts in a row"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha fallado en %lld intentos de recopilación seguidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : %lld échecs de collecte d’affilée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha fallito %lld tentativi di raccolta di fila"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は収集に連続%lld回失敗しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ falhou em %lld tentativas de coleta consecutivas"
           }
         }
       }
@@ -15338,6 +15384,46 @@
         }
       }
     },
+    "%lld declaration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Deklaration"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld declaración"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld déclaration"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dichiarazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件の宣言"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld declaração"
+          }
+        }
+      }
+    },
     "%lld declarations" : {
       "localizations" : {
         "de" : {
@@ -16156,6 +16242,46 @@
         }
       }
     },
+    "%lld factor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Faktor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld factor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld facteur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fattore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要素%lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fator"
+          }
+        }
+      }
+    },
     "%lld factors" : {
       "localizations" : {
         "de" : {
@@ -16398,6 +16524,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld a menos que em %@"
+          }
+        }
+      }
+    },
+    "%lld field" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Feld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld campo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld champ"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld campo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィールド%lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld campo"
           }
         }
       }
@@ -17388,6 +17554,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld está fora de %@. O app usa %lld%@."
+          }
+        }
+      }
+    },
+    "%lld item" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Objekt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elemento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld élément"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elemento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "項目%lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld item"
           }
         }
       }
@@ -21540,6 +21746,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld perfis com falhas."
+          }
+        }
+      }
+    },
+    "%lld record affected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Datensatz betroffen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld registro afectado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld enregistrement concerné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld record interessato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影響を受けるレコード%lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld registro afetado"
           }
         }
       }
@@ -113980,6 +114226,46 @@
         }
       }
     },
+    "Per-Mac snapshots could not be read, so these findings are not judged: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshots pro Mac konnten nicht gelesen werden, daher werden diese Befunde nicht beurteilt: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer las instantáneas por Mac, por lo que estos hallazgos no se evalúan: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les instantanés par Mac n’ont pas pu être lus ; ces constats ne sont donc pas évalués : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere gli snapshot per Mac, quindi questi rilevamenti non vengono valutati: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macごとのスナップショットを読み込めなかったため、次の検出事項は判定されません: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os snapshots por Mac, então estes achados não foram avaliados: %@"
+          }
+        }
+      }
+    },
     "Per-OS Breakdown" : {
       "localizations" : {
         "de" : {
@@ -164351,6 +164637,46 @@
         }
       }
     },
+    "certificates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "certificados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "certificats"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "certificati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証明書"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "certificados"
+          }
+        }
+      }
+    },
     "check the app log" : {
       "localizations" : {
         "de" : {
@@ -165067,6 +165393,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível analisar o config.yaml — o arquivo pode estar corrompido. A página Config pode restaurar a configuração padrão."
+          }
+        }
+      }
+    },
+    "config.yaml could not be read, so the cards below use the app's default levels and cache-age limit. Fix it in Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher verwenden die Karten unten die Standardstufen und das Standardlimit für das Cache-Alter der App. Beheben Sie das in Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml, por lo que las tarjetas siguientes usan los niveles y el límite de antigüedad de la caché predeterminados de la app. Corríjalo en Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; les cartes ci-dessous utilisent donc les niveaux et la limite d’ancienneté du cache par défaut de l’app. Corrigez-le dans Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml, quindi le schede qui sotto usano i livelli e il limite di età della cache predefiniti dell’app. Correggere il file in Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めなかったため、以下のカードにはアプリの既定のレベルとキャッシュ期間の上限が使われています。Config Doctor で修正してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então os cartões abaixo usam os níveis e o limite de idade do cache padrão do app. Corrija no Config Doctor."
           }
         }
       }
@@ -170360,6 +170726,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "listExtensionAttributes: wire jamf-cli pro computer-extension-attributes list --output json"
+          }
+        }
+      }
+    },
+    "local accounts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lokale Benutzerkonten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cuentas locales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "comptes locaux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "account locali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルアカウント"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contas locais"
           }
         }
       }
@@ -176064,6 +176470,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "status %@"
+          }
+        }
+      }
+    },
+    "storage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "almacenamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stockage"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "archiviazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストレージ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "armazenamento"
           }
         }
       }
