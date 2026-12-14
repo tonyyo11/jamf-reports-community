@@ -319,8 +319,8 @@ final class MobileFindingsTests: XCTestCase {
         let previous = try XCTUnwrap(MobileFinding.previous(in: summaries, before: "2026-10-19"))
         XCTAssertEqual(previous.date, "2026-10-17", "10-18 has no mobile figures; 10-19 is today")
         let list = mobileDevicesFindings(snapshot, context: context, previous: previous)
-        XCTAssertEqual(finding(.jailbreak, in: list)?.change, "2 fewer than on 2026-10-17")
-        XCTAssertEqual(finding(.stale, in: list)?.change, "No change since 2026-10-17")
+        XCTAssertEqual(finding(.jailbreak, in: list)?.change, "2 fewer than on Oct 17")
+        XCTAssertEqual(finding(.stale, in: list)?.change, "No change since Oct 17")
         XCTAssertNil(finding(.passcode, in: list)?.change,
                      "the earlier summary has no passcode share: no comparison")
         XCTAssertEqual(MobileFinding.changeText(current: 4, previous: 1, since: "d"),
