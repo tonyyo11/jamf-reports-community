@@ -15,6 +15,9 @@ struct SecurityCloudPartView: View {
     @State private var gate: SecurityCloudPartModel.Gate?
     /// The `dataSource` `gate` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The part for `modelKey`, built off the main actor: `make` walks every risk row and every
+    /// device, which a render must not.
+    @State private var model: SecurityCloudPartModel?
     @State private var reloads = 0
 
     var body: some View {
@@ -22,17 +25,20 @@ struct SecurityCloudPartView: View {
             if let header { header }
             PageHeader(
                 kicker: L("Security"), title: L("Jamf Security Cloud"),
-                subtitle: model.coversLine,
+                subtitle: model?.coversLine,
                 // The demo dataset is fixed; an age measured from today would grow.
                 lastModified: workspace.demoMode ? nil : collected)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("Jamf Security Cloud data"))
+            } else if let model {
+                content(model)
             } else {
-                content
+                ScreenLoadingCard(what: L("Jamf Security Cloud data"))
             }
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await loadGate() }
+        .task(id: modelKey) { await loadModel() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -41,8 +47,7 @@ struct SecurityCloudPartView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private var content: some View {
-        let model = model
+    private func content(_ model: SecurityCloudPartModel) -> some View {
         switch model.state {
         case .data:
             dataCards(model)
@@ -210,16 +215,39 @@ struct SecurityCloudPartView: View {
 
     private var collected: Date? { workspace.fleetDevices.layerDates[.securityCloud] }
 
-    private var model: SecurityCloudPartModel {
+    /// Changes when the workspace does, when the store lands different devices or when the
+    /// gate answers, so a rebuild follows each input the model is made from.
+    private var modelKey: String {
         let store = workspace.fleetDevices
-        return SecurityCloudPartModel.make(
+        return "\(dataSource)|\(loadedSource ?? "")|\(store.revision)|\(store.state == .loaded)"
+            + "|\(gate?.confirmed ?? true)|\(gate?.skipReason ?? "")"
+            + "|\(workspace.environmentProducts.has(.jamfPro))|\(workspace.opensDeviceList)"
+    }
+
+    /// Builds the part off the main actor. A refresh keeps the last part on screen until the
+    /// new one lands; a profile or demo-mode change clears it first.
+    private func loadModel() async {
+        guard loadedSource == dataSource else { model = nil; return }
+        let store = workspace.fleetDevices
+        let inputs = (
             read: store.securityCloudRead, correlation: store.securityCloudCorrelation,
-            devices: store.devices, withheldHours: store.layerWithheld[.securityCloud],
-            skipReason: gate?.skipReason, confirmed: gate?.confirmed ?? true,
-            collected: collected,
+            devices: store.devices, withheld: store.layerWithheld[.securityCloud],
+            skip: gate?.skipReason, confirmed: gate?.confirmed ?? true, collected: collected,
             // Only a Jamf Pro inventory matches: a School inventory exists and cannot.
             matchable: workspace.environmentProducts.has(.jamfPro),
-            opensDeviceList: workspace.opensDeviceList)
+            opens: workspace.opensDeviceList)
+        let key = modelKey
+        guard let made = await ScreenLoad.paint(
+            stillCurrent: { key == modelKey },
+            read: {
+                SecurityCloudPartModel.make(
+                    read: inputs.read, correlation: inputs.correlation, devices: inputs.devices,
+                    withheldHours: inputs.withheld, skipReason: inputs.skip,
+                    confirmed: inputs.confirmed, collected: inputs.collected,
+                    matchable: inputs.matchable, opensDeviceList: inputs.opens)
+            }
+        ) else { return }
+        model = made
     }
 
     /// Changes when the profile does, and when demo mode flips under the same profile name.

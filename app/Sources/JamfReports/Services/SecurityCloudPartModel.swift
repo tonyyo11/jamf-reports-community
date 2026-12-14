@@ -147,10 +147,15 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             labels[key] = row.riskCategory?.trimmingCharacters(in: .whitespaces)
         }
         let counts = SecurityRiskRow.riskCounts(rows) ?? [:]
-        return orderedKeys(Array(labels.keys)).map { key in
-            let matched = devices.map { list in
-                list.filter { DeviceField.securityCloudRisk.value(of: $0) == key }.count
+        // One pass over the devices, not one per category: a fleet is tens of thousands.
+        let perCategory = devices.map { list in
+            list.reduce(into: [String: Int]()) { counted, device in
+                guard let key = DeviceField.securityCloudRisk.value(of: device) else { return }
+                counted[key, default: 0] += 1
             }
+        }
+        return orderedKeys(Array(labels.keys)).map { key in
+            let matched = perCategory.map { $0[key] ?? 0 }
             let query = matched.flatMap { count in
                 opensDeviceList && count > 0
                     ? DeviceQuery(
