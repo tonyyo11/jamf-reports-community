@@ -389,7 +389,7 @@ struct PolicyProfileView: View {
                         Button(L("Copy Profile Name")) { SystemActions.copyToClipboard(profile.name) }
                     }
                 }
-                .frame(minHeight: 200)
+                .pageTableHeight(rows: snapshot.profiles.count)
             }
         }
     }
@@ -403,3 +403,7 @@ extension PolicyProfileView {
         return L("\(info) informational")
     }
 }
+
+#if DEBUG
+#Preview("Policy and profiles") { pagePreview(PolicyProfileView()) }
+#endif

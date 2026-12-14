@@ -681,7 +681,7 @@ struct PatchView: View {
                         }
                         .width(min: 90, ideal: 130)
                     }
-                    .frame(minHeight: 150)
+                    .pageTableHeight(rows: recentFailures.count)
                 }
             }
         }

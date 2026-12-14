@@ -75,6 +75,12 @@ final class ProtectViewTests: XCTestCase {
         XCTAssertEqual(ProtectView.statusLabel(""), "Unknown")
     }
 
+    func testAlertCountTextSaysHowManyAreOpenWhenTheyDiffer() {
+        XCTAssertEqual(ProtectView.alertCountText(total: 8, open: 2), "8 alerts (2 open)")
+        XCTAssertEqual(ProtectView.alertCountText(total: 1, open: 0), "1 alert (0 open)")
+        XCTAssertEqual(ProtectView.alertCountText(total: 3, open: 3), "3 alerts")
+    }
+
     /// Demo data must stay inside Jamf Protect's own enums — the screen shipped
     /// with Critical/Open/Investigating/Closed, none of which Protect sends, so
     /// the demo tenant advertised states the real one can never reach.

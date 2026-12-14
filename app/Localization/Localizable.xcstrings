@@ -14436,6 +14436,52 @@
         }
       }
     },
+    "%lld alert (%lld open)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Warnung (%2$lld offen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld alert (%2$lld open)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alerta (%2$lld abierta)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alerte (%2$lld ouverte)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld allerta (%2$lld aperta)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラート%1$lld件(未解決%2$lld件)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alerta (%2$lld aberto)"
+          }
+        }
+      }
+    },
     "%lld alert rule(s) armed." : {
       "localizations" : {
         "de" : {
@@ -14512,6 +14558,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld alertas"
+          }
+        }
+      }
+    },
+    "%lld alerts (%lld open)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Warnungen (%2$lld offen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld alerts (%2$lld open)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alertas (%2$lld abiertas)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alertes (%2$lld ouvertes)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld allerte (%2$lld aperte)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラート%1$lld件(未解決%2$lld件)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld alertas (%2$lld abertos)"
           }
         }
       }
