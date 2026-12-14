@@ -24,6 +24,11 @@ struct AppVersionState {
         Bundle.main.object(forInfoDictionaryKey: "JRReleaseChannel") as? String == "beta"
     }
 
+    /// The name the About menu item carries; `Jamf Reports` where there is no app bundle.
+    nonisolated static var appName: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Jamf Reports"
+    }
+
     /// `CFBundleVersion`, the commit count the build was made at; nil with no app bundle.
     nonisolated static var buildNumber: String? {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
