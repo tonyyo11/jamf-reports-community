@@ -13,8 +13,8 @@ enum DeviceColumns {
     /// Name, serial, OS and last contact always; platform unless the workspace has one; user,
     /// model, risk and each fact when a device of a listed platform has it; reason with Needs
     /// attention on.
-    /// Decided over the workspace's devices on the listed platforms, not the matched rows, so
-    /// the columns do not change as filters change.
+    /// Decided over the workspace's devices on the listed platforms, not the matched rows. The
+    /// export keeps all of them; the table draws `screenColumns`, which a fact filter reshapes.
     static func shown(devices: [FleetDevice], query: DeviceQuery) -> [DeviceColumn] {
         let listed = query.platforms.isEmpty
             ? devices : devices.filter { query.platforms.contains($0.platform) }
