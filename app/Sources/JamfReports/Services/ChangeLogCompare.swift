@@ -198,14 +198,15 @@ enum ChangeLogCompare {
 
     /// Macs by the full rule, mobile and School by `rule.days` alone (the same checks the
     /// Devices list makes); nil when a mobile or School device has no date.
-    private static func isStale(_ inputs: DayStaleInputs, rule: StaleRule, at date: Date) -> Bool? {
+    static func isStale(_ inputs: DayStaleInputs, rule: StaleRule, at date: Date) -> Bool? {
         switch inputs {
         case .mac(let inputs, let binaryMissing):
-            return !binaryMissing && rule.isStale(inputs, now: date)
+            return rule.isStale(inputs, binaryMissing: binaryMissing, now: date)
         case .mobile(let lastSeen?):
             return MobileSummary.isStale(lastSeen: lastSeen, staleDays: rule.days, now: date)
         case .school(let lastCheckin?):
-            return max(0, StaleRule.wholeDays(from: lastCheckin, to: date)) > rule.days
+            return SchoolFleetService.isStale(
+                lastCheckin: lastCheckin, atDays: rule.days, now: date)
         case .mobile, .school:
             return nil
         }

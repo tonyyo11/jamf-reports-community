@@ -45,9 +45,15 @@ enum SchoolFleetService {
         /// Stale when the last check-in is MORE than `days` days ago, the workspace's
         /// `thresholds.stale_device_days` rule. An unknown check-in is not stale.
         func isStale(atDays days: Int, now: Date) -> Bool {
-            guard let age = daysSinceCheckin(now: now) else { return false }
-            return age > days
+            lastCheckin.map { SchoolFleetService.isStale(lastCheckin: $0, atDays: days, now: now) }
+                ?? false
         }
+    }
+
+    /// A School device last seen MORE than `days` whole days before `now`: the one stale rule
+    /// for the Devices list and the change log.
+    static func isStale(lastCheckin: Date, atDays days: Int, now: Date) -> Bool {
+        max(0, StaleRule.wholeDays(from: lastCheckin, to: now)) > days
     }
 
     struct DEPDevice: Identifiable, Sendable, Equatable {

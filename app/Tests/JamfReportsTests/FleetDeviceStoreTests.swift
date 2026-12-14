@@ -526,6 +526,44 @@ final class FleetDeviceStoreTests: XCTestCase {
                       "the demo's mobile findings reach the reasons")
     }
 
+    /// The change log's stale line is the Devices list's Stale reason, device by device, for
+    /// Macs, mobile and School: both ask the one verdict (`StaleRule.isStale(_:binaryMissing:)`,
+    /// `MobileSummary.isStale`, `SchoolFleetService.isStale`).
+    func testTheChangeLogStaleVerdictIsTheDevicesListsStaleReason() async throws {
+        let rule = StaleRule(days: 30)
+        let now = DemoData.referenceDate
+        let proStore = FleetDeviceStore()
+        await proStore.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let macs = proStore.devices.filter { $0.source == .jamfProComputer }
+        XCTAssertFalse(macs.isEmpty)
+        for (record, device) in zip(proStore.macRecords, macs) {
+            let inputs = DayStaleInputs.mac(
+                FleetDeviceStore.judged(record).staleInputs, binaryMissing: record.isBinaryMissing)
+            XCTAssertEqual(ChangeLogCompare.isStale(inputs, rule: rule, at: now),
+                           device.reasons.contains(.stale), record.id)
+        }
+        let mobile = proStore.devices.filter { $0.source == .jamfProMobile }
+        XCTAssertFalse(mobile.isEmpty)
+        for device in mobile {
+            let inputs = DayStaleInputs.mobile(lastSeen: device.lastContact?.date)
+            XCTAssertEqual(ChangeLogCompare.isStale(inputs, rule: rule, at: now) ?? false,
+                           device.reasons.contains(.stale), device.key)
+        }
+        let schoolStore = FleetDeviceStore()
+        await schoolStore.load(workspace: "demo", rules: rules(), demoMode: true, products: school)
+        let devices = schoolStore.devices
+        let rows = DemoData.schoolSnapshot.devices
+        XCTAssertEqual(devices.count, rows.count)
+        for (row, device) in zip(rows, devices) {
+            let verdict = ChangeLogCompare.isStale(
+                .school(lastCheckin: row.lastCheckin), rule: rule, at: now) ?? false
+            XCTAssertEqual(verdict, device.reasons.contains(.stale), row.id)
+        }
+        XCTAssertTrue(devices.contains { $0.reasons.contains(.stale) }
+                      && devices.contains { !$0.reasons.contains(.stale) },
+                      "the demo has both stale and fresh School devices")
+    }
+
     /// The first load is held after its read until a second load, or a clear, has landed:
     /// the order a screen's quick rules changes can finish in.
     func testALoadThatLandsLateIsDropped() async {
