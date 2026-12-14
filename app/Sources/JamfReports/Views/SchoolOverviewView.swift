@@ -33,6 +33,7 @@ struct SchoolOverviewView: View {
                 // The demo dataset is fixed; an age measured from today would keep growing.
                 lastModified: workspace.demoMode ? nil : snapshot.collectedAt
             )
+            if workspace.showsPlatformLens { PlatformLensControl() }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("overview"))
             } else {
