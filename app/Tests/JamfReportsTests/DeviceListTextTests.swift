@@ -123,7 +123,7 @@ final class DeviceListTextTests: XCTestCase {
         let listed = DeviceListText.listedNotCollected(missing, shown: [.name, .fact(.fileVault)])
         XCTAssertEqual(
             DeviceListText.notCollectedLine(listed),
-            "Not collected in this workspace: Patch failures (never collected), "
+            "Not collected in this workspace: Patch failures (never collected); "
             + "Jamf Protect agent (needs Jamf Protect)")
         XCTAssertFalse(listed.contains { DeviceListText.isWarning($0.reason) },
                        "the unreadable fact is drawn, so the line is not a warning")
@@ -145,8 +145,38 @@ final class DeviceListTextTests: XCTestCase {
             unreadable: [.jamfProMobile: "over the limit"])
         XCTAssertEqual(DeviceListText.nothingToDo(notChecked: notChecked),
                        "No device needs attention among the checks that ran. Not checked: "
-                       + "Jamf Protect connection (needs Jamf Protect), "
+                       + "Jamf Protect connection (needs Jamf Protect); "
                        + "Jamf Pro mobile devices (could not be read)")
+    }
+
+    /// The requirement shows once per product, not once per fact.
+    func testFactsThatNeedOneProductShareItsRequirement() throws {
+        let protect = NotCollectedReason.needsProduct("Jamf Protect")
+        let all: [(fact: DeviceFact, reason: NotCollectedReason)] = [
+            (.protectConnection, protect), (.protectSignatures, protect), (.protectAgent, protect),
+        ]
+        let titles = ListFormatter.localizedString(byJoining: all.map(\.fact.title))
+        XCTAssertEqual(
+            DeviceListText.notCollectedLine(all),
+            "Not collected in this workspace (needs Jamf Protect): \(titles)")
+        XCTAssertFalse(try XCTUnwrap(DeviceListText.notCollectedLine(all))
+            .contains("(needs Jamf Protect), "), "the requirement is not repeated per fact")
+        let mixed = DeviceListText.notCollectedLine(
+            [(.patchFailures, .neverCollected)] + all)
+        XCTAssertEqual(
+            mixed,
+            "Not collected in this workspace: Patch failures (never collected); "
+            + "\(titles) (needs Jamf Protect)")
+        let platform = DeviceListText.notCollectedLine([
+            (.patchFailures, .needsPlatformAPI), (.battery, .needsPlatformAPI)])
+        XCTAssertEqual(platform, "Not collected in this workspace (needs the Platform API): "
+            + ListFormatter.localizedString(byJoining: [
+                DeviceFact.patchFailures.title, DeviceFact.battery.title]),
+            "any shared reason is stated once, not only a product's")
+        let notChecked = DeviceListText.notChecked(
+            notCollected: [.protectConnection: protect, .protectSignatures: protect,
+                           .protectAgent: protect], unreadable: [:])
+        XCTAssertEqual(notChecked, ["\(titles) (needs Jamf Protect)"])
     }
 
     func testTheDifferenceSentenceFollowsTheFigure() {

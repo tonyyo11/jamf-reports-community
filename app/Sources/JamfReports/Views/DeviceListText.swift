@@ -209,12 +209,36 @@ enum DeviceListText {
         }
     }
 
+    /// One item per reason: the facts held back for the same reason share one ("A, B and C
+    /// (needs Jamf Protect)"). First-seen order.
+    static func notCollectedItems(
+        _ listed: [(fact: DeviceFact, reason: NotCollectedReason)]
+    ) -> [String] {
+        var order: [String] = []
+        var titles: [String: [String]] = [:]
+        for (fact, reason) in listed {
+            let text = reasonText(reason)
+            if titles[text] == nil { order.append(text) }
+            titles[text, default: []].append(fact.title)
+        }
+        return order.map { text in
+            L("\(ListFormatter.localizedString(byJoining: titles[text] ?? [])) (\(text))")
+        }
+    }
+
+    /// "Not collected in this workspace (needs Jamf Protect): A, B and C" when several facts
+    /// share one reason; otherwise the items, each with its reason.
     static func notCollectedLine(
         _ listed: [(fact: DeviceFact, reason: NotCollectedReason)]
     ) -> String? {
-        let items = listed.map { L("\($0.fact.title) (\(reasonText($0.reason)))") }
-        guard !items.isEmpty else { return nil }
-        return L("Not collected in this workspace: \(items.joined(separator: ", "))")
+        guard !listed.isEmpty else { return nil }
+        let reasons = Set(listed.map { reasonText($0.reason) })
+        if listed.count > 1, let reason = reasons.first, reasons.count == 1 {
+            let titles = ListFormatter.localizedString(byJoining: listed.map(\.fact.title))
+            return L("Not collected in this workspace (\(reason)): \(titles)")
+        }
+        let items = notCollectedItems(listed).joined(separator: "; ")
+        return L("Not collected in this workspace: \(items)")
     }
 
     // MARK: - Needs attention
@@ -228,9 +252,9 @@ enum DeviceListText {
     static func notChecked(
         notCollected: [DeviceFact: NotCollectedReason], unreadable: [DeviceSource: String]
     ) -> [String] {
-        let facts = attentionFacts.compactMap { fact in
-            notCollected[fact].map { L("\(fact.title) (\(reasonText($0)))") }
-        }
+        let facts = notCollectedItems(attentionFacts.compactMap { fact in
+            notCollected[fact].map { (fact, $0) }
+        })
         let sources = DeviceSource.allCases.filter { unreadable[$0] != nil }.map {
             L("\(sourceName($0)) (could not be read)")
         }
@@ -239,7 +263,7 @@ enum DeviceListText {
 
     static func nothingToDo(notChecked: [String]) -> String {
         guard !notChecked.isEmpty else { return L("No device needs attention") }
-        let list = notChecked.joined(separator: ", ")
+        let list = notChecked.joined(separator: "; ")
         return L("No device needs attention among the checks that ran. Not checked: \(list)")
     }
 

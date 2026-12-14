@@ -104317,6 +104317,52 @@
         }
       }
     },
+    "Not collected in this workspace (%@): %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Arbeitsbereich nicht erfasst (%@): %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not collected in this workspace (%1$@): %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recopilado en este espacio de trabajo (%@): %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non collecté dans cet espace de travail (%@) : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non raccolto in questo spazio di lavoro (%@): %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースでは収集されていません（%@）: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não coletado neste espaço de trabalho (%@): %@"
+          }
+        }
+      }
+    },
     "Not collected in this workspace: %@" : {
       "localizations" : {
         "de" : {
