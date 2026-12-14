@@ -230,7 +230,7 @@ struct ComplianceBenchmarksView: View {
         let agg = shown.ruleAggregate
         return Card {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: L("Rule Pass / Fail"), trailing: L("\(shown.totalRules) rules"))
+                SectionHeader(title: L("Rule Pass / Fail"), trailing: shown.totalRules == 1 ? L("1 rule") : L("\(shown.totalRules) rules"))
                 // Rules with no result from any device are not zero failures.
                 if agg.passed + agg.failed + agg.unknown == 0 {
                     Text("No device has reported a result for these rules yet.")
@@ -277,7 +277,8 @@ struct ComplianceBenchmarksView: View {
         return Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Devices"),
-                              trailing: L("\(shown.totalDevices) devices, top 30 by failed rules"))
+                              trailing: shown.totalDevices == 1 ? L("1 device, top 30 by failed rules")
+                                  : L("\(shown.totalDevices) devices, top 30 by failed rules"))
                 HStack(spacing: 10) {
                     ComplianceBenchmarksView.deviceCounter(label: L("Failing"),
                                                            value: agg.failing,

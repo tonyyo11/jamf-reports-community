@@ -358,7 +358,9 @@ struct PatchView: View {
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .monospacedDigit()
-                            .accessibilityLabel("\(title.onLatest) devices on latest version, \(title.total) total devices")
+                            .accessibilityLabel(title.total == 1
+                                ? L("\(title.onLatest) of 1 device on latest version")
+                                : L("\(title.onLatest) of \(title.total) devices on latest version"))
                             .countHelp(.patchOnLatest)
                     }
                     .width(min: 74, ideal: 74)

@@ -220,7 +220,8 @@ struct CompliancePostureView: View {
         let result = DashboardChartExport.run(
             title: "Compliance Bands",
             subtitle: "Compliance Posture",
-            footnote: "Source: pro report security · \(total) devices banded by control-gap count",
+            footnote: total == 1 ? "Source: pro report security · 1 device banded by control-gap count"
+                : "Source: pro report security · \(total) devices banded by control-gap count",
             suggestedFilename: DashboardChartExport.filename(for: "compliance-bands", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
@@ -319,7 +320,8 @@ struct CompliancePostureView: View {
             )
             .foregroundStyle(Color(cgColor: slice.color))
             .accessibilityLabel(slice.label)
-            .accessibilityValue("\(slice.count) devices, \(PercentFormat.whole.text(slice.pct))")
+            .accessibilityValue(slice.count == 1 ? L("1 device, \(PercentFormat.whole.text(slice.pct))")
+                : L("\(slice.count) devices, \(PercentFormat.whole.text(slice.pct))"))
         }
         .chartLegend(.hidden)
         .accessibilityLabel("\(result.name) compliance bands")
@@ -364,7 +366,9 @@ struct CompliancePostureView: View {
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(slice.label), \(slice.count) devices, \(PercentFormat.whole.numberText(slice.pct)) percent")
+                .accessibilityLabel(slice.count == 1
+                    ? L("\(slice.label), 1 device, \(PercentFormat.whole.numberText(slice.pct)) percent")
+                    : L("\(slice.label), \(slice.count) devices, \(PercentFormat.whole.numberText(slice.pct)) percent"))
             }
         }
     }
@@ -376,7 +380,7 @@ struct CompliancePostureView: View {
             title: "\(result.name) Compliance Bands",
             subtitle: "Compliance Posture",
             footnote: "Source: mSCP Extension Attribute · \(result.devicesWithData) of "
-                + "\(result.totalDevices) devices evaluated",
+                + (result.totalDevices == 1 ? "1 device evaluated" : "\(result.totalDevices) devices evaluated"),
             suggestedFilename: filename,
             percentFormat: percentFormat
         ) {
@@ -399,7 +403,8 @@ struct CompliancePostureView: View {
             )
             .foregroundStyle(Color(hex: band.colorHex))
             .accessibilityLabel(band.label)
-            .accessibilityValue("\(band.count) devices, \(PercentFormat.whole.text(band.pct))")
+            .accessibilityValue(band.count == 1 ? L("1 device, \(PercentFormat.whole.text(band.pct))")
+                : L("\(band.count) devices, \(PercentFormat.whole.text(band.pct))"))
         }
         .chartLegend(.hidden)
         .accessibilityLabel("Fleet compliance bands")
@@ -443,7 +448,9 @@ struct CompliancePostureView: View {
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(band.label), \(band.count) devices, \(PercentFormat.whole.numberText(band.pct)) percent")
+                .accessibilityLabel(band.count == 1
+                    ? L("\(band.label), 1 device, \(PercentFormat.whole.numberText(band.pct)) percent")
+                    : L("\(band.label), \(band.count) devices, \(PercentFormat.whole.numberText(band.pct)) percent"))
             }
         }
     }
@@ -624,7 +631,8 @@ struct CompliancePostureView: View {
         let osName = ComplianceBandingService.osLabel(row.osMajor)
         let totalDevices = row.bands.reduce(0) { $0 + $1.count }
         let majorBand = row.bands.max(by: { $0.count < $1.count })?.label ?? L("Unknown")
-        return L("\(osName), \(totalDevices) devices, majority in \(majorBand) band")
+        return totalDevices == 1 ? L("\(osName), 1 device, majority in \(majorBand) band")
+            : L("\(osName), \(totalDevices) devices, majority in \(majorBand) band")
     }
 }
 
@@ -679,7 +687,7 @@ private struct CompliancePostureBandsDonutExport: View {
                     }
                 }
                 if total > 0 {
-                    Text("Total: \(total) devices")
+                    Text(total == 1 ? L("Total: 1 device") : L("Total: \(total) devices"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)
@@ -737,7 +745,7 @@ private struct MSCPComplianceBandsDonutExport: View {
                 }
                 if result.totalDevices > 0 {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Total: \(result.totalDevices) devices")
+                        Text(result.totalDevices == 1 ? L("Total: 1 device") : L("Total: \(result.totalDevices) devices"))
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x475569))
                         if let pct = result.compliancePct {

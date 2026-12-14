@@ -393,7 +393,9 @@ struct Sidebar: View {
             let count = workspace.deviceCount(for: p.name)
             HStack {
                 Text(title)
-                if let count, count > 0 { Text("· \(count) devices").foregroundStyle(.secondary) }
+                if let count, count > 0 {
+                    Text(count == 1 ? L("· 1 device") : L("· \(count) devices")).foregroundStyle(.secondary)
+                }
                 if p.name == workspace.profile {
                     Image(systemName: "checkmark").accessibilityHidden(true)
                 }

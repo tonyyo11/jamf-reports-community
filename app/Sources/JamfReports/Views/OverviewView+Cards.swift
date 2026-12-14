@@ -20,7 +20,8 @@ extension OverviewView {
                     HStack {
                         SectionHeader(title: L("macOS Distribution"))
                         Spacer()
-                        Pill(text: L("\(osVersionCount) versions"), tone: .muted)
+                        Pill(text: osVersionCount == 1 ? L("1 version") : L("\(osVersionCount) versions"),
+                             tone: .muted)
                     }
                     .padding(.trailing, Self.drillChevronRoom)
                     HStack(alignment: .center, spacing: 18) {
@@ -72,7 +73,8 @@ extension OverviewView {
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
                         Spacer()
-                        Pill(text: L("View all \(failingRuleTotal)"), tone: .gold)
+                        Pill(text: failingRuleTotal == 1 ? L("View 1 rule")
+                             : L("View all \(failingRuleTotal) rules"), tone: .gold)
                     }
                     .padding(.trailing, Self.drillChevronRoom)
                     if let concentration = failingRulesConcentration {
@@ -104,7 +106,8 @@ extension OverviewView {
         let centre = share.map { percentFormat.text($0) } ?? "\(osDeviceCount)"
         let summary = share.map {
             L("macOS distribution donut chart: \(percentFormat.numberText($0)) percent of Macs are on the newest release of their macOS version")
-        } ?? L("macOS distribution donut chart: \(osDeviceCount) Macs")
+        } ?? (osDeviceCount == 1 ? L("macOS distribution donut chart: 1 Mac")
+            : L("macOS distribution donut chart: \(osDeviceCount) Macs"))
         return Chart(osCardRows) { o in
             SectorMark(
                 angle: .value("Devices", o.pct),
@@ -272,7 +275,9 @@ extension OverviewView {
 
     private var recentCountLabel: String {
         let fleet = workspace.demoMode ? DemoData.totalDevices : overviewFleetCount
-        return fleet > 0 ? L("\(recentRows.count) of \(fleet)") : (recentRows.count == 1 ? L("\(recentRows.count) Mac") : L("\(recentRows.count) Macs"))
+        let shown = recentRows.count
+        if fleet > 0 { return fleet == 1 ? L("\(shown) of 1 Mac") : L("\(shown) of \(fleet) Macs") }
+        return shown == 1 ? L("1 Mac") : L("\(shown) Macs")
     }
 
     /// Shared by the card and its drill-down.

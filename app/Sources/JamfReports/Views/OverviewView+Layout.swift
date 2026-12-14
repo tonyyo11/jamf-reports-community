@@ -240,7 +240,7 @@ extension OverviewView {
         let (shown, rest) = OSVersionName.grouped(osRows, version: \.version, count: \.count)
         guard !rest.isEmpty else { return shown }
         return shown + [OSDistribution(
-            version: L("Other (\(rest.count) versions)"), count: rest.reduce(0) { $0 + $1.count },
+            version: rest.count == 1 ? L("Other (1 version)") : L("Other (\(rest.count) versions)"), count: rest.reduce(0) { $0 + $1.count },
             pct: rest.reduce(0) { $0 + $1.pct }, colorHex: ChartPalette.neutralHex, current: false)]
     }
 

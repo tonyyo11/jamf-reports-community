@@ -127,7 +127,9 @@ extension OverviewView {
                 kicker: L("macOS Distribution"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
                 title: L("macOS Distribution"),
-                subtitle: L("\(osDeviceCount) devices across \(osVersionCount) versions")
+                subtitle: osDeviceCount == 1 ? L("1 device across 1 version")
+                    : osVersionCount == 1 ? L("\(osDeviceCount) devices across 1 version")
+                    : L("\(osDeviceCount) devices across \(osVersionCount) versions")
             )
             Card(padding: Theme.Metrics.cardPad) {
                 VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
@@ -278,7 +280,8 @@ extension OverviewView {
                 kicker: L("Recent Activity"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
                 title: L("Recent Activity"),
-                subtitle: L("The \(recentRows.count) Macs that checked in most recently")
+                subtitle: recentRows.count == 1 ? L("The Mac that checked in most recently")
+                    : L("The \(recentRows.count) Macs that checked in most recently")
             )
             Card(padding: 0) {
                 recentTable(minHeight: 340)

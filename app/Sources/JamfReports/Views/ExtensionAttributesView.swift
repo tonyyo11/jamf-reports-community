@@ -396,7 +396,9 @@ struct ExtensionAttributesView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(
-                            "\(coverage.eaName) extension attribute, \(coverage.populatedDevices) devices reporting a value")
+                            coverage.populatedDevices == 1
+                                ? L("\(coverage.eaName) extension attribute, 1 device reporting a value")
+                                : L("\(coverage.eaName) extension attribute, \(coverage.populatedDevices) devices reporting a value"))
                         .accessibilityHint("Shows its value distribution")
                         .accessibilityAddTraits(selectedEA == coverage.eaName ? .isSelected : [])
                     }
@@ -464,7 +466,7 @@ struct ExtensionAttributesView: View {
                         .foregroundStyle(Theme.Colors.gold)
                         .cornerRadius(3)
                         .accessibilityLabel(item.value)
-                        .accessibilityValue("\(item.count) devices")
+                        .accessibilityValue(item.count == 1 ? L("1 device") : L("\(item.count) devices"))
                     }
                     .frame(height: min(220, max(120, CGFloat(distribution.top.count * 24))))
                     .accessibilityLabel("Value distribution for \(eaName) extension attribute")

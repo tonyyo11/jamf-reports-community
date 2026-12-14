@@ -272,7 +272,8 @@ struct TrendsHeroChart: View {
                 )
                 .foregroundStyle(by: .value("Band", series.label))
                 .interpolationMethod(.linear)
-                .accessibilityLabel("\(series.label): \(Int(point.value)) devices")
+                .accessibilityLabel(Int(point.value) == 1 ? L("\(series.label): 1 device")
+                    : L("\(series.label): \(Int(point.value)) devices"))
             }
         }
         ForEach(model.salvageMarkers, id: \.date) { marker in
