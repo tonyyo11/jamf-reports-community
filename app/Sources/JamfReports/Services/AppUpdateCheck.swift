@@ -313,6 +313,6 @@ final class AppUpdateModel {
         if let lastError { return L("Last check failed: \(lastError).") }
         guard let lastCheck else { return L("Checks GitHub once a day for a new stable release.") }
         let when = lastCheck.formatted(date: .abbreviated, time: .shortened)
-        return L("Up to date (\(shownVersion)). Last checked \(when).")
+        return L("Up to date: \(shownVersion). Last checked \(when).")
     }
 }

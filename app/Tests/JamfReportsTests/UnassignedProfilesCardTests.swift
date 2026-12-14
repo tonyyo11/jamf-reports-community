@@ -13,7 +13,7 @@ final class UnassignedProfilesCardTests: XCTestCase {
         let text = UnassignedProfilesCardText.subtitle(
             for: row(url: "https://acme.jamfcloud.com"))
         XCTAssertTrue(text.contains("Jamf Pro"))
-        XCTAssertTrue(text.contains("oauth2"))
+        XCTAssertTrue(text.contains("OAuth2"))
         XCTAssertTrue(text.contains("acme.jamfcloud.com"))
         XCTAssertFalse(text.contains("https://"))
     }

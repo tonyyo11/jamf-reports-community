@@ -83288,46 +83288,6 @@
         }
       }
     },
-    "Jamf Pro Last Contact" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzter Kontakt laut Jamf Pro"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último contacto en Jamf Pro"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernier contact Jamf Pro"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultimo contatto Jamf Pro"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Proの最終接続"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último contato no Jamf Pro"
-          }
-        }
-      }
-    },
     "Jamf Pro URL" : {
       "localizations" : {
         "de" : {
@@ -83856,6 +83816,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O backup do Jamf Pro não é feito: este espaço de trabalho é %@. %@"
+          }
+        }
+      }
+    },
+    "Jamf Pro last contact" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Kontakt laut Jamf Pro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último contacto en Jamf Pro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier contact Jamf Pro"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimo contatto Jamf Pro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Proの最終接続"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último contato no Jamf Pro"
           }
         }
       }
@@ -132920,6 +132920,46 @@
         }
       }
     },
+    "Security Cloud" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud"
+          }
+        }
+      }
+    },
     "Security Cloud devices" : {
       "localizations" : {
         "de" : {
@@ -149210,42 +149250,42 @@
         }
       }
     },
-    "The two per-device --scan-failures queries (patch + update failures) that can stall on-prem Jamf Pro — run weekly, never daily." : {
+    "The two heavy per-device scans (patch and update failures) can stall on-prem Jamf Pro. Run them weekly, never daily." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die beiden --scan-failures-Abfragen pro Gerät (Patch- und Update-Fehler), die bei Jamf Pro on-prem hängen können — wöchentlich ausführen, nie täglich."
+            "value" : "Die beiden aufwendigen Scans pro Gerät (Patch- und Update-Fehler) können Jamf Pro on-prem zum Hängen bringen. Führen Sie sie wöchentlich aus, nie täglich."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las dos consultas --scan-failures por dispositivo (fallos de parches y de actualizaciones) que pueden bloquear Jamf Pro on-prem: ejecútelas cada semana, nunca a diario."
+            "value" : "Los dos análisis pesados por dispositivo (fallos de parches y de actualizaciones) pueden bloquear Jamf Pro on-prem. Ejecútelos cada semana, nunca a diario."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les deux requêtes --scan-failures par appareil (échecs de correctifs et de mises à jour) qui peuvent bloquer Jamf Pro sur site — à exécuter chaque semaine, jamais chaque jour."
+            "value" : "Les deux analyses lourdes par appareil (échecs de correctifs et de mises à jour) peuvent bloquer Jamf Pro sur site. Exécutez-les chaque semaine, jamais chaque jour."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le due query --scan-failures per dispositivo (errori di patch e di aggiornamento) che possono bloccare Jamf Pro on-prem: eseguire ogni settimana, mai ogni giorno."
+            "value" : "Le due scansioni pesanti per dispositivo (errori di patch e di aggiornamento) possono bloccare Jamf Pro on-prem. Eseguirle ogni settimana, mai ogni giorno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オンプレミスのJamf Proで停止することがある、デバイスごとの2つの --scan-failuresクエリ（パッチとアップデートの失敗）です。毎日ではなく、週に1回実行してください。"
+            "value" : "デバイスごとの負荷の高い2つのスキャン（パッチとアップデートの失敗）は、オンプレミスのJamf Proで停止することがあります。毎日ではなく、週に1回実行してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As duas consultas --scan-failures por dispositivo (falhas de patch + atualização) que podem travar o Jamf Pro on-prem — execute semanalmente, nunca diariamente."
+            "value" : "As duas verificações pesadas por dispositivo (falhas de patch e de atualização) podem travar o Jamf Pro on-prem. Execute-as semanalmente, nunca diariamente."
           }
         }
       }
@@ -156694,48 +156734,48 @@
         }
       }
     },
-    "Up to date (%@). Last checked %@." : {
+    "Up to date: %@. Last checked %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktuell (%@). Zuletzt geprüft: %@."
+            "value" : "Aktuell: %@. Zuletzt geprüft: %@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Up to date (%1$@). Last checked %2$@."
+            "value" : "Up to date: %1$@. Last checked %2$@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actualizado (%@). Última comprobación: %@."
+            "value" : "Actualizado: %@. Última comprobación: %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À jour (%@). Dernière vérification : %@."
+            "value" : "À jour : %@. Dernière vérification : %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiornato (%@). Ultimo controllo: %@."
+            "value" : "Aggiornato: %@. Ultimo controllo: %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新の状態です（%@）。最終確認: %@。"
+            "value" : "最新の状態です: %@。最終確認: %@。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Atualizado (%@). Última verificação: %@."
+            "value" : "Atualizado: %@. Última verificação: %@."
           }
         }
       }

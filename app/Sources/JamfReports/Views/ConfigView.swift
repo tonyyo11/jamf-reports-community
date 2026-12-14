@@ -670,7 +670,9 @@ private struct EACardEdit: View {
                 VStack(alignment: .leading, spacing: 8) {
                     FieldLabel(label: L("EA Column"))
                     PNPTextField(value: ea.column, mono: true)
+                        .help(ea.column.wrappedValue)
                 }
+                .layoutPriority(1)
                 VStack(alignment: .leading, spacing: 8) {
                     FieldLabel(label: L("Type"))
                     Picker("", selection: ea.type) {
@@ -1168,3 +1170,7 @@ private struct OutputTab: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Config") { pagePreview(ConfigView()) }
+#endif

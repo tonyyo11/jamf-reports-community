@@ -770,6 +770,7 @@ struct FieldHelp: View {
     let text: String
     var body: some View {
         Text(text).font(.caption).foregroundStyle(Theme.Colors.fgMuted)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 4)
     }
 }

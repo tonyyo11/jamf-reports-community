@@ -109,7 +109,7 @@ struct EnvironmentCard: View {
     @ViewBuilder
     private func pills(_ row: EnvironmentCardState.Row) -> some View {
         if let auth = row.authMethod {
-            Pill(text: ConfigSchema.displayText(auth), tone: .muted)
+            Pill(text: JamfCLIAuthMethod.displayName(raw: auth), tone: .muted)
         }
         if let level = row.level {
             if level == .organization {

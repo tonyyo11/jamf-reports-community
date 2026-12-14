@@ -24,7 +24,7 @@ extension DevicePageView {
                     if let user = device.user { fact(L("User"), user) }
                     fact(L("Last contact"), DeviceColumns.text(.lastContact, of: device))
                     if let jamfPro = jamfProLastContact(device) {
-                        fact(L("Jamf Pro Last Contact"), jamfPro)
+                        fact(L("Jamf Pro last contact"), jamfPro)
                     }
                     if let inventory = Self.lastInventoryText(macRecord(device)) {
                         fact(L("Last inventory"), inventory)
@@ -48,7 +48,7 @@ extension DevicePageView {
     nonisolated static func lastInventoryText(_ record: DeviceInventoryRecord?) -> String? {
         guard let record, record.checkInDate != nil, let inventory = record.inventoryDate
         else { return nil }
-        return inventory.formatted(date: .abbreviated, time: .omitted)
+        return DeviceListText.day(inventory)
     }
 
     func lookedUpHeader(_ detail: DeviceDetail, source: DeviceSource) -> some View {
@@ -161,9 +161,9 @@ extension DevicePageView {
         return workspace.fleetDevices.macRecord(sourceID: device.sourceID)
     }
 
-    /// The Mac's Jamf Pro Last Contact, a different date from the list's check-in.
+    /// The Mac's Jamf Pro last contact, a different date from the list's check-in.
     private func jamfProLastContact(_ device: FleetDevice) -> String? {
-        macRecord(device)?.contactDate.map { $0.formatted(date: .abbreviated, time: .omitted) }
+        macRecord(device)?.contactDate.map(DeviceListText.day)
     }
 
     func section<Content: View>(

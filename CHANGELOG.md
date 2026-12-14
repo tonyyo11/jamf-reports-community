@@ -204,7 +204,7 @@ versions in this repository map to git tags.
 - The Trends takeaway no longer says a figure "held" when it moved and came back: it says it ended where it began and the range it covered.
 - The Trends Compared chart legend shows a dash for a line with no figure on the newest day, instead of its last figure from weeks before.
 - Fleet's macOS card says what its Model families and Security gaps figures count: kinds of Mac reported, and failed FileVault, SIP and Firewall checks summed over Macs (not a number of Macs).
-- The Health Audit's Finding column keeps room for the finding's name on a narrow window, and shows the whole name on hover.
+- The Health Audit's Finding column keeps room for the finding's name on a narrow window, and shows the whole name on hover. The Recommendation column is wide enough to read instead of cutting its first words off.
 - Patch Compliance no longer colours Days Behind as late for a title every device already has at its latest version, and Patch Velocity's line labels have room for a longer title.
 - The Fleet Drift tab's "Generated" time and the HTML report's history entry use the time the report run started, like the other tabs, not the moment each was written, so a run that crosses midnight shows one date.
 - Policies & Profiles no longer puts one tile alone on a second row. Patch, Extension Attributes, OS Updates, Security Posture and Offline Outreach fill their tile rows evenly too, and tiles in a row are the same height.
@@ -310,6 +310,16 @@ versions in this repository map to git tags.
 - A missing exploited-vulnerability or release list in the macOS feed counts the Macs behind it as not judged, instead of clean or current, and a server-health snapshot that lacks a "not measured" tally reads as unreadable.
 - The management counts in the daily summary (expiring identity certificates, more than one local admin, low disk) are no longer written from a computers list that did not land and is older than the cache-age limit.
 - Moving to the demo or to the next workspace when the active one disappears drops the previous workspace's device list, filter results and queued list.
+- Connection types read in words ("Jamf Pro · OAuth2", "Jamf School · API key") in Settings, Data Sources and the workspace cards, not as jamf-cli's raw `oauth2` and `apikey`.
+- Config help lines (the one under Thresholds › Stale counts, for one) show in full instead of being cut off, a Custom EA's column name has room and shows whole on hover, and a Snapshot Archive family's Globs and Used By show whole on hover.
+- The sidebar's workspace badge reads "NFR" for a workspace called "nfr-pro", not "NFR-".
+- Automation's Data Freshness note names the two heavy per-device scans in words, not a command-line flag.
+- Offline Outreach's Copy email list and Copy table buttons are off while the selected tier has no Macs.
+- Compliance Posture titles each mSCP card with its baseline's name, so two baselines no longer both read "mSCP Compliance".
+- The Devices search box is wide enough to show its whole hint at the smallest window.
+- The Health Audit's Command health and Platform checks times read like "Last run" (Dec 14, 06:05), not "Dec 13, 2026 at 2:26 PM".
+- Settings says "Up to date: 3.0.0 beta (2908)" instead of nesting one set of brackets in another.
+- A device's page says "Jamf Pro last contact" and shows it, and its last inventory, as a short date like the rest of the page.
 
 ## [2.12.0] - 2026-11-23
 

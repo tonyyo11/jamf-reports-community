@@ -9,7 +9,7 @@ extension DeviceListView {
             WrappingRow(spacing: 8) {
                 TextField(L("Search name, serial, user, asset tag, ID"), text: $query.search)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 190)
+                    .frame(width: 280)
                     .focused($isSearchFocused)
                     // On the field, so a device page (which hides the bar) does not take it.
                     .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in isSearchFocused = true }

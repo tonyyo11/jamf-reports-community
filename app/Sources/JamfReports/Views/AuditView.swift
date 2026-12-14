@@ -588,7 +588,7 @@ struct AuditView: View {
                 }
             }
             if let platformStamp {
-                let date = platformStamp.date.formatted(date: .abbreviated, time: .shortened)
+                let date = FileDisplay.date(platformStamp.date)
                 InlineBanner(icon: platformStamp.lastRunFailed ? "exclamationmark.triangle" : "info.circle",
                              tone: platformStamp.lastRunFailed ? .warn : .info) {
                     Text(platformStamp.lastRunFailed
@@ -632,7 +632,7 @@ struct AuditView: View {
                         }
                         // The table shares spare width out evenly, so the three middle columns
                         // are capped and the two text columns take what is left.
-                        .width(min: 190, ideal: 190, max: 280)
+                        .width(min: 190, ideal: 190, max: 220)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
@@ -664,7 +664,7 @@ struct AuditView: View {
                                 }
                             }
                         }
-                        .width(min: 120, ideal: 140)
+                        .width(min: 160, ideal: 260)
                     }
                     .pageTableHeight(
                         rows: filteredFindings.count, rowHeight: PageTableMetrics.richRowHeight)
@@ -815,7 +815,7 @@ struct AuditView: View {
                         SectionHeader(title: L("Command health"))
                         Spacer()
                         if let d = commandHealth.snapshotDate {
-                            let stamp = d.formatted(date: .abbreviated, time: .shortened)
+                            let stamp = FileDisplay.date(d)
                             Mono(text: L("snapshot \(stamp)"), size: 10.5)
                         }
                     }
@@ -2158,6 +2158,8 @@ struct AccountNameReduceProgress: View {
 }
 
 #if DEBUG
+#Preview("Instance Health Audit") { pagePreview(AuditView()) }
+
 #Preview("Account-name removal running") {
     AccountNameReduceProgress(
         run: ReportEngine.AccountNameReduceRun(profile: "Example"), onStop: {})
