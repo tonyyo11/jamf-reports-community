@@ -4,18 +4,24 @@ import SwiftUI
 enum IssuesBlockText {
     /// "Dec 9" for a summary's `yyyy-MM-dd`; the text itself when it is not a day. Every day an
     /// Overview screen shows goes through this, never through the AI input's `safeDate`.
-    static func day(_ text: String) -> String {
-        guard let date = SummaryJSONParser.dateFormatter.date(from: text) else { return text }
-        return day(date)
+    static func day(_ text: String, yearUnlessCurrent: Bool = false) -> String {
+        guard let date = SummaryJSONParser.dateFormatter.date(from: String(text.prefix(10)))
+        else { return text }
+        return day(date, yearUnlessCurrent: yearUnlessCurrent)
     }
 
     /// "Dec 9" ("9 déc." in French): short by design; a year is only ambiguous for data over a
     /// year old, which the freshness line already flags. Screen text only, so the user's locale;
     /// a report or log formats its own days in POSIX.
-    static func day(_ date: Date, locale: Locale = .current) -> String {
+    /// `yearUnlessCurrent` adds the year for a day outside this year (a release a year back).
+    static func day(
+        _ date: Date, locale: Locale = .current, yearUnlessCurrent: Bool = false, now: Date = Date()
+    ) -> String {
         let formatter = DateFormatter()
         formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        let showYear = yearUnlessCurrent
+            && !Calendar.current.isDate(date, equalTo: now, toGranularity: .year)
+        formatter.setLocalizedDateFormatFromTemplate(showYear ? "yMMMd" : "MMMd")
         return formatter.string(from: date)
     }
 

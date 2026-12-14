@@ -311,7 +311,7 @@ struct PatchView: View {
 
                     TableColumn("Released") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
-                        Text(dateStr.isEmpty ? "—" : String(dateStr.prefix(10)))
+                        Text(dateStr.isEmpty ? "—" : IssuesBlockText.day(dateStr, yearUnlessCurrent: true))
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .accessibilityLabel(dateStr.isEmpty ? L("No release date") : L("Released \(dateStr)"))

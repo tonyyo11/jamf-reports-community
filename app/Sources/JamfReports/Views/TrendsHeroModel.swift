@@ -63,7 +63,7 @@ struct TrendsHeroModel {
 
     func displayDate(_ selected: TrendPoint?) -> String {
         let d = selected?.date ?? points.last?.date ?? Date()
-        return SummaryJSONParser.dateFormatter.string(from: d)
+        return IssuesBlockText.day(d, yearUnlessCurrent: true)
     }
 
     /// With `demoProfile` set, the demo series for that workspace; otherwise `store`'s.
@@ -287,19 +287,19 @@ struct TrendsHeroModel {
 
     /// "Apr 1 → Apr 25 · 12 weeks" — used as the hero header date-range pill.
     private static func rangeBadgeText(_ dates: [Date]) -> String {
-        let f = SummaryJSONParser.dateFormatter
+        func f(_ d: Date) -> String { IssuesBlockText.day(d, yearUnlessCurrent: true) }
         guard let first = dates.first, let last = dates.last else {
             return L("No snapshots")
         }
         if first == last {
-            return f.string(from: first)
+            return f(first)
         }
         let weeks = max(
             1,
             Int((last.timeIntervalSince(first) / (7 * 24 * 3600)).rounded())
         )
         let suffix = weeks == 1 ? L("1 week") : L("\(weeks) weeks")
-        return "\(f.string(from: first)) → \(f.string(from: last)) · \(suffix)"
+        return "\(f(first)) → \(f(last)) · \(suffix)"
     }
 
     /// Label/color arrays for `.chartForegroundStyleScale`, derived once from

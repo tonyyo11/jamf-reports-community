@@ -29,7 +29,7 @@ struct ProvenanceBadge: View {
 
     /// Public for tests.
     var label: String {
-        let base = asOf.map { L("Daily summary digest · \($0)") }
+        let base = asOf.map { L("Daily summary digest · \(IssuesBlockText.day($0))") }
             ?? L("Daily summary digest · none yet")
         guard let degradedNote else { return base }
         return "\(base) · \(degradedNote)"
@@ -64,3 +64,12 @@ struct ProvenanceBadge: View {
         return text
     }
 }
+
+#if DEBUG
+#Preview("Provenance badge") {
+    ProvenanceBadge(asOf: "2026-12-14", sources: ["computers": "cache"])
+        .padding()
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif

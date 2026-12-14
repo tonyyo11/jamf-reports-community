@@ -548,7 +548,7 @@ struct UpdatesView: View {
                                     .font(Theme.Fonts.mono(10.5))
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                             } else if !row.releaseDate.isEmpty {
-                                Text(String(row.releaseDate.prefix(10)))
+                                Text(IssuesBlockText.day(row.releaseDate, yearUnlessCurrent: true))
                                     .font(Theme.Fonts.mono(10.5))
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                             }

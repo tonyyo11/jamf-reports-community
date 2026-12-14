@@ -348,7 +348,7 @@ struct ChartExportView: View {
                 AxisTick().foregroundStyle(Theme.Chart.gridLines)
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
-                        Text(SummaryJSONParser.dateFormatter.string(from: date))
+                        Text(IssuesBlockText.day(date, yearUnlessCurrent: true))
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(Theme.Chart.textSecondary)
                     }
@@ -547,7 +547,7 @@ struct TrendsArchiveBar: View {
     }
 
     private var tooltip: String {
-        let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
+        let dateStr = IssuesBlockText.day(date, yearUnlessCurrent: true)
         return "\(dateStr) · \(TrendsView.metricValueText(value, unit: unit))"
     }
 

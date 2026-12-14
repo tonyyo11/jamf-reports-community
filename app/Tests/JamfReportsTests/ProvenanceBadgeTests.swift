@@ -10,7 +10,7 @@ final class ProvenanceBadgeTests: XCTestCase {
 
     func testLabelWithDateAndNoSources() {
         let badge = ProvenanceBadge(asOf: "2026-06-01")
-        XCTAssertEqual(badge.label, "Daily summary digest · 2026-06-01")
+        XCTAssertEqual(badge.label, "Daily summary digest · \(IssuesBlockText.day("2026-06-01"))")
     }
 
     func testLabelWhenAsOfIsNil() {
