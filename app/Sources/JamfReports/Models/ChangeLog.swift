@@ -35,7 +35,7 @@ struct DayLine: Codable, Sendable, Equatable {
     var rule: String?
 }
 
-struct ChangeLine: Codable, Sendable, Equatable {
+struct ChangeLine: Codable, Sendable, Hashable {
     var d: String
     var s: DeviceSource
     var k: String

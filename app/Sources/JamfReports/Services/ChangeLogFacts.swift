@@ -276,7 +276,7 @@ enum ChangeLogFacts {
     }
 
     /// `udid`, `serial` or `id`: the part of a key before its first colon.
-    private static func keyKind(_ key: String) -> String {
+    static func keyKind(_ key: String) -> String {
         String(key.prefix { $0 != ":" })
     }
 
