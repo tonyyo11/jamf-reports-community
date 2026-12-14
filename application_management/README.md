@@ -104,7 +104,7 @@ Sign it first if your organization requires signed profiles.
 | `jamf-reports-skip-expensive-collections.plist` | `skipExpensiveCollections` to `true` |
 | `jamf-reports-workspace-location.plist` | `workspacesRootPath` to a placeholder path; change it before upload |
 | `jamf-reports-example.mobileconfig` | Every key above, with a comment on each |
-| `jamf-reports-background-item.mobileconfig` | Not a preference: a Managed Login Items rule (Team ID `HH6NWGU4G8`) that approves the app's background item. Upload it as its own computer-level profile, or add the same rule in Jamf Pro's Managed Login Items payload; see [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro). |
+| `jamf-reports-background-item.mobileconfig` | Not a preference: a Managed Login Items rule (Label `com.github.tonyyo11.jamf-reports-community.tick`, signed by Team ID `HH6NWGU4G8`) that approves the app's background item. Upload it as its own computer-level profile, or add the same rule, Label and Team identifier together, in Jamf Pro's Managed Login Items payload; see [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro). |
 
 ### Testing with `defaults`
 
