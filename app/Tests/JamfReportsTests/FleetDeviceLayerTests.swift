@@ -214,7 +214,7 @@ final class FleetDeviceLayerTests: XCTestCase {
         jamfPro(&facts, macs: [mac("1", udid: "A")], protect: broken)
         XCTAssertEqual(
             derived(facts).first?.layers[.protect],
-            .notCollected(.unreadable("protect-computers could not be read")))
+            .notCollected(.unreadable("The Jamf Protect computer snapshot could not be read")))
     }
 
     func testWinningRowIsTheNewestDnsRow() throws {

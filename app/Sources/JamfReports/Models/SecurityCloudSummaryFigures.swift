@@ -125,19 +125,28 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
     static func read(dataDir: URL) -> SecurityRiskRead {
         let kind = ReportEngine.securityRiskKind
         if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) {
-            return .notCollected(.unreadable("not a regular file"))
+            return .notCollected(.unreadable(L("not a regular file")))
         }
         guard let url = FileManager.newestJSONFile(in: dataDir.appendingPathComponent(kind))
         else { return .notCollected(.neverCollected) }
         switch BoundedFile.readLoggedResult(url, inside: dataDir) {
         case .failure(let failure):
             if failure == .unreadable(ENOENT) { return .notCollected(.neverCollected) }
-            return .notCollected(.unreadable(failure.localizedDescription))
+            return .notCollected(.unreadable(reason(for: failure)))
         case .success(let data):
             guard let rows = rows(from: data) else {
-                return .notCollected(.unreadable("not a list of rows"))
+                return .notCollected(.unreadable(L("not a list of rows")))
             }
             return .rows(rows)
+        }
+    }
+
+    /// A fixed sentence per refusal: `Failure.localizedDescription` carries system text.
+    private static func reason(for failure: BoundedFile.Failure) -> String {
+        switch failure {
+        case .notRegular: L("not a regular file")
+        case .tooLarge: L("larger than the read limit")
+        case .unreadable: L("the file could not be read")
         }
     }
 

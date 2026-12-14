@@ -475,7 +475,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         try write("{not json", "protect-computers", "20261101T060000")
         await store.load(workspace: profile, rules: rules(), demoMode: false, products: withProtect)
         XCTAssertEqual(store.notCollected[.protectAgent],
-                       .unreadable("protect-computers could not be read"))
+                       .unreadable("The Jamf Protect computer snapshot could not be read"))
     }
 
     /// A `data_dir` the path rules refuse reads nothing, not the default folder's Macs.

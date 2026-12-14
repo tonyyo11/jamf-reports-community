@@ -593,7 +593,7 @@ final class FleetDeviceStore {
         if !facts.source.protect {
             facts.protectMissing = .needsProduct(EnvironmentProducts.Product.protect.displayName)
         } else if protect.unreadableKinds.contains("protect-computers") {
-            facts.protectMissing = .unreadable("protect-computers could not be read")
+            facts.protectMissing = .unreadable(L("The Jamf Protect computer snapshot could not be read"))
         } else if protect.computers.isEmpty {
             facts.protectMissing = .neverCollected
         } else {

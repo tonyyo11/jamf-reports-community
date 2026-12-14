@@ -81,8 +81,18 @@ final class SecurityRiskRowReadTests: XCTestCase {
         try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit) + 1)
         try handle.close()
         XCTAssertEqual(
-            unreadableReason(SecurityRiskRow.read(dataDir: dataDir)),
-            BoundedFile.Failure.tooLarge.localizedDescription)
+            unreadableReason(SecurityRiskRow.read(dataDir: dataDir)), "larger than the read limit")
+    }
+
+    func testUnreadableReasonCarriesNoPathOrSystemText() throws {
+        let url = try write("[]")
+        // Mode 0 makes the open fail with EACCES, whose strerror text is system wording.
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+        let reason = try XCTUnwrap(unreadableReason(SecurityRiskRow.read(dataDir: dataDir)))
+        XCTAssertEqual(reason, "the file could not be read")
+        XCTAssertFalse(reason.contains(dataDir.path))
+        XCTAssertFalse(reason.contains("Permission denied"))
     }
 
     func testUndecodableFileIsUnreadable() throws {
