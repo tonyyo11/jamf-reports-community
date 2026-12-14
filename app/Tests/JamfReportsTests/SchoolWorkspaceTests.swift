@@ -48,7 +48,9 @@ final class SchoolWorkspaceTests: XCTestCase {
         XCTAssertFalse(school.isVisible(.protectDashboard))
 
         let pro = TabVisibility().limited(to: Self.fullPro)
-        XCTAssertTrue(Tab.allCases.allSatisfy { pro.isVisible($0) })
+        let expected = Tab.allCases.filter { $0 != .securityCloud }
+        XCTAssertTrue(expected.allSatisfy { pro.isVisible($0) })
+        XCTAssertFalse(pro.isVisible(.securityCloud), "no Security Cloud profile, no part")
     }
 
     /// Protect works with Jamf School (2.11): its tab shows on a School workspace only while

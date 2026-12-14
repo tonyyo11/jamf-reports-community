@@ -1,0 +1,262 @@
+import Foundation
+
+/// What the Jamf Security Cloud part draws, from the values the view read: the store's risk list,
+/// its match and its devices, and the collect plan's word on whether the source runs. A pure
+/// value, so the tests assert it and the view only renders it. Jamf's own values (category,
+/// status, connector and deployment state, OS type) are carried as written and never localized.
+struct SecurityCloudPartModel: Sendable, Equatable {
+    enum State: Sendable, Equatable {
+        case heldUntilConfirm
+        case skipped(reason: String)
+        /// The store has not loaded yet.
+        case loading
+        case neverCollected
+        case unreadable(String)
+        /// A collected list with no row: a measured zero.
+        case empty(collected: Date?)
+        case data
+    }
+
+    struct Category: Sendable, Equatable {
+        /// The first spelling seen in the list.
+        let label: String
+        /// Trimmed and lower-cased, as `SecurityRiskRow.riskCounts` keys it.
+        let key: String
+        let rows: Int
+        /// Devices whose winning row has this category; nil where no device can carry one.
+        let matchedDevices: Int?
+        /// Opens Devices for those devices; nil without them, without a list to open or with none.
+        let query: DeviceQuery?
+    }
+
+    struct FieldRow: Sendable, Equatable {
+        /// Jamf's field name.
+        let field: String
+        let value: String
+        let rows: Int
+    }
+
+    enum Match: Sendable, Equatable {
+        case share(MobileSummary.Share?, otherPlatformRows: Int, unrecognisedPlatformRows: Int)
+        case withheld(hours: Int)
+        /// Jamf School, or no inventory: nothing to match against.
+        case notMatchable
+    }
+
+    /// The one line the part keeps from the over-time chart, which lives on Trends.
+    struct OverTime: Sendable, Equatable {
+        let high: Int
+        let medium: Int
+        let date: Date?
+        let opens: Tab
+    }
+
+    /// What the collect plan and the pin say about the source, read off the main actor.
+    struct Gate: Sendable, Equatable {
+        let confirmed: Bool
+        let skipReason: String?
+    }
+
+    let state: State
+    /// Rows in the list, every one of them.
+    let totalRows: Int
+    let categories: [Category]
+    /// Rows with no risk category.
+    let noCategory: Int
+    let otherFields: [FieldRow]
+    let match: Match
+    let overTime: OverTime?
+
+    /// Known categories first in this order, others after in alphabetical order. The one order
+    /// every list of risk categories uses.
+    static let knownCategoryKeys = ["high", "medium", "low", "secured", "secure"]
+
+    static func orderedKeys(_ keys: [String]) -> [String] {
+        let known = knownCategoryKeys.filter(keys.contains)
+        return known + Set(keys).subtracting(known).sorted()
+    }
+
+    /// The demo workspace has no pin and no jamf-cli, so it never asks: the source runs.
+    static func gate(demoMode: Bool, read: () -> Gate) -> Gate {
+        demoMode ? Gate(confirmed: true, skipReason: nil) : read()
+    }
+
+    static func make(
+        read: SecurityRiskRead?, correlation: SecurityCloudCorrelation?, devices: [FleetDevice],
+        withheldHours: Int?, skipReason: String?, confirmed: Bool, collected: Date?,
+        matchable: Bool, opensDeviceList: Bool
+    ) -> SecurityCloudPartModel {
+        let state = state(
+            read: read, skipReason: skipReason, confirmed: confirmed, collected: collected)
+        guard state == .data, case .rows(let rows)? = read else {
+            return SecurityCloudPartModel(
+                state: state, totalRows: 0, categories: [], noCategory: 0, otherFields: [],
+                match: .notMatchable, overTime: nil)
+        }
+        let carriesDevices = matchable && withheldHours == nil
+        let match: Match
+        if !matchable {
+            match = .notMatchable
+        } else if let withheldHours {
+            match = .withheld(hours: withheldHours)
+        } else {
+            match = .share(
+                correlation?.appleShare, otherPlatformRows: correlation?.otherPlatformRows ?? 0,
+                unrecognisedPlatformRows: correlation?.unrecognisedPlatformRows ?? 0)
+        }
+        return SecurityCloudPartModel(
+            state: state, totalRows: rows.count,
+            categories: categories(
+                rows, devices: carriesDevices ? devices : nil, opensDeviceList: opensDeviceList),
+            noCategory: rows.filter { key(of: $0.riskCategory) == nil }.count,
+            otherFields: otherFields(rows), match: match,
+            overTime: overTime(rows, collected: collected))
+    }
+
+    private static func state(
+        read: SecurityRiskRead?, skipReason: String?, confirmed: Bool, collected: Date?
+    ) -> State {
+        if !confirmed { return .heldUntilConfirm }
+        if let skipReason { return .skipped(reason: skipReason) }
+        switch read {
+        case nil: return .loading
+        case .notCollected(.neverCollected)?: return .neverCollected
+        case .notCollected(let reason)?: return .unreadable(unreadableText(reason))
+        case .rows(let rows)?: return rows.isEmpty ? .empty(collected: collected) : .data
+        }
+    }
+
+    /// `read` gives `.unreadable` with its sentence for every refusal; a reason of any other
+    /// kind is a bug upstream, shown by its name rather than hidden.
+    private static func unreadableText(_ reason: NotCollectedReason) -> String {
+        if case .unreadable(let why) = reason { return why }
+        return String(describing: reason)
+    }
+
+    private static func key(of category: String?) -> String? {
+        let key = category?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return key.isEmpty ? nil : key
+    }
+
+    private static func categories(
+        _ rows: [SecurityRiskRow], devices: [FleetDevice]?, opensDeviceList: Bool
+    ) -> [Category] {
+        var labels: [String: String] = [:]
+        for row in rows {
+            guard let key = key(of: row.riskCategory), labels[key] == nil else { continue }
+            labels[key] = row.riskCategory?.trimmingCharacters(in: .whitespaces)
+        }
+        let counts = SecurityRiskRow.riskCounts(rows) ?? [:]
+        return orderedKeys(Array(labels.keys)).map { key in
+            let matched = devices.map { list in
+                list.filter { DeviceField.securityCloudRisk.value(of: $0) == key }.count
+            }
+            let query = matched.flatMap { count in
+                opensDeviceList && count > 0
+                    ? DeviceQuery(
+                        predicates: [.field(.securityCloudRisk, key)],
+                        shown: ShownFigure(count: count, figure: .other)) : nil
+            }
+            return Category(
+                label: labels[key] ?? key, key: key, rows: counts[key] ?? 0,
+                matchedDevices: matched, query: query)
+        }
+    }
+
+    private static func otherFields(_ rows: [SecurityRiskRow]) -> [FieldRow] {
+        let columns: [(String, KeyPath<SecurityRiskRow, String?>)] = [
+            ("status", \.status), ("connectorState", \.connectorState),
+            ("deploymentState", \.deploymentState), ("osType", \.osType),
+        ]
+        return columns.flatMap { field, path in
+            let counts = Dictionary(
+                grouping: rows.compactMap { row -> String? in
+                    let value = row[keyPath: path]?.trimmingCharacters(in: .whitespaces) ?? ""
+                    return value.isEmpty ? nil : value
+                }, by: { $0 }
+            ).mapValues(\.count)
+            return counts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }
+                .map { FieldRow(field: field, value: $0.key, rows: $0.value) }
+        }
+    }
+
+    private static func overTime(_ rows: [SecurityRiskRow], collected: Date?) -> OverTime? {
+        guard !rows.isEmpty else { return nil }
+        let counts = SecurityRiskRow.riskCounts(rows) ?? [:]
+        return OverTime(
+            high: counts["high"] ?? 0, medium: counts["medium"] ?? 0, date: collected,
+            opens: .trends)
+    }
+
+    /// The header's platform list, in Jamf's words, most rows first; nil with no `osType`.
+    var coversLine: String? {
+        let names = otherFields.filter { $0.field == "osType" }.map(\.value)
+        return names.isEmpty ? nil : L("Covers: \(names.joined(separator: ", "))")
+    }
+
+    static func rowsText(_ rows: Int, of total: Int) -> String {
+        total == 1 ? L("\(rows) of 1 row") : L("\(rows) of \(total) rows")
+    }
+
+    static func devicesText(_ count: Int) -> String {
+        count == 1 ? L("1 matched device") : L("\(count) matched devices")
+    }
+
+    static func noCategoryText(_ count: Int) -> String { L("No risk category: \(count)") }
+
+    static func overTimeText(_ line: OverTime) -> String {
+        guard let date = line.date else { return L("High: \(line.high) · Medium: \(line.medium)") }
+        let day = date.formatted(date: .abbreviated, time: .omitted)
+        return L("High: \(line.high) · Medium: \(line.medium) on \(day)")
+    }
+
+    /// The match card's lines: the figure, then what it leaves out, then why it can differ from
+    /// the figures Config Doctor and Trends show. Empty where no card is drawn.
+    static func matchLines(_ match: Match) -> [String] {
+        switch match {
+        case .notMatchable:
+            return []
+        case .withheld(let hours):
+            return [
+                L("Not matched: the inventory is more than \(hours) hours older than this list.")
+            ]
+        case .share(let share, let other, let unrecognised):
+            var lines = [share.map {
+                L("\($0.met) of \($0.of) Security Cloud devices match a Jamf Pro device.")
+            } ?? L("No match figure yet: no inventory device or no row with an identifier.")]
+            if other > 0 {
+                lines.append(other == 1 ? L("1 other-platform row not counted")
+                             : L("\(other) other-platform rows not counted"))
+            }
+            if unrecognised > 0 {
+                lines.append(unrecognised == 1 ? L("1 row with no OS type not counted")
+                             : L("\(unrecognised) rows with no OS type not counted"))
+            }
+            lines.append(L("Config Doctor and Trends count every row against the inventory as it stood at the last collect, so their figure can differ."))
+            return lines
+        }
+    }
+
+    /// The sentence for a state that draws no card; empty for `.data`.
+    static func stateText(_ state: State) -> String {
+        switch state {
+        case .heldUntilConfirm:
+            return L("Jamf Security Cloud is not collected until its profile is confirmed in Config Doctor.")
+        case .skipped(let reason):
+            return reason == CollectSourcesPlan.collectSkipText
+                ? L("Turned off in collect_skip.") : reason
+        case .loading:
+            return L("Reading Jamf Security Cloud data.")
+        case .neverCollected:
+            return L("No Jamf Security Cloud data yet. It arrives with the next collect.")
+        case .unreadable(let reason):
+            return L("The Security Cloud risk list could not be read: \(reason).")
+        case .empty(let date?):
+            return L("Jamf Security Cloud returned no devices on \(date.formatted(date: .abbreviated, time: .omitted)).")
+        case .empty(nil):
+            return L("Jamf Security Cloud returned no devices.")
+        case .data:
+            return ""
+        }
+    }
+}

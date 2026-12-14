@@ -93,8 +93,10 @@ final class DemoDataEnvironmentTests: XCTestCase {
         XCTAssertEqual(shown(edu), Tab.schoolTabs)
         let all = Set(Tab.allCases)
         XCTAssertEqual(shown(prod), all)
-        XCTAssertEqual(shown(sandbox), all.subtracting([.protectDashboard, .complianceBenchmarks]))
-        XCTAssertEqual(shown(msp), all.subtracting([.complianceBenchmarks]))
+        XCTAssertEqual(
+            shown(sandbox),
+            all.subtracting([.protectDashboard, .complianceBenchmarks, .securityCloud]))
+        XCTAssertEqual(shown(msp), all.subtracting([.complianceBenchmarks, .securityCloud]))
     }
 
     func testDataSourcesPlanFollowsTheWorkspace() {

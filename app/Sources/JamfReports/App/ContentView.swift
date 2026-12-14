@@ -348,6 +348,7 @@ struct ContentView: View {
         case .extensionAttributes: L("COVERAGE & VALUES")
         case .outreach:          L("STALE TIERS")
         case .protectDashboard:  L("ALERTS & AGENTS")
+        case .securityCloud:     L("RISK & MATCH")
         case .groupInventory:    L("CLASSIC API")
         }
     }
@@ -487,6 +488,7 @@ struct TabPage: View {
         case .extensionAttributes: ExtensionAttributesView()
         case .outreach:          OutreachView()
         case .protectDashboard:  ProtectView()
+        case .securityCloud:     SecurityCloudPartView()
         case .groupInventory:    GroupsView()
         }
     }

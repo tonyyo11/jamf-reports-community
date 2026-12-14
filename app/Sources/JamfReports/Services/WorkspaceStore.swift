@@ -1632,6 +1632,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     case patch, updates, ddmBlueprints
     case policyProfile, extensionAttributes
     case outreach, protectDashboard, groupInventory
+    case securityCloud
 
     var id: String { rawValue }
 
@@ -1670,6 +1671,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .extensionAttributes: L("Extension Attributes")
         case .outreach:          L("Offline Outreach")
         case .protectDashboard:  L("Jamf Protect")
+        case .securityCloud:     L("Jamf Security Cloud")
         case .groupInventory:    L("Groups & Searches")
         }
     }
@@ -1700,6 +1702,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .extensionAttributes: "tag.fill"
         case .outreach:          "envelope.badge"
         case .protectDashboard:  "shield.lefthalf.filled"
+        case .securityCloud:     "cloud"
         case .groupInventory:    "rectangle.3.group"
         }
     }
@@ -1728,7 +1731,7 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
              .securityPosture, .compliancePosture, .complianceBenchmarks,
              .patch, .updates, .ddmBlueprints,
              .policyProfile, .extensionAttributes,
-             .outreach, .protectDashboard, .groupInventory:
+             .outreach, .protectDashboard, .groupInventory, .securityCloud:
             return false
         }
     }
@@ -1750,7 +1753,8 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
             .init(label: L("FLEET"),
                   items: [.devices, .protectDashboard, .groupInventory]),
             .init(label: L("POSTURE"),
-                  items: [.securityPosture, .compliancePosture, .complianceBenchmarks, .outreach]),
+                  items: [.securityPosture, .securityCloud, .compliancePosture,
+                          .complianceBenchmarks, .outreach]),
             .init(label: L("OPERATIONS"),
                   items: [.patch, .updates, .ddmBlueprints, .policyProfile, .extensionAttributes]),
             .init(label: L("AUTOMATION"),
@@ -1812,15 +1816,24 @@ struct TabVisibility: Sendable, Equatable {
         let keep: Set<Tab>
         if environment.isSchool {
             // With Protect, the Backups screen backs Protect up alone (2.12).
-            keep = environment.has(.protect)
+            var school = environment.has(.protect)
                 ? Tab.schoolTabs.union([.protectDashboard, .backups]) : Tab.schoolTabs
+            if environment.has(.securityCloud) { school.insert(.securityCloud) }
+            keep = school
         } else if environment.isProtectOnly {
-            keep = [.overview, .protectDashboard, .trends, .reports, .schedules, .runs, .config,
-                    .sources, .settings, .onboarding]
+            var protectOnly: Set<Tab> = [
+                .overview, .protectDashboard, .trends, .reports, .schedules, .runs, .config,
+                .sources, .settings, .onboarding,
+            ]
+            if environment.has(.securityCloud) { protectOnly.insert(.securityCloud) }
+            keep = protectOnly
         } else {
             var out: Set<Tab> = []
             if !environment.has(.platform) { out.insert(.complianceBenchmarks) }
             if !environment.has(.protect) { out.insert(.protectDashboard) }
+            if !environment.has(.securityCloud) { out.insert(.securityCloud) }
+            // Posture reads the Jamf Pro security report: nothing fills it without Jamf Pro.
+            if !environment.has(.jamfPro) { out.insert(.securityPosture) }
             copy.unavailable = out
             return copy
         }

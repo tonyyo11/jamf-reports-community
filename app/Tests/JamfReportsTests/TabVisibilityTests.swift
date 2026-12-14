@@ -112,4 +112,47 @@ final class TabVisibilityTests: XCTestCase {
         // The raw value is persisted in hiddenTabs and used by deep links.
         XCTAssertEqual(Tab.devices.rawValue, "devices")
     }
+    // MARK: - Jamf Security Cloud and Posture by product
+
+    private func tabs(_ products: EnvironmentProducts.Product...) -> TabVisibility {
+        TabVisibility().limited(
+            to: EnvironmentProducts(products: Set(products), composition: .unknown))
+    }
+
+    func testSecurityCloudIsOfferedOnlyWithTheProduct() {
+        XCTAssertFalse(tabs(.jamfPro).isAvailable(.securityCloud))
+        XCTAssertTrue(tabs(.jamfPro, .securityCloud).isAvailable(.securityCloud))
+        XCTAssertFalse(tabs(.jamfSchool).isAvailable(.securityCloud))
+        XCTAssertTrue(tabs(.jamfSchool, .securityCloud).isAvailable(.securityCloud))
+        XCTAssertFalse(tabs(.protect).isAvailable(.securityCloud))
+        XCTAssertTrue(tabs(.protect, .securityCloud).isAvailable(.securityCloud))
+    }
+
+    func testSecurityCloudOnlyWorkspaceHasNoPostureAndKeepsSecurityCloud() {
+        let only = tabs(.securityCloud)
+        XCTAssertTrue(only.isAvailable(.securityCloud))
+        XCTAssertFalse(only.isAvailable(.securityPosture))
+        XCTAssertTrue(only.isAvailable(.patch), "existing behaviour: every other tab stays")
+    }
+
+    func testPostureIsUnavailableWithoutJamfPro() {
+        XCTAssertTrue(tabs(.jamfPro).isAvailable(.securityPosture))
+        XCTAssertFalse(tabs(.platform).isAvailable(.securityPosture))
+        XCTAssertFalse(tabs(.jamfSchool, .securityCloud).isAvailable(.securityPosture))
+        XCTAssertFalse(tabs(.protect, .securityCloud).isAvailable(.securityPosture))
+    }
+
+    func testTheStoredNameOfEachPartStillResolves() {
+        XCTAssertEqual(Tab.resolving("securityCloud"), .securityCloud)
+        XCTAssertEqual(Tab.resolving("securityPosture"), .securityPosture)
+        XCTAssertEqual(Tab.resolving("protectDashboard"), .protectDashboard)
+    }
+
+    func testHidingSecurityCloudIsTheUsersChoiceAndItsNameRoundTrips() {
+        var visibility = tabs(.jamfPro, .securityCloud)
+        visibility.toggle(.securityCloud)
+        XCTAssertFalse(visibility.isVisible(.securityCloud))
+        XCTAssertTrue(TabVisibility.parse(visibility.serialize()).serialize()
+            .contains("securityCloud"))
+    }
 }
