@@ -297,6 +297,12 @@ final class MacSectionFindingsTests: XCTestCase {
         XCTAssertEqual(facts.bootPercentUsed["4"], 90)
         XCTAssertEqual(try XCTUnwrap(facts.bootPercentUsed["5"]), 95, accuracy: 0.001)
         XCTAssertEqual(MacSectionFacts.load(dataDir: nil), .empty)
+        XCTAssertTrue(facts.unreadableKinds.isEmpty)
+    }
+
+    func testAKindWithNoSnapshotIsNotNamedUnreadable() throws {
+        try land(ReportEngine.computerStorageKind, Data(#"[{"id":"1","bootPercentUsed":50}]"#.utf8))
+        XCTAssertTrue(MacSectionFacts.load(dataDir: try dataDir, now: now).unreadableKinds.isEmpty)
     }
 
     func testAStampFarAheadOrAnUnreadableFileReadsAsNotCollected() throws {
@@ -306,6 +312,16 @@ final class MacSectionFindingsTests: XCTestCase {
         let facts = MacSectionFacts.load(dataDir: try dataDir, now: now)
         XCTAssertTrue(facts.accounts.isEmpty)
         XCTAssertTrue(facts.bootPercentUsed.isEmpty)
+        XCTAssertEqual(facts.unreadableKinds, ["local accounts", "storage"])
+    }
+
+    func testTheCardSaysWhichSnapshotsCouldNotBeRead() {
+        var sections = MacSectionFacts()
+        sections.bootPercentUsed = ["1": 50]
+        sections.unreadableKinds = ["certificates"]
+        let card = ManagementCard.build(
+            health: health([record("1")], sections), tokens: .unreadable)
+        XCTAssertEqual(card?.inventoryNote?.hasSuffix("certificates"), true)
     }
 
     func testABootVolumeBesideItsLevelNeverRoundsUpToIt() {

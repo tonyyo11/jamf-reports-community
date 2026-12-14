@@ -22,22 +22,35 @@ struct MacSectionFacts: Sendable, Equatable {
     var accounts: [String: Accounts] = [:]
     /// The boot volume's percent used, 0 to 100.
     var bootPercentUsed: [String: Double] = [:]
+    /// Kinds whose newest snapshot is there but could not be used (oversize, a link, a stamp
+    /// planted ahead, malformed). Their findings are not judged; a surface says why, since an
+    /// empty map alone reads as "not collected".
+    var unreadableKinds: [String] = []
 
     /// Nothing collected: the demo and a workspace with no section snapshot.
     static let empty = MacSectionFacts()
 
     /// One read of each kind's newest snapshot, at any age, as `ManagementHealth.serverVersion`
     /// reads `jamf-pro-version`, but only with a trusted date (a stamp planted far ahead dates
-    /// nothing). A missing, unreadable or wrong-shaped snapshot leaves its map empty.
+    /// nothing). A missing, unreadable or wrong-shaped snapshot leaves its map empty; one that
+    /// is there and unusable is also named in `unreadableKinds`.
     static func load(dataDir: URL?, now: Date = Date()) -> MacSectionFacts {
         guard let dataDir else { return .empty }
-        func rows(_ kind: String) -> [String: [String: Any]] {
+        var unreadable: [String] = []
+        func rows(_ kind: String, _ label: String) -> [String: [String: Any]] {
             guard let file = FileManager.newestJSONFile(
-                      in: dataDir.appendingPathComponent(kind, isDirectory: true)),
-                  FileManager.snapshotDate(of: file, now: now) != nil,
+                in: dataDir.appendingPathComponent(kind, isDirectory: true))
+            else {
+                if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) { unreadable.append(label) }
+                return [:]
+            }
+            guard FileManager.snapshotDate(of: file, now: now) != nil,
                   let data = BoundedFile.readSnapshotLogged(file),
                   let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
-            else { return [:] }
+            else {
+                unreadable.append(label)
+                return [:]
+            }
             var byID: [String: [String: Any]] = [:]
             for case let row as [String: Any] in list {
                 guard let id = MacSectionReduction.computerID(row["id"]) else { continue }
@@ -46,11 +59,13 @@ struct MacSectionFacts: Sendable, Equatable {
             return byID
         }
         var facts = MacSectionFacts()
-        facts.certificates = rows(ReportEngine.computerCertificatesKind)
+        facts.certificates = rows(ReportEngine.computerCertificatesKind, L("certificates"))
             .compactMapValues(certificates)
-        facts.accounts = rows(ReportEngine.computerLocalAccountsKind).compactMapValues(accounts)
-        facts.bootPercentUsed = rows(ReportEngine.computerStorageKind)
+        facts.accounts = rows(ReportEngine.computerLocalAccountsKind, L("local accounts"))
+            .compactMapValues(accounts)
+        facts.bootPercentUsed = rows(ReportEngine.computerStorageKind, L("storage"))
             .compactMapValues(bootPercent)
+        facts.unreadableKinds = unreadable
         return facts
     }
 
