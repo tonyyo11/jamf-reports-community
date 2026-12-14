@@ -250,3 +250,41 @@ extension View {
         modifier(LoadsOverviewHealth(health: health, enabled: enabled))
     }
 }
+
+#if DEBUG
+/// The block over hand-built rows, dark, at the minimum page width. A run that began today reads
+/// "new today"; an older one "since Dec 8 (7 days measured)".
+@MainActor
+func issuesBlockPreview(newToday: Bool, crossed: Bool = true) -> some View {
+    let formatter = SummaryJSONParser.dateFormatter
+    func day(_ back: Int) -> String {
+        formatter.string(
+            from: Calendar.current.date(byAdding: .day, value: -back, to: Date()) ?? Date())
+    }
+    func row(_ figure: IssueFigure, _ comparison: AlertRule.Comparison, level: Double,
+             value: Double, since: Int, share: (Int, Int)? = nil) -> IssueRow {
+        IssueRow(key: "\(figure)", figure: figure, comparison: comparison, level: level,
+                 value: value, count: share?.0, total: share?.1, state: .crossed,
+                 runStart: day(since), measuredDays: since + 1, ageKind: .dated, link: nil)
+    }
+    let rows = crossed ? [
+        row(.fileVault, .below, level: 90, value: 82.4, since: newToday ? 0 : 6, share: (88, 500)),
+        row(.protectHighAlerts, .above, level: 0, value: 2, since: 3),
+        row(.onCurrentOS, .below, level: 80, value: 64, since: 9),
+    ] : []
+    let health = OverviewHealth(
+        crossed: rows, notMeasured: [], notCollected: [], hasApplicableRule: true,
+        judgedDay: day(0), summaryWrittenAt: nil, cacheSource: .fresh, rulesUnreadable: false,
+        summaries: [])
+    return IssuesBlock(health: health, format: .standard, navigate: { _ in })
+        .padding(Theme.Metrics.pagePadH)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Issues: a new problem today") { issuesBlockPreview(newToday: true) }
+#Preview("Issues: none new") { issuesBlockPreview(newToday: false) }
+#Preview("Issues: nothing over its level") { issuesBlockPreview(newToday: false, crossed: false) }
+#endif
