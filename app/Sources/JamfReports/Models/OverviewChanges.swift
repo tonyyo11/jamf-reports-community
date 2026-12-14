@@ -13,14 +13,24 @@ struct OverviewChanges: Equatable, Sendable {
         var opens: Tab? = nil
         /// A `ChangeKind` raw value, "benchmarks" or the agent's name; never the translated label.
         var id: String
+        /// Measured and nothing moved; the card folds these. A row that was not measured, could
+        /// not be read or is not comparable is never quiet, so its absence stays in view.
+        var quiet = false
+        /// The change moves its figure the wrong way, by the figure's polarity.
+        var worse = false
+        /// The security agent whose coverage the row compares; its card opens the agent.
+        var agent: String? = nil
 
         init(label: String, value: String, filter: ChangeFilter? = nil, opens: Tab? = nil,
-             id: String? = nil) {
+             id: String? = nil, quiet: Bool = false, worse: Bool = false, agent: String? = nil) {
             self.label = label
             self.value = value
             self.filter = filter
             self.opens = opens
             self.id = id ?? label
+            self.quiet = quiet
+            self.worse = worse
+            self.agent = agent
         }
     }
 
@@ -31,6 +41,8 @@ struct OverviewChanges: Equatable, Sendable {
     let benchmarks: BenchmarkChanges?
     let patch: PatchChanges?
     let agents: [Row]
+    /// The earlier summary the agent rows compare with.
+    var agentsSince: String? = nil
     /// The mobile figures against an earlier day; nil without two days that carry them.
     var mobile: MobileChanges? = nil
     /// Set by `withoutLinks()`: rows carry no `filter` or `opens`, so none leads to a device list.
@@ -82,7 +94,8 @@ struct OverviewChanges: Equatable, Sendable {
         return OverviewChanges(
             day: day, computers: computers?.changes?.computers,
             benchmarks: benchmarks?.changes?.benchmarks, patch: patch?.changes?.patch,
-            agents: agents, mobile: mobile)
+            agents: agents, agentsSince: agents.isEmpty ? nil : withAgents.dropLast().last?.date,
+            mobile: mobile)
     }
 
     fileprivate static func recent(_ day: Date, newest: Date?) -> Bool {
@@ -91,16 +104,29 @@ struct OverviewChanges: Equatable, Sendable {
         return days <= patchMaxAgeDays
     }
 
+    /// A group's rows that moved, in order, and its quiet ones.
+    static func split(_ rows: [Row]) -> (moved: [Row], quiet: [Row]) {
+        (rows.filter { !$0.quiet }, rows.filter(\.quiet))
+    }
+
+    /// The line the quiet rows fold behind; `since` is the group's comparison day, shown.
+    static func foldLabel(quiet: Int, anyMoved: Bool, since: String?) -> String {
+        if anyMoved { return quiet == 1 ? L("1 more unchanged") : L("\(quiet) more unchanged") }
+        return since.map { L("No change since \($0)") } ?? L("No change")
+    }
+
     /// "41.2% → 43.0%" per agent both summaries list, sorted by name; an agent on one side
     /// only, or whose printed share did not change, is left out.
     static func agentRows(
         newer: [String: Double]?, older: [String: Double]?, format: PercentFormat
     ) -> [Row] {
         guard let newer, let older else { return [] }
-        return newer.keys.sorted().compactMap { name in
+        return newer.keys.sorted().compactMap { name -> Row? in
             guard let now = newer[name], let before = older[name] else { return nil }
             let (was, isNow) = (format.text(before), format.text(now))
-            return was == isNow ? nil : Row(label: name, value: "\(was) → \(isNow)")
+            let verdict = TrendChange(metric: .agent(name), first: before, last: now, format: format).verdict
+            return was == isNow ? nil : Row(label: name, value: "\(was) → \(isNow)",
+                                            worse: verdict == .worse, agent: name)
         }
     }
 
@@ -110,13 +136,29 @@ struct OverviewChanges: Equatable, Sendable {
         let kinds: [ChangeKind] = [.joined, .left, .becameStale, .noLongerStale, .fileVaultOff,
                                    .fileVaultStoppedReporting, .osChanged]
         return kinds.map { kind in
-            Row(label: kind.label, value: Self.value(kind.count(in: computers)),
-                filter: linksRemoved ? nil : ChangeFilter.from(computers, kind: kind),
-                id: kind.rawValue)
+            Self.countRow(kind, count: kind.count(in: computers),
+                          filter: linksRemoved ? nil : ChangeFilter.from(computers, kind: kind))
         }
     }
 
-    private static func value(_ count: Int?) -> String { count.map { "\($0)" } ?? L("Not measured") }
+    /// A count row: quiet at 0, worse above 0 for a kind that moves its figure the wrong way.
+    private static func countRow(_ kind: ChangeKind, count: Int?, filter: ChangeFilter?) -> Row {
+        Row(label: kind.label, value: count.map { $0 == 0 ? L("No change") : "\($0)" } ?? L("Not measured"),
+            filter: filter, id: kind.rawValue, quiet: count == 0,
+            worse: (count ?? 0) > 0 && kind.worsens)
+    }
+
+    /// The day a part's earlier snapshot was taken, from its stamp; nil when it does not parse.
+    private static func stampDay(_ stamp: String?) -> String? {
+        stamp.flatMap(PatchReleaseDateService.stampDate)
+            .map(SummaryJSONParser.dateFormatter.string(from:))
+    }
+
+    /// The day the Mac counts compare with.
+    var computersSince: String? { Self.stampDay(computers?.baselineStamp) }
+
+    /// The day the patch rows compare with.
+    var patchSince: String? { Self.stampDay(patch?.baselineStamp) }
 
     /// Why the counts are missing, or the large-change note; nil when neither applies.
     var computerNote: String? {
@@ -135,12 +177,12 @@ struct OverviewChanges: Equatable, Sendable {
     var patchRows: [Row] {
         guard let patch else { return [] }
         return [ChangeKind.patchStarted, .patchNoLongerListed].map { kind in
-            Row(label: kind.label,
-                value: patch.baselineUnreadable == true
-                    ? Self.unreadable(patch.baselineUnreadableReason)
-                    : Self.value(kind.count(in: patch)),
-                filter: linksRemoved ? nil : ChangeFilter.from(patch, kind: kind),
-                id: kind.rawValue)
+            let filter = linksRemoved ? nil : ChangeFilter.from(patch, kind: kind)
+            guard patch.baselineUnreadable != true else {
+                return Row(label: kind.label, value: Self.unreadable(patch.baselineUnreadableReason),
+                           filter: filter, id: kind.rawValue)
+            }
+            return Self.countRow(kind, count: kind.count(in: patch), filter: filter)
         }
     }
 
@@ -169,9 +211,10 @@ struct OverviewChanges: Equatable, Sendable {
                        id: "benchmarks")
         }
         guard let newly = benchmarks.newlyFailing else { return nil }
-        return Row(label: L("Benchmark rules newly failing"), value: "\(newly)",
+        return Row(label: L("Benchmark rules newly failing"),
+                   value: newly == 0 ? L("No change") : "\(newly)",
                    opens: newly > 0 && !linksRemoved ? .complianceBenchmarks : nil,
-                   id: "benchmarks")
+                   id: "benchmarks", quiet: newly == 0, worse: newly > 0)
     }
 }
 
@@ -201,16 +244,19 @@ struct MobileChanges: Equatable, Sendable {
         // no jailbreak or OS-currency figure): no row. Absent on one day is checked before
         // comparability, because both comparable rules pass a day with no figure.
         func count(_ id: String, _ label: String, _ current: Int?, _ previous: Int?,
+                   metric: TrendSeries.Metric = .mobileManaged,
                    comparable: Bool = true) -> OverviewChanges.Row? {
             if current == nil, previous == nil { return nil }
             guard let current, let previous else {
                 return .init(label: label, value: L("Not measured"), id: id)
             }
             guard comparable else { return .init(label: label, value: L("Not comparable"), id: id) }
+            let verdict = TrendChange(
+                metric: metric, first: Double(previous), last: Double(current), format: format).verdict
             return .init(
                 label: label,
                 value: MobileFinding.changeText(current: current, previous: previous, since: nil),
-                id: id)
+                id: id, quiet: current == previous, worse: verdict == .worse)
         }
         let platforms = platformNames.map { key, label -> OverviewChanges.Row? in
             guard let current = now.platforms?[key], let previous = was.platforms?[key] else {
@@ -227,20 +273,24 @@ struct MobileChanges: Equatable, Sendable {
             guard MobileSummary.osCurrentComparable(now, was) else {
                 return .init(label: label, value: L("Not comparable"), id: id)
             }
+            let change = TrendChange(
+                metric: .mobileOSCurrent, first: previous, last: current, format: format)
             return .init(
                 label: label,
                 value: MobileFinding.shareChangeText(
                     current: current, previous: previous, format: format),
-                id: id)
+                id: id, quiet: format.text(current) == format.text(previous),
+                worse: change.verdict == .worse)
         }()
         return MobileChanges(
             day: newer.date, earlier: older.date,
             rows: ([count("mobile.managed", L("Managed devices"), now.managed, was.managed)]
                 + platforms
                 + [count("mobile.stale", L("Stale devices"), now.stale, was.stale,
+                         metric: .mobileStale,
                          comparable: DailySummary.mobileStaleComparable(newer, older)),
                    count("mobile.jailbroken", L("Jailbroken devices"), now.jailbroken,
-                         was.jailbroken),
+                         was.jailbroken, metric: .mobileJailbroken),
                    osCurrent]).compactMap { $0 })
     }
 }

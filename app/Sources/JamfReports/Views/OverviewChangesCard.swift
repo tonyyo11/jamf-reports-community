@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// The Overview's "Since last collect" section. A count above 0 opens the Macs behind it in
-/// Computers (benchmark rules open Compliance Benchmarks); the rest, mobile rows included, are
-/// text.
+/// Computers (benchmark rules open Compliance Benchmarks, an agent row its card when the host
+/// passes `onOpenAgent`); the rest, mobile rows included, are text. In each group the rows that
+/// moved come first and the quiet ones fold behind one line; a worsening reads in the warn tone.
 struct OverviewChangesCard: View {
     let changes: OverviewChanges
     /// Today's date as the summaries write it; the card names the day when it differs.
     let today: String
+    /// Opens an agent's card; nil on a host that has none (School, Present).
+    var onOpenAgent: ((String) -> Void)? = nil
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
 
@@ -28,32 +31,63 @@ struct OverviewChangesCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 let macRows = changes.computerRows + [changes.benchmarkRow].compactMap { $0 }
-                if !macRows.isEmpty { rows(macRows) }
+                if !macRows.isEmpty {
+                    if let since = changes.computersSince {
+                        caption(L("Macs compared with \(IssuesBlockText.day(since))"))
+                    }
+                    group(macRows, since: changes.computersSince)
+                }
                 if !changes.patchRows.isEmpty {
                     Text(changes.patchScanDay.map {
                         L("Since the last patch scan (\(IssuesBlockText.day($0)))")
                     } ?? L("Since the last patch scan"))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
-                    rows(changes.patchRows)
+                    group(changes.patchRows, since: changes.patchSince)
                 }
                 if !changes.agents.isEmpty {
-                    Text(L("Agent coverage"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.Colors.fg)
-                    rows(changes.agents)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Agent coverage"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.Colors.fg)
+                        if let since = changes.agentsSince {
+                            caption(L("Compared with \(IssuesBlockText.day(since))"))
+                        }
+                    }
+                    group(changes.agents, since: changes.agentsSince)
                 }
                 if let mobile = changes.mobile {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("Mobile devices"))
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.Colors.fg)
-                        Text(L("\(IssuesBlockText.day(mobile.day)) compared with \(IssuesBlockText.day(mobile.earlier))"))
-                            .font(.caption)
-                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                        caption(L("\(IssuesBlockText.day(mobile.day)) compared with \(IssuesBlockText.day(mobile.earlier))"))
                     }
-                    rows(mobile.rows, unlinked: .mobileChange)
+                    group(mobile.rows, since: mobile.earlier, unlinked: .mobileChange)
                 }
+            }
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+    }
+
+    /// The rows that moved, then the quiet ones behind one line: "No change since Dec 12" when
+    /// nothing in the group moved, "3 more unchanged" otherwise.
+    @ViewBuilder
+    private func group(
+        _ all: [OverviewChanges.Row], since: String?, unlinked: CountHelp? = nil
+    ) -> some View {
+        let (moved, quiet) = OverviewChanges.split(all)
+        if !moved.isEmpty { rows(moved, unlinked: unlinked) }
+        if !quiet.isEmpty {
+            DisclosureGroup {
+                rows(quiet, unlinked: unlinked).padding(.top, 6)
+            } label: {
+                caption(OverviewChanges.foldLabel(
+                    quiet: quiet.count, anyMoved: !moved.isEmpty,
+                    since: since.map { IssuesBlockText.day($0) }))
             }
         }
     }
@@ -62,7 +96,12 @@ struct OverviewChangesCard: View {
     private func rows(_ rows: [OverviewChanges.Row], unlinked: CountHelp? = nil) -> some View {
         EqualHeightTileGrid(minTileWidth: 180, spacing: 8) {
             ForEach(rows) { row in
-                if let info = Self.navigation(
+                if let agent = row.agent, let onOpenAgent, !changes.linksRemoved {
+                    Button { onOpenAgent(agent) } label: { rowContent(row, linked: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint(L("Open \(agent)"))
+                } else if let info = Self.navigation(
                     for: row, opensDeviceList: workspace.opensDeviceList) {
                     Button {
                         NotificationCenter.default.post(
@@ -96,14 +135,22 @@ struct OverviewChangesCard: View {
     }
 
     private func rowContent(_ row: OverviewChanges.Row, linked: Bool) -> some View {
-        HStack {
+        let worse = row.worse && !row.quiet
+        return HStack {
             Text(row.label)
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.secondary)
             Spacer(minLength: 8)
+            if worse {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Theme.Colors.warn)
+                    .accessibilityLabel(L("Worse"))
+            }
             Text(row.value)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(linked ? Theme.Colors.goldBright : Theme.Colors.fg)
+                .foregroundStyle(worse ? Theme.Colors.warn
+                    : linked ? Theme.Colors.goldBright : Theme.Colors.fg)
                 .monospacedDigit()
             if linked {
                 Image(systemName: "chevron.right")

@@ -61,10 +61,13 @@ extension OverviewView {
     @ViewBuilder
     var changesSection: some View {
         if let changes = overviewChanges {
+            let names = Set(agents.map(\.name))
             OverviewChangesCard(
                 changes: changes,
                 today: workspace.demoMode
-                    ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()))
+                    ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()),
+                // Only an agent with a card here opens; one no longer configured stays text.
+                onOpenAgent: { name in if names.contains(name) { drill = .securityAgent(name) } })
         }
     }
 

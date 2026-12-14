@@ -121,9 +121,41 @@ final class FleetChangeSurfaceTests: XCTestCase {
         let built = try XCTUnwrap(OverviewChanges.build(summaries: summaries, format: .standard))
         XCTAssertEqual(built.day, "2026-11-01")
         XCTAssertEqual(built.computerRows.first?.value, "2")
-        XCTAssertEqual(built.agents, [OverviewChanges.Row(label: "Falcon", value: "40.0% → 43.0%")],
-                       "one-sided and unchanged agents are left out")
+        XCTAssertEqual(
+            built.agents,
+            [OverviewChanges.Row(label: "Falcon", value: "40.0% → 43.0%", agent: "Falcon")],
+            "one-sided and unchanged agents are left out; a rise is not worse")
+        XCTAssertEqual(built.agentsSince, "2026-10-31")
         XCTAssertNil(OverviewChanges.build(summaries: [try day("2026-11-02")], format: .standard))
+    }
+
+    /// A zero folds, a worsening is marked, and absence never folds; the Mac block names the
+    /// day it compares with.
+    func testQuietRowsFoldAndWorseningIsMarked() throws {
+        let changes = OverviewChanges(
+            day: "2026-12-13",
+            computers: ComputerChanges(
+                baselineStamp: "20261212T060000", joined: 0, left: 0, osChanged: 2, becameStale: 3,
+                noLongerStale: 1, fileVaultOff: 0),
+            benchmarks: nil, patch: nil, agents: [])
+        let rows = Dictionary(uniqueKeysWithValues: changes.computerRows.map { ($0.id, $0) })
+        XCTAssertEqual(rows["joined"]?.value, "No change")
+        XCTAssertEqual(rows["joined"]?.quiet, true)
+        XCTAssertEqual(rows["becameStale"]?.worse, true, "more stale Macs is worse")
+        XCTAssertEqual(rows["noLongerStale"]?.worse, false, "an improvement stays neutral")
+        XCTAssertEqual(rows["osChanged"]?.worse, false, "no good direction")
+        XCTAssertEqual(rows["fileVaultStoppedReporting"]?.value, "Not measured")
+        XCTAssertEqual(rows["fileVaultStoppedReporting"]?.quiet, false, "absence stays in view")
+        XCTAssertEqual(changes.computersSince, "2026-12-12")
+        let (moved, quiet) = OverviewChanges.split(changes.computerRows)
+        XCTAssertEqual(moved.map(\.id), ["becameStale", "noLongerStale", "fileVaultStoppedReporting",
+                                          "osChanged"])
+        XCTAssertEqual(quiet.map(\.id), ["joined", "left", "fileVaultOff"])
+        XCTAssertEqual(OverviewChanges.foldLabel(quiet: 3, anyMoved: true, since: "Dec 12"),
+                       "3 more unchanged")
+        XCTAssertEqual(OverviewChanges.foldLabel(quiet: 7, anyMoved: false, since: "Dec 12"),
+                       "No change since Dec 12")
+        XCTAssertEqual(OverviewChanges.foldLabel(quiet: 7, anyMoved: false, since: nil), "No change")
     }
 
     func testOverviewRowsAndNotes() {

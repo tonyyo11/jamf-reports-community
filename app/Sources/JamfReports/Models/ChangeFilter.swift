@@ -7,6 +7,25 @@ enum ChangeKind: String, Sendable, CaseIterable, Codable {
 
     var isPatch: Bool { self == .patchStarted || self == .patchNoLongerListed }
 
+    /// The trend figure a count above 0 moves, and whether it moves it up; nil for a count
+    /// with no good direction (enrolled, removed, macOS changed).
+    private var moves: (metric: TrendSeries.Metric, up: Bool)? {
+        switch self {
+        case .becameStale: (.stale, true)
+        case .noLongerStale: (.stale, false)
+        case .fileVaultOff, .fileVaultStoppedReporting: (.fileVault, false)
+        case .patchStarted: (.patch, false)
+        case .patchNoLongerListed: (.patch, true)
+        case .joined, .left, .osChanged: nil
+        }
+    }
+
+    /// A count above 0 of this kind moves its figure the wrong way, by the figure's polarity.
+    var worsens: Bool {
+        guard let moves else { return false }
+        return moves.metric.polarity == (moves.up ? .lowerIsBetter : .higherIsBetter)
+    }
+
     var label: String {
         switch self {
         case .joined: L("Enrolled")
