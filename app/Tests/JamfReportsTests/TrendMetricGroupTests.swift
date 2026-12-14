@@ -1,0 +1,68 @@
+import XCTest
+
+@testable import JamfReports
+
+final class TrendMetricGroupTests: XCTestCase {
+    typealias Metric = TrendSeries.Metric
+
+    private var productLists: [(Metric.Group, [Metric])] {
+        [
+            (.allMobile, Metric.mobileMetrics), (.protect, Metric.protectMetrics),
+            (.securityCloud, Metric.securityCloudMetrics), (.server, Metric.serverHealthMetrics),
+            (.deployment, Metric.deploymentMetrics),
+        ]
+    }
+
+    func testEveryMetricInAllCasesAndEveryAgentIsUnderMacs() {
+        for metric in Metric.allCases + [.agent("Falcon"), .agent("a:b,c")] {
+            XCTAssertEqual(metric.group, .macs, metric.rawValue)
+        }
+    }
+
+    func testEachProductListHasTheHeadingOfItsList() {
+        for (group, list) in productLists {
+            XCTAssertFalse(list.isEmpty)
+            for metric in list { XCTAssertEqual(metric.group, group, metric.rawValue) }
+        }
+    }
+
+    /// Table 1.1 of the design, written out so a wrong switch and a wrong list cannot agree.
+    func testTableRowsOfSpecSection11MatchExactly() {
+        let table: [(Metric, Metric.Group)] = [
+            (.stability, .macs), (.activeDevices, .macs), (.compliance, .macs),
+            (.fileVault, .macs), (.osCurrent, .macs), (.edrAgent, .macs), (.stale, .macs),
+            (.patch, .macs), (.securityScore, .macs), (.mscpBandTrend, .macs),
+            (.managedDevices, .macs), (.sip, .macs), (.firewall, .macs), (.gatekeeper, .macs),
+            (.agent("X"), .macs),
+            (.mobileManaged, .allMobile), (.mobileOSCurrent, .allMobile),
+            (.mobilePasscode, .allMobile), (.mobileSupervised, .allMobile),
+            (.mobileDataProtection, .allMobile), (.mobileStale, .allMobile),
+            (.mobileJailbroken, .allMobile),
+            (.protectComputers, .protect), (.protectMatched, .protect),
+            (.protectOpenAlerts, .protect), (.protectSignaturesBehind, .protect),
+            (.protectAgentBehind, .protect), (.protectDisconnected, .protect),
+            (.securityCloudDevices, .securityCloud), (.securityCloudMatched, .securityCloud),
+            (.securityCloudHighRisk, .securityCloud),
+            (.serverCredentialSoonestDays, .server), (.jamfProNotifications, .server),
+            (.lapsPending, .server), (.adeSyncFailing, .server),
+            (.appInstallersAtLevel, .deployment), (.patchPoliciesAtLevel, .deployment),
+        ]
+        XCTAssertEqual(table.count, 37)
+        for (metric, group) in table { XCTAssertEqual(metric.group, group, metric.rawValue) }
+    }
+
+    func testNoMetricIsInTwoLists() {
+        let lists = productLists.map(\.1) + [Metric.allCases]
+        let all = lists.flatMap { $0 }
+        XCTAssertEqual(all.count, Set(all).count)
+    }
+
+    func testSchoolMetricsHaveNoHeadingOfTheirOwn() {
+        for metric in Metric.schoolMetrics {
+            let home: Metric.Group = metric.isMobile ? .allMobile : .macs
+            XCTAssertEqual(metric.group, home, metric.rawValue)
+        }
+        XCTAssertTrue(Metric.schoolMetrics.contains { $0.group == .macs })
+        XCTAssertTrue(Metric.schoolMetrics.contains { $0.group == .allMobile })
+    }
+}

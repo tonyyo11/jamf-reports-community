@@ -1174,6 +1174,30 @@ struct TrendSeries: Identifiable, Sendable {
         var isProtect: Bool { Self.protectMetrics.contains(self) }
         var isSecurityCloud: Bool { Self.securityCloudMetrics.contains(self) }
 
+        /// The Trends heading a figure sits under. `platform` is one mobile platform's own
+        /// lines; no figure is in it until the per-platform lines exist.
+        enum Group: Hashable, Sendable {
+            case macs, allMobile, platform(String), protect, securityCloud, server, deployment
+        }
+
+        /// No default, so a new figure needs a heading here (as `polarity` needs a direction).
+        var group: Group {
+            switch self {
+            case .stability, .activeDevices, .compliance, .fileVault, .osCurrent, .edrAgent,
+                 .stale, .patch, .securityScore, .mscpBandTrend, .managedDevices, .sip,
+                 .firewall, .gatekeeper, .agent: .macs
+            case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+                 .mobileDataProtection, .mobileStale, .mobileJailbroken: .allMobile
+            case .protectComputers, .protectMatched, .protectOpenAlerts,
+                 .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: .protect
+            case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+                .securityCloud
+            case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending,
+                 .adeSyncFailing: .server
+            case .appInstallersAtLevel, .patchPoliciesAtLevel: .deployment
+            }
+        }
+
         static let agentPrefix = "agent:"
 
         var id: String { rawValue }
