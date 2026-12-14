@@ -376,21 +376,30 @@ internal func freshnessTimestamp(for cacheURL: URL?) -> Date? {
 
 #if DEBUG
 /// A demo device's page: the first device of the demo workspace, loaded the way the list loads it.
+/// It starts on a hand-built device because a modifier on an empty view draws nothing, so a
+/// page waiting for its device rendered as a blank 1 x 32 image before the load returned.
 private struct DevicePagePreviewHost: View {
     let profile: String?
     @State private var workspace = WorkspaceStore(demoMode: true)
-    @State private var device: FleetDevice?
+    @State private var device: FleetDevice
+
+    init(profile: String?) {
+        self.profile = profile
+        let school = profile != nil
+        _device = State(initialValue: FleetDevice(
+            key: "preview", source: school ? .jamfSchool : .jamfProComputer,
+            platform: school ? .iPadOS : .macOS, name: "Preview device", serial: "C02PREVIEW1",
+            osVersion: school ? "18.2" : "15.2", sourceID: "1", collected: DemoData.referenceDate))
+    }
 
     var body: some View {
-        Group {
-            if let device { DevicePageView(input: .device(device), onBack: {}) }
-        }
-        .environment(workspace)
-        .task {
-            if let profile { workspace.setProfile(profile) }
-            await workspace.loadFleetDevices()
-            device = workspace.fleetDevices.devices.first
-        }
+        DevicePageView(input: .device(device), onBack: {})
+            .environment(workspace)
+            .task {
+                if let profile { workspace.setProfile(profile) }
+                await workspace.loadFleetDevices()
+                if let first = workspace.fleetDevices.devices.first { device = first }
+            }
     }
 }
 
