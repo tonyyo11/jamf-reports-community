@@ -20,9 +20,12 @@ enum IssuesBlockText {
 
     static func heading(judgedDay: String) -> String { L("Issues as of \(day(judgedDay))") }
 
-    /// "FileVault · Macs".
-    static func title(_ row: IssueRow) -> String {
-        "\(row.figure.displayName) · \(row.figure.group.displayName)"
+    /// "FileVault · Macs": every line that names a figure names its group, so a mobile figure
+    /// never reads as a Mac one.
+    static func title(_ row: IssueRow) -> String { title(row.figure) }
+
+    static func title(_ figure: IssueFigure) -> String {
+        "\(figure.displayName) · \(figure.group.displayName)"
     }
 
     /// A share row has its count and total; an admin's count rule on a stale figure has neither.
@@ -30,43 +33,56 @@ enum IssuesBlockText {
         row.total != nil || [.fileVault, .patch, .onCurrentOS].contains(row.figure)
     }
 
-    /// "89.6%", "3 of 40 (7.5%)" or "12"; a dash when the day did not measure it.
+    /// "89.6%", "3 of 40 (7.5%)" or "12 Macs"; a dash when the day did not measure it.
     static func value(_ row: IssueRow, format: PercentFormat) -> String {
         guard let value = row.value else { return "—" }
         if let count = row.count, let total = row.total {
             return L("\(count) of \(total) (\(format.text(value)))")
         }
-        return isPercent(row) ? format.text(value, beside: row.level) : "\(Int(value.rounded()))"
+        return isPercent(row)
+            ? format.text(value, beside: row.level) : count(Int(value.rounded()), of: row.figure)
     }
 
-    /// "below 90%" or "above 5".
-    static func level(_ row: IssueRow, format: PercentFormat) -> String {
+    /// A count with what it counts: "1 Mac", "2 alerts".
+    private static func count(_ count: Int, of figure: IssueFigure) -> String {
+        switch figure {
+        case .protectHighAlerts: count == 1 ? L("\(count) alert") : L("\(count) alerts")
+        case .staleDevices, .jailbroken: count == 1 ? L("\(count) device") : L("\(count) devices")
+        default: count == 1 ? L("\(count) Mac") : L("\(count) Macs")
+        }
+    }
+
+    /// "below 90%" or "above 5"; nil for a count over 0, where any count is over the level.
+    static func level(_ row: IssueRow, format: PercentFormat) -> String? {
+        if !isPercent(row), row.comparison == .above, row.level == 0 { return nil }
         let level = isPercent(row)
             ? format.text(row.level) : MetricAlertEvaluator.trim(row.level)
         return row.comparison == .below ? L("below \(level)") : L("above \(level)")
     }
 
-    static func age(_ row: IssueRow) -> String? {
-        guard let start = row.runStart.map(day), let kind = row.ageKind else { return nil }
+    /// "since Dec 11 (3 days measured)"; a run that starts on the judged day is new. `today` is
+    /// today's `yyyy-MM-dd`: a run that began on an older judged day is "new on" that day.
+    static func age(_ row: IssueRow, today: String? = nil) -> String? {
+        guard let runStart = row.runStart, let kind = row.ageKind else { return nil }
+        let start = day(runStart)
         switch kind {
-        case .dated:
-            return row.measuredDays == 1
-                ? L("since \(start) · \(row.measuredDays) measured day")
-                : L("since \(start) · \(row.measuredDays) measured days")
+        case .dated where row.measuredDays == 1:
+            return runStart == today ? L("new today") : L("new on \(start)")
+        case .dated: return L("since \(start) (\(row.measuredDays) days measured)")
         case .measuredDifferentlyBefore: return L("since \(start) · measured differently before")
         case .sinceAtLeast: return L("since at least \(start)")
         }
     }
 
-    /// "FileVault: not measured since Dec 7".
+    /// "On current OS · Mobile: not measured since Dec 7".
     static func notMeasured(_ row: IssueRow) -> String? {
         guard case .notMeasured(let last) = row.state else { return nil }
-        return L("\(row.figure.displayName): not measured since \(day(last))")
+        return L("\(title(row)): not measured since \(day(last))")
     }
 
     static func notCollected(_ figures: [IssueFigure]) -> String? {
         figures.isEmpty ? nil
-            : L("Not collected in this workspace: \(figures.map(\.displayName).joined(separator: ", "))")
+            : L("Not collected in this workspace: \(figures.map(title).joined(separator: ", "))")
     }
 
     static var rulesUnreadable: String {
@@ -81,8 +97,8 @@ enum IssuesBlockText {
     }
 
     /// A row read as one sentence for VoiceOver.
-    static func sentence(_ row: IssueRow, format: PercentFormat) -> String {
-        [title(row), value(row, format: format), level(row, format: format), age(row)]
+    static func sentence(_ row: IssueRow, format: PercentFormat, today: String? = nil) -> String {
+        [title(row), value(row, format: format), level(row, format: format), age(row, today: today)]
             .compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -141,9 +157,10 @@ struct IssuesBlock: View {
         let link = IssuesBlockText.link(row) {
             IssuesBlockText.reachable($0, visibility: visibility, omit: omitLinks)
         }
+        let today = SummaryJSONParser.dateFormatter.string(from: Date())
         let detail = [
             IssuesBlockText.value(row, format: format), IssuesBlockText.level(row, format: format),
-            IssuesBlockText.age(row),
+            IssuesBlockText.age(row, today: today),
         ].compactMap { $0 }.joined(separator: " · ")
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -168,7 +185,7 @@ struct IssuesBlock: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: link == nil ? .ignore : .contain)
-        .accessibilityLabel(IssuesBlockText.sentence(row, format: format))
+        .accessibilityLabel(IssuesBlockText.sentence(row, format: format, today: today))
     }
 }
 

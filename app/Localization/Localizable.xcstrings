@@ -171804,6 +171804,86 @@
         }
       }
     },
+    "new on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neu am %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nuevo el %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nouveau le %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nuovo il %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "novo em %@"
+          }
+        }
+      }
+    },
+    "new today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neu heute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nuevo hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nouveau aujourd’hui"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nuovo oggi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日から"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "novo hoje"
+          }
+        }
+      }
+    },
     "next due at or after %@" : {
       "localizations" : {
         "de" : {
@@ -175256,94 +175336,48 @@
         }
       }
     },
-    "since %@ · %lld measured day" : {
+    "since %@ (%lld days measured)" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "since %1$@ (%2$lld days measured)"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "seit %1$@ · %2$lld Messtag"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "since %1$@ · %2$lld measured day"
+            "value" : "seit %1$@ (%2$lld Tage gemessen)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "desde el %1$@ · %2$lld día medido"
+            "value" : "desde el %1$@ (%2$lld días medidos)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "depuis le %1$@ · %2$lld jour mesuré"
+            "value" : "depuis le %1$@ (%2$lld jours mesurés)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "dal %1$@ · %2$lld giorno misurato"
+            "value" : "dal %1$@ (%2$lld giorni misurati)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@以降・測定日数%2$lld日"
+            "value" : "%1$@以降（測定%2$lld日）"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "desde %1$@ · %2$lld dia medido"
-          }
-        }
-      }
-    },
-    "since %@ · %lld measured days" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "seit %1$@ · %2$lld Messtage"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "since %1$@ · %2$lld measured days"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "desde el %1$@ · %2$lld días medidos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "depuis le %1$@ · %2$lld jours mesurés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dal %1$@ · %2$lld giorni misurati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@以降・測定日数%2$lld日"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "desde %1$@ · %2$lld dias medidos"
+            "value" : "desde %1$@ (%2$lld dias medidos)"
           }
         }
       }

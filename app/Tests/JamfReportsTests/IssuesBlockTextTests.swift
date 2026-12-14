@@ -59,15 +59,15 @@ final class IssuesBlockTextTests: XCTestCase {
     func testCountFigureIsAnInteger() throws {
         let mobile = MobileSummary(managed: 10, unmanaged: 0, jailbroken: 2)
         let row = try firstRow(.jailbroken, health([summary(9, mobile: mobile)]))
-        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "2")
-        XCTAssertEqual(IssuesBlockText.level(row, format: .standard), "above 0")
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "2 devices")
+        XCTAssertNil(IssuesBlockText.level(row, format: .standard), "any count is over 0")
     }
 
     func testAdminCountRuleOnAStaleFigureReadsAsACount() throws {
         let rule = AlertRule(metric: "stale_count", when: "above", threshold: 10)
         let row = try firstRow(
             .staleMacs, health([summary(9, total: 40, stale: 12)], rules: [rule]))
-        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "12")
+        XCTAssertEqual(IssuesBlockText.value(row, format: .standard), "12 Macs")
         XCTAssertEqual(IssuesBlockText.level(row, format: .standard), "above 10")
     }
 
@@ -77,12 +77,14 @@ final class IssuesBlockTextTests: XCTestCase {
         let days = [summary(6, patch: 90), summary(7, patch: 70), summary(8, patch: 75),
                     summary(9, patch: 60)]
         let row = try firstRow(.patch, health(days))
-        XCTAssertEqual(IssuesBlockText.age(row), "since Nov 7 · 3 measured days")
+        XCTAssertEqual(IssuesBlockText.age(row), "since Nov 7 (3 days measured)")
     }
 
-    func testOneMeasuredDayIsSingular() throws {
+    /// A run that starts on the judged day is new: "today" only when that day is today.
+    func testARunStartingOnTheJudgedDayIsNew() throws {
         let row = try firstRow(.patch, health([summary(8, patch: 90), summary(9, patch: 60)]))
-        XCTAssertEqual(IssuesBlockText.age(row), "since Nov 9 · 1 measured day")
+        XCTAssertEqual(IssuesBlockText.age(row, today: day(9)), "new today")
+        XCTAssertEqual(IssuesBlockText.age(row, today: day(10)), "new on Nov 9")
     }
 
     func testBasisChangeEndsTheRunWithItsOwnWording() throws {
@@ -112,7 +114,8 @@ final class IssuesBlockTextTests: XCTestCase {
     func testNotMeasuredNamesTheLastMeasuredDay() throws {
         let result = health([summary(8, fileVault: 99, patch: 95), summary(9, fileVault: 99)])
         let row = try XCTUnwrap(result.notMeasured.first)
-        XCTAssertEqual(IssuesBlockText.notMeasured(row), "Patch compliance: not measured since Nov 8")
+        XCTAssertEqual(
+            IssuesBlockText.notMeasured(row), "Patch compliance · Macs: not measured since Nov 8")
         XCTAssertNil(IssuesBlockText.emptyState(result), "an unmeasured row withholds the all clear")
     }
 
@@ -124,7 +127,8 @@ final class IssuesBlockTextTests: XCTestCase {
         ])
         XCTAssertEqual(
             IssuesBlockText.notCollected(result.notCollected),
-            "Not collected in this workspace: Stale devices, On current OS, Jailbroken devices")
+            "Not collected in this workspace: Stale devices · Mobile, On current OS · Mobile, "
+                + "Jailbroken devices · Mobile")
         XCTAssertNil(IssuesBlockText.notCollected([]))
     }
 
@@ -186,7 +190,7 @@ final class IssuesBlockTextTests: XCTestCase {
         let row = try firstRow(.patch, health([summary(8, patch: 90), summary(9, patch: 60)]))
         XCTAssertEqual(
             IssuesBlockText.sentence(row, format: .standard),
-            "Patch compliance · Macs, 60.0%, below 80.0%, since Nov 9 · 1 measured day")
+            "Patch compliance · Macs, 60.0%, below 80.0%, new on Nov 9")
     }
 
     // MARK: - Demo
