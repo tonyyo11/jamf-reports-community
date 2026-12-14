@@ -264,10 +264,14 @@ struct OutreachView: View {
                                         "\(row.name ?? device.displayName), device name")
                             } else {
                                 // The shared cell's look, so a Mac the store lacks reads the same.
-                                Text(device.displayName)
-                                    .lineLimit(1)
-                                    .foregroundStyle(Theme.Colors.fg)
-                                    .accessibilityLabel("\(device.displayName), device name")
+                                HStack(spacing: 8) {
+                                    DevicePlatformGlyph(platform: .macOS)
+                                    Text(device.displayName)
+                                        .lineLimit(1)
+                                        .foregroundStyle(Theme.Colors.fg)
+                                }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel("\(device.displayName), device name")
                             }
                         }
                         .width(min: 140, ideal: 140)

@@ -13,6 +13,7 @@ struct DeviceCell: View {
 
     var body: some View {
         switch column {
+        case .name: nameCell
         case .lastContact: lastContact
         case .risk: risk
         case .fact(let fact) where device.readings[fact] == nil:
@@ -23,6 +24,15 @@ struct DeviceCell: View {
                 .lineLimit(1)
                 .foregroundStyle(column == .name ? Theme.Colors.fg : Theme.Text.secondary)
                 .help(Self.notCollectedHelp(column, device))
+        }
+    }
+
+    private var nameCell: some View {
+        HStack(spacing: 8) {
+            DevicePlatformGlyph(platform: device.platform)
+            Text(DeviceColumns.text(.name, of: device, fileVaultNoted: fileVaultNoted))
+                .lineLimit(1)
+                .foregroundStyle(Theme.Colors.fg)
         }
     }
 
@@ -116,11 +126,46 @@ struct DeviceCell: View {
         date: DemoData.referenceDate.addingTimeInterval(-200 * 86_400), kind: .checkIn)
     stale.readings[.fileVault] = .value(FleetDevice.off)
     let columns: [DeviceColumn] = [.name, .serial, .os, .lastContact, .risk, .fact(.fileVault)]
-    return HStack(spacing: 12) {
-        ForEach(columns, id: \.self) { DeviceCell(column: $0, device: stale, staleRule: rule) }
+    return VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 12) {
+            ForEach(columns, id: \.self) { DeviceCell(column: $0, device: stale, staleRule: rule) }
+        }
+        HStack(spacing: 12) {
+            ForEach(DevicePlatform.allCases, id: \.self) { DevicePlatformGlyph(platform: $0) }
+        }
     }
     .padding()
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
     .preferredColorScheme(.dark)
 }
 #endif
+
+/// The small outlined device in a rounded tile that leads a name cell. Decorative: the Platform
+/// column says the same in words. Neutral, since status colors are for status only.
+struct DevicePlatformGlyph: View {
+    let platform: DevicePlatform
+
+    var body: some View {
+        Image(systemName: Self.symbol(platform))
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.Text.secondary)
+            .frame(width: 22, height: 22)
+            .background(Theme.Surface.quiet,
+                        in: RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius,
+                                             style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// All SF Symbols 2 (macOS 11) except `visionpro` (macOS 14); `unknown` gets a generic tile.
+    static func symbol(_ platform: DevicePlatform) -> String {
+        switch platform {
+        case .macOS: "laptopcomputer"
+        case .iPadOS: "ipad"
+        case .iOS: "iphone"
+        case .tvOS: "appletv"
+        case .visionOS: "visionpro"
+        case .watchOS: "applewatch"
+        case .unknown: "questionmark.square.dashed"
+        }
+    }
+}
