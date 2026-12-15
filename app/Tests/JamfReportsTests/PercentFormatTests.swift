@@ -164,6 +164,54 @@ final class PercentFormatTests: XCTestCase {
         XCTAssertFalse(html.contains("56.7%"), html)
     }
 
+    // MARK: - The count behind a share
+
+    func testCountTextForEachNounSingularAndPlural() {
+        let one = MobileSummary.Share(met: 1, of: 1)
+        let many = MobileSummary.Share(met: 120, of: 210)
+        let expected: [(ShareNoun, String, String)] = [
+            (.withListedVersion, "1 of 1 device with a listed version",
+             "120 of 210 devices with a listed version"),
+            (.reporting, "1 of 1 reporting device", "120 of 210 reporting devices"),
+            (.managed, "1 of 1 reporting managed device", "120 of 210 reporting managed devices"),
+            (.identifiedProtect, "1 of 1 identified Jamf Protect computer",
+             "120 of 210 identified Jamf Protect computers"),
+            (.securityCloudInventory, "1 of 1 Security Cloud device with an inventory ID",
+             "120 of 210 Security Cloud devices with an inventory ID"),
+        ]
+        for (noun, singular, plural) in expected {
+            XCTAssertEqual(PercentFormat.countText(one, noun: noun), singular)
+            XCTAssertEqual(PercentFormat.countText(many, noun: noun), plural)
+        }
+    }
+
+    func testCountTextWithNoDevicesHasNoLine() {
+        for noun in [ShareNoun.withListedVersion, .reporting, .managed, .identifiedProtect,
+                     .securityCloudInventory] {
+            XCTAssertNil(PercentFormat.countText(.init(met: 0, of: 0), noun: noun))
+        }
+    }
+
+    /// Each share figure names what it counts; a count, a Mac share and the Protect "behind"
+    /// figures have no noun.
+    func testEachShareFigureHasItsNoun() {
+        let expected: [(TrendSeries.Metric, ShareNoun?)] = [
+            (.mobileOSCurrent, .withListedVersion),
+            (.mobilePlatform("iPadOS", .osCurrent), .withListedVersion),
+            (.mobilePasscode, .reporting), (.mobileDataProtection, .reporting),
+            (.mobilePlatform("iOS", .passcode), .reporting),
+            (.mobilePlatform("iOS", .dataProtection), .reporting),
+            (.mobileSupervised, .managed), (.mobilePlatform("tvOS", .supervised), .managed),
+            (.protectMatched, .identifiedProtect),
+            (.securityCloudMatched, .securityCloudInventory),
+            (.mobileManaged, nil), (.mobileStale, nil), (.mobilePlatform("iOS", .stale), nil),
+            (.fileVault, nil), (.patch, nil), (.protectSignaturesBehind, nil),
+        ]
+        for (metric, noun) in expected {
+            XCTAssertEqual(ShareNoun.forMetric(metric), noun, metric.rawValue)
+        }
+    }
+
     // MARK: - The class stays closed
 
     /// A percentage printed outside `PercentFormat` would ignore `display.percent_decimals`.

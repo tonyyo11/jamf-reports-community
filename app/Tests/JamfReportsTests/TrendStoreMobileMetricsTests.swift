@@ -67,6 +67,180 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
         XCTAssertTrue(store.points(metric: .mobilePasscode).isEmpty, "School carries no passcode")
     }
 
+    // MARK: - Platform lines
+
+    private let figures = TrendSeries.MobileFigure.allCases
+
+    /// One day whose mobile block carries the given platform entries.
+    private func platformDay(
+        _ date: String, _ platforms: [String: MobileSummary]?
+    ) -> DailySummary {
+        var pool = MobileSummary(managed: 30, unmanaged: 0)
+        pool.platforms = platforms
+        return day(date, macs: 0, mobile: pool)
+    }
+
+    private let iPadEntry = MobileSummary(
+        managed: 12, unmanaged: 1, supervised: .init(met: 9, of: 12),
+        passcode: .init(met: 6, of: 12), dataProtection: .init(met: 3, of: 12),
+        osCurrent: .init(met: 4, of: 8), osCurrentBasis: MobileSummary.perPlatformFeedBasis,
+        stale: 5, staleDays: 30, jailbroken: 2)
+
+    func testPlatformLineReadsThePlatformEntry() {
+        let store = TrendStore(summaries: [platformDay("2026-10-19", ["iPadOS": iPadEntry])])
+        let expected: [(TrendSeries.MobileFigure, Double)] = [
+            (.managed, 12), (.osCurrent, 50), (.passcode, 50), (.supervised, 75),
+            (.dataProtection, 25), (.stale, 5), (.jailbroken, 2),
+        ]
+        for (figure, value) in expected {
+            XCTAssertEqual(
+                store.points(metric: .mobilePlatform("iPadOS", figure)).map(\.value), [value],
+                "\(figure)")
+        }
+    }
+
+    func testADayWithoutTheEntryHasNoPointNeverZero() {
+        let store = TrendStore(summaries: [
+            platformDay("2026-10-18", ["iOS": iPadEntry]),
+            platformDay("2026-10-19", ["iPadOS": iPadEntry]),
+        ])
+        for figure in figures {
+            let ipad = store.points(metric: .mobilePlatform("iPadOS", figure))
+            XCTAssertEqual(
+                ipad.map(\.date), [SummaryJSONParser.dateFormatter.date(from: "2026-10-19")],
+                "\(figure): the 18th has no iPadOS entry, so no point")
+            XCTAssertTrue(store.points(metric: .mobilePlatform("tvOS", figure)).isEmpty)
+        }
+    }
+
+    func testATwoTwelveShapedDayHasNoPlatformPoint() {
+        let store = TrendStore(summaries: [platformDay("2026-10-19", nil)])
+        for figure in figures {
+            XCTAssertTrue(store.points(metric: .mobilePlatform("iPadOS", figure)).isEmpty)
+        }
+        XCTAssertFalse(store.offers(.mobilePlatform("iPadOS", .managed)))
+        XCTAssertTrue(store.offers(.mobileManaged))
+    }
+
+    func testABackfilledDayHasStaleButNoOSCurrent() throws {
+        let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: TestFixtures.dir("sofa").appendingPathComponent("ios_data_feed.json"),
+            to: sofa.appendingPathComponent("ios_data_feed.json"))
+        // Both devices were last seen on 2026-10-01, 45 days before this snapshot.
+        try writeSnapshot(passcode: [true, false], at: instant("2026-11-15", hour: 9))
+        let store = TrendStore(summaries: TrendStore.resolvingMobile(
+            [day("2026-11-15", macs: 5)], dataDir: dataDir, staleDays: 30))
+        XCTAssertEqual(store.points(metric: .mobilePlatform("iOS", .stale)).map(\.value), [2])
+        XCTAssertEqual(store.points(metric: .mobilePlatform("iOS", .passcode)).map(\.value), [50])
+        XCTAssertTrue(store.points(metric: .mobilePlatform("iOS", .osCurrent)).isEmpty)
+    }
+
+    func testForwardedMembersEqualTheInnerFigureForAllSevenFigures() {
+        for figure in figures {
+            let line = TrendSeries.Metric.mobilePlatform("tvOS", figure)
+            let inner = figure.metric
+            XCTAssertEqual(line.unit, inner.unit, "\(figure)")
+            XCTAssertEqual(line.isDeviceCount, inner.isDeviceCount, "\(figure)")
+            XCTAssertEqual(line.maxY, inner.maxY, "\(figure)")
+            XCTAssertEqual(line.minY, inner.minY, "\(figure)")
+            XCTAssertEqual(line.polarity, inner.polarity, "\(figure)")
+            XCTAssertEqual(line.dataRequirement, inner.dataRequirement, "\(figure)")
+            XCTAssertEqual(line.colorHex, inner.colorHex, "\(figure)")
+            XCTAssertEqual(line.displayLabel, "tvOS: \(inner.displayLabel)", "\(figure)")
+        }
+    }
+
+    /// 40-day-old iPads are stale at 30 days and current at 60: the entry's own ages move.
+    func testStaleRecountAtANewThresholdMovesThePlatformLine() throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let old = now.addingTimeInterval(-40 * 86_400)
+        let devices = [
+            MobileSummary.Device(managed: true, lastSeen: old, platform: "iPadOS"),
+            MobileSummary.Device(managed: true, lastSeen: old, platform: "iPadOS"),
+            MobileSummary.Device(managed: true, lastSeen: now, platform: "iOS"),
+        ]
+        let built = try XCTUnwrap(MobileSummary.build(
+            devices, latestByFeed: [:], staleDays: 30, now: now))
+        let line = TrendSeries.Metric.mobilePlatform("iPadOS", .stale)
+        let at30 = day("2026-10-19", macs: 0, mobile: built)
+        XCTAssertEqual(TrendStore(summaries: [at30]).points(metric: line).map(\.value), [2])
+        let at60 = try XCTUnwrap(at30.recountingMobileStale(atDays: 60))
+        XCTAssertEqual(TrendStore(summaries: [at60]).points(metric: line).map(\.value), [0])
+    }
+
+    /// A platform entry from before the rule was recorded takes the first recorded rule, so the
+    /// unknown start is not a change; a real change of rule is.
+    func testUnknownRuleFillAppliesToThePlatformLine() {
+        func entry(_ days: Int?) -> [String: MobileSummary] {
+            ["iPadOS": MobileSummary(managed: 1, unmanaged: 0, stale: 2, staleDays: days)]
+        }
+        let summaries = [
+            platformDay("2026-10-17", entry(nil)), platformDay("2026-10-18", entry(30)),
+            platformDay("2026-10-19", entry(45)),
+        ]
+        let line = TrendSeries.Metric.mobilePlatform("iPadOS", .stale)
+        let changed = TrendStore.definitionChangeDates(of: line, in: summaries)
+        XCTAssertEqual(changed.map { SummaryJSONParser.dateFormatter.string(from: $0) },
+                       ["2026-10-19"])
+        XCTAssertNotNil(TrendStore.definitionChangeReason(of: line, in: summaries))
+    }
+
+    func testOSCurrentBasisChangeMarksAPlatformLine() {
+        func entry(_ basis: String?) -> [String: MobileSummary] {
+            ["iOS": MobileSummary(
+                managed: 1, unmanaged: 0, osCurrent: .init(met: 1, of: 2), osCurrentBasis: basis)]
+        }
+        let summaries = [
+            platformDay("2026-10-18", entry("ios-only")),
+            platformDay("2026-10-19", entry(MobileSummary.perPlatformFeedBasis)),
+        ]
+        let line = TrendSeries.Metric.mobilePlatform("iOS", .osCurrent)
+        XCTAssertEqual(TrendStore.definitionChangeDates(of: line, in: summaries).count, 1)
+        XCTAssertEqual(
+            TrendStore.definitionChangeReason(of: line, in: summaries),
+            TrendStore.definitionChangeReason(of: .mobileOSCurrent, in: [
+                day("2026-10-18", macs: 0, mobile: MobileSummary(
+                    managed: 1, unmanaged: 0, osCurrent: .init(met: 1, of: 2),
+                    osCurrentBasis: "ios-only")),
+                day("2026-10-19", macs: 0, mobile: MobileSummary(
+                    managed: 1, unmanaged: 0, osCurrent: .init(met: 1, of: 2),
+                    osCurrentBasis: MobileSummary.perPlatformFeedBasis)),
+            ]))
+    }
+
+    func testRawValueIsUniqueForWordsHoldingColonOrComma() {
+        let words = ["iPadOS", "a:b", "a%3Ab", "a,b", "a%2Cb", "a:b:managed", "a", ""]
+        let raws = words.flatMap { word in
+            figures.map { TrendSeries.Metric.mobilePlatform(word, $0).rawValue }
+        }
+        XCTAssertEqual(Set(raws).count, words.count * figures.count)
+        for raw in raws {
+            XCTAssertFalse(raw.contains(","), raw)
+            XCTAssertEqual(
+                raw.split(separator: ":", omittingEmptySubsequences: false).count, 3, raw)
+        }
+        XCTAssertEqual(TrendSeries.Metric.mobilePlatform("iPadOS", .managed).rawValue,
+                       "platform:iPadOS:managed")
+    }
+
+    func testInitRawValueRefusesAPlatformValue() {
+        let raw = TrendSeries.Metric.mobilePlatform("iPadOS", .managed).rawValue
+        XCTAssertNil(TrendSeries.Metric(rawValue: raw))
+    }
+
+    func testOfferedOnMobileOnlyAndNotOnMacsOnlyComposition() {
+        let line = TrendSeries.Metric.mobilePlatform("iPadOS", .managed)
+        let policy = SecurityControlPolicy.default
+        XCTAssertTrue(line.isOffered(under: policy, in: .mobileOnly))
+        XCTAssertTrue(line.isOffered(under: policy, in: .mixed))
+        XCTAssertFalse(line.isOffered(under: policy, in: .macsOnly))
+        XCTAssertFalse(line.isOffered(under: policy, in: .unknown))
+        XCTAssertFalse(line.isMobile)
+        XCTAssertTrue(line.isPlatformLine)
+    }
+
     // MARK: - Offered by composition
 
     func testAMacOnlyHistoryOffersNoMobileMetric() {
@@ -197,5 +371,45 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
         let filled = backfill(summaries)
         XCTAssertEqual(filled.count, TrendStore.mobileBackfillMaxDays)
         XCTAssertNil(filled["2026-09-01"], "the oldest day stays absent")
+    }
+
+    // MARK: - The share behind a point
+
+    /// `share(_:in:)` reads the four mobile shares, their platform lines and the two match
+    /// shares; the three "behind" figures are stored as shares but drawn as counts of Macs.
+    func testShareReaderCoversSixShareFiguresAndNotTheBehindCounts() throws {
+        var mobile = MobileSummary(
+            managed: 30, unmanaged: 0, supervised: .init(met: 3, of: 4),
+            passcode: .init(met: 5, of: 6), dataProtection: .init(met: 7, of: 8),
+            osCurrent: .init(met: 1, of: 2), stale: 4, jailbroken: 1)
+        mobile.platforms = ["iPadOS": iPadEntry]
+        let summary = DailySummary(
+            date: "2026-10-19", totalDevices: 5, fileVaultPct: 90, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", mobile: mobile,
+            protectMatched: .init(met: 2499, of: 2500),
+            protectSignaturesBehind: .init(met: 3, of: 2500),
+            protectAgentBehind: .init(met: 4, of: 2500),
+            protectDisconnected: .init(met: 5, of: 2500),
+            securityCloudMatched: .init(met: 1129, of: 2000))
+        let expected: [(TrendSeries.Metric, MobileSummary.Share?)] = [
+            (.mobileSupervised, .init(met: 3, of: 4)), (.mobilePasscode, .init(met: 5, of: 6)),
+            (.mobileDataProtection, .init(met: 7, of: 8)), (.mobileOSCurrent, .init(met: 1, of: 2)),
+            (.mobilePlatform("iPadOS", .supervised), .init(met: 9, of: 12)),
+            (.mobilePlatform("iPadOS", .osCurrent), .init(met: 4, of: 8)),
+            (.protectMatched, .init(met: 2499, of: 2500)),
+            (.securityCloudMatched, .init(met: 1129, of: 2000)),
+            (.mobileManaged, nil), (.mobileStale, nil), (.mobileJailbroken, nil),
+            (.mobilePlatform("iPadOS", .stale), nil), (.mobilePlatform("tvOS", .passcode), nil),
+            (.protectSignaturesBehind, nil), (.protectAgentBehind, nil),
+            (.protectDisconnected, nil), (.fileVault, nil),
+        ]
+        for (metric, share) in expected {
+            XCTAssertEqual(TrendStore.share(metric, in: summary), share, metric.rawValue)
+        }
+        let store = TrendStore(summaries: [summary], range: .all)
+        for (metric, share) in expected where share != nil {
+            XCTAssertEqual(store.points(metric: metric).map(\.share), [share], metric.rawValue)
+        }
     }
 }

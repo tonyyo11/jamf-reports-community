@@ -155,6 +155,7 @@ enum ChartPalette {
         case .gatekeeper:                         return hex(slot: 10, scheme: scheme)
         case .firewall, .mobileSupervised:        return hex(slot: 11, scheme: scheme)
         case .activeDevices:                      return neutralHex
+        case .mobilePlatform(_, let figure): return hex(forMetric: figure.metric, scheme: scheme)
         case .agent(let name):
             let hash = fnv1a("agent:" + normalized(name))
             let count = UInt64(agentSlots.count)

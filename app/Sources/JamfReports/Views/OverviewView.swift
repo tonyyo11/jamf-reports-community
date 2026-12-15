@@ -149,6 +149,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionGap) {
                 header
+                lensNotShownLine
                 if !workspace.demoMode, !workspace.isWorkspaceInitialized {
                     workspaceInitBanner
                 }

@@ -33,6 +33,7 @@ struct SchoolOverviewView: View {
                 // The demo dataset is fixed; an age measured from today would keep growing.
                 lastModified: workspace.demoMode ? nil : snapshot.collectedAt
             )
+            if workspace.showsPlatformLens { PlatformLensControl() }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("overview"))
             } else {
@@ -47,20 +48,26 @@ struct SchoolOverviewView: View {
                     let values = SchoolTileValues.make(
                         snapshot: snapshot, staleDays: staleDays,
                         now: workspace.demoMode ? DemoData.referenceDate : Date())
-                    SchoolDeviceTiles(values: values) { values.query($0).open() }
+                    captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
                 }
                 if let changes {
-                    OverviewChangesCard(
-                        changes: changes,
-                        today: workspace.demoMode
-                            ? changes.day : SummaryJSONParser.dateFormatter.string(from: Date()))
+                    captioned {
+                        OverviewChangesCard(
+                            changes: changes,
+                            today: workspace.demoMode
+                                ? changes.day
+                                : SummaryJSONParser.dateFormatter.string(from: Date()))
+                    }
                 }
-                PlatformOverviewSection(overview: platforms)
+                let shown = platforms.showing(workspace.platformLens)
+                PlatformOverviewSection(overview: shown.overview, unlisted: shown.unlisted)
                 if let health = SchoolDeviceHealth(snapshot, scanTurnedOff: scanTurnedOff) {
-                    SchoolDeviceHealthCard(health: health)
+                    captioned { SchoolDeviceHealthCard(health: health) }
                 }
-                if !snapshot.depDevices.isEmpty { SchoolADECard(devices: snapshot.depDevices) }
-                if !snapshot.overview.isEmpty { resourcesCard }
+                if !snapshot.depDevices.isEmpty {
+                    captioned { SchoolADECard(devices: snapshot.depDevices) }
+                }
+                if !snapshot.overview.isEmpty { captioned { resourcesCard } }
                 if !snapshot.isDetected { emptyState }
             }
         }
@@ -71,6 +78,12 @@ struct SchoolOverviewView: View {
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
+    }
+
+    private func captioned<Content: View>(
+        @ViewBuilder _ content: () -> Content
+    ) -> some View {
+        AllPlatformsCaptioned(lensed: workspace.platformLens != nil, content: content)
     }
 
     private var emptyState: some View {
@@ -117,6 +130,9 @@ struct SchoolOverviewView: View {
             // The demo district, never this Mac's workspace; its checklist is done.
             snapshot = DemoData.schoolSnapshot
             platforms = DemoData.platformOverview(for: profile)
+            workspace.revalidateLens(
+                platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: profile)),
+                for: profile)
             changes = DemoData.overviewChanges(for: profile, format: percentFormat)
             loadedSource = source
             return
@@ -127,7 +143,9 @@ struct SchoolOverviewView: View {
         }
         let connected = !workspace.profiles.isEmpty
         let format = percentFormat
-        guard let (loaded, scheduled, reported, scanOff, built, changed) = await ScreenLoad.paint(
+        guard let (
+            loaded, scheduled, reported, scanOff, built, changed, choices
+        ) = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: {
                 let loaded = SchoolFleetService.load(profile: profile)
@@ -142,13 +160,15 @@ struct SchoolOverviewView: View {
                 let summaries = TrendStore.readSummaries(profile: profile)
                 let built = PlatformOverview.build(summaries)
                 let changed = OverviewChanges.build(summaries: summaries, format: format)
-                return (loaded, scheduled, reported, scanOff, built, changed)
+                let choices = TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries))
+                return (loaded, scheduled, reported, scanOff, built, changed, choices)
             }
         ) else { return }
         snapshot = loaded
         scanTurnedOff = scanOff
         platforms = built
         changes = changed
+        workspace.revalidateLens(platforms: choices, for: profile)
         checklist = .buildSchool(
             connected: connected, collected: loaded.isDetected,
             scheduled: scheduled, reported: reported)

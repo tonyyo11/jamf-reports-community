@@ -6,13 +6,20 @@ import SwiftUI
 /// device list. Draws nothing when the newest summary has no OS map.
 struct PlatformOverviewSection: View {
     let overview: PlatformOverview
+    /// A platform the caller narrowed to that has no card; one line names it where the card
+    /// would be.
+    var unlisted: DevicePlatform? = nil
     /// What the Devices list says a count was: Fleet's (`.fleet`) or another screen's.
     var figure: ShownFigure.Figure = .other
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
 
     var body: some View {
-        if !overview.isEmpty {
+        if let unlisted {
+            Text(L("No version data for \(LShown(unlisted.rawValue)) in the latest collect"))
+                .font(.callout)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+        } else if !overview.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(overview.platforms, id: \.name) { platform in
                     PlatformOverviewCard(

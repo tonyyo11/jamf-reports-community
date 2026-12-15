@@ -28,9 +28,9 @@ struct TrendsHeroModel {
     /// The points Min · Max · Avg reads: the newest run measured one way (all of them when the
     /// figure's definition did not change in range).
     let statsRun: [TrendPoint]
-    /// The newest summary's figure; nil when that summary did not measure the metric, since
+    /// The newest summary's point; nil when that summary did not measure the metric, since
     /// the line's last point is then an older day (`TrendStore.currentPoints`).
-    let currentValue: Double?
+    let currentPoint: TrendPoint?
     let delta: Double
     let takeawayText: String?
     let facts: [TrendStoryFact]
@@ -54,7 +54,44 @@ struct TrendsHeroModel {
     var values: [Double] { points.map(\.value) }
     var dates: [Date] { points.map(\.date) }
 
-    var currentValueText: String { TrendsView.metricValueText(currentValue, unit: metric.unit) }
+    /// The newest figure as printed (`TrendPoint.printedValue`).
+    var currentValue: Double? { currentPoint?.printedValue }
+
+    var currentValueText: String { readout(for: nil).number }
+
+    /// What the value row and the hover bubble draw for `selected`, or for the newest point
+    /// when nil. Built here so a test reaches it: the views only draw these members.
+    struct ValueReadout: Equatable {
+        let number: String
+        /// "120 of 210 reporting managed devices"; nil when the point has no share or no devices.
+        let countLine: String?
+        /// True for a share figure, so the view keeps the line's height whether or not it is
+        /// drawn and a hover never moves the chart.
+        let reservesCountLine: Bool
+    }
+
+    func readout(for selected: TrendPoint?) -> ValueReadout {
+        let point = selected ?? currentPoint
+        let noun = ShareNoun.forMetric(metric)
+        return ValueReadout(
+            number: point.map { TrendsView.pointValueText($0, format: .whole, unit: metric.unit) }
+                ?? "—",
+            countLine: point?.share.flatMap { share in
+                noun.flatMap { PercentFormat.countText(share, noun: $0) }
+            },
+            reservesCountLine: noun != nil)
+    }
+
+    /// Min · Max · Avg over the days measured as the newest was, all on the printed values so
+    /// the mean never lands past the Max it prints beside. Nil with no days.
+    var statsReadout: (min: String, max: String, avg: String)? {
+        guard let low = statsRun.min(by: { $0.printedValue < $1.printedValue }),
+              let high = statsRun.max(by: { $0.printedValue < $1.printedValue }),
+              let stats = TrendsView.valueStats(statsRun.map(\.printedValue)) else { return nil }
+        return (TrendsView.pointValueText(low, format: .whole, unit: metric.unit),
+                TrendsView.pointValueText(high, format: .whole, unit: metric.unit),
+                TrendsView.metricValueText(stats.avg, unit: metric.unit))
+    }
 
     func nearestPoint(to date: Date?) -> TrendPoint? {
         guard let date else { return nil }
@@ -93,7 +130,7 @@ struct TrendsHeroModel {
         let stackTops = metric == .mscpBandTrend ? [TrendsView.stackTop(bandSeries)] : []
         let yDomain = yDomain(
             metric: metric, values: values + levels.map(\.threshold) + stackTops, story: story)
-        let changeValues = changeSeries(for: metric, values, store: store, demoMode: demo)
+        let changeValues = changeSeries(for: metric, points, store: store, demoMode: demo)
         let segments = TrendsView.lineSegmentIndices(points.map(\.date), breaks: changes)
         let highlights = story.annotates && metric != .mscpBandTrend
             ? TrendHighlights.compute(
@@ -106,8 +143,7 @@ struct TrendsHeroModel {
             percentTicks: TrendsView.percentTicks(for: yDomain),
             countTicks: TrendsView.countTicks(for: yDomain), alertLevels: levels,
             shadesAlerts: story.tellsTakeaway, statsRun: statsRun,
-            currentValue: demo
-                ? points.last?.value : store.currentPoints(metric: metric).last?.value,
+            currentPoint: demo ? points.last : store.currentPoints(metric: metric).last,
             delta: (changeValues.last ?? 0) - (changeValues.first ?? 0),
             takeawayText: takeaway(metric: metric, label: label, run: statsRun, story: story),
             facts: facts(metric: metric, points: points, levels: levels, highlights: highlights,
@@ -177,16 +213,17 @@ struct TrendsHeroModel {
         demo ? TrendDemoSeries.mscpStackedSeries(range: range) : store.mscpStackedSeries()
     }
 
-    /// The values a change compares: for a metric whose definition can change (the Security
-    /// Score, compliance, patch) only the days since it last changed.
+    /// The values a change compares, as printed (`TrendPoint.printedValue`): for a metric whose
+    /// definition can change (the Security Score, compliance, patch) only the days since it
+    /// last changed.
     @MainActor
     static func changeSeries(
-        for m: TrendSeries.Metric, _ series: [Double], store: TrendStore, demoMode: Bool
+        for m: TrendSeries.Metric, _ series: [TrendPoint], store: TrendStore, demoMode: Bool
     ) -> [Double] {
         guard !demoMode,
-              let run = TrendStore.comparableValues(of: m, in: store.filteredSummaries)
-        else { return series }
-        return run
+              let run = TrendStore.comparablePoints(of: m, in: store.filteredSummaries)
+        else { return series.map(\.printedValue) }
+        return run.map(\.printedValue)
     }
 
     private static func yDomain(
@@ -207,11 +244,12 @@ struct TrendsHeroModel {
     ) -> String? {
         guard metric != .mscpBandTrend, story.tellsTakeaway else { return nil }
         guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
+        // Printed values, so the sentence never says 100% beside a 99% number.
         return TrendChange.takeaway(
-            label: label, unit: metric.unit, first: first.value, last: last.value,
+            label: label, unit: metric.unit, first: first.printedValue, last: last.printedValue,
             since: TrendsView.takeawaySince(first.date),
             // Whole, as the hero number and Min · Max · Avg print it beside this line.
-            format: .whole, range: TrendChange.range(of: run.map(\.value)))
+            format: .whole, range: TrendChange.range(of: run.map(\.printedValue)))
     }
 
     /// The facts the story adds, in one row above the chart: each alert level (and, from
@@ -227,6 +265,14 @@ struct TrendsHeroModel {
             date.formatted(.dateTime.month(.abbreviated).day())
         }
         func value(_ v: Double) -> String { TrendsView.metricValueText(v, unit: unit) }
+        // A high or low is one point: print the point's own value, found by date and value.
+        func shown(_ p: TrendHighlights.Point) -> TrendPoint? {
+            points.first { $0.date == p.date && $0.value == p.value }
+        }
+        func pointText(_ p: TrendHighlights.Point) -> String {
+            shown(p).map { TrendsView.pointValueText($0, format: .whole, unit: unit) }
+                ?? value(p.value)
+        }
         var facts = levels.map { level in
             var text = TrendsView.alertLevelText(level, unit: unit)
             if story.tellsTakeaway, !points.isEmpty {
@@ -251,18 +297,19 @@ struct TrendsHeroModel {
         }
         if let h = highlights {
             facts.append(TrendStoryFact(
-                shape: .triangle, text: L("High \(value(h.high.value)), \(day(h.high.date))")))
+                shape: .triangle, text: L("High \(pointText(h.high)), \(day(h.high.date))")))
             facts.append(TrendStoryFact(
-                shape: .square, text: L("Low \(value(h.low.value)), \(day(h.low.date))")))
+                shape: .square, text: L("Low \(pointText(h.low)), \(day(h.low.date))")))
             if let change = h.largestChange {
                 let size = TrendChange(
-                    metric: metric, first: change.from.value, last: change.to.value, format: format
+                    metric: metric, first: shown(change.from)?.printedValue ?? change.from.value,
+                    last: shown(change.to)?.printedValue ?? change.to.value, format: format
                 ).pillText
                 let from = day(change.from.date), to = day(change.to.date)
                 facts.append(TrendStoryFact(
                     shape: .segment, text: L("Largest change \(size), \(from) to \(to)")))
             }
-            if let avg = TrendsView.valueStats(points.map(\.value))?.avg {
+            if let avg = TrendsView.valueStats(points.map(\.printedValue))?.avg {
                 facts.append(TrendStoryFact(shape: nil, text: L("Average \(value(avg))")))
             }
         }

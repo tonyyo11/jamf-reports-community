@@ -19,6 +19,51 @@ final class DemoDataEnvironmentTests: XCTestCase {
         return store
     }
 
+    // MARK: - Trends platforms
+
+    func testDemoPlatformsAreStoredPerWorkspaceAndFallBack() {
+        let mixed = DemoData.platforms(for: prod)
+        XCTAssertEqual(mixed.first?.key, TrendPlatforms.macKey, "524 Macs outnumber the 25 devices")
+        XCTAssertTrue(Set(mixed.map(\.key)).isSuperset(of: ["iPadOS", "iOS"]))
+        XCTAssertEqual(DemoData.platforms(for: prod), mixed, "read from the stored list")
+        XCTAssertEqual(DemoData.platforms(for: "no-such-workspace"), mixed,
+                       "an unknown workspace reads the default's")
+        let school = DemoData.platforms(for: edu)
+        XCTAssertNotEqual(school, mixed)
+        XCTAssertTrue(school.contains { $0.key == "iPadOS" || $0.key == "iOS" }, "\(school)")
+        let macsOnly = DemoData.platforms(for: sandbox)
+        XCTAssertEqual(macsOnly.map(\.key), [TrendPlatforms.macKey],
+                       "a Macs-only workspace has no mobile platform")
+    }
+
+    /// A demo platform series is as long as the demo's dates and ends on the newest summary's
+    /// figure, as every other demo series does.
+    func testDemoPlatformSeriesHaveFullLength() throws {
+        for workspace in [prod, edu] {
+            let series = DemoData.trends(for: workspace)
+            let newest = try XCTUnwrap(DemoData.fleetSummaries(for: workspace).last, workspace)
+            let keys = DemoData.platforms(for: workspace).map(\.key)
+                .filter { $0 != TrendPlatforms.macKey }
+            XCTAssertFalse(keys.isEmpty, workspace)
+            for key in keys {
+                let lines = TrendMetricGroups.platformLines(for: [TrendPlatform(key: key, devices: 1)])
+                let drawn = lines.filter { series[$0] != nil }
+                XCTAssertFalse(drawn.isEmpty, "\(workspace) \(key) has no series")
+                for line in drawn {
+                    XCTAssertEqual(series[line]?.count, DemoData.trendDates.count,
+                                   "\(workspace) \(line.rawValue)")
+                    XCTAssertEqual(series[line]?.last,
+                                   TrendStore.environmentValue(line, in: newest),
+                                   "\(workspace) \(line.rawValue) ends on the newest summary")
+                }
+                for line in lines where series[line] == nil {
+                    XCTAssertNil(TrendStore.environmentValue(line, in: newest),
+                                 "\(workspace) \(line.rawValue): a figure the day has needs a series")
+                }
+            }
+        }
+    }
+
     // MARK: - Products
 
     func testEachWorkspaceHasItsOwnProducts() {

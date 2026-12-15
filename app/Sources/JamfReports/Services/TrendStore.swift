@@ -5,8 +5,16 @@ import CoreGraphics
 struct TrendPoint: Identifiable, Sendable, Equatable {
     let date: Date
     let value: Double
+    /// The counts behind `value`, for a share figure (`TrendStore.share(_:in:)`); nil for any
+    /// other. It is the summary's own, so two summaries of one date keep one each.
+    var share: MobileSummary.Share? = nil
 
     var id: Date { date }
+
+    /// The value a screen prints for this point: the share's own percentage, not the stored
+    /// one, which the two match figures round to one decimal for the alerts. 2499 of 2500 is
+    /// stored as 100.0 and prints 99%.
+    var printedValue: Double { share?.pct ?? value }
 }
 
 @MainActor
@@ -15,13 +23,36 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         didSet {
             newestTwoSummaries = Self.newestTwo(of: allSummaries)
             overviewChangesCache = nil
+            readCaches = .init()
         }
     }
     private(set) var filteredSummaries: [DailySummary] = [] {
         didSet {
             latestComplianceIsProxy = filteredSummaries.filter { $0.compliancePct != nil }
                 .max { $0.date < $1.date }?.complianceIsProxy == true
+            refreshHistoryReaders()
+            readCaches = .init()
         }
+    }
+
+    /// What `points(metric:)` and `offers(_:)` answered for the loaded history: the Trends picker
+    /// asks both for every figure on each body pass, and a year of days is 18 ms of that in an
+    /// optimized build. Cleared when either summary list changes; the mSCP band trend reads the
+    /// selected baseline too and is never kept.
+    @ObservationIgnored private var readCaches = ReadCaches()
+    private struct ReadCaches {
+        var points: [TrendSeries.Metric: [TrendPoint]] = [:]
+        var offers: [TrendSeries.Metric: Bool] = [:]
+    }
+    /// The platforms that head the Trends picker, over all loaded history and not the shown
+    /// range. Stored, not computed: the picker reads it in a view body.
+    private(set) var platforms: [TrendPlatform] = []
+
+    /// Rebuilds what is read from the whole history. Called from `filteredSummaries`' `didSet`
+    /// only: every assignment to `allSummaries` (`init`, `apply`, `backfillHistory`,
+    /// `clearForProfileSwitch`) is followed by one to `filteredSummaries`.
+    private func refreshHistoryReaders() {
+        platforms = TrendPlatforms.ordered(allSummaries)
     }
     /// Whether the newest compliance figure in range is the four-control proxy, which names
     /// the figure on every screen instead of the configured benchmark. Stored, not computed:
@@ -344,10 +375,14 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// crowdstrike, stability) are omitted when nil while keeping each value
     /// attached to its original snapshot date.
     func points(metric: TrendSeries.Metric) -> [TrendPoint] {
-        filteredSummaries.compactMap { summary -> TrendPoint? in
+        if let kept = readCaches.points[metric] { return kept }
+        let built = filteredSummaries.compactMap { summary -> TrendPoint? in
             guard let value = value(for: metric, in: summary) else { return nil }
-            return TrendPoint(date: summary.parsedDate, value: value)
+            return TrendPoint(
+                date: summary.parsedDate, value: value, share: Self.share(metric, in: summary))
         }
+        if metric != .mscpBandTrend { readCaches.points[metric] = built }
+        return built
     }
 
     /// `points(metric:)` for a tile that states the CURRENT figure: empty when the newest summary
@@ -419,7 +454,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
              .protectMatched, .protectOpenAlerts, .securityCloudDevices, .securityCloudMatched,
              .securityCloudHighRisk, .serverCredentialSoonestDays, .jamfProNotifications,
              .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
-                 .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
+                 .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
+                 .mobilePlatform:
             return environmentValue(metric, in: summary)
         }
     }
@@ -430,21 +466,20 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         _ metric: TrendSeries.Metric, in summary: DailySummary
     ) -> Double? {
         switch metric {
-        case .mobileManaged: return summary.mobile.map { Double($0.managed) }
-        case .mobileOSCurrent: return summary.mobile?.osCurrent?.pct
-        case .mobilePasscode: return summary.mobile?.passcode?.pct
-        case .mobileSupervised: return summary.mobile?.supervised?.pct
-        case .mobileDataProtection: return summary.mobile?.dataProtection?.pct
-        case .mobileStale: return summary.mobile?.stale.map(Double.init)
-        case .mobileJailbroken: return summary.mobile?.jailbroken.map(Double.init)
+        case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+             .mobileDataProtection, .mobileStale, .mobileJailbroken:
+            return mobileValue(metric, in: summary.mobile)
+        // A day with no entry for the platform has no point, never 0.
+        case .mobilePlatform(let word, let figure):
+            return mobileValue(figure.metric, in: summary.mobile?.platforms?[word])
         case .protectComputers: return summary.protectComputerCount.map(Double.init)
-        case .protectMatched: return summary.protectMatched?.pctOneDecimal
+        case .protectMatched, .securityCloudMatched:
+            return share(metric, in: summary)?.pctOneDecimal
         case .protectOpenAlerts: return summary.protectOpenAlerts.map(Double.init)
         case .protectSignaturesBehind: return summary.protectSignaturesBehind.map { Double($0.met) }
         case .protectAgentBehind: return summary.protectAgentBehind.map { Double($0.met) }
         case .protectDisconnected: return summary.protectDisconnected.map { Double($0.met) }
         case .securityCloudDevices: return summary.securityCloudDeviceCount.map(Double.init)
-        case .securityCloudMatched: return summary.securityCloudMatched?.pctOneDecimal
         case .securityCloudHighRisk: return summary.securityCloudHighRiskCount.map(Double.init)
         case .serverCredentialSoonestDays: return summary.serverCredentialSoonestDays.map(Double.init)
         case .jamfProNotifications: return summary.jamfProNotificationCount.map(Double.init)
@@ -456,12 +491,63 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }
     }
 
+    /// One of the seven mobile figures over `mobile`: the all-mobile pool or one platform's entry.
+    private nonisolated static func mobileValue(
+        _ metric: TrendSeries.Metric, in mobile: MobileSummary?
+    ) -> Double? {
+        switch metric {
+        case .mobileManaged: mobile.map { Double($0.managed) }
+        case .mobileOSCurrent, .mobilePasscode, .mobileSupervised, .mobileDataProtection:
+            mobileShare(metric, in: mobile)?.pct
+        case .mobileStale: mobile?.stale.map(Double.init)
+        case .mobileJailbroken: mobile?.jailbroken.map(Double.init)
+        default: nil
+        }
+    }
+
+    /// The counts behind a share figure in one summary: the four mobile shares, their platform
+    /// lines, and the two match shares. The one reader of a stored `Share` a point carries; the
+    /// three Protect "behind" figures are stored as shares but drawn as counts of Macs, so
+    /// they have none.
+    nonisolated static func share(
+        _ metric: TrendSeries.Metric, in summary: DailySummary
+    ) -> MobileSummary.Share? {
+        switch metric {
+        case .mobileOSCurrent, .mobilePasscode, .mobileSupervised, .mobileDataProtection:
+            mobileShare(metric, in: summary.mobile)
+        case .mobilePlatform(let word, let figure):
+            mobileShare(figure.metric, in: summary.mobile?.platforms?[word])
+        case .protectMatched: summary.protectMatched
+        case .securityCloudMatched: summary.securityCloudMatched
+        default: nil
+        }
+    }
+
+    private nonisolated static func mobileShare(
+        _ metric: TrendSeries.Metric, in mobile: MobileSummary?
+    ) -> MobileSummary.Share? {
+        switch metric {
+        case .mobileOSCurrent: mobile?.osCurrent
+        case .mobilePasscode: mobile?.passcode
+        case .mobileSupervised: mobile?.supervised
+        case .mobileDataProtection: mobile?.dataProtection
+        default: nil
+        }
+    }
+
     /// Whether the loaded history can show `metric`, by the device types its days carry: a
     /// mobile metric needs a day that carries it, a Mac metric a day with Macs. With no history
     /// loaded yet every Mac metric stays offered, so a load in flight keeps the selection.
     func offers(_ metric: TrendSeries.Metric) -> Bool {
-        if metric.isMobile || metric.isProtect || metric.isSecurityCloud || metric.isServerHealth
-            || metric.isDeployment {
+        if let kept = readCaches.offers[metric] { return kept }
+        let answer = offersUncached(metric)
+        readCaches.offers[metric] = answer
+        return answer
+    }
+
+    private func offersUncached(_ metric: TrendSeries.Metric) -> Bool {
+        if metric.isMobile || metric.isPlatformLine || metric.isProtect || metric.isSecurityCloud
+            || metric.isServerHealth || metric.isDeployment {
             return allSummaries.contains { value(for: metric, in: $0) != nil }
         }
         return allSummaries.isEmpty || allSummaries.contains { $0.totalDevices > 0 }
@@ -622,11 +708,12 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             return staleRuleChangeReason(
                 from: change.1.basis.flatMap(RecordedStaleRule.init(key:))?.rule,
                 to: now.flatMap(RecordedStaleRule.init(key:))?.rule)
-        case .mobileStale:
+        case .mobileStale, .mobilePlatform(_, .stale):
             guard let before = change.1.basis.flatMap(Int.init), let after = now.flatMap(Int.init)
             else { return nil }
             return L("A mobile device is now stale after more than \(after) days since its last inventory. Before, it was more than \(before) days, and those days could not be counted again.")
-        case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis:
+        case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis,
+             .mobilePlatform(_, .osCurrent) where now == MobileSummary.perPlatformFeedBasis:
             return L("The app now judges every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged.")
         default:
             return nil
@@ -654,16 +741,29 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .activeDevices: read = { ($0.activeDeviceCount.map(Double.init), $0.staleRule?.key) }
         case .mobileStale:
             read = { ($0.mobile?.stale.map(Double.init), $0.mobile?.staleDays.map(String.init)) }
+        case .mobilePlatform(let word, .osCurrent):
+            read = {
+                let entry = $0.mobile?.platforms?[word]
+                return (entry?.osCurrent?.pct, entry?.osCurrentBasis)
+            }
+        case .mobilePlatform(let word, .stale):
+            read = {
+                let entry = $0.mobile?.platforms?[word]
+                return (entry?.stale.map(Double.init), entry?.staleDays.map(String.init))
+            }
         default: return nil
         }
         let points = summaries.sorted { $0.date < $1.date }.compactMap { day in
             let reading = read(day)
             return reading.value.map {
-                (point: TrendPoint(date: day.parsedDate, value: $0), basis: reading.basis)
+                (point: TrendPoint(
+                    date: day.parsedDate, value: $0, share: share(metric, in: day)),
+                 basis: reading.basis)
             }
         }
         switch metric {
-        case .stale, .activeDevices, .mobileStale: return withUnknownRulesFilled(points)
+        case .stale, .activeDevices, .mobileStale, .mobilePlatform(_, .stale):
+            return withUnknownRulesFilled(points)
         default: return points
         }
     }

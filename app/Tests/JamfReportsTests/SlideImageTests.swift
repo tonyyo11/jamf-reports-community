@@ -26,19 +26,25 @@ final class SlideImageTests: XCTestCase {
                 benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 60),
             story: .guided, staleRule: StaleRule(days: 60), percentFormat: .standard,
             aiSupported: false, alertLevels: [], openingRange: .all,
-            metricCandidates: [.stale], demoProfile: nil,
+            metricCandidates: [.stale, .protectMatched], demoProfile: nil,
             now: Date(timeIntervalSince1970: 1_800_000_000))
     }
 
-    /// A ready session on the stale trend, built as the controller builds it.
-    private func session(metric: TrendSeries.Metric = .stale) -> PresentSession {
-        let summaries = [
+    private func staleDays() -> [DailySummary] {
+        [
             staleDay("2026-12-01", count: 9, days: 30),
             staleDay("2026-12-02", count: 8, days: 30),
             staleDay("2026-12-03", count: 4, days: 60),
             staleDay("2026-12-04", count: 5, days: 60),
             staleDay("2026-12-05", count: 3, days: 60),
-        ].map { $0.forPresenting() }
+        ]
+    }
+
+    /// A ready session on the stale trend, built as the controller builds it.
+    private func session(
+        metric: TrendSeries.Metric = .stale, days: [DailySummary]? = nil
+    ) -> PresentSession {
+        let summaries = (days ?? staleDays()).map { $0.forPresenting() }
         let load = PresentLoad(
             trendSnapshot: TrendStore.TrendSnapshot(
                 summaries: summaries, latestSnapshotDate: nil, hasEverFetchedLive: true,
@@ -137,5 +143,23 @@ final class SlideImageTests: XCTestCase {
             SlideImage.describe(chart), "\(OSAdoptionChart.title)\nAs of 2026-11-30")
         XCTAssertEqual(SlideImage.fileName(chart), ExportNaming.sanitize(
             "\(OSAdoptionChart.title) 2026-11-30") + ".png")
+    }
+
+    /// Save image for slide prints the hero's takeaway, so 2499 of 2500 reads 99%, not 100%.
+    func testSlideTakeawayPrintsNinetyNine() throws {
+        let shares: [MobileSummary.Share] = [
+            .init(met: 2480, of: 2500), .init(met: 2450, of: 2500), .init(met: 2499, of: 2500),
+        ]
+        let days = shares.enumerated().map {
+            DailySummary(
+                date: "2026-12-0\($0.offset + 1)", totalDevices: 5, fileVaultPct: nil,
+                compliancePct: nil, staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil,
+                patchPct: nil, source: "jamf-cli", protectMatched: $0.element)
+        }
+        let chart = try XCTUnwrap(
+            SlideImage.chart(from: session(metric: .protectMatched, days: days)))
+        let takeaway = try XCTUnwrap(try trend(chart).takeaway)
+        XCTAssertTrue(takeaway.contains("99%"), takeaway)
+        XCTAssertFalse(takeaway.contains("100%"), takeaway)
     }
 }

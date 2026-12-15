@@ -14,8 +14,8 @@ enum TrendMetricOffer {
         candidates.filter { metric in
             // Offered where a day carries the metric: the demo workspace's series, or a live
             // history by device type.
-            if metric.isMobile || metric.isProtect || metric.isSecurityCloud
-                || metric.isServerHealth || metric.isDeployment {
+            if metric.isMobile || metric.isPlatformLine || metric.isProtect
+                || metric.isSecurityCloud || metric.isServerHealth || metric.isDeployment {
                 return demoMode ? hasPoints(metric) : storeOffers(metric)
             }
             guard demoMode || storeOffers(metric) else { return false }

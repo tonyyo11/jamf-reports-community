@@ -6,10 +6,8 @@ extension OverviewView {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
                 switch destination {
-                case .metric(let raw):
-                    if let metric = TrendSeries.Metric(rawValue: raw) {
-                        metricDetail(metric)
-                    }
+                case .metric(let metric):
+                    metricDetail(metric)
                 case .osDistribution:
                     osDistributionDetail
                 case .failingRules:
@@ -49,7 +47,9 @@ extension OverviewView {
         let shown = metric.unit == "%" ? values.map(percentFormat.rounded) : values
         let figures = MetricDetailFigures.make(
             values: shown,
-            comparable: (workspace.demoMode ? values : trendStore.comparableValues(metric: metric))
+            // Printed values, so "Previous" is the figure the Trends hero printed that day.
+            comparable: (workspace.demoMode
+                ? values : trendStore.comparablePoints(metric: metric).map(\.printedValue))
                 .map { metric.unit == "%" ? percentFormat.rounded($0) : $0 },
             value: { metricValueLabel($0, metric: metric) },
             delta: { metricDeltaLabel($0, metric: metric) })
@@ -359,7 +359,7 @@ extension OverviewView {
         case .managedDevices:
             L("Historical Mac count. Open Devices to inspect current records.")
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
-             .mobileDataProtection, .mobileStale, .mobileJailbroken:
+             .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
             L("Open Mobile Devices to inspect current records.")
         case .protectComputers, .protectMatched, .protectOpenAlerts,
              .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
@@ -476,6 +476,16 @@ extension OverviewView {
         case .mobileOSCurrent: return [devices(mobile, .reason(.osBehind))]
         case .mobileStale: return [devices(mobile, .reason(.stale), counted: .other)]
         case .mobileJailbroken: return [devices(mobile, .reason(.jailbroken), counted: .other)]
+        case .mobilePlatform(let word, let figure):
+            // The inner figure's links, narrowed to the platform; "Other" has no platform of
+            // its own, so it keeps every mobile platform.
+            let platforms = DevicePlatform(rawValue: word).map { [$0] } ?? mobile
+            return relatedDestinations(for: figure.metric, shown: shown, staleDays: staleDays)
+                .map { link in
+                    guard var query = link.query else { return link }
+                    query.platforms = platforms
+                    return RelatedDestination(link.tab, query: query)
+                }
         case .protectDisconnected:
             return [.init(.protectDashboard),
                     devices([.macOS], .reason(.agentDisconnected), counted: .other)]
@@ -524,7 +534,7 @@ extension OverviewView {
         if workspace.demoMode {
             return DemoData.trends(for: workspace.profile)[metric] ?? []
         }
-        return trendStore.currentPoints(metric: metric).map(\.value)
+        return trendStore.currentPoints(metric: metric).map(\.printedValue)
     }
 
     private func metricValueLabel(_ value: Double, metric: TrendSeries.Metric) -> String {

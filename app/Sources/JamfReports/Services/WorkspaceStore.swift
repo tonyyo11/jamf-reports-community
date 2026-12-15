@@ -7,7 +7,9 @@ import SwiftUI
 final class WorkspaceStore {
 
     var org: Org
-    var profile: String
+    var profile: String {
+        didSet { if profile != oldValue { clearPlatformLens() } }
+    }
     var profiles: [JamfCLIProfile]
     /// This Mac's Platform API connections (`ConnectionStore`), loaded at launch and on every
     /// reload from disk. Demo mode never reads them; `activeConnections` is what screens use.
@@ -15,7 +17,18 @@ final class WorkspaceStore {
     @ObservationIgnored let connectionStore: ConnectionStore
     var schedules: [Schedule]
     var customEAs: [CustomEA]
-    var demoMode: Bool
+    var demoMode: Bool {
+        didSet { if demoMode != oldValue { clearPlatformLens() } }
+    }
+    /// The platform both Overviews are narrowed to, nil for all of them. In memory only: it
+    /// starts at nil at launch and is cleared by a workspace switch, the demo flip and
+    /// `revalidateLens` when its platform leaves the list.
+    var platformLens: DevicePlatform?
+    /// The platforms the Overviews' control offers for this workspace, from the Trends platform
+    /// list (`TrendPlatforms.lensChoices`); empty until a load reports it.
+    private(set) var lensPlatforms: [DevicePlatform] = []
+    /// The one visibility rule for the control: a choice needs two platforms to choose between.
+    var showsPlatformLens: Bool { lensPlatforms.count >= 2 }
     /// Sidebar device counts by profile, filled by `refreshDeviceCounts()`.
     private(set) var deviceCounts: [String: Int] = [:]
 
@@ -323,7 +336,7 @@ final class WorkspaceStore {
     /// workspace.
     func isOffered(_ metric: TrendSeries.Metric, in composition: EnvironmentComposition) -> Bool {
         // A demo workspace offers a mobile or Protect card only where its history has a series.
-        if demoMode, metric.isMobile || metric.isProtect,
+        if demoMode, metric.isMobile || metric.isPlatformLine || metric.isProtect,
            DemoData.trends(for: profile)[metric] == nil { return false }
         if metric.isProtect, !protectMetricsOffered { return false }
         if metric.isSecurityCloud, !securityCloudMetricsOffered { return false }
@@ -587,6 +600,23 @@ final class WorkspaceStore {
         pendingDeviceQuery = nil
         changeFilterCache = [:]
         fleetDevices.clear()
+    }
+
+    private func clearPlatformLens() {
+        platformLens = nil
+        lensPlatforms = []
+    }
+
+    /// Sets the control's list from a load of `loadedProfile`. A load that finished after a
+    /// switch carries another workspace's platforms and is ignored.
+    func revalidateLens(platforms: [DevicePlatform], for loadedProfile: String) {
+        guard loadedProfile == profile else { return }
+        lensPlatforms = platforms
+        // With fewer than two platforms the control is hidden, so a lens left set could not be
+        // cleared by the person who set it.
+        if let lens = platformLens, !platforms.contains(lens) || !showsPlatformLens {
+            platformLens = nil
+        }
     }
 
     func setProfile(_ id: String) {

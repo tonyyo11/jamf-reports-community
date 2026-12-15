@@ -64,31 +64,38 @@ extension TrendsView {
     // MARK: Metric picker pills
 
     var metricPicker: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(availableMetrics) { m in
-                metricPill(m)
-            }
-        }
+        TrendsMetricPicker(groups: pickerOffer.groups) { metricPill($0) }
     }
 
     /// The metrics this workspace's Trends offers (`TrendMetricOffer`).
     var availableMetrics: [TrendSeries.Metric] {
+        offered(workspaceStore.availableMetrics)
+    }
+
+    /// What the picker, and so the opening figure, choose from: `availableMetrics` plus the
+    /// per-platform lines a day carries. The compared chart reads `availableMetrics`, not this.
+    var pickerOffer: TrendMetricGroups.PickerOffer {
+        TrendMetricGroups.pickerOffer(
+            demoMode: workspaceStore.demoMode,
+            demoPlatforms: DemoData.platforms(for: workspaceStore.profile),
+            livePlatforms: trendStore.platforms, available: workspaceStore.availableMetrics,
+            offer: offered)
+    }
+
+    private func offered(_ candidates: [TrendSeries.Metric]) -> [TrendSeries.Metric] {
         TrendMetricOffer.offered(
-            candidates: workspaceStore.availableMetrics, demoMode: workspaceStore.demoMode,
+            candidates: candidates, demoMode: workspaceStore.demoMode,
             isSchool: workspaceStore.isSchoolWorkspace, storeOffers: { trendStore.offers($0) },
             hasMSCPBandHistory: trendStore.hasMSCPBandHistory,
             hasPoints: { !points(for: $0).isEmpty })
     }
 
     private func metricPill(_ m: TrendSeries.Metric) -> some View {
-        let series: [Double]
-        let sparkValues: [Double]
-
-        series = points(for: m).map(\.value)
-        sparkValues = Self.sparklineValues(series)
+        let shown = points(for: m)
+        let sparkValues = Self.sparklineValues(shown.map(\.value))
 
         let compared = TrendsHeroModel.changeSeries(
-            for: m, series, store: trendStore, demoMode: workspaceStore.demoMode)
+            for: m, shown, store: trendStore, demoMode: workspaceStore.demoMode)
         let change = Self.trendChange(metric: m, series: compared, format: percentFormat)
         let verdict = change?.verdict ?? .neutral
         let isActive = metric == m
@@ -96,6 +103,7 @@ extension TrendsView {
         let isBadTrend = verdict == .worse
 
         return Button {
+            opening.userPicked()
             withMotionSafeAnimation(.snappy(duration: 0.25)) { metric = m }
         } label: {
             HStack(spacing: 8) {
@@ -114,7 +122,7 @@ extension TrendsView {
                         color: verdict == .neutral
                             ? Theme.Colors.gold
                             : TrendsHeroChart.verdictColor(verdict, contrast: contrast),
-                        domain: Self.chartYDomain(metric: m, values: series)
+                        domain: Self.chartYDomain(metric: m, values: shown.map(\.value))
                     )
                     .frame(width: 40, height: 18)
                     .opacity(0.85)
@@ -159,5 +167,30 @@ extension TrendsView {
         ))
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .help("Show \(metricLabel(m)) trend")
+    }
+}
+
+/// The Trends buttons under their headings: a heading above each group's wrapping row of
+/// buttons. `TrendsView` hands it the groups of `TrendMetricGroups.grouped` and draws each
+/// button itself, so a button keeps reading the screen's state.
+struct TrendsMetricPicker<Pill: View>: View {
+    let groups: [(group: TrendSeries.Metric.Group, metrics: [TrendSeries.Metric])]
+    @ViewBuilder let pill: (TrendSeries.Metric) -> Pill
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(groups, id: \.group) { entry in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(entry.group.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .accessibilityAddTraits(.isHeader)
+                    FlowLayout(spacing: 8) {
+                        ForEach(entry.metrics) { pill($0) }
+                    }
+                }
+            }
+        }
     }
 }

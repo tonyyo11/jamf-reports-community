@@ -311,6 +311,16 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
+    func testPlatformLineTakesTheInnerFiguresColour() {
+        for figure in TrendSeries.MobileFigure.allCases {
+            for scheme in [ChartPalette.Scheme.dark, .light] {
+                XCTAssertEqual(
+                    ChartPalette.hex(forMetric: .mobilePlatform("iPadOS", figure), scheme: scheme),
+                    ChartPalette.hex(forMetric: figure.metric, scheme: scheme), "\(figure)")
+            }
+        }
+    }
+
     func testMetricColourIsTheSameFromEveryReader() {
         for metric in TrendSeries.Metric.allCases + TrendSeries.Metric.mobileMetrics {
             XCTAssertEqual(metric.colorHex, ChartPalette.hex(forMetric: metric, scheme: .dark))

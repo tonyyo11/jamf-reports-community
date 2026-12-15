@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum OverviewDrillDown: Hashable {
-    case metric(String)
+    case metric(TrendSeries.Metric)
     case osDistribution
     case failingRules
     case securityAgent(String)

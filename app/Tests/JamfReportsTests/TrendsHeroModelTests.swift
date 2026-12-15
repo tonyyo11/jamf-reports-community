@@ -159,4 +159,186 @@ final class TrendsHeroModelTests: XCTestCase {
             XCTAssertFalse(subtitle.contains("\u{27E6}"), subtitle)
         }
     }
+
+    // MARK: - One value for one point (P1-6)
+
+    private func shareDay(_ index: Int, protect: MobileSummary.Share?) -> DailySummary {
+        DailySummary(
+            date: TrendFixtureHistory.date(index), totalDevices: 100, fileVaultPct: nil,
+            compliancePct: nil, staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil,
+            patchPct: nil, source: "jamf-cli", protectMatched: protect)
+    }
+
+    private func hero(
+        _ summaries: [DailySummary], _ metric: TrendSeries.Metric, story: ChartStory = .guided,
+        format: PercentFormat = .standard
+    ) -> TrendsHeroModel {
+        TrendsHeroModel.make(
+            store: TrendStore(summaries: summaries, range: .all), metric: metric, range: .all,
+            story: story, labels: labels, alertLevels: [], demoProfile: nil,
+            percentFormat: format)
+    }
+
+    private var fixtureProtect: TrendsHeroModel {
+        hero(TrendFixtureHistory.summaries(), .protectMatched)
+    }
+
+    func testReadoutPrintsNinetyNineForTwoThousandFourHundredNinetyNineOfTwoThousandFiveHundred() {
+        let hero = hero(TrendFixtureHistory.summaries(), .protectMatched, story: .annotated)
+        let newest = hero.points.last
+        XCTAssertEqual(newest?.value, 100, "the stored value is the one-decimal read")
+        XCTAssertEqual(newest?.share, .init(met: 2499, of: 2500))
+        XCTAssertEqual(hero.readout(for: nil).number, "99%")
+        XCTAssertEqual(hero.readout(for: newest).number, "99%")
+        XCTAssertEqual(hero.currentValueText, "99%")
+        XCTAssertEqual(hero.statsReadout?.max, "99%")
+        let facts = hero.facts.map(\.text)
+        XCTAssertTrue(facts.contains { $0.hasPrefix("High 99%") }, "\(facts)")
+        XCTAssertFalse(facts.contains { $0.contains("100%") }, "\(facts)")
+        XCTAssertFalse((hero.takeawayText ?? "").contains("100%"), hero.takeawayText ?? "")
+    }
+
+    func testPointValueTextWholeIsNinetyNineAndStandardIsNinetyNinePointNine() throws {
+        let point = try XCTUnwrap(fixtureProtect.points.last)
+        XCTAssertEqual(TrendsView.pointValueText(point, format: .whole, unit: "%"), "99%")
+        XCTAssertEqual(TrendsView.pointValueText(point, format: .standard, unit: "%"), "99.9%")
+        let count = TrendPoint(date: point.date, value: 3.4)
+        XCTAssertEqual(TrendsView.pointValueText(count, format: .standard, unit: ""), "3.4")
+    }
+
+    func testHeroDescriptorYValuesArePrintedValues() throws {
+        let hero = fixtureProtect
+        let series = try XCTUnwrap(
+            TrendsHeroDescriptor(model: hero).makeChartDescriptor().series.first)
+        let ys: [Double] = series.dataPoints.compactMap { $0.yValue?.__number }
+        XCTAssertEqual(ys.count, hero.points.count)
+        XCTAssertEqual(try XCTUnwrap(ys.last), 99.96, accuracy: 0.0001, "not the stored 100.0")
+        XCTAssertEqual(ys, hero.points.map(\.printedValue))
+    }
+
+    func testOneThousandOneHundredTwentyNineOfTwoThousandPrintsFiftySix() throws {
+        let hero = hero(TrendFixtureHistory.summaries(), .securityCloudMatched)
+        let newest = try XCTUnwrap(hero.points.last)
+        XCTAssertEqual(newest.value, 56.5, "pctOneDecimal rounds 56.45 away from zero")
+        XCTAssertEqual(hero.readout(for: nil).number, "56%")
+        XCTAssertEqual(hero.readout(for: nil).countLine,
+                       "1129 of 2000 Security Cloud devices with an inventory ID")
+    }
+
+    /// A hover cannot reach the second summary of a date, so the unit test reads it directly.
+    func testTwoSummariesOnOneDateKeepTheirOwnShare() throws {
+        let store = TrendStore(summaries: [
+            shareDay(0, protect: .init(met: 2499, of: 2500)),
+            shareDay(0, protect: .init(met: 90, of: 100)),
+        ], range: .all)
+        let points = store.points(metric: .protectMatched)
+        XCTAssertEqual(points.map(\.share), [.init(met: 2499, of: 2500), .init(met: 90, of: 100)])
+        XCTAssertEqual(points.compactMap { $0.share }.compactMap {
+            PercentFormat.countText($0, noun: .identifiedProtect)
+        }, ["2499 of 2500 identified Jamf Protect computers",
+            "90 of 100 identified Jamf Protect computers"])
+    }
+
+    func testComparablePointsKeepTheShare() {
+        func osDay(_ index: Int, met: Int) -> DailySummary {
+            var mobile = MobileSummary(managed: 10, unmanaged: 0)
+            mobile.osCurrent = .init(met: met, of: 10)
+            mobile.osCurrentBasis = MobileSummary.perPlatformFeedBasis
+            return DailySummary(
+                date: TrendFixtureHistory.date(index), totalDevices: 0, fileVaultPct: nil,
+                compliancePct: nil, staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil,
+                patchPct: nil, source: "jamf-cli", mobile: mobile)
+        }
+        let store = TrendStore(summaries: [osDay(0, met: 4), osDay(1, met: 7)], range: .all)
+        XCTAssertEqual(store.comparablePoints(metric: .mobileOSCurrent).map(\.share),
+                       [.init(met: 4, of: 10), .init(met: 7, of: 10)])
+    }
+
+    /// The count line's height is kept for a share figure, drawn or not, so a hover never moves
+    /// the chart; a Mac share has no line to keep.
+    func testReadoutReservesTheCountLineForAShareWithNoShareOnThatPoint() {
+        let summaries = [
+            shareDay(0, protect: .init(met: 9, of: 10)), shareDay(1, protect: nil),
+        ]
+        let hero = hero(summaries, .protectMatched)
+        XCTAssertNil(hero.currentPoint, "the newest summary lacks the figure")
+        let idle = hero.readout(for: nil)
+        XCTAssertEqual(idle.number, "—")
+        XCTAssertNil(idle.countLine)
+        XCTAssertTrue(idle.reservesCountLine)
+        let older = hero.readout(for: hero.points.first)
+        XCTAssertEqual(older.number, "90%")
+        XCTAssertEqual(older.countLine, "9 of 10 identified Jamf Protect computers")
+        let noDevices = TrendPoint(
+            date: hero.points[0].date, value: 0, share: .init(met: 0, of: 0))
+        XCTAssertNil(hero.readout(for: noDevices).countLine)
+        XCTAssertTrue(hero.readout(for: noDevices).reservesCountLine)
+    }
+
+    func testMacShareReservesNoLine() {
+        let hero = hero(TrendFixtureHistory.summaries(), .fileVault)
+        let readout = hero.readout(for: nil)
+        XCTAssertEqual(readout.number, "90%")
+        XCTAssertNil(readout.countLine)
+        XCTAssertFalse(readout.reservesCountLine)
+    }
+
+    /// A run that begins and ends on a figure printing 99% after dipping to 98% held, with a
+    /// range. The stored last value, 100.0, would have read "rose to 100%".
+    func testFlatTakeawayRangeUsesPrintedValues() throws {
+        let shares: [MobileSummary.Share] = [
+            .init(met: 2480, of: 2500), .init(met: 2450, of: 2500), .init(met: 2450, of: 2500),
+            .init(met: 2499, of: 2500),
+        ]
+        let summaries = shares.enumerated().map { shareDay($0.offset, protect: $0.element) }
+        let hero = hero(summaries, .protectMatched)
+        let takeaway = try XCTUnwrap(hero.takeawayText)
+        XCTAssertTrue(takeaway.contains("ended at 99%"), takeaway)
+        XCTAssertTrue(takeaway.contains("ranging from 98% to 99%"), takeaway)
+        XCTAssertFalse(takeaway.contains("100%"), takeaway)
+        XCTAssertEqual(hero.statsReadout?.min, "98%")
+        XCTAssertEqual(hero.statsReadout?.max, "99%")
+    }
+
+    /// Min, Max and Avg all read the printed value: days of 4999, 4998 and 4999 of 5000 are each
+    /// stored as 100.0, so a mean of the stored values printed "100%" beside a Max of 99%.
+    func testStatsAverageNeverExceedsTheMaxItPrintsBeside() throws {
+        let shares: [MobileSummary.Share] = [
+            .init(met: 4999, of: 5000), .init(met: 4998, of: 5000), .init(met: 4999, of: 5000),
+        ]
+        let summaries = shares.enumerated().map { shareDay($0.offset, protect: $0.element) }
+        let hero = hero(summaries, .protectMatched, story: .annotated)
+        XCTAssertEqual(hero.points.map(\.value), [100, 100, 100], "stored at one decimal")
+        let stats = try XCTUnwrap(hero.statsReadout)
+        XCTAssertEqual(stats.max, "99%")
+        XCTAssertEqual(stats.avg, "99%")
+    }
+
+    /// The change and the largest-change fact come from the printed figures: 80% to 2499 of 2500
+    /// is 19.9 points, where the stored 100.0 would say 20.
+    func testChangeAndLargestChangeUsePrintedValues() throws {
+        let summaries = [
+            shareDay(0, protect: .init(met: 2000, of: 2500)),
+            shareDay(1, protect: .init(met: 2499, of: 2500)),
+        ]
+        let hero = hero(summaries, .protectMatched, story: .annotated)
+        XCTAssertEqual(hero.points.last?.value, 100)
+        XCTAssertEqual(hero.delta, 99.96 - 80, accuracy: 0.0001)
+        let largest = try XCTUnwrap(hero.facts.map(\.text).first { $0.hasPrefix("Largest change") })
+        XCTAssertTrue(largest.contains("19.9 pp"), largest)
+        XCTAssertEqual(hero.changeText, "19.9 pp")
+    }
+
+    /// The alert fact counts the snapshots past the level on the stored value: the newest day
+    /// prints 99% and is not "below 100", as before.
+    func testAlertFactJudgesTheStoredValue() {
+        let level = AlertLevel(metric: .protectMatched, threshold: 100, isBelow: true)
+        let hero = TrendsHeroModel.make(
+            store: TrendStore(summaries: TrendFixtureHistory.summaries(), range: .all),
+            metric: .protectMatched, range: .all, story: .guided, labels: labels,
+            alertLevels: [level], demoProfile: nil, percentFormat: .standard)
+        XCTAssertEqual(hero.readout(for: nil).number, "99%")
+        XCTAssertEqual(hero.facts.first?.text,
+                       "Alert below 100% · below it on 9 of 10 snapshots")
+    }
 }

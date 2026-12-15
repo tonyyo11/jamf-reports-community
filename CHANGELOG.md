@@ -18,7 +18,7 @@ versions in this repository map to git tags.
 - "Since last collect" on the Overview now covers mobile devices. Where two days carry mobile figures, a Mobile devices part names both days and says how the managed count (and each of iPhones, iPads, Apple TVs and Vision Pros), stale devices, jailbroken devices and the share on a current OS moved between them. A figure only one day has reads "Not measured", and one counted under a different rule on each day reads "Not comparable". A Jamf Pro workspace with mobile devices and no Macs now gets the section, and the Jamf School Overview shows it with the figures School has. View › Present still shows Macs only.
 - The Overview lists what is over its level, and for how long. Each row names the figure, its value against its level, and since when ("since Nov 7 · 3 measured days", "since at least Nov 8", or "measured differently before" where a setting changed how it is counted), with a link to the screen that shows it. A figure the latest day did not measure is listed as not measured, and one this workspace never collected is named in one line (mobile figures are named only when some day collected a mobile device), so a quiet block is never mistaken for an all clear.
 - Each daily summary now records how many devices are on each exact OS version (macOS 26.3.1, iPadOS 18.6 and so on), from the next collect on, for Jamf Pro and Jamf School. Earlier days have none, and nothing in the app draws it yet.
-- Each daily summary now records the mobile figures for each platform as well as for all mobile devices together (iOS, iPadOS, tvOS and visionOS; a device nothing places counts as Other), from the next collect on, for Jamf Pro and Jamf School. Update errors stay a single count for all mobile devices. Earlier days have none, and nothing in the app draws them yet.
+- Each daily summary now records the mobile figures for each platform as well as for all mobile devices together (iOS, iPadOS, tvOS and visionOS; a device nothing places counts as Other), from the next collect on, for Jamf Pro and Jamf School. Update errors stay a single count for all mobile devices. Earlier days have none. Trends draws them as each platform's own lines.
 - **View › Present** shows where the fleet stands in a meeting, in a window of its own, in three steps: Where we stand (devices, your score cards and macOS adoption, or the tile counts a Jamf Protect-only, Security Cloud-only, Platform-only or Jamf School workspace has), What changed since the last collect, and Over time (the Trends chart, with its own metric and range). It shows figures only, never a device, user, serial number, host name or credential, and nothing in it opens a device list. A collect that lands while you present does not change it. While it runs, every main window is covered and minimized, and workspace switching and demo mode are off; the cover stays when the Present window closes, until you click Stop presenting. A step this workspace can't show is left out with the reason, under "Not shown here". Demo mode presents the demo fleet.
 - Present has **Save image for slide** and **Copy description** under the macOS adoption chart and the Over time chart. The image is the chart on screen, drawn as the workbook draws its charts, in English whatever the app's language, with "As of" and the date of the data it was drawn from, and a "Measured differently" note where the figure changed in range. The default file name is the chart's name and that date, never the workspace's. Copy description copies the chart's title, its takeaway at Guided and Annotated, and the "As of" line, in English, for a slide's alt text.
 - The Overview says which sections it leaves out, and why. Under the last section, a "Not shown here" list gives one line for each section the page does not draw, with the reason ("Mobile Devices: No mobile devices in the latest daily summary."). A section your layout hides reads "Your layout turns it off."
@@ -72,6 +72,9 @@ versions in this repository map to git tags.
 - Config Doctor lists what earlier versions left behind, without touching it: Jamf Pro backups on shared storage, `computers_*.csv` inventory exports, old diagnostic bundles in the workspace, and old LaunchAgent plists that can still run a schedule twice (with the commands to stop them). `csv-inbox` is now a warning on shared storage and says its files are inventory exports, and a workspace left under the root the command-line tool used before 2.11 is named when it holds more history than the one in use.
 - Each chart in the workbook carries a short description for screen readers (the picture's alt text), such as "Line chart of fleet size over time, in Macs."
 - A beta build says so: the sidebar footer, About and the diagnostic bundle show "beta" and the build number after the version, such as 3.0.0 beta (812).
+- Trends groups its buttons under headings: Macs, each mobile platform, all mobile devices, Jamf Protect, Jamf Security Cloud, Server and Deployment.
+- Each mobile platform has its own lines on Trends, from the first collect that recorded per-platform figures.
+- The Overview can show one platform: a control in the header limits the Devices tile, the score cards and the mobile section to it, and names what it leaves out. The Jamf School Overview shows that platform's card alone. The choice lasts until you switch workspace or quit.
 
 ### Changed
 
@@ -164,6 +167,9 @@ versions in this repository map to git tags.
 - Config's tab strip switches to short tab names and then scrolls when the window is narrow, instead of cutting the last tab's name off.
 - Settings > Connections shows each connection's host on one line and its type and sign-in method on the next, shortened in the middle with the full text on hover instead of breaking mid-word.
 - On-screen text uses American spelling (color, organization, gray, licenses, recognize). Config keys such as `colour_blind_safe` (which still accepts `color_blind_safe`), the workbook, the CLI and log lines keep their wording, and so do the few lines the workbook shares with the screen (such as "licences not reported" and the Config Doctor's color notes).
+- Trends opens on the first figure of the platform with the most devices.
+- A share on Trends shows how many devices it counts, for example 120 of 210 reporting managed devices.
+- A figure that covers more than the chosen platform stays on the Overview, labelled with what it covers.
 
 ### Removed
 
@@ -350,6 +356,7 @@ versions in this repository map to git tags.
 - The Health Audit's Command health and Platform checks times read like "Last run" (Dec 14, 06:05), not "Dec 13, 2026 at 2:26 PM".
 - Settings says "Up to date: 3.0.0 beta (2908)" instead of nesting one set of brackets in another.
 - A device's page says "Jamf Pro last contact" and shows it, and its last inventory, as a short date like the rest of the page.
+- A point prints one value on Trends, the Overview cards, Present and the exported Trends images, so a share of 2499 of 2500 reads 99%, not 100%.
 
 ## [2.12.0] - 2026-11-23
 

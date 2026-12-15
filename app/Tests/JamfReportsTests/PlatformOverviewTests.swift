@@ -145,6 +145,60 @@ final class PlatformOverviewTests: XCTestCase {
         XCTAssertLessThanOrEqual(long.platforms.first?.name.count ?? 0, 60)
     }
 
+    private func share(_ met: Int, _ of: Int) -> MobileSummary.Share { .init(met: met, of: of) }
+
+    private func mixed() -> PlatformOverview {
+        PlatformOverview.build([
+            day("2026-11-20", ["macOS 26": 3, "iPadOS 26": 4, "iOS 26": 5], mobile: MobileSummary(
+                managed: 9, unmanaged: 0, osCurrent: share(5, 9), jailbroken: 1)),
+        ])
+    }
+
+    func testShowingNoLensReturnsTheOverviewUnchanged() {
+        let overview = mixed()
+        XCTAssertEqual(overview.showing(nil), .init(overview: overview, unlisted: nil))
+    }
+
+    func testShowingAMatchingPlatformReturnsOnlyItsCard() throws {
+        let overview = mixed()
+        XCTAssertNotNil(overview.mobileOSCurrent)
+        let shown = overview.showing(.iPadOS)
+        XCTAssertEqual(shown.overview.platforms.map(\.name), ["iPadOS"])
+        XCTAssertEqual(shown.overview.platforms.first, overview.platforms.first { $0.name == "iPadOS" })
+        XCTAssertEqual(shown.overview.platformsOmitted, 0)
+        XCTAssertNil(shown.overview.mobileOSCurrent, "an all-mobile figure beside one platform")
+        XCTAssertNil(shown.overview.mobileJailbroken)
+        XCTAssertNil(shown.unlisted)
+    }
+
+    func testShowingAPlatformWithNoCardReturnsAnEmptyOverviewAndNamesIt() {
+        let shown = mixed().showing(.tvOS)
+        XCTAssertTrue(shown.overview.isEmpty)
+        XCTAssertEqual(shown.unlisted, .tvOS)
+    }
+
+    func testShowingAPlatformPastTheCardCapIsUnlisted() {
+        var map = ["macOS 26": 30, "iOS 26": 20, "iPadOS 26": 10]
+        for index in 0..<8 { map["Plat\(index) 1"] = 2 }
+        let overview = PlatformOverview.build([day("2026-11-20", map)])
+        XCTAssertFalse(overview.platforms.contains { $0.name == "tvOS" })
+        map["tvOS 26"] = 1
+        let capped = PlatformOverview.build([day("2026-11-20", map)])
+        XCTAssertGreaterThan(capped.platformsOmitted, 0)
+        XCTAssertFalse(capped.platforms.contains { $0.name == "tvOS" })
+        let shown = capped.showing(.tvOS)
+        XCTAssertTrue(shown.overview.isEmpty)
+        XCTAssertEqual(shown.unlisted, .tvOS)
+    }
+
+    func testShowingMatchesTheDisplayTextOfTheWord() {
+        // The card is named through `ConfigSchema.displayText`; the lens through the word.
+        let overview = PlatformOverview.build([
+            day("2026-11-20", ["iPad\u{7}OS 26": 4, "macOS 26": 3])])
+        XCTAssertEqual(overview.platforms.map(\.name), ["iPadOS", "macOS"])
+        XCTAssertEqual(overview.showing(.iPadOS).overview.platforms.map(\.name), ["iPadOS"])
+    }
+
     func testSmallJunkPlatformsDoNotHideTheRealOnes() throws {
         let overview = PlatformOverview.build([day("2026-11-20", [
             "macOS 26": 3, "iOS 26": 5, "iPadOS 26": 4, "Alpha 1": 1, "Bravo 1": 1,

@@ -32,6 +32,13 @@ extension OverviewView {
     }
 
     var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            pageHeader
+            if workspace.showsPlatformLens { PlatformLensControl() }
+        }
+    }
+
+    private var pageHeader: some View {
         PageHeader(
             kicker: headerKicker,
             title: L("\(workspace.org.name) Fleet Overview"),
