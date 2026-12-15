@@ -339,7 +339,7 @@ final class DeviceListTextTests: XCTestCase {
                        "Any of: Jamf Protect: record, Jamf Security Cloud: no record")
         XCTAssertEqual(words(.anyOf([.reading(.managed, .on), .reading(.managed, .off),
                                      .reading(.managed, .some)])),
-                       "Any of: Managed: On, Managed: Off, Managed: Some")
+                       "Any of: Managed: On, Managed: Off, Managed: 1 or more")
     }
 
     /// CUJ 7: "Missing a layer" opens Devices with the filter line in words, not
