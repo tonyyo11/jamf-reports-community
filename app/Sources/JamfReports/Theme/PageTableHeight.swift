@@ -110,10 +110,9 @@ private struct PageTableHeightModifier: ViewModifier {
         content
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .containerRelativeFrame(.vertical, alignment: .top) { viewport, _ in
-                PageTableMetrics.height(
-                    rows: rows, rowHeight: rowHeight,
-                    scrollsSideways: PageTableMetrics.scrollsSideways(columns: columns, width: width),
-                    viewport: viewport)
+                let scrolls = PageTableMetrics.scrollsSideways(columns: columns, width: width)
+                return PageTableMetrics.height(
+                    rows: rows, rowHeight: rowHeight, scrollsSideways: scrolls, viewport: viewport)
             }
     }
 }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The Jamf Security Cloud part: the risk list as Jamf writes it, how much of it matches a
-/// device, and the last two risk levels as the risk card's footer with a link to Trends. It reads the device
-/// store's risk list and match, which `PartHostView` loads; what it draws is
+/// device, and the last two risk levels as the risk card's footer with a link to Trends. It
+/// reads the device store's risk list and match, which `PartHostView` loads; what it draws is
 /// `SecurityCloudPartModel`.
 struct SecurityCloudPartView: View {
     /// Drawn first in the page, above its header: the Security host's switcher and coverage
