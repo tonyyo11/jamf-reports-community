@@ -110,9 +110,22 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
     /// with spaces, underscores and hyphens removed (`MAC_OS` is macOS). Every other value,
     /// known or not, is another platform. The one list.
     static func isApplePlatform(_ osType: String?) -> Bool {
-        guard let osType else { return false }
+        osType.flatMap(applePlatform) != nil
+    }
+
+    private static func applePlatform(_ osType: String) -> DevicePlatform? {
         let name = osType.lowercased().filter { !$0.isWhitespace && $0 != "_" && $0 != "-" }
-        return ["macos", "ios", "ipados", "tvos", "visionos"].contains(name)
+        return [DevicePlatform.macOS, .iOS, .iPadOS, .tvOS, .visionOS].first {
+            $0.rawValue.lowercased() == name
+        }
+    }
+
+    /// An `osType` as the screens name the platform: Apple's own as `DevicePlatform` words
+    /// (`MAC_OS` is macOS), another value title-cased when Jamf sends it in capitals (`ANDROID`),
+    /// anything else as sent. The Security Cloud part's Other fields card keeps the raw value.
+    static func platformName(_ osType: String) -> String {
+        if let platform = applePlatform(osType) { return platform.rawValue }
+        return osType == osType.uppercased() ? osType.capitalized : osType
     }
 
     /// The rows in a `security-risk` snapshot; nil when `data` is not a list of objects.

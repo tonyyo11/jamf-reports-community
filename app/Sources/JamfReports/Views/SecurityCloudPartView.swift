@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Jamf Security Cloud part: the risk list as Jamf writes it, how much of it matches a
-/// device, and one line on the last two risk levels with a link to Trends. It reads the device
+/// device, and the last two risk levels as the risk card's footer with a link to Trends. It reads the device
 /// store's risk list and match, which `PartHostView` loads; what it draws is
 /// `SecurityCloudPartModel`.
 struct SecurityCloudPartView: View {
@@ -82,7 +82,6 @@ struct SecurityCloudPartView: View {
         riskCard(model)
         let lines = SecurityCloudPartModel.matchLines(model.match)
         if !lines.isEmpty { matchCard(lines) }
-        if let overTime = model.overTime { overTimeLine(overTime) }
         otherFieldsCard(model.otherFields)
     }
 
@@ -100,6 +99,7 @@ struct SecurityCloudPartView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
+                if let overTime = model.overTime { overTimeLine(overTime) }
             }
         }
     }
@@ -175,7 +175,7 @@ struct SecurityCloudPartView: View {
         HStack {
             Text(SecurityCloudPartModel.overTimeText(line))
                 .font(.footnote)
-                .foregroundStyle(Theme.Colors.fg)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
             Spacer()
             Button {
                 NotificationCenter.default.post(
