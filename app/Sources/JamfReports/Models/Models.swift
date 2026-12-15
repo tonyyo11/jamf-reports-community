@@ -1244,7 +1244,8 @@ struct TrendSeries: Identifiable, Sendable {
                  .mobileDataProtection, .mobileStale, .mobileJailbroken: .allMobile
             case .protectComputers, .protectMatched, .protectOpenAlerts,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: .protect
-            case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+            case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk,
+                 .securityCloudMediumRisk:
                 .securityCloud
             case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending,
                  .adeSyncFailing: .server
@@ -1273,7 +1274,8 @@ struct TrendSeries: Identifiable, Sendable {
             case .protectComputers, .protectMatched, .protectOpenAlerts,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected:
                 .protectComputers
-            case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk:
+            case .securityCloudDevices, .securityCloudMatched, .securityCloudHighRisk,
+                 .securityCloudMediumRisk:
                 .securityCloud
             case .serverCredentialSoonestDays, .jamfProNotifications, .adeSyncFailing: .server
             case .lapsPending, .appInstallersAtLevel, .patchPoliciesAtLevel: .macsFromServer

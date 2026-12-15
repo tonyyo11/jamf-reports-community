@@ -32,7 +32,7 @@ final class OverviewLensRenderTests: XCTestCase {
         for lens in lenses {
             workspace.platformLens = lens
             for width in [PageScaffold<EmptyView>.minSupportedWidth, 960] {
-                let page = TabPage(tab: .overview, onboardingRun: 0)
+                let page = TabPage(tab: .constant(.overview), onboardingRun: 0)
                     .environment(workspace)
                     .environment(\.colorScheme, .dark)
                     .background(Theme.Colors.winBG)

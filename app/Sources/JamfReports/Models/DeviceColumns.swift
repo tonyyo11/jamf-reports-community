@@ -46,13 +46,14 @@ enum DeviceColumns {
     /// The columns the on-screen table draws: `shown` less what the name cell's second line or
     /// the glyph already says (model, platform), then capped so the table fits the 640 pt page.
     /// A fact the query filters on comes first, then reason, last contact, OS, user, risk,
-    /// serial; the export keeps every `shown` column.
+    /// Security Cloud risk, serial; the export keeps every `shown` column.
     static func screenColumns(_ shown: [DeviceColumn], query: DeviceQuery) -> [DeviceColumn] {
         let filtered = Set(query.predicates.compactMap { predicate -> DeviceFact? in
             if case .reading(let fact, _) = predicate { fact } else { nil }
         })
         let priority: [DeviceColumn] = filtered.sorted { $0.rawValue < $1.rawValue }
-            .map(DeviceColumn.fact) + [.reason, .lastContact, .os, .user, .risk, .serial]
+            .map(DeviceColumn.fact)
+            + [.reason, .lastContact, .os, .user, .risk, .securityCloudRisk, .serial]
         let keep = Set(priority.filter(shown.contains).prefix(maxDataColumns))
         return shown.filter { $0 == .name || keep.contains($0) }
     }
@@ -71,7 +72,7 @@ enum DeviceColumns {
         case .os: (48, 52)
         case .lastContact: (84, 92)
         case .user: (64, 80)
-        case .risk: (64, 72)
+        case .risk, .securityCloudRisk: (64, 72)
         case .reason: (80, 90)
         case .fact: (60, 72)
         case .serial, .model, .platform: (80, 96)
