@@ -152,7 +152,7 @@ final class ChangeLogBuildTests: XCTestCase {
                         force: false, config: try ConfigLoader.loadFromString(yaml),
                         workspacePaths: WorkspacePaths.self, now: now,
                         proCollect: { _, _, _, _, _, _, _ in .collected },
-                        schoolCollect: { _, _, _, _, _, _ in },
+                        schoolCollect: { _, _, _, _, _, _, _ in },
                         protectCollect: { _, _, _, _ in ["protect-alerts"] },
                         resolved: { _ in nil },
                         gate: { _, _, _, _, _, _ in

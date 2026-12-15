@@ -127,7 +127,7 @@ final class CollectRouterChangeLogTests: XCTestCase {
                     if let throwing { throw throwing }
                     return .collected
                 },
-                schoolCollect: { _, _, _, _, _, _ in },
+                schoolCollect: { _, _, _, _, _, _, _ in },
                 protectCollect: { _, _, _, _ in ["protect-alerts"] },
                 resolved: { _ in nil },
                 gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
