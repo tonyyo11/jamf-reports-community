@@ -20,8 +20,7 @@ struct StaleSource: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let name = try container.decode(String.self, forKey: .snapshot)
         guard !name.isEmpty, name.count <= 255, !name.contains("/"),
-              let at = ISO8601DateFormatter().date(
-                from: try container.decode(String.self, forKey: .measuredAt))
+              let at = ISO8601Time.parse(try container.decode(String.self, forKey: .measuredAt))
         else {
             throw DecodingError.dataCorruptedError(
                 forKey: .snapshot, in: container, debugDescription: "not a snapshot file name")

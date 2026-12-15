@@ -11,7 +11,7 @@ final class ProtectPageWidthTests: XCTestCase {
     func testProtectPageFitsTheMinimumPageWidth() throws {
         let width = PageScaffold<EmptyView>.minSupportedWidth
         let workspace = WorkspaceStore(demoMode: true)
-        let page = TabPage(tab: .protectDashboard, onboardingRun: 0)
+        let page = TabPage(tab: .constant(.protectDashboard), onboardingRun: 0)
             .environment(workspace)
             .environment(\.colorScheme, .dark)
             .background(Theme.Colors.winBG)

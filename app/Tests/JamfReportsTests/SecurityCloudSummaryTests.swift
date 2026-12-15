@@ -446,6 +446,16 @@ final class SecurityCloudSummaryTests: XCTestCase {
 
     // MARK: - Alert keys and Trends
 
+    func testMediumCountIsMeasuredZeroOnceRiskCountsAreRecorded() {
+        XCTAssertEqual(day(count: 5, risk: ["medium": 2, "high": 1]).securityCloudMediumRiskCount, 2)
+        XCTAssertEqual(day(count: 2, risk: ["low": 2]).securityCloudMediumRiskCount, 0)
+    }
+
+    func testMediumCountIsAbsentWithoutRiskCounts() {
+        XCTAssertNil(day(count: 2).securityCloudMediumRiskCount)
+        XCTAssertNil(day().securityCloudMediumRiskCount)
+    }
+
     func testAlertKeysFireOnAValueNeverWhenAbsentAndHighReadsZero() {
         let current = day(count: 40, matched: .init(met: 30, of: 100), risk: ["high": 4])
         let cases: [(String, String, Double)] = [
@@ -488,14 +498,22 @@ final class SecurityCloudSummaryTests: XCTestCase {
         try Data(proFile.utf8).write(to: config)
         store.refreshEnvironmentProducts()
         XCTAssertTrue(all.allSatisfy { rows().contains($0) })
-        XCTAssertFalse(WorkspaceStore(demoMode: true).scoreCardExtraMetrics
-            .contains(where: \.isSecurityCloud), "no demo environment has Security Cloud")
+        let demo = WorkspaceStore(demoMode: true)
+        XCTAssertEqual(demo.profile, DemoData.org.profile)
+        XCTAssertTrue(all.allSatisfy { demo.scoreCardExtraMetrics.contains($0) },
+                      "the largest demo workspace has Security Cloud")
+        demo.setProfile("meridian-msp")
+        XCTAssertFalse(demo.scoreCardExtraMetrics.contains(where: \.isSecurityCloud),
+                       "the smaller demo workspaces have none")
     }
 
     func testAlertKeyUnitsAndTheOverviewOfferOnAMobileOnlyEnvironment() {
         XCTAssertTrue(AlertMetric.securityCloudMatchedPct.isPercentage)
         XCTAssertFalse(AlertMetric.securityCloudDeviceCount.isPercentage)
         XCTAssertFalse(AlertMetric.securityCloudHighRiskCount.isPercentage)
+        XCTAssertFalse(
+            AlertMetric.allCases.map(\.rawValue).contains("security_cloud_medium_risk_count"),
+            "alert keys are frozen")
         for metric in TrendSeries.Metric.securityCloudMetrics {
             XCTAssertTrue(metric.isOffered(under: .default, in: .mobileOnly), "\(metric)")
         }
@@ -506,6 +524,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
             (.securityCloudDevices, "securityCloudDevices", .neutral, "", true),
             (.securityCloudMatched, "securityCloudMatched", .higherIsBetter, "%", false),
             (.securityCloudHighRisk, "securityCloudHighRisk", .lowerIsBetter, "", true),
+            (.securityCloudMediumRisk, "securityCloudMediumRisk", .lowerIsBetter, "", true),
         ]
         XCTAssertEqual(TrendSeries.Metric.securityCloudMetrics, expected.map(\.0))
         for (metric, raw, polarity, unit, isCount) in expected {
@@ -523,10 +542,16 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertTrue(store.offers(.securityCloudHighRisk))
         XCTAssertFalse(store.offers(.securityCloudMatched))
         XCTAssertEqual(store.points(metric: .securityCloudHighRisk).map(\.value), [0])
+        XCTAssertTrue(store.offers(.securityCloudMediumRisk))
+        XCTAssertEqual(store.points(metric: .securityCloudMediumRisk).map(\.value), [0])
+        let medium = TrendStore(summaries: [day(count: 5, risk: ["medium": 2, "low": 3])])
+        XCTAssertEqual(medium.points(metric: .securityCloudMediumRisk).map(\.value), [2])
+        XCTAssertFalse(TrendStore(summaries: [day(count: 3)]).offers(.securityCloudMediumRisk),
+                       "no risk counts, no Medium point")
         XCTAssertFalse(TrendStore(summaries: [day()]).offers(.securityCloudDevices))
     }
 
-    func testOfferedOnlyWithSecurityCloudInTheEnvironmentAndNeverInDemoMode() throws {
+    func testOfferedOnlyWithSecurityCloudInTheEnvironmentAndInTheLargestDemoWorkspace() throws {
         try makeRoot()
         let workspace = try WorkspacePaths.workspaceURL(for: WorkspaceID(validating: ws))
         let config = workspace.appendingPathComponent("config.yaml")
@@ -542,6 +567,9 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { store.isOffered($0) && store.availableMetrics.contains($0) })
         XCTAssertTrue(TrendSeries.Metric.protectMetrics.allSatisfy { !store.isOffered($0) })
         let demo = WorkspaceStore(demoMode: true)
+        XCTAssertEqual(demo.profile, DemoData.org.profile)
+        XCTAssertTrue(all.allSatisfy { demo.isOffered($0) && demo.availableMetrics.contains($0) })
+        demo.setProfile("meridian-sandbox")
         XCTAssertTrue(all.allSatisfy { !demo.isOffered($0) })
         XCTAssertTrue(Set(demo.availableMetrics).isDisjoint(with: all))
     }

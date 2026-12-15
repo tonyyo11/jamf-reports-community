@@ -80,6 +80,7 @@ extension DevicePageView {
             }
         }
         if let protect = device.protect { protectSection(protect) }
+        layerSectionViews(device)
         guidanceSections(device)
         scanSections(device)
         refreshSection(device)
@@ -110,6 +111,36 @@ extension DevicePageView {
             ]
             ForEach(rows.compactMap { title, value in value.map { (title, $0) } }, id: \.0) { row in
                 labelled(row.0, row.1)
+            }
+        }
+    }
+
+    @ViewBuilder private func layerSectionViews(_ device: FleetDevice) -> some View {
+        let sections = Self.layerSections(
+            for: device, collected: workspace.fleetDevices.layerDates)
+        ForEach(Array(sections.enumerated()), id: \.offset) { _, layerSection in
+            switch layerSection {
+            case .securityCloud(let facts, let collected):
+                securityCloudSection(facts, collected: collected)
+            case .line(let layer, let text):
+                section(DeviceListText.layerName(layer)) {
+                    Text(text).font(.footnote).foregroundStyle(Theme.Colors.fg2)
+                }
+            }
+        }
+    }
+
+    private func securityCloudSection(
+        _ facts: SecurityCloudFacts, collected: Date?
+    ) -> some View {
+        let name = DeviceListText.layerName(.securityCloud)
+        return section(name) {
+            ForEach(Self.securityCloudRows(facts), id: \.title) { row in
+                labelled(row.title, row.value)
+            }
+            if let collected {
+                Mono(text: L("\(name), collected \(DeviceListText.day(collected))"),
+                     size: 10.5, color: Theme.Text.secondary)
             }
         }
     }

@@ -129,8 +129,7 @@ extension ConfigDoctorService {
         environment: EnvironmentProfiles, matched: MobileSummary.Share?
     ) -> [DoctorRow] {
         guard let protect = environment.protect, let mdm = environment.mdm,
-              // met < of - met, not met * 2 < of: no overflow for any 0 <= met <= of.
-              let matched, matched.of >= 5, matched.met < matched.of - matched.met
+              let matched, matched.isLowMatch
         else { return [] }
         let name = ConfigSchema.displayText(protect)
         let product = environment.isSchool ? "Jamf School" : "Jamf Pro"

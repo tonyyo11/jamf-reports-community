@@ -1,0 +1,165 @@
+import SwiftUI
+
+/// The row above the Security parts: how many Macs (and mobile devices) have each security layer,
+/// with the match behind each layer, the dates and the caption on when a device lost a layer.
+/// It words nothing itself (`SecurityCoverageText`), draws the figures `SecurityCoverage`
+/// computed, and links each count to the Devices list it counts. A nil `coverage` is the store
+/// still loading.
+struct SecurityCoverageRow: View {
+    let coverage: SecurityCoverage.Result?
+    /// The Jamf School line under the row, when the workspace has one.
+    let notice: SecurityCoverage.Notice?
+
+    @Environment(WorkspaceStore.self) private var workspace
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.percentFormat) private var format
+
+    var body: some View {
+        if let coverage {
+            Card {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionHeader(title: L("Security coverage"))
+                    if let macs = coverage.macs { lineView(macs) }
+                    if let mobile = coverage.mobile { lineView(mobile) }
+                    footer(coverage)
+                }
+            }
+        } else {
+            ScreenLoadingCard(what: L("security coverage"))
+        }
+    }
+
+    // MARK: - A line
+
+    private func lineView(_ line: SecurityCoverage.Line) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(SecurityCoverageText.leadText(line))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.Colors.fg)
+            figureRow(SecurityCoverageText.lineTitle(line.kind), line.devices)
+            figureRow(
+                SecurityCoverageText.managedLabel, line.managed,
+                note: line.managedNotReported > 0
+                    ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil)
+            ForEach(line.layers, id: \.layer) { layer in layerRow(layer) }
+            figureRow(SecurityCoverageText.everyLayerLabel, line.everyLayer)
+            figureRow(SecurityCoverageText.missingLabel, line.missing)
+            figureRow(
+                SecurityCoverageText.noIdentifierLabel, line.noIdentifierOrAmbiguous,
+                help: SecurityCoverageText.noIdentifierHelp)
+        }
+    }
+
+    @ViewBuilder
+    private func layerRow(_ layer: SecurityCoverage.LayerFigure) -> some View {
+        let name = DeviceListText.layerName(layer.layer)
+        switch layer.result {
+        case .figure(let figure):
+            figureRow(name, figure)
+        case .notCollected, .withheld:
+            textRow(name, SecurityCoverageText.unavailableText(layer.result) ?? "—")
+        }
+    }
+
+    /// A figure's row: a link while it opens Devices, plain text without one. A missing figure
+    /// reads as a dash.
+    @ViewBuilder
+    private func figureRow(
+        _ title: String, _ figure: SecurityCoverage.Figure?, note: String? = nil,
+        help: String? = nil
+    ) -> some View {
+        if let figure {
+            if workspace.opensDeviceList, figure.count > 0 {
+                Button { figure.query.open() } label: {
+                    rowContent(title, SecurityCoverageText.valueText(figure, format: format),
+                               note: note, linked: true)
+                }
+                .buttonStyle(.plain)
+                .help(help ?? L("Open Devices filtered to these devices."))
+                .accessibilityHint(L("Opens Devices filtered to these devices."))
+            } else {
+                rowContent(title, SecurityCoverageText.valueText(figure, format: format),
+                           note: note, linked: false)
+                    .help(help ?? "")
+            }
+        } else {
+            textRow(title, "—")
+        }
+    }
+
+    private func textRow(_ title: String, _ value: String) -> some View {
+        rowContent(title, value, note: nil, linked: false)
+    }
+
+    private func rowContent(
+        _ title: String, _ value: String, note: String?, linked: Bool
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.Colors.fg)
+            Spacer()
+            if let note {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
+            Text(value)
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.Colors.fg)
+                .multilineTextAlignment(.trailing)
+            if linked {
+                Image(systemName: "chevron.right")
+                    .font(.caption2).foregroundStyle(Theme.Text.tertiary(contrast))
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Beside the counts
+
+    @ViewBuilder
+    private func footer(_ coverage: SecurityCoverage.Result) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(SecurityCoverageText.matchLines(coverage), id: \.self) { caption($0) }
+            ForEach(SecurityCoverageText.lowMatchLines(coverage), id: \.self) { warning($0) }
+            if let dates = SecurityCoverageText.datesLine(coverage) { caption(dates) }
+            if coverage.differentDays { warning(SecurityCoverageText.differentDaysLine) }
+            if let since = coverage.sinceWhen {
+                caption(SecurityCoverageText.sinceWhenLine(since))
+            }
+            if let notice { caption(notice.text) }
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+    }
+
+    private func warning(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            StatusMark(tone: .warn, word: StatusMark.word(for: .warn))
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(Theme.Colors.fg)
+        }
+    }
+}
+
+#if DEBUG
+/// The demo Security page with its coverage row, dark, at the minimum page width.
+@MainActor
+func securityCoveragePreview() -> some View {
+    PartHostView(selection: .constant(.securityPosture))
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1200)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Security coverage") { securityCoveragePreview() }
+#endif

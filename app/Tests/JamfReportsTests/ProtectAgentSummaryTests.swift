@@ -139,6 +139,6 @@ final class ProtectAgentSummaryTests: XCTestCase {
 
     func testTheDemoHistoryEndsOnTheProtectScreensFigures() throws {
         let agent = try XCTUnwrap(DemoData.protectFigures(for: DemoData.org.profile)?.agent)
-        XCTAssertEqual(agent.disconnected, .init(.init(met: 1, of: 12)))
+        XCTAssertEqual(agent.disconnected, .init(.init(met: 1, of: 520)))
     }
 }

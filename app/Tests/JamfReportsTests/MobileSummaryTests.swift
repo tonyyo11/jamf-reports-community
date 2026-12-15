@@ -224,4 +224,19 @@ final class MobileSummaryTests: XCTestCase {
         ]
         XCTAssertEqual(TrendStore.comparableValues(of: .mobileOSCurrent, in: days), [50, 60])
     }
+
+    func testIsLowMatchAtFourOfFourAndFiveOfFive() {
+        typealias Share = MobileSummary.Share
+        XCTAssertFalse(Share(met: 0, of: 4).isLowMatch, "four is too few to judge")
+        XCTAssertFalse(Share(met: 4, of: 4).isLowMatch)
+        XCTAssertFalse(Share(met: 5, of: 5).isLowMatch)
+        XCTAssertTrue(Share(met: 2, of: 5).isLowMatch)
+        XCTAssertFalse(Share(met: 3, of: 5).isLowMatch)
+        XCTAssertFalse(Share(met: 5, of: 10).isLowMatch, "exactly half is not low")
+        XCTAssertTrue(Share(met: 4, of: 10).isLowMatch)
+        XCTAssertTrue(Share(met: 0, of: 5).isLowMatch)
+        XCTAssertFalse(Share(met: Int.max, of: Int.max).isLowMatch, "no overflow")
+        XCTAssertFalse(Share(met: Int.max / 2 + 1, of: Int.max).isLowMatch, "no overflow")
+        XCTAssertTrue(Share(met: Int.max / 2, of: Int.max).isLowMatch)
+    }
 }

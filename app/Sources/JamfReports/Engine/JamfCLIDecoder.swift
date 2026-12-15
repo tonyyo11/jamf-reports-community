@@ -1213,9 +1213,11 @@ struct ProtectAlertRow: Decodable, Sendable {
     let status: String?
     let eventType: String?
     let hostName: String?
+    /// The fired analytics' names, comma-joined as Protect writes them: the alert's rule.
+    let analytics: String?
 
     private enum CodingKeys: String, CodingKey {
-        case uuid, created, severity, status, eventType, computer
+        case uuid, created, severity, status, eventType, computer, analytics
     }
 
     init(from decoder: Decoder) throws {
@@ -1226,6 +1228,7 @@ struct ProtectAlertRow: Decodable, Sendable {
         status = try? c.decodeIfPresent(String.self, forKey: .status)
         eventType = try? c.decodeIfPresent(String.self, forKey: .eventType)
         hostName = try? c.decodeIfPresent(String.self, forKey: .computer)
+        analytics = try? c.decodeIfPresent(String.self, forKey: .analytics)
     }
 
     var isOpen: Bool { Self.isOpen(status: status) }

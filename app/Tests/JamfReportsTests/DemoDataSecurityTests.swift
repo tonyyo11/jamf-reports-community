@@ -248,25 +248,26 @@ final class DemoDataSecurityTests: XCTestCase {
 
     // MARK: - Jamf Protect
 
-    /// Every tile, bar and deep-dive chart counts the rows the screen lists. The
-    /// old demo left the arrays empty and drew rows separately, so the High Alerts
-    /// tile vanished and the timeline found no devices beside 8 alerts.
+    /// Every tile and bar counts the rows the screen lists. The old demo left the arrays
+    /// empty and drew rows separately, so the High Alerts tile vanished beside 8 alerts.
     func testProtectCountsComeFromItsRows() {
         let snapshot = DemoData.protectSnapshot
-        XCTAssertEqual(snapshot.computers.count, 12)
+        XCTAssertEqual(snapshot.computers.count,
+                       DemoData.totalDevices - DemoData.protectGapMacs.count)
         XCTAssertEqual(snapshot.totalComputers, snapshot.computers.count)
         XCTAssertEqual(snapshot.alerts.count, 8)
         XCTAssertEqual(snapshot.highAlerts + snapshot.mediumAlerts + snapshot.lowAlerts
             + snapshot.informationalAlerts, snapshot.openAlertCount)
         XCTAssertEqual(snapshot.openAlertCount, 3, "five of the eight are Resolved or AutoResolved")
         XCTAssertEqual(snapshot.highAlerts, 2)
-        XCTAssertEqual(snapshot.webProtectionActiveCount, 10)
-        XCTAssertEqual(snapshot.fullDiskAccessCount, 9)
-        XCTAssertEqual(snapshot.connectedCount, 10)
-        let stages = ProtectDashboardService.killChainBuckets(snapshot.alerts)
-        XCTAssertEqual(stages.reduce(0) { $0 + $1.count }, snapshot.alerts.count)
+        // The 12 hand-written agents hold the offline, behind and unreported ones; the rest of the
+        // fleet runs the current agent.
+        let total = snapshot.computers.count
+        XCTAssertEqual(snapshot.webProtectionActiveCount, total - 2)
+        XCTAssertEqual(snapshot.fullDiskAccessCount, total - 3)
+        XCTAssertEqual(snapshot.connectedCount, total - 2)
         let versions = ProtectDashboardService.agentVersionDistribution(snapshot.computers)
-        XCTAssertEqual(versions.map { $0.count }, [8, 3, 1])
+        XCTAssertEqual(versions.map { $0.count }, [total - 4, 3, 1])
     }
 
     /// The pilot's Macs are fleet Macs on the fleet's macOS versions; every alert
@@ -285,8 +286,6 @@ final class DemoDataSecurityTests: XCTestCase {
             XCTAssertTrue(hosts.contains(host), host)
             let created = try XCTUnwrap(parser.date(from: alert.created ?? ""))
             XCTAssertLessThan(created, DemoData.referenceDate)
-            XCTAssertFalse(
-                ProtectDashboardService.alertTimeline(for: host, in: snapshot.alerts).isEmpty)
         }
         for computer in snapshot.computers {
             XCTAssertTrue(versions.contains(computer.osString ?? ""), computer.osString ?? "")
@@ -301,19 +300,21 @@ final class DemoDataSecurityTests: XCTestCase {
         }
     }
 
-    /// The Protect screen's "Jamf Pro match" card: the pilot's 12 Macs are 12 of the fleet's
-    /// 524, matched by serial, and the rest of the fleet has no Protect record.
-    func testProtectPilotMatchesTheFleetBySerial() {
+    /// The Protect screen's "Jamf Pro match" card: every Protect computer is one of the fleet's
+    /// 524 Macs, matched by serial, and only the deliberate gaps have no Protect record.
+    func testProtectMatchesTheFleetBySerial() {
         let match = ProtectProCorrelation.build(
             protect: DemoData.protectSnapshot.computers, pro: DemoData.outreachRecords)
         XCTAssertEqual(Set(DemoData.fleetMacs.map(\.serial)).count, DemoData.totalDevices)
-        XCTAssertEqual(match.protectCount, 12)
-        XCTAssertEqual(match.matched, 12)
+        let protectCount = DemoData.totalDevices - DemoData.protectGapMacs.count
+        XCTAssertEqual(match.protectCount, protectCount)
+        XCTAssertEqual(match.matched, protectCount)
         XCTAssertTrue(match.notInPro.isEmpty)
         XCTAssertEqual(match.ambiguous + match.noIdentifier, 0)
-        XCTAssertEqual(match.proWithoutProtect.count, DemoData.totalDevices - 12)
+        XCTAssertEqual(Set(match.proWithoutProtect.map(\.id)), DemoData.protectGapMacs)
         XCTAssertEqual(ProtectView.matchSummary(match),
-                       "12 of 12 Protect computers match a Jamf Pro computer.")
+                       "\(protectCount) of \(protectCount) Protect computers match a Jamf Pro "
+                           + "computer.")
     }
 
     // MARK: - Security Posture
@@ -442,5 +443,118 @@ final class DemoDataSecurityTests: XCTestCase {
         }
         XCTAssertEqual(gapTotal, snapshot.controlGaps.reduce(0) { $0 + $1.failingDevices })
         XCTAssertEqual(snapshot.totalDevices, DemoData.totalDevices)
+    }
+
+    // MARK: - Security Cloud
+
+    private let prod = "meridian-prod"
+
+    private func demoStore(_ workspace: String) -> WorkspaceStore {
+        let store = WorkspaceStore(
+            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+        store.setProfile(workspace)
+        return store
+    }
+
+    /// Every UDID the demo's Macs and mobile devices carry, lower-cased as Security Cloud
+    /// writes an `externalId`.
+    private var demoUDIDs: Set<String> {
+        let macs = DemoData.outreachRecords.compactMap(\.udid)
+        let mobile = DemoData.makeDemoSnapshot().richDevices.compactMap { $0.general?.udid }
+        return Set((macs + mobile).map { $0.lowercased() })
+    }
+
+    func testDemoDevicesCarryDistinctUDIDs() {
+        let macs = DemoData.outreachRecords.compactMap(\.udid)
+        XCTAssertEqual(macs.count, DemoData.totalDevices)
+        XCTAssertEqual(Set(macs).count, macs.count)
+        let inventory = DemoData.deviceSnapshot.devices
+        XCTAssertEqual(inventory.map(\.udid), DemoData.outreachRecords.prefix(inventory.count).map(\.udid),
+                       "the Devices store's Macs are the fleet's first Macs, with the same UDIDs")
+        let mobile = DemoData.makeDemoSnapshot().richDevices.compactMap { $0.general?.udid }
+        XCTAssertEqual(Set(mobile).count, DemoData.mobileDeviceCount)
+        XCTAssertTrue(Set(macs).isDisjoint(with: mobile))
+    }
+
+    func testDemoRiskListIsDecodedRowsOfEveryKindTheJoinCounts() throws {
+        let rows = DemoData.securityRiskRows
+        XCTAssertGreaterThan(rows.count, DemoData.totalDevices / 2)
+        XCTAssertTrue(rows.allSatisfy { $0.lastDnsTraffic.map { $0 <= DemoData.referenceDate } ?? true })
+        let correlation = SecurityCloudCorrelation.build(
+            rows: rows,
+            inventory: DemoData.outreachRecords
+                + DemoData.makeDemoSnapshot().richDevices.map {
+                    SecurityCloudCorrelation.udidRecord($0.general?.udid, source: "mobile")
+                })
+        XCTAssertGreaterThan(correlation.matched, 0)
+        XCTAssertEqual(correlation.noIdentifier, 1, "one row with no externalId")
+        XCTAssertEqual(correlation.duplicates, 1, "an older row of the first Mac")
+        XCTAssertEqual(correlation.otherPlatformRows, 3, "three Android rows")
+        XCTAssertLessThan(correlation.matched, correlation.identified - correlation.duplicates,
+                          "rows no device has stay unmatched")
+        let rowIDs = Set(rows.compactMap { $0.externalId?.lowercased() })
+        XCTAssertTrue(DemoData.outreachRecords.contains { !rowIDs.contains($0.udid?.lowercased() ?? "") },
+                      "some Macs have no row")
+        XCTAssertTrue(DemoData.deviceSnapshot.devices.contains {
+            !rowIDs.contains($0.udid?.lowercased() ?? "")
+        }, "one of the Devices screen's Macs has no row")
+        let categories = Set(rows.compactMap { $0.riskCategory })
+        XCTAssertEqual(categories, ["HIGH", "MEDIUM", "LOW", "SECURE"])
+    }
+
+    func testLargestDemoWorkspaceHasASeriesForEachSecurityCloudMetric() throws {
+        let series = DemoData.trends(for: prod)
+        let newest = try XCTUnwrap(DemoData.fleetSummaries(for: prod).last)
+        for metric in TrendSeries.Metric.securityCloudMetrics {
+            let values = try XCTUnwrap(series[metric], "\(metric)")
+            XCTAssertEqual(values.count, DemoData.trendDates.count, "\(metric)")
+            XCTAssertEqual(values.last, TrendStore.environmentValue(metric, in: newest),
+                           "\(metric) ends on the newest day's figure")
+            XCTAssertTrue(values.allSatisfy { $0 >= 0 }, "\(metric)")
+        }
+        XCTAssertTrue(try XCTUnwrap(series[.securityCloudMatched]).allSatisfy { $0 <= 100 })
+        XCTAssertTrue(demoStore(prod).isOffered(.securityCloudHighRisk))
+    }
+
+    func testLargestDemoMediumSeriesEndsOnTheDemoRiskListsMediumCount() throws {
+        let series = try XCTUnwrap(DemoData.trends(for: prod)[.securityCloudMediumRisk])
+        let mediums = DemoData.securityRiskRows.filter { $0.riskCategory == "MEDIUM" }.count
+        XCTAssertGreaterThan(mediums, 0, "the demo risk list has a Medium row")
+        XCTAssertEqual(series.count, DemoData.trendDates.count)
+        XCTAssertEqual(series.last, Double(mediums))
+        XCTAssertTrue(demoStore(prod).isOffered(.securityCloudMediumRisk))
+        XCTAssertNil(DemoData.trends(for: "meridian-msp")[.securityCloudMediumRisk])
+    }
+
+    func testNewestSummaryFiguresEqualTheDemoRiskList() throws {
+        let rows = DemoData.securityRiskRows
+        let newest = try XCTUnwrap(DemoData.fleetSummaries(for: prod).last)
+        XCTAssertEqual(newest.securityCloudDeviceCount, rows.count)
+        XCTAssertEqual(newest.securityCloudRiskCounts, SecurityRiskRow.riskCounts(rows))
+        XCTAssertEqual(newest.securityCloudRiskCounts?["high"],
+                       rows.filter { $0.riskCategory == "HIGH" }.count)
+        // The share by set arithmetic over the UDIDs, independent of the calculator.
+        let ids = rows.compactMap { $0.externalId?.lowercased() }
+        let matched = Set(ids).intersection(demoUDIDs).count
+        let share = try XCTUnwrap(newest.securityCloudMatched)
+        XCTAssertEqual(share.met, matched)
+        XCTAssertEqual(share.of, Set(ids).count, "a device counts once")
+        XCTAssertEqual(DemoData.securityCloudFigures(for: prod)?.count, rows.count)
+        let older = DemoData.fleetSummaries(for: prod).dropLast().last
+        XCTAssertNotNil(older?.securityCloudDeviceCount, "the days just before it step back")
+        XCTAssertLessThan(older?.securityCloudDeviceCount ?? .max, rows.count)
+        XCTAssertEqual(older?.securityCloudRiskCounts?.values.reduce(0, +),
+                       older?.securityCloudDeviceCount, "each day's risk counts sum to its count")
+    }
+
+    func testOtherDemoWorkspacesOfferNoSecurityCloudMetric() {
+        for workspace in ["meridian-sandbox", "meridian-msp", "meridianedu"] {
+            let store = demoStore(workspace)
+            for metric in TrendSeries.Metric.securityCloudMetrics {
+                XCTAssertFalse(store.isOffered(metric), "\(workspace) \(metric)")
+                XCTAssertNil(DemoData.trends(for: workspace)[metric], "\(workspace) \(metric)")
+            }
+            XCTAssertNil(DemoData.fleetSummaries(for: workspace).last?.securityCloudDeviceCount)
+        }
     }
 }

@@ -452,7 +452,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken, .protectComputers,
              .protectMatched, .protectOpenAlerts, .securityCloudDevices, .securityCloudMatched,
-             .securityCloudHighRisk, .serverCredentialSoonestDays, .jamfProNotifications,
+             .securityCloudHighRisk, .securityCloudMediumRisk, .serverCredentialSoonestDays,
+             .jamfProNotifications,
              .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
                  .mobilePlatform:
@@ -481,6 +482,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .protectDisconnected: return summary.protectDisconnected.map { Double($0.met) }
         case .securityCloudDevices: return summary.securityCloudDeviceCount.map(Double.init)
         case .securityCloudHighRisk: return summary.securityCloudHighRiskCount.map(Double.init)
+        case .securityCloudMediumRisk:
+            return summary.securityCloudMediumRiskCount.map(Double.init)
         case .serverCredentialSoonestDays: return summary.serverCredentialSoonestDays.map(Double.init)
         case .jamfProNotifications: return summary.jamfProNotificationCount.map(Double.init)
         case .lapsPending: return summary.lapsPendingCount.map(Double.init)

@@ -15,8 +15,6 @@ struct SettingsView: View {
     @AppStorage("autoUpdateJamfCLI") private var autoUpdate = false
     private var autoUpdateManaged: Bool { ManagedPreference.isForced("autoUpdateJamfCLI") }
     @State private var bridge = CLIBridge()
-    @State private var experimentalFeatures = ExperimentalFeatureService()
-    @State private var experimentalExpanded = false
     @State private var testingProfile: String? = nil
     @State private var testResults: [String: Bool] = [:]
     @State private var testErrors: [String: String] = [:]
@@ -74,7 +72,6 @@ struct SettingsView: View {
                     aiInsightsCard
                 }
                 sidebarVisibilityCard
-                experimentalFeaturesCard
                 appUpdatesCard
                 aboutCard
             }
@@ -1188,65 +1185,6 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Experimental features
-
-    /// Collapsible section listing opt-in preview features. Each feature has a
-    /// toggle, a description and a discussion link; all are off by default.
-    private var experimentalFeaturesCard: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                DisclosureGroup(isExpanded: $experimentalExpanded) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        ForEach(ExperimentalFeatureService.Feature.allCases, id: \.self) { feature in
-                            experimentalFeatureRow(feature)
-                            if feature != ExperimentalFeatureService.Feature.allCases.last {
-                                Divider().background(Theme.Hairline.standard)
-                            }
-                        }
-                    }
-                    .padding(.top, 10)
-                } label: {
-                    SectionHeader(title: L("Experimental Features"))
-                }
-                .accessibilityHint("Opt-in toggles for preview features")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Experimental features")
-    }
-
-    private func experimentalFeatureRow(
-        _ feature: ExperimentalFeatureService.Feature
-    ) -> some View {
-        let toggleBinding = Binding<Bool>(
-            get: { experimentalFeatures.isEnabled(feature) },
-            set: { experimentalFeatures.setEnabled(feature, $0) }
-        )
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(feature.displayName)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(Theme.Text.primary)
-                experimentalBadge
-                Spacer()
-                PNPToggle(isOn: toggleBinding, label: L("\(feature.displayName) toggle"))
-            }
-            Text(feature.description)
-                .font(.caption.monospaced())
-                .foregroundStyle(Theme.Text.tertiary(contrast))
-                .fixedSize(horizontal: false, vertical: true)
-            if let url = feature.discussionURL {
-                Link("Learn more \u{2192}", destination: url)
-                    .font(.caption)
-                    .foregroundStyle(Theme.Colors.gold)
-            }
-        }
-    }
-
-    private var experimentalBadge: some View {
-        ExperimentalBadge()
-    }
-
     /// The inventory tab as the sidebar names it.
     private var inventoryTabLabel: String {
         Tab.devices.label
@@ -1287,14 +1225,20 @@ struct SettingsView: View {
     /// The sidebar's own groups less the tabs that cannot be hidden and those the workspace
     /// does not have (a Jamf School workspace's Jamf Pro tabs), so a tab added to
     /// `Tab.navGroups` gets a switch here with no second list to forget (Groups & Searches
-    /// had none). A group left with no tab to switch is dropped.
+    /// had none). A host has no switch of its own: its available parts get a group named for
+    /// it, just before the group that held it. A group left with no tab to switch is dropped.
     nonisolated static func toggleableGroups(
         environment: EnvironmentProducts
     ) -> [(label: String, tabs: [Tab])] {
         let available = TabVisibility().limited(to: environment)
-        return Tab.navGroups.compactMap { group in
-            let tabs = group.items.filter { !$0.isCoreTab && available.isAvailable($0) }
-            return tabs.isEmpty ? nil : (label: group.label, tabs: tabs)
+        return Tab.navGroups.flatMap { group in
+            let hosts = group.items.filter { !$0.parts.isEmpty }.map { host in
+                (label: host.label, tabs: host.parts.filter { available.isAvailable($0) })
+            }
+            let tabs = group.items.filter {
+                $0.parts.isEmpty && !$0.isCoreTab && available.isAvailable($0)
+            }
+            return (hosts + [(label: group.label, tabs: tabs)]).filter { !$0.tabs.isEmpty }
         }
     }
 

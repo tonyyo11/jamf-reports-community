@@ -381,8 +381,8 @@ final class ProtectAgentHealthTests: XCTestCase {
     func testTheDemoShowsEveryFinding() throws {
         let health = try XCTUnwrap(DemoData.protectSnapshot.agentHealth)
         XCTAssertEqual(health.macs.count, DemoData.protectSnapshot.computers.count)
-        XCTAssertEqual(health.signaturesBehind.share, .init(met: 3, of: 11))
-        XCTAssertEqual(health.agentBehind.share, .init(met: 3, of: 11))
-        XCTAssertEqual(health.disconnected.share, .init(met: 1, of: 12))
+        XCTAssertEqual(health.signaturesBehind.share, .init(met: 3, of: 519))
+        XCTAssertEqual(health.agentBehind.share, .init(met: 3, of: 519))
+        XCTAssertEqual(health.disconnected.share, .init(met: 1, of: 520))
     }
 }

@@ -128,6 +128,16 @@ enum DemoData {
         let sip: Int
         let firewall: Int
         let gatekeeper: Int
+
+        /// Macs of the fleet with `control` on.
+        func onCount(_ control: SecurityControl) -> Int {
+            switch control {
+            case .fileVault: fileVault
+            case .sip: sip
+            case .firewall: firewall
+            case .gatekeeper: gatekeeper
+            }
+        }
     }
     static let securityControls = SecurityControls(
         total: 524, fileVault: 513, sip: 524, firewall: 482, gatekeeper: 512)
@@ -360,6 +370,7 @@ enum DemoData {
             record.management = managementFacts(index: $0)
             // `fleetMacs`' ID for the same Mac, so the per-Mac section findings join here.
             record.jamfID = String(1001 + $0)
+            record.udid = macUDID(jamfID: String(1001 + $0))
             return record
         },
         patchTitles: patchTitleSummary,

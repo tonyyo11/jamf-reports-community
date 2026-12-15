@@ -241,6 +241,16 @@ final class EnvironmentDoctorRowsTests: XCTestCase {
                       "Protect-only")
     }
 
+    /// The rule moved to `Share.isLowMatch`; the row answers as it did at every edge.
+    func testProtectMatchRowUnchangedAtEveryEdge() throws {
+        let pro = "profiles:\n  jamf_pro: ws\n  protect: ws-P\n"
+        for (met, of, warns) in [(0, 4, false), (4, 4, false), (5, 5, false), (2, 5, true),
+                                 (3, 5, false), (5, 10, false), (4, 10, true), (0, 5, true)] {
+            XCTAssertEqual(try matchRows(pro, met, of: of).count, warns ? 1 : 0, "\(met) of \(of)")
+            XCTAssertEqual(MobileSummary.Share(met: met, of: of).isLowMatch, warns, "\(met) of \(of)")
+        }
+    }
+
     func testProtectMatchRowNamesCountsProfileAndProductWithoutIdentifiers() throws {
         let row = try XCTUnwrap(matchRows(
             "profiles:\n  jamf_school: ws\n  protect: ws-P\n", 1, of: 8).first)

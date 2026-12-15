@@ -197,9 +197,132 @@ enum FleetDeviceConverters {
         }
     }
 
+    // MARK: - Security layers
+
+    /// The two matches a device's layer state reads. `protect` is the caller's own, passed
+    /// through: `FleetDeviceStore.attachProtectFacts` is the one place that builds it and
+    /// guards it. `securityCloud` is built here, over the Jamf Pro inventory only, and is nil
+    /// when the layer is withheld, the workspace is Jamf School or has no inventory, or the risk
+    /// list was not read.
+    static func layerCorrelations(
+        protect: ProtectProCorrelation?, securityRead: SecurityRiskRead?,
+        macRecords: [DeviceInventoryRecord], mobileUDIDs: [String?], school: Bool,
+        withheld: [SecurityLayer: Int]
+    ) -> LayerCorrelations {
+        guard !school, withheld[.securityCloud] == nil, case .rows(let rows)? = securityRead,
+              !macRecords.isEmpty || !mobileUDIDs.isEmpty
+        else { return LayerCorrelations(protect: protect, securityCloud: nil) }
+        // One record per mobile device, a blank UDID included, so a position is a device.
+        let mobile = mobileUDIDs.map { SecurityCloudCorrelation.udidRecord($0, source: "mobile") }
+        let inventory = macRecords + mobile
+        return LayerCorrelations(
+            protect: protect,
+            securityCloud: SecurityCloudCorrelation.build(rows: rows, inventory: inventory))
+    }
+
+    /// Sets each device's state for the layers the workspace has. A correlation's record
+    /// position maps to `devices[position - recordOffset]`, so one call covers the devices
+    /// from `recordOffset` on (Macs at 0, Jamf Pro mobile devices after the Macs).
+    /// `securityCloudJoinGap` says the devices of this call hold no value Security Cloud joins on.
+    static func attachLayers(
+        _ devices: inout [FleetDevice], correlations: LayerCorrelations, inputs: LayerInputs,
+        recordOffset: Int, securityCloudJoinGap: JoinGap? = nil
+    ) {
+        if inputs.present.contains(.protect) {
+            let match = correlations.protect.map(LayerMatch.init)
+            for index in devices.indices where devices[index].platform == .macOS {
+                devices[index].layers[.protect] = layerState(
+                    at: index + recordOffset, blocked: inputs.unavailable[.protect], match: match)
+            }
+        }
+        if inputs.present.contains(.securityCloud) {
+            attachSecurityCloud(
+                &devices, match: correlations.securityCloud.map(LayerMatch.init), inputs: inputs,
+                recordOffset: recordOffset, joinGap: securityCloudJoinGap)
+        }
+    }
+
+    /// Security Cloud runs on Macs and Jamf Pro mobile devices; a device of another platform
+    /// has no entry. A matched device also takes its row's facts.
+    private static func attachSecurityCloud(
+        _ devices: inout [FleetDevice], match: LayerMatch?, inputs: LayerInputs,
+        recordOffset: Int, joinGap: JoinGap?
+    ) {
+        let blocked = joinGap.map(NotCollectedReason.noJoinKey)
+            ?? inputs.unavailable[.securityCloud]
+        for index in devices.indices
+        where devices[index].platform == .macOS || devices[index].source == .jamfProMobile {
+            let record = index + recordOffset
+            let state = layerState(at: record, blocked: blocked, match: match)
+            devices[index].layers[.securityCloud] = state
+            if state == .record, let row = match?.paired[record],
+               inputs.securityRows.indices.contains(row) {
+                devices[index].securityCloud = securityCloudFacts(inputs.securityRows[row])
+            }
+        }
+    }
+
+    /// Not collected, then no identifier, then record, then ambiguous, then no record.
+    private static func layerState(
+        at record: Int, blocked: NotCollectedReason?, match: LayerMatch?
+    ) -> LayerState {
+        if let blocked { return .notCollected(blocked) }
+        guard let match else { return .notCollected(.neverCollected) }
+        if match.noIdentifier.contains(record) { return .noIdentifier }
+        if match.paired[record] != nil { return .record }
+        return match.ambiguous.contains(record) ? .ambiguous : .noRecord
+    }
+
+    private static func securityCloudFacts(_ row: SecurityRiskRow) -> SecurityCloudFacts {
+        SecurityCloudFacts(
+            riskCategory: text(row.riskCategory), status: text(row.status),
+            connectorState: text(row.connectorState), deploymentState: text(row.deploymentState),
+            osType: text(row.osType), lastDnsTraffic: row.lastDnsTraffic)
+    }
+
+    /// A correlation's answer per record position: the row that names it, if any.
+    private struct LayerMatch {
+        var paired: [Int: Int]
+        var ambiguous: Set<Int>
+        var noIdentifier: Set<Int>
+
+        init(_ correlation: ProtectProCorrelation) {
+            paired = Dictionary(
+                correlation.pairs.map { ($0.recordIndex, $0.protectIndex) },
+                uniquingKeysWith: { first, _ in first })
+            ambiguous = correlation.ambiguousRecords
+            noIdentifier = correlation.noIdentifierRecords
+        }
+
+        init(_ correlation: SecurityCloudCorrelation) {
+            paired = Dictionary(
+                correlation.pairs.map { ($0.recordIndex, $0.rowIndex) },
+                uniquingKeysWith: { first, _ in first })
+            ambiguous = correlation.ambiguousRecords
+            noIdentifier = correlation.noIdentifierRecords
+        }
+    }
+
     // MARK: -
 
     private static func text(_ value: String?) -> String? {
         MobileFleetService.firstNonBlank(value)
     }
+}
+
+/// The two matches `FleetDeviceConverters.attachLayers` reads.
+struct LayerCorrelations: Sendable {
+    var protect: ProtectProCorrelation?
+    var securityCloud: SecurityCloudCorrelation?
+}
+
+/// What `FleetDeviceConverters.attachLayers` needs besides the matches, settled by the caller
+/// from the workspace's products and the state of each layer's list.
+struct LayerInputs: Sendable {
+    /// The layers whose product is in the workspace; any other has no entry on any device.
+    var present: Set<SecurityLayer> = []
+    /// Why a present layer has no usable list: absent, unreadable or withheld.
+    var unavailable: [SecurityLayer: NotCollectedReason] = [:]
+    /// The risk rows a Security Cloud pair's `rowIndex` points into.
+    var securityRows: [SecurityRiskRow] = []
 }

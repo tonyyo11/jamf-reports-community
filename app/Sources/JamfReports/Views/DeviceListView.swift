@@ -397,6 +397,8 @@ struct DeviceListComputed: Sendable {
     let platformCounts: [(platform: DevicePlatform, count: Int)]
     /// The Reason menu's reasons, counted with every reason filter off; empty while it is hidden.
     let reasonOptions: [(reason: AttentionReason, count: Int)]
+    /// The Security Cloud risk menu's categories over the whole workspace.
+    let riskKeys: [String]
     /// The sources of the devices on the listed platforms, for the stale wording and the dates.
     let sources: Set<DeviceSource>
     let noBinary: Int
@@ -430,6 +432,7 @@ struct DeviceListComputed: Sendable {
             ? DeviceListView.reasonOptions(
                 DeviceListView.withoutReasons(query).apply(to: devices, resolved: inputs).rows)
             : []
+        riskKeys = DeviceListView.securityCloudRiskKeys(devices: devices)
         sources = Set(devices.lazy
             .filter { query.platforms.isEmpty || query.platforms.contains($0.platform) }
             .map(\.source))

@@ -288,4 +288,72 @@ final class DeviceListTextTests: XCTestCase {
             DeviceGroup(name: "x", rows: Array(rows.prefix(25)))))
         XCTAssertFalse(DeviceTable.startsExpanded(DeviceGroup(name: "x", rows: rows)))
     }
+
+    func testTheLayerReasonsSayWhyADeviceIsNotMatched() {
+        XCTAssertEqual(
+            DeviceListText.reasonText(.noJoinKey(.mobileListWithoutUDID)),
+            "not matchable: the mobile device list carries no UDID")
+        XCTAssertEqual(
+            DeviceListText.reasonText(.inventoryOlderThanSource(hours: 48)),
+            "not matched: the inventory is more than 48 hours older than this list")
+        XCTAssertEqual(
+            DeviceListText.reasonText(.inventoryOlderThanSource(hours: 1)),
+            "not matched: the inventory is more than 1 hour older than this list")
+        XCTAssertFalse(DeviceListText.isWarning(.inventoryOlderThanSource(hours: 48)))
+    }
+
+    // MARK: - Layer state and Security Cloud risk in words
+
+    private let rule30 = StaleRule(days: 30)
+
+    private func words(_ predicate: DevicePredicate) -> String {
+        DeviceListText.words(predicate, rule: rule30, sources: [.jamfProComputer])
+    }
+
+    func testWordsForLayerStateAndRiskField() {
+        XCTAssertEqual(words(.layerState(.protect, .record)), "Jamf Protect: record")
+        XCTAssertEqual(words(.layerState(.protect, .noRecord)), "Jamf Protect: no record")
+        XCTAssertEqual(words(.layerState(.securityCloud, .noIdentifier)),
+                       "Jamf Security Cloud: no identifier")
+        XCTAssertEqual(words(.layerState(.securityCloud, .ambiguous)),
+                       "Jamf Security Cloud: ambiguous")
+        XCTAssertEqual(words(.layerState(.protect, .notCollected)), "Jamf Protect: not collected")
+        XCTAssertEqual(words(.field(.securityCloudRisk, "high")), "Security Cloud risk: high")
+    }
+
+    func testManagedReportedAndLayerCheckedCollapse() {
+        XCTAssertEqual(words(.anyOf([.reading(.managed, .on), .reading(.managed, .off)])),
+                       "Managed reported")
+        XCTAssertEqual(words(.anyOf([.reading(.fileVault, .on), .reading(.fileVault, .off)])),
+                       "FileVault reported")
+        XCTAssertEqual(words(.anyOf([.layerState(.protect, .record),
+                                     .layerState(.protect, .noRecord)])), "Jamf Protect checked")
+        XCTAssertEqual(words(.anyOf([.layerState(.securityCloud, .record),
+                                     .layerState(.securityCloud, .noRecord)])),
+                       "Jamf Security Cloud checked")
+        // Only that pair collapses: another pair, another order or a third option reads in full.
+        XCTAssertEqual(words(.anyOf([.reading(.managed, .on), .reading(.fileVault, .off)])),
+                       "Any of: Managed: On, FileVault: Off")
+        XCTAssertEqual(words(.anyOf([.layerState(.protect, .record),
+                                     .layerState(.securityCloud, .noRecord)])),
+                       "Any of: Jamf Protect: record, Jamf Security Cloud: no record")
+        XCTAssertEqual(words(.anyOf([.reading(.managed, .on), .reading(.managed, .off),
+                                     .reading(.managed, .some)])),
+                       "Any of: Managed: On, Managed: Off, Managed: Some")
+    }
+
+    /// CUJ 7: "Missing a layer" opens Devices with the filter line in words, not
+    /// "Any of: Managed, Not managed".
+    func testCountSevenFilterLineReadsInWords() {
+        let layer = DevicePredicate.anyOf([.layerState(.protect, .record),
+                                           .layerState(.protect, .noRecord)])
+        let query = DeviceQuery(platforms: [.macOS], predicates: [
+            .anyOf([.reading(.managed, .on), .reading(.managed, .off)]), layer,
+            .anyOf([.reading(.managed, .off), .layerState(.protect, .noRecord)]),
+        ])
+        XCTAssertEqual(
+            DeviceListText.filters(query, rule: rule30, sources: [.jamfProComputer], asOf: nil),
+            "macOS · Managed reported · Jamf Protect checked · "
+            + "Any of: Managed: Off, Jamf Protect: no record")
+    }
 }

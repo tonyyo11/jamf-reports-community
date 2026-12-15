@@ -69,7 +69,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
     func testEachWorkspaceHasItsOwnProducts() {
         typealias P = EnvironmentProducts.Product
         let expected: [String: Set<P>] = [
-            prod: [.jamfPro, .platform, .protect], edu: [.jamfSchool],
+            prod: [.jamfPro, .platform, .protect, .securityCloud], edu: [.jamfSchool],
             sandbox: [.jamfPro], msp: [.jamfPro, .protect],
         ]
         XCTAssertEqual(Set(DemoData.cliProfiles.map(\.name)), Set(expected.keys))
@@ -78,6 +78,24 @@ final class DemoDataEnvironmentTests: XCTestCase {
             XCTAssertEqual(store(workspace).environmentProducts.products, products, workspace)
         }
         XCTAssertEqual(EnvironmentProducts.demo, DemoData.environmentProducts(for: prod))
+    }
+
+    func testSandboxAndMspHaveNoSecurityCloud() {
+        for workspace in [sandbox, msp, edu] {
+            XCTAssertNil(DemoData.environmentProfiles(for: workspace).securityCloud, workspace)
+            XCTAssertFalse(DemoData.environmentProducts(for: workspace).has(.securityCloud))
+            XCTAssertNil(DemoData.securityCloudFigures(for: workspace), workspace)
+        }
+    }
+
+    func testLargestDemoWorkspaceHasSecurityCloud() {
+        XCTAssertEqual(DemoData.environmentProfiles(for: prod).securityCloud,
+                       "meridian-prod-security-cloud")
+        XCTAssertTrue(DemoData.environmentProducts(for: prod).has(.securityCloud))
+        XCTAssertEqual(
+            DemoData.resolvedProfile("meridian-prod-security-cloud", workspace: prod).product,
+            .securityCloud)
+        XCTAssertNotNil(DemoData.securityCloudFigures(for: prod))
     }
 
     func testProfilesAndConnectionNameTheProductsTheyLogInTo() {
@@ -97,6 +115,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
         }
         XCTAssertEqual(filled(prod), [
             .jamfPro: prod, .platform: "meridian-prod-platform", .protect: "meridian-prod-protect",
+            .securityCloud: "meridian-prod-security-cloud",
         ])
         XCTAssertEqual(filled(edu), [.jamfSchool: edu])
         XCTAssertEqual(filled(sandbox), [.jamfPro: sandbox])
@@ -119,8 +138,10 @@ final class DemoDataEnvironmentTests: XCTestCase {
         XCTAssertEqual(shown(edu), Tab.schoolTabs)
         let all = Set(Tab.allCases)
         XCTAssertEqual(shown(prod), all)
-        XCTAssertEqual(shown(sandbox), all.subtracting([.protectDashboard, .complianceBenchmarks]))
-        XCTAssertEqual(shown(msp), all.subtracting([.complianceBenchmarks]))
+        XCTAssertEqual(
+            shown(sandbox),
+            all.subtracting([.protectDashboard, .complianceBenchmarks, .securityCloud]))
+        XCTAssertEqual(shown(msp), all.subtracting([.complianceBenchmarks, .securityCloud]))
     }
 
     func testDataSourcesPlanFollowsTheWorkspace() {
@@ -221,14 +242,13 @@ final class DemoDataEnvironmentTests: XCTestCase {
 
     func testProtectSeriesEndOnTheProtectScreensRows() throws {
         let figures = try XCTUnwrap(DemoData.protectFigures(for: prod))
-        XCTAssertEqual(figures.computers?.count, DemoData.protectPilotMacs.count)
         XCTAssertEqual(figures.computers?.count, DemoData.protectSnapshot.computers.count)
-        XCTAssertEqual(figures.computers?.matched?.met, DemoData.protectPilotMacs.count,
-                       "every pilot Mac is in the demo inventory")
+        XCTAssertEqual(figures.computers?.matched?.met, DemoData.protectSnapshot.computers.count,
+                       "every Protect computer is in the demo inventory")
         XCTAssertEqual(figures.alerts?.open, DemoData.protectSnapshot.alerts.filter(\.isOpen).count)
         XCTAssertEqual(figures.alerts?.counts?.values.reduce(0, +), figures.alerts?.open)
         let series = DemoData.trends(for: prod)
-        XCTAssertEqual(series[.protectComputers]?.last, Double(DemoData.protectPilotMacs.count))
+        XCTAssertEqual(series[.protectComputers]?.last, Double(DemoData.protectSnapshot.computers.count))
         XCTAssertEqual(series[.protectMatched]?.last, figures.computers?.matched?.pctOneDecimal)
         XCTAssertEqual(series[.protectOpenAlerts]?.last, figures.alerts.map { Double($0.open) })
         XCTAssertNil(DemoData.protectFigures(for: sandbox))
@@ -244,15 +264,16 @@ final class DemoDataEnvironmentTests: XCTestCase {
         for metric in TrendSeries.Metric.protectMetrics {
             XCTAssertNotNil(DemoData.trends(for: msp)[metric], "\(metric)")
         }
-        for profile in DemoData.cliProfiles {
+        for workspace in [sandbox, msp, edu] {
             for metric in TrendSeries.Metric.securityCloudMetrics {
-                XCTAssertNil(DemoData.trends(for: profile.name)[metric], "no Security Cloud source")
+                XCTAssertNil(DemoData.trends(for: workspace)[metric], "no Security Cloud source")
             }
         }
         XCTAssertTrue(store(prod).isOffered(.mobilePasscode))
         XCTAssertTrue(store(prod).isOffered(.protectOpenAlerts))
         XCTAssertFalse(store(sandbox).isOffered(.protectOpenAlerts))
-        XCTAssertFalse(store(prod).securityCloudMetricsOffered)
+        XCTAssertTrue(store(prod).securityCloudMetricsOffered)
+        XCTAssertFalse(store(msp).securityCloudMetricsOffered)
     }
 
     // MARK: - Fleet Overview

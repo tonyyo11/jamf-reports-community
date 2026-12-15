@@ -22,6 +22,19 @@ final class FleetDeviceStore {
     private(set) var unreadable: [DeviceSource: String] = [:]
     /// What reading the Mac inventory skipped or could not parse, as the inventory reports it.
     private(set) var readWarnings: [String] = []
+    /// The Jamf Protect match behind the devices' Protect layer; nil when the workspace has no
+    /// Protect or its list gave none.
+    private(set) var protectCorrelation: ProtectProCorrelation?
+    /// The Security Cloud match; nil when the layer is withheld, not read or cannot run (Jamf
+    /// School, no inventory).
+    private(set) var securityCloudCorrelation: SecurityCloudCorrelation?
+    /// What the Security Cloud list held, or why it held nothing; nil when the workspace has no
+    /// Security Cloud.
+    private(set) var securityCloudRead: SecurityRiskRead?
+    /// When each layer's list was collected.
+    private(set) var layerDates: [SecurityLayer: Date] = [:]
+    /// The limit, in hours, of a layer whose list is newer than its inventory by more.
+    private(set) var layerWithheld: [SecurityLayer: Int] = [:]
     /// `macRecords` positions by Jamf Pro ID, built on first use after each assignment.
     @ObservationIgnored private var macRecordIndex: [String: Int]?
     @ObservationIgnored private var fileVaultNotedKeys: Set<String>?
@@ -55,6 +68,11 @@ final class FleetDeviceStore {
         var school: Bool
         /// Jamf Protect is part of the workspace (`EnvironmentProducts`).
         var protect: Bool
+        /// Security Cloud is part of the workspace.
+        var securityCloud = false
+        /// `jamf_cli.max_cache_age_hours` as the summary reads it: a match against inventory
+        /// older than this, behind a newer list, is left out.
+        var maxCacheAgeHours = 168
     }
 
     /// What was read from disk; rules do not change it.
@@ -79,6 +97,16 @@ final class FleetDeviceStore {
         var protectHealth: ProtectAgentHealth?
         /// Why the Protect readings are missing when `protect` is nil.
         var protectMissing = NotCollectedReason.neverCollected
+        var securityCloud: SecurityCloudCorrelation?
+        /// What the Security Cloud list held; nil when the workspace has none or nothing was read.
+        var securityCloudRead: SecurityRiskRead?
+        /// The collect date of each layer's newest list.
+        var layerStamps: [SecurityLayer: Date] = [:]
+        /// The limit of each layer whose match is withheld (`layerWithheld(_:)`).
+        var layerWithheld: [SecurityLayer: Int] = [:]
+        /// The UDID of each Jamf Pro mobile device, in `mobile` order, nil where it has none;
+        /// empty with the light list.
+        var mobileUDIDs: [String?] = []
         /// The security agent column the lookup was read for, and the lookup.
         var agentColumn: String?
         var agentLookup: [String: String] = [:]
@@ -93,13 +121,13 @@ final class FleetDeviceStore {
 
     /// Reads the workspace's snapshots off the main actor unless the source and the snapshot
     /// stamps are unchanged, then derives verdicts unless the rules are unchanged too. A change
-    /// of the security agent's column re-reads only its lookup.
+    /// of the security agent's column re-reads only its lookup. A nil `maxCacheAgeHours` is read
+    /// from the workspace's config with the file, as the summary reads it (168 with no limit
+    /// set, and in demo mode without a read); a changed limit reads the facts again.
     func load(
-        workspace: String, rules: DeviceRules, demoMode: Bool, products: EnvironmentProducts
+        workspace: String, rules: DeviceRules, demoMode: Bool, products: EnvironmentProducts,
+        maxCacheAgeHours: Int? = nil
     ) async {
-        let source = Source(
-            workspace: workspace, demoMode: demoMode, school: products.isSchool,
-            protect: products.has(.protect))
         // A later load or a clear() drops this one when it lands, whatever order they finish in.
         generation += 1
         let generation = self.generation
@@ -109,6 +137,11 @@ final class FleetDeviceStore {
         let agentColumn = rules.securityAgent?.column
         let outcome = await Task.detached(priority: .userInitiated) {
             () -> (facts: Facts, reread: Bool, lookupRead: Bool, devices: [FleetDevice]?) in
+            let source = Source(
+                workspace: workspace, demoMode: demoMode, school: products.isSchool,
+                protect: products.has(.protect), securityCloud: products.has(.securityCloud),
+                maxCacheAgeHours: maxCacheAgeHours
+                    ?? (demoMode ? 168 : Self.configuredMaxCacheAgeHours(workspace: workspace)))
             let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
             var facts: Facts
             var reread = false
@@ -148,6 +181,11 @@ final class FleetDeviceStore {
         notCollected = outcome.facts.notCollected
         unreadable = outcome.facts.unreadable
         readWarnings = outcome.facts.readWarnings
+        protectCorrelation = outcome.facts.protect
+        securityCloudCorrelation = outcome.facts.securityCloud
+        securityCloudRead = outcome.facts.securityCloudRead
+        layerDates = outcome.facts.layerStamps
+        layerWithheld = outcome.facts.layerWithheld
         state = .loaded
     }
 
@@ -166,6 +204,11 @@ final class FleetDeviceStore {
         notCollected = [:]
         unreadable = [:]
         readWarnings = []
+        protectCorrelation = nil
+        securityCloudCorrelation = nil
+        securityCloudRead = nil
+        layerDates = [:]
+        layerWithheld = [:]
         state = .idle
     }
 
@@ -300,7 +343,7 @@ final class FleetDeviceStore {
         "ea-results", SchoolFleetService.devicesKind, SchoolFleetService.depDevicesKind,
         "school-locations", SchoolFleetService.deviceDetailKind,
         ReportEngine.computerCertificatesKind, ReportEngine.computerLocalAccountsKind,
-        ReportEngine.computerStorageKind,
+        ReportEngine.computerStorageKind, ReportEngine.securityRiskKind,
     ]
 
     /// Newest file date per kind; an unreadable data folder gives none.
@@ -333,6 +376,23 @@ final class FleetDeviceStore {
         try? WorkspacePaths.confinedFolder([kind], under: dataDir)
     }
 
+    /// `jamf_cli.max_cache_age_hours` of the workspace's config.yaml, 168 when the block, the
+    /// key or the file is absent (`resolvedMaxCacheAgeHours`; 0 would withhold nothing).
+    private nonisolated static func configuredMaxCacheAgeHours(workspace: String) -> Int {
+        ProfileService.workspaceURL(for: workspace)
+            .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) }?
+            .jamfCli?.resolvedMaxCacheAgeHours ?? 168
+    }
+
+    /// The collect date of each layer's newest list.
+    private nonisolated static func layerStamps(dataDir: URL) -> [SecurityLayer: Date] {
+        var stamps: [SecurityLayer: Date] = [:]
+        stamps[.protect] = snapshotStamp(dataDir: dataDir, kinds: ["protect-computers"])
+        stamps[.securityCloud] = snapshotStamp(
+            dataDir: dataDir, kinds: [ReportEngine.securityRiskKind])
+        return stamps
+    }
+
     /// The collect date of the newest snapshot of the first kind that has one: the filename
     /// stamp, as `FileManager.snapshotDate` reads it.
     private nonisolated static func snapshotStamp(dataDir: URL, kinds: [String]) -> Date? {
@@ -356,8 +416,13 @@ final class FleetDeviceStore {
         guard let dataDir = try? WorkspacePaths.dataDir(for: source.workspace) else {
             let why = L("The workspace's data folder could not be read")
             for fact in DeviceFact.allCases { facts.notCollected[fact] = .unreadable(why) }
+            // Only the layers the workspace has: another product's layer has no entry.
+            if source.protect { facts.protectMissing = .unreadable(why) }
+            if source.securityCloud { facts.securityCloudRead = .notCollected(.unreadable(why)) }
             return facts
         }
+        if source.securityCloud { facts.securityCloudRead = SecurityRiskRow.read(dataDir: dataDir) }
+        facts.layerStamps = layerStamps(dataDir: dataDir)
         let protect = ProtectDashboardService.load(dataDir: dataDir)
         let mobileKinds = [MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind]
         if let date = snapshotStamp(dataDir: dataDir, kinds: mobileKinds) {
@@ -403,6 +468,7 @@ final class FleetDeviceStore {
         mobile: MobileFleetService.Snapshot, sites: [String: String],
         protect: ProtectDashboardService.Snapshot
     ) {
+        facts.layerWithheld = layerWithheld(facts)
         facts.macRecords = inventory.devices
         facts.macCollected = inventory.generatedDate
         facts.patchCollected = patchCollected
@@ -444,12 +510,18 @@ final class FleetDeviceStore {
                 converted.device.key = FleetDevice.unique(converted.device.key, in: &seen)
                 facts.mobile.append(converted.device)
                 facts.mobileFindings[converted.device.key] = converted.findings
+                facts.mobileUDIDs.append(item.general?.udid)
             }
         }
         let records = facts.macRecords
         attachProtectFacts(&facts, protect: protect) {
             ProtectProCorrelation.build(protect: $0, pro: records)
         }
+        // After attachProtectFacts, the one setter of `facts.protect`, which it passes through.
+        facts.securityCloud = FleetDeviceConverters.layerCorrelations(
+            protect: facts.protect, securityRead: facts.securityCloudRead, macRecords: records,
+            mobileUDIDs: facts.mobileUDIDs, school: false, withheld: facts.layerWithheld
+        ).securityCloud
     }
 
     private nonisolated static func readSchool(
@@ -465,6 +537,7 @@ final class FleetDeviceStore {
         into facts: inout Facts, snapshot: SchoolFleetService.Snapshot,
         locations: [String: String], protect: ProtectDashboardService.Snapshot
     ) {
+        facts.layerWithheld = layerWithheld(facts)
         facts.school = schoolDevices(snapshot, locations: locations)
         facts.schoolSources = snapshot.devices
         if let date = snapshot.devicesDate { facts.collected[.jamfSchool] = date }
@@ -482,6 +555,11 @@ final class FleetDeviceStore {
         attachProtectFacts(&facts, protect: protect) {
             ProtectProCorrelation.build(protect: $0, school: devices)
         }
+        // School devices are not rebuilt when verdicts are derived, so their layers are set here,
+        // once, with or without Protect. `layerInputs` leaves Security Cloud out for School.
+        FleetDeviceConverters.attachLayers(
+            &facts.school, correlations: LayerCorrelations(protect: facts.protect),
+            inputs: layerInputs(facts), recordOffset: 0)
     }
 
     /// The School devices in snapshot order, so a Protect match's record index is the device's.
@@ -516,7 +594,7 @@ final class FleetDeviceStore {
         if !facts.source.protect {
             facts.protectMissing = .needsProduct(EnvironmentProducts.Product.protect.displayName)
         } else if protect.unreadableKinds.contains("protect-computers") {
-            facts.protectMissing = .unreadable("protect-computers could not be read")
+            facts.protectMissing = .unreadable(L("The Jamf Protect computer snapshot could not be read"))
         } else if protect.computers.isEmpty {
             facts.protectMissing = .neverCollected
         } else {
@@ -533,6 +611,59 @@ final class FleetDeviceStore {
                 &facts.school, correlation: facts.protect, health: facts.protectHealth,
                 missing: facts.protectMissing)
         }
+    }
+
+    /// The limit of each layer whose list is newer than its inventory by more: Protect against
+    /// the Mac inventory (Jamf Pro `computers`, Jamf School `school-devices`), Security Cloud
+    /// against the computers and the mobile devices, either too old withholding both lines.
+    /// Judged on the stamps the facts hold, so a re-derive does not move it.
+    nonisolated static func layerWithheld(_ facts: Facts) -> [SecurityLayer: Int] {
+        func hours(_ layer: SecurityLayer, against sources: [DeviceSource]) -> Int? {
+            sources.lazy.compactMap {
+                ReportEngine.inventoryWithheldHours(
+                    inventory: facts.judgedAt[$0], layer: facts.layerStamps[layer],
+                    maxCacheAgeHours: facts.source.maxCacheAgeHours)
+            }.first
+        }
+        var withheld: [SecurityLayer: Int] = [:]
+        if facts.source.protect {
+            withheld[.protect] = hours(
+                .protect, against: [facts.source.school ? .jamfSchool : .jamfProComputer])
+        }
+        if facts.source.securityCloud, !facts.source.school {
+            withheld[.securityCloud] = hours(
+                .securityCloud, against: [.jamfProComputer, .jamfProMobile])
+        }
+        return withheld
+    }
+
+    /// Which layers the workspace has and why a layer's list cannot be used, for
+    /// `FleetDeviceConverters.attachLayers`. A layer of a product the workspace lacks is not
+    /// present: it has no entry, not a needs-product reason. Security Cloud is not a layer of a
+    /// Jamf School workspace (its devices cannot be matched; `SecurityCoverage.countedLayers`
+    /// leaves it out too), so no column, filter or device-page line draws for it.
+    nonisolated static func layerInputs(_ facts: Facts) -> LayerInputs {
+        var inputs = LayerInputs()
+        if facts.source.protect {
+            inputs.present.insert(.protect)
+            if facts.protect == nil {
+                inputs.unavailable[.protect] = facts.protectMissing
+            } else if let hours = facts.layerWithheld[.protect] {
+                inputs.unavailable[.protect] = .inventoryOlderThanSource(hours: hours)
+            }
+        }
+        if facts.source.securityCloud, !facts.source.school {
+            inputs.present.insert(.securityCloud)
+            switch facts.securityCloudRead {
+            case .rows(let rows)?:
+                inputs.securityRows = rows
+                inputs.unavailable[.securityCloud] = facts.layerWithheld[.securityCloud]
+                    .map { .inventoryOlderThanSource(hours: $0) }
+            case .notCollected(let reason)?: inputs.unavailable[.securityCloud] = reason
+            case nil: inputs.unavailable[.securityCloud] = .neverCollected
+            }
+        }
+        return inputs
     }
 
     // MARK: - Verdicts
@@ -638,6 +769,11 @@ final class FleetDeviceStore {
                 &macs, correlation: facts.protect, health: facts.protectHealth,
                 missing: facts.protectMissing)
         }
+        let layers = layerInputs(facts)
+        let correlations = LayerCorrelations(
+            protect: facts.protect, securityCloud: facts.securityCloud)
+        FleetDeviceConverters.attachLayers(
+            &macs, correlations: correlations, inputs: layers, recordOffset: 0)
         let health = ManagementHealth(
             records: records, rule: rule, warningDays: rules.certWarningDays, now: now,
             sections: facts.macSections, diskLevels: rules.diskLevels)
@@ -664,7 +800,7 @@ final class FleetDeviceStore {
                 for: macs[index], checks: checks, order: order)
         }
         let mobileNow = judgedAt(.jamfProMobile, in: facts)
-        let mobile = facts.mobile.map { device -> FleetDevice in
+        var mobile = facts.mobile.map { device -> FleetDevice in
             var device = device
             var checks = Set(
                 (facts.mobileFindings[device.key] ?? []).compactMap(AttentionReason.init(mobile:)))
@@ -677,6 +813,10 @@ final class FleetDeviceStore {
             device.reasons = AttentionReason.reasons(for: device, checks: checks, order: order)
             return device
         }
+        // The light mobile list holds no UDID, so no position names a device.
+        FleetDeviceConverters.attachLayers(
+            &mobile, correlations: correlations, inputs: layers, recordOffset: macs.count,
+            securityCloudJoinGap: facts.mobileUDIDs.isEmpty ? .mobileListWithoutUDID : nil)
         let schoolNow = judgedAt(.jamfSchool, in: facts)
         let school = zip(facts.school, facts.schoolSources).map { device, source -> FleetDevice in
             var device = device

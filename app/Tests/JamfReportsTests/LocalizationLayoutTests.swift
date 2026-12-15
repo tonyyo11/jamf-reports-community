@@ -114,18 +114,28 @@ final class LocalizationLayoutTests: XCTestCase {
             let workspace = WorkspaceStore(demoMode: true)
             let school = WorkspaceStore(demoMode: true)
             school.setProfile(DemoData.schoolWorkspace)
+            // The Security row on a Jamf Pro-only workspace (one part, no switcher) and on one
+            // with Protect (two parts), beside the demo's own three.
+            let sandbox = WorkspaceStore(demoMode: true)
+            sandbox.setProfile("meridian-sandbox")
+            let msp = WorkspaceStore(demoMode: true)
+            msp.setProfile("meridian-msp")
             let schoolTabs = Tab.allCases.filter { Tab.schoolTabs.contains($0) && $0 != .onboarding }
             // The demo's default workspace holds Jamf Protect; a Protect-only demo does not exist,
             // so the Overview a Protect-only workspace gets is rendered here.
             let pages: [(name: String, view: AnyView, workspace: WorkspaceStore)] =
                 Tab.allCases.filter { $0 != .onboarding }.map {
-                    ($0.rawValue, AnyView(TabPage(tab: $0, onboardingRun: 0)), workspace)
+                    ($0.rawValue, AnyView(TabPage(tab: .constant($0), onboardingRun: 0)), workspace)
                 }
                 + schoolTabs.map {
                     ("\(DemoData.schoolWorkspace)-\($0.rawValue)",
-                     AnyView(TabPage(tab: $0, onboardingRun: 0)), school)
+                     AnyView(TabPage(tab: .constant($0), onboardingRun: 0)), school)
                 }
-                + [("protect-overview", AnyView(ProtectView(asOverview: true)), workspace),
+                + [("security-one-part", AnyView(TabPage(tab: .constant(.security), onboardingRun: 0)),
+                    sandbox),
+                   ("security-two-parts", AnyView(TabPage(tab: .constant(.security), onboardingRun: 0)),
+                    msp),
+                   ("protect-overview", AnyView(ProtectView(asOverview: true)), workspace),
                    ("collecting-worst", AnyView(Self.worstCollectingLine), workspace),
                    ("changes-mobile-worst", AnyView(Self.worstMobileChanges), workspace)]
             for (name, view, workspace) in pages {

@@ -1986,46 +1986,6 @@
         }
       }
     },
-    "%@ Macs without Protect" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Macs ohne Protect"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Mac sin Protect"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Mac sans Protect"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Mac senza Protect"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protectなしの%@台のMac"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Macs sem Protect"
-          }
-        }
-      }
-    },
     "%@ Most common unparseable shape: %@ (%lld)." : {
       "localizations" : {
         "de" : {
@@ -3568,6 +3528,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ alterado em %2$@"
+          }
+        }
+      }
+    },
+    "%@ checked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ geprüft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ comprobado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vérifié"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ controllato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 確認済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verificado"
           }
         }
       }
@@ -5890,6 +5890,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ no config.yaml não é um conjunto de configurações, então foi mantido como digitado e nada foi gravado. Escreva as configurações com recuo sob “%@:” ou remova essa linha."
+          }
+        }
+      }
+    },
+    "%@ inventory %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Inventar %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ inventory %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario de %@ %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventaire %@ %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario %@ %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ インベントリ %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventário do %@ %@"
           }
         }
       }
@@ -8947,6 +8993,46 @@
         }
       }
     },
+    "%@ reported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ notificado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ signalé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ riportato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 報告済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reportado"
+          }
+        }
+      }
+    },
     "%@ rose from %@ to %@ since %@." : {
       "localizations" : {
         "de" : {
@@ -9207,46 +9293,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Camada %@"
-          }
-        }
-      }
-    },
-    "%@ toggle" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@-Schalter"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interruptor de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrupteur %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interruttore %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の切り替え"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alternância de %@"
           }
         }
       }
@@ -18509,6 +18555,46 @@
         }
       }
     },
+    "%lld matched devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld zugeordnete Geräte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos asociados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils associés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivi associati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致したデバイス %lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos correspondentes"
+          }
+        }
+      }
+    },
     "%lld missing" : {
       "localizations" : {
         "de" : {
@@ -19865,6 +19951,52 @@
         }
       }
     },
+    "%lld of %lld Macs have every layer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Macs haben alle Schutzebenen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs have every layer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld Macs tienen todas las capas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac sur %lld disposent de toutes les couches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac su %lld hanno tutti i livelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台の Mac のうち %1$lld 台がすべてのレイヤーを備えています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld Macs têm todas as camadas"
+          }
+        }
+      }
+    },
     "%lld of %lld Macs is on a macOS release with %@ fixed in a later update." : {
       "localizations" : {
         "de" : {
@@ -19999,6 +20131,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld computadores do Protect correspondem a um computador do %3$@."
+          }
+        }
+      }
+    },
+    "%lld of %lld Security Cloud devices match a Jamf Pro device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Security-Cloud-Geräten entsprechen einem Jamf-Pro-Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Security Cloud devices match a Jamf Pro device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld dispositivos de Security Cloud coinciden con un dispositivo de Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld appareils Security Cloud sur %2$lld correspondent à un appareil Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dispositivi Security Cloud su %2$lld corrispondono a un dispositivo Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud のデバイス %2$lld 台中 %1$lld 台が Jamf Pro のデバイスと一致しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld dispositivos do Security Cloud correspondem a um dispositivo do Jamf Pro."
           }
         }
       }
@@ -20663,6 +20841,52 @@
         }
       }
     },
+    "%lld of %lld mobile devices have every layer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Mobilgeräten haben alle Schutzebenen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld mobile devices have every layer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld dispositivos móviles tienen todas las capas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils mobiles sur %lld disposent de toutes les couches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivi mobili su %lld hanno tutti i livelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 台のモバイルデバイスのうち %1$lld 台がすべてのレイヤーを備えています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld dispositivos móveis têm todas as camadas"
+          }
+        }
+      }
+    },
     "%lld of %lld reasons shown" : {
       "localizations" : {
         "de" : {
@@ -20923,6 +21147,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld relatórios"
+          }
+        }
+      }
+    },
+    "%lld of %lld rows" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Zeilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld rows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld filas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld lignes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld righe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 行中 %1$lld 行"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld linhas"
           }
         }
       }
@@ -21381,6 +21651,86 @@
         }
       }
     },
+    "%lld of 1 Mac has every layer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Mac hat alle Schutzebenen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 Mac tiene todas las capas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac sur 1 dispose de toutes les couches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac su 1 ha tutti i livelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 台の Mac のうち %lld 台がすべてのレイヤーを備えています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 Mac tem todas as camadas"
+          }
+        }
+      }
+    },
+    "%lld of 1 Security Cloud device matches a Jamf Pro device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Security-Cloud-Gerät entspricht einem Jamf-Pro-Gerät."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 dispositivo de Security Cloud coincide con un dispositivo de Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil Security Cloud sur 1 correspond à un appareil Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo Security Cloud su 1 corrisponde a un dispositivo Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud のデバイス 1 台中 %lld 台が Jamf Pro のデバイスと一致しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 dispositivo do Security Cloud corresponde a um dispositivo do Jamf Pro."
+          }
+        }
+      }
+    },
     "%lld of 1 computer" : {
       "localizations" : {
         "de" : {
@@ -21507,6 +21857,46 @@
         }
       }
     },
+    "%lld of 1 mobile device has every layer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Mobilgerät hat alle Schutzebenen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 dispositivo móvil tiene todas las capas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil mobile sur 1 dispose de toutes les couches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo mobile su 1 ha tutti i livelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 台のモバイルデバイスのうち %lld 台がすべてのレイヤーを備えています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 dispositivo móvel tem todas as camadas"
+          }
+        }
+      }
+    },
     "%lld of 1 report" : {
       "localizations" : {
         "de" : {
@@ -21543,6 +21933,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de 1 relatório"
+          }
+        }
+      }
+    },
+    "%lld of 1 row" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von 1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 fila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur 1 ligne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld su 1 riga"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 行中 %lld 行"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 linha"
           }
         }
       }
@@ -21903,6 +22333,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld outros dispositivos"
+          }
+        }
+      }
+    },
+    "%lld other-platform rows not counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Zeilen anderer Plattformen nicht mitgezählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld filas de otras plataformas no contadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lignes d'autres plateformes non comptées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld righe di altre piattaforme non conteggiate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のプラットフォームの %lld 行は集計対象外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld linhas de outras plataformas não contadas"
           }
         }
       }
@@ -22761,6 +23231,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld linhas sem ID deixadas de fora"
+          }
+        }
+      }
+    },
+    "%lld rows with no OS type not counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Zeilen ohne OS-Typ nicht mitgezählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld filas sin tipo de SO no contadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lignes sans type de système non comptées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld righe senza tipo di sistema operativo non conteggiate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OS の種類がない %lld 行は集計対象外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld linhas sem tipo de SO não contadas"
           }
         }
       }
@@ -27616,6 +28126,46 @@
         }
       }
     },
+    "1 matched device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 zugeordnetes Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dispositivo asociado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 appareil associé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dispositivo associato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致したデバイス 1 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dispositivo correspondente"
+          }
+        }
+      }
+    },
     "1 mobile device" : {
       "localizations" : {
         "de" : {
@@ -27776,6 +28326,46 @@
         }
       }
     },
+    "1 other-platform row not counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile einer anderen Plattform nicht mitgezählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 fila de otra plataforma no contada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ligne d'une autre plateforme non comptée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 riga di un'altra piattaforma non conteggiata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のプラットフォームの 1 行は集計対象外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 linha de outra plataforma não contada"
+          }
+        }
+      }
+    },
     "1 or more" : {
       "localizations" : {
         "de" : {
@@ -27892,6 +28482,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 linha sem ID deixada de fora"
+          }
+        }
+      }
+    },
+    "1 row with no OS type not counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile ohne OS-Typ nicht mitgezählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 fila sin tipo de SO no contada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ligne sans type de système non comptée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 riga senza tipo di sistema operativo non conteggiata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OS の種類がない 1 行は集計対象外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 linha sem tipo de SO não contada"
           }
         }
       }
@@ -28212,6 +28842,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 a 6 dias"
+          }
+        }
+      }
+    },
+    "1 to 7 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bis 7 Tage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 a 7 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 à 7 jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da 1 a 7 giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1～7日"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 a 7 dias"
           }
         }
       }
@@ -28538,6 +29208,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3. Permissões: somente leitura, para as áreas de relatório desejadas"
+          }
+        }
+      }
+    },
+    "30 days or more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 Tage oder mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 días o más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 jours ou plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 giorni o più"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30日以上"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 dias ou mais"
           }
         }
       }
@@ -28907,6 +29617,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "7 dias ou mais"
+          }
+        }
+      }
+    },
+    "7 to 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 bis 30 Tage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 7 a 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 7 à 30 jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da 7 a 30 giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7～30日"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 7 a 30 dias"
           }
         }
       }
@@ -36384,46 +37134,6 @@
         }
       }
     },
-    "All alerts, open and resolved" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Alarme, offen und gelöst"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todas las alertas, abiertas y resueltas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toutes les alertes, ouvertes et résolues"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutti gli avvisi, aperti e risolti"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてのアラート（未解決と解決済み）"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos os alertas, abertos e resolvidos"
-          }
-        }
-      }
-    },
     "All devices" : {
       "localizations" : {
         "de" : {
@@ -37580,6 +38290,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
+          }
+        }
+      }
+    },
+    "Any Security Cloud risk" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebiges Security-Cloud-Risiko"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier riesgo de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout risque Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualsiasi rischio di Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのSecurity Cloudのリスク"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualquer risco do Security Cloud"
           }
         }
       }
@@ -46742,46 +47492,6 @@
         }
       }
     },
-    "Choose device for alert timeline" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gerät für Alarmverlauf wählen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elija un dispositivo para la cronología de alertas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir l’appareil pour la chronologie des alertes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli il dispositivo per la timeline degli avvisi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アラートのタイムライン用にデバイスを選択"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolher dispositivo para a linha do tempo de alertas"
-          }
-        }
-      }
-    },
     "Choose existing folder…" : {
       "localizations" : {
         "de" : {
@@ -49159,6 +49869,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dados coletados · Atributos de extensão"
+          }
+        }
+      }
+    },
+    "Collected on different days. A Mac enrolled or removed in between can read as missing a layer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An unterschiedlichen Tagen erfasst. Ein zwischenzeitlich registrierter oder entfernter Mac kann so erscheinen, als fehle ihm eine Schutzebene."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recopilado en días distintos. Un Mac inscrito o eliminado entretanto puede aparecer como si le faltara una capa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collecté à des jours différents. Un Mac inscrit ou retiré entre-temps peut apparaître comme s'il manquait une couche."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccolto in giorni diversi. Un Mac registrato o rimosso nel frattempo può risultare privo di un livello."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集日が異なります。その間に登録または削除された Mac は、レイヤーが不足しているように表示されることがあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coletado em dias diferentes. Um Mac inscrito ou removido nesse intervalo pode aparecer como se faltasse uma camada."
           }
         }
       }
@@ -51616,6 +52366,46 @@
         }
       }
     },
+    "Config Doctor and Trends count every row against the inventory as it stood at the last collect, so their figure can differ." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Config Doctor und Trends vergleichen jede Zeile mit dem Inventar beim letzten Erfassen, daher kann ihr Wert abweichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Config Doctor y Tendencias cuentan cada fila contra el inventario del último ciclo de recopilación, por lo que su cifra puede diferir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Config Doctor et Tendances comparent chaque ligne à l'inventaire de la dernière collecte ; leur chiffre peut donc différer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Config Doctor e Tendenze confrontano ogni riga con l'inventario dell'ultima raccolta, quindi il loro valore può differire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Config Doctor とトレンドは、すべての行を前回の収集時点のインベントリと照合するため、数値が異なる場合があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Config Doctor e Tendências comparam cada linha com o inventário da última coleta, então o número pode ser diferente."
+          }
+        }
+      }
+    },
     "Config Findings" : {
       "localizations" : {
         "de" : {
@@ -53819,6 +54609,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conectividade"
+          }
+        }
+      }
+    },
+    "Connector state" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connector-Status"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado del conector"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État du connecteur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stato del connettore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コネクタの状態"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado do conector"
           }
         }
       }
@@ -57188,6 +58018,46 @@
         }
       }
     },
+    "Couldn't read Jamf Security Cloud data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf-Security-Cloud-Daten konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los datos de Jamf Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données de Jamf Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati di Jamf Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud のデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados do Jamf Security Cloud"
+          }
+        }
+      }
+    },
     "Couldn't read compliance data" : {
       "localizations" : {
         "de" : {
@@ -57955,6 +58825,166 @@
         }
       }
     },
+    "Counts Security Cloud rows, some of which match no device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt Security-Cloud-Zeilen, von denen einige keinem Gerät zugeordnet sind."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta filas de Security Cloud, algunas de las cuales no coinciden con ningún dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte les lignes Security Cloud, dont certaines ne correspondent à aucun appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta le righe di Security Cloud, alcune delle quali non corrispondono ad alcun dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud の行数です。デバイスと一致しない行も含まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta as linhas do Security Cloud, algumas das quais não correspondem a nenhum dispositivo."
+          }
+        }
+      }
+    },
+    "Counts are as of each date. When a Mac lost a layer is not recorded yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahlen gelten zum jeweiligen Datum. Wann ein Mac eine Schutzebene verloren hat, wird noch nicht aufgezeichnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recuentos corresponden a cada fecha. Todavía no se registra cuándo un Mac perdió una capa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chiffres sont ceux de chaque date. Le moment où un Mac a perdu une couche n'est pas encore enregistré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I conteggi sono riferiti a ciascuna data. Il momento in cui un Mac ha perso un livello non è ancora registrato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件数は各日付時点のものです。Mac がレイヤーを失った時期はまだ記録されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As contagens são de cada data. O momento em que um Mac perdeu uma camada ainda não é registrado."
+          }
+        }
+      }
+    },
+    "Counts are as of each date. When a Mac or mobile device lost a layer is not recorded yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahlen gelten zum jeweiligen Datum. Wann ein Mac oder Mobilgerät eine Schutzebene verloren hat, wird noch nicht aufgezeichnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recuentos corresponden a cada fecha. Todavía no se registra cuándo un Mac o dispositivo móvil perdió una capa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chiffres sont ceux de chaque date. Le moment où un Mac ou un appareil mobile a perdu une couche n'est pas encore enregistré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I conteggi sono riferiti a ciascuna data. Il momento in cui un Mac o dispositivo mobile ha perso un livello non è ancora registrato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件数は各日付時点のものです。Mac またはモバイルデバイスがレイヤーを失った時期はまだ記録されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As contagens são de cada data. O momento em que um Mac ou dispositivo móvel perdeu uma camada ainda não é registrado."
+          }
+        }
+      }
+    },
+    "Counts are as of each date. When a mobile device lost a layer is not recorded yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahlen gelten zum jeweiligen Datum. Wann ein Mobilgerät eine Schutzebene verloren hat, wird noch nicht aufgezeichnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recuentos corresponden a cada fecha. Todavía no se registra cuándo un dispositivo móvil perdió una capa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chiffres sont ceux de chaque date. Le moment où un appareil mobile a perdu une couche n'est pas encore enregistré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I conteggi sono riferiti a ciascuna data. Il momento in cui un dispositivo mobile ha perso un livello non è ancora registrato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件数は各日付時点のものです。モバイルデバイスがレイヤーを失った時期はまだ記録されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As contagens são de cada data. O momento em que um dispositivo móvel perdeu uma camada ainda não é registrado."
+          }
+        }
+      }
+    },
     "Counts device-and-title pairs, not devices." : {
       "localizations" : {
         "de" : {
@@ -58155,6 +59185,46 @@
         }
       }
     },
+    "Coverage against inventory is not possible: this workspace has no Jamf Pro or Jamf School." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abdeckung gegenüber dem Inventar ist nicht möglich: Dieser Arbeitsbereich hat weder Jamf Pro noch Jamf School."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es posible calcular la cobertura frente al inventario: este espacio de trabajo no tiene Jamf Pro ni Jamf School."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La couverture par rapport à l'inventaire est impossible : cet espace de travail n'a ni Jamf Pro ni Jamf School."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copertura rispetto all'inventario non è possibile: questo spazio di lavoro non ha né Jamf Pro né Jamf School."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インベントリとの照合によるカバレッジは算出できません。このワークスペースには Jamf Pro も Jamf School もありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível calcular a cobertura em relação ao inventário: este espaço de trabalho não tem Jamf Pro nem Jamf School."
+          }
+        }
+      }
+    },
     "Coverage of each agent listed under security_agents in Config." : {
       "localizations" : {
         "de" : {
@@ -58191,6 +59261,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cobertura de cada agente listado em security_agents na configuração."
+          }
+        }
+      }
+    },
+    "Covers: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfasst: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cubre: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couvre : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copre: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrange: %@"
           }
         }
       }
@@ -62718,6 +63828,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falha de implantação aviso"
+          }
+        }
+      }
+    },
+    "Deployment state" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereitstellungsstatus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de la implementación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État du déploiement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stato della distribuzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開の状態"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado da implantação"
           }
         }
       }
@@ -68136,6 +69286,46 @@
         }
       }
     },
+    "Every layer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Schutzebenen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las capas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les couches"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i livelli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのレイヤー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas as camadas"
+          }
+        }
+      }
+    },
     "Everyone with access to this %@ folder will be able to read your fleet's device data" : {
       "localizations" : {
         "de" : {
@@ -68252,6 +69442,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tudo em config.yaml pode ser editado nas outras abas."
+          }
+        }
+      }
+    },
+    "Evidence: the workbook's %@ sheet, the HTML report's %@ block, or Devices filtered to a control that is off and exported to CSV." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachweis: das Tabellenblatt %@ der Arbeitsmappe, der Block %@ des HTML-Berichts oder Geräte, gefiltert auf ein deaktiviertes Steuerelement und als CSV exportiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Evidence: the workbook's %1$@ sheet, the HTML report's %2$@ block, or Devices filtered to a control that is off and exported to CSV."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidencia: la hoja %@ del libro, el bloque %@ del informe HTML o Dispositivos filtrado por un control desactivado y exportado a CSV."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuve : la feuille %@ du classeur, le bloc %@ du rapport HTML, ou Appareils filtré sur un contrôle désactivé et exporté en CSV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidenza: il foglio %@ della cartella di lavoro, il blocco %@ del report HTML, oppure Dispositivi filtrato su un controllo disattivato ed esportato in CSV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証拠資料: ワークブックのシート「%@」、HTMLレポートの「%@」ブロック、または無効の制御で絞り込んでCSVに書き出したデバイス一覧。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evidência: a planilha %@ da pasta de trabalho, o bloco %@ do relatório HTML ou Dispositivos filtrado por um controle desativado e exportado em CSV."
           }
         }
       }
@@ -68630,206 +69866,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esperava-se o nome de um agente de segurança, mas foi encontrado \"%@\" — usando %@"
-          }
-        }
-      }
-    },
-    "Experimental" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimentell"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expérimental"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sperimentale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実験的"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental"
-          }
-        }
-      }
-    },
-    "Experimental Features" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimentelle Funktionen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funciones experimentales"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fonctions expérimentales"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funzionalità sperimentali"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実験的機能"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recursos experimentais"
-          }
-        }
-      }
-    },
-    "Experimental feature" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimentelle Funktion"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Función experimental"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fonction expérimentale"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funzionalità sperimentale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実験的機能"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recurso experimental"
-          }
-        }
-      }
-    },
-    "Experimental features" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimentelle Funktionen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funciones experimentales"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fonctions expérimentales"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funzionalità sperimentali"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実験的機能"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recursos experimentais"
-          }
-        }
-      }
-    },
-    "Experimental — Protect Deep Dive" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimentell — Protect Deep Dive"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental: análisis a fondo de Protect"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expérimental — Protect Deep Dive"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sperimentale — Approfondimento su Protect"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実験的 — Protect詳細分析"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Experimental — Protect Deep Dive"
           }
         }
       }
@@ -79916,6 +80952,98 @@
         }
       }
     },
+    "High: %lld · Medium: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch: %1$lld · Mittel: %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "High: %1$lld · Medium: %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto: %1$lld · Medio: %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élevé : %1$lld · Moyen : %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto: %1$lld · Medio: %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高: %1$lld · 中: %2$lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto: %1$lld · Médio: %2$lld"
+          }
+        }
+      }
+    },
+    "High: %lld · Medium: %lld on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch: %1$lld · Mittel: %2$lld am %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "High: %1$lld · Medium: %2$lld on %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto: %1$lld · Medio: %2$lld el %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élevé : %1$lld · Moyen : %2$lld le %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto: %1$lld · Medio: %2$lld il %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高: %1$lld · 中: %2$lld（%3$@）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto: %1$lld · Médio: %2$lld em %3$@"
+          }
+        }
+      }
+    },
     "Historical Mac count. Open Devices to inspect current records." : {
       "localizations" : {
         "de" : {
@@ -82959,6 +84087,46 @@
         }
       }
     },
+    "Inventory match" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventarabgleich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con el inventario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance avec l’inventaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza con l’inventario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インベントリとの照合"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência com o inventário"
+          }
+        }
+      }
+    },
     "Inventory not updating" : {
       "localizations" : {
         "de" : {
@@ -85011,6 +86179,46 @@
         }
       }
     },
+    "Jamf Protect %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect %@"
+          }
+        }
+      }
+    },
     "Jamf Protect agent" : {
       "localizations" : {
         "de" : {
@@ -86543,6 +87751,246 @@
         }
       }
     },
+    "Jamf Security Cloud %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud %@"
+          }
+        }
+      }
+    },
+    "Jamf Security Cloud data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf-Security-Cloud-Daten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "datos de Jamf Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "données de Jamf Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dati di Jamf Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud のデータ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dados do Jamf Security Cloud"
+          }
+        }
+      }
+    },
+    "Jamf Security Cloud is not collected until its profile is confirmed in Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud wird erst erfasst, wenn sein Profil in Config Doctor bestätigt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud no se recopila hasta que su perfil se confirme en Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud n'est pas collecté tant que son profil n'est pas confirmé dans Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud non viene raccolto finché il suo profilo non è confermato in Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud は、プロファイルが Config Doctor で確認されるまで収集されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf Security Cloud não é coletado até que seu perfil seja confirmado no Config Doctor."
+          }
+        }
+      }
+    },
+    "Jamf Security Cloud is not matched on Jamf School: Jamf School devices reach Security Cloud by management ID, which is not collected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud wird auf Jamf School nicht zugeordnet: Geräte von Jamf School erreichen Security Cloud über die Verwaltungs-ID, die nicht erfasst wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud no se asocia en Jamf School: los dispositivos de Jamf School llegan a Security Cloud mediante el ID de gestión, que no se recopila."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud n'est pas mis en correspondance sur Jamf School : les appareils Jamf School atteignent Security Cloud par l'identifiant de gestion, qui n'est pas collecté."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud non viene associato su Jamf School: i dispositivi Jamf School raggiungono Security Cloud tramite l'ID di gestione, che non viene raccolto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School では Jamf Security Cloud との照合は行われません。Jamf School のデバイスは管理 ID で Security Cloud に対応付けられますが、この ID は収集されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf Security Cloud não é correspondido no Jamf School: os dispositivos do Jamf School chegam ao Security Cloud pelo ID de gerenciamento, que não é coletado."
+          }
+        }
+      }
+    },
+    "Jamf Security Cloud returned no devices on %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud hat am %@ keine Geräte zurückgegeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud no devolvió dispositivos el %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud n'a renvoyé aucun appareil le %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud non ha restituito dispositivi il %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud は %@ にデバイスを返しませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf Security Cloud não retornou dispositivos em %@."
+          }
+        }
+      }
+    },
+    "Jamf Security Cloud returned no devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud hat keine Geräte zurückgegeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud no devolvió dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud n'a renvoyé aucun appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud non ha restituito dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud はデバイスを返しませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf Security Cloud não retornou dispositivos."
+          }
+        }
+      }
+    },
     "Jamf admins, MacAdmins, full-detail review" : {
       "localizations" : {
         "de" : {
@@ -87219,86 +88667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tempo limite de keep-alive esgotado"
-          }
-        }
-      }
-    },
-    "Kill-Chain Stage" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kill-Chain-Phase"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fase de la cadena de ataque"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Étape de la kill chain"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fase della kill chain"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キルチェーンの段階"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etapa da cadeia de ataque"
-          }
-        }
-      }
-    },
-    "Kill-chain stage breakdown, per-device alert timeline, and endpoint agent version distribution." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufschlüsselung nach Kill-Chain-Phase, Alarmverlauf pro Gerät und Verteilung der Agent-Versionen auf Endgeräten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desglose por fase de la cadena de ataque, cronología de alertas por dispositivo y distribución de versiones del agente de punto final."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Répartition par étape de la kill chain, chronologie des alertes par appareil et répartition des versions de l’agent de point de terminaison."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suddivisione per fase della kill chain, cronologia degli avvisi per dispositivo e distribuzione delle versioni dell’agente sugli endpoint."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キルチェーン段階の内訳、デバイスごとのアラートタイムライン、エンドポイントエージェントのバージョン分布。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalhamento por etapa da cadeia de ataque, linha do tempo de alertas por dispositivo e distribuição de versões do agente de endpoint."
           }
         }
       }
@@ -88078,6 +89446,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O último contato está atual, mas o último check-in está atrasado em mais de %lld dias: o MDM alcança estes Macs e o binário do Jamf não. Verifique se o binário do Jamf está instalado e se seus daemons de inicialização estão carregados, execute sudo jamf policy no Mac e verifique o caminho de rede até o Jamf Pro."
+          }
+        }
+      }
+    },
+    "Last DNS traffic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter DNS-Datenverkehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último tráfico DNS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier trafic DNS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultimo traffico DNS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のDNSトラフィック"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último tráfego DNS"
           }
         }
       }
@@ -89685,46 +91093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Último resumo %@"
-          }
-        }
-      }
-    },
-    "Learn more →" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mehr erfahren →"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más información →"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En savoir plus →"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scopri di più →"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "詳しく見る →"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saiba mais →"
           }
         }
       }
@@ -94266,6 +95634,46 @@
         }
       }
     },
+    "Missing a layer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schutzebene fehlt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta una capa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couche manquante"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livello mancante"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤー不足"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta uma camada"
+          }
+        }
+      }
+    },
     "Mixed" : {
       "localizations" : {
         "de" : {
@@ -98522,6 +99930,46 @@
         }
       }
     },
+    "No Jamf Protect record for this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Jamf Protect-Eintrag für diesen Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún registro de Jamf Protect para este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun enregistrement Jamf Protect pour ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun record Jamf Protect per questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのJamf Protectレコードはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum registro do Jamf Protect para este Mac"
+          }
+        }
+      }
+    },
     "No Jamf School data yet" : {
       "localizations" : {
         "de" : {
@@ -98598,6 +100046,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma lista de dispositivos do Jamf School coletada ainda."
+          }
+        }
+      }
+    },
+    "No Jamf Security Cloud data yet. It arrives with the next collect." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Jamf-Security-Cloud-Daten. Sie kommen mit der nächsten Erfassung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay datos de Jamf Security Cloud. Llegan con la próxima recopilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de données Jamf Security Cloud. Elles arrivent avec la prochaine collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessun dato di Jamf Security Cloud. Arriva con la prossima raccolta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud のデータはまだありません。次回の収集で取得されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há dados do Jamf Security Cloud. Eles chegam na próxima coleta."
+          }
+        }
+      }
+    },
+    "No Jamf Security Cloud record for this device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Jamf Security Cloud-Eintrag für dieses Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún registro de Jamf Security Cloud para este dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun enregistrement Jamf Security Cloud pour cet appareil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun record Jamf Security Cloud per questo dispositivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスのJamf Security Cloudレコードはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum registro do Jamf Security Cloud para este dispositivo"
           }
         }
       }
@@ -99044,86 +100572,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem necessidade de Terminal"
-          }
-        }
-      }
-    },
-    "No alert event types to bucket." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Alarmereignistypen zum Gruppieren."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay tipos de evento de alerta que agrupar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun type d’événement d’alerte à regrouper."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun tipo di evento di avviso da raggruppare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分類するアラートイベントの種類がありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum tipo de evento de alerta para agrupar."
-          }
-        }
-      }
-    },
-    "No alerts for %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Alarme für %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay alertas para %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune alerte pour %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun avviso per %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@のアラートはありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum alerta para %@."
           }
         }
       }
@@ -100614,6 +102062,46 @@
         }
       }
     },
+    "No date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Datum"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin fecha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans date"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna data"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem data"
+          }
+        }
+      }
+    },
     "No declarations reported by any DDM-enabled Mac yet." : {
       "localizations" : {
         "de" : {
@@ -100970,46 +102458,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum dispositivo na faixa %@."
-          }
-        }
-      }
-    },
-    "No devices with alert history." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Geräte mit Alarmverlauf."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay dispositivos con historial de alertas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun appareil avec un historique d’alertes."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun dispositivo con cronologia degli avvisi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アラート履歴のあるデバイスはありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum dispositivo com histórico de alertas."
           }
         }
       }
@@ -101734,6 +103182,86 @@
         }
       }
     },
+    "No identifier or ambiguous" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Kennung oder mehrdeutig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin identificador o ambiguo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans identifiant ou ambigu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senza identificatore o ambiguo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "識別子なし、または曖昧"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem identificador ou ambíguo"
+          }
+        }
+      }
+    },
+    "No identifier or ambiguous: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Kennung oder mehrdeutig: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin identificador o ambiguo: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans identifiant ou ambigu : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senza identificatore o ambiguo: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "識別子なし、または曖昧: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem identificador ou ambíguo: %lld"
+          }
+        }
+      }
+    },
     "No inventory summary collected yet." : {
       "localizations" : {
         "de" : {
@@ -102136,6 +103664,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum recurso do macOS encontrado para %@. Abrir %@."
+          }
+        }
+      }
+    },
+    "No match figure yet: no inventory device or no row with an identifier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Zuordnungswert: kein Inventargerät oder keine Zeile mit Kennung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay cifra de coincidencias: ningún dispositivo en el inventario o ninguna fila con identificador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de chiffre de correspondance : aucun appareil dans l'inventaire ou aucune ligne avec identifiant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessun valore di corrispondenza: nessun dispositivo in inventario o nessuna riga con identificatore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致数はまだありません。インベントリにデバイスがないか、識別子のある行がありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há número de correspondências: nenhum dispositivo no inventário ou nenhuma linha com identificador."
           }
         }
       }
@@ -103216,6 +104784,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda não há relatórios"
+          }
+        }
+      }
+    },
+    "No risk category: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Risikokategorie: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin categoría de riesgo: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans catégorie de risque : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senza categoria di rischio: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスクカテゴリなし: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem categoria de risco: %lld"
           }
         }
       }
@@ -105199,6 +106807,246 @@
         }
       }
     },
+    "Not combined: Jamf Protect is not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Jamf Protect wird nicht erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: Jamf Protect no se recopila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : Jamf Protect n'est pas collecté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: Jamf Protect non viene raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: Jamf Protect は収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: o Jamf Protect não é coletado"
+          }
+        }
+      }
+    },
+    "Not combined: Jamf Protect match is low" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Die Zuordnung zu Jamf Protect ist niedrig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: la coincidencia con Jamf Protect es baja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : la correspondance Jamf Protect est faible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: la corrispondenza con Jamf Protect è bassa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: Jamf Protect との一致率が低い"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: a correspondência do Jamf Protect é baixa"
+          }
+        }
+      }
+    },
+    "Not combined: Security Cloud is not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Security Cloud wird nicht erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: Security Cloud no se recopila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : Security Cloud n'est pas collecté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: Security Cloud non viene raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: Security Cloud は収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: o Security Cloud não é coletado"
+          }
+        }
+      }
+    },
+    "Not combined: Security Cloud match is low" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Die Zuordnung zu Security Cloud ist niedrig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: la coincidencia con Security Cloud es baja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : la correspondance Security Cloud est faible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: la corrispondenza con Security Cloud è bassa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: Security Cloud との一致率が低い"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: a correspondência do Security Cloud é baixa"
+          }
+        }
+      }
+    },
+    "Not combined: the inventory is older than the Jamf Protect list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Das Inventar ist älter als die Liste von Jamf Protect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: el inventario es más antiguo que la lista de Jamf Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : l'inventaire est plus ancien que la liste Jamf Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: l'inventario è più vecchio dell'elenco Jamf Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: インベントリが Jamf Protect の一覧より古い"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: o inventário é mais antigo que a lista do Jamf Protect"
+          }
+        }
+      }
+    },
+    "Not combined: the inventory is older than the Security Cloud list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Das Inventar ist älter als die Liste von Security Cloud"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: el inventario es más antiguo que la lista de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : l'inventaire est plus ancien que la liste Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: l'inventario è più vecchio dell'elenco Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: インベントリが Security Cloud の一覧より古い"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: o inventário é mais antigo que a lista do Security Cloud"
+          }
+        }
+      }
+    },
     "Not comparable" : {
       "localizations" : {
         "de" : {
@@ -106491,6 +108339,86 @@
         }
       }
     },
+    "Not matched: the inventory is more than %lld hours older than this list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht zugeordnet: Das Inventar ist mehr als %lld Stunden älter als diese Liste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin coincidencias: el inventario es más de %lld horas más antiguo que esta lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de correspondance : l'inventaire a plus de %lld heures de plus que cette liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna corrispondenza: l'inventario è più vecchio di questo elenco di oltre %lld ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合なし: インベントリがこの一覧より %lld 時間以上古くなっています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem correspondência: o inventário é mais de %lld horas mais antigo que esta lista."
+          }
+        }
+      }
+    },
+    "Not matched: the inventory is more than 1 hour older than this list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht zugeordnet: Das Inventar ist mehr als 1 Stunde älter als diese Liste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin coincidencias: el inventario es más de 1 hora más antiguo que esta lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de correspondance : l'inventaire a plus de 1 heure de plus que cette liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna corrispondenza: l'inventario è più vecchio di questo elenco di oltre 1 ora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合なし: インベントリがこの一覧より 1 時間以上古くなっています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem correspondência: o inventário é mais de 1 hora mais antigo que esta lista."
+          }
+        }
+      }
+    },
     "Not measured" : {
       "localizations" : {
         "de" : {
@@ -107013,6 +108941,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não reportado por este perfil"
+          }
+        }
+      }
+    },
+    "Not reported: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gemeldet: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No notificado: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signalé : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non riportato: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未報告: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não reportado: %lld"
           }
         }
       }
@@ -110188,6 +112156,98 @@
         }
       }
     },
+    "Only %lld of %lld Protect computers match this %@ inventory, so “missing a layer” is more likely a matching problem than a missing product." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur %lld von %lld Protect-Computern stimmen mit diesem %@-Inventar überein, daher ist „Schutzebene fehlt“ eher ein Zuordnungsproblem als ein fehlendes Produkt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only %1$lld of %2$lld Protect computers match this %3$@ inventory, so “missing a layer” is more likely a matching problem than a missing product."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo %lld de %lld ordenadores de Protect coinciden con este inventario de %@, por lo que «falta una capa» es más probablemente un problema de coincidencia que un producto ausente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls %lld ordinateurs Protect sur %lld correspondent à cet inventaire %@ : « couche manquante » relève donc plus probablement d’un problème de correspondance que d’un produit absent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo %lld computer Protect su %lld corrispondono a questo inventario %@, quindi «livello mancante» dipende più probabilmente da un problema di corrispondenza che da un prodotto assente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect のコンピュータ %2$lld 台中 %1$lld 台のみがこの %3$@ インベントリと一致しているため、「レイヤー不足」は製品がないのではなく、照合の問題である可能性が高くなります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apenas %lld de %lld computadores do Protect correspondem a este inventário do %@, portanto “falta uma camada” é mais provavelmente um problema de correspondência do que a ausência do produto."
+          }
+        }
+      }
+    },
+    "Only %lld of %lld Security Cloud devices match this %@ inventory, so “missing a layer” is more likely a matching problem than a missing product." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur %lld von %lld Security-Cloud-Geräten stimmen mit diesem %@-Inventar überein, daher ist „Schutzebene fehlt“ eher ein Zuordnungsproblem als ein fehlendes Produkt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only %1$lld of %2$lld Security Cloud devices match this %3$@ inventory, so “missing a layer” is more likely a matching problem than a missing product."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo %lld de %lld dispositivos de Security Cloud coinciden con este inventario de %@, por lo que «falta una capa» es más probablemente un problema de coincidencia que un producto ausente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls %lld appareils Security Cloud sur %lld correspondent à cet inventaire %@ : « couche manquante » relève donc plus probablement d’un problème de correspondance que d’un produit absent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo %lld dispositivi Security Cloud su %lld corrispondono a questo inventario %@, quindi «livello mancante» dipende più probabilmente da un problema di corrispondenza che da un prodotto assente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud のデバイス %2$lld 台中 %1$lld 台のみがこの %3$@ インベントリと一致しているため、「レイヤー不足」は製品がないのではなく、照合の問題である可能性が高くなります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apenas %lld de %lld dispositivos do Security Cloud correspondem a este inventário do %@, portanto “falta uma camada” é mais provavelmente um problema de correspondência do que a ausência do produto."
+          }
+        }
+      }
+    },
     "Only %lld%% of '%@' values parse (%lld of %lld)." : {
       "localizations" : {
         "de" : {
@@ -110435,6 +112495,46 @@
         }
       }
     },
+    "Open Alerts by Age" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offene Alarme nach Alter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas abiertas por antigüedad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes ouvertes par ancienneté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvisi aperti per età"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "経過時間別の未解決のアラート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas abertos por idade"
+          }
+        }
+      }
+    },
     "Open Alerts by Severity" : {
       "localizations" : {
         "de" : {
@@ -110631,46 +112731,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Fontes de dados"
-          }
-        }
-      }
-    },
-    "Open Data Sources to see the Jamf Security Cloud collect." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie Datenquellen, um die Erfassung von Jamf Security Cloud zu sehen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Fuentes de datos para ver la recopilación de Jamf Security Cloud."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Sources de données pour voir la collecte de Jamf Security Cloud."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri Origini dati per vedere la raccolta di Jamf Security Cloud."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Security Cloudの収集を確認するには、データソースを開いてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Fontes de dados para ver a coleta do Jamf Security Cloud."
           }
         }
       }
@@ -111395,6 +113455,46 @@
         }
       }
     },
+    "Open Jamf Security Cloud to inspect current records." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie Jamf Security Cloud, um aktuelle Datensätze zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Jamf Security Cloud para inspeccionar los registros actuales."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Jamf Security Cloud pour inspecter les enregistrements actuels."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Jamf Security Cloud per esaminare i record attuali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のレコードを確認するには、Jamf Security Cloudを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o Jamf Security Cloud para inspecionar os registros atuais."
+          }
+        }
+      }
+    },
     "Open Login Items" : {
       "localizations" : {
         "de" : {
@@ -111751,6 +113851,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código aberto"
+          }
+        }
+      }
+    },
+    "Open Trends" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trends öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Tendencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Tendances"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Tendenze"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンドを開く"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Tendências"
           }
         }
       }
@@ -113115,6 +115255,46 @@
         }
       }
     },
+    "Opens Trends." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Trends."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Tendencias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Tendances."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre Tendenze."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンドを開きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Tendências."
+          }
+        }
+      }
+    },
     "Opens a folder picker for the workspace location." : {
       "localizations" : {
         "de" : {
@@ -113231,46 +115411,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Operações"
-          }
-        }
-      }
-    },
-    "Opt-in toggles for preview features" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opt-in-Schalter für Vorschaufunktionen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opciones para activar funciones en versión preliminar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options à activer pour les fonctionnalités en préversion"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opzioni per attivare le funzioni in anteprima"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プレビュー機能のオプトイン切り替え"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaves opcionais para recursos em prévia"
           }
         }
       }
@@ -113712,6 +115852,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grupo Outros"
+          }
+        }
+      }
+    },
+    "Other fields as Jamf reports them" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Felder, wie Jamf sie meldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros campos tal como los informa Jamf"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres champs tels que Jamf les signale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri campi come li riporta Jamf"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf が報告するその他のフィールド"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros campos como o Jamf os informa"
           }
         }
       }
@@ -116049,46 +118229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atualização pendente"
-          }
-        }
-      }
-    },
-    "Per-Device Alert Timeline" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alarm-Zeitverlauf pro Gerät"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cronología de alertas por dispositivo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chronologie des alertes par appareil"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cronologia avvisi per dispositivo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバイスごとのアラートタイムライン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Linha do tempo de alertas por dispositivo"
           }
         }
       }
@@ -120285,6 +122425,92 @@
         }
       }
     },
+    "Protect match: %lld of %lld Protect computers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect-Zuordnung: %lld von %lld Protect-Computern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protect match: %1$lld of %2$lld Protect computers"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Protect: %lld de %lld ordenadores de Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Protect : %lld sur %lld ordinateurs Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Protect: %lld computer Protect su %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect との一致: Protect のコンピュータ %2$lld 台中 %1$lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Protect: %lld de %lld computadores do Protect"
+          }
+        }
+      }
+    },
+    "Protect match: %lld of 1 Protect computer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect-Zuordnung: %lld von 1 Protect-Computer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Protect: %lld de 1 ordenador de Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Protect : %lld sur 1 ordinateur Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Protect: %lld su 1 computer Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect との一致: Protect のコンピュータ 1 台中 %lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Protect: %lld de 1 computador do Protect"
+          }
+        }
+      }
+    },
     "Protect published no signature versions" : {
       "localizations" : {
         "de" : {
@@ -120613,6 +122839,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RELATÓRIOS"
+          }
+        }
+      }
+    },
+    "RISK & MATCH" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RISIKO & ZUORDNUNG"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RIESGO Y COINCIDENCIA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RISQUE ET CORRESPONDANCE"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RISCHIO E CORRISPONDENZA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスクと一致"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RISCO E CORRESPONDÊNCIA"
           }
         }
       }
@@ -121774,6 +124040,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Somente leitura"
+          }
+        }
+      }
+    },
+    "Reading Jamf Security Cloud data." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf-Security-Cloud-Daten werden gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo los datos de Jamf Security Cloud."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture des données de Jamf Security Cloud."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lettura dei dati di Jamf Security Cloud."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloud のデータを読み込んでいます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lendo os dados do Jamf Security Cloud."
           }
         }
       }
@@ -126918,46 +129224,6 @@
         }
       }
     },
-    "Requires a configured Jamf Protect tenant. Enable in Settings → Experimental Features." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erfordert einen konfigurierten Jamf Protect-Mandanten. Aktivieren Sie ihn unter Einstellungen → Experimentelle Funktionen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere un tenant de Jamf Protect configurado. Actívelo en Ajustes → Funciones experimentales."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessite un tenant Jamf Protect configuré. Activez-le dans Réglages → Fonctionnalités expérimentales."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Richiede un tenant Jamf Protect configurato. Attivare in Impostazioni → Funzionalità sperimentali."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定済みのJamf Protectテナントが必要です。設定 → 実験的機能で有効にしてください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requer um tenant do Jamf Protect configurado. Ative em Ajustes → Recursos experimentais."
-          }
-        }
-      }
-    },
     "Requiring attention" : {
       "localizations" : {
         "de" : {
@@ -128403,6 +130669,46 @@
         }
       }
     },
+    "Risk category" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risikokategorie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoría de riesgo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégorie de risque"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoria di rischio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスクカテゴリ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoria de risco"
+          }
+        }
+      }
+    },
     "Risk list answered with data the app cannot read" : {
       "localizations" : {
         "de" : {
@@ -128439,6 +130745,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A lista de riscos respondeu com dados que o app não consegue ler"
+          }
+        }
+      }
+    },
+    "Rule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Règle"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regola"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルール"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regra"
           }
         }
       }
@@ -134083,6 +136429,46 @@
         }
       }
     },
+    "Security Cloud match" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Zuordnung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud との一致"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Security Cloud"
+          }
+        }
+      }
+    },
     "Security Cloud match with inventory" : {
       "localizations" : {
         "de" : {
@@ -134119,6 +136505,212 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correspondência do Security Cloud com o inventário"
+          }
+        }
+      }
+    },
+    "Security Cloud match: %lld of %lld Security Cloud devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Zuordnung: %lld von %lld Security-Cloud-Geräten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Security Cloud match: %1$lld of %2$lld Security Cloud devices"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Security Cloud: %lld de %lld dispositivos de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Security Cloud : %lld sur %lld appareils Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Security Cloud: %lld dispositivi Security Cloud su %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud との一致: Security Cloud のデバイス %2$lld 台中 %1$lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Security Cloud: %lld de %lld dispositivos do Security Cloud"
+          }
+        }
+      }
+    },
+    "Security Cloud match: %lld of 1 Security Cloud device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Zuordnung: %lld von 1 Security-Cloud-Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Security Cloud: %lld de 1 dispositivo de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Security Cloud : %lld sur 1 appareil Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Security Cloud: %lld su 1 dispositivo Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud との一致: Security Cloud のデバイス 1 台中 %lld 台"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Security Cloud: %lld de 1 dispositivo do Security Cloud"
+          }
+        }
+      }
+    },
+    "Security Cloud medium-risk devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Geräte mit mittlerem Risiko"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos de riesgo medio de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils à risque moyen Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi a rischio medio di Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloudの中リスクデバイス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos de risco médio do Security Cloud"
+          }
+        }
+      }
+    },
+    "Security Cloud risk" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Risiko"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riesgo de Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risque Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rischio di Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloudのリスク"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risco do Security Cloud"
+          }
+        }
+      }
+    },
+    "Security Cloud risk: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security-Cloud-Risiko: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riesgo de Security Cloud: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risque Security Cloud : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rischio di Security Cloud: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloudのリスク: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risco do Security Cloud: %@"
           }
         }
       }
@@ -134399,6 +136991,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fatores da pontuação de segurança"
+          }
+        }
+      }
+    },
+    "Security coverage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicherheitsabdeckung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobertura de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couverture de sécurité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copertura di sicurezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティカバレッジ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobertura de segurança"
           }
         }
       }
@@ -139299,6 +141931,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrando %lld de %lld"
+          }
+        }
+      }
+    },
+    "Showing %lld of %lld versions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Versionen angezeigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Showing %1$lld of %2$lld versions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando %lld de %lld versiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichage de %lld sur %lld versions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrate %lld di %lld versioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld件中%1$lld件のバージョンを表示"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando %lld de %lld versões"
           }
         }
       }
@@ -146279,6 +148957,46 @@
         }
       }
     },
+    "The Jamf Protect computer snapshot could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Snapshot der Jamf Protect-Computer konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la instantánea de los ordenadores de Jamf Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’instantané des ordinateurs de Jamf Protect n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo snapshot dei computer di Jamf Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protect のコンピュータのスナップショットを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot dos computadores do Jamf Protect"
+          }
+        }
+      }
+    },
     "The Jamf Protect login has a workspace folder it does not need" : {
       "localizations" : {
         "de" : {
@@ -147079,6 +149797,46 @@
         }
       }
     },
+    "The Security Cloud risk list could not be read: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Security-Cloud-Risikoliste konnte nicht gelesen werden: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de riesgos de Security Cloud: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste de risques Security Cloud n'a pas pu être lue : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l'elenco dei rischi di Security Cloud: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud のリスク一覧を読み込めませんでした: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de riscos do Security Cloud: %@."
+          }
+        }
+      }
+    },
     "The Security Score is measured differently from %@: it now weighs %@. Before, it weighed %@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet." : {
       "localizations" : {
         "de" : {
@@ -147161,6 +149919,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A Pontuação de segurança é a parcela ponderada de Macs que passam em cada fator, em Postura de segurança, Visão geral, Tendências, alertas e relatórios. Os pesos não precisam somar 100: um fator sem dados é descartado e os demais são reescalonados. A lista é salva no config.yaml deste espaço de trabalho (security_policy.score_factors)."
+          }
+        }
+      }
+    },
+    "The alerts file has no date, so the age of an alert cannot be worked out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Alarmdatei hat kein Datum, daher lässt sich das Alter eines Alarms nicht bestimmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de alertas no tiene fecha, por lo que no se puede calcular la antigüedad de una alerta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier d’alertes n’a pas de date ; l’ancienneté d’une alerte ne peut donc pas être calculée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file degli avvisi non ha una data, quindi non è possibile calcolare l’età di un avviso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アラートのファイルに日付がないため、アラートの経過時間を算出できません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de alertas não tem data, então não é possível calcular a idade de um alerta."
           }
         }
       }
@@ -150865,6 +153663,46 @@
         }
       }
     },
+    "These devices carry no identifier to match on, or match the same product row as another device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Geräte haben keine Kennung, anhand der sie zugeordnet werden könnten, oder stimmen mit derselben Produktzeile überein wie ein anderes Gerät."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos dispositivos no tienen un identificador con el que asociarlos o coinciden con la misma fila de producto que otro dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces appareils n'ont pas d'identifiant permettant la correspondance, ou correspondent à la même ligne de produit qu'un autre appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi dispositivi non hanno un identificatore per l'associazione oppure corrispondono alla stessa riga di prodotto di un altro dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのデバイスは照合に使える識別子がないか、別のデバイスと同じ製品の行に一致しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esses dispositivos não têm identificador para correspondência ou correspondem à mesma linha de produto que outro dispositivo."
+          }
+        }
+      }
+    },
     "These devices do not meet the passcode requirement. Check that a passcode configuration profile is scoped to them." : {
       "localizations" : {
         "de" : {
@@ -153203,6 +156041,86 @@
         }
       }
     },
+    "This workspace has no Jamf Pro or Jamf School, so Protect computers are not matched to inventory." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich hat weder Jamf Pro noch Jamf School, daher werden Protect-Computer nicht mit einem Inventar abgeglichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo no tiene Jamf Pro ni Jamf School, por lo que los ordenadores de Protect no se relacionan con un inventario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail n’a ni Jamf Pro ni Jamf School ; les ordinateurs Protect ne sont donc pas mis en correspondance avec un inventaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro non ha né Jamf Pro né Jamf School, quindi i computer Protect non vengono associati a un inventario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースには Jamf Pro も Jamf School もないため、Protect のコンピュータはインベントリと照合されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho não tem Jamf Pro nem Jamf School, então os computadores do Protect não são associados a um inventário."
+          }
+        }
+      }
+    },
+    "This workspace has no Macs. Posture covers Macs; mobile readings are on Fleet and Devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich enthält keine Macs. Status gilt für Macs; mobile Messwerte stehen unter Flotte und Geräte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo no tiene Macs. Postura cubre los Macs; las lecturas de los dispositivos móviles están en Flota y Dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail ne contient aucun Mac. Posture couvre les Mac ; les mesures des appareils mobiles se trouvent dans Parc et Appareils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro non ha Mac. Postura copre i Mac; le letture dei dispositivi mobili sono in Parco dispositivi e Dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースにはMacがありません。状況はMacが対象です。モバイルデバイスの読み取り値は「フリート」と「デバイス」にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho não tem Macs. Postura cobre os Macs; as leituras dos dispositivos móveis estão em Frota e Dispositivos."
+          }
+        }
+      }
+    },
     "This workspace is %@. %@ %@" : {
       "localizations" : {
         "de" : {
@@ -154613,6 +157531,46 @@
         }
       }
     },
+    "Total Computers counts the security report; the Macs figure above counts the inventory." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer gesamt zählt den Sicherheitsbericht; die Mac-Zahl oben zählt das Inventar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total de ordenadores cuenta el informe de seguridad; la cifra de Macs de arriba cuenta el inventario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total des ordinateurs compte le rapport de sécurité ; le nombre de Mac ci-dessus compte l'inventaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer totali conta il report di sicurezza; il numero di Mac qui sopra conta l'inventario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コンピュータの合計」はセキュリティレポートの件数です。上のMacの数はインベントリの件数です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total de computadores conta o relatório de segurança; o número de Macs acima conta o inventário."
+          }
+        }
+      }
+    },
     "Total Errors" : {
       "localizations" : {
         "de" : {
@@ -155934,6 +158892,46 @@
         }
       }
     },
+    "Turned off in collect_skip." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In collect_skip deaktiviert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado en collect_skip."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé dans collect_skip."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattivato in collect_skip."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "collect_skip で無効になっています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desativado em collect_skip."
+          }
+        }
+      }
+    },
     "Turned off in this workspace" : {
       "localizations" : {
         "de" : {
@@ -156491,6 +159489,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Menos de %lld Macs"
+          }
+        }
+      }
+    },
+    "Under 24 hours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter 24 Stunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de 24 horas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins de 24 heures"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meno di 24 ore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24時間未満"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de 24 horas"
           }
         }
       }
@@ -166218,6 +169256,46 @@
         }
       }
     },
+    "ambiguous" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mehrdeutig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ambiguo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ambigu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ambiguo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あいまい"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ambíguo"
+          }
+        }
+      }
+    },
     "and %lld more" : {
       "localizations" : {
         "de" : {
@@ -172757,6 +175835,46 @@
         }
       }
     },
+    "larger than the read limit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "größer als das Leselimit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mayor que el límite de lectura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plus volumineux que la limite de lecture"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "più grande del limite di lettura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り上限を超えています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "maior que o limite de leitura"
+          }
+        }
+      }
+    },
     "last collect %@" : {
       "localizations" : {
         "de" : {
@@ -175157,6 +178275,46 @@
         }
       }
     },
+    "no identifier" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Kennung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin identificador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aucun identifiant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nessun identificatore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "識別子なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem identificador"
+          }
+        }
+      }
+    },
     "no metric set — valid keys: %@, … (see config.example.yaml)" : {
       "localizations" : {
         "de" : {
@@ -175273,6 +178431,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "nenhuma versão de assinaturas publicada tem um dia ainda"
+          }
+        }
+      }
+    },
+    "no record" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kein Eintrag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin registro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aucun enregistrement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nessun record"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レコードなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem registro"
           }
         }
       }
@@ -175557,6 +178755,86 @@
         }
       }
     },
+    "not a list of rows" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Liste von Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no es una lista de filas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pas une liste de lignes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è un elenco di righe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行のリストではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é uma lista de linhas"
+          }
+        }
+      }
+    },
+    "not a regular file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine reguläre Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no es un archivo normal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pas un fichier standard"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è un file regolare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常のファイルではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é um arquivo comum"
+          }
+        }
+      }
+    },
     "not cached" : {
       "localizations" : {
         "de" : {
@@ -175593,6 +178871,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não está em cache"
+          }
+        }
+      }
+    },
+    "not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no recopilado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non collecté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未収集"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não coletado"
           }
         }
       }
@@ -175793,6 +179111,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não instalado"
+          }
+        }
+      }
+    },
+    "not matchable: the mobile device list carries no UDID" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zuordenbar: die Liste der Mobilgeräte enthält keine UDID"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se puede asociar: la lista de dispositivos móviles no incluye el UDID"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "association impossible : la liste des appareils mobiles ne contient pas d’UDID"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associabile: l’elenco dei dispositivi mobili non contiene l’UDID"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合できません: モバイルデバイスの一覧に UDID が含まれていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é possível associar: a lista de dispositivos móveis não contém UDID"
+          }
+        }
+      }
+    },
+    "not matched: the inventory is more than %lld hour older than this list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zugeordnet: das Inventar ist mehr als %lld Stunde älter als diese Liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no asociado: el inventario es más de %lld hora más antiguo que esta lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associé : l’inventaire est antérieur de plus de %lld heure à cette liste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associato: l’inventario è più vecchio di questa lista di oltre %lld ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合されません: インベントリがこの一覧より %lld 時間を超えて古くなっています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não associado: o inventário é mais de %lld hora mais antigo que esta lista"
+          }
+        }
+      }
+    },
+    "not matched: the inventory is more than %lld hours older than this list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zugeordnet: das Inventar ist mehr als %lld Stunden älter als diese Liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no asociado: el inventario es más de %lld horas más antiguo que esta lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associé : l’inventaire est antérieur de plus de %lld heures à cette liste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associato: l’inventario è più vecchio di questa lista di oltre %lld ore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合されません: インベントリがこの一覧より %lld 時間を超えて古くなっています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não associado: o inventário é mais de %lld horas mais antigo que esta lista"
           }
         }
       }
@@ -177403,6 +180841,46 @@
         }
       }
     },
+    "record" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "registro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enregistrement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "record"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レコードあり"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "registro"
+          }
+        }
+      }
+    },
     "refused by policy (exit 8) — the command is outside what this profile's API publishes: on a Platform gateway profile, a Jamf Pro or Classic command the Platform API does not serve; on an instance profile, a Platform-only command. Use an oauth2 profile against the Jamf Pro instance for this command. `jamf-cli commands -o json` lists the refusals for the binary in hand (gateway == \"unserved\")." : {
       "localizations" : {
         "de" : {
@@ -177845,6 +181323,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "school_cli.profile indica %@, que não é o perfil deste espaço de trabalho. O app coleta o Jamf Pro neste espaço de trabalho e não usa esse perfil do Jamf School aqui. O Jamf School precisa do próprio espaço de trabalho."
+          }
+        }
+      }
+    },
+    "security coverage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicherheitsabdeckung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cobertura de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "couverture de sécurité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "copertura di sicurezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティカバレッジ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cobertura de segurança"
           }
         }
       }
@@ -179537,6 +183055,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a política padrão"
+          }
+        }
+      }
+    },
+    "the file could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere il file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o arquivo"
           }
         }
       }

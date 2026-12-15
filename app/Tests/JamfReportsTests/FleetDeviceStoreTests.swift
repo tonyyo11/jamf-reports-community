@@ -191,9 +191,9 @@ final class FleetDeviceStoreTests: XCTestCase {
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         XCTAssertEqual(store.state, .loaded)
         let bySource = Dictionary(grouping: store.devices, by: \.source)
-        XCTAssertEqual(bySource[.jamfProComputer]?.count, DemoData.deviceSnapshot.devices.count)
+        XCTAssertEqual(bySource[.jamfProComputer]?.count, DemoData.fleetInventory.devices.count)
         XCTAssertEqual(bySource[.jamfProMobile]?.count, DemoData.mobileDeviceCount)
-        XCTAssertEqual(store.macRecords.count, DemoData.deviceSnapshot.devices.count)
+        XCTAssertEqual(store.macRecords.count, DemoData.fleetInventory.devices.count)
         XCTAssertTrue(store.devices.contains { !$0.reasons.isEmpty })
         XCTAssertTrue(store.devices.filter { $0.source == .jamfProComputer }
             .allSatisfy { $0.riskLevel != nil })
@@ -247,7 +247,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         let macs = store.devices.filter { $0.source == .jamfProComputer }
         XCTAssertEqual(macs.filter { $0.reasons.contains(.stale) }.count,
-                       DemoData.deviceSnapshot.devices.filter { $0.isStale(rule, now: now) }.count)
+                       DemoData.fleetInventory.devices.filter { $0.isStale(rule, now: now) }.count)
 
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: school)
         XCTAssertEqual(store.devices.filter { $0.reasons.contains(.stale) }.count,
@@ -475,7 +475,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         try write("{not json", "protect-computers", "20261101T060000")
         await store.load(workspace: profile, rules: rules(), demoMode: false, products: withProtect)
         XCTAssertEqual(store.notCollected[.protectAgent],
-                       .unreadable("protect-computers could not be read"))
+                       .unreadable("The Jamf Protect computer snapshot could not be read"))
     }
 
     /// A `data_dir` the path rules refuse reads nothing, not the default folder's Macs.
@@ -728,6 +728,214 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.factReads, reads, "a rules change reads no files")
         XCTAssertEqual(store.devices.first?.managementFindings, [])
     }
+
+    // MARK: - Security layers
+
+    private var layerProducts: EnvironmentProducts {
+        var products = proOnly
+        products.products.formUnion([.protect, .securityCloud])
+        return products
+    }
+
+    /// Two Macs, the Security Cloud and Protect fixtures dated with the inventory, and the
+    /// config text when a test sets one.
+    private func layerWorkspace(
+        _ profile: String, config: String? = nil
+    ) throws -> (String, String, String) throws -> Void {
+        let write = try makeWorkspace(profile, computers: """
+            [{"id":"1","udid":"A1B2C3D4-0001-4AAA-8BBB-000000000001","general":{"name":"One"},\
+            "hardware":{"serialNumber":"S1"}},{"id":"2","udid":"OTHER-UDID",\
+            "general":{"name":"Two"},"hardware":{"serialNumber":"S2"}}]
+            """)
+        let risk = try String(
+            contentsOf: TestFixtures.dir("security-cloud/risk-list.json"), encoding: .utf8)
+        try write(risk, "security-risk", "20261101T060000")
+        try writeProtect(write, stamp: "20261101T060000")
+        if let config {
+            let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            try config.write(
+                to: workspace.appendingPathComponent("config.yaml"), atomically: true,
+                encoding: .utf8)
+        }
+        return write
+    }
+
+    private func writeProtect(
+        _ write: (String, String, String) throws -> Void, stamp: String
+    ) throws {
+        try write(
+            try String(
+                contentsOf: TestFixtures.dir(
+                    "jamf-cli-data/protect-computers/computers_happy.json"),
+                encoding: .utf8),
+            "protect-computers", stamp)
+    }
+
+    /// The Protect list dated 96 hours after the Mac inventory.
+    private let protectNinetySixHoursLater = "20261105T060000"
+    private let protectTwoHundredSixteenHoursLater = "20261110T060000"
+
+    func testNilLimitIsResolvedFromConfigInsideTheLoad() async throws {
+        let profile = "fleetlayerconfig"
+        let write = try layerWorkspace(profile, config: "jamf_cli:\n  max_cache_age_hours: 48\n")
+        try writeProtect(write, stamp: protectNinetySixHoursLater)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerWithheld, [.protect: 48])
+        XCTAssertEqual(store.devices.first?.layers[.protect],
+                       .notCollected(.inventoryOlderThanSource(hours: 48)))
+
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts,
+            maxCacheAgeHours: 168)
+        XCTAssertEqual(store.layerWithheld, [:], "a limit passed in wins over the config")
+    }
+
+    func testLoadWithNoLimitJudgesAt168Hours() async throws {
+        let profile = "fleetlayerdefault"
+        let write = try layerWorkspace(profile)
+        try writeProtect(write, stamp: protectNinetySixHoursLater)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerWithheld, [:], "96 hours is inside 168")
+        try writeProtect(write, stamp: protectTwoHundredSixteenHoursLater)
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerWithheld, [.protect: 168])
+    }
+
+    func testJamfCliBlockWithNoLimitReads168NotZero() async throws {
+        let profile = "fleetlayerblock"
+        let write = try layerWorkspace(profile, config: "jamf_cli:\n  use_cached_data: true\n")
+        try writeProtect(write, stamp: protectTwoHundredSixteenHoursLater)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerWithheld, [.protect: 168],
+                       "a missing limit is 168; read as 0 it would withhold nothing")
+    }
+
+    func testStampChangeAndRaisedLimitGiveANewRevision() async throws {
+        let profile = "fleetlayerrevision"
+        let write = try layerWorkspace(profile, config: "jamf_cli:\n  max_cache_age_hours: 48\n")
+        try writeProtect(write, stamp: protectNinetySixHoursLater)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        let first = (store.revision, store.factReads)
+        XCTAssertEqual(store.layerWithheld, [.protect: 48])
+
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts,
+            maxCacheAgeHours: 500)
+        XCTAssertEqual(store.factReads, first.1 + 1, "a changed limit reads the facts again")
+        XCTAssertGreaterThan(store.revision, first.0)
+        XCTAssertEqual(store.layerWithheld, [:])
+
+        let second = (store.revision, store.factReads)
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts,
+            maxCacheAgeHours: 500)
+        XCTAssertEqual(store.factReads, second.1, "nothing changed")
+        XCTAssertEqual(store.revision, second.0)
+
+        try writeProtect(write, stamp: protectTwoHundredSixteenHoursLater)
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts,
+            maxCacheAgeHours: 500)
+        XCTAssertEqual(store.factReads, second.1 + 1, "a new Protect file reads the facts again")
+        XCTAssertGreaterThan(store.revision, second.0)
+    }
+
+    func testClearEmptiesTheNewMembers() async throws {
+        let profile = "fleetlayerclear"
+        let write = try layerWorkspace(profile, config: "jamf_cli:\n  max_cache_age_hours: 48\n")
+        try writeProtect(write, stamp: protectNinetySixHoursLater)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertNotNil(store.protectCorrelation)
+        XCTAssertNotNil(store.securityCloudCorrelation)
+        guard case .rows? = store.securityCloudRead else { return XCTFail("the risk list is read") }
+        XCTAssertEqual(Set(store.layerDates.keys), [.protect, .securityCloud])
+        XCTAssertEqual(store.layerWithheld, [.protect: 48])
+
+        store.clear()
+        XCTAssertNil(store.protectCorrelation)
+        XCTAssertNil(store.securityCloudCorrelation)
+        XCTAssertNil(store.securityCloudRead)
+        XCTAssertEqual(store.layerDates, [:])
+        XCTAssertEqual(store.layerWithheld, [:])
+    }
+
+    func testStoreSecurityCloudLayerEqualsLayerCorrelationsResult() async throws {
+        let profile = "fleetlayerequal"
+        _ = try layerWorkspace(profile)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        guard case .rows(let rows)? = store.securityCloudRead else {
+            return XCTFail("the risk list is read")
+        }
+        let correlations = FleetDeviceConverters.layerCorrelations(
+            protect: store.protectCorrelation, securityRead: store.securityCloudRead,
+            macRecords: store.macRecords, mobileUDIDs: [], school: false,
+            withheld: store.layerWithheld)
+        var macs = store.macRecords.map {
+            FleetDeviceConverters.device(
+                mac: $0, collected: .distantPast, policy: .default, patchCollected: true)
+        }
+        FleetDeviceConverters.attachLayers(
+            &macs, correlations: correlations,
+            inputs: LayerInputs(
+                present: [.protect, .securityCloud], unavailable: [:], securityRows: rows),
+            recordOffset: 0)
+        XCTAssertEqual(store.devices.map(\.layers), macs.map(\.layers))
+        XCTAssertEqual(store.devices.map(\.securityCloud), macs.map(\.securityCloud))
+        XCTAssertEqual(store.devices.first?.layers[.securityCloud], .record)
+        XCTAssertEqual(store.devices.first?.securityCloud?.riskCategory, "HIGH")
+        XCTAssertEqual(store.devices.last?.layers[.securityCloud], .noRecord)
+    }
+
+    /// The demo's largest workspace has the risk list and both layers' dates, so the demo
+    /// coverage row has its three dates and no layer is withheld (`DemoData+SecurityCloud`).
+    func testDemoFactsCarrySecurityCloudReadAndBothLayerStamps() async throws {
+        let source = FleetDeviceStore.Source(
+            workspace: "demo", demoMode: true, school: false, protect: true, securityCloud: true)
+        let facts = FleetDeviceStore.readFacts(source: source, stamps: [:])
+        guard case .rows(let rows)? = facts.securityCloudRead else {
+            return XCTFail("the demo reads its risk list")
+        }
+        XCTAssertEqual(rows, DemoData.securityRiskRows)
+        XCTAssertEqual(facts.layerStamps,
+                       [.protect: DemoData.referenceDate, .securityCloud: DemoData.referenceDate])
+        XCTAssertEqual(facts.layerWithheld, [:])
+        XCTAssertEqual(facts.mobileUDIDs.count, DemoData.mobileDeviceCount)
+        XCTAssertNotNil(facts.securityCloud, "the Security Cloud match is built from the demo UDIDs")
+
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        XCTAssertEqual(Set(store.layerDates.keys), [.protect, .securityCloud])
+        XCTAssertEqual(store.layerWithheld, [:])
+        let macs = store.devices.filter { $0.source == .jamfProComputer }
+        XCTAssertTrue(macs.contains { $0.layers[.securityCloud] == .record })
+        XCTAssertTrue(macs.contains { $0.layers[.securityCloud] == .noRecord })
+        XCTAssertEqual(macs.first?.securityCloud?.riskCategory, "HIGH")
+        let mobile = store.devices.filter { $0.source == .jamfProMobile }
+        XCTAssertTrue(mobile.contains { $0.layers[.securityCloud] == .record })
+        XCTAssertTrue(mobile.contains { $0.layers[.securityCloud] == .noRecord })
+    }
+
+    /// A demo workspace without the product has no Security Cloud layer at all.
+    func testDemoWithoutSecurityCloudHasNoSecurityCloudLayer() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: proOnly)
+        XCTAssertNil(store.securityCloudRead)
+        XCTAssertTrue(store.devices.allSatisfy { $0.layers[.securityCloud] == nil })
+    }
+
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.

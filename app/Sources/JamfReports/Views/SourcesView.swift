@@ -952,54 +952,17 @@ struct SourcesView: View {
                 let config = ProfileService.workspaceURL(for: profile).flatMap {
                     try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
                 }
-                let detected = ProfileProductType.detect(from: config, profile: profile)
-                let workspaceAuth = ProfileAuthMethod.resolve(profile: profile)
-                // The Platform kinds follow the route `collect` takes (no network probe here).
-                let route = WorkspaceID(profile).map {
-                    ReportEngine.platformRoute(config: config, workspace: $0)
-                } ?? .workspaceProfile
-                let routed = CollectSourcesPlan.routedAuth(
-                    product: detected.type, route: route, workspace: profile,
-                    workspaceAuth: workspaceAuth,
-                    resolve: { ProfileAuthMethod.resolve(profile: $0) })
-                let auth = routed.auth
-                let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
-                let protectProfile = environment.protect
-                let securityCloudProfile = environment.securityCloud
-                let typedSkip = config?.jamfCli?.collectSkip
-                let skipList = SharedConfigPin.collectSkipList(
-                    configured: typedSkip, profile: profile)
-                let optInList = SharedConfigPin.collectOptInList(
-                    configured: config?.jamfCli?.collectOptIn, profile: profile)
-                let plan = CollectSourcesPlan.build(.init(
-                    product: detected.type, profile: profile,
-                    protectProfile: protectProfile,
-                    protectOnly: environment.isConfirmedProtectOnly(workspace: profile),
-                    protectRefusal: protectProfile.flatMap { name in
-                        ProfileAuthMethod.resolve(profile: name)?.protectRefusal(profile: name)
-                    },
-                    securityCloudProfile: securityCloudProfile,
-                    securityCloudRefusal: securityCloudProfile.flatMap { name in
-                        ProfileAuthMethod.resolve(profile: name)?
-                            .securityCloudRefusal(profile: name)
-                    },
-                    staleDays: config?.thresholds?.resolvedStaleDays ?? 30,
-                    installedVersion: version, skipExpensive: skipExpensive,
-                    authMethod: auth?.authMethod, tenantLevel: auth?.isTenantLevel == true,
-                    hasTenantID: workspaceAuth?.hasTenantID == true,
-                    collectSkipList: skipList.effective,
-                    collectSkipInFile: skipList.drifted ? typedSkip ?? [] : nil,
-                    fleet: detected.type == .jamfPro
-                        ? FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile))
-                        : .unknown,
-                    platformUnavailable: routed.unavailable,
-                    workspaceAuthIsPlatform:
-                        JamfCLIAuthMethod(raw: workspaceAuth?.authMethod)?.isPlatform == true,
-                    platformRunsSeparately: route.runsSeparately(from: profile),
-                    advisory: StateFileStore.advisoryCauses(profile: profile),
-                    optInList: optInList.effective, optInDrifted: optInList.drifted,
-                    optInInFile: optInList.drifted ? config?.jamfCli?.collectOptIn ?? [] : nil))
-                let school = detected.type == .jamfSchool ? workspaceAuth : nil
+                let assembled = CollectSourcesPlanAssembly.build(
+                    profile: profile, config: config, installedVersion: version,
+                    skipExpensive: skipExpensive,
+                    authResolver: { ProfileAuthMethod.resolve(profile: $0) },
+                    advisoryCauses: { StateFileStore.advisoryCauses(profile: $0) },
+                    fleetState: {
+                        FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile))
+                    })
+                let plan = assembled.plan
+                let environment = assembled.environment
+                let school = assembled.product == .jamfSchool ? assembled.workspaceAuth : nil
                 // The derived Platform slot can equal the MDM profile: resolve each name once.
                 var resolved: [String: ProfileAuthMethod.Resolved?] = [:]
                 let card = EnvironmentCardState.build(

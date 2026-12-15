@@ -4,7 +4,9 @@ The app organizes its screens into sidebar groups. This page is a tour of each g
 Every non-core screen can be hidden from **Settings → Sidebar Visibility**; the core
 screens (Overview, Devices, Data Sources, Settings) cannot be hidden. The sidebar also
 follows the workspace's products: Compliance Benchmarks appears only with a Platform API
-profile, and Jamf Protect only with Jamf Protect connected. A Jamf School workspace and a Protect-only workspace show a
+profile, and Jamf Protect only with Jamf Protect connected. Security Posture, Jamf Protect and
+Jamf Security Cloud share one **Security** row: a switcher above the page picks the part, and a
+workspace with only one of them sees that page alone. A Jamf School workspace and a Protect-only workspace show a
 shorter list.
 
 Most screenshots here use the app's demo data. The ones captioned "Test server" come from a
@@ -289,7 +291,10 @@ A Jamf School workspace gets a Device health card instead; see
 ![Jamf Protect on a test server](images/live/jamf-protect.png)
 *Test server: a Jamf Pro NFR server with four virtual Macs.*
 
-- **Jamf Protect** — Protect alerts, agent health, and plans. A **Jamf Pro match** card
+- **Jamf Protect** — Protect alerts, open alerts by age (under 24 hours, 1 to 7 days, 7 to 30 days,
+  30 days or more, and "No date" where an alert has none), agent versions, and plans. Recent
+  Alerts lists open alerts first, then by severity, before the 50-alert cut, with a Rule column.
+  A **Jamf Pro match** card
   shows which Protect computers match a Jamf Pro computer (by hardware UUID or serial
   number, never by name), which have no Jamf Pro record, and which Jamf Pro Macs have no
   Protect record. The computers table shows each computer's signatures version and last
@@ -314,6 +319,17 @@ A Jamf School workspace gets a Device health card instead; see
   Groups result.
 
 ## Posture
+
+**Security coverage.** At the top of every Security part, a row counts the Macs that have each
+layer (management, Jamf Protect, Jamf Security Cloud) with each layer's match rate and the date of
+its snapshot, and every count opens Devices on exactly those devices. A layer whose data is not
+collected, or is newer than the inventory by more than the limit it names, shows the reason in
+place of a figure. There is no combined figure.
+
+**Jamf Security Cloud.** A part for a workspace with a Security Cloud profile: the devices by the
+risk category Jamf reports, how many of them match a device in your inventory, and the other
+collected fields (platform, status, connector and deployment state) with the values as Jamf
+writes them. A row for a platform that is not Apple's is counted apart and never as a Mac.
 
 ![Security Posture](images/security-posture.png)
 

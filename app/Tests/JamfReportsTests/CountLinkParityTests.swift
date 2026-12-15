@@ -325,6 +325,14 @@ final class CountLinkParityTests: XCTestCase {
             EnvironmentProducts(products: [.jamfSchool], composition: .unknown)))
     }
 
+    func testSecurityCloudCardsOpenTheSecurityCloudPart() {
+        for metric in TrendSeries.Metric.securityCloudMetrics {
+            XCTAssertEqual(
+                OverviewView.relatedDestinations(for: metric).map(\.tab), [.securityCloud],
+                "\(metric)")
+        }
+    }
+
     func testVersionRowsOpenTheirMajor() async throws {
         let store = await demoStore()
         let overview = DemoData.platformOverview(for: "demo")
@@ -341,17 +349,14 @@ final class CountLinkParityTests: XCTestCase {
             linked += 1
         }
         XCTAssertGreaterThan(linked, 0)
-        // The demo summary stands for a larger fleet than the demo inventory, so they differ.
+        // The demo store lists the whole fleet, so the list agrees with the summary's count.
         let fifteen = try XCTUnwrap(mac.versions.first { $0.key == "macOS 15" })
         let query = try XCTUnwrap(mac.query(for: fifteen))
         let count = await listed(query, in: store)
-        XCTAssertEqual(count, 6)
-        XCTAssertEqual(
-            sentence(query, listed: count),
-            "That count was 385 when data was collected. "
-                + "This list shows 6 from the device inventory.")
+        XCTAssertEqual(count, fifteen.count)
+        XCTAssertNil(sentence(query, listed: count))
         let onFifteen = store.devices.filter { $0.platform == .macOS && $0.osVersion?.hasPrefix("15") == true }
-        XCTAssertEqual(onFifteen.count, 6, "the major matches every 15.x, not one version")
+        XCTAssertEqual(onFifteen.count, fifteen.count, "the major matches every 15.x, not one version")
     }
 
     func testSchoolVersionRowsMatchSchoolDevices() async throws {
@@ -467,7 +472,65 @@ final class CountLinkParityTests: XCTestCase {
 
     func testTheSecurityGapLinkListsTheMacsWithAGap() async {
         let listed = await listed(SecurityPostureView.securityGapQuery, in: await demoStore())
-        XCTAssertEqual(listed, DemoData.deviceSnapshot.securityGapCount)
+        var withAGap = 0
+        for row in DemoData.controlGapsByOSMajor { withAGap += row.macsByGapCount.dropFirst().reduce(0, +) }
+        XCTAssertEqual(listed, withAGap, "the Compliance Posture screen's count of Macs with a gap")
+        XCTAssertEqual(listed, DemoData.fleetInventory.securityGapCount)
+    }
+
+    /// Each Posture control's gap is the Macs the Devices list shows with that control off, the
+    /// Compliance Posture card's figure and the benchmark rule's failing count.
+    func testEachControlsGapCountIsTheListedMacs() async throws {
+        let store = await demoStore()
+        let controls = DemoData.securityControls
+        let card = Dictionary(uniqueKeysWithValues: DemoData.compliancePostureSnapshot.controlGaps
+            .map { ($0.control, $0.failingDevices) })
+        for control in SecurityControl.allCases {
+            let query = DeviceQuery(platforms: [.macOS], predicates: [.reading(control.fact, .off)])
+            let gap = controls.total - controls.onCount(control)
+            let count = await listed(query, in: store)
+            XCTAssertEqual(count, gap, "\(control)")
+            let names: [SecurityControl: String] = [
+                .fileVault: "FileVault", .sip: "SIP", .firewall: "Firewall", .gatekeeper: "Gatekeeper"]
+            XCTAssertEqual(card[names[control] ?? ""], gap, "\(control) on the Compliance card")
+        }
+        let failing = DemoData.benchmarkFailures
+        for rule in DemoData.benchmarkRules where rule.id.hasSuffix("_enable")
+            || rule.id.hasSuffix("_enforce") {
+            XCTAssertEqual(failing.filter { $0.contains(rule.id) }.count, rule.failing, rule.id)
+        }
+    }
+
+    private func gapCount(of mac: FleetDevice) -> Int {
+        let off = Reading<String>.value(FleetDevice.off)
+        return SecurityControl.allCases.filter { mac.readings[$0.fact] == off }.count
+    }
+
+    /// Macs with one and two gaps on each macOS major are the Compliance Posture bands' counts,
+    /// and each major's Macs are the Overview's version rows.
+    func testTheDevicesListHoldsTheGapsAndVersionsTheCardsCount() async {
+        let store = await demoStore()
+        let macs = store.devices.filter { $0.platform == .macOS }
+        for row in DemoData.controlGapsByOSMajor {
+            let onMajor = macs.filter { $0.osVersion?.hasPrefix("\(row.osMajor).") == true }
+            XCTAssertEqual(onMajor.count, row.macsByGapCount.reduce(0, +), "macOS \(row.osMajor)")
+            for gaps in 1...2 {
+                let withGaps = onMajor.filter { gapCount(of: $0) == gaps }
+                XCTAssertEqual(withGaps.count, row.macsByGapCount[gaps], "\(row.osMajor): \(gaps)")
+            }
+        }
+        for row in DemoData.osDistribution {
+            let number = DemoData.osVersionNumber(row.version)
+            XCTAssertEqual(macs.filter { $0.osVersion == number }.count, row.count, row.version)
+        }
+    }
+
+    /// The Stale devices screen reads the whole fleet, as Offline Outreach and the Devices list do.
+    func testTheStaleScreenReadsTheWholeFleet() {
+        let snapshot = StaleDeviceService.snapshot(profile: "demo", demoMode: true)
+        XCTAssertEqual(snapshot.totalDevices, DemoData.fleetMacs.count)
+        let stale = snapshot.tierCounts.filter { $0.key != .recent }.values.reduce(0, +)
+        XCTAssertEqual(stale, DemoData.fleetMacs.filter { $0.daysSinceContact > 30 }.count)
     }
 
     /// The summary counts the whole fleet and the demo list holds a sample, so each version

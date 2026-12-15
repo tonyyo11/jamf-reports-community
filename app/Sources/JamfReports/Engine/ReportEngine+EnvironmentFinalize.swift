@@ -184,6 +184,19 @@ extension ReportEngine {
         return nil
     }
 
+    /// The hours a layer's list is allowed to be newer than its inventory, when it is newer by
+    /// more: the summary's rule (`staleInventoryKind`) read from two stamps, so the device store
+    /// judges a match from the stamps its facts are cached on, not from the clock. Nil when
+    /// either stamp is missing, the limit is 0 or less (no limit) or the list is not too new.
+    static func inventoryWithheldHours(
+        inventory: Date?, layer: Date?, maxCacheAgeHours: Int
+    ) -> Int? {
+        guard let inventory, let layer, maxCacheAgeHours > 0,
+              wholeHours(from: inventory, to: layer) > maxCacheAgeHours
+        else { return nil }
+        return maxCacheAgeHours
+    }
+
     /// One `[info]` line, never `[partial]`: a match left out for old inventory is not a failure.
     private static func logMatchLeftOut(
         _ product: String, kind: String, hours: Int,
@@ -221,9 +234,7 @@ extension ReportEngine {
                     rows: rows, profile: workspace.name, mobile: mobile)
             }
         }
-        return .init(
-            count: rows.count, matched: correlation?.matchedShare,
-            riskCounts: SecurityRiskRow.riskCounts(rows))
+        return .init(rows: rows, correlation: correlation)
     }
 
     /// Adds `products` and the Protect figures to today's summary (P9-R1, R2, R4). Creates a

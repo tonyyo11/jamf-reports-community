@@ -6,6 +6,10 @@ import Charts
 /// Health Dashboard. Reads the latest `pro security report` snapshot via
 /// `SecurityPostureService`.
 struct SecurityPostureView: View {
+    /// Drawn first in the page, above its header: the Security host's switcher and coverage
+    /// row. Nil when the page is drawn alone.
+    var header: AnyView?
+
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @AppStorage(OSVersionName.groupsSmallVersionsKey) private var groupsSmallOSVersions = true
@@ -21,6 +25,7 @@ struct SecurityPostureView: View {
 
     var body: some View {
         PageScaffold {
+            if let header { header }
             PageHeader(
                 kicker: L("Posture"),
                 title: L("Security Posture"),
@@ -76,13 +81,30 @@ struct SecurityPostureView: View {
             actionItemsCard
             exposureCard
             osDistributionCard
+            evidenceFootnotes
         }
     }
 
-    private var subtitle: String? {
-        if !snapshot.hasTotal || snapshot.totalDevices == 0 { return nil }
+    /// Where a reader finds this screen's figures as evidence, and why the Macs figure in the
+    /// coverage row above can differ from the Total Computers tile.
+    private var evidenceFootnotes: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L("Evidence: the workbook's \("Security Posture") sheet, the HTML report's \("Security controls") block, or Devices filtered to a control that is off and exported to CSV."))
+            Text(L("Total Computers counts the security report; the Macs figure above counts the inventory."))
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.Text.tertiary(contrast))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var subtitle: String {
+        // The report is of Macs; School and mobile-only workspaces show devices beside it.
+        let covers = L("Covers: \("macOS")")
+        if !snapshot.hasTotal || snapshot.totalDevices == 0 { return covers }
         let count = snapshot.totalDevices
-        return (count == 1 ? L("Weighted across \(count) computer.") : L("Weighted across \(count) computers."))
+        let weighted = count == 1 ? L("Weighted across \(count) computer.")
+            : L("Weighted across \(count) computers.")
+        return "\(covers) • \(weighted)"
     }
 
     // MARK: - Data loading
@@ -170,7 +192,22 @@ struct SecurityPostureView: View {
 
     // MARK: - Sections
 
+    @ViewBuilder
     private var emptyState: some View {
+        if let line = SecurityPostureService.mobileOnlyLine(
+            composition: workspace.environmentComposition) {
+            Card(padding: 24) {
+                Text(line)
+                    .font(.body)
+                    .foregroundStyle(Theme.Colors.fg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            noSnapshotState
+        }
+    }
+
+    private var noSnapshotState: some View {
         Card(padding: 24) {
             EmptyStateView(
                 systemImage: "lock.shield",

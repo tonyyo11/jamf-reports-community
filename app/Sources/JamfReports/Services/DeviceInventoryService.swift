@@ -19,7 +19,7 @@ enum DeviceInventoryService {
     }
 
     static func load(profile: String, demoMode: Bool) -> DeviceInventorySnapshot {
-        if demoMode { return DemoData.deviceSnapshot }
+        if demoMode { return DemoData.fleetInventory }
         return AppLogger.signpost("Device inventory load") { loadFromDisk(profile: profile) }
     }
 

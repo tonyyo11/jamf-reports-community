@@ -2,58 +2,20 @@ import XCTest
 import SwiftUI
 @testable import JamfReports
 
-/// View-instantiation tests for the v2.1.0 Protect deep-dive surfaces.
-/// Each test toggles the experimental flag via an isolated UserDefaults suite
-/// and confirms the view constructs without crashing — Swift 6.1 CI cannot
-/// snapshot-render SwiftUI, so this is the cheapest available guard against
-/// gating regressions.
+/// Protect page tests: the agent-version card and the page's pure helpers.
 @MainActor
 final class ProtectViewTests: XCTestCase {
 
-    nonisolated(unsafe) private var suiteName: String = ""
-
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        suiteName = "protect-view-tests-\(UUID().uuidString)"
+    /// The card was the deep dive's; it now shows for everyone whenever there are computers.
+    func testAgentVersionsShownWithoutAnyFlag() {
+        XCTAssertTrue(ProtectView.showsAgentVersions(DemoData.protectSnapshot))
+        XCTAssertFalse(ProtectView.showsAgentVersions(.empty))
     }
 
-    override func tearDownWithError() throws {
-        UserDefaults().removePersistentDomain(forName: suiteName)
-        try super.tearDownWithError()
-    }
-
-    private func makeDefaults() -> UserDefaults {
-        guard let defaults = UserDefaults(suiteName: suiteName) else {
-            XCTFail("Could not create isolated UserDefaults suite")
-            return UserDefaults.standard
-        }
-        return defaults
-    }
-
-    // ProtectView reads ExperimentalFeatureService from its own @State default
-    // bound to UserDefaults.standard, so these tests verify only that the view
-    // constructs in both flag states; gate-routing is covered by the service tests.
-
-    func testViewConstructsWithFlagOff() throws {
+    func testViewConstructs() throws {
         let workspace = WorkspaceStore()
         workspace.demoMode = true
         _ = ProtectView().environment(workspace)
-    }
-
-    func testViewConstructsWithFlagOn() throws {
-        let workspace = WorkspaceStore()
-        workspace.demoMode = true
-        _ = ProtectView().environment(workspace)
-    }
-
-    func testFeatureFlagRoundTripPersists() throws {
-        let defaults = makeDefaults()
-        let off = ExperimentalFeatureService(defaults: defaults)
-        XCTAssertFalse(off.isEnabled(.protect))
-
-        off.setEnabled(.protect, true)
-        let on = ExperimentalFeatureService(defaults: defaults)
-        XCTAssertTrue(on.isEnabled(.protect))
     }
 
     func testPlanTelemetryTagNamesTheAssignedConfiguration() {
@@ -126,6 +88,28 @@ final class ProtectViewTests: XCTestCase {
             ProtectView.spokenState(false, trueWord: "granted", falseWord: "denied"), "denied")
     }
 
+    /// The alert fixture is synthetic (its README says so); its first two alerts carry the
+    /// comma-joined analytic names Protect writes, the third carries none.
+    func testAnalyticsIsDecodedAsRule() throws {
+        let fixtures = TestFixtures.dir("jamf-cli-data")
+        let alerts = ProtectDashboardService.load(
+            overviewURL: nil,
+            alertsURL: fixtures.appendingPathComponent("protect-alerts/alerts_happy.json"),
+            computersURL: nil).alerts
+        XCTAssertEqual(alerts[0].analytics,
+                       "Suspicious Process Execution, Unsigned Binary Launch")
+        XCTAssertEqual(alerts[1].analytics, "Document Drop")
+        XCTAssertNil(alerts[2].analytics, "an absent analytics is nil, not an empty rule")
+    }
+
+    /// The Mac count and its link replaced the "Macs have no Protect record" line and the
+    /// capped list: the note list no longer carries it.
+    func testMatchNotesNoLongerCarryTheMacsWithoutProtectLine() {
+        let match = ProtectProCorrelation(
+            protectCount: 3, matched: 1, proWithoutProtect: [proMac("A")])
+        XCTAssertEqual(ProtectView.matchNotes(match), [])
+    }
+
     // MARK: - Jamf Pro match text
 
     private func protectRows(_ count: Int) throws -> [ProtectComputerRow] {
@@ -153,7 +137,6 @@ final class ProtectViewTests: XCTestCase {
             notInPro: try protectRows(3), proWithoutProtect: [proMac("A"), proMac("B")])
         XCTAssertEqual(ProtectView.matchNotes(match), [
             "3 Protect computers have no Jamf Pro record.",
-            "2 Jamf Pro Macs have no Protect record.",
             "2 Protect computers match more than one Jamf Pro computer and are not counted.",
             "2 Protect computers repeat a matched Jamf Pro computer and are counted once.",
             "2 Protect computers report no UUID or serial.",
@@ -168,7 +151,6 @@ final class ProtectViewTests: XCTestCase {
                        "0 of 1 Protect computer matches a Jamf Pro computer.")
         XCTAssertEqual(ProtectView.matchNotes(match), [
             "1 Protect computer has no Jamf Pro record.",
-            "1 Jamf Pro Mac has no Protect record.",
             "1 Protect computer matches more than one Jamf Pro computer and is not counted.",
             "1 Protect computer repeats a matched Jamf Pro computer and is counted once.",
             "1 Protect computer reports no UUID or serial.",
@@ -184,7 +166,6 @@ final class ProtectViewTests: XCTestCase {
                        "1 of 2 Protect computers match a Jamf School computer.")
         XCTAssertEqual(ProtectView.matchNotes(match), [
             "1 Protect computer has no Jamf School record.",
-            "1 Jamf School Mac has no Protect record.",
         ])
         XCTAssertEqual(ProtectView.noInventoryText(.jamfSchool),
                        "Collect Jamf School inventory to match Protect computers to Jamf School.")

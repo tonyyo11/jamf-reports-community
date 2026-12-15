@@ -92,4 +92,49 @@ final class DeviceListReasonMenuTests: XCTestCase {
         XCTAssertTrue(DeviceListComputed(devices: devices, query: DeviceQuery(), inputs: .none,
                                          noBinary: 0, revision: 0).reasonOptions.isEmpty)
     }
+
+    // MARK: - Security Cloud risk
+
+    private func risk(_ key: String, _ category: String?) -> FleetDevice {
+        var row = device(key, [])
+        if let category { row.securityCloud = SecurityCloudFacts(riskCategory: category) }
+        return row
+    }
+
+    /// The part's order: known categories first, then the rest alphabetically; one key per
+    /// category whatever its case or padding.
+    func testRiskKeysOrderAndCaseFolding() {
+        let rows = [risk("a", " High "), risk("b", "HIGH"), risk("c", "medium"), risk("d", "Zeta"),
+                    risk("e", "alpha"), risk("f", "  "), risk("g", nil), risk("h", "Low")]
+        XCTAssertEqual(DeviceListView.securityCloudRiskKeys(devices: rows),
+                       ["high", "medium", "low", "alpha", "zeta"])
+    }
+
+    /// A withheld match gives no device a Security Cloud row, so the menu has nothing to list.
+    func testRiskKeysEmptyWhenNoDeviceCarriesSecurityCloud() {
+        var withheld = device("w", [])
+        withheld.layers[.securityCloud] = .notCollected(.inventoryOlderThanSource(hours: 24))
+        XCTAssertEqual(DeviceListView.securityCloudRiskKeys(devices: [withheld, device("x", [])]),
+                       [])
+    }
+
+    /// A choice replaces any other risk filter and keeps every other filter; All clears it.
+    func testRiskFilterRoundTrip() {
+        let base = DeviceQuery(predicates: [.needsAttention, .reason(.stale)])
+        XCTAssertNil(DeviceListView.chosenRisk(base))
+        let high = DeviceListView.choosingRisk("high", in: base)
+        XCTAssertEqual(high.predicates,
+                       [.needsAttention, .reason(.stale), .field(.securityCloudRisk, "high")])
+        XCTAssertEqual(DeviceListView.chosenRisk(high), "high")
+        let low = DeviceListView.choosingRisk("low", in: high)
+        XCTAssertEqual(low.predicates.filter { $0 != .needsAttention && $0 != .reason(.stale) },
+                       [.field(.securityCloudRisk, "low")])
+        XCTAssertEqual(DeviceListView.choosingRisk(nil, in: low).predicates, base.predicates)
+        // The part's link carries the same predicate, so the menu shows it as chosen.
+        let linked = DeviceQuery(predicates: [.field(.securityCloudRisk, "medium")])
+        XCTAssertEqual(DeviceListView.chosenRisk(linked), "medium")
+        XCTAssertEqual(DeviceListView.menuRiskKeys(["high"], chosen: "medium"), ["high", "medium"],
+                       "a chosen category no device has stays in the menu")
+        XCTAssertEqual(DeviceListView.menuRiskKeys(["high"], chosen: nil), ["high"])
+    }
 }

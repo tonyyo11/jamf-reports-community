@@ -9,6 +9,12 @@ versions in this repository map to git tags.
 
 ### Added
 
+- Security is one sidebar row with Security Posture, Jamf Protect and a new Jamf Security Cloud part; a workspace with one of them sees that page alone.
+- The Jamf Security Cloud part lists devices by the risk category Jamf reports, how many match your inventory, and the other collected fields as Jamf writes them.
+- Security shows how many Macs have each layer (management, Jamf Protect, Jamf Security Cloud) with each match rate and snapshot date, and every count opens Devices.
+- Devices can filter by Security Cloud risk, and a device page shows its Security Cloud record or says why it has none.
+- Jamf Protect shows open alerts by age, a Rule column on alerts, agent versions for everyone and a linked count of Macs with no Protect record.
+- Trends can chart Security Cloud Medium-risk devices.
 - Management Health reads three more lists from Jamf Pro with jamf-cli 1.38.0 or later, collected with the weekly device scan (Read Computers): each Mac's certificates, local accounts and storage. Six new findings come from them: Identity certificate expired, Identity certificate expiring (inside `thresholds.cert_warning_days`), More than one local admin (a count, not a gap), Admin without FileVault access, Boot volume at warning and Boot volume at critical (`thresholds.warning_disk_percent` and `critical_disk_percent`, 80 and 90). They show on the Health Audit's Management health card, as reasons in Devices and in the workbook. Only certificate expiry dates and statuses, account counts and the boot drive's size and use are saved, never a certificate name, subject, serial number or fingerprint, a username, full name or home folder, or a disk's model or serial number. A Mac a list did not report is not counted, never counted as clear. Jamf School workspaces have none of this.
 - The daily summary records how many Macs have an identity certificate expiring, more than one local admin and a boot volume at the warning or critical level, the same counts as the Management Health findings. Each is left out until its list has been collected, and on Jamf School.
 - Jamf Protect's data forwarding destinations (Amazon S3, Microsoft Sentinel, Sentinel v2: on or off), data retention (days for the database log, database alerts and cold alerts, with record counts and when it was last updated) and configuration freeze are collected with jamf-cli 1.38.0 or later and shown on the new Protect Settings workbook tab. Only on or off, whole numbers and the update date are saved, never a bucket, role, key, customer or Azure ID.
@@ -87,7 +93,10 @@ versions in this repository map to git tags.
 - The value counts under Management Health (and Jamf School device health) read "Supervised ×2 · Device ×1", so a count no longer looks like part of the value.
 - The Trends chart leaves a little room below zero, so points on a 0% line no longer sit on the date labels.
 - No chart series is drawn in green any more, since green means "ok" on its own. FileVault, Jamf Protect agent behind and mobile passcode use orchid, and Firewall and mobile supervised use coral, on the Trends charts and tiles, the Overview and everywhere else a figure has a colour, including the workbook's charts and the HTML report. A version or patch title that used the old green or lime slot takes the orchid or coral one.
-- The Devices list leads each name with a small outlined glyph for the device: a laptop for a Mac, a tablet for an iPad, a phone for an iPhone, a TV for an Apple TV and a headset for a Vision Pro. A device of no known platform gets a dashed question mark. The glyph is grey and is not read out by VoiceOver, since the Platform column already says it.
+- The Devices export gains a Security Cloud risk column on workspaces with Jamf Security Cloud.
+- Recent Alerts lists open alerts first, then by severity, before the 50-alert cap.
+- The Security Posture and Jamf Protect dates come from the snapshot file name, as the rest of the app reads them.
+- The largest demo workspace now has Jamf Security Cloud.
 - An Overview score card whose figure is over your alert level now has an amber border, and its caption says so in place of the comparison day ("Below 80% · since Nov 12 (32 days measured)"), matching the Issues list. A share or score card turns red only when it falls by at least one point, so a small wobble no longer looks like a failure.
 - The Overview's Recent Activity table ends after its last Mac instead of padding with empty rows, and at the narrowest window every column stays in view (it no longer has a Department column; the workbook keeps it). Its Failed Rules column shows each count in a neutral pill and keeps PASS in teal, because how many rules a Mac fails depends on the size of the baseline.
 - The Overview's Since last collect card puts the rows that changed first and folds the rest behind one line: "No change since Dec 12" when nothing in a group moved, "3 more unchanged" otherwise. A count of 0 reads "No change". A change for the worse (more stale Macs, FileVault turned off, a lower agent share) is marked in amber, and improvements stay plain. The Mac counts name the day they compare with, and an agent row opens that agent's card.
@@ -173,6 +182,7 @@ versions in this repository map to git tags.
 
 ### Removed
 
+- The experimental Jamf Protect deep dive (the Kill-Chain Stage card and the per-device alert timeline) and its Settings switch; links to and hidden-screen settings for Security Posture and Jamf Protect keep working.
 - The Computers, Device Lookup, Mobile Devices and Jamf School Devices screens, replaced by Devices and each device's page. Some of what they showed has no new home: the list of snapshot files Computers read (each reading names its source and date instead), the Collect-now banner and freshness chips (the list shows the date of each source, and Refresh rereads them), the session-only "Stale after days" stepper (the stale rule in config is unchanged), Copy User Email, the risk colour key, Device Lookup's "Open Computers in Jamf Pro" button, Mobile Devices' configuration profile table (the workbook's Mobile Config Profiles tab keeps it), its managed-app count and prestage name per device, its version chart with Export PNG (Fleet shows the versions), and its Activation Lock share. Searching Jamf School devices by model or OS no longer works.
 ### Fixed
 - The Generated, Automation and Backups tables end at their last row instead of showing empty striped rows under a short list.

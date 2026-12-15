@@ -16,12 +16,8 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     static let userInfoKey = "deviceQuery"
 
     func apply(to devices: [FleetDevice], resolved: DeviceQueryInputs) -> DeviceQueryResult {
-        let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let rows = devices.filter { device in
-            (platforms.isEmpty || platforms.contains(device.platform))
-                && predicates.allSatisfy { $0.matches(device, resolved: resolved) }
-                && (needle.isEmpty || Self.searchable(device).contains(needle))
-        }
+        let needle = normalizedSearch
+        let rows = devices.filter { matches($0, needle: needle, resolved: resolved) }
         let sorted = sort.sorted(rows, reasonOrder: resolved.reasonOrder)
         guard let group else {
             return DeviceQueryResult(rows: sorted, groups: nil, total: rows.count)
@@ -29,6 +25,25 @@ struct DeviceQuery: Codable, Sendable, Equatable {
         return DeviceQueryResult(
             rows: sorted, groups: Self.groups(sorted, by: group, order: resolved.reasonOrder),
             total: rows.count)
+    }
+
+    /// How many devices `apply` keeps: the same filter, with no sort and no row array, so a
+    /// count and the list it opens cannot disagree.
+    func count(in devices: [FleetDevice], resolved: DeviceQueryInputs) -> Int {
+        let needle = normalizedSearch
+        return devices.reduce(0) { $0 + (matches($1, needle: needle, resolved: resolved) ? 1 : 0) }
+    }
+
+    private var normalizedSearch: String {
+        search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func matches(
+        _ device: FleetDevice, needle: String, resolved: DeviceQueryInputs
+    ) -> Bool {
+        (platforms.isEmpty || platforms.contains(device.platform))
+            && predicates.allSatisfy { $0.matches(device, resolved: resolved) }
+            && (needle.isEmpty || Self.searchable(device).contains(needle))
     }
 
     /// The fields Group by offers: those with at least two distinct non-empty values over the
@@ -114,6 +129,8 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
     case anyOf([DevicePredicate])
     case change(ChangeFilter)
     case noPrestage(EnrollmentSafetyNet.Stamps)
+    /// The layer's state for the device; a device with no entry for the layer matches nothing.
+    case layerState(SecurityLayer, LayerState.Kind)
 
     func matches(_ device: FleetDevice, resolved: DeviceQueryInputs) -> Bool {
         switch self {
@@ -133,6 +150,7 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         // Matches nothing while its set is still being resolved.
         case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false
         case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
+        case .layerState(let layer, let kind): return device.layers[layer]?.kind == kind
         }
     }
 
@@ -185,6 +203,9 @@ enum DeviceField: String, Codable, Sendable {
     case osMajor
     /// "15.4": the release, with "15.4.0" read as "15.4" as the macOS Distribution rows count it.
     case osRelease
+    /// The risk category of the device's Security Cloud row, keyed as the summary counts it
+    /// (`SecurityRiskRow.riskCounts`): trimmed and lower-cased; blank is none.
+    case securityCloudRisk
 
     func value(of device: FleetDevice) -> String? {
         switch self {
@@ -195,6 +216,10 @@ enum DeviceField: String, Codable, Sendable {
         case .osMajor:
             SummaryDeviceMaps.osMajorKey(platform: device.platform.rawValue, version: device.osVersion)
         case .osRelease: device.osVersion.map(OSVersionName.normalized)
+        case .securityCloudRisk:
+            device.securityCloud?.riskCategory
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+                .flatMap { $0.isEmpty ? nil : $0 }
         }
     }
 }
@@ -223,6 +248,7 @@ struct DeviceSort: Codable, Sendable, Equatable {
     static let name = "name", platform = "platform", serial = "serial", os = "os"
     static let lastContact = "lastContact", reason = "reason", user = "user", model = "model"
     static let risk = "risk"
+    static let securityCloudRisk = "securityCloudRisk"
 
     /// Missing values sort last either way; ties keep the name, then the key, order.
     func sorted(
@@ -271,6 +297,7 @@ struct DeviceSort: Codable, Sendable, Equatable {
                 .map { .number(Double($0)) }
         case Self.user: return text(device.user)
         case Self.model: return text(device.model)
+        case Self.securityCloudRisk: return text(DeviceField.securityCloudRisk.value(of: device))
         // By level, then score within it; score tops out at 100.
         case Self.risk:
             return device.riskLevel.map {
