@@ -98,4 +98,15 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(
             PageTableMetrics.contentHeight(rows: 2, rowHeight: 23), needed)
     }
+
+    /// The Generated table's column ideals: 764 pt with their spacing, so it scrolls at the
+    /// 640 pt minimum page width and not in a wide window, where its allowance was an empty band.
+    func testTheScrollerAllowanceFollowsTheWidthTheColumnsNeed() {
+        let columns: [CGFloat] = [240, 180, 44, 52, 56, 96]
+        XCTAssertEqual(PageTableMetrics.columnsWidth(columns), 764)
+        XCTAssertTrue(PageTableMetrics.scrollsSideways(columns: columns, width: 640))
+        XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: columns, width: 1_000))
+        XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: columns, width: 0), "unmeasured")
+        XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: [], width: 640))
+    }
 }

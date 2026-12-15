@@ -256,7 +256,7 @@ struct GroupsView: View {
                     }
                     .width(min: 60, ideal: 60)
                 }
-                .pageTableHeight(rows: snapshot.advancedSearchCount, scrollsSideways: true)
+                .pageTableHeight(rows: snapshot.advancedSearchCount, columns: [160, 260, 80, 60])
                 .font(.callout)
             }
         }
@@ -369,7 +369,9 @@ private struct GroupTableCard: View {
             }
         }
         .font(.callout)
-        .pageTableHeight(rows: visible.count, rowHeight: PageTableMetrics.richRowHeight, scrollsSideways: true)
+        .pageTableHeight(
+            rows: visible.count, rowHeight: PageTableMetrics.richRowHeight,
+            columns: [290, 70, 120, 60, 84, 46])
     }
 }
 

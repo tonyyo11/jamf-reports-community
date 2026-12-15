@@ -162,7 +162,7 @@ struct ReportsView: View {
                     }
                     .pageTableHeight(
                         rows: filteredReports.count, rowHeight: PageTableMetrics.reportRowHeight,
-                        scrollsSideways: true)
+                        columns: [240, 180, 44, 52, 56, 96])
                     .scrollContentBackground(.hidden)
                     // Double-click or Return opens a report, as Open does.
                     .contextMenu(forSelectionType: Report.ID.self, menu: { selection in
