@@ -564,15 +564,17 @@ private func scheduledRunSingleBody(
             let force = continuing == nil && mode.forcesCollect(
                 for: ProfileProductType.detect(from: routingConfig, profile: profile).type)
             try await ReportEngine.$runProgress.withValue(progress) {
-                try await ReportEngine.stoppingBetweenSources(profile: profile) {
-                    try await CollectRouter.run(
-                        workspace: try WorkspaceID(validating: profile),
-                        tiers: resolvedTiers,
-                        force: force,
-                        config: routingConfig,
-                        now: runStart,
-                        onLine: onLine
-                    )
+                try await ReportEngine.asScheduledRun {
+                    try await ReportEngine.stoppingBetweenSources(profile: profile) {
+                        try await CollectRouter.run(
+                            workspace: try WorkspaceID(validating: profile),
+                            tiers: resolvedTiers,
+                            force: force,
+                            config: routingConfig,
+                            now: runStart,
+                            onLine: onLine
+                        )
+                    }
                 }
             }
             // Tighten permissions on collected snapshots immediately after

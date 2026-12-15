@@ -453,12 +453,14 @@ enum ProfileService {
     @discardableResult
     static func removeLocalWorkspace(profile: String) throws -> Bool {
         let url = try confinedWorkspaceFolder(profile: profile)
+        let logKey = WorkspacePaths.dataDirOrLog(for: profile, category: .collect)
         do {
             try FileManager.default.removeItem(at: url)
-            return true
         } catch let error as NSError where error.code == NSFileNoSuchFileError {
             return false
         }
+        removeChangeLog(dataDir: logKey, profile: profile)
+        return true
     }
 
     /// Moves one local workspace folder to the Trash, under the same path checks as
@@ -472,8 +474,27 @@ enum ProfileService {
     ) throws -> Bool {
         let url = try confinedWorkspaceFolder(profile: profile)
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        let logKey = WorkspacePaths.dataDirOrLog(for: profile, category: .collect)
         try trash(url)
+        removeChangeLog(dataDir: logKey, profile: profile)
         return true
+    }
+
+    /// Removes (not trashes) the workspace's change log: an index the snapshots rebuild. The
+    /// data folder is read before the workspace folder goes (its config says where it is). A
+    /// failure is logged and the workspace removal stands.
+    private static func removeChangeLog(dataDir: URL?, profile: String) {
+        guard let dataDir else { return }
+        do {
+            try ChangeLogStore.removeWorkspace(dataDir: dataDir)
+        } catch {
+            AppLogger.collect.error(
+                """
+                removeChangeLog: \(profile, privacy: .private) log not removed: \
+                \(error.englishDescription, privacy: .private)
+                """
+            )
+        }
     }
 
     /// `profile`'s workspace folder, refused unless it resolves to a direct child of the root.
