@@ -128,6 +128,16 @@ enum DemoData {
         let sip: Int
         let firewall: Int
         let gatekeeper: Int
+
+        /// Macs of the fleet with `control` on.
+        func onCount(_ control: SecurityControl) -> Int {
+            switch control {
+            case .fileVault: fileVault
+            case .sip: sip
+            case .firewall: firewall
+            case .gatekeeper: gatekeeper
+            }
+        }
     }
     static let securityControls = SecurityControls(
         total: 524, fileVault: 513, sip: 524, firewall: 482, gatekeeper: 512)

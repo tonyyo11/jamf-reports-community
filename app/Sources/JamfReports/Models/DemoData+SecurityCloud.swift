@@ -62,8 +62,9 @@ extension DemoData {
                 category: riskCycle[(number + 3) % riskCycle.count],
                 minutesAgo: 20 + number * 41 % 1_500))
         }
-        // Story: rows for devices Jamf Pro does not manage: Android devices, two iPhones that are not enrolled, one
-        // row with no identifier, and an older row of the first Mac (the newest row wins).
+        // Story: rows for devices Jamf Pro does not manage: Android devices, two iPhones that are
+        // not enrolled, one row with no identifier, and an older row of the first Mac (the newest
+        // row wins).
         for number in 1...3 {
             objects.append(riskObject(
                 udid: String(format: "a0d00000-0000-4000-8000-%012llx", number), osType: "ANDROID",

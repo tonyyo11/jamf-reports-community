@@ -214,44 +214,44 @@ extension DemoData {
     /// The Secure Boot rule, which reports no result on any demo Mac.
     static let unknownBenchmarkRule = "os_secure_boot_verify"
     private static let fileVaultBenchmarkRule = "system_settings_filevault_enforce"
+    private static let controlBenchmarkRules: [SecurityControl: String] = [
+        .fileVault: fileVaultBenchmarkRule, .sip: "os_sip_enable",
+        .firewall: "system_settings_firewall_enable", .gatekeeper: "os_gatekeeper_enable",
+    ]
 
     /// The demo benchmark's rules with results, most failing first: the Overview's
     /// top failing rules and the four security controls.
     static let benchmarkRules: [BenchmarkRule] = {
         let controls = securityControls
-        let controlRules = [
+        let controlRules = SecurityControl.allCases.map { control in
             BenchmarkRule(
-                id: fileVaultBenchmarkRule, failing: controls.total - controls.fileVault),
-            BenchmarkRule(
-                id: "system_settings_firewall_enable", failing: controls.total - controls.firewall),
-            BenchmarkRule(
-                id: "os_gatekeeper_enable", failing: controls.total - controls.gatekeeper),
-            BenchmarkRule(id: "os_sip_enable", failing: controls.total - controls.sip),
-        ]
+                id: controlBenchmarkRules[control] ?? "",
+                failing: controls.total - controls.onCount(control))
+        }
         let topRules = topFailingRules.map { BenchmarkRule(id: $0.ruleID, failing: $0.fails) }
         return (topRules + controlRules).sorted { $0.failing > $1.failing }
     }()
 
     /// The rules each Mac in `fleetMacs` fails, in fleet order. An inventory Mac
     /// fails one top rule per five failed mSCP rules it reports, plus FileVault
-    /// when its disk is not encrypted. 209 generated Macs pass everything, so 213
-    /// pass in all, the Pass band of `complianceBands`. Each rule's remaining
-    /// failures are dealt in turn across the other generated Macs, so every rule
-    /// fails on exactly its count.
+    /// when its disk is not encrypted. A generated Mac fails the rule of each control
+    /// `controlGapsByPosition` gives it, so the rule and the Mac's own reading agree. 209
+    /// generated Macs pass everything, so 213 pass in all, the Pass band of
+    /// `complianceBands`. Each top rule's remaining failures are dealt in turn across the
+    /// other generated Macs that fail something, so every rule fails on exactly its count.
     static let benchmarkFailures: [Set<String>] = {
-        var failures = deviceInventory.map(inventoryBenchmarkFailures)
+        var failures = inventoryFailures
         let generated = max(fleetMacs.count - failures.count, 0)
-        let passing = (complianceBands.first?.count ?? 0) - failures.filter(\.isEmpty).count
+        failures += [Set<String>](repeating: [], count: generated)
+        for (position, controls) in controlGapsByPosition {
+            failures[position].formUnion(controls.compactMap { controlBenchmarkRules[$0] })
+        }
         var remaining: [String: Int] = [:]
         for rule in benchmarkRules {
             let taken = failures.filter { $0.contains(rule.id) }.count
             remaining[rule.id] = max(rule.failing - taken, 0)
         }
-        failures += [Set<String>](repeating: [], count: generated)
-        // A fixed stride through the generated Macs picks the ones that pass.
-        let pool = (0..<generated)
-            .filter { ($0 * 41) % generated >= passing }
-            .map { $0 + deviceInventory.count }
+        let pool = failingGeneratedPositions
         guard !pool.isEmpty else { return failures }
         var cursor = 0
         for rule in benchmarkRules {
@@ -262,6 +262,66 @@ extension DemoData {
             cursor = (cursor + count) % pool.count
         }
         return failures
+    }()
+
+    private static let inventoryFailures = deviceInventory.map(inventoryBenchmarkFailures)
+
+    /// `fleetMacs` positions of the generated Macs that fail some rule: a fixed stride through
+    /// the generated Macs picks the ones that pass.
+    private static let failingGeneratedPositions: [Int] = {
+        let generated = max(fleetMacs.count - deviceInventory.count, 0)
+        let passing = (complianceBands.first?.count ?? 0)
+            - inventoryFailures.filter(\.isEmpty).count
+        return (0..<generated)
+            .filter { ($0 * 41) % generated >= passing }
+            .map { $0 + deviceInventory.count }
+    }()
+
+    /// The controls each generated Mac fails, by `fleetMacs` position: the Macs that
+    /// `controlGapsByOSMajor` counts on each macOS major version, 65 gaps in all with the
+    /// inventory Macs' own, so a Mac's reading, the Posture counts and the benchmark rules
+    /// agree. A gap falls on a Mac that fails something anyway; a Mac with two is out of
+    /// Firewall plus FileVault or Gatekeeper.
+    static let controlGapsByPosition: [Int: Set<SecurityControl>] = {
+        var left = Dictionary(uniqueKeysWithValues: SecurityControl.allCases.map {
+            ($0, securityControls.total - securityControls.onCount($0))
+        })
+        var inventoryGapMacs: [Int: Int] = [:]
+        for record in deviceInventory {
+            let readings = SecurityControlPolicy.default.readings(of: record)
+            let off = readings.filter { $0.value == false }
+            for control in off.keys { left[control, default: 0] -= 1 }
+            let major = ComplianceBandingService.parseOSMajor(record.osVersion) ?? 0
+            inventoryGapMacs[major, default: 0] += off.isEmpty ? 0 : 1
+        }
+        var twoGap: [Int] = [], oneGap: [Int] = []
+        for row in controlGapsByOSMajor {
+            let ones = row.macsByGapCount[1], twos = row.macsByGapCount[2]
+            let need = ones + twos - (inventoryGapMacs[row.osMajor] ?? 0)
+            let candidates = failingGeneratedPositions.filter {
+                fleetMacs[$0].osMajor == row.osMajor
+            }
+            guard need > 0, !candidates.isEmpty else { continue }
+            let step = max(candidates.count / need, 1)
+            let picked = (0..<need).compactMap { candidates[safe: $0 * step] }
+            twoGap += picked.prefix(twos)
+            oneGap += picked.dropFirst(twos)
+        }
+        var gaps: [Int: Set<SecurityControl>] = [:]
+        for (number, position) in twoGap.enumerated() {
+            let second: SecurityControl = number % 2 == 0 ? .gatekeeper : .fileVault
+            gaps[position] = [.firewall, second]
+            left[.firewall, default: 0] -= 1
+            left[second, default: 0] -= 1
+        }
+        let pool = SecurityControl.allCases.flatMap {
+            [SecurityControl](repeating: $0, count: max(left[$0] ?? 0, 0))
+        }
+        // Stride 13 is coprime to the pool's 50, so it deals every control and mixes them.
+        for (number, position) in oneGap.enumerated() where !pool.isEmpty {
+            gaps[position] = [pool[(number * 13) % pool.count]]
+        }
+        return gaps
     }()
 
     /// mSCP rules failed by the `deviceInventory` Macs that fail any, by record id.

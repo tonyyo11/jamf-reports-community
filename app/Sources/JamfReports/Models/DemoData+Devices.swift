@@ -25,20 +25,21 @@ extension DemoData {
         return facts
     }
 
-    /// The Macs the Devices store lists: all 524 of the fleet, so its layer counts and the
-    /// summary's read the same inventory. The first eight are `deviceSnapshot`'s own records; the
-    /// rest are the Offline Outreach records with healthy security readings, inventoried when
-    /// they last checked in.
+    /// The Macs the Devices store lists and the Stale devices screen reads: all 524 of the fleet,
+    /// so every screen counts one inventory. The first nine are `deviceSnapshot`'s own records;
+    /// the rest are the Offline Outreach records, inventoried when they last checked in, with the
+    /// control readings `controlGapsByPosition` gives them (bootstrap token escrowed on every one).
     static let fleetInventory: DeviceInventorySnapshot = {
         var snapshot = deviceSnapshot
         let known = deviceSnapshot.devices.count
-        snapshot.devices += outreachRecords.dropFirst(known).map { record in
+        snapshot.devices += outreachRecords.enumerated().dropFirst(known).map { position, record in
             var record = record
+            let gaps = controlGapsByPosition[position] ?? []
             record.lastInventory = record.lastContact
-            record.fileVault = "Encrypted"
-            record.sip = "Enabled"
-            record.firewall = "Enabled"
-            record.gatekeeper = "Enabled"
+            record.fileVault = gaps.contains(.fileVault) ? "Not Enabled" : "Encrypted"
+            record.sip = gaps.contains(.sip) ? "Disabled" : "Enabled"
+            record.firewall = gaps.contains(.firewall) ? "Disabled" : "Enabled"
+            record.gatekeeper = gaps.contains(.gatekeeper) ? "Disabled" : "Enabled"
             record.bootstrapToken = "Escrowed"
             return record
         }
