@@ -331,17 +331,14 @@ final class CountLinkParityTests: XCTestCase {
             linked += 1
         }
         XCTAssertGreaterThan(linked, 0)
-        // The demo summary stands for a larger fleet than the demo inventory, so they differ.
+        // The demo store lists the whole fleet, so the list agrees with the summary's count.
         let fifteen = try XCTUnwrap(mac.versions.first { $0.key == "macOS 15" })
         let query = try XCTUnwrap(mac.query(for: fifteen))
         let count = await listed(query, in: store)
-        XCTAssertEqual(count, 6)
-        XCTAssertEqual(
-            sentence(query, listed: count),
-            "That count was 385 when data was collected. "
-                + "This list shows 6 from the device inventory.")
+        XCTAssertEqual(count, fifteen.count)
+        XCTAssertNil(sentence(query, listed: count))
         let onFifteen = store.devices.filter { $0.platform == .macOS && $0.osVersion?.hasPrefix("15") == true }
-        XCTAssertEqual(onFifteen.count, 6, "the major matches every 15.x, not one version")
+        XCTAssertEqual(onFifteen.count, fifteen.count, "the major matches every 15.x, not one version")
     }
 
     func testSchoolVersionRowsMatchSchoolDevices() async throws {
