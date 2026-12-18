@@ -131,8 +131,18 @@ Paths are under `app/Sources/JamfReports/` unless they start with `app/`, `docs/
 10. **Whether the security summary's total equals Managed + Unmanaged Computers is open.**
     **Proven:** the committed fixture `overview.json` reads Managed Computers 101 and Unmanaged
     Computers 0, and the fixture `security.json` summary reads `total_devices` 101. That agrees
-    only because the unmanaged count is zero; it cannot show equality. Step 1 of the plan measures
-    it on a saved NFR snapshot before any figure depends on it.
+    only because the unmanaged count is zero; it cannot show equality. **Measured (Step 1, proven,
+    2026-12-17, the saved NFR Pro workspace, read only, aggregates only):** the workspace has 5 Macs,
+    all managed (overview Managed Computers 5, Unmanaged Computers 0; `security` `total_devices` 5),
+    1 mobile device. The snapshot holds no unmanaged Mac, so it cannot say whether `total_devices`
+    equals Managed + Unmanaged or Managed alone. `keptMacTotal` therefore keeps its "already
+    excludes" branch (Decision 4) and the question stays **open** until a snapshot with an unmanaged
+    Mac is read. What the snapshot does show: the 5 `security` `device` rows are the whole fleet
+    (5 of 5 join to `computers` by serial, and each row carries a value for every control, not only
+    failures); the `computers` and `device-compliance` managed flags agree on 5 of 5 (so how often
+    they disagree is unmeasured, **open**); `FileVault` reads empty (not reported) on all 5 device
+    rows; `ea-results` rows carry the device name, the EA name and the value, no Jamf ID and no
+    serial (340 rows over 5 Macs).
 11. **`freshSummaryIsBetter` can keep a stale basis.** **Read** (`Engine/ReportEngine.swift:589-640`):
     a run that lands no live source keeps the same-day summary unless it offers one of the listed
     upgrades. Flipping the switch and re-running without a fresh collect would keep the day's old
@@ -320,6 +330,12 @@ Each decision gives the options, the recommendation first, and where the recomme
     adoption chart (`ReportEngine.swift:1577`), the Overview OS distribution
     (`OverviewLiveData.swift:160`) and Present (`PresentController.swift:237`) stay on
     `inventory-summary` and are captioned whole fleet; promoting them is a later request.
+    **Step 1 gate result (proven on the NFR snapshot above):** the `security` `device` rows list
+    every Mac with a value per control and carry the serial, so the security shares stay
+    conditional-and-recountable. `ea-results` rows carry the device name only, so agent coverage,
+    the mSCP universe and the compliance proxy move to the aggregate list (whole fleet, captioned);
+    the metric table's "C (needs `ea-results` join)" rows are then unaffected by the scope, and
+    `securityWholeFleet` covers them. A join by device name is not made (names are not unique).
     *Aggregate* (whole fleet, captioned "includes unmanaged Macs: Jamf Pro reports this figure
     for the whole fleet"): patch coverage per title and `PatchStatusService.fleetCompliancePct`, the
     `overview` rows, the `os_version` rows of `security`, group member counts, policy and profile
