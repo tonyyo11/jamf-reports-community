@@ -139,6 +139,53 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         XCTAssertEqual(signals.fallbackNotify?.url, "https://hooks.example.test/abc")
     }
 
+    /// A stand-down is skipped on purpose, not a product refusal: no `refusedLine`, no `refused`.
+    func testAStandDownIsSkippedWithNoRefusedLine() async throws {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .collect)
+        signals.teeing { _ in }(.init(
+            timestamp: Date(), level: .info,
+            text: ReportEngine.standDownLine(reason: "a peer collected recently")))
+        let outcome = await signals.finishSuccess()
+        XCTAssertEqual(outcome, .skipped)
+        let json = try status(.collect)
+        XCTAssertEqual(json["outcome"] as? String, "skipped")
+        XCTAssertNil(json["refused"])
+        let log = try String(
+            contentsOf: try XCTUnwrap(signals.recorder?.logURL), encoding: .utf8)
+        XCTAssertFalse(log.contains(ScheduledRunRecorder.refusedLine), log)
+    }
+
+    /// The reader goes away mid-run (`| head`): the run still finishes its record and gives the
+    /// lock back, instead of dying with 141 holding it.
+    func testAClosedStdoutMidRunFinishesTheRecordAndReleasesTheLock() async throws {
+        signal(SIGPIPE, SIG_IGN)
+        var fds: [Int32] = [0, 0]
+        XCTAssertEqual(pipe(&fds), 0)
+        close(fds[0])
+        defer { close(fds[1]) }
+        let writeEnd = fds[1]
+        let lock = TickLock(url: root.appendingPathComponent(".tick.lock"))
+        let profile = self.profile
+        let outcome = try await CLIRun.exclusively(profile: profile, lock: lock) {
+            let signals = CLIRunSignals.begin(profile: profile, kind: .collect)
+            let onLine = signals.teeing {
+                CLIRun.write(CLIRun.renderedLogLine($0), to: FileHandle(
+                    fileDescriptor: writeEnd, closeOnDealloc: false))
+            }
+            for _ in 0..<64 {
+                onLine(.init(
+                    timestamp: Date(), level: .info, text: String(repeating: "x", count: 4096)))
+            }
+            return await signals.finishSuccess()
+        }
+        XCTAssertEqual(outcome, .ok)
+        XCTAssertEqual(try status(.collect)["outcome"] as? String, "ok")
+        guard case .acquired(let hold) = lock.claim() else {
+            return XCTFail("the lock was not given back")
+        }
+        hold.release()
+    }
+
     // MARK: - the output seam
 
     func testWriteAllToAClosedReaderReturnsInsteadOfRaising() throws {

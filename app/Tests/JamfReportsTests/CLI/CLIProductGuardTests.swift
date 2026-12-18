@@ -155,6 +155,23 @@ final class CLIProductGuardTests: XCTestCase {
         XCTAssertTrue(refusal?.contains("config.yaml does not decode") == true, refusal ?? "nil")
     }
 
+    /// The auto-remediation and catch-up collects run no collect on an undecodable config.yaml.
+    func testRemediationAndCatchUpSkipAnUndecodableConfig() async throws {
+        let broken = "school-broken-4"
+        try writeBroken(broken)
+        let calls = ProductGuardLines()
+        let remediated = await WorkspaceStore.remediateOne(
+            profile: broken, tiers: [.refresh], collect: { profile, _, _ in
+                calls.add(.init(timestamp: Date(), level: .info, text: profile))
+            })
+        XCTAssertFalse(remediated)
+        let refused = await WorkspaceStore.catchUpOne(broken) { profile, _ in
+            calls.add(.init(timestamp: Date(), level: .info, text: profile))
+        }
+        XCTAssertFalse(refused)
+        XCTAssertEqual(calls.all, [], "no collect ran")
+    }
+
     /// `fail` and the thrown refusals print the decode error, which can quote a config value.
     func testUndecodableConfigTextIsRedacted() {
         struct Quoting: Error, CustomStringConvertible {

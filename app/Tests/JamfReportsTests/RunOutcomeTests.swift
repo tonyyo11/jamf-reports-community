@@ -1,3 +1,4 @@
+import ArgumentParser
 import XCTest
 @testable import JamfReports
 
@@ -31,6 +32,15 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(RunOutcome.failed.exitCode(passthrough: 3), 3, "jamf-cli's own code")
         XCTAssertEqual(RunOutcome.failed.exitCode(passthrough: 7), 7, "a backup's partial export")
         XCTAssertEqual(RunOutcome.failed.exitCode(passthrough: -2), 1, "a timeout, not 254")
+    }
+
+    /// `CLIRun.finish`: ok and skipped return, partial throws exit 7 (failed ends the process).
+    func testCLIRunFinishExitsSevenForPartial() throws {
+        XCTAssertNoThrow(try CLIRun.finish(.ok, partial: "p", failed: "f"))
+        XCTAssertNoThrow(try CLIRun.finish(.skipped, partial: "p", failed: "f"))
+        XCTAssertThrowsError(try CLIRun.finish(.partial, partial: "p", failed: "f")) {
+            XCTAssertEqual(($0 as? ExitCode)?.rawValue, 7)
+        }
     }
 
     /// The one backup rule the CLI and the scheduled path share.

@@ -17,6 +17,7 @@ final class CLIWorkspaceSeamTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        ProfileAuthMethod.invalidateCache()
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         try? FileManager.default.removeItem(at: root)
     }
@@ -34,6 +35,18 @@ final class CLIWorkspaceSeamTests: XCTestCase {
             atPath: dir.appendingPathComponent("config.yaml").path))
         XCTAssertEqual(try mode(dir), 0o700)
         XCTAssertEqual(try mode(dir.appendingPathComponent("automation/logs")), 0o700)
+    }
+
+    /// D9: the config `ensureWorkspace` writes for a School profile is read back, so the first
+    /// collect routes as School, not as Jamf Pro on a nil config.
+    func testAFirstCollectOfASchoolProfileRoutesAsSchool() async throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        let config = try await Collect.prepared(profile: "fresh-school")
+        XCTAssertEqual(
+            ProfileProductType.detect(from: config, profile: "fresh-school").type, .jamfSchool)
+        XCTAssertNil(Collect.refusal(profile: "fresh-school", config: config))
+        let dir = try XCTUnwrap(ProfileService.workspaceURL(for: "fresh-school"))
+        XCTAssertEqual(try mode(dir), 0o700)
     }
 
     func testScaffoldInsideTheRootUsesTheWorkspaceSeam() async throws {

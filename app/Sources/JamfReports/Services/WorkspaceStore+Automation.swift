@@ -1251,7 +1251,8 @@ extension WorkspaceStore {
     }
 
     /// True when the collect was refused, which is standing down rather than a failure.
-    nonisolated private static func catchUpOne(
+    /// Internal for tests.
+    nonisolated static func catchUpOne(
         _ profile: String, collect: CatchUpCollector
     ) async -> Bool {
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.

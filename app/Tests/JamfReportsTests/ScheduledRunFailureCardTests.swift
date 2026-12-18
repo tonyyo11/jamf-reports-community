@@ -44,6 +44,8 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         JamfCLIInstaller.installedVersionProbe = { "1.28.0" }
         let outcome = await runSchedule(schedule(.snapshotOnly), verbose: false)
         XCTAssertEqual(outcome.exitCode, 1)
+        XCTAssertEqual(outcome.outcome, .failed, "progress.outcome reaches the carrier")
+        XCTAssertEqual(outcome.processExitCode, 1)
         XCTAssertEqual(WebhookCapture.posted.count, 1)
         XCTAssertTrue(WebhookCapture.posted.first?.contains("Failed") == true)
     }
