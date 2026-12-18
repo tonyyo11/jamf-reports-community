@@ -90,12 +90,14 @@ struct FleetScope: Sendable, Equatable {
     /// The one place a kept Mac total is made. `aggregate` is the `security` summary's
     /// `total_devices` (else the `inventory-summary` sum); `macsLeftOut` counts the rows this
     /// login can read. When the aggregate already leaves unmanaged Macs out nothing is
-    /// subtracted: `alreadyExcludes` is true when it equals Jamf's Managed Computers.
+    /// subtracted: `alreadyExcludes` is true when it equals Jamf's Managed Computers. More rows
+    /// left out than the aggregate holds means the two disagree: nil (a dash and the unreadable
+    /// caption), never a clamped zero.
     static func keptMacTotal(
         aggregate: Int, macsLeftOut: Int, aggregateAlreadyExcludes: Bool = false
-    ) -> Int {
+    ) -> Int? {
         guard !aggregateAlreadyExcludes else { return aggregate }
-        return max(0, aggregate - macsLeftOut)
+        return macsLeftOut > aggregate ? nil : aggregate - macsLeftOut
     }
 
     // MARK: - The Devices list

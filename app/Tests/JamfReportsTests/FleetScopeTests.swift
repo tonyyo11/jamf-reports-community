@@ -107,7 +107,8 @@ final class FleetScopeTests: XCTestCase {
 
     func testKeptMacTotal() {
         XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 600, macsLeftOut: 40), 560)
-        XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 9), 0, "never negative")
+        XCTAssertNil(FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 9), "not a clamped zero")
+        XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 5), 0)
         XCTAssertEqual(
             FleetScope.keptMacTotal(
                 aggregate: 560, macsLeftOut: 40, aggregateAlreadyExcludes: true), 560)
