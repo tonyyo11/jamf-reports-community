@@ -135,20 +135,23 @@ struct Collect: AsyncParsableCommand {
         // profile that belongs to another product.
         if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
         let tiers = try CLIRun.parseTiers(tiers)
-        let (refusal, outcome) = try await CLIRun.exclusively(profile: profile) {
+        let (stop, outcome) = try await CLIRun.exclusively(profile: profile) {
             () -> (String?, RunOutcome) in
             // The same seam the GUI's collect creates a new profile's workspace through. Its
             // config.yaml decides the route, so it is read again afterwards: a first collect
             // of a School profile would otherwise route as Jamf Pro (D9).
-            let created = try await Self.prepared(profile: profile)
+            let created: ReportConfig?
+            do { created = try await Self.prepared(profile: profile) } catch let error
+                as UndecodableConfig { return (error.description, .failed) }
             if let refusal = Self.refusal(profile: profile, config: created) {
                 return (refusal, .skipped)
             }
             return (nil, try await Self.perform(
                 profile: profile, tiers: tiers, force: force, config: created))
         }
-        // After the lock is given back: `fail` and `finish` can end the process.
-        if let refusal { CLIRun.fail(refusal) }
+        // After the lock is given back: `fail` and `finish` can end the process. A refusal and
+        // an undecodable config exit 1 (a thrown `ValidationError` would exit 64 with usage).
+        if let stop { CLIRun.fail(stop) }
         try CLIRun.finish(
             outcome,
             partial: "collect for '\(profile)' is incomplete; the lines above say which sources "
@@ -161,9 +164,12 @@ struct Collect: AsyncParsableCommand {
         let bridge = await MainActor.run { CLIBridge() }
         try await bridge.ensureWorkspace(profile: profile, onLine: CLIRun.printLogLine)
         do { return try routingConfig(profile: profile) } catch {
-            throw ValidationError(CLIRun.undecodableConfigText(error))
+            throw UndecodableConfig(description: CLIRun.undecodableConfigText(error))
         }
     }
+
+    /// The workspace's config.yaml exists and does not decode; `run()` fails it with exit 1.
+    struct UndecodableConfig: Error, CustomStringConvertible { let description: String }
 
     /// The collect itself, in a Needs attention scope of its own, returning its outcome.
     /// `proCollect` is the test seam.
