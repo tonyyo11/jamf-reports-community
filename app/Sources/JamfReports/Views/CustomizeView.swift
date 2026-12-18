@@ -140,9 +140,10 @@ struct CustomizeView: View {
         PageHeader(
             kicker: L("Report Options"),
             title: L("Customize Reports"),
-            subtitle: L("Chart and HTML options for generated reports, and where to change what else a report shows")
+            subtitle: L("Chart and HTML options for generated reports, and where to change what else a report shows"),
+            wrapsTrailing: true
         ) {
-            HStack(spacing: 8) {
+            WrappingRow {
                 PNPButton(
                     title: L("How to customize"),
                     icon: "questionmark.circle",
