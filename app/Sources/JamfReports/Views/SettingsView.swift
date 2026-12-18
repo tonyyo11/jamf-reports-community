@@ -71,7 +71,7 @@ struct SettingsView: View {
                 if ModelAvailability.platformSupported {
                     aiInsightsCard
                 }
-                sidebarVisibilityCard
+                SidebarVisibilityCard()
                 appUpdatesCard
                 aboutCard
             }
@@ -758,11 +758,6 @@ struct SettingsView: View {
 
     // MARK: - Sidebar visibility
 
-    /// Lets the user hide tabs they don't use. Backed by `@AppStorage`
-    /// (parsed/serialized via `TabVisibility`). Grouped by the same sidebar
-    /// sections so the layout mirrors what the user sees on the left.
-    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
-
     /// Defaults that fan out across every trend-aware screen. Stored as raw
     /// strings so adding new `TrendRange` cases later doesn't shift saved prefs.
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
@@ -838,7 +833,6 @@ struct SettingsView: View {
     private var skipExpensiveManaged: Bool {
         ManagedPreference.isForced("skipExpensiveCollections")
     }
-    private var hiddenTabsManaged: Bool { ManagedPreference.isForced("hiddenTabs") }
 
     /// The app is also the `jamf-reports` command-line tool (one binary, installed from the
     /// Command-line tool card above); jamf-cli, which supplies the data, is separate.
@@ -1185,12 +1179,41 @@ struct SettingsView: View {
         }
     }
 
-    /// The inventory tab as the sidebar names it.
-    private var inventoryTabLabel: String {
-        Tab.devices.label
+    /// The tabs no switch can hide, as the sidebar names them, in sidebar order.
+    nonisolated static var coreTabNames: String {
+        Tab.sidebarOrder.filter(\.isCoreTab).map(\.label).joined(separator: ", ")
     }
 
-    private var sidebarVisibilityCard: some View {
+    /// The sidebar's own groups less the tabs that cannot be hidden and those the workspace
+    /// does not have (a Jamf School workspace's Jamf Pro tabs), so a tab added to
+    /// `Tab.navGroups` gets a switch here with no second list to forget. A host has no switch
+    /// of its own: its available parts are plain rows in the host's group, under their own
+    /// labels, and hiding every one hides the row. A group left with no tab to switch is dropped.
+    nonisolated static func toggleableGroups(
+        environment: EnvironmentProducts
+    ) -> [(id: Tab.NavGroup.ID, label: String, tabs: [Tab])] {
+        let available = TabVisibility().limited(to: environment)
+        return Tab.navGroups.compactMap { group in
+            let tabs = group.items
+                .flatMap { $0.parts.isEmpty ? [$0] : $0.parts }
+                .filter { !$0.isCoreTab && available.isAvailable($0) }
+            return tabs.isEmpty ? nil : (group.id, group.label, tabs)
+        }
+    }
+
+}
+
+/// Lets the user hide tabs they don't use. Backed by `@AppStorage` (parsed/serialized via
+/// `TabVisibility`). Grouped by the same sidebar groups so the layout mirrors what the user sees
+/// on the left.
+struct SidebarVisibilityCard: View {
+    @Environment(WorkspaceStore.self) private var workspace
+    @Environment(\.colorSchemeContrast) private var contrast
+    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
+
+    private var hiddenTabsManaged: Bool { ManagedPreference.isForced("hiddenTabs") }
+
+    var body: some View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
@@ -1206,13 +1229,14 @@ struct SettingsView: View {
                           ? ManagedPreference.note : L("Restore every hidden tab to the sidebar."))
                 }
                 Text(hiddenTabsManaged ? ManagedPreference.note
-                     : "Hide dashboards you don't use. Core tabs (Overview, \(inventoryTabLabel), Data Sources, Settings) cannot be hidden.")
+                     : L("Hide dashboards you don't use. Core tabs "
+                         + "(\(SettingsView.coreTabNames)) cannot be hidden."))
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                 ForEach(
                     SettingsView.toggleableGroups(
                         environment: workspace.environmentProducts),
-                    id: \.label
+                    id: \.id
                 ) { group in
                     visibilityGroupRow(label: group.label, tabs: group.tabs)
                 }
@@ -1220,26 +1244,6 @@ struct SettingsView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sidebar visibility settings")
-    }
-
-    /// The sidebar's own groups less the tabs that cannot be hidden and those the workspace
-    /// does not have (a Jamf School workspace's Jamf Pro tabs), so a tab added to
-    /// `Tab.navGroups` gets a switch here with no second list to forget (Groups & Searches
-    /// had none). A host has no switch of its own: its available parts get a group named for
-    /// it, just before the group that held it. A group left with no tab to switch is dropped.
-    nonisolated static func toggleableGroups(
-        environment: EnvironmentProducts
-    ) -> [(label: String, tabs: [Tab])] {
-        let available = TabVisibility().limited(to: environment)
-        return Tab.navGroups.flatMap { group in
-            let hosts = group.items.filter { !$0.parts.isEmpty }.map { host in
-                (label: host.label, tabs: host.parts.filter { available.isAvailable($0) })
-            }
-            let tabs = group.items.filter {
-                $0.parts.isEmpty && !$0.isCoreTab && available.isAvailable($0)
-            }
-            return (hosts + [(label: group.label, tabs: tabs)]).filter { !$0.tabs.isEmpty }
-        }
     }
 
     private func visibilityGroupRow(label: String, tabs: [Tab]) -> some View {
@@ -1288,4 +1292,8 @@ struct SettingsView: View {
 
 #if DEBUG
 #Preview("Settings") { pagePreview(SettingsView()) }
+
+#Preview("Settings: sidebar visibility") {
+    pagePreview(SidebarVisibilityCard().padding(Theme.Metrics.pagePadH))
+}
 #endif
