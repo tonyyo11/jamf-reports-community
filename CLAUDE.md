@@ -289,6 +289,12 @@ as on CI, whatever the Mac has installed. A test that needs a jamf-cli injects a
 that is not named `jamf-cli`, since `CLIBridge.codesignGate` keys on that filename
 (`ProfileServiceCodesignGateTests` covers all three guards).
 
+Parallel sessions run `swift test` and `swift build` through
+`zsh app/scripts/swift-test-slot.zsh -- swift test` (from anywhere in a worktree): one run per
+checkout, since two runs in one `app/.build` deadlock, and at most two per machine
+(`--slots N` or `JRC_SWIFT_SLOTS`). A run that cannot start waits and says so; `--status` shows
+who holds what.
+
 Verify the app compiles before committing any Swift change:
 
 ```bash
