@@ -1,0 +1,186 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The screen services over the fleet-scope fixture (30 Macs: 4 unmanaged; 10 mobile devices, 2
+/// unmanaged): with the switch on each reads the kept devices the summary and the Devices list
+/// count, and with it off each reads what it read before the scope existed.
+@MainActor
+final class FleetScopeScreensTests: XCTestCase {
+
+    private let profile = "fleetscopescreens"
+    private var workspace: URL!
+    private var dataDir: URL!
+    private static let day: Date = {
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 12; parts.day = 17; parts.hour = 12
+        return Calendar.current.date(from: parts) ?? Date()
+    }()
+    private static let on = FleetScope(excludesUnmanaged: true)
+    private static let configText = "devices:\n  exclude_unmanaged: true\n"
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-ScopeScreens-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        workspace = workspaces.appendingPathComponent(profile, isDirectory: true)
+        dataDir = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let stamp = GoldenFleetClock.stamp(Self.day.addingTimeInterval(-3600))
+        for kind in ["computers", "device-compliance", "security", "ea-results", "overview",
+                     "mobile-devices-list"] {
+            let target = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(
+                at: TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"),
+                to: target.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        // The posture service reads the workspace's config for its score factors, as the
+        // engine's summary below does.
+        try Self.configText.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    private func summary(exclude: Bool) throws -> DailySummary {
+        let config = try ConfigLoader.loadFromString(exclude ? Self.configText : "")
+        let summaries = workspace.appendingPathComponent("summaries-\(exclude)")
+        try? FileManager.default.removeItem(at: summaries)
+        let engine = ReportEngine(config: config, dataDir: dataDir)
+        XCTAssertEqual(
+            engine.emitSummaryJSON(
+                summariesDir: summaries,
+                liveKinds: ["computers", "security", "mobile-devices-list"], day: Self.day),
+            .wrote)
+        let file = summaries.appendingPathComponent(
+            "summary_\(SummaryJSONParser.dateFormatter.string(from: Self.day)).json")
+        return try SummaryJSONParser.decode(Data(contentsOf: file))
+    }
+
+    // MARK: - Security Posture
+
+    func testSecurityPostureCountsTheKeptMacsAndScoresAsTheSummaryDoes() throws {
+        let kept = try summary(exclude: true)
+        let posture = SecurityPostureService.load(profile: profile, scope: Self.on)
+        XCTAssertEqual(posture.totalDevices, 26)
+        XCTAssertEqual(posture.totalDevices, kept.totalDevices)
+        XCTAssertEqual(posture.wholeFleetCounts?.totalDevices, 30, "P0 and P1 count every Mac")
+        let sip = try XCTUnwrap(posture.sipEnabled)
+        XCTAssertEqual(
+            try XCTUnwrap(kept.sipPct), Double(sip) / 26 * 100, accuracy: 0.11,
+            "the tile and summary.json take the share over the same Macs")
+        let score = SecurityScoreCalculator.score(
+            factors: posture.scoreFactors, measures: posture.scoreMeasures)
+        XCTAssertEqual(try XCTUnwrap(kept.securityScore), score.value, accuracy: 0.001)
+    }
+
+    func testSecurityPostureWithTheSwitchOffIsTheUnscopedRead() throws {
+        let unscoped = SecurityPostureService.load(profile: profile)
+        let off = SecurityPostureService.load(profile: profile, scope: .whole)
+        XCTAssertEqual(off, unscoped)
+        XCTAssertEqual(off.totalDevices, 30)
+        XCTAssertNil(off.wholeFleetCounts)
+        XCTAssertEqual(off.actionCounts, off.fleetCounts)
+        let whole = try summary(exclude: false)
+        XCTAssertEqual(whole.totalDevices, 30)
+        let score = SecurityScoreCalculator.score(
+            factors: off.scoreFactors, measures: off.scoreMeasures)
+        XCTAssertEqual(try XCTUnwrap(whole.securityScore), score.value, accuracy: 0.001)
+    }
+
+    func testTheScoringTabMeasuresThroughTheSameRead() {
+        let posture = SecurityPostureService.load(profile: profile, scope: Self.on)
+        let candidates = SecurityScoreFactor.nativeDefaults
+        let measured = SecurityPostureService.measures(
+            for: candidates, snapshot: posture, scope: Self.on, dataDir: dataDir,
+            config: try? ConfigLoader.loadFromString(Self.configText))
+        for factor in candidates {
+            XCTAssertEqual(
+                measured[factor.key], posture.scoreMeasures[factor.key], "\(factor.key)")
+        }
+    }
+
+    // MARK: - Overview
+
+    func testRecentActivityListsTheKeptMacsOnly() async throws {
+        let unmanagedSerials = Set((1...4).map { String(format: "FXTR02%02dFS", $0) })
+        let on = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity], scope: Self.on)
+        XCTAssertEqual(on.recentDevices.count, OverviewLiveDataLoader.recentLimit)
+        XCTAssertTrue(Set(on.recentDevices.map(\.serial)).isDisjoint(with: unmanagedSerials))
+        let off = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+        let wholeFleet = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity], scope: .whole)
+        XCTAssertEqual(off.recentDevices.map(\.id), wholeFleet.recentDevices.map(\.id))
+        XCTAssertFalse(
+            Set(off.recentDevices.map(\.serial)).isDisjoint(with: unmanagedSerials),
+            "the whole fleet's list holds them, so the scope is what removed them")
+    }
+
+    func testAgentSharesDivideByEveryMacTheScopeSawNotJustTheKeptOnes() throws {
+        let kept = try summary(exclude: true)
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: kept), 30)
+        XCTAssertEqual(kept.totalDevices, 26)
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: try summary(exclude: false)), 30)
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: nil), 0)
+    }
+
+    // MARK: - Mobile findings
+
+    func testMobileFindingsRunOverTheKeptDevicesAndDropNotManaged() throws {
+        let unscoped = mobileDevicesFindings(profile: profile, staleDays: 30, now: Self.day)
+        let off = mobileDevicesFindings(
+            profile: profile, staleDays: 30, now: Self.day, scope: .whole)
+        XCTAssertEqual(off.map(\.name), unscoped.map(\.name))
+        XCTAssertEqual(off.map(\.affected), unscoped.map(\.affected))
+        let notManaged = try XCTUnwrap(off.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
+        XCTAssertEqual(notManaged.affected, 2)
+
+        let on = mobileDevicesFindings(
+            profile: profile, staleDays: 30, now: Self.day, scope: Self.on)
+        XCTAssertNil(on.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
+        let snapshot = MobileFleetService.load(profile: profile).scoped(by: Self.on)
+        XCTAssertEqual(snapshot.snapshot.totalDevices, 8)
+        XCTAssertEqual(snapshot.leftOut, 2)
+    }
+
+    func testTheChangeIsReadAgainstADayCountedOverTheSameDevices() throws {
+        let whole = try summary(exclude: false)
+        let kept = try summary(exclude: true)
+        XCTAssertNotNil(whole.mobile)
+        let both = [whole, kept]
+        XCTAssertEqual(
+            MobileFinding.previous(in: both, before: "2026-12-18")?.date, whole.date)
+        XCTAssertEqual(
+            MobileFinding.previous(
+                in: both, before: "2026-12-18", basis: RecordedFleetScope.unmanagedOut)?.date,
+            kept.date)
+        XCTAssertNil(MobileFinding.previous(in: [whole], before: "2026-12-18", basis: "uncounted"))
+    }
+
+    func testNoKeptDeviceLeavesNoDeviceNotTheListRows() throws {
+        let source = TestFixtures.dir("fleet-scope/mobile-devices-list/mobile-devices-list.json")
+        var rows = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: source)) as? [[String: Any]])
+        for index in rows.indices {
+            var general = rows[index]["general"] as? [String: Any] ?? [:]
+            general["managed"] = false
+            rows[index]["general"] = general
+        }
+        let allUnmanaged = dataDir.deletingLastPathComponent().appendingPathComponent("all-out")
+        let kind = allUnmanaged.appendingPathComponent("mobile-devices-list", isDirectory: true)
+        try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: rows).write(
+            to: kind.appendingPathComponent("mobile-devices-list_20261217-110000.json"))
+        let loaded = MobileFleetService.load(dataDir: allUnmanaged)
+        XCTAssertEqual(loaded.totalDevices, 10)
+        let scoped = loaded.scoped(by: Self.on)
+        XCTAssertEqual(scoped.snapshot.totalDevices, 0)
+        XCTAssertEqual(scoped.leftOut, 10)
+    }
+}

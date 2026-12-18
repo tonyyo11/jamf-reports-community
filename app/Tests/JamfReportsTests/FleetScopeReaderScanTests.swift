@@ -16,6 +16,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/CoreDashboard+ManagementHealth.swift": "Management Health already leaves unmanaged Macs out (Decision 2)",
         "Engine/DeviceScanPasses.swift": "device-scan targets (Decision 7)",
         "Engine/EASheets.swift": "class A: EA tabs are ea-results rows (device name only, no ID or serial), whole fleet; computers is read only to look up a serial by name (Decision 4)",
+        "Services/CompliancePostureService.swift": "the compliance proxy: summary.json records it whole fleet (`complianceIsProxy` reads whole in `scopeBasis`), so the screen counts the same security rows (Decision 4)",
+        "Services/ExtensionAttributeService.swift": "class A: ea-results rows carry the device name only, so no row joins to the managed flag (Decision 4)",
         "Engine/MSCPChartDataBuilder.swift": "class A: reads dated ea-results snapshots only (Decision 4)",
         "Engine/ManagementReport.swift": "Management Health",
         "Engine/ReportEngine+AccountNameReduce.swift": "collect-time snapshot rewrite",
@@ -62,6 +64,10 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine+EnvironmentFinalize.swift": "matched shares count the inventory the day's marker counted",
         "Engine/ReportEngine+FleetChanges.swift": "drift counts take the setting's scope",
         "Engine/SnapshotFleetDrift.swift": "each day's rows by their own managed flag",
+        "Services/MobileFleetService.swift": "the snapshot a caller scopes with `Snapshot.scoped(by:)` (the Audit card, the HTML report); the Devices list keeps every device",
+        "Services/OverviewLiveData.swift": "Recent Activity lists the kept Macs; the OS distribution, failing rules and agent cards stay whole fleet (Decision 4)",
+        "Services/SecurityPostureService.swift": "the shares and the score count the kept Macs where the rows recount them; P0 and P1 stay whole fleet",
+        "Services/SecurityScoreInputs.swift": "the kept Macs' rows and check-ins under a scope; mSCP and agents read ea-results, whole fleet",
         "Engine/HtmlReport+FleetScope.swift": "the report's scope run, kept lists and the security basis",
         "Engine/HtmlReport+Inputs.swift": "loads every snapshot raw and the kept lists beside them; the binary-missing count, safety net and Management Health read the raw list (Decisions 6, 7)",
         "Engine/HtmlReport+Sections.swift": "names a source label only; each builder counts the list its caller passes",
@@ -77,17 +83,11 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine.swift",
         "Models/DemoData+Security.swift",
         "Models/HardwareEncryption.swift",
-        "Services/CompliancePostureService.swift",
         "Services/ConfigDoctorService.swift",
         "Services/DDMDeviceStatusService.swift",
         "Services/EAParseHealthService.swift",
-        "Services/ExtensionAttributeService.swift",
-        "Services/MobileFleetService.swift",
-        "Services/OverviewLiveData.swift",
         "Services/PeriodEAReader.swift",
         "Services/RiskScoringService.swift",
-        "Services/SecurityPostureService.swift",
-        "Services/SecurityScoreInputs.swift",
     ]
 
     private static let kinds = [
@@ -119,6 +119,32 @@ final class FleetScopeReaderScanTests: XCTestCase {
                        "classify the new reader: unfiltered with a reason, or route it through FleetScope")
         XCTAssertEqual(classified.subtracting(found).sorted(), [],
                        "no longer reads a device kind: drop it from the list")
+    }
+
+    /// Every `MobileSummary.device(` call reads a device's managed state through the one reader
+    /// (`MobileSummary.managedFlag(of:)`); each is tagged by who applies the scope to the
+    /// devices it reads. A new call fails until it is classified.
+    private static let mobileDeviceReaders: [String: (calls: Int, why: String)] = [
+        "Engine/CoreDashboard.swift": (1, "scoped: reads the rows of the workbook's kept partition"),
+        "Engine/ReportEngine+SchoolSummary.swift": (1, "pending: School (Step 9)"),
+        "Models/DemoData+Mobile.swift": (1, "pending: demo (Step 11)"),
+        "Models/SiteScope.swift": (1, "raw: site presence compares every device"),
+        "Services/FleetDeviceConverters.swift": (1, "raw: the Devices list keeps every device; its rules carry the scope"),
+        "Services/MobileFleetService+Findings.swift": (1, "scoped: over the snapshot the caller scoped"),
+        "Services/MobileFleetService.swift": (2, "scoped: over the snapshot the caller scoped"),
+    ]
+
+    func testEveryMobileDeviceReadingIsClassified() throws {
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
+        var found: [String: Int] = [:]
+        for case let relative as String in walker where relative.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
+            let calls = text.components(separatedBy: "MobileSummary.device(").count - 1
+            if calls > 0 { found[relative] = calls }
+        }
+        XCTAssertEqual(found, Self.mobileDeviceReaders.mapValues(\.calls),
+                       "classify the new MobileSummary.device( call: scoped, raw or pending")
     }
 
     func testAFileIsOnOneListOnly() {
