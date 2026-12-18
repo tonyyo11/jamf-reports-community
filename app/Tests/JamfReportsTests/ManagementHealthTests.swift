@@ -3,7 +3,8 @@ import XCTest
 @testable import JamfReports
 
 final class ManagementHealthTests: XCTestCase {
-    private let now = Date(timeIntervalSince1970: 1_794_000_000)
+    // The real clock: recordFromComputer ages check-ins from Date(), so a fixed date here drifts.
+    private let now = Date()
     private let rule = StaleRule(days: 30)
 
     private func iso(daysAgo: Int) -> String {
