@@ -766,60 +766,68 @@ private func scheduledRunSingleBody(
     }
 }
 
+/// The flags the app writes into a schedule's `--scheduled-run` arguments, read in one place.
+/// A bad value means a hand-written caller, so it is a usage error (exit 64), not a default.
+/// Flags a plist written before 2.8 omits (`--mode`, `--tiers`, `--label`) stay optional.
+struct ScheduledRunArguments {
+    var modeArg: String?
+    var mode: Schedule.RunMode = .jamfCLIOnly
+    var tiers: Set<CollectionTier>?
+    var label: String?
+    var excludeProfiles: String?
+
+    static func parse(_ args: [String], allProfiles: Bool) throws -> ScheduledRunArguments {
+        var parsed = ScheduledRunArguments()
+        if let raw = try value(of: "--mode", in: args) {
+            guard let mode = Schedule.RunMode(stored: raw) else {
+                throw ValidationError("--mode '\(raw)' is not a run mode.")
+            }
+            parsed.modeArg = raw
+            parsed.mode = mode
+        }
+        if let raw = try value(of: "--tiers", in: args) {
+            let tiers = try CLIRun.tierTokens(raw)
+            parsed.tiers = tiers.isEmpty ? nil : tiers
+        }
+        if let raw = try value(of: "--label", in: args) {
+            guard LaunchAgentWriter.isValidLabel(raw) else {
+                throw ValidationError("--label '\(raw)' is not a valid agent label.")
+            }
+            parsed.label = raw
+        }
+        if allProfiles, let raw = try value(of: "--exclude-profiles", in: args) {
+            if let bad = ProfileService.invalidExclusions(raw).first {
+                throw ValidationError("--exclude-profiles name '\(bad)' is not a valid profile.")
+            }
+            parsed.excludeProfiles = raw
+        }
+        return parsed
+    }
+
+    /// The value after `flag`; nil when the flag is absent, an error when it has none.
+    private static func value(of flag: String, in args: [String]) throws -> String? {
+        guard let idx = args.firstIndex(of: flag) else { return nil }
+        guard idx + 1 < args.count, isFlagValue(args[idx + 1]) else {
+            throw ValidationError("\(flag) needs a value.")
+        }
+        return args[idx + 1]
+    }
+}
+
 @Sendable
 private func scheduledRun(profile: String) async -> Int32 {
     let args = CommandLine.arguments
     let verbose = args.contains("--verbose")
     let allProfiles = args.contains("--all-profiles")
-    // Legacy plists (pre-PR-20) omit --mode; fall back to jamf-cli-only so the
-    // existing behavior is preserved verbatim. The retired csv-assisted reads as jamf-cli-full.
-    let modeArg: String? = {
-        guard let idx = args.firstIndex(of: "--mode"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]) else { return nil }
-        return args[idx + 1]
-    }()
-    let mode = modeArg.flatMap(Schedule.RunMode.init(stored:)) ?? .jamfCLIOnly
-
-    // PR-23 T-20: --tiers <csv> pins the collect tier set. Absent (pre-PR-23
-    // plists) → nil, and scheduledRunSingle falls back to the mode default.
-    // Unknown tokens are dropped; an all-unknown CSV resolves to nil.
-    let tiers: Set<CollectionTier>? = {
-        guard let idx = args.firstIndex(of: "--tiers"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]) else {
-            return nil
-        }
-        var parsed: Set<CollectionTier> = []
-        for token in args[idx + 1].split(separator: ",") {
-            let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let tier = CollectionTier(rawValue: trimmed) { parsed.insert(tier) }
-        }
-        return parsed.isEmpty ? nil : parsed
-    }()
-
-    // --label <agent-label> names the per-run record in automation/ so Run
-    // History and the Schedules screen attribute the run to its schedule.
-    // Absent on plists written before the recorder existed; the run is then
-    // recorded under a profile+mode fallback label.
-    let label: String? = {
-        guard let idx = args.firstIndex(of: "--label"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]),
-              LaunchAgentWriter.isValidLabel(args[idx + 1]) else {
-            return nil
-        }
-        return args[idx + 1]
-    }()
-
-    // --exclude-profiles <csv> drops profiles from the run-time-discovered set
-    // (run-time exclusion — never a positive --multi-profiles list, so a
-    // managed all-profiles agent still picks up profiles added later).
-    let excludeArg: String? = {
-        guard allProfiles,
-              let idx = args.firstIndex(of: "--exclude-profiles"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]) else {
-            return nil
-        }
-        return args[idx + 1]
-    }()
+    let parsed: ScheduledRunArguments
+    do {
+        parsed = try ScheduledRunArguments.parse(args, allProfiles: allProfiles)
+    } catch {
+        fputs("error: \(error)\n", stderr)
+        return 64
+    }
+    let (modeArg, mode, tiers, label, excludeArg) =
+        (parsed.modeArg, parsed.mode, parsed.tiers, parsed.label, parsed.excludeProfiles)
     let schedule = Schedule(
         name: label ?? mode.rawValue, profile: profile, schedule: "manual", cadence: "custom",
         mode: mode, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
@@ -1192,6 +1200,10 @@ package func runJamfReports() async {
         let code = Task.detached { await scheduledRun(profile: profile) }
         let exitCode = await code.value
         exit(exitCode)
+    } else if cliArgs.count > 1, cliArgs[1] == "--scheduled-run" {
+        // Falling through would open the GUI in an unattended run.
+        fputs("error: --scheduled-run needs --profile <slug>\n", stderr)
+        exit(64)
     } else if cliArgs.count > 1, JamfReportsCLI.routesToCLI(cliArgs[1]) {
         // Included CLI: `jamf-reports <subcommand> …` (Sources/JamfReports/CLI/). Any word
         // lands here, so ArgumentParser rejects a removed or mistyped subcommand.

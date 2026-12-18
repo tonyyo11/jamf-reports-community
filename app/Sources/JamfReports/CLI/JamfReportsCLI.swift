@@ -15,6 +15,7 @@ struct JamfReportsCLI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "jamf-reports",
         abstract: "Generate Jamf Pro and Jamf School fleet reports from the command line.",
+        version: AppVersionState.currentVersion,
         subcommands: [
             Generate.self, Collect.self, Html.self, Backup.self, Scaffold.self,
             Check.self, Capabilities.self, DiagnosticBundleCommand.self, Device.self,
@@ -36,12 +37,14 @@ struct JamfReportsCLI: AsyncParsableCommand {
         subcommandNames.contains(arg) || ["help", "--help", "-h", "--version"].contains(arg)
     }
 
-    /// `runJamfReports()`'s CLI-vs-GUI test for `argv[1]`: a known subcommand or help flag, or
-    /// any word that is not a flag, so ArgumentParser rejects a removed or mistyped subcommand
-    /// instead of the app opening (#207 G31). Launch Services arguments (`-psn_…`, `-NS…`,
-    /// `-Apple…`) start with `-` and still open the GUI.
+    /// `runJamfReports()`'s CLI-vs-GUI test for `argv[1]`: a known subcommand or help flag, any
+    /// word that is not a flag, or a double-dash flag, so ArgumentParser rejects a removed or
+    /// mistyped subcommand or `--word` with exit 64 instead of the app opening (#207 G31).
+    /// Launch Services arguments (`-psn_…`, `-NS…`, `-Apple…`) start with one dash and still
+    /// open the GUI; no GUI launch flag has two.
     static func routesToCLI(_ firstArgument: String) -> Bool {
         isKnownSubcommand(firstArgument) || !firstArgument.hasPrefix("-")
+            || firstArgument.hasPrefix("--")
     }
 
     /// `argv[1]` only: help and version are read-only and must work for a policy author or a
@@ -70,14 +73,28 @@ struct JamfReportsCLI: AsyncParsableCommand {
 
 /// Shared CLI helpers — tier parsing, log-line stream routing, fatal exit.
 enum CLIRun {
-    /// Parse a `--tiers refresh,inventory,scan` CSV into a `CollectionTier` set;
-    /// nil or all-unrecognized → every tier (the engine default).
-    static func parseTiers(_ csv: String?) -> Set<CollectionTier> {
-        guard let csv else { return Set(CollectionTier.allCases) }
-        let tiers = csv.split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .compactMap { CollectionTier(rawValue: $0) }
-        return tiers.isEmpty ? Set(CollectionTier.allCases) : Set(tiers)
+    /// Parse a `--tiers refresh,inventory,scan` CSV into a `CollectionTier` set; nil or no
+    /// tokens → every tier (the engine default). A token that is not a tier is a usage error
+    /// (exit 64), not a dropped word that widens the run.
+    static func parseTiers(_ csv: String?) throws -> Set<CollectionTier> {
+        let tiers = try tierTokens(csv)
+        return tiers.isEmpty ? Set(CollectionTier.allCases) : tiers
+    }
+
+    /// The tiers `csv` names, empty for nil or no tokens; throws on an unknown token. The one
+    /// reader for `collect --tiers`, `schedules add --tiers` and `--scheduled-run --tiers`.
+    static func tierTokens(_ csv: String?) throws -> Set<CollectionTier> {
+        var tiers: Set<CollectionTier> = []
+        for token in (csv ?? "").split(separator: ",") {
+            let name = token.trimmingCharacters(in: .whitespaces)
+            if name.isEmpty { continue }
+            guard let tier = CollectionTier(rawValue: name) else {
+                let valid = CollectionTier.allCases.map(\.rawValue).joined(separator: ", ")
+                throw ValidationError("Unknown tier '\(name)'. Valid tiers: \(valid).")
+            }
+            tiers.insert(tier)
+        }
+        return tiers
     }
 
     /// Route engine log lines: warnings/errors → stderr, progress/ok → stdout.

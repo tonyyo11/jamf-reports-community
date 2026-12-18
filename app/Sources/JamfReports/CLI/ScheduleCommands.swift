@@ -133,7 +133,7 @@ struct Schedules: AsyncParsableCommand {
                         config: config)
                 if let refusal { throw Invalid(description: refusal) }
             }
-            let tierSet: Set<CollectionTier>? = tiers.map(CLIRun.parseTiers)
+            let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.parseTiers)
             let excluded = exclude?.split(separator: ",")
                 .map(ProfileName.name(fromListElement:)).filter { !$0.isEmpty }
             let schedule = Schedule(

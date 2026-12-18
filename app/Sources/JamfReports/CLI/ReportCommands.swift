@@ -134,7 +134,7 @@ struct Collect: AsyncParsableCommand {
         // Before the run record, the signals and the tick lock: nothing is created for a
         // profile that belongs to another product.
         if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
-        let tiers = CLIRun.parseTiers(tiers)
+        let tiers = try CLIRun.parseTiers(tiers)
         try await CLIRun.exclusively(profile: profile) {
             try await Self.perform(profile: profile, tiers: tiers, force: force, config: config)
         }

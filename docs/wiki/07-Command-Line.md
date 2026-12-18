@@ -294,7 +294,7 @@ convention where the command passes jamf-cli's exit code through: `backup` exits
 jamf-cli's own code, so `3` means expired or invalid credentials (re-authenticate the
 profile). `collect`, `generate`, `html`, `device` and the other commands exit `1` on any
 failure, expired credentials included, and print `error: …` or `Error: …` with the cause
-and the re-authentication command. Argument and usage errors exit `64`. Exit code `75` means the command did
+and the re-authentication command. Argument and usage errors exit `64`: a mistyped `--word`, an unknown `--tiers` token on `collect` or `schedules add`, and, on `--scheduled-run`, a missing `--profile` or a `--mode`, `--tiers`, `--label` or `--exclude-profiles` value that does not parse. `jamf-reports --version` prints the version and exits `0`. Exit code `75` means the command did
 not run because a collect, a report or a scheduled run on this Mac holds the lock; run it
 again when that finishes. This makes the commands safe
 to gate on in a shell script:
