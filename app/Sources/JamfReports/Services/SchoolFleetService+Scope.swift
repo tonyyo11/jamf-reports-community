@@ -21,6 +21,9 @@ extension SchoolFleetService {
         let mobile: PopulationScope
         /// Devices of any platform left out; nil when the scope could not tell for any device.
         let leftOut: Int?
+        /// Devices of platform "Unknown" left out: in neither population's count, so the note
+        /// names them apart.
+        var unplatformedLeftOut: Int?
     }
 }
 
@@ -45,7 +48,10 @@ extension SchoolFleetService.Snapshot {
             snapshot: counted,
             macs: population { $0.platform == "macOS" },
             mobile: population { !["macOS", "Unknown"].contains($0.platform) },
-            leftOut: anyFlag ? devices.count - counted.devices.count : nil)
+            leftOut: anyFlag ? devices.count - counted.devices.count : nil,
+            unplatformedLeftOut: devices.filter {
+                $0.platform == "Unknown" && !scope.keeps(managed: $0.isManaged)
+            }.count)
     }
 }
 
@@ -65,11 +71,13 @@ extension SchoolFleetService {
         }
         let macs = population { $0 == "macOS" }
         let mobile = population { !["macOS", "Unknown"].contains($0) }
+        let unplatformed = population { $0 == "Unknown" }
         return FleetScopeNote(
             macsLeftOut: macs.leftOut, mobileLeftOut: mobile.leftOut,
             macsUnknown: macs.present ? macs.unknown : nil,
             mobileUnknown: mobile.present ? mobile.unknown : nil,
-            macsAbsent: !macs.present, mobileUncounted: mobile.present && mobile.leftOut == nil)
+            macsAbsent: !macs.present, mobileUncounted: mobile.present && mobile.leftOut == nil,
+            unplatformedLeftOut: unplatformed.leftOut)
     }
 }
 
@@ -84,6 +92,7 @@ extension SchoolFleetService.ScopedSnapshot {
             macsLeftOut: macs.leftOut, mobileLeftOut: mobile.leftOut,
             macsUnknown: macsPresent ? macs.unknown : nil,
             mobileUnknown: mobilePresent ? mobile.unknown : nil,
-            macsAbsent: !macsPresent, mobileUncounted: mobilePresent && mobile.leftOut == nil)
+            macsAbsent: !macsPresent, mobileUncounted: mobilePresent && mobile.leftOut == nil,
+            unplatformedLeftOut: unplatformedLeftOut)
     }
 }

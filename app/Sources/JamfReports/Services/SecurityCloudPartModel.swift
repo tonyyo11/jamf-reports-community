@@ -66,6 +66,9 @@ struct SecurityCloudPartModel: Sendable, Equatable {
     let otherFields: [FieldRow]
     let match: Match
     let overTime: OverTime?
+    /// Under the fleet scope: what the matched-device counts leave out, and that the match share
+    /// beside them counts every device. nil with the switch off or without a risk list.
+    var scopeNote: FleetScopeNote?
 
     /// Known categories first in this order, others after in alphabetical order. The one order
     /// every list of risk categories uses.
@@ -116,7 +119,12 @@ struct SecurityCloudPartModel: Sendable, Equatable {
                 opensDeviceList: opensDeviceList, scope: scope),
             noCategory: rows.filter { key(of: $0.riskCategory) == nil }.count,
             otherFields: otherFields(rows), match: match,
-            overTime: overTime(rows, collected: collected))
+            overTime: overTime(rows, collected: collected),
+            scopeNote: carriesDevices
+                ? FleetScopeNote.matchShare(
+                    devices: devices, scope: scope, figure: L("Security Cloud match"),
+                    macsOnly: false)
+                : nil)
     }
 
     private static func state(

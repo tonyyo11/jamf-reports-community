@@ -22,6 +22,8 @@ struct ProtectView: View {
     @State private var showingConnect = false
     /// The "no Protect record" counts, built off the main actor from the store's devices.
     @State private var noRecord: ProtectPartModel.NoRecordLines?
+    /// What the scope leaves out of the counts beside the match share; the share counts every Mac.
+    @State private var matchScopeNote: FleetScopeNote?
     @State private var health: OverviewHealth?
     @State private var collecting = CollectingSignals()
     @State private var isCollecting = false
@@ -219,7 +221,11 @@ struct ProtectView: View {
     /// the store has loaded there are no counts, since 0 would read as "none are missing".
     private func loadNoRecord() async {
         let store = workspace.fleetDevices
-        guard hasInventory, store.state == .loaded else { noRecord = nil; return }
+        guard hasInventory, store.state == .loaded else {
+            noRecord = nil
+            matchScopeNote = nil
+            return
+        }
         let inputs = (
             devices: store.devices,
             inventory: workspace.environmentProducts.isSchool
@@ -230,13 +236,17 @@ struct ProtectView: View {
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == noRecordKey },
             read: {
-                ProtectPartModel.noRecordLines(
+                (ProtectPartModel.noRecordLines(
                     devices: inputs.devices, inventory: inputs.inventory,
                     withheldHours: inputs.withheld, opensDeviceList: inputs.opens,
-                    hasInventory: true, scope: inputs.scope)
+                    hasInventory: true, scope: inputs.scope),
+                 FleetScopeNote.matchShare(
+                    devices: inputs.devices, scope: inputs.scope,
+                    figure: L("Protect match"), macsOnly: true))
             }
         ) else { return }
-        noRecord = made
+        noRecord = made.0
+        matchScopeNote = made.1
     }
 
     // MARK: - Sections
@@ -1004,6 +1014,7 @@ struct ProtectView: View {
                     Text(SecurityCoverageText.differsLine)
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
+                    ScopeFootnote(note: matchScopeNote)
                     if !match.notInPro.isEmpty {
                         unmatchedList(
                             title: L("Not in \(product)"), total: match.notInPro.count,

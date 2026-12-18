@@ -22847,6 +22847,86 @@
         }
       }
     },
+    "%lld of them has no Jamf binary and stays under Outreach." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld davon hat kein Jamf-Binary und bleibt in der Kontaktaufnahme."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de ellos no tiene el binario de Jamf y sigue en el contacto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld d’entre eux n’a pas le binaire Jamf et reste dans la relance."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di questi non ha il binary Jamf e resta nel contatto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのうち %lld 台は Jamf バイナリがなく、アウトリーチに残ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld deles não tem o binário do Jamf e continua no contato."
+          }
+        }
+      }
+    },
+    "%lld of them have no Jamf binary and stay under Outreach." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld davon haben kein Jamf-Binary und bleiben in der Kontaktaufnahme."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de ellos no tienen el binario de Jamf y siguen en el contacto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld d’entre eux n’ont pas le binaire Jamf et restent dans la relance."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di questi non hanno il binary Jamf e restano nel contatto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのうち %lld 台は Jamf バイナリがなく、アウトリーチに残ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld deles não têm o binário do Jamf e continuam no contato."
+          }
+        }
+      }
+    },
     "%lld ok" : {
       "localizations" : {
         "de" : {
@@ -25643,6 +25723,46 @@
         }
       }
     },
+    "%lld unmanaged device of no known platform is left out of these figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltetes Gerät mit unbekannter Plattform ist in diesen Zahlen nicht enthalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo no gestionado de plataforma desconocida está excluido de estas cifras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil non géré de plateforme inconnue est exclu de ces chiffres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo non gestito di piattaforma sconosciuta è escluso da questi numeri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラットフォーム不明の管理対象外デバイス %lld 台は、これらの数値から除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo não gerenciado de plataforma desconhecida está excluído destes números."
+          }
+        }
+      }
+    },
     "%lld unmanaged devices left out" : {
       "localizations" : {
         "de" : {
@@ -25679,6 +25799,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld dispositivos não gerenciados excluídos"
+          }
+        }
+      }
+    },
+    "%lld unmanaged devices of no known platform are left out of these figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltete Geräte mit unbekannter Plattform sind in diesen Zahlen nicht enthalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos no gestionados de plataforma desconocida están excluidos de estas cifras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils non gérés de plateforme inconnue sont exclus de ces chiffres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivi non gestiti di piattaforma sconosciuta sono esclusi da questi numeri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラットフォーム不明の管理対象外デバイス %lld 台は、これらの数値から除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos não gerenciados de plataforma desconhecida estão excluídos destes números."
           }
         }
       }
@@ -125633,6 +125793,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Protect está ativado mas não tem perfil; defina protect.profile ou desconecte o Protect primeiro"
+          }
+        }
+      }
+    },
+    "Protect match" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect-Zuordnung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia con Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondance Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrispondenza Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect との一致"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspondência do Protect"
           }
         }
       }

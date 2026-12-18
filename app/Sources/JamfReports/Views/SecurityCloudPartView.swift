@@ -77,6 +77,7 @@ struct SecurityCloudPartView: View {
         riskCard(model)
         let lines = SecurityCloudPartModel.matchLines(model.match)
         if !lines.isEmpty { matchCard(lines) }
+        ScopeFootnote(note: model.scopeNote)
         otherFieldsCard(model.otherFields)
     }
 
