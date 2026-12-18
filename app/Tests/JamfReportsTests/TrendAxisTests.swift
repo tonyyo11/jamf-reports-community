@@ -110,5 +110,71 @@ final class TrendAxisTests: XCTestCase {
                                      calendar: calendar)
         XCTAssertEqual(weekly.first, day(11, 22))
     }
-}
 
+    // MARK: labelledTicks
+
+    private func labelled(_ range: TrendRange, _ from: Date, _ to: Date) -> [Date] {
+        let domain = from...to
+        return TrendAxis.labelledTicks(
+            in: domain, step: TrendAxis.labelStyle(for: range, in: domain).step,
+            calendar: calendar)
+    }
+
+    private func names(_ dates: [Date], _ range: TrendRange, _ from: Date, _ to: Date) -> [String] {
+        let format = pinned(TrendAxis.labelStyle(for: range, in: from...to).format)
+        return dates.map { $0.formatted(format) }
+    }
+
+    /// The owner's screenshot: Mar 28 to Apr 25 labelled only Apr 4, 11 and 18.
+    func testW4LabelsBothEndsAndTheInteriorWeeks() {
+        let (a, b) = (date(2026, 3, 28), date(2026, 4, 25))
+        let ticks = labelled(.w4, a, b)
+        XCTAssertEqual(names(ticks, .w4, a, b), ["Mar 28", "Apr 4", "Apr 11", "Apr 18", "Apr 25"])
+    }
+
+    func testW12KeepsTheEndsAndDropsAnInteriorTickBesideAnEnd() {
+        let (a, b) = (date(2026, 1, 25), date(2026, 4, 19))
+        let ticks = labelled(.w12, a, b)
+        XCTAssertEqual(ticks.first, a)
+        XCTAssertEqual(ticks.last, b)
+        // Apr 12 is 7 days (8%) from the end: it would run into "Apr 19".
+        XCTAssertFalse(ticks.contains(date(2026, 4, 12)))
+        XCTAssertEqual(Set(ticks).count, ticks.count)
+    }
+
+    func testW52LabelsEachEndAndNeverTwoDatesOnOneDay() {
+        let (a, b) = (date(2025, 12, 5), date(2026, 12, 4))
+        let ticks = labelled(.w52, a, b)
+        XCTAssertEqual(ticks.first, a)
+        XCTAssertEqual(ticks.last, b)
+        // Two-month steps from Jan 1: Jan is 27 days (7%) from the start and Nov 1 is 33 days
+        // (9%) from the end, so both would run into an end label and are left out.
+        XCTAssertEqual(names(ticks, .w52, a, b),
+                       ["Dec 2025", "Mar 2026", "May 2026", "Jul 2026", "Sep 2026", "Dec 2026"])
+    }
+
+    /// `.all` picks its own step from the span, so it labels the ends too.
+    func testAllLabelsBothEndsWithAStepFromTheSpan() {
+        let long = (a: date(2025, 3, 3), b: date(2026, 12, 4))
+        let ticks = labelled(.all, long.a, long.b)
+        XCTAssertEqual(ticks.first, long.a)
+        XCTAssertEqual(ticks.last, long.b)
+        XCTAssertTrue((4...8).contains(ticks.count), "\(ticks.count)")
+        XCTAssertEqual(TrendAxis.labelStyle(for: .all, in: long.a...long.b).step.component, .month)
+        let short = (a: date(2026, 11, 1), b: date(2026, 12, 4))
+        XCTAssertEqual(TrendAxis.labelStyle(for: .all, in: short.a...short.b).step.component, .day)
+        XCTAssertEqual(labelled(.all, short.a, short.b).first, short.a)
+    }
+
+    func testOneSnapshotIsOneLabel() {
+        let d = date(2026, 4, 25)
+        XCTAssertEqual(labelled(.w4, d, d), [d])
+        XCTAssertEqual(labelled(.all, d, d), [d])
+    }
+
+    func testTwoSnapshotsAreTwoLabels() {
+        let (a, b) = (date(2026, 4, 24), date(2026, 4, 25))
+        XCTAssertEqual(labelled(.w4, a, b), [a, b])
+        XCTAssertEqual(labelled(.all, a, b), [a, b])
+    }
+}
