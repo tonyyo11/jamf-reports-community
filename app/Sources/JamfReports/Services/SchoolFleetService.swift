@@ -209,6 +209,10 @@ enum SchoolFleetService {
         return devicesSnapshot(rows: rows, date: date)
     }
 
+    /// Every device not in the trash. The scope is applied by the caller, through
+    /// `Snapshot.scoped(by:)`: the Devices list keeps the unmanaged devices (it offers them
+    /// behind a chip), and the enrollment cross-check, the scan coverage and the Protect match
+    /// compare against every device.
     static func devicesSnapshot(rows: [[String: Any]], date: Date) -> Snapshot {
         var snapshot = Snapshot()
         let (members, trashed) = partitionFleet(rows)
@@ -228,7 +232,7 @@ enum SchoolFleetService {
             serial: serial,
             model: text(row, "model"),
             os: text(row, "os"),
-            isManaged: row["isManaged"] as? Bool,
+            isManaged: managedFlag(row),
             isSupervised: row["isSupervised"] as? Bool,
             lastCheckin: DateParser().parse(text(row, "lastCheckin")),
             inTrash: isTrashed(row),
@@ -239,14 +243,34 @@ enum SchoolFleetService {
     /// A row in School's trash. Absent or not a boolean reads as not trashed.
     static func isTrashed(_ row: [String: Any]) -> Bool { row["inTrash"] as? Bool ?? false }
 
+    /// A row's managed flag; absent or not a boolean is nil (unknown), never false. The one
+    /// reader: `Device.isManaged`, the workbook's tabs and the scope's partition all call it.
+    static func managedFlag(_ row: [String: Any]) -> Bool? { row["isManaged"] as? Bool }
+
     /// The one fleet rule for a device or user list: trashed rows (`isTrashed`, which also
-    /// decides `Device.inTrash`) are counted apart and never in a fleet figure. The workbook's
-    /// device and user tabs read through it.
+    /// decides `Device.inTrash`) are counted apart and never in a fleet figure. Callers by
+    /// kind (the fleet-scope reader scan pins the list): users (the Users tab, the loader's user
+    /// list) read it as it is, since a user has no managed state and the scope never narrows
+    /// them; device lists that follow the scope go through `partitionDevices`; the device scan
+    /// targets and the loader's own device list read it raw (spec Decision 7).
     static func partitionFleet(
         _ rows: [[String: Any]]
     ) -> (members: [[String: Any]], trashed: Int) {
         let members = rows.filter { !isTrashed($0) }
         return (members, rows.count - members.count)
+    }
+
+    /// `partitionFleet` for a device list under the fleet scope: trashed rows first, then the
+    /// devices Jamf School marks unmanaged (`isManaged` explicitly false; no flag is kept and
+    /// counted by the caller as unknown). `leftOut` is nil with the switch off and when no row
+    /// carries the flag: it could not be counted, which is not zero.
+    static func partitionDevices(
+        _ rows: [[String: Any]], scope: FleetScope
+    ) -> (members: [[String: Any]], trashed: Int, leftOut: Int?) {
+        let (live, trashed) = partitionFleet(rows)
+        let split = scope.partition(live, managed: managedFlag)
+        let counted = scope.excludesUnmanaged && split.unknown < live.count
+        return (split.kept, trashed, counted ? split.leftOut : nil)
     }
 
     static func depDevice(from row: [String: Any], index: Int) -> DEPDevice {

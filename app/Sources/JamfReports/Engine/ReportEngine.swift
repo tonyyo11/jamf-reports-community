@@ -4998,9 +4998,12 @@ struct ReportEngine: Sendable {
             }
             return
         }
+        // An unreadable config.yaml counts the whole fleet; `schoolStaleDays` has named it above
+        // and `FleetScope.load` logs it.
         writeSchoolSummary(
             dataDir: dataDir, summariesDir: summariesDir, landedKinds: landedKinds,
-            staleDays: staleDays, day: day, onLine: onLine)
+            staleDays: staleDays, scope: FleetScope.load(profile: profile) ?? .whole,
+            day: day, onLine: onLine)
     }
 
     /// The `[partial]` line for sources a School or Protect collect did not land, so the run

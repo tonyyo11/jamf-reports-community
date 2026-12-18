@@ -45,7 +45,9 @@ extension ReportEngine {
     /// replaces a summary. Conflict copies and manifests are not candidates; snapshots that do
     /// not decode are counted in one `[warn]`. OS currency is left out: the cached SOFA feed is
     /// today's, and an old version list judged against it would read as behind. A snapshot
-    /// stamped on a day after `now`'s is skipped and counted in one `[warn]`.
+    /// stamped on a day after `now`'s is skipped and counted in one `[warn]`. A backfilled day
+    /// counts the whole fleet whatever `devices.exclude_unmanaged` says, and so carries no scope
+    /// marker: the marker is never back-filled.
     static func backfillSchoolSummaries(
         dataDir: URL, summariesDir: URL, staleDays: Int, now: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void

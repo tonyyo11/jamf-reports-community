@@ -107,7 +107,9 @@ extension ReportEngine {
     }
 
     /// Devices in School's trash and rows with no usable UDID are not scanned; a UDID listed
-    /// twice is scanned once.
+    /// twice is scanned once. The scan reads every other device, unmanaged ones included: the
+    /// fleet scope never reaches collect (spec Decision 7), so it calls `partitionFleet`, not
+    /// `partitionDevices`.
     static func schoolScanTargets(listData: Data) -> [SchoolScanTarget]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: listData)) as? [[String: Any]]
         else { return nil }
