@@ -43,6 +43,29 @@ struct JamfReportsCLI: AsyncParsableCommand {
     static func routesToCLI(_ firstArgument: String) -> Bool {
         isKnownSubcommand(firstArgument) || !firstArgument.hasPrefix("-")
     }
+
+    /// `argv[1]` only: help and version are read-only and must work for a policy author or a
+    /// version extension attribute running as root. `sudo jamf-reports schedules --help` has
+    /// `schedules` in `argv[1]`, so it is not exempt.
+    static func isHelpOrVersion(_ firstArgument: String?) -> Bool {
+        guard let firstArgument else { return false }
+        return ["help", "-h", "--help", "--version"].contains(firstArgument)
+    }
+
+    /// Whether `runIncludedCLI` imports legacy plists and registers the background item: a
+    /// subcommand other than `verify`. Help, `--version` and a mistyped word register nothing.
+    static func registersBackgroundItem(_ firstArgument: String?) -> Bool {
+        guard let firstArgument, !isHelpOrVersion(firstArgument) else { return false }
+        return subcommandNames.contains(firstArgument) && firstArgument != "verify"
+    }
+
+    /// The root-guard message for euid 0, nil otherwise or when `argv[1]` is help or version.
+    /// Stays English: it is CLI output, outside the catalog.
+    static func rootRefusal(effectiveUID: uid_t, arguments: [String]) -> String? {
+        guard effectiveUID == 0, !isHelpOrVersion(arguments.dropFirst().first) else { return nil }
+        return "error: jamf-reports runs as the logged-in user, not root. From a Jamf policy, "
+            + "run it with: launchctl asuser <uid> sudo -H -u <user> jamf-reports …"
+    }
 }
 
 /// Shared CLI helpers — tier parsing, log-line stream routing, fatal exit.

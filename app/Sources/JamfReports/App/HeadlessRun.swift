@@ -1136,11 +1136,11 @@ func schoolSnapshotLines(
 @available(macOS 14, *)
 func runIncludedCLI(_ arguments: [String]) async {
     // A host driven only by the CLI has no GUI launch to import legacy plists
-    // or register the background item, so every `jamf-reports` invocation does
-    // both. Both steps are idempotent.
-    // `verify` and help are read-only: they register nothing.
-    let readOnly = ["verify", "help", "--help", "-h"].contains(arguments.first ?? "--help")
-    if !readOnly { WorkspaceStore.bootstrapTickerHeadless() }
+    // or register the background item, so a subcommand does both. Both steps are idempotent.
+    // `verify`, help, `--version` and a mistyped word are read-only: they register nothing.
+    if JamfReportsCLI.registersBackgroundItem(arguments.first) {
+        WorkspaceStore.bootstrapTickerHeadless()
+    }
     await JamfReportsCLI.main(arguments)
 }
 
@@ -1160,6 +1160,14 @@ package func runJamfReports() async {
         execv(realPath, &argv)
         fputs("[warn] could not run \(realPath): \(String(cString: strerror(errno))); "
             + "preferences are read from the jamf-reports domain\n", stderr)
+    }
+
+    // Every entry resolves the workspace root and AppSupport for the running user, so root would
+    // write under /var/root. After the re-exec so the re-executed process is checked too.
+    if let refusal = JamfReportsCLI.rootRefusal(
+        effectiveUID: geteuid(), arguments: CommandLine.arguments) {
+        fputs(refusal + "\n", stderr)
+        exit(1)
     }
 
     // Install uncaught-exception handler before any UI or CLI work. Crash logs land at

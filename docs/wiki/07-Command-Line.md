@@ -191,14 +191,20 @@ A few behaviors worth knowing:
   label, and a failure posts the failure card. These signals are best-effort and additive —
   a webhook or recording failure never changes the exit code or the command's stdout. `html`
   does not emit these signals.
-- Every `jamf-reports` command except `verify` and help (`help`, `--help`, `-h`) first does the
-  background-item setup an app launch does: the one-time import of schedules from an older
-  install's `~/Library/LaunchAgents` files (archiving and removing the managed ones), then
-  registering the background item if **Manage automation** is on or a hand-built schedule
-  exists. Read-only commands like `check` and `capabilities` do it too, and so does any other
-  first word, a mistyped one included: `--version` does it and then fails with exit 64, because
-  the CLI has no such option yet. A command never unregisters the item, and never turns one
-  back on that was switched off under **Login Items › Allow in the Background**.
+- Every `jamf-reports` subcommand except `verify` first does the background-item setup an app
+  launch does: the one-time import of schedules from an older install's
+  `~/Library/LaunchAgents` files (archiving and removing the managed ones), then registering the
+  background item if **Manage automation** is on or a hand-built schedule exists. Read-only
+  subcommands like `check` and `capabilities` do it too. `verify`, help (`help`, `--help`,
+  `-h`), `--version` and a mistyped first word register nothing. A command never unregisters
+  the item, and never turns one back on that was switched off under **Login Items › Allow in
+  the Background**.
+- `jamf-reports` refuses to run as root, on every command, and exits 1. Its workspaces,
+  credentials and background item belong to a user. Only `help`, `--help`, `-h` and `--version`
+  as the first word are allowed, so a version extension attribute still works. From a Jamf
+  policy, run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user> jamf-reports
+  …` (`-H` sets `HOME` to that user's, which jamf-cli reads). `sudo jamf-reports schedules
+  --help` is refused, because `schedules` is the first word.
 
 ### Templates
 

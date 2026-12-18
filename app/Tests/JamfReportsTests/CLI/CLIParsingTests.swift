@@ -191,3 +191,32 @@ final class CLIParsingTests: XCTestCase {
         XCTAssertEqual(String(decoding: read, as: UTF8.self), "a\u{1B}[2Jb\n")
     }
 }
+
+/// D7: the root guard and the bootstrap decision both read `argv[1]` through one predicate.
+final class RootGuardTests: XCTestCase {
+    private func refusal(_ uid: uid_t, _ args: [String]) -> String? {
+        JamfReportsCLI.rootRefusal(effectiveUID: uid, arguments: ["jamf-reports"] + args)
+    }
+
+    func testRootIsRefusedAtEveryEntryExceptHelpAndVersion() {
+        let refused = [["--tick"], ["--scheduled-run", "--profile", "x"], ["collect"],
+                       ["schedules", "--help"], ["genrate"], [], ["-psn_0_1"]]
+        for args in refused { XCTAssertNotNil(refusal(0, args), "\(args)") }
+        for args in [["--help"], ["-h"], ["help"], ["--version"], ["--version", "x"]] {
+            XCTAssertNil(refusal(0, args), "\(args)")
+        }
+    }
+
+    func testANonRootUserIsNeverRefused() {
+        for args in [["--tick"], ["collect"], []] { XCTAssertNil(refusal(501, args), "\(args)") }
+    }
+
+    func testOnlyASubcommandOtherThanVerifyRegistersTheBackgroundItem() {
+        for arg in JamfReportsCLI.subcommandNames where arg != "verify" {
+            XCTAssertTrue(JamfReportsCLI.registersBackgroundItem(arg), arg)
+        }
+        for arg in ["verify", "help", "--help", "-h", "--version", "genrate", nil] {
+            XCTAssertFalse(JamfReportsCLI.registersBackgroundItem(arg), arg ?? "nil")
+        }
+    }
+}

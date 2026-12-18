@@ -89,6 +89,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- `jamf-reports` and the app's own entry points (`--tick`, `--scheduled-run`, the app itself) refuse to run as root and exit 1; `help`, `--help`, `-h` and `--version` are still allowed as root. Run it from a policy as the logged-in user with `launchctl asuser <uid> sudo -H -u <user> jamf-reports …`. `help`, `--version`, `verify` and a mistyped first word no longer import schedules or register the background item.
 - `jamf-reports schedules add` prints the background item's status on stderr, and `schedules list` and `capabilities` print a `ticker:` line there with the last time the item woke. When no wake is recorded and the schedules are more than ten minutes old, the line starts with `[warn]` and says to log out and in or restart. The list on stdout is unchanged.
 - With **Leave unmanaged devices out** on, the workbook's Active Devices tab replaces its Managed and Unmanaged rows with one "Unmanaged Left Out" row, because every Mac counted is managed or unknown and a managed share would read 100%. With it off both rows are as before.
 - With **Leave unmanaged devices out** on, the workbook's Executive Summary replaces its "Managed Devices" row with "Unmanaged Left Out" and adds an "Unmanaged Devices" row that says what was left out. The Compliance Posture tab does the same for "Device Compliance (managed %)". The Mobile Inventory tab's "Unmanaged" row reads "Unmanaged Left Out". With it off the rows are as before.

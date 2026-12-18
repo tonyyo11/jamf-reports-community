@@ -140,6 +140,10 @@ that Mac. A Mac at the login window runs no schedule and reports nothing. Turn o
 missing. If you run your own agent that calls `jamf-reports --tick`, make it a per-user
 LaunchAgent, not a LaunchDaemon.
 
+A Jamf policy script runs as root, and `jamf-reports` refuses root (exit 1, except `--help` and
+`--version`). Run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user>
+jamf-reports …`.
+
 ## 6. First launch on each Mac
 
 Each person does this once:
