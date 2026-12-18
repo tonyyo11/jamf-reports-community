@@ -117,3 +117,91 @@ final class FleetScopeDisclosureTests: XCTestCase {
         }
     }
 }
+
+// MARK: - Disclosure on the other surfaces
+
+extension FleetScopeDisclosureTests {
+
+    private func day(
+        _ scope: RecordedFleetScope?, mobileUnmanaged: Int = 0
+    ) throws -> DailySummary {
+        let summary = DailySummary(
+            date: "2026-12-17", totalDevices: 26, fileVaultPct: 90, compliancePct: 80,
+            staleCount: 3, osCurrentPct: 70, crowdstrikePct: 60, patchPct: 50,
+            source: "jamf-cli", mobile: MobileSummary(managed: 8, unmanaged: mobileUnmanaged))
+        return try scope.map { try summary.recording($0) } ?? summary
+    }
+
+    private var marker: RecordedFleetScope {
+        RecordedFleetScope(
+            key: RecordedFleetScope.unmanagedOut, macsKey: RecordedFleetScope.unmanagedOut,
+            mobileKey: RecordedFleetScope.unmanagedOut, securityWholeFleet: false,
+            macsLeftOut: 4, mobileLeftOut: 2, macsUnknown: 2, mobileUnknown: 0)
+    }
+
+    func testTheInsightInputCarriesTheEnglishNoteAndNoMisleadingUnmanagedMobileZero() throws {
+        let scoped = FleetInsightInput.fleet(current: try day(marker), previous: nil)
+        XCTAssertTrue(scoped.notes.contains {
+            $0.contains("4 unmanaged Macs are left out of these figures.")
+        })
+        XCTAssertFalse(scoped.facts.contains { $0.label == "Unmanaged mobile devices" },
+                       "built over the kept devices it would read 0")
+        let whole = FleetInsightInput.fleet(current: try day(nil, mobileUnmanaged: 3), previous: nil)
+        XCTAssertFalse(whole.notes.contains { $0.contains("left out") })
+        XCTAssertTrue(whole.facts.contains { $0.label == "Unmanaged mobile devices" })
+    }
+
+    func testTheNarrativePromptNamesTheScopeFirstAndOnlyWithTheSwitchOn() throws {
+        var metrics = CoreDashboard.ExecutiveSummaryMetrics()
+        metrics.totalDevices = 26
+        XCTAssertFalse(ReportNarrativeInput(metrics: metrics).promptContext().contains("Scope:"))
+        metrics.scopeNote = "4 unmanaged Macs are left out of these figures."
+        let lines = ReportNarrativeInput(metrics: metrics).promptContext().split(separator: "\n")
+        XCTAssertEqual(lines[1], "- Scope: 4 unmanaged Macs are left out of these figures.")
+    }
+
+    func testAnAlertOnAScopedDaySaysSoBesideTheValueAndKeepsItsDedupKey() throws {
+        let rule = AlertRule(
+            metric: "stale_count", when: "above", threshold: 1, lookbackDays: nil)
+        let scoped = MetricAlertEvaluator.evaluate(rules: [rule], current: try day(marker), prior: nil)
+        let whole = MetricAlertEvaluator.evaluate(rules: [rule], current: try day(nil), prior: nil)
+        let hit = try XCTUnwrap(scoped.first)
+        XCTAssertTrue(hit.message.hasSuffix("(unmanaged left out)"), hit.message)
+        XCTAssertFalse(try XCTUnwrap(whole.first).message.contains("unmanaged"))
+        XCTAssertEqual(
+            MetricAlertEvaluator.dedupKey(for: hit),
+            MetricAlertEvaluator.dedupKey(for: try XCTUnwrap(whole.first)))
+    }
+
+    func testTheRunLogGetsOneInfoLineOnlyWithTheSwitchOn() throws {
+        for (yaml, expected) in [(on, true), ("", false)] {
+            let lines = LineBox()
+            let engine = ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
+            _ = engine.emitSummaryJSON(
+                summariesDir: root.appendingPathComponent("log-\(expected)"),
+                liveKinds: ["computers", "security", "mobile-devices-list"], day: Self.day,
+                onLine: { lines.append($0.text) })
+            XCTAssertEqual(
+                lines.all.contains { $0 == "[info] unmanaged devices left out: Macs 4, mobile 2" },
+                expected, "\(lines.all)")
+        }
+    }
+
+    func testTheHtmlReportHasTheStripOnlyWithTheSwitchOn() throws {
+        for (yaml, expected) in [(on, true), ("", false)] {
+            let report = HtmlReport(
+                config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir,
+                now: Self.day)
+            let strip = report.scopeStrip(report.loadInputs(for: Set(SectionID.allCases)))
+            XCTAssertEqual(strip.contains("unmanaged Macs are left out of these figures"), expected)
+            XCTAssertEqual(strip.isEmpty, !expected)
+        }
+    }
+}
+
+private final class LineBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+    func append(_ line: String) { lock.lock(); lines.append(line); lock.unlock() }
+    var all: [String] { lock.lock(); defer { lock.unlock() }; return lines }
+}

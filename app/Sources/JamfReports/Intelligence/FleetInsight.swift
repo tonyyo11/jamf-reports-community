@@ -252,6 +252,7 @@ extension FleetInsightInput {
             + mobileFacts(current: current, previous: previous)
         var notes = previous.map { ["Prior period for deltas: \(safeDate($0.date))."] } ?? []
         if let note = current.mobile.flatMap(mobileNote) { notes.append(note) }
+        if let note = current.scopeNote { notes.append(note.englishText) }
         if !facts.contains(where: { $0.prior != nil }) { notes.append(noEarlierDataNote) }
         return FleetInsightInput(
             title: "Fleet snapshot for \(safeDate(current.date))",
@@ -292,6 +293,9 @@ extension FleetInsightInput {
         }
         let managedLabel = current.totalDevices > 0
             ? "Managed mobile devices" : "Managed mobile devices (no Macs in this fleet)"
+        // Built over the kept devices, the unmanaged count would read 0: the note says how many
+        // were left out, and the figure is not sent.
+        let mobileScoped = current.scopeBasis(.mobile) == RecordedFleetScope.unmanagedOut
         return [
             Fact(label: managedLabel, value: .count(mobile.managed),
                  prior: before.map { Value.count($0.managed) }, polarity: .neutral),
@@ -301,8 +305,9 @@ extension FleetInsightInput {
                   "behind the newest release of their OS version"),
             count("Stale mobile devices (no recent inventory update)", \.stale),
             count("Jailbroken mobile devices", \.jailbroken),
-            Fact(label: "Unmanaged mobile devices", value: .count(mobile.unmanaged),
-                 prior: before.map { Value.count($0.unmanaged) }, polarity: .lowerIsBetter),
+            mobileScoped ? nil : Fact(
+                label: "Unmanaged mobile devices", value: .count(mobile.unmanaged),
+                prior: before.map { Value.count($0.unmanaged) }, polarity: .lowerIsBetter),
             count("Mobile devices with software update errors", \.updateErrors),
         ].compactMap { $0 }
     }
