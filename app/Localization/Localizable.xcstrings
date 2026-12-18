@@ -163179,7 +163179,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les appareils non gérés sont exclus à partir de ce jour. Auparavant, tous les appareils étaient comptés, et ces jours n'ont pas pu être recomptés."
+            "value" : "Les appareils non gérés sont exclus à partir de ce jour. Auparavant, tous les appareils étaient comptés, et ces jours n’ont pas pu être recomptés."
           }
         },
         "it" : {
@@ -163219,7 +163219,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les appareils non gérés n'ont pas pu être comptés l'un de ces jours ; il n'est donc pas comparé au jour voisin."
+            "value" : "Les appareils non gérés n’ont pas pu être comptés l'un de ces jours ; il n’est donc pas comparé au jour voisin."
           }
         },
         "it" : {
@@ -163259,7 +163259,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les appareils non gérés sont de nouveau comptés à partir de ce jour. Auparavant, ils étaient exclus, et ces jours n'ont pas pu être recomptés."
+            "value" : "Les appareils non gérés sont de nouveau comptés à partir de ce jour. Auparavant, ils étaient exclus, et ces jours n’ont pas pu être recomptés."
           }
         },
         "it" : {
