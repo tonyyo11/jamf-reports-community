@@ -236,6 +236,8 @@ struct FleetScopeNote: Sendable, Equatable {
     var macsLeftOut: Int?
     var mobileLeftOut: Int?
     var macsUnknown: Int?
+    /// Mobile devices with no readable managed state, kept like the Macs in `macsUnknown`.
+    var mobileUnknown: Int?
     /// Sources the Mac counts could not read; any entry means "could not be fully counted".
     var unreadableSources: Set<UnmanagedKeys.Source> = []
     /// Devices a row-level join could not place (devices, not device-by-EA rows).
