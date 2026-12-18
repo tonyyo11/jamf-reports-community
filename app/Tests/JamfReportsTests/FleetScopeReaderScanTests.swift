@@ -126,7 +126,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
     /// devices it reads. A new call fails until it is classified.
     private static let mobileDeviceReaders: [String: (calls: Int, why: String)] = [
         "Engine/CoreDashboard.swift": (1, "scoped: reads the rows of the workbook's kept partition"),
-        "Engine/ReportEngine+SchoolSummary.swift": (1, "pending: School (Step 9)"),
+        "Engine/ReportEngine+SchoolSummary.swift": (1, "scoped: reads the devices `Snapshot.scoped(by:)` kept"),
         "Models/DemoData+Mobile.swift": (1, "pending: demo (Step 11)"),
         "Models/SiteScope.swift": (1, "raw: site presence compares every device"),
         "Services/FleetDeviceConverters.swift": (1, "raw: the Devices list keeps every device; its rules carry the scope"),
@@ -151,5 +151,40 @@ final class FleetScopeReaderScanTests: XCTestCase {
         let lists = [Set(Self.unfiltered.keys), Set(Self.scoped.keys), Self.pending]
         let all = lists.flatMap { $0 }
         XCTAssertEqual(all.count, Set(all).count, "a file is on two lists")
+    }
+
+    /// Every `partitionFleet(` call of a Jamf School list, tagged by what the list holds (spec
+    /// Decision 11). A device list that follows the scope calls `partitionDevices(`, which wraps
+    /// it; the rest read it as it is, each for the reason given.
+    private static let partitionFleetCallers: [String: (calls: Int, why: String)] = [
+        "Engine/SchoolDashboard.swift": (1, "users: the Users tab keeps every user"),
+        "Engine/ReportEngine+SchoolDeviceScan.swift": (1, "devices, unfiltered: scan targets (Decision 7)"),
+        "Services/SchoolFleetService.swift": (4, "the definition; `partitionDevices` (devices, partition); the user list (users); the loader's device list (devices, raw: callers scope it with `Snapshot.scoped(by:)`)"),
+    ]
+
+    private func occurrences(of needle: String) throws -> [String: Int] {
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
+        var found: [String: Int] = [:]
+        for case let relative as String in walker where relative.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
+            let calls = text.components(separatedBy: needle).count - 1
+            if calls > 0 { found[relative] = calls }
+        }
+        return found
+    }
+
+    func testEveryPartitionFleetCallerIsClassified() throws {
+        XCTAssertEqual(
+            try occurrences(of: "partitionFleet("), Self.partitionFleetCallers.mapValues(\.calls),
+            "classify the new partitionFleet( caller: users, devices through partitionDevices, or unfiltered")
+        XCTAssertEqual(
+            try occurrences(of: "scopedDevices()"), ["Engine/SchoolDashboard.swift": 5],
+            "the four device tabs and the helper's definition")
+        XCTAssertEqual(
+            try occurrences(of: "partitionDevices("), [
+                "Engine/SchoolDashboard.swift": 1, "Services/SchoolFleetService.swift": 1,
+            ],
+            "the workbook's helper and the definition: a new device list goes through one of them")
     }
 }
