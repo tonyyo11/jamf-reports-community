@@ -90,6 +90,20 @@ how many instances there are. `computer-prestage-scope` saves the serials each c
 holds, by prestage ID. Never saved: asset tags, descriptions, colours, assignment dates, sync
 state or record IDs. A value of an unexpected type is left out.
 
+### The change log (device Timeline)
+
+The device page's Timeline and the Devices Changed menu read the **change log**, which is not
+a collected kind. After each collect the app compares the newest kept snapshot of each source
+(Jamf Pro computers and mobile devices, Jamf School devices) with the one before it and writes
+the differences to a per-Mac index in Application Support, outside the workspace. In scheduled
+and headless runs it also builds older days from kept snapshots, newest first, until the run's
+time budget is used; a collect started in the app records today only. History therefore reaches
+back no further than the snapshots kept, and a day with no snapshot, or one over the read limit,
+shows as a gap with its reason. It records what the Devices list shows (name, user, OS version,
+groups, managed, supervised, security controls and the stale verdict under the day's stale
+rule), not last contact, serial or any account name beyond the username. The stale verdict of a
+rebuilt day uses the rule that day's summary recorded; a day with none has no stale line.
+
 ### Tier 3 — Daily digest
 
 Once per collection run, the app writes one `summary_<date>.json` file of aggregated fleet
