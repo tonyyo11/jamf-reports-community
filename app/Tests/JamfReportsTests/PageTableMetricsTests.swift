@@ -114,7 +114,7 @@ final class PageTableMetricsTests: XCTestCase {
     /// to the width it needs, so no column ends a header in an ellipsis.
     func testAHeaderFitLeavesEnglishAloneAndWidensALongTitle() {
         let english = PageTableMetrics.headerFit("Released", min: 58, ideal: 62, max: 70)
-        XCTAssertEqual(english.min, 58)
+        XCTAssertEqual(english.min, 60, "the title needs 60 pt, 2 more than its range's floor")
         XCTAssertEqual(english.ideal, 62)
         XCTAssertEqual(english.max, 70)
         let german = PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62, max: 70)
