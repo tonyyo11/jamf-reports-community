@@ -269,6 +269,7 @@ struct GroupsView: View {
 private struct GroupTableCard: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     let title: String
     let emptyText: String
     let groups: [ClassicGroupRow]
@@ -301,7 +302,13 @@ private struct GroupTableCard: View {
     }
 
     private func table(_ visible: [GroupRowWrapper]) -> some View {
-        Table(visible) {
+        // Type and Status hold their widest pills (Spanish "INTELIGENTE"); Status can show
+        // Empty and Unused side by side.
+        let type = PageTableMetrics.pillColumn(
+            [L("Smart"), L("Static")], floor: 70, title: L("Type"), glyph: differentiate)
+        let status = max(120, PageTableMetrics.pillWidth([L("Empty")], glyph: differentiate) + 4
+            + PageTableMetrics.pillWidth([L("Unused")]))
+        return Table(visible) {
             TableColumn("Name") { wrapper in
                 Text(wrapper.group.name ?? L("Untitled Group"))
                     .font(.callout.weight(.medium))
@@ -319,7 +326,7 @@ private struct GroupTableCard: View {
                 )
                 .accessibilityLabel("\(wrapper.group.isSmart ? L("Smart") : L("Static")) group")
             }
-            .width(min: 70, ideal: 70)
+            .width(min: type, ideal: type)
 
             TableColumn("Status") { wrapper in
                 HStack(spacing: 4) {
@@ -327,7 +334,7 @@ private struct GroupTableCard: View {
                     if wrapper.detail.unused == true { Pill(text: L("Unused"), tone: .gold) }
                 }
             }
-            .width(min: 120, ideal: 120)
+            .width(min: status, ideal: status)
 
             TableColumn("Members") { wrapper in
                 Text(wrapper.detail.memberCount.map(String.init) ?? "—")
@@ -371,7 +378,7 @@ private struct GroupTableCard: View {
         .font(.callout)
         .pageTableHeight(
             rows: visible.count, rowHeight: PageTableMetrics.richRowHeight,
-            columns: [290, 70, 120, 60, 84, 46])
+            columns: [290, type, status, 60, 84, 46])
     }
 }
 

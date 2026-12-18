@@ -96,8 +96,7 @@ enum DeviceColumns {
         levels: [String] = DeviceRisk.Level.allCases.map(\.displayLabel),
         title: String = L("Risk"), differentiate: Bool = false
     ) -> CGFloat {
-        let pill = PageTableMetrics.pillWidth(levels, glyph: differentiate)
-        return PageTableMetrics.headerFit(title, min: pill, ideal: pill).ideal
+        PageTableMetrics.pillColumn(levels, title: title, glyph: differentiate)
     }
 
     /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.

@@ -126,4 +126,103 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertEqual(german.max, german.ideal)
         XCTAssertNil(PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62).max)
     }
+
+    /// A catalog value in `language`, or the English key.
+    static func translated(_ key: String, _ language: String) -> String {
+        LocalizationCatalogTests.catalog.first { $0.key == key }?.units[language]?.first?.value ?? key
+    }
+
+    static var languages: [String] {
+        ["en"] + (LocalizationCatalogTests.catalog.first { $0.key == "Critical" }?.units.keys
+            .sorted() ?? [])
+    }
+
+    /// Audit's Severity held its English 72 pt, so French "AVERTISSEMENT" drew over Category
+    /// and German "Schweregrad" lost its tail. In every language, with and without
+    /// Differentiate Without Color, Severity holds its widest pill and its title, and
+    /// Recommendation takes what is left, so the findings table still fills the page exactly.
+    func testAuditSeverityHoldsItsPillsAndTitleInEveryLanguage() {
+        XCTAssertGreaterThan(Self.languages.count, 6, "the catalog read found no translations")
+        // Under test `L` is English, so these are the catalog keys the pills show.
+        let keys = ManagementDetail.findingSeverityLabels
+        XCTAssertEqual(keys, ["Critical", "Warning", "Info", "OK"])
+        for raw in ["CRITICAL", "WARNING", "INFO", "OK", "warning", "info"] {
+            XCTAssertTrue(keys.contains(ManagementDetail.severityValue(raw)), raw)
+        }
+        let english = AuditView.findingWidths(differentiate: false)
+        XCTAssertEqual(english.severity, 72, "English stays as set")
+        XCTAssertEqual(english.recommendation, 108)
+        for language in Self.languages {
+            let labels = keys.map { Self.translated($0, language) }
+            let title = Self.translated("Severity", language)
+            for differentiate in [false, true] {
+                let widths = AuditView.findingWidths(
+                    severities: labels, title: title, differentiate: differentiate)
+                let tag = "\(language) \(differentiate)"
+                XCTAssertGreaterThanOrEqual(
+                    widths.severity,
+                    PageTableMetrics.pillWidth(labels, glyph: differentiate), tag)
+                XCTAssertGreaterThanOrEqual(
+                    widths.severity,
+                    PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, tag)
+                XCTAssertEqual(
+                    PageTableMetrics.columnsWidth(
+                        [130, widths.severity, 56, 64, 28, widths.recommendation]),
+                    PageTableMetrics.pageTableWidth, tag)
+                XCTAssertGreaterThanOrEqual(widths.recommendation, 56, tag)
+                let type = AuditView.groupTypeWidth(
+                    labels: ["Static", "Smart"].map { Self.translated($0, language) },
+                    title: Self.translated("Type", language), differentiate: differentiate)
+                XCTAssertGreaterThanOrEqual(type, PageTableMetrics.pillWidth(
+                    ["Static", "Smart"].map { Self.translated($0, language) },
+                    glyph: differentiate), tag)
+                print("width \(tag) severity \(widths.severity) recommendation "
+                      + "\(widths.recommendation) type \(type)")
+            }
+        }
+    }
+
+    /// Overview's Failed Rules was 44, the width of English "PASS"; German "BESTANDEN" ran over
+    /// Last Seen. It holds its pill in every language, and Device gives up the width once the
+    /// seven columns' 33 pt of slack is spent, so the table never scrolls sideways.
+    func testOverviewFailedRulesHoldsItsPassPillInEveryLanguage() {
+        let english = OverviewView.recentWidths(differentiate: false)
+        XCTAssertEqual(english.device, 84, "English stays as set")
+        XCTAssertEqual(english.failedRules, 44)
+        for language in Self.languages {
+            let pass = Self.translated("PASS", language)
+            for differentiate in [false, true] {
+                let widths = OverviewView.recentWidths(pass: pass, differentiate: differentiate)
+                let tag = "\(language) \(differentiate)"
+                XCTAssertGreaterThanOrEqual(
+                    widths.failedRules, PageTableMetrics.pillWidth([pass], glyph: differentiate),
+                    tag)
+                XCTAssertLessThanOrEqual(
+                    PageTableMetrics.columnsWidth(
+                        [widths.device, 80, 48, 56, 28, widths.failedRules, 68]),
+                    PageTableMetrics.pageTableWidth, tag)
+                print("width \(tag) failedRules \(widths.failedRules) device \(widths.device)")
+            }
+        }
+    }
+
+    /// The row gutters (Management, Server and Deployment health, Contact gap, Mobile Devices,
+    /// Command health, Config Doctor) keep English's 86 pt and widen for a longer pill.
+    func testAPillGutterKeepsItsEnglishFloorAndWidensForALongerPill() {
+        XCTAssertEqual(PageTableMetrics.pillColumn(
+            ManagementDetail.findingSeverityLabels, floor: 86, glyph: false), 86)
+        XCTAssertEqual(PageTableMetrics.pillColumn(
+            ManagementDetail.findingSeverityLabels, floor: 86, glyph: true), 88,
+            "English \"CRITICAL\" with its glyph overran 86 by 2 pt")
+        let french = ["GAP", "WARNING"].map { Self.translated($0, "fr") }
+        XCTAssertEqual(french[1], "AVERTISSEMENT")
+        for differentiate in [false, true] {
+            let gutter = PageTableMetrics.pillColumn(french, floor: 86, glyph: differentiate)
+            XCTAssertGreaterThan(gutter, 86)
+            XCTAssertEqual(gutter, PageTableMetrics.pillWidth(french, glyph: differentiate))
+        }
+        XCTAssertGreaterThan(
+            PageTableMetrics.pillWidth(["OK"], icons: ["arrow.triangle.2.circlepath"]),
+            PageTableMetrics.pillWidth(["OK"]), "an icon pill counts its icon")
+    }
 }

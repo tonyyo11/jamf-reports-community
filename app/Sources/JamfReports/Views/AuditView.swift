@@ -111,13 +111,31 @@ struct UnusedGroup: Identifiable, Codable {
 }
 
 struct AuditView: View {
-    /// The findings table's Recommendation ideal: what Finding (130), Severity (72), Category
-    /// (56), Affected (64) and the 28 pt details column leave of the page's table width.
-    nonisolated static let recommendationWidth = max(100, PageTableMetrics.pageTableWidth
-        - PageTableMetrics.columnsWidth([130, 72, 56, 64, 28, 0]))
+    /// The findings table's Severity and Recommendation ideals. Severity holds its widest pill
+    /// and its title (French "AVERTISSEMENT", German "Schweregrad"); Recommendation takes what
+    /// Finding (130), Severity, Category (56), Affected (64) and the 28 pt details column leave
+    /// of the page's table width, so the table fits without a sideways scroll in every language.
+    nonisolated static func findingWidths(
+        severities: [String] = ManagementDetail.findingSeverityLabels,
+        title: String = L("Severity"), differentiate: Bool
+    ) -> (severity: CGFloat, recommendation: CGFloat) {
+        let severity = PageTableMetrics.pillColumn(
+            severities, floor: 72, title: title, glyph: differentiate)
+        return (severity, PageTableMetrics.pageTableWidth
+            - PageTableMetrics.columnsWidth([130, severity, 56, 64, 28, 0]))
+    }
+
+    /// The Hygiene table's Type column: its widest pill (Spanish "INTELIGENTE") and its title.
+    nonisolated static func groupTypeWidth(
+        labels: [String] = [L("Static"), L("Smart")], title: String = L("Type"),
+        differentiate: Bool
+    ) -> CGFloat {
+        PageTableMetrics.pillColumn(labels, floor: 64, title: title, glyph: differentiate)
+    }
 
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @State private var bridge = CLIBridge()
 
     @State private var findings: [AuditFinding] = []
@@ -617,6 +635,7 @@ struct AuditView: View {
             } else {
                 auditSummaryStrip
                 aiInsightCard
+                let widths = Self.findingWidths(differentiate: differentiate)
                 Card(padding: 0) {
                     Table(filteredFindings, sortOrder: $sortOrderAudit) {
                         TableColumn("Finding", value: \.name) { f in
@@ -647,7 +666,8 @@ struct AuditView: View {
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
-                        .width(min: 72, ideal: 72, max: 90)
+                        .width(min: widths.severity, ideal: widths.severity,
+                               max: max(90, widths.severity))
                         TableColumn("Category", value: \.category) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
@@ -669,7 +689,7 @@ struct AuditView: View {
                                 .lineLimit(2)
                                 .help(f.recommendation)
                         }
-                        .width(min: 100, ideal: Self.recommendationWidth)
+                        .width(min: min(100, widths.recommendation), ideal: widths.recommendation)
                         TableColumn("") { f in
                             Button { selectedFinding = f } label: {
                                 Image(systemName: "info.circle")
@@ -845,7 +865,9 @@ struct AuditView: View {
                         HStack(spacing: 10) {
                             Pill(text: ManagementDetail.severityValue(finding.severity),
                                  tone: pillTone(finding.severity))
-                                .frame(width: 86, alignment: .leading)
+                                .frame(width: PageTableMetrics.pillColumn(
+                                    ManagementDetail.findingSeverityLabels, floor: 86,
+                                    glyph: differentiate), alignment: .leading)
                             Text(finding.label)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.Colors.fg)
@@ -1093,6 +1115,7 @@ struct AuditView: View {
 
                         Divider().background(Theme.Colors.hairline)
 
+                        let typeWidth = Self.groupTypeWidth(differentiate: differentiate)
                         Table(sortedHygiene, sortOrder: $sortOrderHygiene) {
                             TableColumn("Group Name", value: \.name) { g in
                                 Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
@@ -1101,7 +1124,7 @@ struct AuditView: View {
                             TableColumn("Type", value: \.type) { g in
                                 groupTypePill(g.type)
                             }
-                            .width(min: 64, ideal: 64)
+                            .width(min: typeWidth, ideal: typeWidth)
                             TableColumn("ID", value: \.id) { g in
                                 Mono(text: g.id)
                             }
@@ -1132,7 +1155,7 @@ struct AuditView: View {
                         }
                         .pageTableHeight(
                             rows: sortedHygiene.count, rowHeight: PageTableMetrics.wrappedRowHeight,
-                            columns: [260, 64, 44, 64, 170, 64])
+                            columns: [260, typeWidth, 44, 64, 170, 64])
                     }
                 }
             }
@@ -2064,8 +2087,8 @@ private struct DoctorRowView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Pill(text: severityLabel, tone: tone, icon: icon)
-                .frame(width: 86, alignment: .leading)
+            Pill(text: Self.label(row.severity), tone: tone, icon: Self.icon(row.severity))
+                .frame(width: Self.pillGutter, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
                     .font(.footnote.weight(.semibold))
@@ -2116,8 +2139,15 @@ private struct DoctorRowView: View {
         row.action != nil || row.items.contains { $0.action != nil }
     }
 
-    private var severityLabel: String {
-        switch row.severity {
+    /// Every row's pill sits in one gutter, as wide as its widest label and icon.
+    static var pillGutter: CGFloat {
+        let all: [DoctorSeverity] = [.pass, .suggest, .warn, .fail]
+        return PageTableMetrics.pillColumn(
+            all.map(label), floor: 86, glyph: true, icons: all.map(icon))
+    }
+
+    static func label(_ severity: DoctorSeverity) -> String {
+        switch severity {
         case .pass: "OK"
         case .suggest: L("Suggest")
         case .warn: L("Warning")
@@ -2125,8 +2155,8 @@ private struct DoctorRowView: View {
         }
     }
 
-    private var icon: String {
-        switch row.severity {
+    static func icon(_ severity: DoctorSeverity) -> String {
+        switch severity {
         case .pass: "checkmark.circle.fill"
         case .suggest: "lightbulb.fill"
         case .warn: "exclamationmark.triangle.fill"
