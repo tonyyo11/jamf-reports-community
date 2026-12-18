@@ -458,9 +458,10 @@ enum TrendAxis {
         }
     }
 
-    /// The labelled dates: each `step` from the first whole day (or month) in `domain`, less any
-    /// within `edge` of either end, whose centred label would run past the plot and be cut
-    /// ("Dec 20…" for a domain ending a few days into December).
+    /// The interior step dates: each `step` from the first whole day (or month) in `domain`, less
+    /// any within `edge` of either end. A centred label that close to an end would run past the
+    /// plot and be cut ("Dec 20…" for a domain ending a few days into December); the ends get
+    /// their own anchored labels in `labelledTicks`.
     static func ticks(
         in domain: ClosedRange<Date>, step: (component: Calendar.Component, count: Int),
         edge: Double = 0.06, calendar: Calendar = .current
@@ -482,6 +483,38 @@ enum TrendAxis {
             tick = next
         }
         return ticks
+    }
+
+    /// The share of the domain kept clear on each side of an end label. An end label is about
+    /// 55 pt wide at its widest ("Mar 2026") and an interior one is centred, so the nearest
+    /// interior tick needs about 70 pt to the end; 15% of the narrowest plot (about 480 pt).
+    static let endLabelClearance = 0.15
+
+    /// The step and format a range labels with. `.all` has no fixed step, so one is chosen from
+    /// the span: every 14 days up to about four months ("Mar 28"), else a whole number of months,
+    /// about five labels in all ("Mar 2026").
+    static func labelStyle(
+        for range: TrendRange, in domain: ClosedRange<Date>
+    ) -> (step: (component: Calendar.Component, count: Int), format: Date.FormatStyle) {
+        if let step = step(for: range), let format = dateFormat(for: range) {
+            return (step, format)
+        }
+        let days = domain.upperBound.timeIntervalSince(domain.lowerBound) / 86_400
+        if days <= 120 { return ((.day, 14), .dateTime.month(.abbreviated).day()) }
+        let months = max(1, Int((days / 30.4 / 5).rounded(.up)))
+        return ((.month, months), .dateTime.month(.abbreviated).year())
+    }
+
+    /// Every date the axis labels: the domain's first and last date, then the interior steps that
+    /// keep `endLabelClearance` from both. One date for a one-snapshot domain.
+    static func labelledTicks(
+        in domain: ClosedRange<Date>, step: (component: Calendar.Component, count: Int),
+        calendar: Calendar = .current
+    ) -> [Date] {
+        guard domain.lowerBound < domain.upperBound else { return [domain.lowerBound] }
+        return [domain.lowerBound]
+            + ticks(in: domain, step: step, edge: endLabelClearance, calendar: calendar)
+            + [domain.upperBound]
     }
 
     /// "Apr 1" while a label is a day, "Apr 2026" once it is a month; nil for `.all`, where the
