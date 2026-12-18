@@ -304,4 +304,7 @@ struct FleetScopeNote: Sendable, Equatable {
     /// Mobile devices exist and the scope could not tell any of them apart, so their
     /// `mobileLeftOut` is nil because it could not be counted, not because there are none.
     var mobileUncounted = false
+    /// The saved switch changed after the run these figures come from: true when it was turned
+    /// on since, false when turned off since, nil when it agrees or is not known.
+    var switchedSinceRun: Bool?
 }

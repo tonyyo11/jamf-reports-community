@@ -31,6 +31,22 @@ extension FleetScopeNote {
         unmatched = run.macsUnmatched
     }
 
+    /// The note for a screen whose figures come from `summary`: that day's note, the saved
+    /// setting's disagreement with it (a flip before the next run), and the unreadable note
+    /// when config.yaml could not be read. `saved` is nil until the screen has read it, and
+    /// then nothing is compared. nil with the switch off on both sides.
+    static func forSummary(_ summary: DailySummary?, saved: FleetScope?) -> FleetScopeNote? {
+        var note = summary?.scopeNote
+        if let saved, saved.unreadable { return note ?? saved.unreadableNote }
+        guard let saved, let summary else { return note }
+        let counted = summary.fleetScope != nil
+        guard saved.excludesUnmanaged != counted else { return note }
+        // A day that counted the whole fleet has no note; only the change is said.
+        if note == nil { note = FleetScopeNote(macsAbsent: true) }
+        note?.switchedSinceRun = saved.excludesUnmanaged
+        return note
+    }
+
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
     /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
     /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).
@@ -52,6 +68,13 @@ extension FleetScopeNote {
         lines += mobileSentences
         if !wholeFleetFigures.isEmpty {
             lines.append(L("These figures count every device, unmanaged ones included: \(Localization.joined(wholeFleetFigures))."))
+        }
+        switch switchedSinceRun {
+        case true?:
+            lines.append(L("Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run."))
+        case false?:
+            lines.append(L("Leave unmanaged devices out was turned off after this run, so its figures leave unmanaged devices out until the next run."))
+        case nil: break
         }
         return lines
     }

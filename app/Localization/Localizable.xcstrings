@@ -93277,6 +93277,86 @@
         }
       }
     },
+    "Leave unmanaged devices out was turned off after this run, so its figures leave unmanaged devices out until the next run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Nicht verwaltete Geräte ausschließen“ wurde nach diesem Lauf ausgeschaltet, daher schließen seine Zahlen bis zum nächsten Lauf nicht verwaltete Geräte aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Excluir dispositivos no gestionados» se desactivó después de esta ejecución, así que sus cifras excluyen los dispositivos no gestionados hasta la próxima ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Exclure les appareils non gérés » a été désactivé après cette exécution : ses chiffres excluent donc les appareils non gérés jusqu’à la prochaine exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Escludi i dispositivi non gestiti» è stato disattivato dopo questa esecuzione, quindi i suoi dati escludono i dispositivi non gestiti fino alla prossima esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「管理対象外のデバイスを除外」はこの実行の後にオフになったため、次の実行まではその数値から管理対象外のデバイスが除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Excluir dispositivos não gerenciados” foi desativado depois desta execução, então seus números excluem os dispositivos não gerenciados até a próxima execução."
+          }
+        }
+      }
+    },
+    "Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Nicht verwaltete Geräte ausschließen“ wurde nach diesem Lauf eingeschaltet, daher zählen seine Zahlen bis zum nächsten Lauf alle Geräte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Excluir dispositivos no gestionados» se activó después de esta ejecución, así que sus cifras cuentan todos los dispositivos hasta la próxima ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Exclure les appareils non gérés » a été activé après cette exécution : ses chiffres comptent donc tous les appareils jusqu’à la prochaine exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Escludi i dispositivi non gestiti» è stato attivato dopo questa esecuzione, quindi i suoi dati contano tutti i dispositivi fino alla prossima esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「管理対象外のデバイスを除外」はこの実行の後にオンになったため、次の実行まではその数値にすべてのデバイスが含まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Excluir dispositivos não gerenciados” foi ativado depois desta execução, então seus números contam todos os dispositivos até a próxima execução."
+          }
+        }
+      }
+    },
     "Left out: %@" : {
       "localizations" : {
         "de" : {

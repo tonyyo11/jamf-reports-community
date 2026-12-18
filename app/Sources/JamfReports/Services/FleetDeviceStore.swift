@@ -196,6 +196,8 @@ final class FleetDeviceStore {
 
     /// The scope the loaded devices' counts follow: the whole fleet before a load.
     var fleetScope: FleetScope { rules?.scope ?? .whole }
+    /// The saved scope the last load read; nil before a load, when it is not known.
+    var loadedScope: FleetScope? { rules?.scope }
 
     /// Called on a profile switch and on the demo-mode toggle: nothing of the previous
     /// workspace stays, and a load still running is dropped.

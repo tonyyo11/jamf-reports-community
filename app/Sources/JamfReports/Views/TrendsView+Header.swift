@@ -29,7 +29,8 @@ extension TrendsView {
                 note: workspaceStore.demoMode
                     ? DemoData.scopeNote(
                         for: workspaceStore.profile, scope: workspaceStore.demoFleetScope)
-                    : trendStore.filteredSummaries.last?.scopeNote)
+                    : FleetScopeNote.forSummary(
+                        trendStore.filteredSummaries.last, saved: savedScope))
         }
     }
 
