@@ -73,16 +73,7 @@ extension CoreDashboard {
         return (split.kept, split.unknown == rows.count ? nil : split.leftOut)
     }
 
-    /// The `security` counts the shares and the score are taken over. `shares` is the recounted
-    /// fleet when the rows could, else the whole fleet's; `whole` stays over every Mac (P0, P1
-    /// and the agent factor are a product's own counts). Nil without a summary section.
-    struct SecurityBasis {
-        let shares: SecurityFleetCounts
-        let whole: SecurityFleetCounts
-        /// The Mac total the shares divide by.
-        let total: Int
-        let recounted: Bool
-    }
+    typealias SecurityBasis = ReportEngine.SecurityBasis
 
     func securityBasis(items: [SecurityReportItem]) -> SecurityBasis? {
         let policy = config.resolvedSecurityPolicy
@@ -91,25 +82,7 @@ extension CoreDashboard {
             return SecurityBasis(
                 shares: reported, whole: reported, total: reported.totalDevices, recounted: false)
         }
-        var summary: SecuritySummaryData?
-        var devices: [SecurityDevice] = []
-        for item in items {
-            switch item {
-            case .summary(let section): summary = section.data
-            case .device(let device): devices.append(device)
-            case .osVersion, .unknown: continue
-            }
-        }
-        guard let summary, let aggregate = summary.totalDevices else { return nil }
-        let hardware = hardwareFor(policy)
-        let onCounts = SecurityFleetCounts.onCounts(summary)
-        let whole = SecurityFleetCounts.build(
-            totalDevices: run.wholeMacs, onCounts: onCounts, devices: devices, hardware: hardware,
-            policy: policy)
-        let basis = ReportEngine.securityShareBasis(
-            run: run, whole: whole, onCounts: onCounts, devices: devices, aggregate: aggregate,
-            fromSecurity: true, hardware: hardware, policy: policy)
-        return SecurityBasis(
-            shares: basis.fleet, whole: whole, total: basis.total, recounted: basis.recounted)
+        return ReportEngine.securityBasis(
+            items: items, run: run, hardware: hardwareFor(policy), policy: policy)
     }
 }

@@ -85,6 +85,44 @@ extension ReportEngine {
             .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [Any] }
     }
 
+    /// The `security` counts the shares and the score are taken over. `shares` is the recounted
+    /// fleet when the rows could, else the whole fleet's; `whole` stays over every Mac (P0, P1
+    /// and the agent factor are a product's own counts).
+    struct SecurityBasis {
+        let shares: SecurityFleetCounts
+        let whole: SecurityFleetCounts
+        /// The Mac total the shares divide by.
+        let total: Int
+        let recounted: Bool
+    }
+
+    /// The workbook's and the HTML report's basis for a scoped run, from one decode of the
+    /// `security` snapshot. Nil without a summary section or its total.
+    static func securityBasis(
+        items: [SecurityReportItem], run: SummaryScopeRun, hardware: [String: Bool],
+        policy: SecurityControlPolicy
+    ) -> SecurityBasis? {
+        var summary: SecuritySummaryData?
+        var devices: [SecurityDevice] = []
+        for item in items {
+            switch item {
+            case .summary(let section): summary = section.data
+            case .device(let device): devices.append(device)
+            case .osVersion, .unknown: continue
+            }
+        }
+        guard let summary, let aggregate = summary.totalDevices else { return nil }
+        let onCounts = SecurityFleetCounts.onCounts(summary)
+        let whole = SecurityFleetCounts.build(
+            totalDevices: run.wholeMacs, onCounts: onCounts, devices: devices, hardware: hardware,
+            policy: policy)
+        let basis = securityShareBasis(
+            run: run, whole: whole, onCounts: onCounts, devices: devices, aggregate: aggregate,
+            fromSecurity: true, hardware: hardware, policy: policy)
+        return SecurityBasis(
+            shares: basis.fleet, whole: whole, total: basis.total, recounted: basis.recounted)
+    }
+
     /// The counts a `security` share is taken over, and why.
     struct SecurityShareBasis {
         /// The fleet the shares and the score read; the whole fleet's when nothing was recounted.
