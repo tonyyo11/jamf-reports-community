@@ -64,7 +64,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "ComputerChanges.osChanged", "ComputerChanges.becameStale",
         "ComputerChanges.noLongerStale", "ComputerChanges.fileVaultOff",
         "ComputerChanges.fileVaultStoppedReporting", "ComputerChanges.unidentified",
-        "ComputerChanges.ambiguous",
+        "ComputerChanges.ambiguous", "ComputerChanges.scope",
         "BenchmarkChanges.currentStamp", "BenchmarkChanges.baselineStamp",
         "BenchmarkChanges.newlyFailing", "BenchmarkChanges.notCompared",
         "BenchmarkChanges.baselineUnreadable", "BenchmarkChanges.baselineUnreadableReason",
@@ -99,7 +99,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "RecordedFleetScope.macsBase",
         "MobileSummary.platforms", "LastSeenBuckets.mobilePlatforms", "RecordedStaleRule.basis",
         "ComputerChanges.currentStamp", "ComputerChanges.baselineStamp",
-        "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule",
+        "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule", "ComputerChanges.scope",
         "BenchmarkChanges.currentStamp", "BenchmarkChanges.baselineStamp",
         "PatchChanges.currentStamp", "PatchChanges.baselineStamp", "PatchChanges.computersStamp",
         "CredentialExpiryEntry.expires", "CredentialExpiryEntry.asOf",
@@ -143,6 +143,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         computers.staleDays = 30
         computers.staleBasis = [plant("basis")]
         computers.fileVaultRule = plant("rule")
+        computers.scope = plant("key")
         computers.baselineUnreadable = false
         computers.baselineUnreadableReason = .readError
         computers.largeChangePercent = 20
