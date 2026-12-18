@@ -61,9 +61,12 @@ struct SnapshotFleetDrift {
     init(
         current currentSnapshot: ComputerSnapshot, currentAt: Date,
         prior priorSnapshot: ComputerSnapshot, priorAt: Date,
-        rule: StaleRule, policy: SecurityControlPolicy
+        rule: StaleRule, policy: SecurityControlPolicy, scope: FleetScope = .whole
     ) {
-        let (current, prior) = (currentSnapshot.rows, priorSnapshot.rows)
+        // Each day's rows by their own managed flag: a Mac that went unmanaged since the
+        // baseline has left the counted fleet, and one that came back has joined it.
+        let (current, prior) = (
+            Self.kept(currentSnapshot.rows, scope), Self.kept(priorSnapshot.rows, scope))
         func identified(_ macs: [ComputerDates]) -> [ComputerDates] {
             macs.filter { $0.jamfID != nil || $0.serial != nil }
         }
@@ -125,6 +128,11 @@ struct SnapshotFleetDrift {
         let compared = currentSnapshot.fileVaultReported && priorSnapshot.fileVaultReported
         self.fileVaultOff = compared ? fileVaultOff : nil
         self.fileVaultStoppedReporting = compared ? fileVaultStopped : nil
+    }
+
+    /// The rows a scope counts; every row with the switch off.
+    static func kept(_ rows: [ComputerDates], _ scope: FleetScope) -> [ComputerDates] {
+        rows.filter { scope.keeps(managedText: $0.managedFlag.text) }
     }
 
     enum FileVaultChange: Equatable { case turnedOff, stoppedReporting }

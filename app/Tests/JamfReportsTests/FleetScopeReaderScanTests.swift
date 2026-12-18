@@ -11,7 +11,8 @@ import XCTest
 final class FleetScopeReaderScanTests: XCTestCase {
 
     private static let unfiltered: [String: String] = [
-        "Engine/ChangeFilterResolver.swift": "change-log and drift reader: records history",
+        "Engine/ReportEngine+ManagementSummary.swift": "Management Health figures already leave unmanaged Macs out (Decision 2)",
+        "Services/MSCPComplianceService.swift": "class A: mSCP results come from the ea-results rows, a whole-fleet count over a whole-fleet denominator (Decision 4)",
         "Engine/CoreDashboard+ManagementHealth.swift": "Management Health already leaves unmanaged Macs out (Decision 2)",
         "Engine/DeviceScanPasses.swift": "device-scan targets (Decision 7)",
         "Engine/ManagementReport.swift": "Management Health",
@@ -49,6 +50,17 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Views/UnassignedProfilesCard.swift": "names an auth method",
     ]
 
+    /// Readers routed through `FleetScope` for the daily summary (Design 2.1). A reader that also
+    /// feeds a screen or a report stays `pending` until that path routes too.
+    private static let scoped: [String: String] = [
+        "Engine/ChangeFilterResolver.swift": "rebuilds a change list under the scope its count was taken with",
+        "Engine/ReportEngine+FleetScope.swift": "the summary writer's scope: keys, kept rows, the marker",
+        "Engine/ReportEngine+EnvironmentFinalize.swift": "matched shares count the inventory the day's marker counted",
+        "Engine/ReportEngine+FleetChanges.swift": "drift counts take the setting's scope",
+        "Engine/SnapshotFleetDrift.swift": "each day's rows by their own managed flag",
+        "Services/SummaryDeviceMaps.swift": "maps count the kept Macs and mobile devices",
+    ]
+
     /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
     private static let pending: Set<String> = [
         "Engine/CoreDashboard.swift",
@@ -57,11 +69,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/HtmlReport+Sections.swift",
         "Engine/HtmlReport.swift",
         "Engine/MSCPChartDataBuilder.swift",
-        "Engine/ReportEngine+EnvironmentFinalize.swift",
-        "Engine/ReportEngine+FleetChanges.swift",
-        "Engine/ReportEngine+ManagementSummary.swift",
         "Engine/ReportEngine.swift",
-        "Engine/SnapshotFleetDrift.swift",
         "Models/DemoData+Security.swift",
         "Models/HardwareEncryption.swift",
         "Services/CompliancePostureService.swift",
@@ -71,7 +79,6 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/EAParseHealthService.swift",
         "Services/ExtensionAttributeService.swift",
         "Services/FleetDeviceStore.swift",
-        "Services/MSCPComplianceService.swift",
         "Services/MobileFleetService.swift",
         "Services/OverviewLiveData.swift",
         "Services/PeriodEAReader.swift",
@@ -79,7 +86,6 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/SecurityPostureService.swift",
         "Services/SecurityScoreInputs.swift",
         "Services/StaleDeviceService.swift",
-        "Services/SummaryDeviceMaps.swift",
     ]
 
     private static let kinds = [
@@ -105,7 +111,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
     }
 
     func testEveryReaderOfADeviceKindIsClassified() throws {
-        let classified = Set(Self.unfiltered.keys).union(Self.pending)
+        let classified = Set(Self.unfiltered.keys).union(Self.scoped.keys).union(Self.pending)
         let found = try readers()
         XCTAssertEqual(found.subtracting(classified).sorted(), [],
                        "classify the new reader: unfiltered with a reason, or route it through FleetScope")
@@ -114,6 +120,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
     }
 
     func testAFileIsOnOneListOnly() {
-        XCTAssertEqual(Set(Self.unfiltered.keys).intersection(Self.pending).sorted(), [])
+        let lists = [Set(Self.unfiltered.keys), Set(Self.scoped.keys), Self.pending]
+        let all = lists.flatMap { $0 }
+        XCTAssertEqual(all.count, Set(all).count, "a file is on two lists")
     }
 }

@@ -16,7 +16,8 @@ extension ReportEngine {
                 case .success(let snapshot)?:
                     return computerChanges(
                         landed: snapshot, dataDir: dataDir, rule: config.staleRule,
-                        policy: config.resolvedSecurityPolicy, onLine: onLine)
+                        policy: config.resolvedSecurityPolicy, scope: FleetScope(config: config),
+                        onLine: onLine)
                 case .failure(let failure)?:
                     warn(failure, part: "Mac", onLine: onLine)
                     guard let baseline = SnapshotFleetDrift.baseline(
@@ -63,7 +64,8 @@ extension ReportEngine {
     /// with no counts.
     static func computerChanges(
         landed: LandedSources.LandedComputers, dataDir: URL, rule: StaleRule,
-        policy: SecurityControlPolicy, readLimit: Int = BoundedFile.inventoryLimit,
+        policy: SecurityControlPolicy, scope: FleetScope = .whole,
+        readLimit: Int = BoundedFile.inventoryLimit,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> ComputerChanges? {
         guard let baseline = SnapshotFleetDrift.baseline(dataDir: dataDir, before: landed.date)
@@ -71,9 +73,10 @@ extension ReportEngine {
         var changes = ComputerChanges(
             currentStamp: landed.stamp,
             baselineStamp: PatchReleaseDateService.snapshotStamp(of: baseline.url),
-            currentCount: landed.snapshot.rows.count,
+            currentCount: SnapshotFleetDrift.kept(landed.snapshot.rows, scope).count,
             staleDays: rule.days, staleBasis: rule.basis.map(\.rawValue),
-            fileVaultRule: policy.fileVaultFingerprint)
+            fileVaultRule: policy.fileVaultFingerprint,
+            scope: scope.excludesUnmanaged ? RecordedFleetScope.unmanagedOut : nil)
         let read = SnapshotPair.read(baseline.url, limit: readLimit, dataDir: dataDir)
             .flatMap { data in
                 ComputerDates.decodeComputerSnapshot(data).map { .success($0) }
@@ -90,8 +93,8 @@ extension ReportEngine {
         }
         let drift = SnapshotFleetDrift(
             current: landed.snapshot, currentAt: landed.date,
-            prior: prior, priorAt: baseline.date, rule: rule, policy: policy)
-        changes.priorCount = prior.rows.count
+            prior: prior, priorAt: baseline.date, rule: rule, policy: policy, scope: scope)
+        changes.priorCount = drift.priorCount
         changes.largeChangePercent = drift.largeChangePercent
         changes.joined = drift.joined.count
         changes.left = drift.left.count

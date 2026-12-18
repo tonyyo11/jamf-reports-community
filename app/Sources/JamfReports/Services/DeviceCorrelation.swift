@@ -175,7 +175,8 @@ struct ProtectProCorrelation: Sendable {
     /// nil when there is no Jamf Pro `computers` snapshot (or, for Jamf School, no
     /// `school-devices` snapshot) to match against.
     static func load(
-        protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false
+        protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false,
+        scope: FleetScope = .whole
     ) -> ProtectProCorrelation? {
         if school, !demoMode {
             let snapshot = SchoolFleetService.load(profile: profile)
@@ -184,7 +185,7 @@ struct ProtectProCorrelation: Sendable {
         }
         let pro = demoMode
             ? DemoData.outreachRecords
-            : DeviceInventoryService.cachedComputerRecords(profile: profile)
+            : DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
         return pro.map { build(protect: protect, pro: $0) }
     }
 }
@@ -317,11 +318,13 @@ struct SecurityCloudCorrelation: Sendable {
     /// Against Jamf Pro: the `computers` snapshot plus the mobile devices' `general.udid`; nil
     /// when neither snapshot exists. Protect's match stays computers only.
     static func load(
-        rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot
+        rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole
     ) -> SecurityCloudCorrelation? {
-        let computers = DeviceInventoryService.cachedComputerRecords(profile: profile)
+        let computers = DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
         guard computers != nil || mobile.isDetected else { return nil }
-        let devices = mobile.richDevices.map { udidRecord($0.general?.udid, source: "mobile") }
+        let devices = mobileScope.partition(mobile.richDevices) { $0.general?.managed }.kept
+            .map { udidRecord($0.general?.udid, source: "mobile") }
         return build(rows: rows, inventory: (computers ?? []) + devices)
     }
 }

@@ -1016,7 +1016,9 @@ extension DeviceInventoryService {
 
     /// The Macs in the newest `computers` snapshot alone, unmerged, for the Protect match; nil
     /// when the workspace has no such snapshot. The merged Devices load reads far more.
-    static func cachedComputerRecords(profile: String) -> [DeviceInventoryRecord]? {
+    static func cachedComputerRecords(
+        profile: String, scope: FleetScope = .whole
+    ) -> [DeviceInventoryRecord]? {
         guard let root = validatedWorkspaceRoot(profile: profile) else { return nil }
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
@@ -1028,6 +1030,7 @@ extension DeviceInventoryService {
         let locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
         return jsonArray(from: url, root: root, warnings: &warnings)
             .map { recordFromComputer($0, source: url.lastPathComponent, locations: locations) }
+            .filter { scope.keeps(managedText: $0.managedState) }
     }
 
     /// The rows of the newest snapshot under any of `names`; empty when there is none or it

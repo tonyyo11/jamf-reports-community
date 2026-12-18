@@ -84,8 +84,12 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     var fileVaultStoppedReporting: Int?
     var unidentified: Int?
     var ambiguous: Int?
+    /// `RecordedFleetScope.unmanagedOut` when the counts left out the Macs marked unmanaged;
+    /// nil for the whole fleet. The list behind a count is rebuilt under the same scope.
+    var scope: String?
 
     private enum CodingKeys: String, CodingKey {
+        case scope
         case currentStamp = "current_stamp", baselineStamp = "baseline_stamp"
         case currentCount = "current_count", priorCount = "prior_count"
         case staleDays = "stale_days", staleBasis = "stale_basis"
