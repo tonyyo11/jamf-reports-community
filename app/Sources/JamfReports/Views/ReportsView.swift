@@ -45,7 +45,8 @@ struct ReportsView: View {
     private var reportsFolderDisplayPath: String {
         workspace.demoMode
             ? DemoData.workspaceDisplayPath(
-                profile: DemoData.org.profile, subpath: L("Generated Reports")) + "/"
+                profile: DemoData.org.profile,
+                subpath: WorkspacePaths.generatedReportsDirName) + "/"
             : WorkspaceRootStore.displayPath(of: reportsDirectory, profile: workspace.profile) + "/"
     }
 
