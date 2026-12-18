@@ -65722,6 +65722,46 @@
         }
       }
     },
+    "Device scope" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geräteumfang"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcance de los dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Périmètre des appareils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambito dei dispositivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスの対象範囲"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escopo dos dispositivos"
+          }
+        }
+      }
+    },
     "Device-level failures" : {
       "localizations" : {
         "de" : {
@@ -74695,6 +74735,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indicadores do gráfico de comparação"
+          }
+        }
+      }
+    },
+    "Figures, reports and alerts leave out devices that Jamf lists as unmanaged. A device with no managed state stays in, and so does one that is overdue or has no Jamf binary. Trends mark the day this changes, and every Mac that shares this workspace follows it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen, Berichte und Warnungen schließen Geräte aus, die Jamf als nicht verwaltet führt. Ein Gerät ohne Verwaltungsstatus bleibt enthalten, ebenso eines mit überfälligem Check-in oder ohne Jamf-Binary. Die Trends markieren den Tag dieser Änderung, und jeder Mac, der diesen Arbeitsbereich teilt, übernimmt sie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las cifras, los informes y las alertas excluyen los dispositivos que Jamf indica como no gestionados. Un dispositivo sin estado de gestión se mantiene, igual que uno con registro de actividad atrasado o sin binario de Jamf. Las tendencias marcan el día de este cambio, y todos los Mac que comparten este espacio de trabajo lo aplican."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chiffres, les rapports et les alertes excluent les appareils que Jamf indique comme non gérés. Un appareil sans état de gestion reste inclus, de même qu’un appareil en retard de signalement ou sans binaire Jamf. Les tendances marquent le jour de ce changement, et chaque Mac qui partage cet espace de travail l’applique."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati, report e avvisi escludono i dispositivi che Jamf indica come non gestiti. Un dispositivo senza stato di gestione resta incluso, così come uno con check-in in ritardo o senza il binario Jamf. Le tendenze segnano il giorno di questa modifica, e ogni Mac che condivide questo spazio di lavoro la applica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数値、レポート、アラートから、Jamfが管理対象外としているデバイスを除外します。管理状態のないデバイスは、チェックインが遅れているデバイスやJamfバイナリのないデバイスと同様、対象に残ります。トレンドにはこの設定を変更した日が記され、このワークスペースを共有するすべてのMacに適用されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Números, relatórios e alertas excluem os dispositivos que o Jamf lista como não gerenciados. Um dispositivo sem estado de gerenciamento permanece, assim como um com check-in atrasado ou sem o binário do Jamf. As tendências marcam o dia desta mudança, e todo Mac que compartilha este espaço de trabalho a segue."
           }
         }
       }
