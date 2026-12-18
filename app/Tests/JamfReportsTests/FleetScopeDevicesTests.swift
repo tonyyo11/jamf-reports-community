@@ -124,6 +124,15 @@ final class FleetScopeDevicesTests: XCTestCase {
         XCTAssertEqual(count(on, platforms: [.macOS], predicates: [.reason(.noJamfBinary)]), 2)
     }
 
+    func testTheNoBinaryDifferenceCountsFollowTheKeptMacsLikeTheSummarysStaleCount() async {
+        let off = await loaded(exclude: false)
+        let on = await loaded(exclude: true)
+        XCTAssertEqual(off.staleWithoutBinaryCount(), 2, "Macs 3 and 10, never contacted")
+        XCTAssertEqual(on.staleWithoutBinaryCount(), 1, "Mac 3 is unmanaged and left out")
+        XCTAssertEqual(on.macRecords.filter(\.isBinaryMissing).count, 2,
+                       "the binary-missing finding keeps both")
+    }
+
     func testAFlipOnlyReDerivesAndKeepsEveryDevice() async {
         let store = await loaded(exclude: false)
         let reads = store.factReads

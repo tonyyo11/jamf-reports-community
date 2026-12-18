@@ -222,13 +222,16 @@ final class FleetDeviceStore {
 
     /// Macs with no Jamf binary that the stale rule alone would call stale, judged at their
     /// snapshot date: the list leaves them out of Stale, the summary's stale count does not.
+    /// Under the scope an unmanaged one is in neither, as the summary leaves it out.
     /// Counted once per load: the list asks on every recount while it shows that figure.
     func staleWithoutBinaryCount() -> Int {
         if let cached = noBinaryCount, cached.revision == revision { return cached.count }
         guard let facts, let rule = rules?.staleRule else { return 0 }
         let now = Self.judgedAt(.jamfProComputer, in: facts)
+        let scope = fleetScope
         let count = macRecords.filter {
-            $0.isBinaryMissing && rule.isStale(Self.judged($0).staleInputs, now: now)
+            $0.isBinaryMissing && scope.keeps(managedText: $0.managedState)
+                && rule.isStale(Self.judged($0).staleInputs, now: now)
         }.count
         noBinaryCount = (revision, count)
         return count
@@ -245,7 +248,7 @@ final class FleetDeviceStore {
         guard let facts, let rule = rules?.staleRule else { return 0 }
         let count = Self.noBinaryMacs(
             in: band, records: macRecords, rule: rule,
-            now: Self.judgedAt(.jamfProComputer, in: facts))
+            now: Self.judgedAt(.jamfProComputer, in: facts), scope: fleetScope)
         var counts = noBinaryInBand?.revision == revision ? noBinaryInBand?.counts ?? [:] : [:]
         counts[band] = count
         noBinaryInBand = (revision, counts)
@@ -254,10 +257,12 @@ final class FleetDeviceStore {
 
     /// Bands each record as the summary does: its own age, not the store's `judged` copy.
     nonisolated static func noBinaryMacs(
-        in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule, now: Date
+        in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule, now: Date,
+        scope: FleetScope = .whole
     ) -> Int {
         records.filter { record in
-            guard record.isBinaryMissing else { return false }
+            guard record.isBinaryMissing, scope.keeps(managedText: record.managedState)
+            else { return false }
             var probe = FleetDevice(
                 key: record.id, source: .jamfProComputer, platform: .macOS, sourceID: record.id,
                 collected: now)
