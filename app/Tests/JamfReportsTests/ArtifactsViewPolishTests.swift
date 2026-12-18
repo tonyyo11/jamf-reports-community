@@ -116,6 +116,29 @@ final class ArtifactsViewPolishTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Filename, Type, Sheets and Devices stay in view at scroll position zero on a 640 pt page
+    /// in every catalog language; Size and Generated are reached by scrolling.
+    func testTheGeneratedTableKeepsDevicesInViewInEveryLanguage() {
+        let catalog = LocalizationCatalogTests.catalog
+        func value(_ key: String, _ language: String) -> String {
+            catalog.first { $0.key == key }?.units[language]?.first?.value ?? key
+        }
+        let languages = ["en"] + (catalog.first { $0.key == "Devices" }?.units.keys.sorted() ?? [])
+        XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
+        for language in languages {
+            let sheets = PageTableMetrics.headerFit(
+                value("Sheets", language), min: 44, ideal: 44, max: 72).ideal
+            let devices = PageTableMetrics.headerFit(
+                value("Devices", language), min: 52, ideal: 52, max: 84).ideal
+            let lead = ReportsView.leadWidths(sheets: sheets, devices: devices)
+            XCTAssertGreaterThanOrEqual(lead.type, 110, language)
+            XCTAssertGreaterThanOrEqual(lead.filename, 220, language)
+            XCTAssertLessThanOrEqual(
+                PageTableMetrics.columnsWidth([lead.filename, lead.type, sheets, devices]),
+                PageTableMetrics.pageTableWidth, language)
+        }
+    }
+
     /// Mirrors the filter logic in ReportsView.filteredReports without referencing the view.
     private static func applyFilter(_ filter: String, to reports: [Report]) -> [Report] {
         guard filter != "All" else { return reports }
