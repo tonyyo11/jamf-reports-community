@@ -810,16 +810,15 @@ struct ProtectView: View {
     /// The identity line's Computer and Plan widths: 140 and 80, less what the pill columns take
     /// past their English widths so the line still fits the card at `minSupportedWidth` (Spanish
     /// pills need 331 pt of the 483 the five columns share). Computer gives up width first, to
-    /// 96, then Plan to 56; both truncate with their full text on hover.
+    /// 72, then Plan to 56; both truncate with their full text on hover.
     nonisolated static func computerTextWidths(
         pills: ComputerPillWidths
     ) -> ComputerTextWidths {
         let spacing: CGFloat = 4 * 12
         let rest = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad - spacing
             - pills.web - pills.fullDiskAccess - pills.connection
-        // Computer gives up width below its 96 floor (to 72) before the line runs past the card:
-        // macOS 15 measures Spanish pills about 7 pt wider than macOS 27 does.
-        let computer = min(140, max(min(96, rest - 56), 72))
+        // 72, not 96: macOS 15 measures Spanish pills about 7 pt wider than macOS 27 does.
+        let computer = min(140, max(72, rest - 56))
         return (computer, min(80, max(56, rest - computer)))
     }
 
