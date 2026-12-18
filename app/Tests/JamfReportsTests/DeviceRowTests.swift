@@ -123,11 +123,10 @@ final class DeviceRowTests: XCTestCase {
                         PageTableMetrics.pageTableWidth, "\(language) \(set)")
                 }
                 let name = DeviceColumns.screenWidth(.name, among: typical, riskWidth: risk).ideal
-                if !differentiate { XCTAssertGreaterThanOrEqual(name, 120, language) }
+                // 170 shows "MERIDIAN-AA-MBP" whole; French "Aucun problème" left it 130.
+                if !differentiate { XCTAssertGreaterThanOrEqual(name, 170, language) }
             }
         }
-        let french = DeviceColumns.riskWidth(levels: keys.map { value($0, "fr") })
-        XCTAssertGreaterThan(french, DeviceColumns.riskWidth(levels: keys), "fr Risk is wider")
     }
 
     func testANotCollectedCellSaysWhy() {

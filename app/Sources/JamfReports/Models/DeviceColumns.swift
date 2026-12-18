@@ -90,8 +90,8 @@ enum DeviceColumns {
     }
 
     /// The Risk column: the widest level pill in the current language, and never narrower than
-    /// its header title. French "Aucun problème" needs about 113 pt and English "Critical" about
-    /// 72, so one width for every language either cut the French pill or the English names.
+    /// its header title. English "Critical" needs about 72 pt; a longer translation of a level
+    /// (French "Aucun problème" was 113) widens Risk and takes that width from Name.
     static func riskWidth(
         levels: [String] = DeviceRisk.Level.allCases.map(\.displayLabel),
         title: String = L("Risk"), differentiate: Bool = false
