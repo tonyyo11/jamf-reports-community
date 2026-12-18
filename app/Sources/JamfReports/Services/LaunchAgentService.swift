@@ -1133,7 +1133,9 @@ enum LaunchAgentService {
 
         var hasFailureMarker = false
         var hasPartialMarker = false
-        var parsedExitCode: Int32? = nil
+        // The footer is the last non-empty line only: a relayed line in a run killed before its
+        // footer can read exactly like one.
+        let parsedExitCode = RunHistoryService.footer(in: text)?.exitCode
         for line in text.components(separatedBy: "\n").reversed() {
             let lower = line.lowercased()
             hasFailureMarker = hasFailureMarker
@@ -1143,16 +1145,8 @@ enum LaunchAgentService {
                 || lower.contains("error:")
                 || lower.contains("traceback")
             hasPartialMarker = hasPartialMarker || RunHistoryService.isPartialRun(logTailText: line)
-            if parsedExitCode == nil {
-                parsedExitCode = exitCode(from: line)
-            }
         }
         return (parsedExitCode, hasFailureMarker, hasPartialMarker)
-    }
-
-    /// The recorder's footer only, as a whole line (`RunFooter`).
-    static func exitCode(from line: String) -> Int32? {
-        RunFooter.parse(line)?.exitCode
     }
 
     private static func fileSize(_ url: URL) -> Int {

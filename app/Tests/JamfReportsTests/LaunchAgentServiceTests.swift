@@ -273,8 +273,14 @@ final class LaunchAgentServiceTests: XCTestCase {
 
         XCTAssertEqual(tail.exitCode, 127)
         XCTAssertFalse(tail.hasFailureMarker)
-        XCTAssertEqual(LaunchAgentService.exitCode(from: "[info] exit -1 after 0s"), -1)
-        XCTAssertEqual(LaunchAgentService.exitCode(from: "[info] exit 2 after 0s"), 2)
+        XCTAssertEqual(RunFooter.parse("[info] exit -1 after 0s")?.exitCode, -1)
+        XCTAssertEqual(RunFooter.parse("[info] exit 2 after 0s")?.exitCode, 2)
+    }
+
+    /// A run killed before its footer: a relayed line that reads exactly like one is not it.
+    func testLaunchAgentLogTailReadsTheFooterFromTheLastLineOnly() throws {
+        let logURL = try writeLog("[info] exit 0 after 1s\n[info] collecting computers\n")
+        XCTAssertNil(LaunchAgentService.parseLogTail(from: logURL).exitCode)
     }
 
     func testLaunchAgentLogTailDetectsMultiFailureMarkers() throws {
