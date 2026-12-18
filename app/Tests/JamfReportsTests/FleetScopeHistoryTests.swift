@@ -526,7 +526,30 @@ final class FleetScopeHistoryTests: XCTestCase {
         }
     }
 
-    func testTheInsightAndGlanceGiveNoPriorAcrossAFlip() throws {
+    func testTheGlanceTilesSayNotComparableAcrossAFlipForScopedFiguresOnly() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-scope-glance-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let report = HtmlReport(
+            config: try ConfigLoader.loadFromString(""),
+            dataDir: root.appendingPathComponent("jamf-cli-data", isDirectory: true))
+        func html(_ older: DailySummary, _ newer: DailySummary) -> String {
+            var inputs = report.loadInputs(for: Set(SectionID.allCases))
+            inputs.summaries = [older, newer]
+            return report.buildAtAGlance(inputs).html
+        }
+        let across = html(day("2026-12-01"), day("2026-12-08", scope: Self.out))
+        // Security score, on current macOS, stale and compliance count the devices; patch
+        // compliance and P0 gaps do not, and keep their comparison.
+        XCTAssertEqual(across.components(separatedBy: "Not comparable with the earlier figure")
+            .count - 1, 4, across)
+        let beside = html(day("2026-12-01", scope: Self.out), day("2026-12-08", scope: Self.out))
+        XCTAssertFalse(beside.contains("Not comparable with the earlier figure"), beside)
+        XCTAssertFalse(html(day("2026-12-01"), day("2026-12-08"))
+            .contains("Not comparable with the earlier figure"))
+    }
+
+    func testTheInsightGivesNoPriorAcrossAFlip() throws {
         let whole = day("2026-12-01")
         let kept = day("2026-12-02", scope: Self.out)
         let across = FleetInsightInput.fleet(current: kept, previous: whole)

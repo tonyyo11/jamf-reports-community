@@ -11,7 +11,8 @@ import Synchronization
 /// What it does, so the cost stays bounded:
 /// - only summaries without `securityAgentCoverage` are touched, and nothing is read when
 ///   none is missing or no agent is configured; a day that records a fleet scope is left as it
-///   is, since a snapshot's coverage counts every Mac over a total that left some out;
+///   is: its total is the kept count, so a percent backfilled from a snapshot would be over another
+///   population;
 /// - only the newest `agentBackfillMaxDays` such days that have a snapshot stamped that local
 ///   day (the newest of the day, sync-conflict copies and manifests excluded) are read;
 /// - each snapshot is decoded once per app session: the result, or the fact that it could not
