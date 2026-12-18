@@ -264,9 +264,12 @@ struct UnmanagedKeys: Sendable {
         unmanagedCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
         unknownCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == nil }.count
         // `macs` starts with one entry per `computers` row, so the prefix is the dated Macs.
-        unmanagedNoBinaryCount = macs.prefix(computers.count).filter {
-            Self.isPlaced($0, in: index) && BinaryMissing.managed($0.managedFlag.text) == false
-                && $0.checkIn == nil
+        // Counted by Outreach's own rule on the row, not the merged flag: a compliance-only
+        // "unmanaged" on a flag-less row leaves the Mac out of the figures, but Outreach does
+        // not list it as binary missing.
+        unmanagedNoBinaryCount = zip(macs.prefix(computers.count), computers).filter { mac, row in
+            Self.isPlaced(mac, in: index) && BinaryMissing.managed(mac.managedFlag.text) == false
+                && BinaryMissing.isMissing(computer: row)
         }.count
     }
 
