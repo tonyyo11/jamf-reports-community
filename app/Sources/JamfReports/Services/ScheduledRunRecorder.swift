@@ -19,6 +19,16 @@ enum RunOutcome: String, Codable, Sendable {
         return incomplete || sheetFailures > 0 ? .partial : .ok
     }
 
+    /// A backup, for the CLI and the scheduled path alike: one that kept nothing (no Jamf Pro
+    /// part and no Protect part) with nothing short did what its configuration says, skipped.
+    /// Protect short beside a Jamf Pro backup that stood is partial; jamf-cli's own 7 is failed,
+    /// since a partial export is no restore point.
+    static func backup(code: Int32, keptNothing: Bool, incomplete: Bool) -> RunOutcome {
+        decide(
+            exitCode: code, incomplete: incomplete, nothingLanded: false,
+            skipped: code == 0 && keptNothing && !incomplete)
+    }
+
     /// For a run stored without an outcome (an older build): never ok for a non-zero exit.
     static func derived(exitCode: Int32, incomplete: Bool) -> RunOutcome {
         decide(exitCode: exitCode, incomplete: incomplete, nothingLanded: false, skipped: false)
@@ -237,15 +247,16 @@ final class ScheduledRunRecorder: Sendable {
     /// `refused` marks a run the product guard ended before it began: exit 0 so the tick does
     /// not retry, but readers of the status file must not take it for a success.
     ///
-    /// A failed run records its real `exitCode`, or 1 for a collect where nothing landed (the
-    /// tick still sees 0 for it); every other outcome records exit 0 and success, as older
+    /// A failed run records its process exit code (`RunOutcome.exitCode`): the real code, or 1
+    /// for a collect where nothing landed (the tick still sees 0 for it) and for a timeout's -2;
+    /// every other outcome records exit 0 and success, as older
     /// readers expect. `outcome` is written beside them for readers that know it.
     func finish(
         outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = [],
         refused: Bool = false
     ) {
         let seconds = max(0, Int(Date().timeIntervalSince(started).rounded()))
-        let recorded: Int32 = outcome == .failed ? (exitCode == 0 ? 1 : exitCode) : 0
+        let recorded: Int32 = outcome == .failed ? outcome.exitCode(passthrough: exitCode) : 0
         if refused { record(Self.refusedLine) }
         record(RunFooter.line(exitCode: recorded, seconds: seconds, outcome: outcome))
 

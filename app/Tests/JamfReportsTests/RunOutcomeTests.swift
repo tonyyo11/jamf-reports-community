@@ -33,6 +33,21 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(RunOutcome.failed.exitCode(passthrough: -2), 1, "a timeout, not 254")
     }
 
+    /// The one backup rule the CLI and the scheduled path share.
+    func testTheBackupRule() {
+        func backup(_ code: Int32, nothing: Bool = false, short: Bool = false) -> RunOutcome {
+            RunOutcome.backup(code: code, keptNothing: nothing, incomplete: short)
+        }
+        XCTAssertEqual(backup(0), .ok)
+        XCTAssertEqual(backup(0, nothing: true), .skipped, "kept nothing")
+        XCTAssertEqual(backup(0, short: true), .partial, "Protect short beside Jamf Pro")
+        XCTAssertEqual(backup(0, nothing: true, short: true), .partial)
+        XCTAssertEqual(backup(7), .failed, "jamf-cli's partial export")
+        XCTAssertEqual(backup(-2, nothing: true), .failed, "a timeout")
+        XCTAssertEqual(backup(-2).exitCode(passthrough: -2), 1)
+        XCTAssertEqual(backup(3).exitCode(passthrough: 3), 3)
+    }
+
     // MARK: - Carrier
 
     private func profile(
@@ -176,6 +191,15 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(payload["success"] as? Bool, false)
         let tail = try String(contentsOf: recorder.logURL, encoding: .utf8)
         XCTAssertEqual(RunHistoryService.footer(in: tail)?.outcome, .failed)
+        XCTAssertEqual(RunHistoryService.footer(in: tail)?.exitCode, 1)
+    }
+
+    /// The recorder is the seam: a scheduled backup's timeout records 1, as the process exits.
+    func testATimeoutIsRecordedAsTheProcessCode() throws {
+        let recorder = try recorder()
+        recorder.finish(outcome: .failed, exitCode: -2)
+        XCTAssertEqual(try status(recorder)["exit_code"] as? Int, 1)
+        let tail = try String(contentsOf: recorder.logURL, encoding: .utf8)
         XCTAssertEqual(RunHistoryService.footer(in: tail)?.exitCode, 1)
     }
 

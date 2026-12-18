@@ -524,9 +524,11 @@ private func scheduledRunSingleBody(
                     : "[ok] scheduled backup complete for '\(profile)'")
             if failureDetail == nil { print(message) } else { fputs(message + "\n", stderr) }
             recorder?.record(message)
-            // Protect short beside a Jamf Pro backup that stood is partial; jamf-cli's own 7
-            // (a partial export) is failed, since it is no restore point.
-            finish(honesty.outcome(exitCode: exit, skipped: false), exitCode: exit)
+            // The CLI's rule. The tick's retries read the raw `exit` returned below.
+            finish(
+                RunOutcome.backup(
+                    code: exit, keptNothing: run.folder == nil, incomplete: honesty.incomplete),
+                exitCode: exit)
             // Post the failure digest — backup returns before the outer catch, so
             // without this an operator watching the notify webhook gets silence
             // for every unattended backup failure and reads it as success.
