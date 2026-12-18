@@ -160,6 +160,14 @@ A few behaviors worth knowing:
   file is created. `school-check` refuses a workspace that is not a Jamf School one the same way.
   A scheduled run of such a profile (`--scheduled-run` or the background item) instead prints a
   `[skip]` line and exits `0`, so nothing retries it and no failure webhook is sent.
+- A `config.yaml` that exists but does not decode fails `collect`, `backup` and `schedules add`
+  with exit `1` and the decode error, before any lock, Run History record or card, and fails a
+  scheduled run with its record and card: without the file the product cannot be told, and a Jamf
+  School profile would run as Jamf Pro. A missing `config.yaml` still collects (the first collect
+  creates it). Error text on stderr is redacted.
+- A shared-config change (another Mac edited `config.yaml`) is shown by `check` with the line
+  `confirm in the app: Config Doctor`. The command line has no confirm: the pin is the look at the
+  values, and a script that could confirm would take it away.
 - On storage other Macs reach (a sync provider, a network volume, a shared workspace), the
   Jamf Pro part of `backup` runs only when `backup.pro_on_synced_storage: true`. Without it the
   command prints `Jamf Pro not backed up: <reason>`, exits `0`, and writes no folder when

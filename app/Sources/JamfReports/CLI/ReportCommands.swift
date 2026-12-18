@@ -1,14 +1,15 @@
 import ArgumentParser
 import Foundation
 
-/// Load `profile`'s config tolerantly for `CollectRouter`'s product-type
-/// routing: a missing workspace or unparseable `config.yaml` degrades to nil
-/// (which `CollectRouter` treats as Jamf Pro) rather than failing the command,
-/// mirroring `CLIBridge.collect`'s identical fallback.
-func collectRoutingConfig(profile: String) -> ReportConfig? {
-    ProfileService.workspaceURL(for: profile).flatMap {
-        try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-    }
+/// Load `profile`'s config for `CollectRouter`'s product-type routing. A missing workspace or
+/// config.yaml is nil (a first collect creates it); a file that exists and does not decode
+/// throws, because nil routes as Jamf Pro and would collect a School profile as the wrong product.
+func routingConfig(profile: String) throws -> ReportConfig? {
+    guard let url = ProfileService.workspaceURL(for: profile)?
+        .appendingPathComponent("config.yaml"),
+        FileManager.default.fileExists(atPath: url.path)
+    else { return nil }
+    return try ConfigLoader.load(from: url)
 }
 
 struct Generate: AsyncParsableCommand {
@@ -130,7 +131,7 @@ struct Collect: AsyncParsableCommand {
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
-        let config = collectRoutingConfig(profile: profile)
+        let config = CLIRun.routingConfigOrFail(profile: profile)
         // Before the run record, the signals and the tick lock: nothing is created for a
         // profile that belongs to another product.
         if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
@@ -152,7 +153,9 @@ struct Collect: AsyncParsableCommand {
     static func prepared(profile: String) async throws -> ReportConfig? {
         let bridge = await MainActor.run { CLIBridge() }
         try await bridge.ensureWorkspace(profile: profile, onLine: CLIRun.printLogLine)
-        return collectRoutingConfig(profile: profile)
+        do { return try routingConfig(profile: profile) } catch {
+            throw ValidationError(CLIRun.undecodableConfigText(error))
+        }
     }
 
     /// The collect itself, in a Needs attention scope of its own. `proCollect` is the test seam.

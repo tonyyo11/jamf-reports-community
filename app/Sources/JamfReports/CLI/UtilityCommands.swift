@@ -8,16 +8,19 @@ struct Backup: AsyncParsableCommand {
             + "Jamf School workspace without Jamf Protect, or another product's profile.")
     @Option(help: "Workspace profile slug.") var profile: String
 
-    static func refusal(profile: String) -> String? {
-        CollectRouter.backupRefusal(
-            profile: profile, config: collectRoutingConfig(profile: profile))
+    static func refusal(profile: String) throws -> String? {
+        CollectRouter.backupRefusal(profile: profile, config: try routingConfig(profile: profile))
     }
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
         // Before the tick lock and before anything is written, once: the bridge would print
         // the same refusal and ArgumentParser would print it again as an error.
-        if let refusal = Self.refusal(profile: profile) { CLIRun.fail(refusal) }
+        let refusal: String?
+        do { refusal = try Self.refusal(profile: profile) } catch {
+            CLIRun.fail(CLIRun.undecodableConfigText(error))
+        }
+        if let refusal { CLIRun.fail(refusal) }
         let code = try await CLIRun.exclusively(profile: profile) { () -> Int32 in
             let bridge = await MainActor.run { CLIBridge() }
             // Label like the GUI/scheduled path so a cron'd `backup` participates in

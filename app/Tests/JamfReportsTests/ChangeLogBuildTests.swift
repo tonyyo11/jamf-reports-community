@@ -261,7 +261,7 @@ final class ChangeLogBuildTests: XCTestCase {
         try fiveMacDays(space)
         let lock = TickLock(url: root.appendingPathComponent(".tick.lock"))
         let profile = space.profile
-        let config = collectRoutingConfig(profile: profile)
+        let config = try routingConfig(profile: profile)
         let seen = OSAllocatedUnfairLock(initialState: [Bool]())
         try await CLIRun.exclusively(profile: profile, lock: lock) { @Sendable in
             try await Collect.perform(

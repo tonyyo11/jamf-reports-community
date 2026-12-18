@@ -167,7 +167,8 @@ enum ProfileAuthMethod {
             let entry = ProfileService.readConfigFile(at: configFile)?.first { $0.name == profile }
             return JamfCLIAuthMethod(raw: entry?.authMethod) == .apiKey
                 || ProfileProductType.detect(
-                    from: collectRoutingConfig(profile: profile), profile: profile
+                    // An unreadable file answers nothing; nil falls to the jamf-cli profile's own product.
+                    from: try? routingConfig(profile: profile), profile: profile
                 ).type == .jamfSchool
         }
         return resolved.method == .apiKey || !resolved.product.canBeProWorkspace

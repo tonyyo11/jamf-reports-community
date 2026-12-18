@@ -162,17 +162,17 @@ final class CLIParsingTests: XCTestCase {
         XCTAssertThrowsError(try CLIRun.resolveTemplate("nonsense"))
     }
 
-    // MARK: - collectRoutingConfig (CLI `collect` → CollectRouter tolerant load)
+    // MARK: - routingConfig (the product-routing read every CLI collect, backup and schedule uses)
 
-    func testCollectRoutingConfigIsNilForMissingWorkspace() {
+    func testRoutingConfigIsNilForMissingWorkspace() throws {
         let slug = "no-such-workspace-\(UUID().uuidString.prefix(8).lowercased())"
         if let workspace = ProfileService.workspaceURL(for: slug) {
             try? FileManager.default.removeItem(at: workspace)
         }
-        XCTAssertNil(collectRoutingConfig(profile: slug))
+        XCTAssertNil(try routingConfig(profile: slug))
     }
 
-    func testCollectRoutingConfigDegradesToNilOnUnparseableYAML() throws {
+    func testRoutingConfigThrowsOnUnparseableYAML() throws {
         let slug = "collect-routing-bad-\(UUID().uuidString.prefix(8).lowercased())"
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: slug))
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
@@ -183,12 +183,11 @@ final class CLIParsingTests: XCTestCase {
         // just decode around.
         try "- one\n- two\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        // Must degrade to nil (→ CollectRouter defaults to Jamf Pro), not throw
-        // and abort the collect the way `CLIRun.loadProfile` would.
-        XCTAssertNil(collectRoutingConfig(profile: slug))
+        // Nil would route a School profile as Jamf Pro, so a file that exists fails.
+        XCTAssertThrowsError(try routingConfig(profile: slug))
     }
 
-    func testCollectRoutingConfigLoadsValidSchoolConfig() throws {
+    func testRoutingConfigLoadsValidSchoolConfig() throws {
         let slug = "collect-routing-school-\(UUID().uuidString.prefix(8).lowercased())"
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: slug))
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
@@ -196,7 +195,7 @@ final class CLIParsingTests: XCTestCase {
         let yaml = "school_cli:\n  enabled: true\n  profile: \"\(slug)\"\n"
         try yaml.write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        let config = try XCTUnwrap(collectRoutingConfig(profile: slug))
+        let config = try XCTUnwrap(try routingConfig(profile: slug))
         XCTAssertEqual(ProfileProductType.detect(from: config, profile: slug).type, .jamfSchool,
                         "a real config must route School — not the nil-degrades-to-Pro default")
     }

@@ -57,7 +57,7 @@ final class CLIProductGuardTests: XCTestCase {
     func testCollectRefusesAProtectProfileBeforeAnyRunRecord() throws {
         try ProductGuardSeed.seed(profile: protect, product: "protect", in: root)
         let refusal = try XCTUnwrap(Collect.refusal(
-            profile: protect, config: collectRoutingConfig(profile: protect)))
+            profile: protect, config: try routingConfig(profile: protect)))
         XCTAssertTrue(refusal.contains("'\(protect)' is a Jamf Protect profile"), refusal)
         XCTAssertFalse(FileManager.default.fileExists(atPath: try automation(protect).path),
                        "a refusal must leave no Run History record")
@@ -65,14 +65,14 @@ final class CLIProductGuardTests: XCTestCase {
 
     func testCollectDoesNotRefuseAJamfProOrSchoolWorkspace() throws {
         try ProductGuardSeed.seed(profile: pro, product: "pro", in: root)
-        XCTAssertNil(Collect.refusal(profile: pro, config: collectRoutingConfig(profile: pro)))
+        XCTAssertNil(Collect.refusal(profile: pro, config: try routingConfig(profile: pro)))
         XCTAssertNil(Collect.refusal(
-            profile: school, config: collectRoutingConfig(profile: school)))
+            profile: school, config: try routingConfig(profile: school)))
     }
 
     func testBackupAndDeviceRefuseAProtectProfile() async throws {
         try ProductGuardSeed.seed(profile: protect, product: "protect", in: root)
-        let backup = try XCTUnwrap(Backup.refusal(profile: protect))
+        let backup = try XCTUnwrap(try Backup.refusal(profile: protect))
         XCTAssertTrue(backup.hasPrefix("Backup is a Jamf Pro command; '\(protect)' is"), backup)
         let device = await Device.refusal(profile: protect)
         XCTAssertTrue(try XCTUnwrap(device).hasPrefix("Device lookup is a Jamf Pro command"))
@@ -80,7 +80,7 @@ final class CLIProductGuardTests: XCTestCase {
 
     func testBackupAndDeviceLetAJamfProProfileThrough() async throws {
         try ProductGuardSeed.seed(profile: pro, product: "pro", in: root)
-        XCTAssertNil(Backup.refusal(profile: pro))
+        XCTAssertNil(try Backup.refusal(profile: pro))
         let device = await Device.refusal(profile: pro)
         XCTAssertNil(device)
     }
@@ -89,21 +89,64 @@ final class CLIProductGuardTests: XCTestCase {
     /// (no resolvable auth method), instead of "jamf-cli not found".
     func testBackupRefusesAJamfSchoolWorkspaceWithoutJamfCLI() throws {
         XCTAssertEqual(
-            Backup.refusal(profile: school), CollectRouter.schoolBackupReason(profile: school))
+            try Backup.refusal(profile: school), CollectRouter.schoolBackupReason(profile: school))
     }
 
     /// With a Protect profile, `backup` takes a School workspace and backs up Protect alone.
     func testBackupTakesAJamfSchoolWorkspaceWithProtect() throws {
-        XCTAssertNil(Backup.refusal(profile: schoolProtect))
+        XCTAssertNil(try Backup.refusal(profile: schoolProtect))
+    }
+
+    // MARK: - undecodable config.yaml
+
+    private func writeBroken(_ slug: String) throws {
+        try workspace(slug, config: "school_cli:\n  enabled: true\nthresholds: not-a-mapping\n")
+    }
+
+    func testBackupAndSchedulesAddFailOnAnUndecodableConfig() throws {
+        let broken = "school-broken"
+        try writeBroken(broken)
+        XCTAssertThrowsError(try routingConfig(profile: broken))
+        XCTAssertThrowsError(try Backup.refusal(profile: broken))
+        XCTAssertThrowsError(try Schedules.Add.record(
+            name: "x", profile: broken, allProfiles: false, exclude: nil,
+            mode: "snapshot-only", cadence: "Daily 06:20", tiers: nil, disabled: false)) {
+            XCTAssertTrue("\($0)".contains("config.yaml does not decode"), "\($0)")
+        }
+        // A schedule of no command reads no routing config.
+        XCTAssertNoThrow(try Schedules.Add.record(
+            name: "x", profile: broken, allProfiles: false, exclude: nil,
+            mode: "jamf-cli-only", cadence: "Daily 06:20", tiers: nil, disabled: false))
+    }
+
+    func testCollectPreparedFailsOnAnUndecodableConfig() async throws {
+        let broken = "school-broken-2"
+        try writeBroken(broken)
+        do {
+            _ = try await Collect.prepared(profile: broken)
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertTrue("\(error)".contains("config.yaml does not decode"), "\(error)")
+        }
+    }
+
+    /// `fail` and the thrown refusals print the decode error, which can quote a config value.
+    func testUndecodableConfigTextIsRedacted() {
+        struct Quoting: Error, CustomStringConvertible {
+            var description: String { "bad line: client_secret: hunter2hunter2hunter2" }
+        }
+        let text = CLIRun.undecodableConfigText(Quoting())
+        XCTAssertTrue(text.contains("config.yaml does not decode"), text)
+        XCTAssertFalse(text.contains("hunter2hunter2hunter2"), text)
     }
 
     // MARK: - html and generate
 
     func testHtmlRefusesAJamfSchoolWorkspace() throws {
-        let schoolConfig = try XCTUnwrap(collectRoutingConfig(profile: school))
+        let schoolConfig = try XCTUnwrap(try routingConfig(profile: school))
         let refusal = try XCTUnwrap(Html.refusal(config: schoolConfig, profile: school))
         XCTAssertTrue(refusal.contains("jamf-reports generate"), refusal)
-        let proConfig = try XCTUnwrap(collectRoutingConfig(profile: pro))
+        let proConfig = try XCTUnwrap(try routingConfig(profile: pro))
         XCTAssertNil(Html.refusal(config: proConfig, profile: pro))
     }
 
@@ -142,8 +185,9 @@ final class CLIProductGuardTests: XCTestCase {
                 mode: mode, cadence: "Daily 06:20", tiers: nil, disabled: false)
         }
         // The same rule and words as the `backup` command.
+        let backupRefusal = try Backup.refusal(profile: school)
         XCTAssertThrowsError(try add("backup")) {
-            XCTAssertEqual("\($0)", Backup.refusal(profile: school))
+            XCTAssertEqual("\($0)", backupRefusal)
         }
         // School collects and generates; an all-profiles schedule skips per profile at run time.
         XCTAssertNoThrow(try add("snapshot-only"))

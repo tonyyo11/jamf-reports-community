@@ -123,7 +123,10 @@ struct Schedules: AsyncParsableCommand {
             }
             // A schedule for a base profile of another product would only ever be skipped.
             if !allProfiles, runMode != .jamfCLIOnly {
-                let config = collectRoutingConfig(profile: profile)
+                let config: ReportConfig?
+                do { config = try routingConfig(profile: profile) } catch {
+                    throw Invalid(description: CLIRun.undecodableConfigText(error))
+                }
                 // A School workspace has nothing for `pro backup`; with Protect it backs up
                 // Protect alone.
                 let refusal = runMode == .backup

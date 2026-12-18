@@ -332,7 +332,7 @@ private func scheduledRunSingleBody(
     // record marked refused; a leftover folder, a login with none (Protect) and another
     // spelling's folder get nothing written into them.
     let productRefusal: () -> String? = {
-        guard mode != .jamfCLIOnly, configError == nil || mode == .backup else { return nil }
+        guard mode != .jamfCLIOnly, configError == nil else { return nil }
         return CollectRouter.runRefusal(
             profile: profile, operation: "Scheduled \(mode.rawValue) run", config: routingConfig)
     }
@@ -396,9 +396,9 @@ private func scheduledRunSingleBody(
             + "ran as jamf-cli-full"))
     }
 
-    // A backup needs only the profile, so it runs; a collect cannot be routed without the file.
-    // A backup that reaches Protect warns about the file itself (`backupProtect`).
-    if mode != .jamfCLIOnly, mode != .backup, let configError {
+    // Nothing that sends a command can be routed without the file: read as nil, a School profile
+    // would back up and collect as Jamf Pro. The CLI `backup` fails the same way.
+    if mode != .jamfCLIOnly, let configError {
         let message = LogRedactor.redact(
             "[error] '\(profile)': config.yaml does not decode, so the product cannot be told "
                 + "and nothing ran: \(configError.englishDescription)")
@@ -1051,6 +1051,11 @@ func printDoctorReport(_ report: DoctorReport) -> Int32 {
         print("[\(tag)] \(row.title): \(row.detail)")
         if let hint = row.hint {
             print("        fix: \(hint)")
+        }
+        // Confirming a shared-config change is the operator's look at the values, so the command
+        // line has no confirm of its own.
+        if row.id == "shared_config.drift" {
+            print("        confirm in the app: Config Doctor")
         }
     }
 

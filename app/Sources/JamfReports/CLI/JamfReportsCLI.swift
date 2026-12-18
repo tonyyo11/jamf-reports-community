@@ -169,8 +169,24 @@ enum CLIRun {
 
     /// Print an error to stderr and exit with the given code (jamf-cli convention).
     static func fail(_ message: String, code: Int32 = 1) -> Never {
-        write("error: " + message + "\n", to: .standardError)
+        // A Jamf policy recipe stores CLI stderr as a policy log on the server.
+        write("error: " + LogRedactor.redact(message) + "\n", to: .standardError)
         exit(code)
+    }
+
+    /// Why a config.yaml that exists could not be read as the routing config, redacted for a
+    /// thrown `ValidationError`, which prints without going through `fail`.
+    static func undecodableConfigText(_ error: Error) -> String {
+        LogRedactor.redact(
+            "config.yaml does not decode, so the product cannot be told and nothing ran: "
+                + error.englishDescription)
+    }
+
+    /// `routingConfig(profile:)`, or exit 1 with the decode error.
+    static func routingConfigOrFail(profile: String) -> ReportConfig? {
+        do { return try routingConfig(profile: profile) } catch {
+            fail(undecodableConfigText(error))
+        }
     }
 
     /// Exit unless `profile` is a name the app takes and its workspace folder is its own, before

@@ -744,19 +744,19 @@ try await ReportEngine.schoolGenerateReport(
         // Scheduled collects run from HeadlessRun.swift and pass skipExpensive=false
         // unconditionally — the toggle only affects manual GUI refreshes.
         let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
-        // Load config for product-type routing. Failure degrades to Jamf Pro
-        // (same behaviour as before the router existed) and logs loudly.
-        let config: ReportConfig? = {
-            guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-            let url = workspace.appendingPathComponent("config.yaml")
-            let loaded = try? ConfigLoader.load(from: url)
-            if loaded == nil {
-                AppLogger.cli.warning(
-                    "[routing] could not load config for \(profile, privacy: .private) — defaulting to Jamf Pro"
-                )
-            }
-            return loaded
-        }()
+        // Product-type routing reads config.yaml. One that exists and does not decode fails the
+        // collect: nil would route a School profile as Jamf Pro.
+        let config: ReportConfig?
+        do { config = try routingConfig(profile: profile) } catch {
+            let message = "[error] config.yaml does not decode, so the product cannot be told "
+                + "and nothing ran: \(error.englishDescription)"
+            AppLogger.cli.error("\(message, privacy: .private)")
+            onLine(.init(timestamp: Date(), level: .fail, text: message))
+            throw CLIBridgeError.configLoadFailed(
+                path: "",
+                detail: (error as? ConfigLoader.LoadError)?.keyPathDetail
+                    ?? ConfigLoader.describeDecodingFailure(error))
+        }
         do {
             try await CollectRouter.run(
                 workspace: try WorkspaceID(validating: profile),
@@ -1860,8 +1860,12 @@ try await ReportEngine.inventoryCSV(
         guard let workspace = WorkspaceID(profile) else { return }
         let kind = ReportEngine.platformAuditKind
         let platform: String? = await Task.detached(priority: .userInitiated) {
-            let config = ProfileService.workspaceURL(for: profile).flatMap {
-                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+            let config: ReportConfig?
+            do { config = try routingConfig(profile: profile) } catch {
+                onLine(.init(
+                    timestamp: Date(), level: .info,
+                    text: "[skip] \(kind): config.yaml does not decode"))
+                return nil
             }
             let route = ReportEngine.platformRoute(config: config, workspace: workspace)
             guard route.runsSeparately(from: profile) else { return nil }

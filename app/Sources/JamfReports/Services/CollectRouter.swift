@@ -800,9 +800,13 @@ enum CollectRouter {
         if let refusal = ProfileService.caseVariantRefusal(of: schedule.profile)
             ?? ProfileService.connectedProfileRefusal(of: schedule.profile) { return refusal }
         guard schedule.mode != .jamfCLIOnly else { return nil }
+        // An undecodable file is no refusal: the scheduled body fails the run with its record,
+        // its redacted line and its card (`HeadlessRun`).
+        let config: ReportConfig?
+        do { config = try routingConfig(profile: schedule.profile) } catch { return nil }
         return runRefusal(
             profile: schedule.profile, operation: "Scheduled \(schedule.mode.rawValue) run",
-            config: collectRoutingConfig(profile: schedule.profile))
+            config: config)
     }
 
     // MARK: - Default closures (production)

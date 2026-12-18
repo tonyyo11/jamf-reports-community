@@ -505,7 +505,7 @@ final class CollectRouterChangeLogTests: XCTestCase {
         try macDay(dayTwo, try macRows(1...2, os: "27.4"), in: space)
         let lock = TickLock(url: root.appendingPathComponent(".tick.lock"))
         let profile = space.profile
-        let config = collectRoutingConfig(profile: profile)
+        let config = try routingConfig(profile: profile)
         try await CLIRun.exclusively(profile: profile, lock: lock) { @Sendable in
             try await Collect.perform(
                 profile: profile, tiers: [.refresh], force: true, config: config,
