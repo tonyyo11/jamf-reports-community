@@ -369,6 +369,9 @@ A Mac that has never checked in and that Jamf lists as unmanaged or has never in
 not a contact gap; Devices, Offline Outreach and the HTML report list it apart. *see also:
 Contact gap, Stale device.*
 
+### Change log
+The per-Mac index of what changed on each device from one collected day to the next, built from the snapshots a workspace already keeps and stored in the app's Application Support folder, never in the workspace. It feeds the device page's Timeline and the Devices Changed menu. See also: Timeline, History build.
+
 ### Claim
 A short lease a run publishes to a shared workspace
 (`automation/.workspace-claim.json`) naming the host, the operation and an
@@ -471,6 +474,9 @@ cadence), plus any overdue or failing schedule. Offers **Collect now** for the
 tiers behind, and re-evaluates after any manual refresh. The twin of the
 dead-man switch: that asks whether the schedule fired, this asks whether the data
 landed. *see also: Dead-man switch, Freshness chip.*
+
+### History build
+The pass that fills the change log backwards from older kept snapshots, newest day first, in scheduled and headless runs until the run's time budget is used. The device page says "Building history" with the days done and left. A collect started in the app records today only.
 
 ### Inventory tier
 The mid-cost collection tier — device lists, configuration profiles,
@@ -650,6 +656,9 @@ The per-day summary file, `summary_<date>.json`, under
 FV %, patch %, etc., plus mobile, Protect and Security Cloud figures where the environment has
 them). `TrendStore` reads these to build historical trend charts.
 Each `generate`/`collect` run emits one.
+
+### Timeline
+The device page section that lists one device's changes, newest first and grouped by day, from the change log. A day marked "rebuilt" came from the history build rather than from that day's collect; a change "seen in one collect so far" has not yet been kept by a second collect. See also: Change log.
 
 ### TrendStore
 The `@Observable` Swift service that reads `summary.json` files for the

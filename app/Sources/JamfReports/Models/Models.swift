@@ -683,7 +683,7 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     /// the `stale` flag its sources set. A Mac whose Jamf binary is missing is never stale: it
     /// has its own state (`BinaryMissing`).
     func isStale(_ rule: StaleRule, now: Date) -> Bool {
-        !isBinaryMissing && rule.isStale(staleInputs, now: now)
+        rule.isStale(staleInputs, binaryMissing: isBinaryMissing, now: now)
     }
 
     /// `isStale` on the default basis, the last check-in alone.

@@ -30,6 +30,21 @@ final class FleetInsightInputTests: XCTestCase {
         input.promptContext().components(separatedBy: "\n")
     }
 
+    // MARK: - Privacy pin
+
+    /// Change log section 8: the model's input carries no change-log field. A new field fails
+    /// here and is reviewed for what it would send.
+    func testFleetInsightInputFieldsArePinned() {
+        let fact = Fact(label: "x", value: .count(1), prior: nil, polarity: .neutral)
+        let input = FleetInsightInput(title: "t", focus: "f", facts: [fact], notes: [])
+        XCTAssertEqual(
+            Mirror(reflecting: input).children.compactMap(\.label),
+            ["title", "focus", "facts", "notes", "percentFormat"])
+        XCTAssertEqual(
+            Mirror(reflecting: fact).children.compactMap(\.label),
+            ["label", "value", "prior", "polarity", "complement"])
+    }
+
     // MARK: - Reported inversions
 
     /// Live input `OS current: 0.0%` came back as "OS is not current on 0.0%".

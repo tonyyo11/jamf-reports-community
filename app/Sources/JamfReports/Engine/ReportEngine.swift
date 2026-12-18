@@ -2437,6 +2437,10 @@ struct ReportEngine: Sendable {
     @TaskLocal static var runStop: (@Sendable () -> RunStop?)?
     /// Set by a scheduled run around its collect; `collectPlanLines` and `stopsRun` record into it.
     @TaskLocal static var runProgress: RunProgress?
+    /// True only inside a scheduled or headless collect (`asScheduledRun`): the change log's
+    /// history build runs there and nowhere else. `runStop` cannot say, since in-app collects bind
+    /// it too.
+    @TaskLocal static var scheduledRun = false
 
     /// The Platform route for this run (spec 3.2, D19), from the config `collect` loaded.
     static func platformRoute(config: ReportConfig?, workspace: WorkspaceID) -> PlatformRoute {

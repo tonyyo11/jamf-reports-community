@@ -526,6 +526,44 @@ final class FleetDeviceStoreTests: XCTestCase {
                       "the demo's mobile findings reach the reasons")
     }
 
+    /// The change log's stale line is the Devices list's Stale reason, device by device, for
+    /// Macs, mobile and School: both ask the one verdict (`StaleRule.isStale(_:binaryMissing:)`,
+    /// `MobileSummary.isStale`, `SchoolFleetService.isStale`).
+    func testTheChangeLogStaleVerdictIsTheDevicesListsStaleReason() async throws {
+        let rule = StaleRule(days: 30)
+        let now = DemoData.referenceDate
+        let proStore = FleetDeviceStore()
+        await proStore.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        let macs = proStore.devices.filter { $0.source == .jamfProComputer }
+        XCTAssertFalse(macs.isEmpty)
+        for (record, device) in zip(proStore.macRecords, macs) {
+            let inputs = DayStaleInputs.mac(
+                FleetDeviceStore.judged(record).staleInputs, binaryMissing: record.isBinaryMissing)
+            XCTAssertEqual(ChangeLogCompare.isStale(inputs, rule: rule, at: now),
+                           device.reasons.contains(.stale), record.id)
+        }
+        let mobile = proStore.devices.filter { $0.source == .jamfProMobile }
+        XCTAssertFalse(mobile.isEmpty)
+        for device in mobile {
+            let inputs = DayStaleInputs.mobile(lastSeen: device.lastContact?.date)
+            XCTAssertEqual(ChangeLogCompare.isStale(inputs, rule: rule, at: now) ?? false,
+                           device.reasons.contains(.stale), device.key)
+        }
+        let schoolStore = FleetDeviceStore()
+        await schoolStore.load(workspace: "demo", rules: rules(), demoMode: true, products: school)
+        let devices = schoolStore.devices
+        let rows = DemoData.schoolSnapshot.devices
+        XCTAssertEqual(devices.count, rows.count)
+        for (row, device) in zip(rows, devices) {
+            let verdict = ChangeLogCompare.isStale(
+                .school(lastCheckin: row.lastCheckin), rule: rule, at: now) ?? false
+            XCTAssertEqual(verdict, device.reasons.contains(.stale), row.id)
+        }
+        XCTAssertTrue(devices.contains { $0.reasons.contains(.stale) }
+                      && devices.contains { !$0.reasons.contains(.stale) },
+                      "the demo has both stale and fresh School devices")
+    }
+
     /// The first load is held after its read until a second load, or a clear, has landed:
     /// the order a screen's quick rules changes can finish in.
     func testALoadThatLandsLateIsDropped() async {
@@ -579,6 +617,27 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(inputs.changeKeys[joined], [FleetDeviceConverters.key(mac: first)])
         XCTAssertEqual(inputs.changeKeys[left], [FleetDeviceConverters.key(mac: last)])
         XCTAssertNil(inputs.noPrestageKeys, "a set no predicate asks for stays absent")
+    }
+
+    func testResolveFillsTheChangedSetFromTheChangeLog() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        var asked: [(ChangeWindow, ChangeFact?)] = []
+        store.resolveChangeLog = { window, fact in
+            asked.append((window, fact))
+            return ChangeLogMatch(
+                keys: ["udid:a"], firstDay: [.jamfProComputer: "2026-11-02"])
+        }
+        let predicate = DevicePredicate.changed(.days7, .os)
+        let inputs = await store.resolve(DeviceQuery(predicates: [.anyOf([predicate, predicate])]))
+        XCTAssertEqual(inputs.changeLogMatches[predicate]?.keys, ["udid:a"])
+        XCTAssertEqual(inputs.changeLogMatches[predicate]?.firstDay[.jamfProComputer], "2026-11-02")
+        XCTAssertEqual(asked.count, 1, "one predicate, one question")
+        XCTAssertNil(inputs.noPrestageKeys, "a set no predicate asks for stays absent")
+        store.resolveChangeLog = nil
+        let none = await store.resolve(DeviceQuery(predicates: [predicate]))
+        XCTAssertEqual(none.changeLogMatches[predicate], ChangeLogMatch(),
+                       "without a log the set is settled and empty")
     }
 
     func testClearDropsEverything() async {
@@ -936,6 +995,37 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertTrue(store.devices.allSatisfy { $0.layers[.securityCloud] == nil })
     }
 
+    /// A repeated UDID: the change log counts the repeats before `unique` suffixes them, and the
+    /// device list still shows each one, the second as `#2`.
+    func testMobileDevicesBeforeUniqueKeepsRepeatedKeys() async throws {
+        let fixture = TestFixtures.dir(
+            "jamf-cli-data/mobile-device-inventory-details/mobile-device-inventory-details.json")
+        let all = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [[String: Any]])
+        let first = try XCTUnwrap(all.first { ($0["general"] as? [String: Any])?["udid"] != nil })
+        let udid = try XCTUnwrap((first["general"] as? [String: Any])?["udid"] as? String)
+        let rows = [first, first]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
+        let snapshot = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: [],
+            richDevices: try MobileFleetService.inventoryRows(decoding: Data(json.utf8)),
+            profiles: [], sourceFile: nil, snapshotDate: nil, inventoryCollected: true)
+
+        let before = FleetDeviceStore.mobileDevices(
+            snapshot, collected: Date(timeIntervalSince1970: 1_800_000_000), sites: [:])
+        let key = "udid:\(udid.lowercased())"
+        XCTAssertEqual(before.map(\.device.key), [key, key])
+        XCTAssertNotNil(before.first?.findings)
+
+        let profile = "fleetmobilerepeat"
+        let write = try makeWorkspace(profile, computers: "[]")
+        try write(json, MobileFleetService.legacyInventoryKind, "20261101T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        XCTAssertEqual(
+            store.devices.filter { $0.source == .jamfProMobile }.map(\.key).sorted(),
+            [key, key + "#2"])
+    }
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.

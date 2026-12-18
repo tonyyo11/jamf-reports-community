@@ -90,6 +90,11 @@ are Jamf Pro surfaces. On a School workspace:
   device for its **device page**: its readings with their source and date, its attention
   reasons and its groups. A School device's page has no What to do, patch titles or DDM and
   MDM scan lines (those are for a Jamf Pro Mac), and no Refresh from server.
+  Its **Timeline** lists changes to the device's name, OS version, managed and supervised
+  state, location (devices in Automated Device Enrollment) and stale state, with the stale
+  rule shown in days only; Jamf School records no user or group changes, and the **Changed**
+  menu on Devices works as it does for Jamf Pro. History comes from the snapshots the
+  workspace keeps, built in scheduled runs.
 - **Fleet** shows what the School fleet is made of, a section for each platform; each count
   opens Devices filtered to the devices it counts.
 - **Config** keeps Thresholds (only the stale threshold), Output and the From file tab.

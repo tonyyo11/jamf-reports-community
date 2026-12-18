@@ -443,4 +443,48 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertGreaterThan(DeviceQuery().count(in: devices, resolved: .none), 0)
         XCTAssertEqual(DeviceQuery(search: "zzz").count(in: devices, resolved: .none), 0)
     }
+
+    // MARK: - Changed (change log step 12)
+
+    private func changed(_ keys: Set<String>, _ window: ChangeWindow = .days7,
+                         _ fact: ChangeFact? = nil) -> DeviceQueryInputs {
+        var inputs = DeviceQueryInputs()
+        inputs.changeLogMatches[.changed(window, fact)] = ChangeLogMatch(keys: keys)
+        return inputs
+    }
+
+    func testTheChangedPredicateMatchesTheLogsDevicesAndNothingWhileUnresolved() {
+        let devices = [device("a"), device("b"), device("c")]
+        let query = DeviceQuery(predicates: [.changed(.days7, nil)])
+        XCTAssertEqual(query.apply(to: devices, resolved: changed(["a", "c"])).rows.map(\.key),
+                       ["a", "c"])
+        XCTAssertTrue(query.apply(to: devices, resolved: .none).rows.isEmpty,
+                      "still being resolved matches nothing")
+        // A fact and a window are part of the predicate: another pair's set is not this one's.
+        XCTAssertTrue(query.apply(to: devices, resolved: changed(["a"], .days30)).rows.isEmpty)
+        XCTAssertTrue(query.apply(to: devices, resolved: changed(["a"], .days7, .os)).rows.isEmpty)
+    }
+
+    func testAChangedQueryRoundTripsAndAnUnknownWindowOrFactRefusesTheLink() throws {
+        let query = DeviceQuery(predicates: [.changed(.days30, .fileVault)])
+        XCTAssertEqual(DeviceQuery(userInfo: query.navigationUserInfo()), query)
+        let json = try XCTUnwrap(query.navigationUserInfo()[DeviceQuery.userInfoKey])
+        for (old, new) in [("days30", "days365"), ("fileVault", "rootkit")] {
+            XCTAssertTrue(json.contains(old), json)
+            let planted = [DeviceQuery.userInfoKey: json.replacingOccurrences(of: old, with: new)]
+            XCTAssertNil(DeviceQuery(userInfo: planted), "\(new) is not a known value")
+        }
+    }
+
+    func testTheChangedMenuReplacesItsOwnFilterAndKeepsTheOthers() {
+        var query = DeviceQuery(predicates: [.needsAttention])
+        query = DeviceListView.choosingChange(window: .days7, fact: nil, in: query)
+        query = DeviceListView.choosingChange(window: .days30, fact: .os, in: query)
+        XCTAssertEqual(query.predicates, [.needsAttention, .changed(.days30, .os)])
+        XCTAssertEqual(DeviceListView.chosenChange(query)?.window, .days30)
+        XCTAssertEqual(DeviceListView.chosenChange(query)?.fact, .os)
+        query = DeviceListView.choosingChange(window: nil, fact: .os, in: query)
+        XCTAssertEqual(query.predicates, [.needsAttention])
+        XCTAssertNil(DeviceListView.chosenChange(query))
+    }
 }

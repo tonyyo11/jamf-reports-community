@@ -20,6 +20,7 @@ extension WorkspaceStore {
     /// Loads the device store for the active workspace. The list calls it on appear and when
     /// `overviewHealthLoadKey` changes, which a collect, a Refresh and a config save raise.
     func loadFleetDevices() async {
+        dropChangeLogReader()
         let health = await loadOverviewHealth()
         let rules = deviceRules(overLevel: Set(health.crossed.map(\.figure)))
         await fleetDevices.load(

@@ -26,6 +26,9 @@ extension DeviceListView {
                     attention: query.predicates.contains(.needsAttention)).isEmpty {
                     groupPicker(computed)
                 }
+                if changeSummary.hasHistory || Self.chosenChange(query) != nil {
+                    changeMenu(computed)
+                }
                 exportButton(computed)
             }
             // Beside the filters it clears, so the bar above keeps to one row at the usual width.
@@ -43,6 +46,10 @@ extension DeviceListView {
                         .font(.footnote)
                         .fixedSize()
                 }
+            }
+            ForEach(changeLogNotes(computed), id: \.self) { note in
+                Text(note).font(.footnote).foregroundStyle(Theme.Text.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let note = DeviceListText.reasonGroupingNote(computed.query.group) {
                 Text(note).font(.footnote).foregroundStyle(Theme.Text.secondary)
@@ -135,6 +142,79 @@ extension DeviceListView {
         .pickerStyle(.menu)
         .labelsHidden()
         .fixedSize()
+    }
+
+    /// Any change in the last 7 or 30 days, or one kind of change; a window that starts before
+    /// the first recorded day of every listed source is shown disabled and says why.
+    private func changeMenu(_ computed: DeviceListComputed) -> some View {
+        let chosen = Self.chosenChange(query)
+        return Menu {
+            Picker(L("Changed"), selection: changeWindow) {
+                Text(L("Any time")).tag(ChangeWindow?.none)
+                ForEach(ChangeWindow.allCases, id: \.self) { window in
+                    let enabled = changeSummary.isEnabled(window, sources: computed.sources)
+                    Text(DeviceListText.changeWindowTitle(window, enabled: enabled))
+                        .tag(ChangeWindow?.some(window))
+                        .disabled(!enabled && chosen?.window != window)
+                }
+            }
+            .pickerStyle(.inline)
+            Picker(L("Kind of change"), selection: changeKind) {
+                Text(L("Any kind")).tag(ChangeFact?.none)
+                ForEach(Self.changeKinds, id: \.self) { fact in
+                    Text(TimelineText.factTitle(fact)).tag(ChangeFact?.some(fact))
+                }
+            }
+            .pickerStyle(.inline)
+            .disabled(chosen == nil)
+        } label: {
+            Text(chosen.map { DeviceListText.changedWords($0.window, $0.fact) } ?? L("Changed"))
+        }
+        .fixedSize()
+        .accessibilityLabel(L("Changed"))
+    }
+
+    private func changeLogNotes(_ computed: DeviceListComputed) -> [String] {
+        guard let chosen = Self.chosenChange(query),
+              let match = computed.inputs.changeLogMatches[.changed(chosen.window, chosen.fact)]
+        else { return [] }
+        return DeviceListText.changeLogNotes(match, sources: computed.sources)
+    }
+
+    private var changeWindow: Binding<ChangeWindow?> {
+        Binding(
+            get: { Self.chosenChange(query)?.window },
+            set: { query = Self.choosingChange(window: $0, fact: Self.chosenChange(query)?.fact, in: query) })
+    }
+
+    private var changeKind: Binding<ChangeFact?> {
+        Binding(
+            get: { Self.chosenChange(query)?.fact },
+            set: { query = Self.choosingChange(window: Self.chosenChange(query)?.window, fact: $0, in: query) })
+    }
+
+    /// The kinds the menu offers: the facts a person asks "what changed" about.
+    nonisolated static let changeKinds: [ChangeFact] = [
+        .os, .fileVault, .name, .user, .managed, .stale, .seen,
+    ]
+
+    /// The window and kind a Changed filter names; nil with none.
+    nonisolated static func chosenChange(
+        _ query: DeviceQuery
+    ) -> (window: ChangeWindow, fact: ChangeFact?)? {
+        query.predicates.lazy.compactMap { predicate -> (ChangeWindow, ChangeFact?)? in
+            if case .changed(let window, let fact) = predicate { (window, fact) } else { nil }
+        }.first
+    }
+
+    /// Replaces every Changed filter; no window clears them. Other filters stay.
+    nonisolated static func choosingChange(
+        window: ChangeWindow?, fact: ChangeFact?, in query: DeviceQuery
+    ) -> DeviceQuery {
+        var query = query
+        query.predicates.removeAll { if case .changed = $0 { true } else { false } }
+        if let window { query.predicates.append(.changed(window, fact)) }
+        return query
     }
 
     private var riskChoice: Binding<String?> {

@@ -15,6 +15,8 @@ struct DeviceListView: View {
     @State var page: DevicePageInput?
     /// The query a link opened the list with, until the user narrows it.
     @State var linked: DeviceQuery?
+    /// The ends of the change log, for the Changed menu; empty until read.
+    @State var changeSummary = ChangeLogSummary()
 
     init(query: DeviceQuery = DeviceQuery()) {
         _query = State(initialValue: query)
@@ -39,6 +41,9 @@ struct DeviceListView: View {
             }
         }
         .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
+        .task(id: store.revision) {
+            changeSummary = await workspace.changeLogReader()?.summary() ?? ChangeLogSummary()
+        }
         // The Refresh command rereads the cached snapshots.
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             Task { await workspace.loadFleetDevices() }
@@ -462,5 +467,10 @@ struct DeviceListComputed: Sendable {
     pagePreview(DeviceListView(query: DeviceQuery(predicates: [
         .noPrestage(EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)),
     ])))
+}
+
+// The Changed menu and, under the bar, the history line and the OS rollout of the demo log.
+#Preview("Devices: Changed in the last 30 days") {
+    pagePreview(DeviceListView(query: DeviceQuery(predicates: [.changed(.days30, nil)])))
 }
 #endif

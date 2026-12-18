@@ -66,6 +66,7 @@ extension DevicePageView {
 
     @ViewBuilder func deviceSections(_ device: FleetDevice) -> some View {
         nowSection(device)
+        timelineSection(device)
         if !device.reasons.isEmpty {
             section(L("Attention")) {
                 ForEach(device.reasons, id: \.self) { reason in

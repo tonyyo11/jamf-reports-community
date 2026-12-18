@@ -44,6 +44,10 @@ final class WorkspaceStore {
     /// profile switch and the demo-mode toggle.
     let fleetDevices = FleetDeviceStore()
 
+    /// The change log reader of the open workspace (`changeLogReader()`), dropped when the
+    /// workspace, the demo state or the collected data change.
+    @ObservationIgnored var changeLogReaderCache: (key: ChangeLogReaderKey, reader: ChangeLogReader)?
+
     /// Overview score-card selection. Persisted across launches (UserDefaults) —
     /// before v2.2.0 this reset to the default four metrics on every start.
     var selectedScoreCards: [TrendSeries.Metric] {
@@ -578,6 +582,9 @@ final class WorkspaceStore {
             await self?.resolveChangeFilter(filter, rule: rule, policy: policy)
                 ?? ChangeFilterResult(outcome: .cancelled)
         }
+        fleetDevices.resolveChangeLog = { [weak self] window, fact in
+            await self?.resolveChangeLog(window, fact) ?? ChangeLogMatch()
+        }
     }
 
     /// Managed schedules come from the policy; hand-built from the store.
@@ -602,6 +609,7 @@ final class WorkspaceStore {
         pendingDeviceQuery = nil
         changeFilterCache = [:]
         fleetDevices.clear()
+        dropChangeLogReader()
     }
 
     private func clearPlatformLens() {

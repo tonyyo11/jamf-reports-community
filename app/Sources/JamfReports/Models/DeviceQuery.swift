@@ -131,6 +131,9 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
     case noPrestage(EnrollmentSafetyNet.Stamps)
     /// The layer's state for the device; a device with no entry for the layer matches nothing.
     case layerState(SecurityLayer, LayerState.Kind)
+    /// Devices the change log says changed in the window, for any fact or one. An unknown window
+    /// or fact fails the carried query's decode, so the whole link is refused.
+    case changed(ChangeWindow, ChangeFact?)
 
     func matches(_ device: FleetDevice, resolved: DeviceQueryInputs) -> Bool {
         switch self {
@@ -151,6 +154,8 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false
         case .noPrestage: return resolved.noPrestageKeys?.contains(device.key) ?? false
         case .layerState(let layer, let kind): return device.layers[layer]?.kind == kind
+        // Matches nothing while its set is still being resolved.
+        case .changed: return resolved.changeLogMatches[self]?.keys.contains(device.key) ?? false
         }
     }
 
@@ -171,6 +176,9 @@ struct DeviceQueryInputs: Sendable, Equatable {
     /// Each `change` filter's comparison and its Macs not in today's list, for the banner.
     var changeResults: [ChangeFilter: ChangeFilterResult] = [:]
     var notInList: [ChangeFilter: Int] = [:]
+    /// Each `changed` predicate's devices from the change log, with its rollouts, first days and
+    /// notes; one still being resolved is absent.
+    var changeLogMatches: [DevicePredicate: ChangeLogMatch] = [:]
     var noPrestageKeys: Set<String>?
     /// The safety net could not be loaded (not collected, undecodable or out of date), so
     /// `noPrestageKeys` is empty because nothing is known, not because every Mac has a prestage.

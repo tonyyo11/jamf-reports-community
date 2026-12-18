@@ -623,6 +623,31 @@ final class SnapshotFleetDriftTests: XCTestCase {
         try none.writeFleetDrift()
         XCTAssertFalse(try texts(none).contains("Patch policy failures since the last scan"))
     }
+
+    // MARK: - Large change as a calculator
+
+    func testStaticLargeChangeEqualsInstanceProperty() {
+        let taken = at(0), before = at(-1)
+        func macs(_ ids: ClosedRange<Int>) -> [ComputerDates] {
+            ids.map { ComputerDates(jamfID: String($0), checkIn: taken, name: "Mac-\($0)") }
+        }
+        let pairs: [(ClosedRange<Int>, ClosedRange<Int>)] = [
+            (1...10, 1...10), (11...90, 1...80), (1...9, 1...20), (1...10, 1...20),
+            (1...3, 2...4), (1...60, 31...90), (1...100, 1...10),
+        ]
+        var large = 0
+        for (now, was) in pairs {
+            let drift = SnapshotFleetDrift(
+                current: macs(now), currentAt: taken, prior: macs(was), priorAt: before,
+                rule: StaleRule(days: 30))
+            let percent = SnapshotFleetDrift.largeChangePercent(
+                moved: drift.joined.count + drift.left.count, currentCount: now.count,
+                priorCount: was.count)
+            XCTAssertEqual(percent, drift.largeChangePercent, "\(now) against \(was)")
+            if percent != nil { large += 1 }
+        }
+        XCTAssertTrue(large > 0 && large < pairs.count, "the pairs cover both answers")
+    }
 }
 
 private final class DriftLineCollector: @unchecked Sendable {

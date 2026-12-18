@@ -22,6 +22,9 @@ struct DevicePageView: View {
     /// Nil until the workspace's Jamf Pro gate has been asked; then the refusal, or "" for none.
     @State var refusal: String?
     @State var refreshTask: Task<Void, Never>?
+    /// The device's change log Timeline; nil until read and for a workspace with no log.
+    @State var timeline: TimelineResult?
+    @State var showAllTimeline = false
 
     var body: some View {
         PageScaffold(spacing: 14) {
@@ -43,6 +46,9 @@ struct DevicePageView: View {
             // Only a listed Jamf Pro device offers Refresh, so only it needs the gate.
             guard case .device(let device) = input, device.source != .jamfSchool else { return }
             refusal = await Self.gate(profile: workspace.profile, demoMode: workspace.demoMode)
+        }
+        .task(id: timelineLoadKey) {
+            if case .device(let device) = input { await loadTimeline(for: device) }
         }
         .task(id: scanLoadKey) {
             if case .device(let device) = input { await loadScan(for: device) }

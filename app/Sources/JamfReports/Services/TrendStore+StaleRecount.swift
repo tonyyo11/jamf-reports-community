@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import Synchronization
 
@@ -225,7 +224,7 @@ extension TrendStore {
     }
 
     /// True when `earlier` is no more than `hours` before `later`; 0 or less is no limit.
-    private nonisolated static func within(
+    nonisolated static func within(
         _ hours: Int, from earlier: Date, to later: Date
     ) -> Bool {
         hours <= 0 || later.timeIntervalSince(earlier) <= Double(hours) * 3_600
@@ -276,10 +275,8 @@ private final class StaleAgesStore: @unchecked Sendable {
     private var keptNames: Set<String>?
 
     init(dataDir: URL) {
-        let path = dataDir.resolvingSymlinksInPath().standardizedFileURL.path
-        let digest = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }
         let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
-            .appendingPathComponent(digest.joined() + ".json")
+            .appendingPathComponent(PerMacStoreKey.forDataDir(dataDir) + ".json")
         self.file = file
         if let held = Self.memory.withLock({ $0[file.path] }) {
             entries = held
