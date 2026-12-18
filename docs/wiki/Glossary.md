@@ -372,6 +372,9 @@ Contact gap, Stale device.*
 ### Change log
 The per-Mac index of what changed on each device from one collected day to the next, built from the snapshots a workspace already keeps and stored in the app's Application Support folder, never in the workspace. It feeds the device page's Timeline and the Devices Changed menu. See also: Timeline, History build.
 
+### Changed (filter)
+The Devices menu that lists the devices that changed in the last 7 or 30 days, for any change or one kind (OS version, FileVault, name, user, managed, stale or newly recorded). It reads the change log, so a window that starts before the first recorded day is disabled and the list says where history starts. *see also: Change log, Rollout.*
+
 ### Claim
 A short lease a run publishes to a shared workspace
 (`automation/.workspace-claim.json`) naming the host, the operation and an
@@ -476,7 +479,7 @@ dead-man switch: that asks whether the schedule fired, this asks whether the dat
 landed. *see also: Dead-man switch, Freshness chip.*
 
 ### History build
-The pass that fills the change log backwards from older kept snapshots, newest day first, in scheduled and headless runs until the run's time budget is used. The device page says "Building history" with the days done and left. A collect started in the app records today only.
+The pass that fills the change log backwards from older kept snapshots, newest day first, in scheduled and headless runs until the scan budget is used or the run is asked to stop. The device page says "Building history" with the days done and left. A collect started in the app or with the included CLI records today only.
 
 ### Inventory tier
 The mid-cost collection tier — device lists, configuration profiles,
@@ -573,6 +576,9 @@ cached jamf-cli JSON.
 A per-device multi-factor weighted score producing a Critical / High /
 Medium / Low / Clean band. Factors configurable in Config → Scoring. *see
 also: Security Score, Stability Index, Compliance Band.*
+
+### Rollout
+One change (the same fact, from the same value to the same value) made by 20 or more devices on one day, such as an OS update. The Timeline reads "one of 461 Macs that day" for it, and the Changed filter's note names it. Rollouts are found when the log is read, never stored. *see also: Change log, Timeline.*
 
 ### Salvaged
 A snapshot recovered from a truncated jamf-cli JSON file by keeping only its last

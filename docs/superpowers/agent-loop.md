@@ -59,6 +59,10 @@ review verdicts.
 | Tip test from local disk | A ref | Executed and Swift Testing totals, exit codes | 1 per gate | `fold` (skill `tip-test`) | Deterministic; an iCloud-synced checkout fails the xctest codesign step, so the folder choice is encoded. |
 | Ship a tree to a CI-parity VM | A ref or folder | Build and test totals | 1 per isolation- or AppKit-sensitive change | `fold` (personal skill `vm-test`) | Deterministic; VM names and paths are machine-specific, so it is not in this repository. |
 | Eval | The ledger | A table and JSON | 1 per wave | `fold` (skill `loop-eval`) | Deterministic. |
+| CLI smoke test | The working tree's debug build and the committed fixtures | One line per CLI command; exit 0 only when a workbook and an HTML report landed | 1 per engine, CLI or HTML report change, before a commit | `fold` (skill `verify`) | Deterministic; shows the change in the built binary, not only in tests. |
+| Shape diff between two refs | Two detached worktrees, each run through `verify` | Differences in workbook sheets and headers, HTML headings, CLI help, `config.example.yaml` keys and the string catalog | 1 per PR or release that touches the engine, CLI, config or catalog | `fold` (skill `format-diff`) | Deterministic; shows an unannounced layout or contract change without reading code. A changed workbook section needs a CHANGELOG Changed bullet. |
+| Preview renders | The `#Preview`s of the files a change touched, through Xcode's RenderPreview | A folder of PNGs with an index, and the changed views that have no preview | 1 per change that touches layout, run by the controller or one workflow agent, never in parallel | `fold` (skill `render-previews`) | Deterministic; feeds the visual-reviewer seat and the owner's visual pass. Evidence, never a sign-off. |
+| Translation second opinion | The catalog keys added or retranslated since a ref | A report of where our translation fails a check the other passes, and where the two differ | 1 before an RC or after a wave's string sync | `fold` (skill `gt-check`) | Deterministic apart from the service it calls; only the delta file leaves the machine, and it never writes the catalog. |
 
 The fold threshold for re-reviews is a rule, not a preference: the controller decides from the diff
 stat (`git diff --shortstat FIX_BASE..HEAD -- app/Sources`) and records "controller read the diff"
@@ -77,9 +81,10 @@ Project skills live in `.claude/skills/` (tracked despite the ignored `.claude/`
 | `stack-adopt BRANCH...` | Adopt branches into a `gh stack`; person-started; never submits. |
 | `tip-test REF` | Build and test a ref from a local-disk worktree; prints the totals. |
 | `loop-eval LEDGER` | Score a ledger; compare with a baseline. |
-| `wave-review PLAN TASK...` | A wave's first reviews as one workflow run (`.claude/workflows/wave-review.js`); returns ledger lines and any seat that died. |
+| `wave-review PLAN TASK...` | A wave's first reviews as one workflow run (`.claude/workflows/wave-review.js`): a reviewer for every task, a security-reviewer and a visual-reviewer where flagged; returns ledger lines with class counts and any seat that died. `disprove: true` adds a second pass that tries to refute each MUST-FIX and SHOULD-FIX. |
 | `verify` | Runs the included CLI's `generate` and `html` on the committed fixtures; for an engine, CLI or HTML report change. |
-| `gt-check REF` | A General Translation second opinion on catalog strings added since a ref. |
+| `format-diff BASE [HEAD]` | Diffs the workbook sheets and headers, HTML headings, CLI help, config keys and catalog keys between two refs, each built in a detached worktree; exit 1 means differences. |
+| `gt-check REF [LOCALE ...]` | A General Translation second opinion on catalog strings added since a ref; the free plan covers only some locales a month. |
 | `render-previews --dir DIR [--base BASE] REF` | Renders the `#Preview`s changed since a base through Xcode's RenderPreview and lists changed views with none; the PNG folder the visual-reviewer seat reads. |
 
 Scripts are zsh (the changelog union and the eval are Python: they parse structure). Each script
@@ -93,6 +98,13 @@ are messages to the same thread. A seat that returns one verdict and is done can
 the task reviewer, the security reviewer and a dispatched re-review. A workflow agent cannot be
 messaged after it returns, and a run can end "completed" with a seat that died, so `wave-review`
 lists dead seats and the controller dispatches them by hand.
+
+**Build waves in 3.0.** A wave's build also runs as one Workflow: one agent per spec step, then the
+code review and honesty review seats in parallel, a fix agent for what they found, and a gate agent
+that builds and runs the suite. The seats are one-shot, so the rule above holds: a seat that needs a
+follow-up message goes to the Agent tool. The controller still verifies the conclusion in the main
+loop: it rules on each finding, and reads the diff and the gate's counts instead of taking the
+agents' reports.
 
 ## Plugins in the loop
 

@@ -34,7 +34,8 @@ The repository is `jamf-reports-community`. The app is featured in the
   [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends)
   and [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
 - **A Timeline for each device**: what changed on one Mac, iPhone or School device and when,
-  built on this Mac from the snapshots you already keep, plus a Changed filter on Devices. See
+  built on this Mac from the snapshots you already keep (scheduled runs build the earlier days),
+  plus a Changed filter on Devices. See
   [Dashboards](https://github.com/tonyyo11/jamf-reports-community/wiki/03-App-Dashboards).
 - **Present** a fleet in a meeting: View › Present walks three steps (where we stand, what
   changed, over time) in a window of its own, with figures only and no device names, while the
