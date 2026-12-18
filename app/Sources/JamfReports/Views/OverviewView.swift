@@ -38,6 +38,8 @@ struct OverviewView: View {
     /// `OverviewLiveData`); `liveLoaded` is false until the first read lands.
     @State var live = OverviewLiveData.empty
     @State var liveLoaded = false
+    /// The live read could not read config.yaml, so the Macs left out could not be counted.
+    @State var scopeUnreadable = false
     /// State-driven drill-down instead of a NavigationStack — this view is
     /// hosted inside ContentView.shell's own NavigationStack, and nested
     /// stacks are unsupported (the pushed page layers over the outer stack's

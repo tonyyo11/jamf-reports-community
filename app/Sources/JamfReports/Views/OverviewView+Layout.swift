@@ -250,8 +250,9 @@ extension OverviewView {
         let sections = visibleLiveSections
         let data: OverviewLiveData
         do {
-            // An unreadable config.yaml counts the whole fleet (the read logs it).
-            let scope = await Task.detached { FleetScope.load(profile: profile) }.value ?? .whole
+            // An unreadable config.yaml counts the whole fleet (the read logs it); the screen says so.
+            let scope = await Task.detached { FleetScope.load(profile: profile) }.value
+            scopeUnreadable = scope.unreadable
             data = try await OverviewLiveDataLoader.load(
                 profile: profile, sections: sections, scope: scope)
         } catch {

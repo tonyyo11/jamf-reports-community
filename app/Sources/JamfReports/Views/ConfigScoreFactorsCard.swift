@@ -31,7 +31,7 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         }
         // The Security Posture screen's own read, over the candidates, so a factor shows the
         // share the score will count under the saved fleet scope.
-        let scope = FleetScope.load(profile: profile) ?? .whole
+        let scope = FleetScope.load(profile: profile)
         snapshot.measures = SecurityPostureService.measures(
             for: candidates, snapshot: SecurityPostureService.load(profile: profile, scope: scope),
             scope: scope, dataDir: dataDir, config: config)

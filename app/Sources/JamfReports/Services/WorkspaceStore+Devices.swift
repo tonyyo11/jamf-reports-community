@@ -24,12 +24,12 @@ extension WorkspaceStore {
 
     /// The scope the Devices screens count under: the saved config.yaml (never an unsaved edit),
     /// read off the main actor; demo mode has no file, so its live setting. An unreadable file
-    /// counts the whole fleet and the read logs it (`FleetScope.load`); the screens do not yet
-    /// say the scope was unknown.
+    /// counts the whole fleet and the read logs it (`FleetScope.load`); `unreadable` is set for
+    /// a screen that says so.
     func fleetScopeForDevices() async -> FleetScope {
         if demoMode { return demoFleetScope }
         let profile = profile
-        return await Task.detached { FleetScope.load(profile: profile) }.value ?? .whole
+        return await Task.detached { FleetScope.load(profile: profile) }.value
     }
 
     /// Loads the device store for the active workspace. The list calls it on appear and when

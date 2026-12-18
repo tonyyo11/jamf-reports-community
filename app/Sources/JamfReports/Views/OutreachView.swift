@@ -129,7 +129,7 @@ struct OutreachView: View {
                 StaleDeviceService.snapshot(
                     profile: profile, demoMode: false, staleDays: staleDays,
                     // An unreadable config.yaml counts the whole fleet (the read logs it).
-                    scope: FleetScope.load(profile: profile) ?? .whole)
+                    scope: FleetScope.load(profile: profile))
             }
         ) else { return }
         snapshot = loaded

@@ -1431,7 +1431,7 @@ struct AuditView: View {
             read: {
                 mobileDevicesFindings(
                     profile: profile, staleDays: staleDays, now: Date(),
-                    scope: FleetScope.load(profile: profile) ?? .whole)
+                    scope: FleetScope.load(profile: profile))
             }
         ) { mobileFindingList = mobile }
 

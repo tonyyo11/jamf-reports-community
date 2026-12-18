@@ -113,7 +113,8 @@ struct SecurityPostureService: Sendable {
             let run = SummaryScopeRun.screen(
                 scope: scope, dataDir: dir, securityTotal: summaryTotal(items))
             var snapshot = build(
-                items: items, at: newest, policy: policy, hardware: hardware, run: run)
+                items: items, at: newest, policy: policy, hardware: hardware, run: run,
+                scope: scope)
             let config = reportConfig(profile: profile)
             let factors = config?.resolvedScoreFactors
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
@@ -200,7 +201,7 @@ struct SecurityPostureService: Sendable {
 
     private static func build(
         items: [SecurityReportItem], at url: URL, policy: SecurityControlPolicy,
-        hardware: [String: Bool], run: SummaryScopeRun? = nil
+        hardware: [String: Bool], run: SummaryScopeRun? = nil, scope: FleetScope = .whole
     ) -> Snapshot {
         var summary: SecuritySummaryData?
         var osVersions: [Snapshot.OSVersion] = []
@@ -247,16 +248,16 @@ struct SecurityPostureService: Sendable {
             hasTotal: summary?.totalDevices != nil,
             fleetCounts: fleet,
             wholeFleetCounts: basis?.recounted == true ? basis?.whole : nil,
-            scopeNote: scopeNote(run: run, basis: basis),
+            scopeNote: scopeNote(run: run, basis: basis, scope: scope),
             policy: policy
         )
     }
 
     /// The footnote under the header: the Macs left out, and the figures that count every Mac.
     private static func scopeNote(
-        run: SummaryScopeRun?, basis: ReportEngine.SecurityBasis?
+        run: SummaryScopeRun?, basis: ReportEngine.SecurityBasis?, scope: FleetScope
     ) -> FleetScopeNote? {
-        guard var run else { return nil }
+        guard var run else { return scope.unreadableNote }
         // The shares are whole fleet when the rows could not recount them, as the summary marks.
         run.securityWholeFleet = basis?.recounted != true
         return FleetScopeNote(

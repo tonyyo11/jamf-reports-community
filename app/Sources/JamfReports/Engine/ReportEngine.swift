@@ -5016,7 +5016,7 @@ struct ReportEngine: Sendable {
         // and `FleetScope.load` logs it.
         writeSchoolSummary(
             dataDir: dataDir, summariesDir: summariesDir, landedKinds: landedKinds,
-            staleDays: staleDays, scope: FleetScope.load(profile: profile) ?? .whole,
+            staleDays: staleDays, scope: FleetScope.load(profile: profile),
             day: day, onLine: onLine)
     }
 

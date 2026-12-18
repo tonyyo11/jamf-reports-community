@@ -101,6 +101,19 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertEqual(day.scopeNote?.wholeFleetFigures, ["Compliance benchmark"])
     }
 
+    func testAnUnreadableConfigSaysTheMacsCouldNotBeCounted() throws {
+        XCTAssertNil(FleetScope.whole.unreadableNote)
+        let missing = FleetScope.load(profile: "no-such-workspace-\(UUID().uuidString)")
+        XCTAssertEqual(missing, .whole, "no workspace folder is not an unreadable file")
+        var scope = FleetScope.whole
+        scope.unreadable = true
+        XCTAssertEqual(
+            scope.unreadableNote?.sentences, ["Unmanaged Macs could not be counted this run."])
+        // The tiers still count every Mac, and say why no count is given.
+        let tiers = StaleDeviceService.snapshot(from: [], dataCollectedDate: Date(), scope: scope)
+        XCTAssertNotNil(tiers.scopeNote)
+    }
+
     func testTheOutreachTiersCarryTheLeftOutCountOnlyWithTheSwitchOn() {
         let on = StaleDeviceService.snapshot(
             from: [], dataCollectedDate: Date(), scope: FleetScope(excludesUnmanaged: true))

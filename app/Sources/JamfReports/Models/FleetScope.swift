@@ -8,19 +8,30 @@ import Foundation
 struct FleetScope: Sendable, Equatable {
     /// `devices.exclude_unmanaged`; false when absent or not a boolean.
     var excludesUnmanaged: Bool
+    /// True when config.yaml was there and could not be read (`load`): the figures count every
+    /// device, and a screen with a footnote says the Macs could not be counted.
+    var unreadable = false
 
     static let whole = FleetScope(excludesUnmanaged: false)
 
+    /// The note for a scope that could not be read; nil when it could.
+    var unreadableNote: FleetScopeNote? { unreadable ? FleetScopeNote(macsLeftOut: nil) : nil }
+
     /// The saved config.yaml only, read the way the decoder reads it (`true` and `false` in any
-    /// case, quoted or not; anything else is off). Never an unsaved edit. nil when the file is
-    /// there and cannot be read: the caller says the scope could not be read, since a silent
-    /// "off" would count every device while the admin believes the switch is on.
-    static func load(profile: String) -> FleetScope? {
+    /// case, quoted or not; anything else is off). Never an unsaved edit. When the file is there
+    /// and cannot be read the scope is whole with `unreadable` set, since a silent "off" would
+    /// count every device while the admin believes the switch is on.
+    static func load(profile: String) -> FleetScope {
+        // No workspace folder yet is a workspace with no config.yaml: nothing to be unreadable.
+        if let folder = ProfileService.workspaceURL(for: profile),
+           !FileManager.default.fileExists(atPath: folder.path) { return .whole }
         guard let raw = DeviceInventoryService.savedConfigMapping(profile: profile) else {
             AppLogger.event(
                 .platform, .error,
                 "devices.exclude_unmanaged: config.yaml could not be read, so the fleet scope is unknown")
-            return nil
+            var scope = FleetScope.whole
+            scope.unreadable = true
+            return scope
         }
         return FleetScope(raw: raw)
     }

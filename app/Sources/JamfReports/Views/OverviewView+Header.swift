@@ -39,7 +39,7 @@ extension OverviewView {
         // The live sections below the cards read every device's rows (the figures the scope
         // never touches): the OS distribution and the failing rules.
         note?.wholeFleetFigures += [L("macOS Distribution"), L("Top Failing Rules")]
-        return note
+        return note ?? (scopeUnreadable ? FleetScopeNote(macsLeftOut: nil) : nil)
     }
 
     var header: some View {

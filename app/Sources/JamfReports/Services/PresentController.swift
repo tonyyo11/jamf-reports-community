@@ -272,6 +272,6 @@ extension PresentSettings {
             demoProfile: workspace.demoMode ? workspace.profile : nil, now: now,
             // Live counts read the saved file, never an unsaved toggle (as every other reader).
             scope: workspace.demoMode
-                ? workspace.demoFleetScope : FleetScope.load(profile: workspace.profile) ?? .whole)
+                ? workspace.demoFleetScope : FleetScope.load(profile: workspace.profile))
     }
 }

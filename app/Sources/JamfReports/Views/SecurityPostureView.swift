@@ -128,7 +128,7 @@ struct SecurityPostureView: View {
             read: {
                 // An unreadable config.yaml counts the whole fleet (the read logs it).
                 SecurityPostureService.load(
-                    profile: profile, scope: FleetScope.load(profile: profile) ?? .whole)
+                    profile: profile, scope: FleetScope.load(profile: profile))
             }
         ) else { return }
         snapshot = loaded

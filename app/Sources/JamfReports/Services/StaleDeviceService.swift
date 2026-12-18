@@ -222,7 +222,7 @@ struct StaleDeviceService: Sendable {
     /// The tiers count Macs only, so the note names no mobile figure.
     private static func scopeNote(_ scope: FleetScope, _ leftOut: Int, _ unknown: Int) -> FleetScopeNote? {
         scope.excludesUnmanaged
-            ? FleetScopeNote(macsLeftOut: leftOut, macsUnknown: unknown) : nil
+            ? FleetScopeNote(macsLeftOut: leftOut, macsUnknown: unknown) : scope.unreadableNote
     }
 
     // MARK: - CSV export
