@@ -270,6 +270,8 @@ extension PresentSettings {
                 .flatMap(TrendRange.init(rawValue:)) ?? .w4,
             metricCandidates: workspace.availableMetrics,
             demoProfile: workspace.demoMode ? workspace.profile : nil, now: now,
-            scope: FleetScope(excludesUnmanaged: workspace.configState.excludeUnmanaged))
+            // Live counts read the saved file, never an unsaved toggle (as every other reader).
+            scope: workspace.demoMode
+                ? workspace.demoFleetScope : FleetScope.load(profile: workspace.profile) ?? .whole)
     }
 }

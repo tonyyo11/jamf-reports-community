@@ -79,7 +79,7 @@ struct SchoolOverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
-        .task(id: "\(dataSource)|\(reloads)|\(workspace.configState.excludeUnmanaged)") {
+        .task(id: "\(dataSource)|\(reloads)|\(scopeKey)") {
             await load()
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
@@ -125,6 +125,13 @@ struct SchoolOverviewView: View {
 
     /// Changes when the profile does, and when demo mode flips under the same profile name.
     private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
+
+    /// What reloads the scope: a save or a collect for a live workspace (the saved file is what
+    /// counts, so an unsaved toggle reloads nothing), the live setting for the demo.
+    private var scopeKey: String {
+        workspace.demoMode
+            ? "\(workspace.demoFleetScope.excludesUnmanaged)" : "\(workspace.overviewReloadCount)"
+    }
 
     /// Decodes off the main thread; the task is cancelled when `dataSource` or `reloads` changes.
     private func load() async {
