@@ -32,7 +32,8 @@ rows (`:968-990`).
 The fix: one per-Mac verdict, "active", next to `StaleRule.isStale`. A Mac is active when its stale age is a
 day count from 0 through `stale_device_days` and it is not a binary-missing Mac. The daily
 summary counts it from the device-compliance rows it already ages, through `StaleAgeCounts`,
-which gains the buckets it needs to answer the verdict at any threshold. The card, Trends,
+which gains three counts beside its stale buckets, so it answers the verdict at any threshold
+without moving a stale figure. The card, Trends,
 the workbook's two active figures, the `checked_in` score factor and the Devices link all read
 that verdict. Macs the verdict cannot age are counted, never hidden: the card's sub-line names
 them. History keeps its old figures with a definition marker, and Trends draws the change once.
@@ -57,8 +58,10 @@ them. History keeps its old figures with a definition marker, and Trends draws t
 | P14 | Active is not offered on Jamf School or Protect-only workspaces. | read | `WorkspaceStore.swift:287-299` (`availableMetrics`); `Models.swift:1183-1186` (`schoolMetrics` has no `.activeDevices`). |
 | P15 | A Security Cloud-only workspace has no device-compliance, so if the card is shown it has no value ("Not reported by this profile"). Whether the Overview offers it there is not traced. | open (offer) / read (no value) | The Trends list gates only Protect-only (`WorkspaceStore.swift:291-294`). The Overview gates cards through `isOffered(_:in:)` by composition (`WorkspaceStore.swift:341-355`, `metric.isOffered(under:in:)`), not followed here. No value: `ScoreCardFigures.swift:104`. |
 | P16 | The demo fleet has no Mac without a usable date: 524 Macs, 26 stale, 498 active. | read | `DemoData.swift:124-129`, `DemoData+Security.swift:26-30`; no undated or binary-missing demo Mac found (`rg -i "binary|neverInventor" app/Sources/JamfReports/Models/DemoData*.swift`). |
-| P18 | On the issue 565 branch (committed, c425540a) `basisPoints` returns `MetricBasis(scope:metric:)`. For `.stale` and `.activeDevices` the `metric` part is the stale rule key, which `definitionChangeReason` parses back through `RecordedStaleRule(key:)` (the struct's comment: "Never one joined string"), and a nil key is back-filled by `withUnknownRulesFilled`. `.activeDevices` has scope reach `.macs`, and the scope is compared first. 565's `resolvingStale` does not recount a day whose `fleetScope` is set. Its summary step, the kept rows in front of `StaleAgeCounts.measure`, is not written yet. | read | `wt-565` at c425540a: `Services/TrendStore.swift:759-830` (`MetricBasis`, `basisPoints`, `withUnknownRulesFilled`), `:722-745` (`definitionChangeReason`); `Models/RecordedFleetScope.swift:149`; `Services/TrendStore+StaleRecount.swift:61-63`; `Engine/ReportEngine.swift:966-995` unchanged in that block. |
+| P18 | On the issue 565 branch (committed, c425540a) `basisPoints` returns `MetricBasis(scope:metric:)`. For `.stale` and `.activeDevices` the `metric` part is the stale rule key, which `definitionChangeReason` parses back through `RecordedStaleRule(key:)` (the struct's comment: "Never one joined string"), and a nil key is back-filled by `withUnknownRulesFilled`. `.activeDevices` has scope reach `.macs`, and the scope is compared first. 565's `resolvingStale` never measures a day whose `fleetScope` is set again from a snapshot; that day's own ages answer a new threshold. Its summary step, the kept rows in front of `StaleAgeCounts.measure`, is not written yet. | read | Issue 565 branch at c425540a: `Services/TrendStore.swift:759-830` (`MetricBasis`, `basisPoints`, `withUnknownRulesFilled`), `:722-745` (`definitionChangeReason`); `Models/RecordedFleetScope.swift:110-113` (the scope is "compared beside, never joined into" the metric basis), `:149`; `Services/TrendStore+StaleRecount.swift:61-63`; `Engine/ReportEngine.swift:966-995` unchanged in that block. |
 | P17 | The `checked_in` score factor counts a Mac with no age but `stale == false`, and a future Mac, as checked in. | read | `SecurityScoreInputs.swift:154-160`. |
+| P19 | The Security Score's basis is `id=weight` per factor only (`checked_in=5` at the default weight), so changing what the factor counts changes no basis: the score would step with no marker, Trends would compare across the step, and a `security_score drops_more_than` alert could fire on it. Every comparer is string equality on `securityScoreBasis`. The one parser, `labels(inBasis:)`, looks the id up with `Kind(rawValue:)` and drops an unknown word, and the score note blames Config › Scoring for any basis change. | read | `Models/SecurityScoreFactor.swift:11`, `:55`, `:115-120` (`basis`), `:125-139` (`labels`); `Services/MetricAlertEvaluator.swift:451`; `Services/TrendStore.swift:617-631`, `:758`; `Services/FleetRollup.swift:120-122`; `Services/PeriodReportModel.swift:134`; `Engine/HtmlReport+Glance.swift:46`; `Intelligence/FleetInsight.swift:232`. |
+| P20 | 565's spec puts active devices and the stale ages on the kept device-compliance rows, and the Mac total on `FleetScope.keptMacTotal` (the security total less the left-out Macs), the one Mac denominator. Its workbook step changes the Active Devices sheet's "Managed" and "Unmanaged" rows (`Engine/CoreDashboard.swift:1692`, `:1707-1708`); that step is not committed at c425540a. | read | 565 spec, Decision 4, Decision 6, Design 3 ("Figures, one table"), plan step 5; `git diff 943e1e0f..c425540a` lists no `CoreDashboard.swift` change. |
 
 ## Goals
 
@@ -70,7 +73,8 @@ them. History keeps its old figures with a definition marker, and Trends draws t
 3. Keep history honest. An old day keeps its figure, marked with its definition. Trends draws
    the change once and says what changed. No day reads as "0 unaged" when it never recorded that.
 4. Macs the verdict cannot age are counted and shown on the card, not dropped.
-5. Leave `staleCount` and every stale figure unchanged.
+5. Leave `staleCount` and every stale figure unchanged, by construction: the stale buckets and
+   `count(atDays:)` are not edited (Decision 3).
 
 ## Non-Goals
 
@@ -114,39 +118,57 @@ the same Macs.
 ### Decision 3: what `StaleAgeCounts` records
 
 The day's ages must answer Active at any threshold, so a changed `stale_device_days` still
-recounts it (`TrendStore.resolvingStale`). Today's buckets cannot (P5). New fields, each
-Optional:
+recounts it (`TrendStore.resolvingStale`). Today's buckets cannot (P5). The stale buckets stay as
+they are: `days`, `older`, `flagged` and `total` keep their meaning and their values, and every
+Mac lands in the bucket it lands in today. Three Optional fields go beside them. Two are
+overlays, counts of Macs already in `days` that are not active; the third is new.
 
 | Field | Holds | Absent means |
 |---|---|---|
-| `future: Int?` | Macs whose oldest counted date is ahead of the measuring instant (negative age). Moved out of `days["0"]`. Not stale, not active. | Ages from before this change: future folded into 0. Active cannot be answered from them. |
-| `undated: Int?` | Macs with no counted date and no stale flag (today dropped). Not stale, not active. | Same. |
-| `binaryMissing: [String: Int]?` | Binary-missing Macs with a day-count age, by day, same keys as `days`. Stale above the threshold, never active. Only non-empty under a basis without `check_in` (P8). | Same. |
+| `future: Int?` | Overlay. Macs with a negative age (a counted date ahead of the measuring instant). They stay in `days["0"]`, where the initializer folds them today (P5); `future` says how many of that bucket they are. Not stale, not active. | Ages from before this change. Active cannot be answered from them. |
+| `binaryMissing: [String: Int]?` | Overlay. Binary-missing Macs with an age from 0 through `maxDays`, by the same day keys as `days`; each is also counted in that `days` bucket. A future binary-missing Mac is counted in `future` only, so no Mac is subtracted twice. Only non-empty under a basis without `check_in` (P8): under any other basis such a Mac is `never` and sits in `older` as today. | Same. |
+| `undated: Int?` | New. Macs with no counted date and no stale flag, which the initializer drops today. Not stale, not active. | Same. |
 
--   `count(atDays:)` (stale) adds `binaryMissing` days above the threshold, so `staleCount` does
-    not move: those Macs were in `days` before.
--   `active(atDays:)` is the sum of `days` from 0 through the threshold. It is nil when any new
-    field is absent, or when the threshold is outside 0 through `maxDays`.
--   `unaged(atDays:)` is `future + undated + binaryMissing` up to the threshold, nil on the
-    same terms.
+-   `count(atDays:)` (stale) is not edited. It reads `days`, `older` and `flagged` only, so
+    `staleCount` and every recounted stale figure are the numbers today's code gives, row for
+    row.
+-   `active(atDays: t)` is `sum(days 0...t) - future - sum(binaryMissing 0...t)`. It is nil when
+    any of the three fields is absent, when `t` is outside 0 through `maxDays`, or when an overlay
+    is larger than the bucket it is part of (`future + binaryMissing["0"] > days["0"]`, or `binaryMissing[k] > days[k]`):
+    a damaged day reads nil, never a clamped figure.
+-   `unaged(atDays: t)` is `future + undated + sum(binaryMissing 0...t)`, nil on the same terms. A
+    binary-missing Mac older than `t` is stale, as today.
+-   So `active + count + unaged` equals the Macs `measure` was given (`total + undated`).
+-   The give-back check in `recountingStale` (`Services/SummaryJSONParser.swift:263-269`)
+    compares `count(atDays:)` with the recorded count. It reads only the unchanged buckets, so a
+    day whose overlays are absent, damaged or cleared still recounts its stale figure.
+-   `measure` always sets the three fields, `0` and `{}` when no Mac falls in them, and the
+    encoder writes every field that is set. Every Mac day therefore carries all three keys, and
+    an absent key only ever means "not recorded". A test pins the encoded keys for a fleet with
+    no unaged Mac.
 -   `counts` (the summary range check, `SummaryJSONParser.swift:844`) includes the new values.
--   `total` keeps its meaning: it is the mobile stale share's denominator.
 -   The decoder keeps "never throws". A new field that is absent or damaged decodes as nil, not
     0 (absent is not zero).
--   `init(lastSeen:)` (mobile and School Macs) clamps and cannot tell a future date. It leaves
-    all three new fields nil.
+-   `init(lastSeen:)` (mobile and School devices) clamps and cannot tell a future date. It leaves
+    all three fields nil and the encoder writes none of them; Active is not offered there (P14).
 
-**Recommendation:** as tabled. Option considered: storing an `activeCount` integer on the
-summary. Rejected because a changed threshold could not recount it, and the stale recount
-would then step only half the pair.
+**Recommendation:** as tabled. Options considered:
+
+-   Moving future and binary-missing Macs out of `days` into buckets of their own. Rejected: the
+    stale count would then depend on fields that can be absent, damaged or cleared, the give-back
+    check would refuse the recount on such a day, and `count(atDays:)` would need editing.
+-   Storing an `activeCount` integer on the summary. Rejected: a changed threshold could not
+    recount it.
 
 Against issue 565 (P18): the buckets count only the rows `measure` is given. 565's summary step,
 not yet written, filters the kept rows in front of `measure` in the same block
-(`Engine/ReportEngine.swift:966-990`), so the new buckets follow its scope with no change here,
-and its `fleetScope` marker already separates the two populations. A day 565 did not recount
-(its `fleetScope` is set) keeps the buckets it recorded.
+(`Engine/ReportEngine.swift:966-990`), so the new counts follow its scope with no change here,
+and its `fleetScope` marker already separates the two populations. A scoped day is never
+measured again from a snapshot, which holds every Mac; it keeps the buckets it recorded, and
+those answer a new threshold (565's `TrendStore+StaleRecount.swift` header and its guard at
+`:63`).
 
-### Decision 4: robust to what jamf-cli sends (P9)
+### Decision 4: what jamf-cli sends (P9)
 
 Four feeders age device-compliance rows:
 
@@ -201,7 +223,8 @@ the card, a recounted day, the workbook and the factor cannot differ on a future
     lives in `TrendStore.resolvingStale`, which already walks newest-back and runs in every
     summary loader (`TrendStore.readSummaries`, the HTML report, the workbook charts, the School
     workbook). It is a separate pass after 565's recount and reads no snapshot, so it covers a
-    scoped day too, which the recount skips (P18). It clears the three new fields on every older day. `trendValue` is per summary
+    scoped day too, which the recount skips (P18). It clears the three overlay and undated fields on every older day and leaves `days`, `older`
+    and `flagged` alone, so the walk cannot move a stale figure. `trendValue` is per summary
     (`TrendStore.swift:453`), and with the fields cleared it falls back to `total - stale`. Each
     day's value and its basis then always agree.
 -   **Reason text:** `definitionChangeReason` (`TrendStore.swift:735-737`) gains the definition
@@ -223,7 +246,9 @@ the card, a recounted day, the workbook and the factor cannot differ on a future
     read `notStale` unless a rule change re-measures them, and on those machines the whole
     history before 3.0 can be the old definition. Owner question Q7.
 -   **Cache:** `StaleAgesStore` treats an entry whose ages lack `future` as a miss and measures
-    it again (P12), so a cached development-build measurement never pins a day to `notStale`.
+    it again (P12), so a cached development-build measurement never pins a day to `notStale`. A
+    scoped day is never measured from a snapshot (565's guard, P18), so the miss cannot re-measure
+    one over the whole fleet; it keeps the ages it recorded.
 -   **Older peer:** a peer on an older release rewrites a summary and drops `staleAges` or its
     new keys. That day reads `notStale` with its marker, never "0 unaged".
 
@@ -260,12 +285,18 @@ The sweep: `rg -n "activeDeviceCount|staleCount|ageBand|activeRatio|non-stale|is
 | `TrendStore.swift:462`, `:769`, `:793` | reads the card figure, basis is the rule key (565: `MetricBasis` with the rule key as `metric`) | `MetricBasis` gains `definition` for this metric (Decision 5). |
 | `CoreDashboard.swift:1684-1715` Active Devices sheet | `total - stale` over rows | Active through the verdict. Row "Active (non-stale)" is renamed "Active (in contact)", and a "Not counted (no usable date)" row is added after "Stale Devices". Workbook stays English. CHANGELOG Changed. |
 | `CoreDashboard.swift:2617-2620`, `:2675-2683` Patch Summary Dashboard | `!isStaleDevice` | The verdict. "Inactive Computers" now includes unaged Macs, and `activeRatio` (which rescales every patch title's adjusted totals) shrinks by them. Labels kept. CHANGELOG Changed. |
-| `SecurityScoreInputs.swift:154-160` `checked_in` factor | passes not stale; unaged Macs with `stale == false` pass | Unaged Macs are left out of the factor (`judged` nil), not failed. The factor's label is the card's (`checkedInLabel`). CHANGELOG Changed. Owner question Q3. |
+| `SecurityScoreInputs.swift:154-160` `checked_in` factor | passes not stale; unaged Macs with `stale == false` pass | Through the verdict: active Macs pass, stale Macs fail, unaged Macs are left out (`judged` nil). The score basis marks the new definition (P19): `SecurityScoreFactor.basis` writes this factor's id as `checked_in@2` (`checked_in@2=5` at the default weight), so the score breaks once on the upgrade day and every equality comparer stops there. `labels(inBasis:)` strips a trailing `@<digits>` from the kind word before its `Kind` lookup (an agent's name after `:` is untouched). `securityScoreDefinitionNote` gains a case for two bases that are equal once the suffix is removed, with its own text instead of "changed in Config › Scoring". The factor's label is the card's (`checkedInLabel`). CHANGELOG Changed. Owner question Q3. |
 | `OverviewView+Detail.swift:463-466` Devices link | `ageBand(-1, staleDays)` | Built from `rule.bounds(of: .recent)`, which is the same range, so the link and the verdict share one definition. Parity test. |
 | `FleetDeviceStore.swift:819` | nils a binary-missing Mac's age | Unchanged. It already applies the verdict's binary rule. |
 | `DemoData.swift:124-129`, `DemoData+Operations.swift:338` | `total - stale` | Values unchanged: the demo has no unaged Mac (P16), so the two definitions agree. The comment is corrected. Demo summaries carry no `staleAges` and read `notStale` on every day, so there is no marker. |
 | `RiskScoringService.swift:128-131` no-baseline penalty | applies to Macs that are not stale | Left alone: penalising an unaged Mac is the conservative reading. Named, not changed. |
 | Clamps: `SummaryDeviceMaps.swift:215-217`, `SchoolFleetService.swift:41-43`, `:55-57`, `MobileSummary.swift:76`, `StaleAgeCounts.swift:162`, `FleetDeviceStore.swift:836`, `DeviceInventoryService.swift:784-785` | future reads as today | Flagged for its own design: the last-seen buckets ("Under a day" includes a Mac dated decades ahead, `FleetDeviceMapTile.swift:41`) and School and mobile ages. Added to #421 with this grep: `rg -n "max\(0, StaleRule.wholeDays\|max\(count, 0\)\|max\(\$0, 0\)" app/Sources`. |
+
+The score note for the `checked_in@2` step, one GUI string through `L()` in seven languages:
+
+> The Security Score is measured differently from DATE: "Checked in" now leaves out Macs with no
+> usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so
+> the step there is the change, not the fleet.
 
 For #565: `StaleAgeCounts.measure` takes the rows it is given. 565's summary step filters the
 kept rows before `measure` (Decision 3), and the one calculator needs no second path.
@@ -275,7 +306,8 @@ kept rows before `measure` (Decision 3), and the one calculator needs no second 
 -   **Jamf Pro:** the card counts Macs in contact within the stale days, and the sub-line names
     Macs not counted. Trends shows one definition marker. The workbook's Active Devices sheet
     and Patch Summary Dashboard use the same verdict, and the `checked_in` factor leaves unaged
-    Macs out. The Devices link lists the same Macs, less any source or time difference.
+    Macs out, so the Security Score steps once on the upgrade day, with its note (Decision 7).
+    The Devices link lists the same Macs, less any source or time difference.
 -   **Jamf School:** nothing. Active is not a School metric (P14). School Mac ages come from
     `init(lastSeen:)`, which leaves the new fields nil. School's future-date clamp is named in
     the sweep.
@@ -288,14 +320,37 @@ kept rows before `measure` (Decision 3), and the one calculator needs no second 
 
 ## Testing
 
+Case matrix (from the plan review, with the overlay rule of Decision 3). N is
+`stale_device_days`.
+
+| Case | Active | Stale | Unaged | Test |
+|---|---|---|---|---|
+| Age 0...N days, has binary | counted | no | no | `StaleAgeCountsTests` window row |
+| Age over N | no | counted | no | same; `count(atDays:)` equals today's code row for row |
+| `never` (dated source, no date) | no | counted (`older`) | no | same |
+| No date, flag true | no | counted (`flagged`) | no | same |
+| No date, no flag | no | no | `undated` | `active + stale + unaged == rows` |
+| Negative age (future) | no | no | `future` | same, at two thresholds |
+| Binary missing, basis lists `check_in` | no | as today | no | parity with `StaleRule.isActive` |
+| Binary missing, `[contact]`, age up to N | no | no | `binaryMissing` | parity with `ageBand(-1, N)` |
+| Binary missing, `[contact]`, age over N | no | counted | no | stale count unchanged |
+| jamf-cli sends 0 for a future check-in | counted (as today) | no | no | open until Q6 |
+| Old-shape day (no new keys) | `total - stale`, marked `notStale` | recorded | nil, never 0 | decode test; `TrendStoreTests` one marker |
+| Dated day older than a `notStale` day | reads `notStale` (overlays cleared) | unchanged | nil | dated, legacy, dated history test |
+| Threshold changed, day has overlays | recounted | recounted | recounted | all three answers at another threshold |
+| Scoped day (565 on) | over kept rows | over kept rows | over kept rows | 565 parity test; never re-measured from a snapshot |
+| School, mobile (`init(lastSeen:)`) | not offered | as today | nil | `MobileOnlySummaryTests` unchanged |
+
 Engine and model tests (XCTest, `app/Tests/JamfReportsTests/`):
 
-1.  `StaleAgeCountsTests`: rows covering every case: a count in the window, a count over, `never`,
-    flagged with no date, no date and no flag, a negative count, a future inventory or contact date under a basis that counts it,
-    and binary-missing under `[contact]` (in the window and over). Pin `count(atDays:)` unchanged
-    against today's figures, `active + stale + unaged == rows`, and all three answers at another
-    threshold. Old JSON without the new keys decodes them as nil, and `active` is then nil. Damaged
-    new keys also decode as nil.
+1.  `StaleAgeCountsTests`: one row per Mac case of the matrix (its first ten rows), plus a future
+    inventory or contact date under a basis that counts it. Pin `count(atDays:)` equal to today's
+    code row for row, `active + stale + unaged == rows`, and all three answers at another
+    threshold. Encoding: a fleet with no unaged Mac encodes `future: 0`, `undated: 0` and
+    `binaryMissing: {}`, and `init(lastSeen:)` encodes none of the three. An overlay larger than
+    its bucket gives nil `active` and `unaged` and leaves `count(atDays:)` as recorded. Old JSON
+    without the new keys decodes them as nil, and `active` is then nil. Damaged new keys also
+    decode as nil.
 2.  Parity (`CountLinkParityTests`): for the same Macs, `StaleAgeCounts.active` equals
     `StaleRule.isActive` per Mac, and `ageBand(-1, days)` on the derived `FleetDevice`s lists
     the same Macs. Replace `testActiveDifferenceNamesTheMacsWithNoUsableContactDate`
@@ -306,15 +361,20 @@ Engine and model tests (XCTest, `app/Tests/JamfReportsTests/`):
     new reason. A dated, legacy, dated history reads legacy below the newest legacy day. A rule
     change plus a definition change on one day shows the definition note; a scope change on the
     same day shows the scope note. A pre-2.13 day with no rule, before a backfilled `dated` day,
-    reads `notStale` after the rule fill.
-5.  `StaleAgesStore`: an entry without `future` is measured again.
+    reads `notStale` after the rule fill. The once-only walk leaves `days`, `older`, `flagged` and
+    `staleCount` of every day it clears unchanged.
+5.  `StaleAgesStore`: an entry without `future` is measured again; a scoped day is not.
 6.  Backfill (`ReportEngine+StaleBackfill` tests): a pre-3.0 day measured from its snapshot
     gains the split.
 7.  Workbook: `NeverCheckedInReportsTests.swift:56`, `StaleBasisReportsTests.swift:123` and
     `WorkbookStaleCountTests.swift:87` move to the renamed row, with a case where an undated
     row makes Active differ from `total - stale`. The Patch Summary Dashboard gets an undated
     row.
-8.  `checked_in` factor: an undated row with `stale: false` is left out of the denominator.
+8.  `checked_in` factor and score basis: an undated row with `stale: false` and a future row are
+    left out of the denominator. The basis reads `checked_in@2=5`. `labels(inBasis:)` names the
+    factor for both `checked_in=5` and `checked_in@2=5`, and keeps an agent whose name holds `@`.
+    `securityScoreDefinitionNote` across `checked_in=5` to `checked_in@2=5` gives the new text,
+    and `MetricAlertEvaluator.sameBasis(.securityScore, …)` is false across that step.
 9.  `LocalizationCatalogTests` after `sync-strings.zsh --prune-stale`: new keys translated to all
     seven languages, and the deleted Devices sentence keys pruned.
     `HTMLWithWorkbookGUITests.testNoTranslatedTextReachesAReportOrItsLog` stays green, because
@@ -337,9 +397,11 @@ compiles with `swift build --build-tests` and lands with its tests.
 
 1.  **Verdict.** `Models/StaleRule.swift`: `isActive(_ age:)` and
     `isActive(_:binaryMissing:now:)`, beside `isStale`. Tests.
-2.  **Ages.** `Models/StaleAgeCounts.swift`: per-Mac input gains `binaryMissing`; add `future`,
-    `undated`, `binaryMissing` (Optional), `active(atDays:)`, `unaged(atDays:)`; `count(atDays:)`
-    adds binary-missing days; decoder and encoder; `counts`; `init(lastSeen:)` leaves them nil.
+2.  **Ages.** Gate: read Q6's NFR row first (P9). `Models/StaleAgeCounts.swift`: per-Mac input
+    gains `binaryMissing`; add the overlays `future` and `binaryMissing` and the new `undated`
+    (Optional), `active(atDays:)`, `unaged(atDays:)`; `count(atDays:)` is not edited; the decoder,
+    and an encoder that writes every set field (`measure` sets all three); `counts`;
+    `init(lastSeen:)` leaves them nil.
     `measure` keeps its signature (the index only when `needsComputers`).
     `Engine/JamfCLIDecoder.swift`: `DeviceComplianceRow.isBinaryMissing(computers:)`, through
     `BinaryMissing.isMissing` from the row's `managed` flag and the matched dates; false without a
@@ -360,12 +422,20 @@ compiles with `swift build --build-tests` and lands with its tests.
     `app/Localization/Localizable.xcstrings` (sync, translate with `app/Localization/glossary.md`,
     prune). Render. DRAFT.
 6.  **Workbook and score.** `Engine/CoreDashboard.swift` (Active Devices rows, Patch Summary
-    Dashboard), `Services/SecurityScoreInputs.swift:154-160`. Tests 7, 8.
+    Dashboard), `Services/SecurityScoreInputs.swift:154-160`, `Models/SecurityScoreFactor.swift`
+    (the `checked_in@2` id in `basis`, the suffix strip in `labels(inBasis:)`) and
+    `Services/TrendStore.swift` (the `securityScoreDefinitionNote` case and its `L()` string,
+    translated with the step 5 keys). Tests 7, 8. Existing tests that move:
+    `SecurityScoreCalculatorTests.swift:56-59` pins the default basis with `checked_in=5`, which
+    becomes `checked_in@2=5`; `SecurityScoreMeasuresTests.swift:280-306` is re-checked against the
+    verdict (its row with neither figure stays not judged). The `labels(inBasis:)` tests at
+    `SecurityScoreFactorTests.swift:161` and `StaleBasisSummaryTests.swift:189` keep the old form
+    as history and gain the new one. No demo summary carries a score basis.
 7.  **Demo.** `Models/DemoData.swift` comment; nothing else unless Q2 says yes.
 8.  **Docs and log.** `CHANGELOG.md` Unreleased:
     -   Fixed: Active counts only Macs in contact, and names the rest.
     -   Changed: the Active Devices sheet rows, the Patch Summary Dashboard's active and inactive
-        counts, the `checked_in` factor.
+        counts, the `checked_in` factor (the Security Score steps once, with a note).
     -   Amend the stale-ages bullet at `:36` (ages now also record future, undated and binary-missing
         Macs).
 
@@ -379,8 +449,9 @@ the PR body.
 
 ## Size and overlap
 
-**M**: about 10 source files, a format change inside an unreleased field, one new GUI string pair
-and two replacement hint strings, one deleted sentence, and two workbook row changes.
+**M**: about 11 source files, a format change inside an unreleased field, one new GUI string pair,
+two replacement hint strings and one score note, one deleted sentence, and two workbook row
+changes.
 
 Overlap with #565 (unmanaged exclusion), which touches several of the same files:
 
@@ -389,7 +460,17 @@ Overlap with #565 (unmanaged exclusion), which touches several of the same files
 -   `TrendStore` (basis reads),
 -   `FleetDeviceStore` (read only here),
 -   `OverviewView` (the card),
+-   `CoreDashboard`: 565's workbook step changes the Active Devices sheet's "Managed" and
+    "Unmanaged" rows (P20), and this spec renames "Active (non-stale)" and adds a row in the same
+    `pairs` list (`Engine/CoreDashboard.swift:1702-1708`). That 565 step is not committed yet, so
+    this step is written on top of it,
 -   `CHANGELOG`.
+
+Against 565's Decision 4 (the one Mac denominator, P20): Active is a count of kept
+device-compliance rows, as 565's figures table already says, not a share over the Mac total, so
+it never calls `FleetScope.keptMacTotal`. Today `max(total - stale, 0)` ties Active to the
+Computers card; after this change nothing does, and Active can exceed the card, on a scoped day
+too (Risks). Neither is adjusted to the other: each card names its source.
 
 Build order: #565, then this spec, then the daily-summary management spec, built serially.
 565 has already committed the `MetricBasis(scope:metric:)` rewrite of `basisPoints` and the
@@ -405,18 +486,21 @@ the sweep's named clamp.
 ## Risks
 
 -   **Active can exceed the Computers card.** Active comes from device-compliance rows, and
-    Computers is `totalDevices`. If P3 is false on a server, the two cards can read, say, 104
-    and 101. The sub-line and the hint name the source. Q1 asks whether to log the mismatch.
--   **Contact-only basis.** The binary-missing bucket is the only way to stay on one rule there.
+    Computers is `totalDevices`; the clamp that tied them goes. If P3 is false on a server, the two
+    cards can read, say, 104 and 101. With 565's scope on, they stay on separate sources by 565's
+    own Decision 4 (Active over the kept rows, Computers from `keptMacTotal`), so a scoped day can
+    show the same gap. The sub-line and the hint name the source. Q1 asks whether to log the
+    mismatch.
+-   **Contact-only basis.** The binary-missing overlay is the only way to stay on one rule there.
     If the row's binary-missing state disagrees with the record's (a row without a `computers`
     match cannot say "never checked in"), the card and the list differ by those Macs. The
     general Devices sentence still shows the gap.
 -   **Machines that ran a development build.** The backfill marker is already written there, so up
     to 400 days keep old-shape ages and read `notStale`. On those machines the Active history
     before 3.0 can be entirely the old definition, with one marker at the boundary (Q7).
--   **Score shift.** The `checked_in` factor moves by the unaged Macs' share, with no
-    `securityScoreBasis` change (factor ids and weights are unchanged). The CHANGELOG names it
-    (Q3).
+-   **Score shift.** The `checked_in` factor moves by the unaged Macs' share. The `checked_in@2`
+    basis id breaks the score once (P19): Trends draws its note, and `security_score
+    drops_more_than` does not fire across the step. The CHANGELOG names it (Q3).
 -   **Patch Summary Dashboard.** Its adjusted totals drop where Macs were undated. Anyone reading
     that sheet's figures over time sees a step. The CHANGELOG Changed bullet names it.
 -   **jamf-cli form unknown (P9).** If jamf-cli sends 0 for a future check-in, that Mac still
@@ -437,9 +521,12 @@ the sweep's named clamp.
     difference show in demo? **Recommended: no.** Every demo screen (Fleet bands, Devices,
     Outreach, the change log) would have to agree on it, for a story only the sub-line tells.
     Cover the sub-line with a `#Preview` fixture instead.
--   **Q3.** Route the `checked_in` score factor through the verdict now (unaged Macs left out)
-    without a score basis change? **Recommended: yes**, with a CHANGELOG Changed bullet. It is
-    the same figure under the same label, and leaving it would be a known sibling left behind.
+-   **Q3.** Route the `checked_in` score factor through the verdict now (unaged Macs left out),
+    marked in the score basis as `checked_in@2`? **Recommended: yes**, with a CHANGELOG Changed
+    bullet. It is the same figure under the same label, and leaving it would be a known sibling
+    left behind. Without the basis id the score steps on upgrade day with no marker (P19). The
+    other choice is to leave the factor on today's rule and log it to #421 with the Decision 7
+    grep; the factor and the card then disagree on unaged Macs until it lands.
 -   **Q4.** Rename the workbook row "Active (non-stale)" to "Active (in contact)" and add "Not
     counted (no usable date)"? **Recommended: yes.** The old label describes the bug. Readers
     keyed on the label get a CHANGELOG Changed bullet (the house rule for workbook layout).
@@ -461,20 +548,37 @@ the sweep's named clamp.
 
 ## Review resolution
 
-The plan review of 2026-12-17 (tree 943e1e0f) rated this spec "ready after edits (Decisions 3 and
-5 need rewriting, not the design)". Its own section for this spec was not in the review text this
-resolution was written from, so its specific items were not seen. The edits below come from the
-review's cross-spec build order and from reading the issue 565 branch (c425540a), and should be
-checked against the review's actual items:
+The plan review of 2026-12-17 (tree 943e1e0f) rated this spec "ready after edits", with two
+MUST-FIX, three SHOULD-FIX and one CONSIDER item and a case matrix. A first pass rewrote
+Decisions 3 and 5 from the review's build order and the issue 565 branch (c425540a) without its
+section for this spec. A second pass checked every item against that section and the tree:
 
-- **Decision 5.** Rewritten onto 565's `MetricBasis(scope:metric:)` (added P18). The definition is
-  a new `MetricBasis.definition` field, not a suffix on the rule key, because 565 parses the key
-  back into a rule and back-fills a nil one; the fill never touches the definition; the
-  once-only walk runs after 565's recount and covers scoped days; reasons are ordered scope,
-  definition, rule. Step 4 and Testing 4 follow.
-- **Decision 3.** Checked against 565: `measure`'s inputs are unchanged on that branch, and its
-  unwritten summary step filters kept rows in front of `measure`. D3 now says the buckets count
-  only the rows `measure` is given, and Goal 2 and the D7 #565 line follow. No change to the
-  fields.
-- **Size and overlap.** "Land this first, or stack them" was stale. The order is now 565, then
-  this spec, then daily-summary management, built serially.
+- **MUST-FIX, Decision 5 basis.** Already met by the first pass: the definition is a third
+  `MetricBasis` component, never filled by `withUnknownRulesFilled`, with its own reason text.
+  The "combine in the basis string" sentence the review names under Size and overlap was already
+  gone. Second pass: P18 no longer names a local worktree, and cites the scope comparer's
+  "never joined into" comment.
+- **MUST-FIX, Decision 7 `checked_in` / Q3.** Added P19. The factor goes through the verdict with
+  a `checked_in@2` id in the score basis, so the score breaks once; `labels(inBasis:)` strips the
+  suffix and the score note gains its own case, since its text blames Config › Scoring. The
+  review's `checkedIn@2` is spelled `checked_in@2` because the factor's id is `checked_in`. Q3
+  names the #421 fallback. The risk, step 6, Test 8 and the CHANGELOG line follow.
+- **SHOULD-FIX, Decision 3 overlay rule.** Decision 3 is rewritten: `days`, `older`, `flagged`
+  and `total` are unchanged; `future` and `binaryMissing` are overlays of `days`; `undated` is
+  new; `count(atDays:)` is not edited, so Goal 5 holds by construction. A future binary-missing
+  Mac counts in `future` only, and an overlay larger than its bucket reads nil. Decision 5's walk
+  clears only the new fields. Step 2 and the contact-only risk follow.
+- **SHOULD-FIX, Decision 3 encoding.** `measure` always sets the three fields, the encoder writes
+  every set one, and Test 1 pins the keys. `init(lastSeen:)` stays nil rather than writing `0`
+  and `{}`, since a mobile day cannot tell a future date and the matrix's last row needs nil.
+- **SHOULD-FIX, Size and overlap.** `CoreDashboard` is added (565's workbook step, not yet
+  committed, P20), with a paragraph reconciling Active with 565's Decision 4. The first risk
+  follows.
+- **Sweep for the basis id.** `PeriodReportModel.swift:134` joins P19's comparers; step 6 lists the
+  existing tests that pin `checked_in=5`; no demo summary carries a score basis. "What each
+  workspace gets" says the score steps once.
+- **CONSIDER, Q6.** Step 2 is gated on Q6's NFR row.
+- **Case matrix.** Copied into Testing; Tests 1, 4, 5 and 8 follow it. The cache-miss
+  re-measure skips a scoped day (Decision 5).
+- First pass, kept: Size and overlap's build order is 565, then this spec, then daily-summary
+  management, built serially.
