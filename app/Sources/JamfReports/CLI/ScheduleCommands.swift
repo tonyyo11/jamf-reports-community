@@ -196,25 +196,37 @@ struct Schedules: AsyncParsableCommand {
             let profiles = ProfileService.discoverLocal()
             let baseProfile = ManagedAutomation.managedBaseProfile(
                 profiles: profiles, policy: AutomationPolicy.current())
-            let known = WorkspaceStore.loadSchedules(baseProfile: baseProfile)
-                .compactMap(\.launchAgentLabel)
-            guard known.contains(label) else {
-                CLIRun.fail("no schedule with label '\(label)'")
-            }
+            let schedule = WorkspaceStore.loadSchedules(baseProfile: baseProfile)
+                .first { $0.launchAgentLabel == label }
+            guard let schedule else { CLIRun.fail("no schedule with label '\(label)'") }
             // The child exits with the label's outcome code (`runDue`).
             let code = await TickRunner.spawnNow(
                 label: label, wait: true, onLine: CLIRun.printLogLine)
+            try Self.end(code: code, label: label, mode: schedule.mode)
+        }
+
+        /// The child's code as this command's: 75 queued, 7 partial, any other non-zero failed.
+        static func end(code: Int32, label: String, mode: Schedule.RunMode) throws {
             if code == TickRunner.queuedExitCode {
                 print("queued — another run is in progress; it runs on the next wake")
                 throw ExitCode(code)
             }
             if code == RunOutcome.partial.exitCode(passthrough: 0) {
-                CLIRun.write(
-                    "[partial] schedule '\(label)' finished partial; its Run History names what "
-                        + "is missing\n", to: .standardError)
+                CLIRun.write(partialLine(label: label, mode: mode) + "\n", to: .standardError)
                 throw ExitCode(code)
             }
             if code != 0 { CLIRun.fail("schedule exited \(code)", code: code) }
+        }
+
+        /// A backup's 7 is also jamf-cli's own partial export, which is recorded failed (Q5).
+        static func partialLine(label: String, mode: Schedule.RunMode) -> String {
+            guard mode == .backup else {
+                return "[partial] schedule '\(label)' finished partial; its Run History names "
+                    + "what is missing"
+            }
+            return "[partial] schedule '\(label)' exited 7: Jamf Protect fell short beside a "
+                + "Jamf Pro backup, or jamf-cli's export was partial (failed); its Run History "
+                + "says which"
         }
     }
 }

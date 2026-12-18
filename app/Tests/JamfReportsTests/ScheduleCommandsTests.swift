@@ -1,7 +1,37 @@
+import ArgumentParser
 import XCTest
 @testable import JamfReports
 
 final class ScheduleCommandsTests: XCTestCase {
+
+    /// `schedules run` waits on `--tick --now`, here a stub exiting 7 or 75, and exits with it.
+    func testRunExitsSevenForPartialAndSeventyFiveForQueued() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tick-stub-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let label = "com.github.tonyyo11.jamf-reports-community.alpha.daily"
+        for code in [Int32(7), TickRunner.queuedExitCode] {
+            let stub = dir.appendingPathComponent("tick-\(code)")
+            try "#!/bin/sh\nexit \(code)\n".write(to: stub, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: stub.path)
+            let spawned = await TickRunner.spawnNow(label: label, wait: true, executable: stub)
+            XCTAssertEqual(spawned, code)
+            XCTAssertThrowsError(
+                try Schedules.Run.end(code: spawned, label: label, mode: .snapshotOnly)
+            ) { XCTAssertEqual(($0 as? ExitCode)?.rawValue, code) }
+        }
+        XCTAssertNoThrow(try Schedules.Run.end(code: 0, label: label, mode: .snapshotOnly))
+    }
+
+    func testABackupsSevenNamesBothCases() {
+        let backup = Schedules.Run.partialLine(label: "x", mode: .backup)
+        XCTAssertTrue(backup.contains("jamf-cli's export was partial"), backup)
+        XCTAssertTrue(backup.contains("Protect fell short"), backup)
+        XCTAssertTrue(Schedules.Run.partialLine(label: "x", mode: .snapshotOnly)
+            .contains("finished partial"))
+    }
 
     func testAddBuildsARecordFromFlags() throws {
         let r = try Schedules.Add.record(
