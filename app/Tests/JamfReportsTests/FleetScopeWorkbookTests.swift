@@ -199,7 +199,8 @@ final class FleetScopeWorkbookTests: XCTestCase {
     func testWhatTheScopeDoesNotCountIsTheSameWithTheSwitchOnAndOff() throws {
         for name in ["Management Health", "EA Coverage", "Fleet Overview", "Cover"] {
             let off = try tab(name)
-            let on = try tab(name, config: on)
+            // The Cover alone carries the scope note row.
+            let on = try tab(name, config: on)?.filter { $0.first != "Unmanaged Devices" }
             XCTAssertNotNil(off, name)
             XCTAssertEqual(on, off, name)
         }

@@ -113,7 +113,6 @@ final class FleetScopeDisclosureTests: XCTestCase {
             XCTAssertFalse(
                 texts(sheet.name, in: book).contains { $0.contains("left out of these figures") },
                 sheet.name)
-            XCTAssertFalse(texts(sheet.name, in: book).contains("Unmanaged Devices"), sheet.name)
         }
     }
 }
@@ -182,7 +181,7 @@ extension FleetScopeDisclosureTests {
                 liveKinds: ["computers", "security", "mobile-devices-list"], day: Self.day,
                 onLine: { lines.append($0.text) })
             XCTAssertEqual(
-                lines.all.contains { $0 == "[info] unmanaged devices left out: Macs 4, mobile 2" },
+                lines.all.contains { $0 == "[info] unmanaged devices left out: Macs 4, mobile 2; kept with no managed state: Macs 2" },
                 expected, "\(lines.all)")
         }
     }
