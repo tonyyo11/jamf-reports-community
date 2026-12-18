@@ -448,7 +448,8 @@ struct SchedulesView: View {
     // MARK: - Schedules table
 
     private var schedulesTable: some View {
-        Card(padding: 0) {
+        let lastRun = Self.lastRunWidth()
+        return Card(padding: 0) {
             Table(filteredSchedules) {
                 TableColumn("") { s in
                     Button { Task { await toggleSchedule(s) } } label: {
@@ -488,7 +489,8 @@ struct SchedulesView: View {
                 TableColumn("Profile") { s in
                     VStack(alignment: .leading, spacing: 4) {
                         Pill(text: s.profileDisplayLabel, tone: s.isMulti ? .teal : .gold)
-                        Pill(text: s.mode.rawValue, tone: .muted)
+                            .truncatingWithHelp()
+                        Pill(text: s.mode.rawValue, tone: .muted).truncatingWithHelp()
                     }
                 }
                 .width(min: 124, ideal: 124)
@@ -502,7 +504,7 @@ struct SchedulesView: View {
                         statusPill(for: s.lastStatus)
                     }
                 }
-                .width(min: Self.lastRunWidth, ideal: Self.lastRunWidth)
+                .width(min: lastRun, ideal: lastRun)
                 TableColumn("Outputs") { s in
                     // Three output pills are wider than the column; they wrap under each other.
                     WrappingRow(spacing: 4, lineSpacing: 4) {
@@ -547,7 +549,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                columns: [44, 180, 124, 96, Self.lastRunWidth, 74, 28])
+                columns: [44, 180, 124, 96, lastRun, 74, 28])
             .scrollContentBackground(.hidden)
         }
     }
@@ -699,11 +701,13 @@ struct SchedulesView: View {
         }
     }
 
-    /// The Last Run column: 104 pt, or its widest status pill (Brazilian "EM ANDAMENTO").
-    static var lastRunWidth: CGFloat {
+    /// The Last Run column: 104 pt, or its widest status pill (Brazilian "EM ANDAMENTO") or its
+    /// title, so the header is never cut (German and Spanish titles were).
+    static func lastRunWidth(title: String = L("Last Run")) -> CGFloat {
         let pills = [Schedule.LastStatus.ok, .warn, .fail, .partial, .inProgress].map(statusPill)
         return PageTableMetrics.pillColumn(
-            pills.map(\.text), floor: 104, glyph: true, icons: pills.compactMap(\.icon))
+            pills.map(\.text), floor: 104, title: title, glyph: true,
+            icons: pills.compactMap(\.icon))
     }
 
     private func labelText(for schedule: Schedule) -> String {

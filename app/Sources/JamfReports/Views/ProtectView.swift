@@ -772,13 +772,46 @@ struct ProtectView: View {
         }
     }
 
+    /// The computers grid's three pill columns, each its widest pill with the glyph Differentiate
+    /// Without Color adds: 92, 56 and 88 for English, wider for Spanish "SIN CONEXIÓN" or
+    /// "DESCONOCIDO". Web Protection and Full Disk Access also show Unknown for a field Protect
+    /// left out.
+    nonisolated static func computerPillWidths(
+        web: [String] = [L("Active"), L("Inactive"), L("Unknown")],
+        fullDiskAccess: [String] = [L("Yes"), L("No"), L("Unknown")],
+        connection: [String] = [L("Online"), L("Offline")]
+    ) -> (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat) {
+        let icons = ["checkmark", "xmark"]
+        return (
+            PageTableMetrics.pillColumn(web, floor: 92, glyph: true, icons: icons),
+            PageTableMetrics.pillColumn(fullDiskAccess, floor: 56, glyph: true, icons: icons),
+            PageTableMetrics.pillColumn(connection, floor: 88, glyph: true))
+    }
+
+    /// The identity line's Computer and Plan widths: 140 and 80, less what the pill columns take
+    /// past their English widths so the line still fits the card at `minSupportedWidth` (Spanish
+    /// pills need 331 pt of the 483 the five columns share). Computer gives up width first, to
+    /// 96, then Plan to 56; both truncate with their full text on hover.
+    nonisolated static func computerTextWidths(
+        pills: (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat)
+    ) -> (computer: CGFloat, plan: CGFloat) {
+        let spacing: CGFloat = 4 * 12
+        let rest = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad - spacing
+            - pills.web - pills.fullDiskAccess - pills.connection
+        let computer = min(140, max(96, rest - 56))
+        return (computer, min(80, max(56, rest - computer)))
+    }
+
     /// Headings over the same widths as `computerRow`, on one line or two as the rows are; the
     /// pills and second-line values had no labels.
     private var computerHeaderRow: some View {
+        let pills = Self.computerPillWidths()
+        let text = Self.computerTextWidths(pills: pills)
         let identity: [(String, CGFloat, Alignment)] = [
-            (L("Computer"), 140, .leading), (L("Plan"), 80, .leading),
-            (L("Web Protection"), 92, .center), (L("Full Disk Access"), 56, .center),
-            (L("Connection"), 88, .center)
+            (L("Computer"), text.computer, .leading), (L("Plan"), text.plan, .leading),
+            (L("Web Protection"), pills.web, .center),
+            (L("Full Disk Access"), pills.fullDiskAccess, .center),
+            (L("Connection"), pills.connection, .center)
         ]
         let agent: [(String, CGFloat, Alignment)] = [
             (L("Last Connection"), 80, .trailing), (L("Signatures"), 56, .trailing),
@@ -799,7 +832,8 @@ struct ProtectView: View {
                 HStack(alignment: .bottom, spacing: 12) { cells(identity); cells(agent) }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .bottom, spacing: 12) { cells(identity) }
-                    HStack(alignment: .bottom, spacing: 12) { cells(agent) }.padding(.leading, 152)
+                    HStack(alignment: .bottom, spacing: 12) { cells(agent) }
+                        .padding(.leading, text.computer + text.plan + 12)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -811,7 +845,8 @@ struct ProtectView: View {
 
     @ViewBuilder
     private func computerRow(_ computer: ProtectComputerRow, isLast: Bool) -> some View {
-        VStack(spacing: 0) {
+        let text = Self.computerTextWidths(pills: Self.computerPillWidths())
+        return VStack(spacing: 0) {
             // Every column has a fixed width, about 830 pt in all. Where the page is narrower the
             // agent columns move to a second line under the plan, instead of the row pushing the
             // whole page wider than the window.
@@ -823,7 +858,7 @@ struct ProtectView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 12) { computerIdentityColumns(computer) }
                     HStack(spacing: 12) { computerAgentColumns(computer) }
-                        .padding(.leading, 152)
+                        .padding(.leading, text.computer + text.plan + 12)
                 }
             }
             // Every column is a fixed width, so on a wide card the row was centred and
@@ -838,9 +873,11 @@ struct ProtectView: View {
         }
     }
 
-    /// Name and OS, plan, Web Protection, Full Disk Access and connection: 504 pt.
+    /// Name and OS, plan, Web Protection, Full Disk Access and connection: 504 pt in English.
     @ViewBuilder
     private func computerIdentityColumns(_ computer: ProtectComputerRow) -> some View {
+        let pills = Self.computerPillWidths()
+        let text = Self.computerTextWidths(pills: pills)
         VStack(alignment: .leading, spacing: 1) {
             Text(computer.hostName ?? L("Unknown"))
                 .font(.footnote.weight(.medium))
@@ -851,7 +888,7 @@ struct ProtectView: View {
                 .font(.caption.monospaced())
                 .foregroundStyle(Theme.Text.tertiary(contrast))
         }
-        .frame(width: 140, alignment: .leading)
+        .frame(width: text.computer, alignment: .leading)
 
         // A long plan name ("Protect NFR Threat Prevention") wrapped to three lines in 80 pt
         // and pushed the agent line down; two lines, with the whole name on hover.
@@ -859,24 +896,22 @@ struct ProtectView: View {
             .font(.caption.monospaced())
             .foregroundStyle(Theme.Text.tertiary(contrast))
             .lineLimit(2)
-            .frame(width: 80, alignment: .leading)
+            .frame(width: text.plan, alignment: .leading)
             .help(computer.planName ?? "")
 
-        // INACTIVE fits the 92 pt column. UNKNOWN, which both columns can show, is wider
-        // than the 56 pt Full Disk Access column and overhangs it; `Pill` is fixed-size,
-        // so nothing truncates.
+        // Each column holds its widest pill, UNKNOWN included (`computerPillWidths`).
         booleanPill(computer.webProtectionActive, trueLabel: L("Active"), falseLabel: L("Inactive"))
-            .frame(width: 92, alignment: .center)
+            .frame(width: pills.web, alignment: .center)
             .accessibilityLabel("Web Protection " + Self.spokenState(
                 computer.webProtectionActive, trueWord: "active", falseWord: "inactive"))
 
         booleanPill(computer.fullDiskAccess, trueLabel: L("Yes"), falseLabel: L("No"))
-            .frame(width: 56, alignment: .center)
+            .frame(width: pills.fullDiskAccess, alignment: .center)
             .accessibilityLabel("Full Disk Access " + Self.spokenState(
                 computer.fullDiskAccess, trueWord: "granted", falseWord: "denied"))
 
         connectionPill(computer.connectionStatus)
-            .frame(width: 88, alignment: .center)
+            .frame(width: pills.connection, alignment: .center)
     }
 
     /// Last connection, signatures version and last disconnection reason: 310 pt.

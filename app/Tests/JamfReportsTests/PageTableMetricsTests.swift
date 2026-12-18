@@ -306,4 +306,45 @@ final class PageTableMetricsTests: XCTestCase {
             print("width \(language) groupsStatus \(status) protect \(widths)")
         }
     }
+
+    /// Protect's computers grid kept 92, 56 and 88 pt for English, so Spanish "SIN CONEXIÓN"
+    /// overran Connection. Each column holds its widest pill in every language, with the glyph
+    /// Differentiate Without Color adds, and the Schedules Last Run column holds its title.
+    func testProtectComputerPillsAndScheduleLastRunFitInEveryLanguage() {
+        let english = ProtectView.computerPillWidths()
+        XCTAssertGreaterThanOrEqual(english.web, 92, "English keeps its floors")
+        XCTAssertGreaterThanOrEqual(english.fullDiskAccess, 56)
+        XCTAssertGreaterThanOrEqual(english.connection, 88)
+        let englishText = ProtectView.computerTextWidths(pills: english)
+        XCTAssertEqual(englishText.computer, 140, "English keeps its widths")
+        XCTAssertEqual(englishText.plan, 80)
+        for language in Self.languages {
+            func words(_ keys: [String]) -> [String] { keys.map { Self.translated($0, language) } }
+            let web = words(["Active", "Inactive", "Unknown"])
+            let fda = words(["Yes", "No", "Unknown"])
+            let connection = words(["Online", "Offline"])
+            let widths = ProtectView.computerPillWidths(
+                web: web, fullDiskAccess: fda, connection: connection)
+            XCTAssertGreaterThanOrEqual(
+                widths.web, PageTableMetrics.pillWidth(web, glyph: true), language)
+            XCTAssertGreaterThanOrEqual(
+                widths.fullDiskAccess, PageTableMetrics.pillWidth(fda, glyph: true), language)
+            XCTAssertGreaterThanOrEqual(
+                widths.connection, PageTableMetrics.pillWidth(connection, glyph: true), language)
+            let text = ProtectView.computerTextWidths(pills: widths)
+            let identity = text.computer + text.plan + widths.web + widths.fullDiskAccess
+                + widths.connection + 48
+            let card = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad
+            XCTAssertLessThanOrEqual(identity, card, "\(language): the identity line fits")
+            XCTAssertGreaterThanOrEqual(text.computer, 96, language)
+            XCTAssertGreaterThanOrEqual(text.plan, 56, language)
+            print("width \(language) protectComputers \(widths) text \(text) "
+                  + "identityRow \(identity) of \(card)")
+            let title = Self.translated("Last Run", language)
+            XCTAssertGreaterThanOrEqual(
+                SchedulesView.lastRunWidth(title: title),
+                PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, language)
+            XCTAssertGreaterThanOrEqual(SchedulesView.lastRunWidth(title: title), 104, language)
+        }
+    }
 }

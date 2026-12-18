@@ -287,6 +287,12 @@ struct Pill: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
+    /// A pill whose text is free (a profile name, a plan state) in a column of fixed width: the
+    /// pill is cut at the column's edge, not drawn over its neighbour, and the hover names it.
+    func truncatingWithHelp() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading).clipped().help(LShown(text))
+    }
+
     private var bg: Color {
         let opacity = Self.backgroundOpacity(tone: tone, contrast: contrast)
         switch tone {

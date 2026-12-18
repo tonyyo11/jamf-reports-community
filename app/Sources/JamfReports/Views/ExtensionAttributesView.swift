@@ -554,6 +554,7 @@ struct ExtensionAttributesView: View {
                                 text: definition.dataTypeLabel,
                                 tone: pillTone(for: definition.dataType)
                             )
+                            .truncatingWithHelp()
                         }
                         .width(min: 80, ideal: 100)
 
