@@ -105,6 +105,7 @@ struct MobileDevicesSection: View {
     var scopeNote: FleetScopeNote?
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(WorkspaceStore.self) private var workspace
     @State private var selected: AuditFinding?
 
@@ -127,7 +128,9 @@ struct MobileDevicesSection: View {
     private func row(_ finding: AuditFinding) -> some View {
         HStack(spacing: 10) {
             Pill(text: ManagementDetail.severityValue(finding.severity), tone: tone(finding.severity))
-                .frame(width: 86, alignment: .leading)
+                .frame(width: PageTableMetrics.pillColumn(
+                    ManagementDetail.findingSeverityLabels, floor: 86, glyph: differentiate),
+                       alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(finding.name)
                     .font(.footnote.weight(.semibold))

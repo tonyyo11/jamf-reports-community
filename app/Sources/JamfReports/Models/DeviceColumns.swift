@@ -64,14 +64,19 @@ enum DeviceColumns {
 
     /// A column's minimum and ideal width on screen among `columns`. Name takes all the others
     /// leave of `PageTableMetrics.pageTableWidth`, so the ideals of a full set add up to it and
-    /// the rows reach the page edge in every language. `riskWidth` is `riskWidth()`.
+    /// the rows reach the page edge in every language. `riskWidth` is `riskWidth()`,
+    /// `serialWidth` is `serialWidth(_:)` over the listed devices.
     static func screenWidth(
-        _ column: DeviceColumn, among columns: [DeviceColumn], riskWidth: CGFloat
+        _ column: DeviceColumn, among columns: [DeviceColumn], riskWidth: CGFloat,
+        serialWidth: CGFloat = 96
     ) -> (min: CGFloat, ideal: CGFloat) {
         switch column {
         case .name:
             let others = columns.filter { $0 != .name }
-                .map { screenWidth($0, among: columns, riskWidth: riskWidth).ideal }
+                .map {
+                    screenWidth($0, among: columns, riskWidth: riskWidth, serialWidth: serialWidth)
+                        .ideal
+                }
             let left = PageTableMetrics.pageTableWidth - PageTableMetrics.columnsWidth(others + [0])
             // Capped at 170, a narrow Risk (Spanish, Japanese) left a strip past the last
             // column. Below 96 (a wide Risk under Differentiate Without Color) it scrolls.
@@ -85,8 +90,15 @@ enum DeviceColumns {
         case .securityCloudRisk: return (64, 72)
         case .reason: return (80, 90)
         case .fact: return (60, 72)
-        case .serial, .model, .platform: return (80, 96)
+        case .serial: return (min(80, serialWidth), serialWidth)
+        case .model, .platform: return (80, 96)
         }
+    }
+
+    /// The Serial column: the widest listed serial, never below 96. Name takes the width from
+    /// what it leaves; at 96 a School serial ("MHSA004CB4B", 97 pt of text) truncated.
+    static func serialWidth(_ devices: [FleetDevice]) -> CGFloat {
+        max(96, PageTableMetrics.cellWidth(Set(devices.compactMap(\.serial))))
     }
 
     /// The Risk column: the widest level pill in the current language, and never narrower than
@@ -96,8 +108,7 @@ enum DeviceColumns {
         levels: [String] = DeviceRisk.Level.allCases.map(\.displayLabel),
         title: String = L("Risk"), differentiate: Bool = false
     ) -> CGFloat {
-        let pill = PageTableMetrics.pillWidth(levels, glyph: differentiate)
-        return PageTableMetrics.headerFit(title, min: pill, ideal: pill).ideal
+        PageTableMetrics.pillColumn(levels, title: title, glyph: differentiate)
     }
 
     /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.

@@ -97,18 +97,29 @@ extension PageTableMetrics {
 
     /// The widest `Pill` among `labels`: its capitals in mono 10.5 pt semibold at 0.6 tracking
     /// and 16 pt of padding, plus the Differentiate Without Color glyph and its 4 pt gap when
-    /// `glyph` is set.
-    static func pillWidth(_ labels: [String], glyph: Bool = false) -> CGFloat {
+    /// `glyph` is set. A pill given an `icon:` always draws it: pass those as `icons`.
+    static func pillWidth(_ labels: [String], glyph: Bool = false, icons: [String] = []) -> CGFloat {
         let font = NSFont(name: "IBMPlexMono-SemiBold", size: 10.5)
             ?? .monospacedSystemFont(ofSize: 10.5, weight: .semibold)
         let text = labels.map { textWidth($0.screenCaps, font: font, kern: 0.6) }.max() ?? 0
-        return text + 16 + (glyph ? glyphWidth + 4 : 0)
+        return text + 16 + (glyph || !icons.isEmpty ? symbolWidth(icons) + 4 : 0)
     }
 
-    /// The widest of the Pill's status glyphs at 9 pt semibold.
-    private static var glyphWidth: CGFloat {
+    /// A column or row gutter of pills drawn from `labels`: the widest of them, never narrower
+    /// than `floor` (the width set for English, which stays) nor, with a `title`, than its header.
+    static func pillColumn(
+        _ labels: [String], floor: CGFloat = 0, title: String? = nil, glyph: Bool,
+        icons: [String] = []
+    ) -> CGFloat {
+        let pill = max(floor, pillWidth(labels, glyph: glyph, icons: icons))
+        return title.map { headerFit($0, min: pill, ideal: pill).ideal } ?? pill
+    }
+
+    /// The widest of the Pill's status glyphs and `icons` at 9 pt semibold.
+    private static func symbolWidth(_ icons: [String]) -> CGFloat {
         let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
-        return ["checkmark.circle.fill", "exclamationmark.triangle.fill", "xmark.octagon.fill"]
+        return (["checkmark.circle.fill", "exclamationmark.triangle.fill", "xmark.octagon.fill"]
+            + icons)
             .compactMap {
                 NSImage(systemSymbolName: $0, accessibilityDescription: nil)?
                     .withSymbolConfiguration(config)?.size.width
@@ -125,6 +136,13 @@ extension PageTableMetrics {
     ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         let needed = textWidth(title, font: .systemFont(ofSize: 11)) + 12
         return (Swift.max(min, needed), Swift.max(ideal, needed), max.map { Swift.max($0, needed) })
+    }
+
+    /// The widest of `texts` in a table cell's 13 pt system font, plus the same 12 pt of cell
+    /// margin a header title gets.
+    static func cellWidth<S: Sequence<String>>(_ texts: S) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        return (texts.map { textWidth($0, font: font) }.max() ?? 0) + 12
     }
 
     /// Whether a table whose columns ask for `columns` scrolls sideways in `width`. Unknown

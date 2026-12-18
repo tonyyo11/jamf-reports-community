@@ -5,6 +5,7 @@ struct OverviewView: View {
     @Environment(WorkspaceStore.self) var workspace
     @Environment(\.percentFormat) var percentFormat
     @Environment(\.colorSchemeContrast) var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) var differentiate
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
 

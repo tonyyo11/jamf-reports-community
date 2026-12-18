@@ -35,6 +35,7 @@ struct DeploymentHealthSection: View {
     static let shownRows = 10
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(\.percentFormat) private var percentFormat
 
     var body: some View {
@@ -72,7 +73,9 @@ struct DeploymentHealthSection: View {
                     HStack(spacing: 10) {
                         Pill(text: entry.judgement == .critical ? L("CRITICAL") : L("WARNING"),
                              tone: entry.judgement == .critical ? .danger : .warn)
-                            .frame(width: 86, alignment: .leading)
+                            .frame(width: PageTableMetrics.pillColumn(
+                                [L("CRITICAL"), L("WARNING")], floor: 86, glyph: differentiate),
+                                   alignment: .leading)
                         Text(Self.rowText(entry.row, failed: entry.failed,
                                           inScope: entry.inScope, levels: card.levels,
                                           percentFormat: percentFormat))
