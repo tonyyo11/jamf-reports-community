@@ -40,6 +40,7 @@ html.track_history = bool false
 html.history_file = string ""
 html.section_limits.protect_alerts = int 25
 display.percent_decimals = int 1
+devices.exclude_unmanaged = bool false
 protect.enabled = bool false
 protect.profile = string ""
 protect.backup_on_synced_storage = bool false
