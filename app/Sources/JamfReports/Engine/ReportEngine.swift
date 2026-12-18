@@ -5351,11 +5351,10 @@ struct ReportEngine: Sendable {
         if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         let configURL = workspace.appendingPathComponent("config.yaml")
-        // Present, not followed: a dangling link is a config.yaml; a new one would replace
-        // the link.
-        if !ConfigLoader.isPresent(configURL) {
-            let written = try ScaffoldService.writeMinimalConfig(
-                to: configURL, profile: profile, workspace: kind ?? .of(profile))
+        // Exclusive, so a config.yaml (or a link) already there, or one a peer's sync lands
+        // meanwhile, is kept, never replaced.
+        if let written = try ScaffoldService.createMinimalConfigIfAbsent(
+            at: configURL, profile: profile, workspace: kind ?? .of(profile)) {
             SharedConfigPin.confirmWrittenConfig(written, at: configURL, profile: profile)
         }
         onLine(.init(timestamp: Date(), level: .ok,

@@ -218,6 +218,26 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertTrue(linkSurvives())
     }
 
+    /// The create is exclusive: whatever is at config.yaml when it lands (a peer's synced file, a
+    /// link) is kept, and the call answers nil instead of replacing it.
+    func testTheMinimalConfigIsCreatedOnlyWhereNothingIs() throws {
+        let kind = ProfilesConfigWriter.NewWorkspace.of(profile)
+        XCTAssertNotNil(try ScaffoldService.createMinimalConfigIfAbsent(
+            at: configURL, profile: profile, workspace: kind))
+        let first = try String(contentsOf: configURL, encoding: .utf8)
+        let peer = "jamf_cli:\n  profile: peer\n"
+        try peer.write(to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertNil(try ScaffoldService.createMinimalConfigIfAbsent(
+            at: configURL, profile: profile, workspace: kind))
+        XCTAssertEqual(try String(contentsOf: configURL, encoding: .utf8), peer)
+        XCTAssertNotEqual(first, peer)
+        try FileManager.default.removeItem(at: configURL)
+        try linkDangling()
+        XCTAssertNil(try ScaffoldService.createMinimalConfigIfAbsent(
+            at: configURL, profile: profile, workspace: kind))
+        XCTAssertTrue(linkSurvives())
+    }
+
     func testTheProfileReaderAndWorkspaceListSeeADanglingLink() throws {
         try linkDangling()
         XCTAssertTrue(ConfigLoader.read(profile: profile).unreadable)

@@ -64,11 +64,10 @@ extension OnboardingFlow {
             throw FlowError.invalidProfile
         }
         let config = workspace.appendingPathComponent("config.yaml")
-        // Present, not followed: a dangling link is a config.yaml; a new one would replace
-        // the link.
-        guard !ConfigLoader.isPresent(config) else { return false }
-        let written = try ScaffoldService.writeMinimalConfig(
-            to: config, profile: profile, workspace: kind)
+        // Exclusive: a config.yaml (or a link) already there, or one a peer's sync lands
+        // meanwhile, is kept, never replaced.
+        guard let written = try ScaffoldService.createMinimalConfigIfAbsent(
+            at: config, profile: profile, workspace: kind) else { return false }
         SharedConfigPin.confirmWrittenConfig(written, at: config, profile: profile)
         return true
     }
