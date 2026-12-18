@@ -923,6 +923,8 @@ Run `class-sweep --changed <base>` before the PR and paste its block.
 
 ## Open questions for the owner
 
+**Decided 2026-12-18 (owner): all five as recommended.** Partial exits 7; the managed automation key gets its own spec; shared-config confirm stays GUI-only; a failed run's record writes `success: false` and its real exit code; a backup's jamf-cli 7 stays failed.
+
 - **Q1. Partial exits 7 (recommended) or 0?** 7 matches jamf-cli and makes the exit code alone
   enough for a policy. Cost: it breaks the documented `collect && generate` chain on any partial
   collect, and a Jamf policy shows Failed.
