@@ -1,270 +1,268 @@
 [
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": false,
     "name": "Fleet-Mac-01",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "serial": "FXTR0201FS",
-    "stale": true
+    "stale": true,
+    "days_since_contact": "100",
+    "last_contact": "2026-09-01T09:00:00.000Z",
+    "managed": false
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": false,
     "name": "Fleet-Mac-02",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "serial": "FXTR0202FS",
-    "stale": true
+    "stale": true,
+    "days_since_contact": "100",
+    "last_contact": "2026-09-01T09:00:00.000Z",
+    "managed": false
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": false,
     "name": "Fleet-Mac-03",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "serial": "FXTR0203FS",
-    "stale": true
+    "stale": false,
+    "last_contact": "",
+    "managed": false
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": false,
     "name": "Fleet-Mac-04",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "serial": "FXTR0204FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": false
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
     "name": "Fleet-Mac-05",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "serial": "FXTR0205FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z"
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
     "name": "Fleet-Mac-06",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0206FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z"
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-07",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0207FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-08",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0207FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-09",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0209FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-10",
-    "os_version": "10.9.5",
+    "os_version": "",
     "serial": "FXTR0210FS",
-    "stale": true
+    "stale": false,
+    "last_contact": "",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-11",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0211FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-12",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0212FS",
-    "stale": true
+    "stale": true,
+    "days_since_contact": "100",
+    "last_contact": "2026-09-01T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-13",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0213FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-14",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0214FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-15",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "serial": "FXTR0215FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-16",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0216FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-17",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0217FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-18",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0218FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-19",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0219FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-20",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "serial": "FXTR0220FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-21",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0221FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-22",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0222FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-23",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0223FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-24",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0224FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-25",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "serial": "FXTR0225FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-26",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0226FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-27",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0227FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-28",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0228FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-29",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "serial": "FXTR0229FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   },
   {
-    "days_since_contact": "4071",
-    "last_contact": "2015-02-17T21:33:23.712Z",
-    "managed": true,
     "name": "Fleet-Mac-30",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "serial": "FXTR0230FS",
-    "stale": true
+    "stale": false,
+    "days_since_contact": "3",
+    "last_contact": "2026-12-10T09:00:00.000Z",
+    "managed": true
   }
 ]

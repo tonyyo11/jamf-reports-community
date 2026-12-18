@@ -298,6 +298,26 @@ display:
 
 
 # =============================================================================
+# DEVICES
+# =============================================================================
+# exclude_unmanaged: leave devices Jamf marks unmanaged out of the app's figures
+#   (counts, shares, charts, scores and the workbook, HTML report and Overview
+#   tiles built from them). false (default) counts every device. A device whose
+#   managed state is missing or unreadable is kept and counted apart; check-in
+#   age and the Jamf binary are not part of it. The Devices list still shows
+#   every device, and Jamf binary missing, the enrollment safety net and
+#   Outreach keep seeing the Macs they exist for. Figures Jamf computes over the
+#   whole fleet (patch coverage per title, the overview rows, Platform
+#   benchmarks, OS and model distributions from the inventory summary) stay
+#   whole-fleet and say so. Every surface that leaves devices out says how many.
+#   Any value other than true or false reads as false. Shared on a shared
+#   workspace.
+#
+devices:
+  exclude_unmanaged: false
+
+
+# =============================================================================
 # JAMF PROTECT
 # =============================================================================
 # Optional Jamf Protect data, collected after each Jamf Pro collect that runs:
@@ -798,8 +818,9 @@ custom_eas:
 thresholds:
 
   # A Mac is stale when any date listed in stale_basis (below) is MORE than this many
-  # whole days old: a Mac at exactly this many days is not stale. Stale Macs are treated
-  # as inactive and excluded from compliance/security agent counts.
+  # whole days old: a Mac at exactly this many days is not stale. A stale Mac is counted
+  # as stale and subtracted from the active-device count; compliance and security agent
+  # counts still run over every Mac.
   stale_device_days: 30
 
   # Which of the three dates Jamf Pro keeps for a Mac count toward stale. A list of:

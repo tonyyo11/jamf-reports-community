@@ -1,328 +1,334 @@
 [
   {
     "data": {
-      "filevault_encrypted": 30,
-      "filevault_encrypted_pct": "0.0%",
-      "firewall_enabled": 0,
-      "firewall_enabled_pct": "0.0%",
-      "gatekeeper_enabled": 0,
-      "gatekeeper_enabled_pct": "0.0%",
-      "sip_enabled": 0,
-      "sip_enabled_pct": "0.0%",
+      "filevault_encrypted": 25,
+      "filevault_encrypted_pct": "83.3%",
+      "firewall_enabled": 13,
+      "firewall_enabled_pct": "43.3%",
+      "gatekeeper_enabled": 26,
+      "gatekeeper_enabled_pct": "86.7%",
+      "sip_enabled": 26,
+      "sip_enabled_pct": "86.7%",
       "total_devices": 30
     },
     "section": "summary"
   },
   {
-    "count": 1,
-    "os_version": "11.6.2",
-    "pct": "1.0%",
+    "count": 4,
+    "os_version": "12.0.1",
+    "pct": "13.3%",
     "section": "os_version"
   },
   {
-    "count": 100,
-    "os_version": "10.9.5",
-    "pct": "99.0%",
+    "count": 20,
+    "os_version": "14.5",
+    "pct": "66.7%",
     "section": "os_version"
   },
   {
-    "filevault": "ENCRYPTED",
+    "count": 5,
+    "os_version": "15.1",
+    "pct": "16.7%",
+    "section": "os_version"
+  },
+  {
+    "filevault": "UNENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "DISABLED",
     "name": "Fleet-Mac-01",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "section": "device",
     "serial": "FXTR0201FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "DISABLED"
   },
   {
-    "filevault": "ENCRYPTED",
+    "filevault": "UNENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "DISABLED",
     "name": "Fleet-Mac-02",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "section": "device",
     "serial": "FXTR0202FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "DISABLED"
   },
   {
-    "filevault": "ENCRYPTED",
+    "filevault": "UNENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "DISABLED",
     "name": "Fleet-Mac-03",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "section": "device",
     "serial": "FXTR0203FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "DISABLED"
   },
   {
-    "filevault": "ENCRYPTED",
+    "filevault": "UNENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "DISABLED",
     "name": "Fleet-Mac-04",
-    "os_version": "10.9.5",
+    "os_version": "12.0.1",
     "section": "device",
     "serial": "FXTR0204FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "DISABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-05",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "section": "device",
     "serial": "FXTR0205FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-06",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0206FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-07",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0207FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-08",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0207FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-09",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-10",
-    "os_version": "10.9.5",
+    "os_version": "",
     "section": "device",
     "serial": "FXTR0210FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-11",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0211FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
-    "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "filevault": "UNENCRYPTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-12",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0212FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-13",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0213FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-14",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0214FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-15",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "section": "device",
     "serial": "FXTR0215FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-16",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0216FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-17",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0217FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-18",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0218FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-19",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0219FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-20",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "section": "device",
     "serial": "FXTR0220FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-21",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0221FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-22",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0222FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-23",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0223FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-24",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0224FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-25",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "section": "device",
     "serial": "FXTR0225FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-26",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0226FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-27",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0227FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-28",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0228FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
     "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-29",
-    "os_version": "10.9.5",
+    "os_version": "14.5",
     "section": "device",
     "serial": "FXTR0229FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   },
   {
     "filevault": "ENCRYPTED",
-    "firewall": false,
-    "gatekeeper": "NOT_COLLECTED",
+    "firewall": true,
+    "gatekeeper": "APP_STORE_AND_IDENTIFIED_DEVELOPERS",
     "name": "Fleet-Mac-30",
-    "os_version": "10.9.5",
+    "os_version": "15.1",
     "section": "device",
     "serial": "FXTR0230FS",
-    "sip": "NOT_COLLECTED"
+    "sip": "ENABLED"
   }
 ]

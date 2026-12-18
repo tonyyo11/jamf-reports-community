@@ -1,0 +1,119 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The guard against a reader that never calls `FleetScope` (spec Risk 1). Every source file that
+/// names a device snapshot kind is listed here, tagged: `unfiltered` for a reader that must see
+/// every device (collect planning, history, enrollment findings, name-only mentions), or
+/// `pending` for a reader whose figures are meant to follow the scope and do not yet. A new
+/// reader fails this test until someone classifies it; a pending reader leaves the list when its
+/// figures route through `FleetScope` and its agreement test covers it.
+final class FleetScopeReaderScanTests: XCTestCase {
+
+    private static let unfiltered: [String: String] = [
+        "Engine/ChangeFilterResolver.swift": "change-log and drift reader: records history",
+        "Engine/CoreDashboard+ManagementHealth.swift": "Management Health already leaves unmanaged Macs out (Decision 2)",
+        "Engine/DeviceScanPasses.swift": "device-scan targets (Decision 7)",
+        "Engine/ManagementReport.swift": "Management Health",
+        "Engine/ReportEngine+AccountNameReduce.swift": "collect-time snapshot rewrite",
+        "Engine/ReportEngine+AccountNameReducers.swift": "collect-time snapshot rewrite",
+        "Engine/ReportEngine+ChangeLog.swift": "records history; reads the unfiltered rows",
+        "Engine/ReportEngine+CollectPlan.swift": "collect planning (Decision 7)",
+        "Engine/ReportEngine+CollectSkip.swift": "collect planning (Decision 7)",
+        "Engine/ReportEngine+DeviceScan.swift": "device-scan targets (Decision 7)",
+        "Engine/ReportEngine+FleetSides.swift": "which sides a collect skips (Decision 7)",
+        "Engine/ReportEngine+SecurityCloud.swift": "a jamf-cli command, not a snapshot read",
+        "Engine/ReportEngine+SiteScope.swift": "SiteScope compares the unfiltered rows",
+        "Models/DemoData+Admin.swift": "names the kinds for the Sources demo",
+        "Models/EnrollmentSafetyNet.swift": "enrollment finding keeps unmanaged Macs",
+        "Models/JamfCLIAuthMethod.swift": "names an auth method",
+        "Models/ManagementFacts.swift": "a JSON section name",
+        "Models/ProtectAgentHealth.swift": "a display noun",
+        "Services/BoundedFile.swift": "file size limits by kind",
+        "Services/ChangeLogFacts.swift": "records history; reads the unfiltered rows",
+        "Services/CollectedEACandidates.swift": "offers EA names to configure, not a figure",
+        "Services/CollectionTier.swift": "refresh tier by kind",
+        "Services/EnvironmentCardState.swift": "names the kind a card needs",
+        "Services/ProfileService.swift": "names an auth method",
+        "Services/SnapshotArchiveService.swift": "names what a kind feeds",
+        "Theme/ProvenanceBadge.swift": "a preview",
+        "Views/AuditView.swift": "names a screen",
+        "Views/DDMBlueprintView.swift": "names the kinds a freshness chip lists",
+        "Views/ExistingCLISetupView.swift": "a preview of an auth method",
+        "Views/ExtensionAttributesView.swift": "names the kinds a freshness chip lists",
+        "Views/SecurityPostureView.swift": "names the kinds a freshness chip lists",
+        "Views/CompliancePostureView.swift": "names the kinds a freshness chip lists",
+        "Views/SourcesView.swift": "lists snapshots by kind",
+        "Views/UnassignedProfilesCard.swift": "names an auth method",
+    ]
+
+    /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
+    private static let pending: Set<String> = [
+        "Engine/CoreDashboard.swift",
+        "Engine/EASheets.swift",
+        "Engine/HtmlReport+Inputs.swift",
+        "Engine/HtmlReport+Sections.swift",
+        "Engine/HtmlReport.swift",
+        "Engine/MSCPChartDataBuilder.swift",
+        "Engine/ReportEngine+EnvironmentFinalize.swift",
+        "Engine/ReportEngine+FleetChanges.swift",
+        "Engine/ReportEngine+ManagementSummary.swift",
+        "Engine/ReportEngine.swift",
+        "Engine/SnapshotFleetDrift.swift",
+        "Models/DemoData+Security.swift",
+        "Models/HardwareEncryption.swift",
+        "Services/CompliancePostureService.swift",
+        "Services/ConfigDoctorService.swift",
+        "Services/DDMDeviceStatusService.swift",
+        "Services/DeviceInventoryService.swift",
+        "Services/EAParseHealthService.swift",
+        "Services/ExtensionAttributeService.swift",
+        "Services/FleetDeviceStore.swift",
+        "Services/MSCPComplianceService.swift",
+        "Services/MobileFleetService.swift",
+        "Services/OverviewLiveData.swift",
+        "Services/PeriodEAReader.swift",
+        "Services/RiskScoringService.swift",
+        "Services/SecurityPostureService.swift",
+        "Services/SecurityScoreInputs.swift",
+        "Services/StaleDeviceService.swift",
+        "Services/SummaryDeviceMaps.swift",
+        "Services/TrendStore+AgentBackfill.swift",
+        "Services/TrendStore+StaleRecount.swift",
+    ]
+
+    private static let kinds = [
+        "\"computers\"", "\"computers-list\"", "\"computers_list\"", "\"computers-inventory\"",
+        "\"device-compliance\"", "\"ea-results\"", "\"mobile-devices-list\"", "\"security\"",
+    ]
+
+    private var sources: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+    }
+
+    private func readers() throws -> Set<String> {
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
+        var found: Set<String> = []
+        for case let relative as String in walker where relative.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
+            if Self.kinds.contains(where: text.contains) { found.insert(relative) }
+        }
+        return found
+    }
+
+    func testEveryReaderOfADeviceKindIsClassified() throws {
+        let classified = Set(Self.unfiltered.keys).union(Self.pending)
+        let found = try readers()
+        XCTAssertEqual(found.subtracting(classified).sorted(), [],
+                       "classify the new reader: unfiltered with a reason, or route it through FleetScope")
+        XCTAssertEqual(classified.subtracting(found).sorted(), [],
+                       "no longer reads a device kind: drop it from the list")
+    }
+
+    func testAFileIsOnOneListOnly() {
+        XCTAssertEqual(Set(Self.unfiltered.keys).intersection(Self.pending).sorted(), [])
+    }
+}

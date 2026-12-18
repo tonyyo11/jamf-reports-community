@@ -22,8 +22,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-09-01T09:00:00.000Z",
+      "lastCheckIn": "2026-09-01T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -70,7 +70,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "12.0.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -101,8 +103,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-09-01T09:00:00.000Z",
+      "lastCheckIn": "2026-09-01T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -149,7 +151,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "12.0.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -165,7 +169,7 @@
       "lastIpAddress": "203.0.113.21",
       "lastReportedIpV4": null,
       "lastReportedIpV6": null,
-      "jamfBinaryVersion": null,
+      "jamfBinaryVersion": "11.30.0-t1700000000",
       "platform": "Mac",
       "barcode1": null,
       "barcode2": null,
@@ -180,8 +184,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": null,
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -228,7 +232,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "12.0.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -259,8 +265,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -307,7 +313,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "12.0.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -337,8 +345,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -385,7 +393,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "15.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -415,8 +425,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -464,7 +474,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -495,8 +507,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -543,7 +555,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -574,8 +588,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -622,7 +636,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -653,8 +669,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -701,7 +717,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -717,7 +735,7 @@
       "lastIpAddress": "203.0.113.21",
       "lastReportedIpV4": null,
       "lastReportedIpV6": null,
-      "jamfBinaryVersion": null,
+      "jamfBinaryVersion": "11.30.0-t1700000000",
       "platform": "Mac",
       "barcode1": null,
       "barcode2": null,
@@ -732,8 +750,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": null,
+      "lastCheckIn": null,
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -780,7 +798,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": null
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -811,8 +831,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -859,7 +879,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -890,8 +912,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-09-01T09:00:00.000Z",
+      "lastCheckIn": "2026-09-01T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -938,7 +960,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -969,8 +993,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1017,7 +1041,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1048,8 +1074,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1096,7 +1122,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1127,8 +1155,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1175,7 +1203,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "15.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1206,8 +1236,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1254,7 +1284,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1285,8 +1317,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1333,7 +1365,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1364,8 +1398,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1412,7 +1446,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1443,8 +1479,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1491,7 +1527,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1522,8 +1560,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1570,7 +1608,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "15.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1601,8 +1641,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1649,7 +1689,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1680,8 +1722,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1728,7 +1770,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1759,8 +1803,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1807,7 +1851,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1838,8 +1884,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1886,7 +1932,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1917,8 +1965,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -1965,7 +2013,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "15.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -1996,8 +2046,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -2044,7 +2094,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -2075,8 +2127,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -2123,7 +2175,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -2154,8 +2208,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -2202,7 +2256,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -2233,8 +2289,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -2281,7 +2337,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "14.5"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,
@@ -2312,8 +2370,8 @@
         "capableUsers": [],
         "userManagementInfo": []
       },
-      "reportDate": "2022-04-04T17:20:05.906Z",
-      "lastCheckIn": "2022-04-11T09:15:42.318Z",
+      "reportDate": "2026-12-10T09:00:00.000Z",
+      "lastCheckIn": "2026-12-10T09:00:00.000Z",
       "lastContact": null,
       "lastCloudBackupDate": null,
       "lastEnrolledDate": "2022-01-10T15:04:05.000Z",
@@ -2360,7 +2418,9 @@
     "attachments": null,
     "packageReceipts": null,
     "security": null,
-    "operatingSystem": null,
+    "operatingSystem": {
+      "version": "15.1"
+    },
     "licensedSoftware": null,
     "softwareUpdates": null,
     "groupMemberships": null,

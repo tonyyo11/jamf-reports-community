@@ -244,6 +244,22 @@ enum DeviceInventoryService {
 
 // MARK: - Workspace validation
 
+extension DeviceInventoryService {
+
+    /// The saved config.yaml as the decoder's raw mapping; empty when the workspace or the file
+    /// cannot be read. Unsaved edits never reach it (`FleetScope.load`).
+    static func savedConfigMapping(profile: String) -> [String: Any] {
+        guard let root = validatedWorkspaceRoot(profile: profile),
+              let file = validatedFile(
+                root.appendingPathComponent("config.yaml"), root: root, followingLink: true)
+        else { return [:] }
+        var warnings: [String] = []
+        guard let text = readText(file, root: root, maxBytes: 256 * 1024, warnings: &warnings)
+        else { return [:] }
+        return (try? ConfigLoader.rawMapping(fromYAML: text)) ?? [:]
+    }
+}
+
 fileprivate extension DeviceInventoryService {
 
     static func validatedWorkspaceRoot(profile: String) -> URL? {

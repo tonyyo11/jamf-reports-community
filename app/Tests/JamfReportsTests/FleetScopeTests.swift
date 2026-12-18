@@ -1,0 +1,179 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The seam: one predicate, one partition, one join, one denominator, one query scope.
+final class FleetScopeTests: XCTestCase {
+
+    private let on = FleetScope(excludesUnmanaged: true)
+
+    // MARK: - Predicate and partition
+
+    func testOnlyAnExplicitFalseIsUnmanaged() {
+        for text in ["false", "no", "0", "Unmanaged", " FALSE "] {
+            XCTAssertFalse(on.keeps(managedText: text), text)
+        }
+        for text in ["true", "yes", "1", "Managed", "", "  ", "pending", "maybe"] {
+            XCTAssertTrue(on.keeps(managedText: text), text)
+        }
+        XCTAssertTrue(on.keeps(managed: nil))
+        XCTAssertFalse(on.keeps(managed: false))
+    }
+
+    func testPartitionCountsLeftOutAndUnknownApart() {
+        let states: [Bool?] = [true, false, nil, false, true, nil, nil]
+        let result = on.partition(states) { $0 }
+        XCTAssertEqual(result.kept.count, 5)
+        XCTAssertEqual(result.leftOut, 2)
+        XCTAssertEqual(result.unknown, 3)
+    }
+
+    func testOffReturnsTheInputAndCountsNothingLeftOut() {
+        let states: [Bool?] = [true, false, nil]
+        let result = FleetScope.whole.partition(states) { $0 }
+        XCTAssertEqual(result.kept.count, 3)
+        XCTAssertEqual(result.leftOut, 0)
+        XCTAssertEqual(result.unknown, 0)
+        XCTAssertTrue(FleetScope.whole.keeps(managedText: "false"))
+        XCTAssertNil(FleetScope.whole.unmanagedKeys(computers: [], compliance: []))
+        XCTAssertEqual(FleetScope.whole.queryScope(DeviceQuery()), DeviceQuery())
+    }
+
+    // MARK: - The join
+
+    private func computer(
+        id: String, serial: String?, remote: Any? = nil, general: Any? = nil
+    ) -> [String: Any] {
+        var generalBlock: [String: Any] = [:]
+        if let remote { generalBlock["remoteManagement"] = ["managed": remote] }
+        if let general { generalBlock["managed"] = general }
+        var row: [String: Any] = ["id": id, "general": generalBlock]
+        if let serial { row["hardware"] = ["serialNumber": serial] }
+        return row
+    }
+
+    func testTheComputersTextWinsWhenNotBlankElseTheComplianceFlag() throws {
+        let computers = [
+            computer(id: "1", serial: "AAA", remote: false),
+            computer(id: "2", serial: "BBB", remote: true),
+            computer(id: "3", serial: "CCC"),                       // no flag: compliance decides
+            computer(id: "4", serial: "DDD", general: "pending"),   // unparseable text wins
+        ]
+        let compliance: [[String: Any]] = [
+            ["serial": "AAA", "managed": true],     // disagrees; computers wins
+            ["serial": "BBB", "managed": false],    // disagrees; computers wins
+            ["serial": "CCC", "managed": false],
+            ["serial": "DDD", "managed": false],    // computers text is unparseable: unknown
+            ["serial": "EEE", "managed": false],    // only compliance lists it
+        ]
+        let keys = try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: compliance))
+        XCTAssertEqual(on.keeps(jamfID: "1", serial: nil, keys: keys), .leftOut)
+        XCTAssertEqual(on.keeps(jamfID: "2", serial: nil, keys: keys), .kept)
+        XCTAssertEqual(on.keeps(jamfID: nil, serial: "ccc", keys: keys), .leftOut)
+        XCTAssertEqual(on.keeps(jamfID: "4", serial: "DDD", keys: keys), .kept)
+        XCTAssertEqual(on.keeps(jamfID: nil, serial: "EEE", keys: keys), .leftOut)
+        XCTAssertEqual(keys.unmanagedCount, 3)
+        XCTAssertEqual(keys.unknownCount, 1)
+        XCTAssertEqual(keys.macCount, 5)
+    }
+
+    func testASharedSerialAndARowWithNoKeyAreUnmatchedAndKept() throws {
+        let computers = [
+            computer(id: "1", serial: "SHARED", remote: false),
+            computer(id: "2", serial: "SHARED", remote: true),
+            computer(id: "3", serial: "OK", remote: false),
+        ]
+        let keys = try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: []))
+        XCTAssertEqual(on.keeps(jamfID: nil, serial: "SHARED", keys: keys), .unmatched)
+        XCTAssertEqual(on.keeps(jamfID: nil, serial: nil, keys: keys), .unmatched)
+        XCTAssertEqual(on.keeps(jamfID: "", serial: " ", keys: keys), .unmatched)
+        XCTAssertEqual(on.keeps(jamfID: nil, serial: "NOT-LISTED", keys: keys), .unmatched)
+        XCTAssertEqual(on.keeps(jamfID: nil, serial: "OK", keys: keys), .leftOut)
+        XCTAssertTrue(FleetScope.KeepResult.unmatched.isKept)
+        XCTAssertFalse(FleetScope.KeepResult.leftOut.isKept)
+    }
+
+    func testNoReadableSourceGivesNoKeysNotZeroLeftOut() {
+        XCTAssertNil(on.unmanagedKeys(computers: nil, compliance: nil))
+        XCTAssertNotNil(on.unmanagedKeys(computers: [], compliance: nil))
+        XCTAssertNotNil(on.unmanagedKeys(computers: nil, compliance: []))
+    }
+
+    func testOffKeepsEveryRowWithoutKeys() {
+        XCTAssertEqual(FleetScope.whole.keeps(jamfID: "1", serial: "A", keys: nil), .kept)
+    }
+
+    // MARK: - Denominator and query
+
+    func testKeptMacTotal() {
+        XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 600, macsLeftOut: 40), 560)
+        XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 9), 0, "never negative")
+        XCTAssertEqual(
+            FleetScope.keptMacTotal(
+                aggregate: 560, macsLeftOut: 40, aggregateAlreadyExcludes: true), 560)
+    }
+
+    func testQueryScopeAddsTheKeptPredicateOnce() {
+        let scoped = on.queryScope(DeviceQuery(predicates: [.needsAttention]))
+        XCTAssertEqual(scoped.predicates, [.needsAttention, FleetScope.keptPredicate])
+        XCTAssertEqual(on.queryScope(scoped), scoped)
+    }
+
+    func testTheKeptPredicateIsOnNotReportedOrNotCollectedNeverOff() {
+        guard case .anyOf(let options) = FleetScope.keptPredicate else {
+            return XCTFail("expected anyOf")
+        }
+        XCTAssertEqual(options, [
+            .reading(.managed, .on), .reading(.managed, .notReported),
+            .reading(.managed, .notCollected),
+        ])
+    }
+
+    // MARK: - The agreement fixture
+
+    func testTheFixtureFleetJoinsAsTheSpecDescribes() throws {
+        let dir = TestFixtures.dir("fleet-scope")
+        func rows(_ kind: String) throws -> [[String: Any]] {
+            let data = try Data(contentsOf: dir.appendingPathComponent("\(kind)/\(kind).json"))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        }
+        let keys = try XCTUnwrap(on.unmanagedKeys(
+            computers: try rows("computers"), compliance: try rows("device-compliance")))
+        XCTAssertEqual(keys.macCount, 30)
+        XCTAssertEqual(keys.unmanagedCount, 4)
+        XCTAssertEqual(keys.unknownCount, 2)
+        var kept = 0, left = 0, unmatched = 0
+        for row in try rows("security") where row["section"] as? String == "device" {
+            switch on.keeps(jamfID: nil, serial: row["serial"] as? String, keys: keys) {
+            case .kept: kept += 1
+            case .leftOut: left += 1
+            case .unmatched: unmatched += 1
+            }
+        }
+        // Macs 7 and 8 share a serial and Mac 9 has none: three rows cannot be placed.
+        XCTAssertEqual(left, 4)
+        XCTAssertEqual(unmatched, 3)
+        XCTAssertEqual(kept + left + unmatched, 30)
+        let mobile = try rows("mobile-devices-list")
+        let split = on.partition(mobile) {
+            ($0["general"] as? [String: Any])?["managed"] as? Bool
+        }
+        XCTAssertEqual(split.kept.count, 8)
+        XCTAssertEqual(split.leftOut, 2)
+    }
+
+    /// The fixture's two binary-missing Macs (one unmanaged, one managed and never inventoried)
+    /// stay binary missing through the merge, and the scope never touches that count.
+    func testTheFixtureHasExactlyTwoBinaryMissingMacs() throws {
+        let dir = TestFixtures.dir("fleet-scope")
+        func rows(_ kind: String) throws -> [[String: Any]] {
+            let data = try Data(contentsOf: dir.appendingPathComponent("\(kind)/\(kind).json"))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        }
+        let records = DeviceInventoryService.records(
+            computerRows: try rows("computers"), complianceRows: try rows("device-compliance"),
+            snapshotDate: Date(timeIntervalSince1970: 1_797_000_000)).records
+        XCTAssertEqual(records.count, 30)
+        XCTAssertEqual(records.filter(\.isBinaryMissing).count, 2)
+    }
+}

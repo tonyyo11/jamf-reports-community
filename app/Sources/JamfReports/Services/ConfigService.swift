@@ -103,6 +103,8 @@ struct ConfigState: Equatable, Sendable {
     var orgName: String
     var logoPath: String
     var accentColor: String
+    /// `devices.exclude_unmanaged`: false when absent or not a boolean.
+    var excludeUnmanaged = false
     var benchmarkRowIDs = ConfigRowIDs()
 
     /// The stale rule the screen's thresholds describe.
@@ -311,7 +313,7 @@ enum ConfigService {
 
     private static let managedTopLevelKeys: Set<String> = [
         "security_agents", "custom_eas", "thresholds", "compliance", "platform", "output",
-        "jamf_cli", "branding",
+        "jamf_cli", "branding", "devices",
     ]
 
     /// Retired keys that are a whole top-level block (`columns`, `school_columns`): a Config save
@@ -379,9 +381,14 @@ enum ConfigService {
             document.root = .mapping(root)
         }
         try backUpDropped(from: document, rewriting: keys, at: url, into: &report)
+        // `devices:` is emptied by turning its one key off; the encoder only rewrites a block the
+        // root still has, so the old lines are removed here.
+        let emptied: Set<String> = document.root.mapping?.value(for: "devices") == nil
+            ? ["devices"] : []
         let encoded = try YAMLCodec.encode(
             document, replacingTopLevelKeys: keys,
-            removingTopLevelKeys: Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys))
+            removingTopLevelKeys: Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
+                .union(emptied))
         let writtenStamp = try replace(url, with: encoded)
 
         let written = try YAMLCodec.decode(encoded)
@@ -827,6 +834,9 @@ enum ConfigService {
                 jamfCLI.value(for: "require_manifest")?.boolValue ?? state.jamfCLIRequireManifest
         }
 
+        state.excludeUnmanaged =
+            root.value(for: "devices")?.mapping?.value(for: "exclude_unmanaged")?.boolValue ?? false
+
         if let branding = root.value(for: "branding")?.mapping {
             state.orgName = string(branding, "org_name")
             state.logoPath = string(branding, "logo_path")
@@ -891,7 +901,33 @@ enum ConfigService {
         branding.set("accent_color", value: scalar(state.accentColor))
         root.set("branding", value: .mapping(branding))
 
+        applyExcludeUnmanaged(state.excludeUnmanaged, to: &root)
+
         document.root = .mapping(root)
+    }
+
+    /// Writes `devices.exclude_unmanaged` only when it differs from what the file reads as, and
+    /// removes it (and `devices:` when nothing else is in it) when it goes back to the default,
+    /// so on-then-off leaves the file as it was and a config that never set it stays without it.
+    private static func applyExcludeUnmanaged(
+        _ on: Bool, to root: inout YAMLCodec.YAMLMapping
+    ) {
+        if let typed = root.value(for: "devices"), typed.mapping == nil,
+           typed != .scalar(.null) { return }   // typed as something else: left as typed
+        var devices = root.value(for: "devices")?.mapping ?? .init(entries: [])
+        let current = devices.value(for: "exclude_unmanaged")?.boolValue ?? false
+        guard on != current else { return }
+        if on {
+            devices.set("exclude_unmanaged", value: .scalar(.bool(true)))
+            root.set("devices", value: .mapping(devices))
+            return
+        }
+        devices.entries.removeAll { $0.key == "exclude_unmanaged" }
+        if devices.entries.isEmpty {
+            root.entries.removeAll { $0.key == "devices" }
+        } else {
+            root.set("devices", value: .mapping(devices))
+        }
     }
 
     /// A blank prefix removes `file_prefix` (the default, `jamf`, applies); `jamf` is written
