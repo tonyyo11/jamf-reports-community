@@ -215,11 +215,10 @@ struct ContentView: View {
             }
             // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
             // Protect there removes the Protect tab; do not leave the detail pane on one.
-            .onChange(of: workspace.environmentProducts) { _, _ in
-                tab = Tab.afterVisibilityChange(
-                    current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
-                    composition: workspace.environmentComposition)
-            }
+            .onChange(of: workspace.environmentProducts) { _, _ in settleOnVisibleTab() }
+            // A managed `hiddenTabs` can change under the open window; Settings, where a person
+            // edits it, is a core tab and never hides itself.
+            .onChange(of: hiddenTabsRaw) { _, _ in settleOnVisibleTab() }
             .onReceive(NotificationCenter.default.publisher(for: .navigateToPreviousTab)) { _ in
                 let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
                 switch previousTabStep(
@@ -325,6 +324,13 @@ struct ContentView: View {
     /// The one setter for a tab a request can name a host for: the sidebar, a link, Cmd-[ and
     /// Cmd-] write through it, so `tab` holds a part while Security is on screen and never the
     /// row itself.
+    /// Moves off a tab that the products or the hidden-tab choice just took out of the sidebar.
+    private func settleOnVisibleTab() {
+        tab = Tab.afterVisibilityChange(
+            current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
+            composition: workspace.environmentComposition)
+    }
+
     private func land(_ target: Tab) {
         tab = Tab.landing(
             target, current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),

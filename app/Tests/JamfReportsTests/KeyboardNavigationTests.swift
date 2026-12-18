@@ -263,6 +263,21 @@ final class KeyboardNavigationTests: XCTestCase {
             current: .backups, visibility: visibility, composition: composition), .overview)
     }
 
+    /// A managed `hiddenTabs` change that hides the open part or the open tab moves the window
+    /// to the host's next visible part, or to Overview when the whole host is hidden.
+    func testAManagedHiddenTabsChangeMovesTheOpenTab() {
+        let environment = EnvironmentProducts(products: [.jamfPro], composition: .mixed)
+        func settled(_ raw: String, from tab: Tab) -> Tab {
+            Tab.afterVisibilityChange(
+                current: tab, visibility: TabVisibility.parse(raw).limited(to: environment),
+                composition: .mixed)
+        }
+        XCTAssertEqual(settled("patch", from: .patch), .updates)
+        XCTAssertEqual(settled("patch,updates", from: .patch), .overview)
+        XCTAssertEqual(settled("audit", from: .audit), .overview)
+        XCTAssertEqual(settled("audit", from: .patch), .patch)
+    }
+
     func testVisibleTabStays() {
         let (visibility, composition) = products(.jamfPro, .protect)
         for tab in [Tab.securityPosture, .protectDashboard, .patch, .devices] {
