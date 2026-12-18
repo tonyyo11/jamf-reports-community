@@ -29,9 +29,10 @@ extension TrendsView {
             title: L("Historical Trends"),
             subtitle: L("Snapshot history · \(Self.summariesInRange(heroPoints.count))"),
             // The demo dataset is frozen on purpose; an age warning on it is noise.
-            lastModified: workspaceStore.demoMode ? nil : trendStore.filteredSummaries.last?.parsedDate
+            lastModified: workspaceStore.demoMode ? nil : trendStore.filteredSummaries.last?.parsedDate,
+            wrapsTrailing: true
         ) {
-            HStack(spacing: 8) {
+            WrappingRow {
                 SegmentedControl(
                     selection: $range,
                     options: TrendRange.allCases.map { ($0, $0.rawValue, nil) }
