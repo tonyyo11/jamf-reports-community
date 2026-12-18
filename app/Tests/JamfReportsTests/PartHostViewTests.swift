@@ -195,15 +195,4 @@ final class PartHostViewTests: XCTestCase {
             XCTAssertNil(PartHostView.switcherParts(visibleParts: [host.parts[0]]), host.rawValue)
         }
     }
-
-    /// One `PartHostView` arm serves every host, so the load key carries the host: Security
-    /// opened after Compliance gets a new key and the store load starts.
-    func testTheStoreLoadKeyChangesWithTheHost() {
-        let keys = Tab.allCases.filter { !$0.parts.isEmpty }.map {
-            PartHostView.storeLoadKey(host: $0, health: "same")
-        }
-        XCTAssertEqual(Set(keys).count, keys.count)
-        XCTAssertNotEqual(PartHostView.storeLoadKey(host: .compliance, health: "a"),
-                          PartHostView.storeLoadKey(host: .security, health: "a"))
-    }
 }

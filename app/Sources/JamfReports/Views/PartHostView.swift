@@ -22,7 +22,7 @@ struct PartHostView: View {
     var body: some View {
         page
             .environment(\.partHeader, header)
-            .task(id: Self.storeLoadKey(host: selection.host, health: workspace.overviewHealthLoadKey)) {
+            .task(id: workspace.overviewHealthLoadKey) {
                 if needsStore { await workspace.loadFleetDevices() }
             }
             .task(id: coverageKey) { await loadCoverage() }
@@ -106,7 +106,7 @@ struct PartHostView: View {
     /// Changes when the workspace does, and when the store lands different devices.
     private var coverageKey: String {
         let store = workspace.fleetDevices
-        return "\(selection.host.rawValue)|\(workspace.demoMode)|\(workspace.profile)"
+        return "\(workspace.demoMode)|\(workspace.profile)"
             + "|\(store.revision)"
             + "|\(store.state == .loaded)|\(rowExpected)"
     }
@@ -216,12 +216,6 @@ struct PartHostView: View {
         return SecurityCoverage.rowExpected(products: products, composition: composition)
             || parts.contains(.securityCloud)
             || (parts.contains(.protectDashboard) && hasInventory)
-    }
-
-    /// The store load's task key. The host is in it: one `PartHostView` arm serves every host, so
-    /// opening Security after Compliance must read as a new key and start the load.
-    nonisolated static func storeLoadKey(host: Tab, health: String) -> String {
-        "\(host.rawValue)|\(health)"
     }
 
     private var needsStore: Bool {

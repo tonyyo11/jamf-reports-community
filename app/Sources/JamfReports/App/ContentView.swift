@@ -494,7 +494,8 @@ struct TabPage: View {
              .compliancePosture, .complianceBenchmarks, .compliance,
              .patch, .updates, .patchUpdates, .reports, .runs, .reportHistory:
             // One arm keeps one view identity across tabs, so the host is the identity: the
-            // page's state does not carry from one host to the next.
+            // page's state does not carry from one host to the next. This .id is why the
+            // part host's tasks restart per host.
             PartHostView(selection: $tab).id(tab.host)
         case .ddmBlueprints:     DDMBlueprintView()
         case .policyProfile:     PolicyProfileView()
