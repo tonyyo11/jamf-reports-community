@@ -9,8 +9,8 @@ import XCTest
 final class FleetScopeDevicesTests: XCTestCase {
 
     private let profile = "fleetscopedevices"
-    private var dataDir: URL!
-    private static let day: Date = {
+    private nonisolated(unsafe) var dataDir: URL!
+    private nonisolated static let day: Date = {
         var parts = DateComponents()
         parts.year = 2026; parts.month = 12; parts.day = 17; parts.hour = 12
         return Calendar.current.date(from: parts) ?? Date()
@@ -90,6 +90,27 @@ final class FleetScopeDevicesTests: XCTestCase {
         XCTAssertEqual(count(store, platforms: DevicePlatform.mobile), kept.mobileDeviceCount)
     }
 
+    func testTheDevicesChipSaysHowManyItLeavesOut() async {
+        let store = await loaded(exclude: true)
+        let macs = DeviceQuery(platforms: [.macOS])
+        let computed = DeviceListComputed(
+            devices: store.devices, query: store.fleetScope.queryScope(macs), inputs: .none,
+            noBinary: 0, revision: 0)
+        XCTAssertEqual(computed.result.total, 26)
+        XCTAssertEqual(computed.leftOut, 4)
+        func words(_ leftOut: Int?) -> String {
+            DeviceListText.filters(
+                computed.query, rule: StaleRule(days: 30), sources: [], asOf: nil,
+                leftOut: leftOut)
+        }
+        XCTAssertEqual(words(computed.leftOut), "macOS · 4 unmanaged devices left out")
+        XCTAssertEqual(words(1), "macOS · 1 unmanaged device left out")
+        XCTAssertEqual(words(nil), "macOS · Unmanaged devices left out")
+        let unscoped = DeviceListComputed(
+            devices: store.devices, query: macs, inputs: .none, noBinary: 0, revision: 0)
+        XCTAssertNil(unscoped.leftOut, "no chip, no count")
+    }
+
     func testTheListCountsAreTheSummarysTotalsWithTheSwitchOff() async throws {
         let store = await loaded(exclude: false)
         let whole = try summary(exclude: false)
@@ -147,5 +168,17 @@ final class FleetScopeDevicesTests: XCTestCase {
     func testTheDefaultRulesAreTheWholeFleet() {
         XCTAssertFalse(rules(exclude: false).excludeUnmanaged)
         XCTAssertEqual(FleetDeviceStore().fleetScope, .whole)
+        XCTAssertNil(FleetDeviceStore().loadedScope, "no load, no saved scope to compare")
+    }
+
+    func testRulesFromAnUnreadableConfigSayTheMacsCouldNotBeCounted() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let made = WorkspaceStore(demoMode: true).deviceRules(overLevel: [], scope: unreadable)
+        XCTAssertFalse(made.excludeUnmanaged)
+        XCTAssertTrue(made.scope.unreadable)
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(nil, saved: made.scope)?.sentences,
+            ["Unmanaged Macs could not be counted this run."])
     }
 }

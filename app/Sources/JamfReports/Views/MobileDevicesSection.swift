@@ -71,21 +71,23 @@ extension MobileFinding {
 /// The findings for `profile`, read off the main actor.
 func mobileDevicesFindings(
     profile: String, staleDays: Int, now: Date, scope: FleetScope = .whole
-) -> [AuditFinding] {
+) -> (findings: [AuditFinding], scopeNote: FleetScopeNote?) {
     let loaded = MobileFleetService.load(profile: profile)
     let (snapshot, leftOut) = loaded.scoped(by: scope)
-    guard snapshot.totalDevices > 0 else { return [] }
+    let note = FleetScopeNote.mobileList(
+        leftOut: leftOut, unknown: loaded.unknownManagedState(by: scope), scope: scope)
+    guard snapshot.totalDevices > 0 else { return ([], note) }
     let day = SummaryJSONParser.dateFormatter.string(from: snapshot.snapshotDate ?? now)
     // The change is read against a day counted over the same devices: the summaries' mobile
     // basis is "" for the whole fleet, the marker's key for kept devices, and "uncounted" when
     // the scope could not be applied.
     let basis = !scope.excludesUnmanaged ? ""
         : (leftOut != nil ? RecordedFleetScope.unmanagedOut : DailySummary.uncountedScope)
-    return mobileDevicesFindings(
+    return (mobileDevicesFindings(
         snapshot, context: snapshot.findingContext(staleDays: staleDays, now: now),
         previous: MobileFinding.previous(
             in: TrendStore.readSummaries(profile: profile), before: day, basis: basis),
-        scope: scope)
+        scope: scope), note)
 }
 
 /// The "Mobile Devices" card on the Audit screen: one row per finding with its device count
@@ -99,6 +101,8 @@ struct MobileDevicesSection: View {
     static let userInfoKey = "auditSection"
 
     let findings: [AuditFinding]
+    /// What the fleet scope left out of these findings; nil with the switch off.
+    var scopeNote: FleetScopeNote?
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(WorkspaceStore.self) private var workspace
@@ -108,7 +112,11 @@ struct MobileDevicesSection: View {
         if !findings.isEmpty {
             Card(padding: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionHeader(title: L("Mobile Devices")).padding(16)
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionHeader(title: L("Mobile Devices"))
+                        ScopeFootnote(note: scopeNote)
+                    }
+                    .padding(16)
                     Divider().background(Theme.Colors.hairline)
                     ForEach(findings) { finding in row(finding) }
                 }
@@ -183,3 +191,19 @@ struct MobileDevicesSection: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Mobile Devices: unmanaged left out") {
+    pagePreview(
+        MobileDevicesSection(
+            findings: DemoData.mobileAuditFindings(scope: FleetScope(excludesUnmanaged: true)),
+            scopeNote: FleetScopeNote.mobileList(
+                leftOut: 2, unknown: 0, scope: FleetScope(excludesUnmanaged: true)))
+            .padding())
+}
+
+#Preview("Mobile Devices: switch off") {
+    pagePreview(
+        MobileDevicesSection(findings: DemoData.mobileAuditFindings(scope: .whole)).padding())
+}
+#endif

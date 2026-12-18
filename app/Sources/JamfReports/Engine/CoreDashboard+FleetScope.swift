@@ -84,8 +84,7 @@ extension CoreDashboard {
         guard let run = scopeRun else { return nil }
         let rows = normalizeMobileInventory()
         var note = FleetScopeNote(
-            recorded: run.recorded, hasMacs: run.wholeMacs > 0, hasMobile: !rows.isEmpty,
-            wholeFleet: FleetScopeNote.proWholeFleetFigures())
+            run: run, hasMobile: !rows.isEmpty, wholeFleet: FleetScopeNote.proWholeFleetFigures())
         let mobile = keptMobile(rows)
         note?.mobileLeftOut = mobile.leftOut
         note?.mobileUnknown = rows.isEmpty ? nil : mobileSplit(rows).unknown

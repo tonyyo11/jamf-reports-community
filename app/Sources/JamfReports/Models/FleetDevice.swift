@@ -246,8 +246,15 @@ struct DeviceRules: Sendable, Equatable {
     /// store's revision (the left-out devices stay in the list, the unmanaged lists and the
     /// binary-missing findings).
     var excludeUnmanaged = false
+    /// config.yaml was there and could not be read for the setting (`FleetScope.unreadable`):
+    /// the counts are the whole fleet's and a screen says the Macs could not be counted.
+    var scopeUnreadable = false
 
-    var scope: FleetScope { FleetScope(excludesUnmanaged: excludeUnmanaged) }
+    var scope: FleetScope {
+        var scope = FleetScope(excludesUnmanaged: excludeUnmanaged)
+        scope.unreadable = scopeUnreadable
+        return scope
+    }
 
     /// The reason order these rules give (`AttentionReason.order(overLevel:)`).
     var reasonOrder: [AttentionReason] { AttentionReason.order(overLevel: overLevel) }

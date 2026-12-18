@@ -260,9 +260,7 @@ struct SecurityPostureService: Sendable {
         guard var run else { return scope.unreadableNote }
         // The shares are whole fleet when the rows could not recount them, as the summary marks.
         run.securityWholeFleet = basis?.recounted != true
-        return FleetScopeNote(
-            recorded: run.recorded, hasMacs: run.wholeMacs > 0,
-            wholeFleet: [L("Action Items"), L("Agent coverage")])
+        return FleetScopeNote(run: run, wholeFleet: [L("Action Items"), L("Agent coverage")])
     }
 
     /// "60%" → 60.0. Best-effort: returns 0 on any parse failure since the

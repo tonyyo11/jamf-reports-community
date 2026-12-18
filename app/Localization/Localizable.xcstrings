@@ -14025,6 +14025,46 @@
         }
       }
     },
+    "%lld Mac could not be matched by serial or Jamf ID and is counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac konnte nicht über Seriennummer oder Jamf-ID zugeordnet werden und wird mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no se pudo asociar por número de serie ni por ID de Jamf y se cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac n’a pas pu être associé par numéro de série ou ID Jamf et est compté."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non è stato abbinato per numero di serie o ID Jamf ed è conteggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリアル番号または Jamf ID で照合できなかった Mac %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac não pôde ser associado por número de série ou ID do Jamf e é contado."
+          }
+        }
+      }
+    },
     "%lld Mac is on a macOS version the feed no longer lists, so it is not judged." : {
       "localizations" : {
         "de" : {
@@ -14519,6 +14559,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs estão em uma versão do macOS que o feed não lista mais, então não são avaliados."
+          }
+        }
+      }
+    },
+    "%lld Macs could not be matched by serial or Jamf ID and are counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs konnten nicht über Seriennummer oder Jamf-ID zugeordnet werden und werden mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no se pudieron asociar por número de serie ni por ID de Jamf y se cuentan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac n’ont pas pu être associés par numéro de série ou ID Jamf et sont comptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non sono stati abbinati per numero di serie o ID Jamf e sono conteggiati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリアル番号または Jamf ID で照合できなかった Mac %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs não puderam ser associados por número de série ou ID do Jamf e são contados."
           }
         }
       }
@@ -25519,6 +25599,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs não gerenciados estão excluídos destes números."
+          }
+        }
+      }
+    },
+    "%lld unmanaged device left out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltetes Gerät ausgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo no gestionado excluido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil non géré exclu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo non gestito escluso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイス %lld 台を除外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo não gerenciado excluído"
+          }
+        }
+      }
+    },
+    "%lld unmanaged devices left out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltete Geräte ausgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos no gestionados excluidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils non gérés exclus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivi non gestiti esclusi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイス %lld 台を除外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos não gerenciados excluídos"
           }
         }
       }
@@ -93193,6 +93353,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Excluir dispositivos não gerenciados"
+          }
+        }
+      }
+    },
+    "Leave unmanaged devices out was turned off after this run, so its figures leave unmanaged devices out until the next run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Nicht verwaltete Geräte ausschließen“ wurde nach diesem Lauf ausgeschaltet, daher schließen seine Zahlen bis zum nächsten Lauf nicht verwaltete Geräte aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Excluir dispositivos no gestionados» se desactivó después de esta ejecución, así que sus cifras excluyen los dispositivos no gestionados hasta la próxima ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Exclure les appareils non gérés » a été désactivé après cette exécution : ses chiffres excluent donc les appareils non gérés jusqu’à la prochaine exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Escludi i dispositivi non gestiti» è stato disattivato dopo questa esecuzione, quindi i suoi dati escludono i dispositivi non gestiti fino alla prossima esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「管理対象外のデバイスを除外」はこの実行の後にオフになったため、次の実行まではその数値から管理対象外のデバイスが除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Excluir dispositivos não gerenciados” foi desativado depois desta execução, então seus números excluem os dispositivos não gerenciados até a próxima execução."
+          }
+        }
+      }
+    },
+    "Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Nicht verwaltete Geräte ausschließen“ wurde nach diesem Lauf eingeschaltet, daher zählen seine Zahlen bis zum nächsten Lauf alle Geräte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Excluir dispositivos no gestionados» se activó después de esta ejecución, así que sus cifras cuentan todos los dispositivos hasta la próxima ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Exclure les appareils non gérés » a été activé après cette exécution : ses chiffres comptent donc tous les appareils jusqu’à la prochaine exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Escludi i dispositivi non gestiti» è stato attivato dopo questa esecuzione, quindi i suoi dati contano tutti i dispositivi fino alla prossima esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「管理対象外のデバイスを除外」はこの実行の後にオンになったため、次の実行まではその数値にすべてのデバイスが含まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Excluir dispositivos não gerenciados” foi ativado depois desta execução, então seus números contam todos os dispositivos até a próxima execução."
           }
         }
       }

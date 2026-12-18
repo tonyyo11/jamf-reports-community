@@ -213,6 +213,9 @@ struct UnmanagedKeys: Sendable {
     let unmanagedCount: Int
     /// Placed Macs with no parseable flag in either source.
     let unknownCount: Int
+    /// Macs the join cannot place (no identifier, or one another Mac shares): kept whatever
+    /// their flag says, so a note names them.
+    var unplacedCount: Int { macCount - placedCount }
     /// A source the caller could not read: the counts come from the other one alone, and the
     /// screen says they could not be fully counted.
     let unreadable: Set<Source>
@@ -301,4 +304,7 @@ struct FleetScopeNote: Sendable, Equatable {
     /// Mobile devices exist and the scope could not tell any of them apart, so their
     /// `mobileLeftOut` is nil because it could not be counted, not because there are none.
     var mobileUncounted = false
+    /// The saved switch changed after the run these figures come from: true when it was turned
+    /// on since, false when turned off since, nil when it agrees or is not known.
+    var switchedSinceRun: Bool?
 }

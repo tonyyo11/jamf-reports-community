@@ -22,6 +22,42 @@ extension FleetScopeNote {
             mobileUncounted: hasMobile && recorded.mobileKey == nil)
     }
 
+    /// The note a run supports, with the Macs its join could not place, which the day's marker
+    /// does not record. Every surface that builds its note from a run calls this.
+    init?(run: SummaryScopeRun, hasMobile: Bool = false, wholeFleet: [String] = []) {
+        self.init(
+            recorded: run.recorded, hasMacs: run.wholeMacs > 0, hasMobile: hasMobile,
+            wholeFleet: wholeFleet)
+        unmatched = run.macsUnmatched
+    }
+
+    /// The note for a screen whose figures come from `summary`: that day's note, the saved
+    /// setting's disagreement with it (a flip before the next run), and the unreadable note
+    /// when config.yaml could not be read. `saved` is nil until the screen has read it, and
+    /// then nothing is compared. nil with the switch off on both sides.
+    static func forSummary(_ summary: DailySummary?, saved: FleetScope?) -> FleetScopeNote? {
+        var note = summary?.scopeNote
+        if let saved, saved.unreadable { return note ?? saved.unreadableNote }
+        guard let saved, let summary else { return note }
+        let counted = summary.fleetScope != nil
+        guard saved.excludesUnmanaged != counted else { return note }
+        // A day that counted the whole fleet has no note; only the change is said.
+        if note == nil { note = FleetScopeNote(macsAbsent: true) }
+        note?.switchedSinceRun = saved.excludesUnmanaged
+        return note
+    }
+
+    /// The note for a list of mobile devices the scope partitioned (the Audit's mobile
+    /// findings): its left-out count, or that it could not be counted when no device reports a
+    /// managed state or config.yaml could not be read. nil with the switch off.
+    static func mobileList(leftOut: Int?, unknown: Int, scope: FleetScope) -> FleetScopeNote? {
+        if scope.unreadable { return FleetScopeNote(macsAbsent: true, mobileUncounted: true) }
+        guard scope.excludesUnmanaged else { return nil }
+        return FleetScopeNote(
+            mobileLeftOut: leftOut, mobileUnknown: unknown, macsAbsent: true,
+            mobileUncounted: leftOut == nil)
+    }
+
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
     /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
     /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).
@@ -44,6 +80,13 @@ extension FleetScopeNote {
         if !wholeFleetFigures.isEmpty {
             lines.append(L("These figures count every device, unmanaged ones included: \(Localization.joined(wholeFleetFigures))."))
         }
+        switch switchedSinceRun {
+        case true?:
+            lines.append(L("Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run."))
+        case false?:
+            lines.append(L("Leave unmanaged devices out was turned off after this run, so its figures leave unmanaged devices out until the next run."))
+        case nil: break
+        }
         return lines
     }
 
@@ -65,6 +108,11 @@ extension FleetScopeNote {
             lines.append(unknown == 1
                 ? L("\(unknown) Mac reports no managed state and is counted.")
                 : L("\(unknown) Macs report no managed state and are counted."))
+        }
+        if let unmatched, unmatched > 0 {
+            lines.append(unmatched == 1
+                ? L("\(unmatched) Mac could not be matched by serial or Jamf ID and is counted.")
+                : L("\(unmatched) Macs could not be matched by serial or Jamf ID and are counted."))
         }
         if unreadableSources.contains(.computers) {
             lines.append(L("Left-out Macs could not be fully counted: the computers inventory could not be read."))
@@ -105,6 +153,7 @@ extension FleetScopeNote {
         let kept = [("Macs", macsUnknown), ("mobile", mobileUnknown)]
             .compactMap { name, value in value.flatMap { $0 > 0 ? "\(name) \($0)" : nil } }
         if !kept.isEmpty { line += "; kept with no managed state: " + kept.joined(separator: ", ") }
+        if let unmatched, unmatched > 0, !macsAbsent { line += "; kept unmatched: Macs \(unmatched)" }
         let unread = unreadableSources.map(\.rawValue).sorted()
         if !unread.isEmpty { line += "; could not read: " + unread.joined(separator: ", ") }
         return line
