@@ -109,4 +109,18 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: columns, width: 0), "unmeasured")
         XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: [], width: 640))
     }
+
+    /// The ranges were set for the English titles and stay; a longer title widens every bound
+    /// to the width it needs, so no column ends a header in an ellipsis.
+    func testAHeaderFitLeavesEnglishAloneAndWidensALongTitle() {
+        let english = PageTableMetrics.headerFit("Released", min: 58, ideal: 62, max: 70)
+        XCTAssertEqual(english.min, 58)
+        XCTAssertEqual(english.ideal, 62)
+        XCTAssertEqual(english.max, 70)
+        let german = PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62, max: 70)
+        XCTAssertGreaterThan(german.ideal, 62)
+        XCTAssertGreaterThanOrEqual(german.min, german.ideal)
+        XCTAssertEqual(german.max, german.ideal)
+        XCTAssertNil(PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62).max)
+    }
 }

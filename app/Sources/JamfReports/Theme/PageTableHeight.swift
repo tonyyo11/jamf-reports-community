@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Height arithmetic for a `Table` inside a scrolling page, kept apart from the modifier so it
@@ -79,6 +80,18 @@ extension PageTableMetrics {
     /// its card, and not otherwise.
     static func columnsWidth(_ ideals: [CGFloat]) -> CGFloat {
         ideals.reduce(0, +) + CGFloat(ideals.count) * 16
+    }
+
+    /// A column's width range with its header title kept whole: the title's width at the table
+    /// header's 11 pt plus 12 pt of cell margin is the least any bound may be. The ranges were
+    /// set for the English titles, which this leaves alone; a longer translation ("Veröffentlicht",
+    /// "コンプライアンス") widens the column instead of ending in an ellipsis.
+    static func headerFit(
+        _ title: String, min: CGFloat, ideal: CGFloat, max: CGFloat? = nil
+    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        let font = NSFont.systemFont(ofSize: 11)
+        let needed = ceil((title as NSString).size(withAttributes: [.font: font]).width) + 12
+        return (Swift.max(min, needed), Swift.max(ideal, needed), max.map { Swift.max($0, needed) })
     }
 
     /// Whether a table whose columns ask for `columns` scrolls sideways in `width`. Unknown

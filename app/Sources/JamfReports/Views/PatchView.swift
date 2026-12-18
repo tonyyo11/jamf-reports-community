@@ -294,6 +294,21 @@ struct PatchView: View {
                 // each: ideals sum to 418 pt (537 with spacing) against the 548 pt a card holds
                 // on a 640 pt page; the longer headers ("Latest Version", "Days Behind") did not
                 // fit their columns. The workbook keeps those names.
+                // Each header title keeps its width in any language; Title takes what is left of
+                // the card's 548 pt (452 once the six columns' spacing is out), down to 96.
+                let latest = PageTableMetrics.headerFit(
+                    L("Latest"), min: 56, ideal: 60, max: 72)
+                let released = PageTableMetrics.headerFit(
+                    L("Released"), min: 58, ideal: 62, max: 70)
+                let behind = PageTableMetrics.headerFit(
+                    L("Behind"), min: 46, ideal: 48, max: 56)
+                let compliance = PageTableMetrics.headerFit(
+                    L("Compliance"), min: 76, ideal: 80, max: 90)
+                let failures = PageTableMetrics.headerFit(
+                    L("Failures"), min: 54, ideal: 56, max: 64)
+                let others = [latest, released, behind, compliance, failures]
+                    .reduce(0) { $0 + $1.ideal }
+                let titleIdeal = min(130, max(96, 452 - others))
                 Table(sortedTitles) {
                     TableColumn("Title") { title in
                         Text(title.title)
@@ -303,7 +318,7 @@ struct PatchView: View {
                             .help(title.title)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: 120, ideal: 130)
+                    .width(min: 96, ideal: titleIdeal)
 
                     // Seven columns did not fit the 548 pt card (each costs about 16 pt of
                     // spacing), so On Latest is not drawn here; the workbook keeps it. Ideals
@@ -316,7 +331,7 @@ struct PatchView: View {
                             .truncationMode(.tail)
                             .help(title.latest)
                     }
-                    .width(min: 56, ideal: 60, max: 72)
+                    .width(min: latest.min, ideal: latest.ideal, max: latest.max)
 
                     TableColumn("Released") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -325,7 +340,7 @@ struct PatchView: View {
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .accessibilityLabel(dateStr.isEmpty ? L("No release date") : L("Released \(dateStr)"))
                     }
-                    .width(min: 58, ideal: 62, max: 70)
+                    .width(min: released.min, ideal: released.ideal, max: released.max)
 
                     TableColumn("Behind") { title in
                         let dateStr = releaseLookup[title.id] ?? ""
@@ -346,7 +361,7 @@ struct PatchView: View {
                                     : L("\($0) days behind the latest release")
                             } ?? L("Days behind unavailable"))
                     }
-                    .width(min: 46, ideal: 48, max: 56)
+                    .width(min: behind.min, ideal: behind.ideal, max: behind.max)
 
                     TableColumn("Compliance") { title in
                         let pct = PatchStatusService.parseCompliancePct(title.compliancePct)
@@ -362,7 +377,7 @@ struct PatchView: View {
                         .accessibilityLabel(pct == nil ? L("No data yet")
                                             : L("\(title.compliancePct) compliance rate"))
                     }
-                    .width(min: 76, ideal: 80, max: 90)
+                    .width(min: compliance.min, ideal: compliance.ideal, max: compliance.max)
 
                     TableColumn("Failures") { title in
                         // No failure scan read: a dash, not 0 failing devices.
@@ -377,7 +392,7 @@ struct PatchView: View {
                             } ?? L("No failure scan collected"))
                             .countHelp(.patchFailures(failureCount))
                     }
-                    .width(min: 54, ideal: 56, max: 64)
+                    .width(min: failures.min, ideal: failures.ideal, max: failures.max)
                 }
                 .pageTableHeight(rows: sortedTitles.count, rowHeight: PageTableMetrics.textRowHeight)
             }

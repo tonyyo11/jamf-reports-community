@@ -131,6 +131,14 @@ struct ReportsView: View {
                 } else if filteredReports.isEmpty {
                     noFilterMatches
                 } else {
+                    // A translated header keeps its width ("Tabellenblätter", "Appareils").
+                    let sheets = PageTableMetrics.headerFit(
+                        L("Sheets"), min: 44, ideal: 44, max: 72)
+                    let devices = PageTableMetrics.headerFit(
+                        L("Devices"), min: 52, ideal: 52, max: 84)
+                    let size = PageTableMetrics.headerFit(L("Size"), min: 56, ideal: 56, max: 90)
+                    let generated = PageTableMetrics.headerFit(
+                        L("Generated"), min: 96, ideal: 96, max: 140)
                     Table(filteredReports, selection: $selectedReports) {
                         TableColumn("Filename") { r in
                             HStack(spacing: 8) {
@@ -153,17 +161,18 @@ struct ReportsView: View {
                         // "HTML report - Managed Report" was cut at 110 pt.
                         .width(min: 110, ideal: 180)
                         TableColumn("Sheets") { r in Mono(text: r.sheetsLabel) }
-                            .width(min: 44, ideal: 44, max: 72)
+                            .width(min: sheets.min, ideal: sheets.ideal, max: sheets.max)
                         TableColumn("Devices") { r in Mono(text: r.devices.map { "\($0)" } ?? "—") }
-                            .width(min: 52, ideal: 52, max: 84)
+                            .width(min: devices.min, ideal: devices.ideal, max: devices.max)
                         TableColumn("Size") { r in Mono(text: r.size) }
-                            .width(min: 56, ideal: 56, max: 90)
+                            .width(min: size.min, ideal: size.ideal, max: size.max)
                         TableColumn("Generated") { r in Mono(text: r.date) }
-                            .width(min: 96, ideal: 96, max: 140)
+                            .width(min: generated.min, ideal: generated.ideal, max: generated.max)
                     }
                     .pageTableHeight(
                         rows: filteredReports.count, rowHeight: PageTableMetrics.reportRowHeight,
-                        columns: [240, 180, 44, 52, 56, 96])
+                        columns: [
+                            240, 180, sheets.ideal, devices.ideal, size.ideal, generated.ideal])
                     .scrollContentBackground(.hidden)
                     // Double-click or Return opens a report, as Open does.
                     .contextMenu(forSelectionType: Report.ID.self, menu: { selection in
