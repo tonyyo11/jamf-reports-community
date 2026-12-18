@@ -1,0 +1,133 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// What a surface says about the devices a scope left out (spec Design 7): a count, "could not
+/// be counted" for a number that was never read (never 0), the sources it could not read and the
+/// devices kept with no managed state, from one place.
+final class FleetScopeNoteTests: XCTestCase {
+
+    private func note(
+        macs: Int? = 4, mobile: Int? = 2, macsUnknown: Int? = nil, mobileUnknown: Int? = nil,
+        unreadable: Set<UnmanagedKeys.Source> = []
+    ) -> FleetScopeNote {
+        FleetScopeNote(
+            macsLeftOut: macs, mobileLeftOut: mobile, macsUnknown: macsUnknown,
+            mobileUnknown: mobileUnknown, unreadableSources: unreadable)
+    }
+
+    func testADayWithNoMarkerHasNoNote() {
+        XCTAssertNil(FleetScopeNote(recorded: nil))
+        let plain = DailySummary(
+            date: "2026-12-01", totalDevices: 3, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+        XCTAssertNil(plain.scopeNote)
+    }
+
+    func testCountsAreSaidPerPopulation() {
+        XCTAssertEqual(
+            note().sentences,
+            ["4 unmanaged Macs are left out of these figures.",
+             "2 unmanaged mobile devices are left out of these figures."])
+    }
+
+    func testSingularsAreWholeSentences() {
+        XCTAssertEqual(
+            note(macs: 1, mobile: 1, macsUnknown: 1, mobileUnknown: 1).sentences,
+            ["1 unmanaged Mac is left out of these figures.",
+             "1 Mac reports no managed state and is counted.",
+             "1 unmanaged mobile device is left out of these figures.",
+             "1 mobile device reports no managed state and is counted."])
+    }
+
+    func testAMeasuredZeroIsSaidAsZero() {
+        XCTAssertEqual(
+            note(macs: 0, mobile: nil).sentences,
+            ["0 unmanaged Macs are left out of these figures."])
+    }
+
+    func testACountNeverReadIsNeverZero() {
+        let text = note(macs: nil, mobile: nil).text
+        XCTAssertEqual(text, "Unmanaged Macs could not be counted this run.")
+        XCTAssertFalse(text.contains("0"))
+        var uncounted = note(macs: 3, mobile: nil)
+        uncounted.mobileUncounted = true
+        XCTAssertEqual(
+            uncounted.sentences,
+            ["3 unmanaged Macs are left out of these figures.",
+             "Unmanaged mobile devices could not be counted this run."])
+    }
+
+    func testAnUnreadableSourceIsNamedBesideTheCount() {
+        XCTAssertEqual(
+            note(mobile: nil, unreadable: [.computers]).sentences.last,
+            "Left-out Macs could not be fully counted: the computers inventory could not be read.")
+        XCTAssertEqual(
+            note(mobile: nil, unreadable: [.compliance]).sentences.last,
+            "Left-out Macs could not be fully counted: the device compliance list could not be read.")
+        XCTAssertEqual(note(mobile: nil, unreadable: [.computers, .compliance]).sentences.count, 3)
+    }
+
+    func testAWorkspaceWithoutMacsSaysNothingOfThem() {
+        var mobileOnly = note(macs: nil, mobile: 2)
+        mobileOnly.macsAbsent = true
+        XCTAssertEqual(mobileOnly.sentences, ["2 unmanaged mobile devices are left out of these figures."])
+    }
+
+    func testAScreenOfWholeFleetFiguresSaysOnlyThat() {
+        XCTAssertEqual(
+            FleetScopeNote.wholeFleet(["Compliance", "Agents"]).sentences,
+            ["These figures count every device, unmanaged ones included: Compliance and Agents."])
+    }
+
+    func testTheMarkerBuildsTheNote() throws {
+        let marker = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: nil, macsLeftOut: 5,
+            macsUnknown: 2, mobileUnknown: 1, unreadableSources: ["compliance"])
+        let built = try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: true))
+        XCTAssertEqual(built.macsLeftOut, 5)
+        XCTAssertNil(built.mobileLeftOut)
+        XCTAssertTrue(built.mobileUncounted, "mobile devices exist and the day keyed none")
+        XCTAssertEqual(built.unreadableSources, [.compliance])
+        XCTAssertEqual(built.mobileUnknown, 1)
+        let noMobile = try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: false))
+        XCTAssertFalse(noMobile.mobileUncounted)
+    }
+
+    func testTheLogLineIsEnglishWithTheCountsOrTheirAbsence() {
+        XCTAssertEqual(note().logLine, "unmanaged devices left out: Macs 4, mobile 2")
+        XCTAssertEqual(
+            note(macs: nil, mobile: nil, macsUnknown: 2).logLine,
+            "unmanaged devices left out: Macs could not be counted; kept with no managed state: Macs 2")
+        XCTAssertEqual(
+            note(mobile: nil, unreadable: [.computers]).logLine,
+            "unmanaged devices left out: Macs 4; could not read: computers")
+    }
+
+    func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
+        let marker = RecordedFleetScope(
+            macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,
+            unreadableSources: ["compliance", "computers"])
+        let back = try JSONDecoder().decode(
+            RecordedFleetScope.self, from: JSONEncoder().encode(marker))
+        XCTAssertEqual(back.mobileUnknown, 3)
+        XCTAssertEqual(back.unreadableSources, ["computers", "compliance"])
+    }
+
+    func testAMarkerFromAnotherMacIsBounded() throws {
+        let json = #"""
+        {"key":"unmanaged-out","securityWholeFleet":false,"mobileUnknown":-4,
+         "unreadableSources":["computers","<script>","computers"]}
+        """#
+        let marker = try JSONDecoder().decode(RecordedFleetScope.self, from: Data(json.utf8))
+        XCTAssertNil(marker.mobileUnknown)
+        XCTAssertEqual(marker.unreadableSources, ["computers"])
+    }
+
+    func testAMarkerWithoutTheNewFieldsEncodesAsBefore() throws {
+        let data = try JSONEncoder().encode(RecordedFleetScope(macsKey: "unmanaged-out"))
+        let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertFalse(text.contains("mobileUnknown"))
+        XCTAssertFalse(text.contains("unreadableSources"))
+    }
+}

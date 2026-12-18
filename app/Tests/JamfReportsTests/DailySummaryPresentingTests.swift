@@ -38,7 +38,8 @@ final class DailySummaryPresentingTests: XCTestCase {
         "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
         "RecordedFleetScope.macsBase", "RecordedFleetScope.securityWholeFleet",
         "RecordedFleetScope.macsLeftOut", "RecordedFleetScope.mobileLeftOut",
-        "RecordedFleetScope.macsUnknown",
+        "RecordedFleetScope.macsUnknown", "RecordedFleetScope.mobileUnknown",
+        "RecordedFleetScope.unreadableSources",
         "MSCPBandCounts.pass", "MSCPBandCounts.low", "MSCPBandCounts.medLow",
         "MSCPBandCounts.medium", "MSCPBandCounts.high", "MSCPBandCounts.noData",
         "Share.met", "Share.of",
@@ -96,7 +97,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.mobileFormFactorCounts", "MobileSummary.osCurrentBasis",
         // Compared bases and a base name from the app's own vocabulary, never a device.
         "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
-        "RecordedFleetScope.macsBase",
+        "RecordedFleetScope.macsBase", "RecordedFleetScope.unreadableSources",
         "MobileSummary.platforms", "LastSeenBuckets.mobilePlatforms", "RecordedStaleRule.basis",
         "ComputerChanges.currentStamp", "ComputerChanges.baselineStamp",
         "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule", "ComputerChanges.scope",
@@ -216,7 +217,8 @@ final class DailySummaryPresentingTests: XCTestCase {
             fleetScope: RecordedFleetScope(
                 key: plant("key"), macsKey: plant("key"), mobileKey: plant("key"),
                 macsBase: plant("base"), securityWholeFleet: true, macsLeftOut: 2,
-                mobileLeftOut: 1, macsUnknown: 3))
+                mobileLeftOut: 1, macsUnknown: 3, mobileUnknown: 2,
+                unreadableSources: [plant("source")]))
     }
 
     // MARK: Walk

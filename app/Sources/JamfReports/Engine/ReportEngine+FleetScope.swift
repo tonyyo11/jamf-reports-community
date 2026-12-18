@@ -18,6 +18,7 @@ struct SummaryScopeRun {
 
     var mobileKey: String?
     var mobileLeftOut: Int?
+    var mobileUnknown: Int?
     /// The `security` shares are whole fleet because their rows could not be recounted.
     var securityWholeFleet = false
 
@@ -45,6 +46,12 @@ struct SummaryScopeRun {
     var macsLeftOut: Int? { macsScoped ? keys?.unmanagedCount : nil }
     var macsUnknown: Int? { macsScoped ? keys?.unknownCount : nil }
 
+    /// The unreadable sources as the marker names them; nil when both read.
+    private static func names(of sources: Set<UnmanagedKeys.Source>) -> [String]? {
+        let named = UnmanagedKeys.Source.allCases.filter(sources.contains).map(\.rawValue)
+        return named.isEmpty ? nil : named
+    }
+
     /// The day's marker; nil with the switch off. A population this run could not scope has a
     /// nil key, which is its own basis.
     var recorded: RecordedFleetScope? {
@@ -57,7 +64,9 @@ struct SummaryScopeRun {
             macsBase: macsScoped
                 ? base + (totals?.aggregateAlreadyExcluded == true ? ":managed-only" : "") : nil,
             securityWholeFleet: securityWholeFleet,
-            macsLeftOut: macsLeftOut, mobileLeftOut: mobileLeftOut, macsUnknown: macsUnknown)
+            macsLeftOut: macsLeftOut, mobileLeftOut: mobileLeftOut, macsUnknown: macsUnknown,
+            mobileUnknown: mobileUnknown,
+            unreadableSources: macsScoped ? keys.flatMap { Self.names(of: $0.unreadable) } : nil)
     }
 }
 

@@ -114,6 +114,7 @@ extension SchoolFleetService.ScopedSnapshot {
             macsKey: macsKey, mobileKey: mobileKey,
             macsBase: macs.keyed ? SchoolFleetService.devicesKind : nil,
             macsLeftOut: macs.leftOut, mobileLeftOut: mobile.leftOut,
-            macsUnknown: macs.keyed ? macs.unknown : nil)
+            macsUnknown: macs.keyed ? macs.unknown : nil,
+            mobileUnknown: mobile.keyed ? mobile.unknown : nil)
     }
 }

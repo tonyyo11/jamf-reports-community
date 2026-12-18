@@ -185,7 +185,7 @@ struct FleetScope: Sendable, Equatable {
 /// both, by the same rules as `ComputerDateIndex` (a shared identifier matches nothing).
 struct UnmanagedKeys: Sendable {
     private let index: ComputerDateIndex
-    enum Source: Sendable, Hashable { case computers, compliance }
+    enum Source: String, Sendable, Hashable, CaseIterable { case computers, compliance }
 
     /// Every Mac either source lists.
     let macCount: Int
@@ -279,4 +279,10 @@ struct FleetScopeNote: Sendable, Equatable {
     var unmatched: Int?
     /// Figures that stay whole-fleet, named for the caption.
     var wholeFleetFigures: [String] = []
+    /// The workspace has no Macs: the note says nothing about them, where a nil `macsLeftOut`
+    /// would read "could not be counted".
+    var macsAbsent = false
+    /// Mobile devices exist and the scope could not tell any of them apart, so their
+    /// `mobileLeftOut` is nil because it could not be counted, not because there are none.
+    var mobileUncounted = false
 }

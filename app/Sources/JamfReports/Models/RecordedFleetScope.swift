@@ -24,11 +24,17 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
     var macsLeftOut: Int?
     var mobileLeftOut: Int?
     var macsUnknown: Int?
+    /// Mobile devices kept with no readable managed state, as `macsUnknown` for the Macs.
+    var mobileUnknown: Int?
+    /// The `computers` or `device-compliance` source the Mac count could not read (nil: both
+    /// read), so the caption says the left-out count is not complete.
+    var unreadableSources: [String]?
 
     init(
         key: String? = RecordedFleetScope.unmanagedOut, macsKey: String? = nil,
         mobileKey: String? = nil, macsBase: String? = nil, securityWholeFleet: Bool = false,
-        macsLeftOut: Int? = nil, mobileLeftOut: Int? = nil, macsUnknown: Int? = nil
+        macsLeftOut: Int? = nil, mobileLeftOut: Int? = nil, macsUnknown: Int? = nil,
+        mobileUnknown: Int? = nil, unreadableSources: [String]? = nil
     ) {
         self.key = key
         self.macsKey = macsKey
@@ -38,11 +44,13 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         self.macsLeftOut = macsLeftOut
         self.mobileLeftOut = mobileLeftOut
         self.macsUnknown = macsUnknown
+        self.mobileUnknown = mobileUnknown
+        self.unreadableSources = unreadableSources
     }
 
     private enum CodingKeys: String, CodingKey {
         case key, macsKey, mobileKey, macsBase, securityWholeFleet, macsLeftOut, mobileLeftOut,
-             macsUnknown
+             macsUnknown, mobileUnknown, unreadableSources
     }
 
     /// Never throws: a marker that does not read costs its day the comparison (every key reads
@@ -68,6 +76,12 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         macsLeftOut = count(.macsLeftOut)
         mobileLeftOut = count(.mobileLeftOut)
         macsUnknown = count(.macsUnknown)
+        mobileUnknown = count(.mobileUnknown)
+        // Only the two names the writer makes, once each: the list is shown, so it is bounded.
+        let named = ((try? container?.decodeIfPresent([String].self, forKey: .unreadableSources))
+            ?? nil) ?? []
+        let known = UnmanagedKeys.Source.allCases.map(\.rawValue).filter(named.contains)
+        unreadableSources = known.isEmpty ? nil : known
     }
 
     func encode(to encoder: Encoder) throws {
@@ -80,10 +94,14 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         try container.encodeIfPresent(macsLeftOut, forKey: .macsLeftOut)
         try container.encodeIfPresent(mobileLeftOut, forKey: .mobileLeftOut)
         try container.encodeIfPresent(macsUnknown, forKey: .macsUnknown)
+        try container.encodeIfPresent(mobileUnknown, forKey: .mobileUnknown)
+        try container.encodeIfPresent(unreadableSources, forKey: .unreadableSources)
     }
 
     /// Every count, for the summary's range check.
-    var counts: [Int] { [macsLeftOut, mobileLeftOut, macsUnknown].compactMap { $0 } }
+    var counts: [Int] {
+        [macsLeftOut, mobileLeftOut, macsUnknown, mobileUnknown].compactMap { $0 }
+    }
 }
 
 /// Which population a figure counts, and so which part of a day's scope is its basis.

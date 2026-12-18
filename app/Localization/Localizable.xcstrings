@@ -14065,6 +14065,46 @@
         }
       }
     },
+    "%lld Mac reports no managed state and is counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac meldet keinen Verwaltungsstatus und wird mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no informa de su estado de gestión y se cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac ne signale aucun état de gestion et est compté."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non segnala lo stato di gestione ed è conteggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理状態を報告しない Mac %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac não informa o estado de gerenciamento e é contado."
+          }
+        }
+      }
+    },
     "%lld Mac score card" : {
       "localizations" : {
         "de" : {
@@ -14559,6 +14599,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs saíram desde então; eles não estão na lista atual"
+          }
+        }
+      }
+    },
+    "%lld Macs report no managed state and are counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs melden keinen Verwaltungsstatus und werden mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no informan de su estado de gestión y se cuentan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac ne signalent aucun état de gestion et sont comptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non segnalano lo stato di gestione e sono conteggiati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理状態を報告しない Mac %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs não informam o estado de gerenciamento e são contados."
           }
         }
       }
@@ -19305,6 +19385,46 @@
         }
       }
     },
+    "%lld mobile device reports no managed state and is counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mobilgerät meldet keinen Verwaltungsstatus und wird mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo móvil no informa de su estado de gestión y se cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil mobile ne signale aucun état de gestion et est compté."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo mobile non segnala lo stato di gestione ed è conteggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理状態を報告しないモバイルデバイス %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo móvel não informa o estado de gerenciamento e é contado."
+          }
+        }
+      }
+    },
     "%lld mobile devices" : {
       "localizations" : {
         "de" : {
@@ -19341,6 +19461,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld dispositivos móveis"
+          }
+        }
+      }
+    },
+    "%lld mobile devices report no managed state and are counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mobilgeräte melden keinen Verwaltungsstatus und werden mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos móviles no informan de su estado de gestión y se cuentan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils mobiles ne signalent aucun état de gestion et sont comptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivi mobili non segnalano lo stato di gestione e sono conteggiati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理状態を報告しないモバイルデバイス %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos móveis não informam o estado de gerenciamento e são contados."
           }
         }
       }
@@ -25199,6 +25359,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld não gerenciados"
+          }
+        }
+      }
+    },
+    "%lld unmanaged Mac is left out of these figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwalteter Mac ist in diesen Zahlen nicht enthalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no gestionado está excluido de estas cifras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non géré est exclu de ces chiffres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non gestito è escluso da questi dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外の Mac %lld 台は、これらの数値から除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac não gerenciado está excluído destes números."
+          }
+        }
+      }
+    },
+    "%lld unmanaged Macs are left out of these figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltete Macs sind in diesen Zahlen nicht enthalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no gestionados están excluidos de estas cifras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non gérés sont exclus de ces chiffres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non gestiti sono esclusi da questi dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外の Mac %lld 台は、これらの数値から除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs não gerenciados estão excluídos destes números."
+          }
+        }
+      }
+    },
+    "%lld unmanaged mobile device is left out of these figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltetes Mobilgerät ist in diesen Zahlen nicht enthalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo móvil no gestionado está excluido de estas cifras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareil mobile non géré est exclu de ces chiffres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo mobile non gestito è escluso da questi dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のモバイルデバイス %lld 台は、これらの数値から除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivo móvel não gerenciado está excluído destes números."
+          }
+        }
+      }
+    },
+    "%lld unmanaged mobile devices are left out of these figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht verwaltete Mobilgeräte sind in diesen Zahlen nicht enthalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos móviles no gestionados están excluidos de estas cifras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils mobiles non gérés sont exclus de ces chiffres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivi mobili non gestiti sono esclusi da questi dati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のモバイルデバイス %lld 台は、これらの数値から除外されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dispositivos móveis não gerenciados estão excluídos destes números."
           }
         }
       }
@@ -92717,6 +93037,86 @@
         }
       }
     },
+    "Left-out Macs could not be fully counted: the computers inventory could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgeschlossenen Macs konnten nicht vollständig gezählt werden: Das Computerinventar konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron contar por completo los Mac excluidos: no se pudo leer el inventario de ordenadores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac exclus n’ont pas pu être comptés entièrement : l’inventaire des ordinateurs n’a pas pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I Mac esclusi non sono stati contati per intero: l’inventario dei computer non è leggibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除外された Mac を完全には数えられませんでした。コンピュータのインベントリを読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contar por completo os Macs excluídos: o inventário de computadores não pôde ser lido."
+          }
+        }
+      }
+    },
+    "Left-out Macs could not be fully counted: the device compliance list could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgeschlossenen Macs konnten nicht vollständig gezählt werden: Die Liste zur Gerätekonformität konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron contar por completo los Mac excluidos: no se pudo leer la lista de conformidad de dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac exclus n’ont pas pu être comptés entièrement : la liste de conformité des appareils n’a pas pu être lue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I Mac esclusi non sono stati contati per intero: l’elenco di conformità dei dispositivi non è leggibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除外された Mac を完全には数えられませんでした。デバイスのコンプライアンス一覧を読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contar por completo os Macs excluídos: a lista de conformidade dos dispositivos não pôde ser lida."
+          }
+        }
+      }
+    },
     "Legacy Test EA" : {
       "localizations" : {
         "de" : {
@@ -156411,6 +156811,46 @@
         }
       }
     },
+    "These figures count every device, unmanaged ones included: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Zahlen zählen alle Geräte, auch nicht verwaltete: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas cifras cuentan todos los dispositivos, incluidos los no gestionados: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces chiffres comptent tous les appareils, y compris les non gérés : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi dati contano tutti i dispositivi, compresi quelli non gestiti: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの数値は、管理対象外を含むすべてのデバイスを数えています: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes números contam todos os dispositivos, inclusive os não gerenciados: %@."
+          }
+        }
+      }
+    },
     "These profiles share one Jamf Account integration's client ID and secret. Removing a profile here changes only this grouping." : {
       "localizations" : {
         "de" : {
@@ -162682,6 +163122,46 @@
         }
       }
     },
+    "Unmanaged Macs could not be counted this run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Macs konnten in diesem Lauf nicht gezählt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron contar los Mac no gestionados en esta ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac non gérés n’ont pas pu être comptés lors de cette exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile contare i Mac non gestiti in questa esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今回の実行では、管理対象外の Mac を数えられませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contar os Macs não gerenciados nesta execução."
+          }
+        }
+      }
+    },
     "Unmanaged devices are left out from this day. Before, every device counted, and those days could not be counted again." : {
       "localizations" : {
         "de" : {
@@ -162878,6 +163358,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não gerenciados excluídos"
+          }
+        }
+      }
+    },
+    "Unmanaged mobile devices could not be counted this run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Mobilgeräte konnten in diesem Lauf nicht gezählt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron contar los dispositivos móviles no gestionados en esta ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les appareils mobiles non gérés n’ont pas pu être comptés lors de cette exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile contare i dispositivi mobili non gestiti in questa esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今回の実行では、管理対象外のモバイルデバイスを数えられませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contar os dispositivos móveis não gerenciados nesta execução."
           }
         }
       }

@@ -952,6 +952,7 @@ struct ReportEngine: Sendable {
         var mobile: MobileSummary? = nil
         var mobileKey: String? = nil
         var mobileLeftOut: Int? = nil
+        var mobileUnknown: Int? = nil
         if let mobileData = cachedData(kind: "mobile-devices-list") {
             mobileDeviceCount = MobileFleetService.deviceCount(fromMobileDevicesListData: mobileData)
             // Read past `cachedData` so the scan does not join the digest's sources.
@@ -968,6 +969,7 @@ struct ReportEngine: Sendable {
                 let kept = scope.partition(inventory, managed: MobileSummary.managedFlag(of:))
                 mobileKey = RecordedFleetScope.unmanagedOut
                 mobileLeftOut = kept.leftOut
+                mobileUnknown = kept.unknown
                 mobileDeviceCount = kept.kept.count
                 mobile = mobileFigures(kept.kept, updateFailures: scan, now: now)
             } else {
@@ -985,6 +987,7 @@ struct ReportEngine: Sendable {
                     dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now) : nil)
         scopeRun.mobileKey = mobileKey
         scopeRun.mobileLeftOut = mobileLeftOut
+        scopeRun.mobileUnknown = mobileUnknown
         // The Mac aggregate is the whole fleet; a figure of the kept Macs reads `totalDevices`.
         let aggregateMacs = totalDevices
         let wholeMacs = scopeRun.wholeMacs
