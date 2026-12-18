@@ -27,6 +27,10 @@ struct PageScaffold<Content: View>: View {
     /// clipping. Layout changes touching this component should be verified here.
     nonisolated static var minSupportedWidth: CGFloat { 640 }
 
+    /// The gap between the stacked blocks, and under a pinned part header, unless a page asks for
+    /// another spacing.
+    private static var defaultSpacing: CGFloat { 20 }
+
     private let spacing: CGFloat
     private let content: Content
     @Environment(\.partHeader) private var partHeader
@@ -36,7 +40,7 @@ struct PageScaffold<Content: View>: View {
     ///   - spacing: Vertical spacing between stacked content blocks. Defaults to
     ///     20, the value every migrated dashboard used.
     ///   - content: The page body, including its `PageHeader`.
-    init(spacing: CGFloat = 20, @ViewBuilder content: () -> Content) {
+    init(spacing: CGFloat = PageScaffold.defaultSpacing, @ViewBuilder content: () -> Content) {
         self.spacing = spacing
         self.content = content()
     }
@@ -49,7 +53,9 @@ struct PageScaffold<Content: View>: View {
                 content.environment(\.partHeader, nil).environment(\.partLead, nil)
             }
             .padding(EdgeInsets(
-                top: partHeader == nil ? Theme.Metrics.pagePadTop : spacing,
+                // Under the pinned switcher the gap is the same on every part, not the page's own
+                // tighter spacing (Report History 16, Run History 14), so kickers line up.
+                top: partHeader == nil ? Theme.Metrics.pagePadTop : Self.defaultSpacing,
                 leading: Theme.Metrics.pagePadH,
                 bottom: Theme.Metrics.pagePadBottom,
                 trailing: Theme.Metrics.pagePadH
