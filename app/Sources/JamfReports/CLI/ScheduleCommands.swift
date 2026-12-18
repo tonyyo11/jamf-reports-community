@@ -164,8 +164,13 @@ struct Schedules: AsyncParsableCommand {
             WorkspaceStore.bootstrapTickerHeadless()
             print("saved \(record.label)")
             CLIRun.write(
-                "[info] background item: \(SMAppServiceRegistrar().status.rawValue); "
-                    + "first wake expected within 5 minutes\n", to: .standardError)
+                Self.statusLine(SMAppServiceRegistrar().status) + "\n", to: .standardError)
+        }
+
+        /// A wake is expected only from a registered, approved item.
+        static func statusLine(_ status: TickerStatus) -> String {
+            "[info] background item: \(status.rawValue)"
+                + (status.isRunning ? "; first wake expected within 5 minutes" : "")
         }
     }
 

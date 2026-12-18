@@ -11,20 +11,24 @@ enum TickerWakeCheck {
     /// stored schedules are old enough to have had one: `lastTick` joins the rule because a
     /// `schedules run` stamps it and an upgrade leaves `lastWake` nil on a working agent. A Mac
     /// with managed schedules only has no store to date, so it warns only on two stale stamps.
+    /// `blocked` is the latest wake a run holding the lock turned away (`.tick.blocked`), which
+    /// stamps neither: during a long collect it is the wake.
     static func line(
-        status: TickerStatus, state: TickState, storeModified: Date?, now: Date
+        status: TickerStatus, state: TickState, storeModified: Date?, now: Date,
+        blocked: Date? = nil
     ) -> String {
         func stale(_ stamp: Date?) -> Bool {
             stamp.map { now.timeIntervalSince($0) > staleAfter } ?? true
         }
         let prefix = "ticker: \(status.rawValue)"
-        let wake = state.lastWake.map { "last wake \($0.formatted(.iso8601))" }
-        if let wake, !stale(state.lastWake) { return "\(prefix), \(wake)" }
+        let lastWake = [state.lastWake, blocked].compactMap { $0 }.max()
+        let wake = lastWake.map { "last wake \($0.formatted(.iso8601))" }
+        if let wake, !stale(lastWake) { return "\(prefix), \(wake)" }
         let silent: Bool
         if let storeModified {
             silent = stale(state.lastTick) && now.timeIntervalSince(storeModified) > staleAfter
         } else {
-            silent = state.lastWake != nil && state.lastTick != nil && stale(state.lastTick)
+            silent = lastWake != nil && state.lastTick != nil && stale(state.lastTick)
         }
         guard silent else { return "\(prefix), \(wake ?? "no wake recorded yet")" }
         return "[warn] \(prefix), \(wake ?? "no wake recorded"); log out and in, or restart, "
@@ -36,12 +40,14 @@ enum TickerWakeCheck {
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         state: TickState = TickState.load(),
         storeURL: URL = ScheduleStore.defaultURL,
+        blocked: Date? = TickLock.latestBlocked(),
         now: Date = Date()
     ) {
         let modified = (try? FileManager.default.attributesOfItem(atPath: storeURL.path))?[
             .modificationDate] as? Date
         let text = line(
-            status: registrar.status, state: state, storeModified: modified, now: now)
+            status: registrar.status, state: state, storeModified: modified, now: now,
+            blocked: blocked)
         CLIRun.write(text + "\n", to: .standardError)
     }
 }

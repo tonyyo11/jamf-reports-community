@@ -117,6 +117,35 @@ final class RunTickTests: XCTestCase {
         XCTAssertTrue(line(wake: old, tick: old, store: nil).hasPrefix("[warn]"))
     }
 
+    /// A run holding the lock past ten minutes turns every wake away; those stamp only
+    /// `.tick.blocked`, which still counts as a wake.
+    func testAWakeALongRunTurnedAwayIsAWake() throws {
+        var state = TickState()
+        state.lastWake = now.addingTimeInterval(-3_600)
+        state.lastTick = state.lastWake
+        let text = TickerWakeCheck.line(
+            status: .enabled, state: state, storeModified: now.addingTimeInterval(-7_200),
+            now: now, blocked: now.addingTimeInterval(-120))
+        XCTAssertTrue(text.hasPrefix("ticker: enabled, last wake"), text)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("blocked-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        XCTAssertNil(TickLock.latestBlocked(url: url))
+        TickLock.noteBlocked(url: url, now: now.addingTimeInterval(-600))
+        TickLock.noteBlocked(url: url, now: now)
+        XCTAssertEqual(TickLock.latestBlocked(url: url), now)
+        XCTAssertNotNil(TickLock.takeBlockedSince(url: url), "the reader leaves the stamp")
+    }
+
+    func testSchedulesAddPromisesAWakeOnlyFromAnEnabledItem() {
+        XCTAssertTrue(Schedules.Add.statusLine(.enabled).contains("within 5 minutes"))
+        for status in [TickerStatus.requiresApproval, .notRegistered, .unavailable] {
+            XCTAssertEqual(
+                Schedules.Add.statusLine(status), "[info] background item: \(status.rawValue)")
+        }
+    }
+
     /// A due run holds the tick's lock, so the workspace passes inside it may rewrite files.
     func testADueRunSeesTheLockHeld() async throws {
         let seen = Counter()

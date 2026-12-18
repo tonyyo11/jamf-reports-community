@@ -1040,6 +1040,13 @@ struct TickLock: Sendable {
         }
     }
 
+    /// The latest refused wake, leaving the stamp for the run that gets in: a wake a long run
+    /// turned away is still a wake (`TickerWakeCheck`).
+    static func latestBlocked(url: URL = defaultBlockedURL) -> Date? {
+        guard let lines = stampLines(at: url, warn: { _ in }) else { return nil }
+        return (lines.count > 1 ? lines[1] : lines.first).flatMap(ISO8601Time.parse)
+    }
+
     /// Read and clear the stamp; nil when no wake was blocked since the last wake that took the
     /// lock, or when the stamp cannot be read (warned). A stamp from an earlier build (one or
     /// two lines) reads as no gap, its one line as both the first and the latest.
