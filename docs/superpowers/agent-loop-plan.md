@@ -24,6 +24,11 @@ and [JSON](archive/agent-loop-eval/2026-10-28-waves-0-6.json).
 | 4 | Ledger line format (one line per event) so the eval parses cleanly | n/a | Written in the plan's SDD section | Pending: next ledger reports no unreadable task lines. |
 | 5 | Personal `vm-test` skill (not in this repository) | `fold` | Written; checked against a stub `tart` only | Pending: first real VM run. |
 | 6 | `wave-review`: a wave's reviewer and security-reviewer seats run as one workflow; dead seats listed for hand dispatch | `as-tool` (same seats, new dispatcher) | Written | Pending: next wave. Expect no change in verdicts or tags; the check is no uncovered seat ledgered as reviewed and no review lost. |
+| 7 | Skills `verify` and `format-diff`: the CLI smoke test on the fixtures, and a shape diff of workbook, HTML headings, CLI help, config keys and catalog keys between two refs | `fold` | Landed | Pending: next scored wave. Expect no change in rounds or findings; the check is an unannounced layout change caught by the diff before review rather than by a reviewer. |
+| 8 | Visual-reviewer seat, checklist class 20 and the `render-previews` skill that fills the seat's PNG folder | `as-tool` (new seat), `fold` (renders) | Landed; the seat is newer than the baseline, so `loop-eval` counts its line as a review | Pending: score the first wave that uses it before comparing review counts. |
+| 9 | `gt-check`: a second opinion on new catalog translations from General Translation, until fluent reviewers take part | `fold` | Landed; reports only, never writes the catalog | Pending: first run before an RC. |
+| 10 | `wave-review` records class counts on each ledger line and takes `disprove: true`, a second pass that tries to refute each MUST-FIX and SHOULD-FIX | `as-tool` | Landed; `disprove` off by default | Pending: run `disprove` for one wave and compare the controller's rejections with and without it. |
+| 11 | Build waves as one Workflow in 3.0: one agent per spec step, then code and honesty review seats in parallel, a fix agent and a gate agent | `as-tool` (one-shot seats) | In use for 3.0 | Pending: not scored with `loop-eval`. |
 
 ## Break map
 
