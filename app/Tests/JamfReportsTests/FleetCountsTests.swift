@@ -45,6 +45,34 @@ final class FleetCountsTests: XCTestCase {
         }
     }
 
+    func testTheScopeLeavesUnmanagedMobileDevicesOutOfEveryRowAndItsLink() {
+        let scope = FleetScope(excludesUnmanaged: true)
+        let devices = [
+            device("a", managed: true, supervised: true, method: "Institutional"),
+            device("b", managed: true, supervised: false, method: "Institutional"),
+            device("c", managed: false, supervised: true, method: "Institutional"),
+            device("d", managed: false, supervised: nil),
+            device("e", managed: nil, supervised: true),
+        ]
+        let rows = FleetCounts.supervisionRows(devices, scope: scope)
+        XCTAssertEqual(counts(rows), ["Supervised": 1, "Unsupervised": 1, "Unknown": 1],
+                       "the Unmanaged row is dropped and no unmanaged device is in another")
+        for row in rows {
+            XCTAssertEqual(row.query?.apply(to: devices, resolved: .none).total, row.count,
+                           "a row's link lists what it counts")
+        }
+        let card = FleetCounts(devices: devices, isSchool: false, scope: scope)
+        guard case .rows(let enrollment, let total)? = card.enrollment else {
+            return XCTFail("no enrollment card")
+        }
+        XCTAssertEqual(total, 3)
+        XCTAssertEqual(enrollment.map(\.count), [2, 1], "Institutional 2 and one reporting none")
+        XCTAssertEqual(
+            FleetCounts(devices: devices, isSchool: false).enrollment.map { card -> Int in
+                if case .rows(_, let total) = card { total } else { 0 }
+            }, 5)
+    }
+
     func testEnrollmentRowsLinkOnTheRawValueForMobileOnly() {
         let devices = [
             device("a", managed: true, supervised: true, method: "Institutional"),

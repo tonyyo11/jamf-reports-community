@@ -229,7 +229,8 @@ struct ProtectView: View {
             devices: store.devices,
             inventory: workspace.environmentProducts.isSchool
                 ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro,
-            withheld: store.layerWithheld[.protect], opens: workspace.opensDeviceList)
+            withheld: store.layerWithheld[.protect], opens: workspace.opensDeviceList,
+            scope: store.fleetScope)
         let key = noRecordKey
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == noRecordKey },
@@ -237,7 +238,7 @@ struct ProtectView: View {
                 ProtectPartModel.noRecordLines(
                     devices: inputs.devices, inventory: inputs.inventory,
                     withheldHours: inputs.withheld, opensDeviceList: inputs.opens,
-                    hasInventory: true)
+                    hasInventory: true, scope: inputs.scope)
             }
         ) else { return }
         noRecord = made

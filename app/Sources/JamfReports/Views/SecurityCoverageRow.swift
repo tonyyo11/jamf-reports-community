@@ -38,7 +38,9 @@ struct SecurityCoverageRow: View {
                 .foregroundStyle(Theme.Colors.fg)
             figureRow(SecurityCoverageText.lineTitle(line.kind), line.devices)
             figureRow(
-                SecurityCoverageText.managedLabel, line.managed,
+                line.leftOut == nil
+                    ? SecurityCoverageText.managedLabel : SecurityCoverageText.leftOutLabel,
+                line.leftOut ?? line.managed,
                 note: line.managedNotReported > 0
                     ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil)
             ForEach(line.layers, id: \.layer) { layer in layerRow(layer) }
