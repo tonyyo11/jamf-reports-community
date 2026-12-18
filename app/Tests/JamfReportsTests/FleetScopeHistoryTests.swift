@@ -472,6 +472,13 @@ final class FleetScopeHistoryTests: XCTestCase {
             existing: fresh(nil, devices: 0), fresh: unread))
     }
 
+    func testAnUncountedDayIsNotFrozenByASecondUncountedRun() {
+        let first = fresh(Self.uncounted, devices: 80)
+        let later = fresh(Self.uncounted, devices: 80, live: true)
+        XCTAssertTrue(ReportEngine.freshSummaryIsBetter(existing: first, fresh: later),
+                      "a source the later run landed must not wait for tomorrow")
+    }
+
     func testAMobileOnlyRunDoesNotReplaceADayThatCountedMacsUnlessItLeftThemOut() {
         let existing = day("2026-12-02")
         let noMacs = fresh(nil, devices: 0, live: true)

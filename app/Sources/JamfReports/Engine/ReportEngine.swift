@@ -609,9 +609,12 @@ struct ReportEngine: Sendable {
         if !freshMeasuredMacs, existing.totalDevices > 0 { return false }
         // A run that could not tell which Macs are unmanaged (`computers` unreadable) never
         // replaces a day that counted them, whatever else it landed: its figures are over a
-        // population it could not name. Before the early returns below.
-        if let scope = fresh.fleetScope, scope.macsKey == nil,
-           existing.totalDevices > 0 || existing.fleetScope?.macsKey != nil { return false }
+        // population it could not name. Before the early returns below. A day that was itself
+        // uncounted has nothing to protect: refusing there would freeze it, and every other
+        // figure of the day, at the first run.
+        let existingCountedMacs = existing.fleetScope == nil
+            ? existing.totalDevices > 0 : existing.fleetScope?.macsKey != nil
+        if let scope = fresh.fleetScope, scope.macsKey == nil, existingCountedMacs { return false }
         // The setting changed since the morning's run: that day's figures count other devices
         // than the setting now asks for, and a rewrite is the only way they agree with it.
         let differs = fresh.scopeDiffers(from: existing)
