@@ -63,6 +63,12 @@ final class FleetScopeScreensTests: XCTestCase {
 
     // MARK: - Security Posture
 
+    func testTheScoreFactorsCardSaysWhatItsSharesLeaveOut() {
+        // setUp saved the switch on in this workspace's config.yaml.
+        let note = ScoreFactorsSnapshot.load(profile: profile).scopeNote
+        XCTAssertEqual(note?.sentences.first, "4 unmanaged Macs are left out of these figures.")
+    }
+
     func testSecurityPostureCountsTheKeptMacsAndScoresAsTheSummaryDoes() throws {
         let kept = try summary(exclude: true)
         let posture = SecurityPostureService.load(profile: profile, scope: Self.on)

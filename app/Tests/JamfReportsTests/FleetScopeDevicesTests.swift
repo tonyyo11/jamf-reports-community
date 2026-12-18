@@ -168,5 +168,17 @@ final class FleetScopeDevicesTests: XCTestCase {
     func testTheDefaultRulesAreTheWholeFleet() {
         XCTAssertFalse(rules(exclude: false).excludeUnmanaged)
         XCTAssertEqual(FleetDeviceStore().fleetScope, .whole)
+        XCTAssertNil(FleetDeviceStore().loadedScope, "no load, no saved scope to compare")
+    }
+
+    func testRulesFromAnUnreadableConfigSayTheMacsCouldNotBeCounted() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let made = WorkspaceStore(demoMode: true).deviceRules(overLevel: [], scope: unreadable)
+        XCTAssertFalse(made.excludeUnmanaged)
+        XCTAssertTrue(made.scope.unreadable)
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(nil, saved: made.scope)?.sentences,
+            ["Unmanaged Macs could not be counted this run."])
     }
 }
