@@ -213,6 +213,9 @@ struct UnmanagedKeys: Sendable {
     let unmanagedCount: Int
     /// Placed Macs with no parseable flag in either source.
     let unknownCount: Int
+    /// Macs the join cannot place (no identifier, or one another Mac shares): kept whatever
+    /// their flag says, so a note names them.
+    var unplacedCount: Int { macCount - placedCount }
     /// A source the caller could not read: the counts come from the other one alone, and the
     /// screen says they could not be fully counted.
     let unreadable: Set<Source>

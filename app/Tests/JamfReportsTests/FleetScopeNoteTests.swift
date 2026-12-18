@@ -146,6 +146,33 @@ final class FleetScopeNoteTests: XCTestCase {
             "unmanaged devices left out: Macs 4; could not read: computers")
     }
 
+    func testARunNamesTheMacsItsJoinCouldNotPlace() throws {
+        let dir = TestFixtures.dir("fleet-scope")
+        func rows(_ kind: String) throws -> [[String: Any]] {
+            let data = try Data(contentsOf: dir.appendingPathComponent("\(kind)/\(kind).json"))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        }
+        let on = FleetScope(excludesUnmanaged: true)
+        let keys = on.unmanagedKeys(
+            computers: try rows("computers"), compliance: try rows("device-compliance"))
+        // Macs 7 and 8 share a serial, so the join places neither by it.
+        let run = SummaryScopeRun(
+            scope: on, keys: keys, aggregate: 30, base: "security", overview: try rows("overview"))
+        let note = try XCTUnwrap(FleetScopeNote(run: run))
+        XCTAssertEqual(note.unmatched, 2)
+        XCTAssertTrue(note.sentences.contains(
+            "2 Macs could not be matched by serial or Jamf ID and are counted."))
+        XCTAssertTrue(note.logLine.hasSuffix("; kept unmatched: Macs 2"))
+        XCTAssertNil(FleetScopeNote(run: SummaryScopeRun(
+            scope: .whole, keys: nil, aggregate: 30, base: "security", overview: nil)))
+        var one = note
+        one.unmatched = 1
+        XCTAssertTrue(one.sentences.contains(
+            "1 Mac could not be matched by serial or Jamf ID and is counted."))
+        one.unmatched = 0
+        XCTAssertFalse(one.text.contains("matched"))
+    }
+
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
         let marker = RecordedFleetScope(
             macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,

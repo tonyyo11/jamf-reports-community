@@ -14025,6 +14025,46 @@
         }
       }
     },
+    "%lld Mac could not be matched by serial or Jamf ID and is counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac konnte nicht über Seriennummer oder Jamf-ID zugeordnet werden und wird mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no se pudo asociar por número de serie ni por ID de Jamf y se cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac n’a pas pu être associé par numéro de série ou ID Jamf et est compté."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non è stato abbinato per numero di serie o ID Jamf ed è conteggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリアル番号または Jamf ID で照合できなかった Mac %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac não pôde ser associado por número de série ou ID do Jamf e é contado."
+          }
+        }
+      }
+    },
     "%lld Mac is on a macOS version the feed no longer lists, so it is not judged." : {
       "localizations" : {
         "de" : {
@@ -14519,6 +14559,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs estão em uma versão do macOS que o feed não lista mais, então não são avaliados."
+          }
+        }
+      }
+    },
+    "%lld Macs could not be matched by serial or Jamf ID and are counted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs konnten nicht über Seriennummer oder Jamf-ID zugeordnet werden und werden mitgezählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no se pudieron asociar por número de serie ni por ID de Jamf y se cuentan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac n’ont pas pu être associés par numéro de série ou ID Jamf et sont comptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non sono stati abbinati per numero di serie o ID Jamf e sono conteggiati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シリアル番号または Jamf ID で照合できなかった Mac %lld 台は、数に含まれています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs não puderam ser associados por número de série ou ID do Jamf e são contados."
           }
         }
       }

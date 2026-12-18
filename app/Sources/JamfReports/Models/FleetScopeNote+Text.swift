@@ -22,6 +22,15 @@ extension FleetScopeNote {
             mobileUncounted: hasMobile && recorded.mobileKey == nil)
     }
 
+    /// The note a run supports, with the Macs its join could not place, which the day's marker
+    /// does not record. Every surface that builds its note from a run calls this.
+    init?(run: SummaryScopeRun, hasMobile: Bool = false, wholeFleet: [String] = []) {
+        self.init(
+            recorded: run.recorded, hasMacs: run.wholeMacs > 0, hasMobile: hasMobile,
+            wholeFleet: wholeFleet)
+        unmatched = run.macsUnmatched
+    }
+
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
     /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
     /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).
@@ -66,6 +75,11 @@ extension FleetScopeNote {
                 ? L("\(unknown) Mac reports no managed state and is counted.")
                 : L("\(unknown) Macs report no managed state and are counted."))
         }
+        if let unmatched, unmatched > 0 {
+            lines.append(unmatched == 1
+                ? L("\(unmatched) Mac could not be matched by serial or Jamf ID and is counted.")
+                : L("\(unmatched) Macs could not be matched by serial or Jamf ID and are counted."))
+        }
         if unreadableSources.contains(.computers) {
             lines.append(L("Left-out Macs could not be fully counted: the computers inventory could not be read."))
         }
@@ -105,6 +119,7 @@ extension FleetScopeNote {
         let kept = [("Macs", macsUnknown), ("mobile", mobileUnknown)]
             .compactMap { name, value in value.flatMap { $0 > 0 ? "\(name) \($0)" : nil } }
         if !kept.isEmpty { line += "; kept with no managed state: " + kept.joined(separator: ", ") }
+        if let unmatched, unmatched > 0, !macsAbsent { line += "; kept unmatched: Macs \(unmatched)" }
         let unread = unreadableSources.map(\.rawValue).sorted()
         if !unread.isEmpty { line += "; could not read: " + unread.joined(separator: ", ") }
         return line
