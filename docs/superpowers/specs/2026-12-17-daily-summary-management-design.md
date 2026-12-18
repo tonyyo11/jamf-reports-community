@@ -325,7 +325,7 @@ The house rule is that a value is Optional until a source reports it.
 
 | Workspace | Summary | Trends | Alert keys |
 |---|---|---|---|
-| Jamf Pro (cloud or on-prem) with Macs | `management` when the `computers` snapshot landed this run, or is within `max_cache_age_hours`, and judged a pair | four lines under Macs, once a loaded day has them; never score cards | four keys; absent never fires |
+| Jamf Pro (cloud or self-hosted) with Macs | `management` when the `computers` snapshot landed this run, or is within `max_cache_age_hours`, and judged a pair | four lines under Macs, once a loaded day has them; never score cards | four keys; absent never fires |
 | Jamf Pro, mobile devices only | no object (no `computers` rows) | not offered (no day carries them) | never fire |
 | Jamf School (with or without Protect) | no object (finalize gates on Jamf Pro; Decision 5) | not offered (`managementMetricsOffered` false; `schoolMetrics` unchanged) | never fire |
 | Protect-only | no object | not offered (no Jamf Pro) | never fire |

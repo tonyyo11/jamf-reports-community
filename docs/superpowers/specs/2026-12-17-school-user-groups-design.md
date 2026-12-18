@@ -37,7 +37,7 @@ PDF get nothing. Only a Jamf School workspace collects or shows it.
 | P12 | School workbook count cells read an absent count as 0, because `intField` returns 0. `Worksheet.writeCount` is the house seam that writes a dash instead. | read | `Engine/SchoolDashboard.swift:736-745` (`intField`), `:754-756` (`countFrom`). Five write sites (`:249`, `:304`, `:306`, `:443`, `:444`) and one sort (`:244`). The seam is `Engine/OOXMLWriter.swift:176-179`. |
 | P13 | Tests pin the School tab order, and Blueprints is a precedent for a tab inserted mid-list. Workbook generation runs inside `Localization.english`. | read | `Tests/.../Engine/SchoolDashboardTests.swift:579-587`, `:524-528`, `:611`. `Services/CLIBridge.swift:661-662`. |
 | P14 | Neither the card nor the School Overview has a `#Preview`. | read | `rg '#Preview'` over the two view files found nothing. |
-| P15 | The two `CLICommand` School cases have no production caller; only tests use them. Every School collect argv is a matrix row. | read | `Services/CLICommand.swift:47-51`. `rg 'schoolDepDevicesList\|schoolIBeaconsList'` hits only tests. |
+| P15 | The two `CLICommand` School cases have no non-test caller; only tests use them. Every School collect argv is a matrix row. | read | `Services/CLICommand.swift:47-51`. `rg 'schoolDepDevicesList\|schoolIBeaconsList'` hits only tests. |
 | P16 | Jamf Pro has its own user-group commands (`pro classic-user-groups list`, `pro static-user-groups list`), and the app collects neither. | proven | The P1 lookup, plus `rg 'user-groups\|userGroups\|user_groups'` over the app sources, which found nothing. |
 | P17 | `planSchoolCollect` has eight callers: three in sources and five test files. | proven | `rg 'planSchoolCollect\('`: `Engine/ReportEngine.swift:4690`, `Services/CollectSourcesPlan.swift:127`, `App/HeadlessRun.swift:1115` (`school-check`), and `CollectPlanTests`, `SchoolCollectPlanTests`, `SplitCollectTests`, `SchoolDeviceScanTests`, `CLISubcommandTests` (through `schoolSnapshotLines`). |
 | P19 | A failed School source always reads Partial: `schoolCollect` appends it to `unlanded`, `reportUnlanded` writes the `[partial]` line, and Run History reads any `[partial]` as a partial run. The Jamf Pro path avoids this for a refusal through `StateFileStore.isAdvisory`, which keys on `notSetUpOnExit4Kinds` (Jamf Pro kinds), and `planSchoolCollect` takes a timeout hold but no advisory hold. | read | `Engine/ReportEngine.swift:4780-4790` (`unlanded.append`), `:4884-4892` (`reportUnlanded`), `:795-799` (`unlandedSourcesLine`), `Services/RunHistoryService.swift:239-241` (`isPartialRun`); `Services/StateFileStore.swift:200-212`; the Pro advisory branch at `Engine/ReportEngine.swift:3699-3703` and its plan hold at `:2652-2654`; `Engine/ReportEngine+CollectPlan.swift:545-549`. |
@@ -72,7 +72,7 @@ PDF get nothing. Only a Jamf School workspace collects or shows it.
 - (b) Add a `CLICommand` case and build the row from it.
 
 Recommend **(a)**. The CLAUDE.md rule covers new jamf-cli *wrappers*. Every School collect argv
-is a matrix row, the two School `CLICommand` cases have no production caller (P15), and
+is a matrix row, the two School `CLICommand` cases have no non-test caller (P15), and
 `CLIHelpContractTests` already checks the matrix against the catalog (P6).
 
 **D2. Kind name.**
