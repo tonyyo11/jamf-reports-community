@@ -51,6 +51,8 @@ struct SummaryScopeRun {
     var allMacsLeftOut: Bool { keptMacs == 0 && (keys?.unmanagedCount ?? 0) > 0 }
     var macsLeftOut: Int? { macsScoped ? keys?.unmanagedCount : nil }
     var macsUnknown: Int? { macsScoped ? keys?.unknownCount : nil }
+    /// Not in the marker: a display count for the surfaces that build their note from the run.
+    var macsUnmatched: Int? { macsScoped ? keys?.unplacedCount : nil }
 
     /// The unreadable sources as the marker names them; nil when both read.
     private static func names(of sources: Set<UnmanagedKeys.Source>) -> [String]? {

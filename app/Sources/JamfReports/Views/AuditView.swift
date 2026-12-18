@@ -111,8 +111,31 @@ struct UnusedGroup: Identifiable, Codable {
 }
 
 struct AuditView: View {
+    /// The findings table's Severity and Recommendation ideals. Severity holds its widest pill
+    /// and its title (French "AVERTISSEMENT", German "Schweregrad"); Recommendation takes what
+    /// Finding (130), Severity, Category (56), Affected (64) and the 28 pt details column leave
+    /// of the page's table width, so the table fits without a sideways scroll in every language.
+    nonisolated static func findingWidths(
+        severities: [String] = ManagementDetail.findingSeverityLabels,
+        title: String = L("Severity"), differentiate: Bool
+    ) -> (severity: CGFloat, recommendation: CGFloat) {
+        let severity = PageTableMetrics.pillColumn(
+            severities, floor: 72, title: title, glyph: differentiate)
+        return (severity, PageTableMetrics.pageTableWidth
+            - PageTableMetrics.columnsWidth([130, severity, 56, 64, 28, 0]))
+    }
+
+    /// The Hygiene table's Type column: its widest pill (Spanish "INTELIGENTE") and its title.
+    nonisolated static func groupTypeWidth(
+        labels: [String] = [L("Static"), L("Smart")], title: String = L("Type"),
+        differentiate: Bool
+    ) -> CGFloat {
+        PageTableMetrics.pillColumn(labels, floor: 64, title: title, glyph: differentiate)
+    }
+
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @State private var bridge = CLIBridge()
 
     @State private var findings: [AuditFinding] = []
@@ -130,6 +153,7 @@ struct AuditView: View {
     /// config.yaml is there and does not load: the cards below judge by the built-in defaults.
     @State private var configUnreadable = false
     @State private var mobileFindingList: [AuditFinding] = []
+    @State private var mobileScopeNote: FleetScopeNote?
 
     @State private var isRunningAudit = false
     @State private var isRunningHygiene = false
@@ -612,6 +636,7 @@ struct AuditView: View {
             } else {
                 auditSummaryStrip
                 aiInsightCard
+                let widths = Self.findingWidths(differentiate: differentiate)
                 Card(padding: 0) {
                     Table(filteredFindings, sortOrder: $sortOrderAudit) {
                         TableColumn("Finding", value: \.name) { f in
@@ -635,14 +660,15 @@ struct AuditView: View {
                             .frame(minHeight: 34)
                         }
                         // The table shares spare width out evenly, so the three middle columns
-                        // are capped and the two text columns take what is left. Ideals plus
-                        // about 16 pt of spacing a column stay inside the 582 pt card: ideals
-                        // that did not fit made the table scroll sideways.
+                        // are capped and the two text columns take what is left. Recommendation's
+                        // ideal is what the others leave of the page's table width, so the ideals
+                        // and their spacing (`columnsWidth`) fit the card.
                         .width(min: 110, ideal: 130, max: 220)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
-                        .width(min: 72, ideal: 72, max: 90)
+                        .width(min: widths.severity, ideal: widths.severity,
+                               max: max(90, widths.severity))
                         TableColumn("Category", value: \.category) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
@@ -664,7 +690,7 @@ struct AuditView: View {
                                 .lineLimit(2)
                                 .help(f.recommendation)
                         }
-                        .width(min: 100, ideal: 116)
+                        .width(min: min(100, widths.recommendation), ideal: widths.recommendation)
                         TableColumn("") { f in
                             Button { selectedFinding = f } label: {
                                 Image(systemName: "info.circle")
@@ -702,7 +728,7 @@ struct AuditView: View {
                     mobileOnly: workspace.environmentProducts.composition == .mobileOnly,
                     now: workspace.demoMode ? DemoData.referenceDate : Date())
             }
-            MobileDevicesSection(findings: mobileFindingList)
+            MobileDevicesSection(findings: mobileFindingList, scopeNote: mobileScopeNote)
                 .id(MobileDevicesSection.anchorID)
         }
     }
@@ -840,7 +866,9 @@ struct AuditView: View {
                         HStack(spacing: 10) {
                             Pill(text: ManagementDetail.severityValue(finding.severity),
                                  tone: pillTone(finding.severity))
-                                .frame(width: 86, alignment: .leading)
+                                .frame(width: PageTableMetrics.pillColumn(
+                                    ManagementDetail.findingSeverityLabels, floor: 86,
+                                    glyph: differentiate), alignment: .leading)
                             Text(finding.label)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.Colors.fg)
@@ -1088,6 +1116,7 @@ struct AuditView: View {
 
                         Divider().background(Theme.Colors.hairline)
 
+                        let typeWidth = Self.groupTypeWidth(differentiate: differentiate)
                         Table(sortedHygiene, sortOrder: $sortOrderHygiene) {
                             TableColumn("Group Name", value: \.name) { g in
                                 Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
@@ -1096,7 +1125,7 @@ struct AuditView: View {
                             TableColumn("Type", value: \.type) { g in
                                 groupTypePill(g.type)
                             }
-                            .width(min: 64, ideal: 64)
+                            .width(min: typeWidth, ideal: typeWidth)
                             TableColumn("ID", value: \.id) { g in
                                 Mono(text: g.id)
                             }
@@ -1127,7 +1156,7 @@ struct AuditView: View {
                         }
                         .pageTableHeight(
                             rows: sortedHygiene.count, rowHeight: PageTableMetrics.wrappedRowHeight,
-                            columns: [260, 64, 44, 64, 170, 64])
+                            columns: [260, typeWidth, 44, 64, 170, 64])
                     }
                 }
             }
@@ -1264,6 +1293,10 @@ struct AuditView: View {
             managementSettings = DemoData.managementSettings
             configUnreadable = false
             mobileFindingList = DemoData.mobileAuditFindings(scope: workspace.demoFleetScope)
+            let demoFleet = DemoData.scoped(workspace.demoFleetScope)
+            mobileScopeNote = FleetScopeNote.mobileList(
+                leftOut: demoFleet.mobileLeftOut, unknown: demoFleet.mobileUnknown,
+                scope: workspace.demoFleetScope)
             findingsLoadedKey = key
             loadedKey = key
             return
@@ -1290,6 +1323,7 @@ struct AuditView: View {
         managementSettings = nil
         configUnreadable = false
         mobileFindingList = []
+        mobileScopeNote = nil
         hasPreviousAudit = false
         let loadProfile = workspace.profile
         // A switch cancels this task but not its awaits: drop what arrives for the old profile.
@@ -1433,7 +1467,10 @@ struct AuditView: View {
                     profile: profile, staleDays: staleDays, now: Date(),
                     scope: FleetScope.load(profile: profile))
             }
-        ) { mobileFindingList = mobile }
+        ) {
+            mobileFindingList = mobile.findings
+            mobileScopeNote = mobile.scopeNote
+        }
 
         let hygieneSnapshots = await bridge.cachedJSONSnapshots(
             profile: loadProfile,
@@ -2059,8 +2096,8 @@ private struct DoctorRowView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Pill(text: severityLabel, tone: tone, icon: icon)
-                .frame(width: 86, alignment: .leading)
+            Pill(text: Self.label(row.severity), tone: tone, icon: Self.icon(row.severity))
+                .frame(width: Self.pillGutter, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
                     .font(.footnote.weight(.semibold))
@@ -2111,8 +2148,15 @@ private struct DoctorRowView: View {
         row.action != nil || row.items.contains { $0.action != nil }
     }
 
-    private var severityLabel: String {
-        switch row.severity {
+    /// Every row's pill sits in one gutter, as wide as its widest label and icon.
+    static var pillGutter: CGFloat {
+        let all: [DoctorSeverity] = [.pass, .suggest, .warn, .fail]
+        return PageTableMetrics.pillColumn(
+            all.map(label), floor: 86, glyph: true, icons: all.map(icon))
+    }
+
+    static func label(_ severity: DoctorSeverity) -> String {
+        switch severity {
         case .pass: "OK"
         case .suggest: L("Suggest")
         case .warn: L("Warning")
@@ -2120,8 +2164,8 @@ private struct DoctorRowView: View {
         }
     }
 
-    private var icon: String {
-        switch row.severity {
+    static func icon(_ severity: DoctorSeverity) -> String {
+        switch severity {
         case .pass: "checkmark.circle.fill"
         case .suggest: "lightbulb.fill"
         case .warn: "exclamationmark.triangle.fill"

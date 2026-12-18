@@ -81,7 +81,7 @@ struct DeviceRisk: Sendable, Equatable {
     /// the calculator.
     let triggered: [TriggeredFactor]
 
-    enum Level: String, Sendable, Equatable, Comparable {
+    enum Level: String, Sendable, Equatable, Comparable, CaseIterable {
         case clean, low, medium, high, critical
 
         var displayLabel: String {

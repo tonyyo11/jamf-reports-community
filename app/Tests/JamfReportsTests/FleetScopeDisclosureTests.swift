@@ -79,10 +79,12 @@ final class FleetScopeDisclosureTests: XCTestCase {
         let macLines = try XCTUnwrap(dash.scopeNote).sentences.prefix {
             $0.contains("Mac")
         }
+        // The marker does not record the Macs the join could not place; the run's note does.
         XCTAssertEqual(
             Array(macLines),
             try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: true)).sentences
-                .prefix { $0.contains("Mac") }.map { $0 })
+                .prefix { $0.contains("Mac") }.map { $0 }
+                + ["2 Macs could not be matched by serial or Jamf ID and are counted."])
         let text = try XCTUnwrap(dash.scopeNoteText)
         XCTAssertTrue(text.contains("\(try XCTUnwrap(marker.macsLeftOut)) unmanaged Macs are left out"))
         XCTAssertTrue(text.contains("2 unmanaged mobile devices are left out"))

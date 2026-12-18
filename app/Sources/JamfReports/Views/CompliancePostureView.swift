@@ -326,7 +326,7 @@ struct CompliancePostureView: View {
                 angularInset: 1.6
             )
             .foregroundStyle(Color(cgColor: slice.color))
-            .accessibilityLabel(slice.label)
+            .accessibilityLabel(ComplianceBandingService.shown(slice.label))
             .accessibilityValue(slice.count == 1 ? L("1 device, \(percentFormat.text(slice.pct))")
                 : L("\(slice.count) devices, \(percentFormat.text(slice.pct))"))
         }
@@ -338,7 +338,7 @@ struct CompliancePostureView: View {
                 unit: L(" devices"),
                 slices: slices.filter { $0.count > 0 }.map { slice in
                     SectorChartDescriptor.Slice(
-                        label: slice.label,
+                        label: ComplianceBandingService.shown(slice.label),
                         value: Double(slice.count)
                     )
                 }
@@ -358,7 +358,7 @@ struct CompliancePostureView: View {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(cgColor: slice.color))
                         .frame(width: 12, height: 12)
-                    Text(slice.label)
+                    Text(ComplianceBandingService.shown(slice.label))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.Colors.fg)
                     Spacer()
@@ -374,8 +374,8 @@ struct CompliancePostureView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(slice.count == 1
-                    ? L("\(slice.label), 1 device, \(percentFormat.numberText(slice.pct)) percent")
-                    : L("\(slice.label), \(slice.count) devices, \(percentFormat.numberText(slice.pct)) percent"))
+                    ? L("\(ComplianceBandingService.shown(slice.label)), 1 device, \(percentFormat.numberText(slice.pct)) percent")
+                    : L("\(ComplianceBandingService.shown(slice.label)), \(slice.count) devices, \(percentFormat.numberText(slice.pct)) percent"))
             }
         }
     }
@@ -409,7 +409,7 @@ struct CompliancePostureView: View {
                 angularInset: 1.6
             )
             .foregroundStyle(Color(hex: band.colorHex))
-            .accessibilityLabel(band.label)
+            .accessibilityLabel(ComplianceBandingService.shown(band.label))
             .accessibilityValue(band.count == 1 ? L("1 device, \(percentFormat.text(band.pct))")
                 : L("\(band.count) devices, \(percentFormat.text(band.pct))"))
         }
@@ -421,7 +421,7 @@ struct CompliancePostureView: View {
                 unit: L(" devices"),
                 slices: snapshot.bands.filter { $0.count > 0 }.map { band in
                     SectorChartDescriptor.Slice(
-                        label: band.label,
+                        label: ComplianceBandingService.shown(band.label),
                         value: Double(band.count)
                     )
                 }
@@ -436,7 +436,7 @@ struct CompliancePostureView: View {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(hex: band.colorHex))
                         .frame(width: 12, height: 12)
-                    Text(band.label)
+                    Text(ComplianceBandingService.shown(band.label))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.Colors.fg)
                     Text("(\(band.range))")
@@ -456,8 +456,8 @@ struct CompliancePostureView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(band.count == 1
-                    ? L("\(band.label), 1 device, \(percentFormat.numberText(band.pct)) percent")
-                    : L("\(band.label), \(band.count) devices, \(percentFormat.numberText(band.pct)) percent"))
+                    ? L("\(ComplianceBandingService.shown(band.label)), 1 device, \(percentFormat.numberText(band.pct)) percent")
+                    : L("\(ComplianceBandingService.shown(band.label)), \(band.count) devices, \(percentFormat.numberText(band.pct)) percent"))
             }
         }
     }
@@ -637,7 +637,8 @@ struct CompliancePostureView: View {
     private func perOSAccessibilityLabel(for row: (osMajor: Int, bands: [ComplianceBand])) -> String {
         let osName = ComplianceBandingService.osLabel(row.osMajor)
         let totalDevices = row.bands.reduce(0) { $0 + $1.count }
-        let majorBand = row.bands.max(by: { $0.count < $1.count })?.label ?? L("Unknown")
+        let majorBand = row.bands.max(by: { $0.count < $1.count })
+            .map { ComplianceBandingService.shown($0.label) } ?? L("Unknown")
         return totalDevices == 1 ? L("\(osName), 1 device, majority in \(majorBand) band")
             : L("\(osName), \(totalDevices) devices, majority in \(majorBand) band")
     }

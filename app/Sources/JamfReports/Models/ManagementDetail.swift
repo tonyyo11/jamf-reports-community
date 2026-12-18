@@ -104,6 +104,13 @@ enum ManagementDetail {
     /// A severity in the app's words: `pro audit` (`CRITICAL`, `WARNING`, `INFO`), `policy-status`
     /// (`warning`, `info`), Jamf Protect alerts (`High`, `Medium`, `Low`, `Informational`) and
     /// the app's own `OK`. Another value goes through `displayValue`.
+    /// The severities an Audit finding carries (jamf-cli's audit, contact gap, command health,
+    /// mobile), as their pills show them; the columns and row gutters that hold them are sized
+    /// from these.
+    static var findingSeverityLabels: [String] {
+        ["critical", "warning", "info", "ok"].map(severityValue)
+    }
+
     static func severityValue(_ raw: String) -> String {
         switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "critical": L("Critical")

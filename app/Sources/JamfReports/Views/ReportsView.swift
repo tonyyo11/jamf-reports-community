@@ -45,7 +45,8 @@ struct ReportsView: View {
     private var reportsFolderDisplayPath: String {
         workspace.demoMode
             ? DemoData.workspaceDisplayPath(
-                profile: DemoData.org.profile, subpath: L("Generated Reports")) + "/"
+                profile: DemoData.org.profile,
+                subpath: WorkspacePaths.generatedReportsDirName) + "/"
             : WorkspaceRootStore.displayPath(of: reportsDirectory, profile: workspace.profile) + "/"
     }
 
@@ -110,6 +111,23 @@ struct ReportsView: View {
         }
     }
 
+    /// Filename's and Type's ideals: what Sheets and Devices leave of the page's table width,
+    /// so both stay in view at scroll position zero on a 640 pt page (a translated header
+    /// widens them). Filename, whose middle gives way by design, gives up width first, down to
+    /// `filenameFloor`, then Type, down to 110.
+    nonisolated static func leadWidths(
+        sheets: CGFloat, devices: CGFloat
+    ) -> (filename: CGFloat, type: CGFloat) {
+        let left = PageTableMetrics.pageTableWidth
+            - PageTableMetrics.columnsWidth([0, 0, sheets, devices])
+        let type = min(180, max(110, left - filenameFloor))
+        return (min(240, max(filenameFloor, left - type)), type)
+    }
+
+    /// At 220 English Type was 169 pt and cut "Workbook · Mobile Inventory (iPad)" (170 pt in
+    /// footnote); 215 leaves it 174, where Japanese showed it whole.
+    nonisolated static let filenameFloor: CGFloat = 215
+
     /// The profile menu's label: "All Profiles", the one chosen, or how many.
     static func profileFilterLabel(_ selection: Set<String>) -> String {
         switch selection.count {
@@ -130,6 +148,15 @@ struct ReportsView: View {
                 } else if filteredReports.isEmpty {
                     noFilterMatches
                 } else {
+                    // A translated header keeps its width ("Tabellenblätter", "Appareils").
+                    let sheets = PageTableMetrics.headerFit(
+                        L("Sheets"), min: 44, ideal: 44, max: 72)
+                    let devices = PageTableMetrics.headerFit(
+                        L("Devices"), min: 52, ideal: 52, max: 84)
+                    let size = PageTableMetrics.headerFit(L("Size"), min: 56, ideal: 56, max: 90)
+                    let generated = PageTableMetrics.headerFit(
+                        L("Generated"), min: 96, ideal: 96, max: 140)
+                    let lead = Self.leadWidths(sheets: sheets.ideal, devices: devices.ideal)
                     Table(filteredReports, selection: $selectedReports) {
                         TableColumn("Filename") { r in
                             HStack(spacing: 8) {
@@ -145,24 +172,25 @@ struct ReportsView: View {
                             }
                             .accessibilityLabel(r.accessibilityLabel)
                         }
-                        .width(min: 220, ideal: 240)
+                        .width(min: Self.filenameFloor, ideal: lead.filename)
                         TableColumn("Type") { r in
                             Text(r.source).font(.footnote).lineLimit(1).help(r.source)
                         }
                         // "HTML report - Managed Report" was cut at 110 pt.
-                        .width(min: 110, ideal: 180)
+                        .width(min: 110, ideal: lead.type)
                         TableColumn("Sheets") { r in Mono(text: r.sheetsLabel) }
-                            .width(min: 44, ideal: 44, max: 72)
+                            .width(min: sheets.min, ideal: sheets.ideal, max: sheets.max)
                         TableColumn("Devices") { r in Mono(text: r.devices.map { "\($0)" } ?? "—") }
-                            .width(min: 52, ideal: 52, max: 84)
+                            .width(min: devices.min, ideal: devices.ideal, max: devices.max)
                         TableColumn("Size") { r in Mono(text: r.size) }
-                            .width(min: 56, ideal: 56, max: 90)
+                            .width(min: size.min, ideal: size.ideal, max: size.max)
                         TableColumn("Generated") { r in Mono(text: r.date) }
-                            .width(min: 96, ideal: 96, max: 140)
+                            .width(min: generated.min, ideal: generated.ideal, max: generated.max)
                     }
                     .pageTableHeight(
                         rows: filteredReports.count, rowHeight: PageTableMetrics.reportRowHeight,
-                        columns: [240, 180, 44, 52, 56, 96])
+                        columns: [lead.filename, lead.type, sheets.ideal, devices.ideal,
+                                  size.ideal, generated.ideal])
                     .scrollContentBackground(.hidden)
                     // Double-click or Return opens a report, as Open does.
                     .contextMenu(forSelectionType: Report.ID.self, menu: { selection in

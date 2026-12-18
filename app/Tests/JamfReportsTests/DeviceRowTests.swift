@@ -94,15 +94,53 @@ final class DeviceRowTests: XCTestCase {
             .contains("inventory"))
     }
 
-    /// A full table (name and four data columns) must fit the 565 pt a 640 pt page holds, at
-    /// about 16 pt of cell spacing a column; ideals that do not fit make it scroll sideways.
-    func testAFullSetOfScreenColumnsFitsTheMinimumPage() {
+    /// A full table (name and four data columns) fills the page's table width exactly in every
+    /// language, at the spacing `columnsWidth` counts: name takes what the others leave, so the
+    /// rows neither stop short of the page edge nor scroll sideways.
+    func testAFullSetOfScreenColumnsFitsTheMinimumPageInEveryLanguage() {
+        let keys = ["Clean", "Low", "Medium", "High", "Critical"]
+        let catalog = LocalizationCatalogTests.catalog
+        func value(_ key: String, _ language: String) -> String {
+            catalog.first { $0.key == key }?.units[language]?.first?.value ?? key
+        }
+        let languages = ["en"] + (catalog.first { $0.key == "Clean" }?.units.keys.sorted() ?? [])
+        XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
         let worst: [DeviceColumn] = [.name, .fact(.fileVault), .reason, .lastContact, .os]
-        let ideals = worst.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +)
-        XCTAssertLessThanOrEqual(ideals + CGFloat(worst.count) * 16, 565)
         let typical: [DeviceColumn] = [.name, .os, .lastContact, .user, .risk]
-        XCTAssertLessThanOrEqual(
-            typical.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +) + 80, 565)
+        // A School list: Serial holds its widest serial, and Name takes what is left.
+        let school: [DeviceColumn] = [.name, .serial, .os, .lastContact, .user]
+        var pad = FleetDevice(key: "k", source: .jamfSchool, platform: .iPadOS, name: "Cart-01",
+                              sourceID: "1", collected: Date())
+        pad.serial = "MHSA004CB4B"
+        let serial = DeviceColumns.serialWidth([pad])
+        XCTAssertEqual(serial, PageTableMetrics.cellWidth(["MHSA004CB4B"]))
+        XCTAssertGreaterThan(serial, 96, "at 96 the serial truncated")
+        XCTAssertEqual(DeviceColumns.serialWidth([]), 96)
+        for language in languages {
+            let levels = keys.map { value($0, language) }
+            for differentiate in [false, true] {
+                let risk = DeviceColumns.riskWidth(
+                    levels: levels, title: value("Risk", language), differentiate: differentiate)
+                XCTAssertGreaterThanOrEqual(
+                    risk, PageTableMetrics.pillWidth(levels, glyph: differentiate), language)
+                for set in [worst, typical, school] {
+                    let ideals = set.map {
+                        DeviceColumns.screenWidth(
+                            $0, among: set, riskWidth: risk, serialWidth: serial).ideal
+                    }
+                    XCTAssertEqual(
+                        PageTableMetrics.columnsWidth(ideals),
+                        PageTableMetrics.pageTableWidth, "\(language) \(set)")
+                }
+                let name = DeviceColumns.screenWidth(.name, among: typical, riskWidth: risk).ideal
+                // 170 shows "MERIDIAN-AA-MBP" whole; French "Aucun problème" left it 130.
+                if !differentiate { XCTAssertGreaterThanOrEqual(name, 170, language) }
+                let schoolName = DeviceColumns.screenWidth(
+                    .name, among: school, riskWidth: risk, serialWidth: serial).ideal
+                XCTAssertGreaterThanOrEqual(schoolName, 120, language)
+                print("width \(language) \(differentiate) serial \(serial) name \(schoolName)")
+            }
+        }
     }
 
     func testANotCollectedCellSaysWhy() {

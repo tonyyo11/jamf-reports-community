@@ -5,7 +5,7 @@ extension WorkspaceStore {
     /// and security values, and the issues block's crossed figures, whose reasons sort first.
     func deviceRules(overLevel: Set<IssueFigure>, scope: FleetScope = .whole) -> DeviceRules {
         let agent = RiskScoringService.configuredAgent(configState.securityAgents)
-        return DeviceRules(
+        var rules = DeviceRules(
             staleRule: configState.staleRule, contactGapDays: configState.contactGapDaysValue,
             securityPolicy: securityPolicy,
             certWarningDays: max(
@@ -15,6 +15,8 @@ extension WorkspaceStore {
                 .init(column: $0.column, connectedValue: $0.connectedValue)
             },
             overLevel: overLevel, excludeUnmanaged: scope.excludesUnmanaged)
+        rules.scopeUnreadable = scope.unreadable
+        return rules
     }
 
     /// The scope demo mode counts under: its live setting, since a demo workspace has no

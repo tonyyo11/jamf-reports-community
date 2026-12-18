@@ -8,6 +8,7 @@ struct ManagementHealthSection: View {
     let card: ManagementCard?
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
         if let card, !card.isEmpty {
@@ -106,11 +107,14 @@ struct ManagementHealthSection: View {
     private func rowContent(_ row: ManagementCard.Row) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
+                // One gutter for every row, as wide as its widest pill (French "AVERTISSEMENT").
+                let gutter = PageTableMetrics.pillColumn(
+                    [.gap, .warning].map(Self.pillText), floor: 86, glyph: differentiate)
                 if row.tone == .neutral {
-                    Color.clear.frame(width: 86, height: 1)
+                    Color.clear.frame(width: gutter, height: 1)
                 } else {
                     Pill(text: Self.pillText(row.tone), tone: Self.pillTone(row.tone))
-                        .frame(width: 86, alignment: .leading)
+                        .frame(width: gutter, alignment: .leading)
                 }
                 Text(row.title)
                     .font(.footnote.weight(.semibold))

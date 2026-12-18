@@ -146,6 +146,69 @@ final class FleetScopeNoteTests: XCTestCase {
             "unmanaged devices left out: Macs 4; could not read: computers")
     }
 
+    func testARunNamesTheMacsItsJoinCouldNotPlace() throws {
+        let dir = TestFixtures.dir("fleet-scope")
+        func rows(_ kind: String) throws -> [[String: Any]] {
+            let data = try Data(contentsOf: dir.appendingPathComponent("\(kind)/\(kind).json"))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        }
+        let on = FleetScope(excludesUnmanaged: true)
+        let keys = on.unmanagedKeys(
+            computers: try rows("computers"), compliance: try rows("device-compliance"))
+        // Macs 7 and 8 share a serial, so the join places neither by it.
+        let run = SummaryScopeRun(
+            scope: on, keys: keys, aggregate: 30, base: "security", overview: try rows("overview"))
+        let note = try XCTUnwrap(FleetScopeNote(run: run))
+        XCTAssertEqual(note.unmatched, 2)
+        XCTAssertTrue(note.sentences.contains(
+            "2 Macs could not be matched by serial or Jamf ID and are counted."))
+        XCTAssertTrue(note.logLine.hasSuffix("; kept unmatched: Macs 2"))
+        XCTAssertNil(FleetScopeNote(run: SummaryScopeRun(
+            scope: .whole, keys: nil, aggregate: 30, base: "security", overview: nil)))
+        var one = note
+        one.unmatched = 1
+        XCTAssertTrue(one.sentences.contains(
+            "1 Mac could not be matched by serial or Jamf ID and is counted."))
+        one.unmatched = 0
+        XCTAssertFalse(one.text.contains("matched"))
+    }
+
+    private func day(marker: RecordedFleetScope?) -> DailySummary {
+        DailySummary(
+            date: "2026-12-01", totalDevices: 26, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            fleetScope: marker)
+    }
+
+    func testASummaryScreenSaysTheSwitchFlippedSinceItsRun() throws {
+        let on = FleetScope(excludesUnmanaged: true)
+        let marked = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 4, macsUnknown: 0))
+        let whole = day(marker: nil)
+        // Agreeing, or not read yet: the day's own note, or none.
+        XCTAssertNil(FleetScopeNote.forSummary(whole, saved: .whole))
+        XCTAssertNil(FleetScopeNote.forSummary(whole, saved: nil))
+        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: on), marked.scopeNote)
+        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: nil), marked.scopeNote)
+        // Turned on before the next run: only the change is said, nothing about Macs counted.
+        XCTAssertEqual(
+            try XCTUnwrap(FleetScopeNote.forSummary(whole, saved: on)).sentences,
+            ["Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run."])
+        // Turned off: the day's counts stay, and the change follows them.
+        let off = try XCTUnwrap(FleetScopeNote.forSummary(marked, saved: .whole)).sentences
+        XCTAssertEqual(off.first, "4 unmanaged Macs are left out of these figures.")
+        XCTAssertEqual(
+            off.last,
+            "Leave unmanaged devices out was turned off after this run, so its figures leave unmanaged devices out until the next run.")
+        // An unreadable file compares nothing and says the Macs could not be counted.
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(whole, saved: unreadable)?.sentences,
+            ["Unmanaged Macs could not be counted this run."])
+        XCTAssertNil(FleetScopeNote.forSummary(nil, saved: on))
+    }
+
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
         let marker = RecordedFleetScope(
             macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,

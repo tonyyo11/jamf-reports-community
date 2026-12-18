@@ -36,7 +36,8 @@ extension DeviceListView {
                 Text(DeviceListText.filters(
                     computed.query, rule: workspace.configState.staleRule,
                     sources: computed.sources,
-                    asOf: DeviceListText.asOf(store.collected, sources: computed.sources)))
+                    asOf: DeviceListText.asOf(store.collected, sources: computed.sources),
+                    leftOut: computed.leftOut))
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
                     .fixedSize(horizontal: false, vertical: true)

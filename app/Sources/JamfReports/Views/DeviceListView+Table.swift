@@ -40,6 +40,8 @@ struct DeviceColumnSort: SortComparator {
 struct DeviceTable: View {
     let result: DeviceQueryResult
     let columns: [DeviceColumn]
+    /// `DeviceColumns.serialWidth` over the listed devices.
+    var serialWidth: CGFloat = 96
     let field: DeviceGroupField?
     let staleRule: StaleRule
     /// `FleetDeviceStore.fileVaultNoted()`.
@@ -54,7 +56,10 @@ struct DeviceTable: View {
     @State private var expanded: [String: Bool] = [:]
     @State private var selected: DeviceTableRow.ID?
 
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+
     var body: some View {
+        let riskWidth = DeviceColumns.riskWidth(differentiate: differentiate)
         Table(of: DeviceTableRow.self, selection: $selected, sortOrder: sortOrder) {
             TableColumnForEach(columns, id: \.self) { column in
                 TableColumn(DeviceColumns.title(column), sortUsing: DeviceColumnSort(column: column)) {
@@ -62,9 +67,10 @@ struct DeviceTable: View {
                         row: $0, column: column, isFirst: column == columns.first, field: field,
                         staleRule: staleRule, fileVaultNoted: fileVaultNoted)
                 }
-                // The first column also carries each group's name and count.
-                .width(min: DeviceColumns.screenWidth(column).min,
-                       ideal: DeviceColumns.screenWidth(column).ideal)
+                // The first column also carries each group's name and count. The last column
+                // takes the width the others leave, so the table reaches the page edge.
+                .width(min: width(column, riskWidth).min, ideal: width(column, riskWidth).ideal,
+                       max: column == columns.last ? nil : width(column, riskWidth).ideal + 24)
             }
         } rows: {
             if let groups = result.groups {
@@ -89,6 +95,13 @@ struct DeviceTable: View {
         }, primaryAction: { ids in
             if let device = ids.first.flatMap({ Self.device($0, in: result) }) { onOpen(device) }
         })
+    }
+
+    private func width(
+        _ column: DeviceColumn, _ riskWidth: CGFloat
+    ) -> (min: CGFloat, ideal: CGFloat) {
+        DeviceColumns.screenWidth(
+            column, among: columns, riskWidth: riskWidth, serialWidth: serialWidth)
     }
 
     private var sortOrder: Binding<[DeviceColumnSort]> {

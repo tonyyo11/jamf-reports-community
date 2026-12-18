@@ -5,6 +5,7 @@ struct OverviewView: View {
     @Environment(WorkspaceStore.self) var workspace
     @Environment(\.percentFormat) var percentFormat
     @Environment(\.colorSchemeContrast) var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) var differentiate
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @AppStorage("defaultTrendRange") private var defaultTrendRangeRaw: String = TrendRange.w4.rawValue
 
@@ -38,8 +39,8 @@ struct OverviewView: View {
     /// `OverviewLiveData`); `liveLoaded` is false until the first read lands.
     @State var live = OverviewLiveData.empty
     @State var liveLoaded = false
-    /// The live read could not read config.yaml, so the Macs left out could not be counted.
-    @State var scopeUnreadable = false
+    /// The saved fleet scope the live read counted under; nil until it is read.
+    @State var savedScope: FleetScope?
     /// State-driven drill-down instead of a NavigationStack — this view is
     /// hosted inside ContentView.shell's own NavigationStack, and nested
     /// stacks are unsupported (the pushed page layers over the outer stack's
