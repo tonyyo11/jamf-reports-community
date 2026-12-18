@@ -58,30 +58,45 @@ enum DeviceColumns {
         return shown.filter { $0 == .name || keep.contains($0) }
     }
 
-    /// Columns after the name cell that fit 640 pt without a sideways scroll. A table column
-    /// costs its width plus about 16 pt of cell spacing (measured in renders), and the page
-    /// holds about 565 pt of table.
+    /// Columns after the name cell that fit 640 pt without a sideways scroll: a full set fits
+    /// `PageTableMetrics.pageTableWidth` with `columnsWidth`'s spacing.
     static let maxDataColumns = 4
 
-    /// A column's minimum and ideal width on screen. The ideals of a full set (name and four
-    /// data columns) plus spacing stay inside 565 pt: a table whose ideals do not fit scrolls
-    /// sideways instead of narrowing.
-    static func screenWidth(_ column: DeviceColumn) -> (min: CGFloat, ideal: CGFloat) {
+    /// A column's minimum and ideal width on screen among `columns`. Name takes what the others
+    /// leave of `PageTableMetrics.pageTableWidth`, up to 170 (where "MERIDIAN-AA-MBP" shows
+    /// whole), so a full set fits without a sideways scroll. `riskWidth` is `riskWidth()`.
+    static func screenWidth(
+        _ column: DeviceColumn, among columns: [DeviceColumn], riskWidth: CGFloat
+    ) -> (min: CGFloat, ideal: CGFloat) {
         switch column {
-        case .name: (120, 136)
-        case .os: (48, 52)
-        case .lastContact: (84, 100)
-        case .user: (64, 80)
-        // The Risk pill is the level in capitals: French "Aucun problème" is 14 mono characters
-        // at 10.5 pt, about 113 pt with the pill's padding (more under Differentiate Without
-        // Color). The name column gave up the 34 pt this costs. Security Cloud risk is plain
-        // text that truncates, so it keeps the narrow width.
-        case .risk: (116, 116)
-        case .securityCloudRisk: (64, 72)
-        case .reason: (80, 90)
-        case .fact: (60, 72)
-        case .serial, .model, .platform: (80, 96)
+        case .name:
+            let others = columns.filter { $0 != .name }
+                .map { screenWidth($0, among: columns, riskWidth: riskWidth).ideal }
+            let left = PageTableMetrics.pageTableWidth - PageTableMetrics.columnsWidth(others + [0])
+            // French under Differentiate Without Color leaves about 110; below 96 it scrolls.
+            let ideal = min(170, max(96, left))
+            return (min(120, ideal), ideal)
+        case .os: return (48, 52)
+        case .lastContact: return (84, 100)
+        case .user: return (64, 80)
+        case .risk: return (riskWidth, riskWidth)
+        // Plain text that truncates, not a pill.
+        case .securityCloudRisk: return (64, 72)
+        case .reason: return (80, 90)
+        case .fact: return (60, 72)
+        case .serial, .model, .platform: return (80, 96)
         }
+    }
+
+    /// The Risk column: the widest level pill in the current language, and never narrower than
+    /// its header title. French "Aucun problème" needs about 113 pt and English "Critical" about
+    /// 72, so one width for every language either cut the French pill or the English names.
+    static func riskWidth(
+        levels: [String] = DeviceRisk.Level.allCases.map(\.displayLabel),
+        title: String = L("Risk"), differentiate: Bool = false
+    ) -> CGFloat {
+        let pill = PageTableMetrics.pillWidth(levels, glyph: differentiate)
+        return PageTableMetrics.headerFit(title, min: pill, ideal: pill).ideal
     }
 
     /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.

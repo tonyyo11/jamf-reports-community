@@ -94,33 +94,41 @@ final class DeviceRowTests: XCTestCase {
             .contains("inventory"))
     }
 
-    /// A full table (name and four data columns) must fit the 565 pt a 640 pt page holds, at
-    /// about 16 pt of cell spacing a column; ideals that do not fit make it scroll sideways.
-    func testAFullSetOfScreenColumnsFitsTheMinimumPage() {
-        let worst: [DeviceColumn] = [.name, .fact(.fileVault), .reason, .lastContact, .os]
-        let ideals = worst.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +)
-        XCTAssertLessThanOrEqual(ideals + CGFloat(worst.count) * 16, 565)
-        let typical: [DeviceColumn] = [.name, .os, .lastContact, .user, .risk]
-        XCTAssertLessThanOrEqual(
-            typical.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +) + 80, 565)
-    }
-
-    /// The Risk pill is the level in capitals, mono 10.5 pt with 0.6 tracking (6.9 pt a Latin
-    /// character, 11.1 pt a wide one) and 16 pt of padding. The longest translation, French
-    /// "Aucun problème", must fit the column; the English test run cannot see it.
-    func testTheRiskColumnFitsTheLongestTranslatedLevel() {
+    /// A full table (name and four data columns) fits the page's table width in every language,
+    /// at the spacing `columnsWidth` counts: name takes what the others leave. Name is back at
+    /// 170, where "MERIDIAN-AA-MBP" shows whole, except where French "Aucun problème" or the
+    /// Differentiate Without Color glyph widens Risk.
+    func testAFullSetOfScreenColumnsFitsTheMinimumPageInEveryLanguage() {
         let keys = ["Clean", "Low", "Medium", "High", "Critical"]
-        var widest: (width: CGFloat, text: String) = (0, "")
-        for entry in LocalizationCatalogTests.catalog where keys.contains(entry.key) {
-            for value in entry.units.values.compactMap({ $0.first?.value }) {
-                let width = value.reduce(CGFloat(16)) { sum, character in
-                    sum + (character.unicodeScalars.contains { $0.value >= 0x2E80 } ? 11.1 : 6.9)
+        let catalog = LocalizationCatalogTests.catalog
+        func value(_ key: String, _ language: String) -> String {
+            catalog.first { $0.key == key }?.units[language]?.first?.value ?? key
+        }
+        let languages = ["en"] + (catalog.first { $0.key == "Clean" }?.units.keys.sorted() ?? [])
+        XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
+        let worst: [DeviceColumn] = [.name, .fact(.fileVault), .reason, .lastContact, .os]
+        let typical: [DeviceColumn] = [.name, .os, .lastContact, .user, .risk]
+        for language in languages {
+            let levels = keys.map { value($0, language) }
+            for differentiate in [false, true] {
+                let risk = DeviceColumns.riskWidth(
+                    levels: levels, title: value("Risk", language), differentiate: differentiate)
+                XCTAssertGreaterThanOrEqual(
+                    risk, PageTableMetrics.pillWidth(levels, glyph: differentiate), language)
+                for set in [worst, typical] {
+                    let ideals = set.map {
+                        DeviceColumns.screenWidth($0, among: set, riskWidth: risk).ideal
+                    }
+                    XCTAssertLessThanOrEqual(
+                        PageTableMetrics.columnsWidth(ideals),
+                        PageTableMetrics.pageTableWidth, "\(language) \(set)")
                 }
-                if width > widest.width { widest = (width, value) }
+                let name = DeviceColumns.screenWidth(.name, among: typical, riskWidth: risk).ideal
+                if language != "fr", !differentiate { XCTAssertEqual(name, 170, language) }
             }
         }
-        XCTAssertGreaterThan(widest.width, 100, "the catalog read found no long level")
-        XCTAssertLessThanOrEqual(widest.width, DeviceColumns.screenWidth(.risk).min, widest.text)
+        let french = DeviceColumns.riskWidth(levels: keys.map { value($0, "fr") })
+        XCTAssertGreaterThan(french, DeviceColumns.riskWidth(levels: keys), "fr Risk is wider")
     }
 
     func testANotCollectedCellSaysWhy() {
