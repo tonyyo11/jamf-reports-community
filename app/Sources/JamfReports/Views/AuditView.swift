@@ -111,6 +111,11 @@ struct UnusedGroup: Identifiable, Codable {
 }
 
 struct AuditView: View {
+    /// The findings table's Recommendation ideal: what Finding (130), Severity (72), Category
+    /// (56), Affected (64) and the 28 pt details column leave of the page's table width.
+    nonisolated static let recommendationWidth = max(100, PageTableMetrics.pageTableWidth
+        - PageTableMetrics.columnsWidth([130, 72, 56, 64, 28, 0]))
+
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var bridge = CLIBridge()
@@ -635,9 +640,9 @@ struct AuditView: View {
                             .frame(minHeight: 34)
                         }
                         // The table shares spare width out evenly, so the three middle columns
-                        // are capped and the two text columns take what is left. Ideals plus
-                        // about 16 pt of spacing a column stay inside the 582 pt card: ideals
-                        // that did not fit made the table scroll sideways.
+                        // are capped and the two text columns take what is left. Recommendation's
+                        // ideal is what the others leave of the page's table width, so the ideals
+                        // and their spacing (`columnsWidth`) fit the card.
                         .width(min: 110, ideal: 130, max: 220)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
@@ -664,7 +669,7 @@ struct AuditView: View {
                                 .lineLimit(2)
                                 .help(f.recommendation)
                         }
-                        .width(min: 100, ideal: 116)
+                        .width(min: 100, ideal: Self.recommendationWidth)
                         TableColumn("") { f in
                             Button { selectedFinding = f } label: {
                                 Image(systemName: "info.circle")
