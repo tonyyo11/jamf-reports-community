@@ -60,7 +60,7 @@ enum CollectSkipConfigWriter {
             throw WriteError.unknownSource(kind)
         }
         if ReportEngine.serverHealthOptInKinds.contains(name) { throw WriteError.optInSource(name) }
-        let config = loadConfig(profile)
+        let config = try loadConfig(profile)
         let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: profile)
             .isConfirmedProtectOnly(workspace: profile)
         let fleet = FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile))
@@ -97,7 +97,7 @@ enum CollectSkipConfigWriter {
             throw WriteError.unknownSource(kind)
         }
         let read = SharedConfigPin.collectOptInList(
-            configured: loadConfig(profile)?.jamfCli?.collectOptIn, profile: profile,
+            configured: try loadConfig(profile)?.jamfCli?.collectOptIn, profile: profile,
             appSupport: appSupport)
         if read.drifted, on { throw WriteError.changedOnAnotherMac }
         beforeWrite()
@@ -111,9 +111,11 @@ enum CollectSkipConfigWriter {
         return result
     }
 
-    private static func loadConfig(_ profile: String) -> ReportConfig? {
-        ProfileService.workspaceURL(for: profile).flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+    /// A config.yaml that is there and does not load throws its own error: read as nil, the
+    /// Protect-only check would pass and the write would go into a file nothing can read.
+    private static func loadConfig(_ profile: String) throws -> ReportConfig? {
+        try ProfileService.workspaceURL(for: profile).flatMap {
+            try ConfigLoader.loadIfPresent(from: $0.appendingPathComponent("config.yaml"))
         }
     }
 
