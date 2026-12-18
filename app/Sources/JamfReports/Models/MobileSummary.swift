@@ -188,6 +188,17 @@ struct MobileSummary: Codable, Sendable, Equatable {
     ) -> MobileSummary? {
         guard let rows = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
         else { return nil }
+        return fromInventory(
+            rows, latestByFeed: latestByFeed, staleDays: staleDays, now: now,
+            updateErrors: updateErrors)
+    }
+
+    /// The same figures from rows a caller has already decoded, and partitioned by scope when
+    /// the setting asks (`build` stays scope-free: School shares it).
+    static func fromInventory(
+        _ rows: [MobileDeviceInventoryItem], latestByFeed: [String: [Int: String]],
+        staleDays: Int, now: Date, updateErrors: Int? = nil
+    ) -> MobileSummary? {
         let devices = rows.filter(MobileFleetService.reportsPosture).map { device($0) }
         return build(
             devices, latestByFeed: latestByFeed, staleDays: staleDays, now: now,

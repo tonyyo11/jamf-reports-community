@@ -91,6 +91,16 @@ struct FleetScope: Sendable, Equatable {
         return keys.result(jamfID: jamfID, serial: serial)
     }
 
+    /// The rows of a `computers` snapshot a figure counts: every row with the switch off or no
+    /// keys, else all but the Macs the keys name as unmanaged. A row that cannot be placed stays.
+    func keptComputers(_ items: [[String: Any]], keys: UnmanagedKeys?) -> [[String: Any]] {
+        guard excludesUnmanaged, let keys else { return items }
+        return items.filter {
+            let mac = ComputerDates(item: $0)
+            return keeps(jamfID: mac.jamfID, serial: mac.serial, keys: keys).isKept
+        }
+    }
+
     enum KeepResult: Sendable, Equatable {
         case kept, leftOut, unmatched
 

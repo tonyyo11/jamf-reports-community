@@ -868,6 +868,15 @@ struct ReportEngine: Sendable {
         }
 
         var totalDevices = 0
+        // The fleet scope (`devices.exclude_unmanaged`): the keys are built only with the switch
+        // on, since reading `computers` here records it as a source.
+        let scope = FleetScope(config: config)
+        let scopeKeys: UnmanagedKeys? = scope.excludesUnmanaged
+            ? scope.unmanagedKeys(
+                computers: Self.snapshotRows(cachedData(kind: "computers")),
+                compliance: Self.snapshotRows(cachedData(kind: "device-compliance")))
+            : nil
+        var totalFromSecurity = false
         // nil = source data absent or failed to decode; not the same as 0%.
         var fileVaultPct: Double? = nil
         // v3.5 fleet-health expansion (all optional — populated only when
@@ -899,6 +908,7 @@ struct ReportEngine: Sendable {
                 switch item {
                 case .summary(let s):
                     totalDevices = s.data.totalDevices ?? 0
+                    totalFromSecurity = s.data.totalDevices != nil
                     securityOnCounts = SecurityFleetCounts.onCounts(s.data)
                     sipCount = s.data.sipEnabled
                     firewallCount = s.data.firewallEnabled
@@ -940,6 +950,8 @@ struct ReportEngine: Sendable {
         // most tenants that only manage Macs will never populate this.
         var mobileDeviceCount: Int? = nil
         var mobile: MobileSummary? = nil
+        var mobileKey: String? = nil
+        var mobileLeftOut: Int? = nil
         if let mobileData = cachedData(kind: "mobile-devices-list") {
             mobileDeviceCount = MobileFleetService.deviceCount(fromMobileDevicesListData: mobileData)
             // Read past `cachedData` so the scan does not join the digest's sources.
@@ -947,20 +959,56 @@ struct ReportEngine: Sendable {
                 : try? Self.loadLatestSnapshotData(
                     kind: "update-device-failures", dataDir: dataDir,
                     maxCacheAgeHours: maxCacheAgeHours, now: now)
-            mobile = mobileFigures(mobileData, updateFailures: scan, now: now)
+            // Scoped over the inventory rows (the light count above holds every row), and only
+            // when some row carries a general section: an old flat list has no managed flag.
+            if scope.excludesUnmanaged,
+               let inventory = try? JSONDecoder().decode(
+                   [MobileDeviceInventoryItem].self, from: mobileData),
+               inventory.contains(where: { $0.general != nil }) {
+                let kept = scope.partition(inventory) { $0.general?.managed }
+                mobileKey = RecordedFleetScope.unmanagedOut
+                mobileLeftOut = kept.leftOut
+                mobileDeviceCount = kept.kept.count
+                mobile = mobileFigures(kept.kept, updateFailures: scan, now: now)
+            } else {
+                mobile = mobileFigures(mobileData, updateFailures: scan, now: now)
+            }
         }
+
+        // The Mac counts under the scope, from the aggregate above and this run's overview. The
+        // overview is read only with the switch on, past `cachedData`.
+        var scopeRun = SummaryScopeRun(
+            scope: scope, keys: scopeKeys, aggregate: totalDevices,
+            base: totalFromSecurity ? "security" : "inventory-summary",
+            overview: scope.excludesUnmanaged
+                ? Self.overviewRows(
+                    dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now) : nil)
+        scopeRun.mobileKey = mobileKey
+        scopeRun.mobileLeftOut = mobileLeftOut
+        // The Mac aggregate is the whole fleet; a figure of the kept Macs reads `totalDevices`.
+        let aggregateMacs = totalDevices
+        let wholeMacs = scopeRun.wholeMacs
+        if let kept = scopeRun.keptMacs { totalDevices = kept }
+        // The Macs a Mac figure counts; every Mac without a kept total (off, or not countable).
+        let macScope: FleetScope = scopeRun.macsScoped ? scope : .whole
 
         // A fleet with no Macs still gets a point when it manages mobile devices. A Mac
         // figure computed over 0 Macs would be 0 or NaN, never "unmeasured", so none is taken.
+        // A fleet whose Macs are all left out, or whose mobile devices all are, is a measured
+        // day: it gets its point and its marker, with no figure for what was left out.
         guard totalDevices > 0 else {
-            guard let count = mobileDeviceCount, count > 0 else { return nil }
+            let mobileAllLeftOut = mobileKey != nil && mobileDeviceCount == 0
+                && (mobileLeftOut ?? 0) > 0
+            guard (mobileDeviceCount ?? 0) > 0 || mobileAllLeftOut || scopeRun.allMacsLeftOut
+            else { return nil }
             return Self.mobileOnlySummary(
-                date: date, mobileDeviceCount: count, mobile: mobile,
+                date: date, mobileDeviceCount: mobileDeviceCount, mobile: mobile,
                 maps: SummaryDeviceMaps.jamfPro(
                     computersData: nil, mobileData: cachedData(kind: "mobile-devices-list"),
-                    rule: config.staleRule, now: now),
+                    rule: config.staleRule, now: now, scope: scope),
                 collectionSources: liveKinds != nil && !sourceStatus.isEmpty ? sourceStatus : nil,
-                collectedByHost: Self.collectingHostLabel(dataDir: dataDir))
+                collectedByHost: Self.collectingHostLabel(dataDir: dataDir),
+                fleetScope: scopeRun.recorded)
         }
 
         // Stale count from device-compliance under the stale rule (`StaleRule`): the row's
@@ -978,8 +1026,13 @@ struct ReportEngine: Sendable {
         var staleSource: StaleSource? = nil
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
+        var allComplianceRows: [DeviceComplianceRow]? = nil
         if let compData = cachedData(kind: "device-compliance"),
-           let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
+           let everyRow = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
+            allComplianceRows = everyRow
+            let rows = everyRow.filter {
+                macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
+            }
             if staleRule.needsComputers {
                 computerDates = cachedData(kind: "computers").flatMap(ComputerDateIndex.init)
                 if computerDates == nil {
@@ -1007,16 +1060,30 @@ struct ReportEngine: Sendable {
         // >= the latest release for its own major version per the SOFA macOS feed.
         // Falls back to nil (not 0%) when the SOFA cache or inventory-summary is absent.
         var osCurrentPct: Double? = nil
-        if let invData = cachedData(kind: "inventory-summary"),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData),
-           totalDevices > 0 {
-            let osCounts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
+        func osCurrent(counts osCounts: [String: Int], of total: Int) -> Double? {
             let sofaSnapshot = turnedOff.contains(Self.sofaKind)
                 ? SOFAFeedService.Snapshot.empty : SOFAFeedService.load(dataDir: dataDir)
             recordSource(kind: "sofa", present: !sofaSnapshot.rows.isEmpty)
             let macOSRows = sofaSnapshot.rows.filter { $0.platform == "macOS" }
-            osCurrentPct = Self.osCurrentPercent(
-                macOSRows: macOSRows, osCounts: osCounts, totalDevices: totalDevices)
+            return Self.osCurrentPercent(
+                macOSRows: macOSRows, osCounts: osCounts, totalDevices: total)
+        }
+        if scopeRun.macsScoped {
+            // The numerator and the denominator come from the kept rows of one snapshot, so the
+            // share cannot read past 100 from two. No readable `computers` is no share, never
+            // the whole fleet's under a kept marker.
+            if let items = Self.snapshotRows(cachedData(kind: "computers")) {
+                let kept = macScope.keptComputers(items, keys: scopeKeys)
+                let osCounts = kept.reduce(into: [String: Int]()) {
+                    $0[ComputerDates(item: $1).osVersion ?? "", default: 0] += 1
+                }
+                if !kept.isEmpty { osCurrentPct = osCurrent(counts: osCounts, of: kept.count) }
+            }
+        } else if let invData = cachedData(kind: "inventory-summary"),
+           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData),
+           totalDevices > 0 {
+            let osCounts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
+            osCurrentPct = osCurrent(counts: osCounts, of: totalDevices)
         }
 
         // Patch % — device-weighted (`PatchStatusService.fleetCompliancePct`); nil when
@@ -1092,13 +1159,13 @@ struct ReportEngine: Sendable {
         var agentCoveragePct: [String: Double] = [:]
         for coverage in agentCoverages where coverage.reporting > 0 {
             if let pct = SecurityAgentCoverage.percent(
-                installed: coverage.installed, fleet: totalDevices) {
+                installed: coverage.installed, fleet: wholeMacs) {
                 agentCoveragePct[SecurityScoreInputs.agentKey(coverage.name)] = pct
             }
         }
         let edrConnectedPct = edrCoverage.flatMap { coverage in
             coverage.reporting > 0
-                ? SecurityAgentCoverage.percent(installed: coverage.installed, fleet: totalDevices)
+                ? SecurityAgentCoverage.percent(installed: coverage.installed, fleet: wholeMacs)
                 : nil
         }
 
@@ -1110,38 +1177,83 @@ struct ReportEngine: Sendable {
         // P0 = FileVault, SIP or Firewall failures, P1 = Gatekeeper failures, and the score,
         // all as the Security Posture screen counts them. `totalDevices` here may come from
         // inventory-summary when the security summary carries none.
+        // The whole fleet's counts: P0 and P1 are class A (a product's own count), and so is the
+        // agent factor's denominator.
         let fleet = SecurityFleetCounts.build(
-            totalDevices: totalDevices, onCounts: securityOnCounts, devices: securityDevices,
+            totalDevices: wholeMacs, onCounts: securityOnCounts, devices: securityDevices,
             hardware: hardware, policy: securityPolicy)
+        // The shares and the score count the kept Macs when the `security` rows can recount them
+        // (Decision 4); otherwise every one stays whole fleet and the marker says so, since a
+        // share over a kept total and whole-fleet on-counts would read past the truth.
+        var shareFleet = fleet
+        var shareTotal = wholeMacs
+        var shareOn = securityOnCounts
+        if scopeRun.macsScoped {
+            if totalFromSecurity,
+               let scoped = Self.scopedSecurity(
+                   run: scopeRun, onCounts: securityOnCounts, devices: securityDevices,
+                   aggregate: aggregateMacs, policy: securityPolicy) {
+                shareFleet = SecurityFleetCounts.build(
+                    totalDevices: totalDevices, onCounts: scoped.onCounts, devices: scoped.devices,
+                    hardware: hardware, policy: securityPolicy)
+                shareTotal = totalDevices
+                shareOn = scoped.onCounts
+                sipCount = scoped.onCounts[.sip]
+                firewallCount = scoped.onCounts[.firewall]
+                gatekeeperCount = scoped.onCounts[.gatekeeper]
+                // jamf-cli's reported percentage is whole fleet; the kept share is recounted.
+                fileVaultPct = scoped.onCounts[.fileVault].flatMap { pct(of: $0, total: shareTotal) }
+            } else {
+                scopeRun.securityWholeFleet = true
+            }
+        } else if scope.excludesUnmanaged {
+            scopeRun.securityWholeFleet = true
+        }
+        let securityScoped = scope.excludesUnmanaged && !scopeRun.securityWholeFleet
         // Nil when no Mac reported the control (a fleet of Macs with no inventory yet).
-        let sipPct = fleet.summaryPct(
-            .sip, reported: pct(of: sipCount, total: totalDevices), reportedOn: sipCount)
-        let firewallPct = fleet.summaryPct(
-            .firewall, reported: pct(of: firewallCount, total: totalDevices),
+        let sipPct = shareFleet.summaryPct(
+            .sip, reported: pct(of: sipCount, total: shareTotal), reportedOn: sipCount)
+        let firewallPct = shareFleet.summaryPct(
+            .firewall, reported: pct(of: firewallCount, total: shareTotal),
             reportedOn: firewallCount)
-        let gatekeeperPct = fleet.summaryPct(
-            .gatekeeper, reported: pct(of: gatekeeperCount, total: totalDevices),
+        let gatekeeperPct = shareFleet.summaryPct(
+            .gatekeeper, reported: pct(of: gatekeeperCount, total: shareTotal),
             reportedOn: gatekeeperCount)
-        fileVaultPct = fleet.summaryPct(
-            .fileVault, reported: fileVaultPct, reportedOn: securityOnCounts[.fileVault])
+        fileVaultPct = shareFleet.summaryPct(
+            .fileVault, reported: fileVaultPct, reportedOn: shareOn[.fileVault])
         // The workspace's score factors, through the one function the Security Posture screen
         // and the workbook use, so a fleet has one score everywhere. A factor without data
         // drops out of the denominator.
         let scoreFactors = config.resolvedScoreFactors
+        let computersData = cachedData(kind: "computers")
+        // A scoped score reads the kept Macs' rows; the agent and mSCP factors stay whole fleet.
+        let scoreComputers: Data? = securityScoped
+            ? Self.snapshotRows(computersData).flatMap {
+                try? JSONSerialization.data(
+                    withJSONObject: macScope.keptComputers($0, keys: scopeKeys))
+            } ?? computersData
+            : computersData
         var scoreSources = Self.scoreSources(
-            dataDir: dataDir, computers: cachedData(kind: "computers"),
-            patchRows: patchRows, complianceRows: complianceRows, eaRows: eaRows,
-            computerDates: computerDates)
+            dataDir: dataDir, computers: scoreComputers,
+            patchRows: patchRows, complianceRows: securityScoped ? complianceRows : allComplianceRows,
+            eaRows: eaRows, computerDates: computerDates)
         if turnedOff.contains(Self.sofaKind) { scoreSources.sofa = nil }
-        let score = SecurityScoreCalculator.score(
-            factors: scoreFactors,
-            measures: SecurityScoreInputs.measures(
-                for: scoreFactors, fleet: fleet, sources: scoreSources, config: config, now: now))
+        var scoreMeasures = SecurityScoreInputs.measures(
+            for: scoreFactors, fleet: shareFleet, sources: scoreSources, config: config, now: now)
+        if securityScoped {
+            // The agent factor divides by `fleet.totalDevices`: over the kept total its
+            // numerator (every Mac that reports) would read past the whole fleet.
+            scoreMeasures.merge(
+                SecurityScoreInputs.measures(
+                    for: scoreFactors.filter { $0.kind == .agent }, fleet: fleet,
+                    sources: scoreSources, config: config, now: now)) { _, whole in whole }
+        }
+        let score = SecurityScoreCalculator.score(factors: scoreFactors, measures: scoreMeasures)
         // Score is only meaningful when at least one factor contributed. Its value is
         // already rounded to a tenth by `SecurityScoreCalculator`.
         let securityScore: Double? = score.parts.isEmpty ? nil : score.value
         let facts = SecurityScoreInputs.measures(
-            for: Self.summaryFactFactors(scoreFactors), fleet: fleet, sources: scoreSources,
+            for: Self.summaryFactFactors(scoreFactors), fleet: shareFleet, sources: scoreSources,
             config: config, now: now)
         func factPct(_ kind: SecurityScoreFactor.Kind) -> Double? {
             facts[kind.rawValue]?.share.map(round1)
@@ -1162,9 +1274,10 @@ struct ReportEngine: Sendable {
 
         // Same rule as `staleCount`; the dates come from the `computers` snapshot read above.
         let maps = SummaryDeviceMaps.jamfPro(
-            computersData: cachedData(kind: "computers"),
+            computersData: computersData,
             mobileData: cachedData(kind: "mobile-devices-list"),
-            rule: staleRule, now: now)
+            rule: staleRule, now: now, scope: scope,
+            keys: scopeRun.macsScoped ? scopeKeys : nil)
 
         return DailySummary(
             date: date,
@@ -1207,7 +1320,8 @@ struct ReportEngine: Sendable {
             staleRule: staleMeasure.map { RecordedStaleRule($0.rule) },
             staleAges: staleMeasure?.ages,
             staleSource: staleSource,
-            osVersionCounts: maps.osVersion
+            osVersionCounts: maps.osVersion,
+            fleetScope: scopeRun.recorded
         )
     }
 
@@ -1217,6 +1331,17 @@ struct ReportEngine: Sendable {
     private func mobileFigures(_ data: Data, updateFailures: Data?, now: Date) -> MobileSummary? {
         return MobileSummary.fromMobileDevicesList(
             data, latestByFeed: SOFAFeedService.mobileLatestByMajor(
+                SOFAFeedService.load(dataDir: dataDir).rows),
+            staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: now,
+            updateErrors: updateFailures.flatMap(Self.mobileUpdateErrorCount))
+    }
+
+    /// The same over rows a caller has already partitioned by the fleet scope.
+    private func mobileFigures(
+        _ rows: [MobileDeviceInventoryItem], updateFailures: Data?, now: Date
+    ) -> MobileSummary? {
+        MobileSummary.fromInventory(
+            rows, latestByFeed: SOFAFeedService.mobileLatestByMajor(
                 SOFAFeedService.load(dataDir: dataDir).rows),
             staleDays: config.thresholds?.resolvedStaleDays ?? 30, now: now,
             updateErrors: updateFailures.flatMap(Self.mobileUpdateErrorCount))
@@ -1232,9 +1357,10 @@ struct ReportEngine: Sendable {
     /// The day's summary for a fleet with no Macs and some mobile devices: `totalDevices` is
     /// 0 and every Mac figure is nil, which every reader treats as unmeasured (never 0%).
     static func mobileOnlySummary(
-        date: String, mobileDeviceCount: Int, mobile: MobileSummary? = nil,
+        date: String, mobileDeviceCount: Int?, mobile: MobileSummary? = nil,
         maps: SummaryDeviceMaps.Fields = .init(),
-        collectionSources: [String: String]?, collectedByHost: String?
+        collectionSources: [String: String]?, collectedByHost: String?,
+        fleetScope: RecordedFleetScope? = nil
     ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
@@ -1243,7 +1369,7 @@ struct ReportEngine: Sendable {
             mobileDeviceCount: mobileDeviceCount, collectedByHost: collectedByHost,
             mobile: mobile, osMajorCounts: maps.osMajor,
             mobileFormFactorCounts: maps.formFactor, lastSeenBuckets: maps.lastSeen,
-            osVersionCounts: maps.osVersion)
+            osVersionCounts: maps.osVersion, fleetScope: fleetScope)
     }
 
     /// The day's summary for a Protect-only environment: no Macs and no mobile devices, so

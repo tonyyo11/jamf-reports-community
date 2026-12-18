@@ -135,16 +135,19 @@ enum SummaryDeviceMaps {
     }
 
     /// The fields a Jamf Pro summary carries, from the raw `computers` and `mobile-devices-list`
-    /// snapshots; either may be absent.
+    /// snapshots; either may be absent. With `scope` on, the Macs the keys name as unmanaged and
+    /// the mobile devices that report unmanaged are left out of every map.
     static func jamfPro(
-        computersData: Data?, mobileData: Data?, rule: StaleRule, now: Date
+        computersData: Data?, mobileData: Data?, rule: StaleRule, now: Date,
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> Fields {
         var fields = Fields()
         var os: [String: Int] = [:]
         var versions: [String: Int] = [:]
         var seen = LastSeenBuckets()
-        if let items = computersData.flatMap({ try? JSONSerialization.jsonObject(with: $0) })
-            as? [[String: Any]], !items.isEmpty {
+        if let all = computersData.flatMap({ try? JSONSerialization.jsonObject(with: $0) })
+            as? [[String: Any]], case let items = scope.keptComputers(all, keys: keys),
+            !items.isEmpty {
             let result = computers(
                 items.map { DeviceInventoryService.recordFromComputer($0, source: "computers", now: now) },
                 rule: rule, now: now)
@@ -153,7 +156,9 @@ enum SummaryDeviceMaps {
             fields.modelFamily = nilIfEmpty(result.modelFamily)
             seen.computers = result.lastSeen
         }
-        if let rows = mobileData.map(mobileRows), !rows.isEmpty {
+        if let all = mobileData.map(mobileRows),
+           case let rows = scope.partition(all, managed: { $0.general?.managed }).kept,
+           !rows.isEmpty {
             let result = mobile(rows, now: now)
             os.merge(result.osMajor, uniquingKeysWith: +)
             versions.merge(result.osVersion, uniquingKeysWith: +)
