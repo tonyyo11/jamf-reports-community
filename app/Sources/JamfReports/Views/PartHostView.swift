@@ -81,7 +81,9 @@ struct PartHostView: View {
                 SegmentedControl(
                     selection: $selection,
                     options: switcher.map { ($0, Self.segmentLabel($0), nil) },
-                    spokenLabel: { $0.label })
+                    spokenLabel: Self.spokenLabel)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(L("Sections"))
             }
             if choice.row {
                 SecurityCoverageRow(
@@ -204,6 +206,12 @@ struct PartHostView: View {
         case .reports: L("Generated")
         default: part.label
         }
+    }
+
+    /// What VoiceOver says for a segment: the part's full name, and "Generated reports" where
+    /// the drawn "Generated" alone does not say what is generated.
+    nonisolated static func spokenLabel(_ part: Tab) -> String {
+        part == .reports ? L("Generated reports") : part.label
     }
 
     /// Whether the parts read the device store, so the host loads it: the coverage row, which is

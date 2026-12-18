@@ -182,6 +182,8 @@ final class PartHostViewTests: XCTestCase {
         XCTAssertEqual(PartHostView.segmentLabel(.patch), "Patch")
         XCTAssertEqual(PartHostView.segmentLabel(.updates), "OS Updates")
         XCTAssertEqual(PartHostView.segmentLabel(.reports), "Generated")
+        XCTAssertEqual(PartHostView.spokenLabel(.reports), "Generated reports")
+        XCTAssertEqual(PartHostView.spokenLabel(.securityPosture), Tab.securityPosture.label)
         XCTAssertEqual(PartHostView.segmentLabel(.runs), "Run History")
         XCTAssertEqual(PartHostView.segmentLabel(.protectDashboard), "Jamf Protect")
         XCTAssertEqual(PartHostView.segmentLabel(.securityCloud), "Jamf Security Cloud")
