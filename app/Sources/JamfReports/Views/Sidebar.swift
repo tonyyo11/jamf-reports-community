@@ -30,7 +30,7 @@ struct Sidebar: View {
         return Tab.navGroups.compactMap { group in
             let visible = group.items.filter { visibility.isVisible($0) }
             guard !visible.isEmpty else { return nil }
-            return Tab.NavGroup(label: group.label, items: visible)
+            return Tab.NavGroup(id: group.id, label: group.label, items: visible)
         }
     }
 
@@ -85,7 +85,7 @@ struct Sidebar: View {
     @ViewBuilder
     private var navStack: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(visibleGroups, id: \.label) { group in
+            ForEach(visibleGroups) { group in
                 navSection(group)
             }
         }
@@ -237,7 +237,7 @@ struct Sidebar: View {
         switch item {
         case .trends:
             count = workspace.demoMode ? DemoData.trendDates.count : liveTrendCount
-        case .reports:
+        case .reportHistory:
             count = workspace.demoMode
                 ? DemoData.generatedReports.count
                 : liveReportCount

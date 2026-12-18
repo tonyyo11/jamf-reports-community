@@ -27,6 +27,7 @@ struct PageScaffold<Content: View>: View {
 
     private let spacing: CGFloat
     private let content: Content
+    @Environment(\.partHeader) private var partHeader
 
     /// - Parameters:
     ///   - spacing: Vertical spacing between stacked content blocks. Defaults to
@@ -40,6 +41,7 @@ struct PageScaffold<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) {
+                if let partHeader { partHeader }
                 content
             }
             .padding(EdgeInsets(
@@ -49,5 +51,20 @@ struct PageScaffold<Content: View>: View {
                 trailing: Theme.Metrics.pagePadH
             ))
         }
+    }
+}
+
+private struct PartHeaderKey: EnvironmentKey {
+    // A computed default: `AnyView` is not `Sendable`, so a stored static would not compile.
+    static var defaultValue: AnyView? { nil }
+}
+
+extension EnvironmentValues {
+    /// What `PartHostView` draws above the page of the part it shows (the switcher, and
+    /// Security's coverage row): the first thing in the page, above its `PageHeader`. Nil for a
+    /// page drawn on its own.
+    var partHeader: AnyView? {
+        get { self[PartHeaderKey.self] }
+        set { self[PartHeaderKey.self] = newValue }
     }
 }

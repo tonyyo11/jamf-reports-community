@@ -124,19 +124,19 @@ struct ContentView: View {
                             sharedConfigKeys: AutomationHealthModel.shared.sharedConfigKeys,
                             automationFolderRefused:
                                 AutomationHealthModel.shared.automationFolderRefused,
-                            onOpenAutomation: { tab = .schedules },
+                            onOpenAutomation: { land(.schedules) },
                             onCollectNow: {
                                 Task { await workspace.collectFailingNow() }
                             },
                             onOpenConfigDoctor: {
                                 AutomationHealthModel.shared.openConfigDoctorRequested = true
-                                tab = .audit
+                                land(.audit)
                             },
                             attentionItems: AutomationHealthModel.shared.attentionItems,
-                            onOpenBackups: { tab = .backups },
+                            onOpenBackups: { land(.backups) },
                             onOpenRunHistory: { log in
                                 AutomationHealthModel.shared.openRunLogRequested = log
-                                tab = .runs
+                                land(.runs)
                             },
                             onDismissAttention: { workspace.dismissAttention() }
                         )
@@ -361,7 +361,7 @@ struct ContentView: View {
         case .outreach:          L("STALE TIERS")
         case .protectDashboard:  L("ALERTS & AGENTS")
         case .securityCloud:     L("RISK & MATCH")
-        case .security:          nil
+        case .security, .compliance, .patchUpdates, .reportHistory: nil
         case .groupInventory:    L("CLASSIC API")
         }
     }
@@ -483,21 +483,19 @@ struct TabPage: View {
         case .devices:           DeviceListView()
         case .trends:            TrendsView()
         case .audit:             AuditView()
-        case .reports:           ReportsView()
         case .schedules:         AutomationTab()
-        case .runs:              RunsView()
         case .config:            ConfigView()
         case .customize:         CustomizeView()
         case .sources:           SourcesView()
         case .backups:           BackupsView()
         case .settings:          SettingsView()
         case .onboarding:        OnboardingView(run: onboardingRun).id(onboardingRun)
-        case .securityPosture, .protectDashboard, .securityCloud, .security:
-            PartHostView(selection: $tab)
-        case .compliancePosture: CompliancePostureView()
-        case .complianceBenchmarks: ComplianceBenchmarksView()
-        case .patch:             PatchView()
-        case .updates:           UpdatesView()
+        case .securityPosture, .protectDashboard, .securityCloud, .security,
+             .compliancePosture, .complianceBenchmarks, .compliance,
+             .patch, .updates, .patchUpdates, .reports, .runs, .reportHistory:
+            // One arm keeps one view identity across tabs, so the host is the identity: the
+            // page's state does not carry from one host to the next.
+            PartHostView(selection: $tab).id(tab.host)
         case .ddmBlueprints:     DDMBlueprintView()
         case .policyProfile:     PolicyProfileView()
         case .extensionAttributes: ExtensionAttributesView()
