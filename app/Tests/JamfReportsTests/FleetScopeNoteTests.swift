@@ -80,6 +80,35 @@ final class FleetScopeNoteTests: XCTestCase {
             ["These figures count every device, unmanaged ones included: Compliance and Agents."])
     }
 
+    func testASurfaceNamesItsWholeFleetFiguresBesideTheCounts() throws {
+        let marker = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 5)
+        let built = try XCTUnwrap(FleetScopeNote(
+            recorded: marker, hasMacs: true, wholeFleet: ["Action Items"]))
+        XCTAssertEqual(built.sentences.count, 2)
+        XCTAssertEqual(
+            built.sentences.last,
+            "These figures count every device, unmanaged ones included: Action Items.")
+        // The shares count every device on a day whose rows could not recount them.
+        var whole = marker
+        whole.securityWholeFleet = true
+        let withSecurity = try XCTUnwrap(FleetScopeNote(recorded: whole, hasMacs: true))
+        XCTAssertEqual(withSecurity.wholeFleetFigures, ["Security Posture"])
+        // A summary names the figures it holds, and only those.
+        let json = #"{"date":"2026-12-01","totalDevices":3,"source":"jamf-cli","compliancePct":80,"#
+            + #""fleetScope":{"key":"unmanaged-out","macsKey":"unmanaged-out","macsLeftOut":5}}"#
+        let day = try SummaryJSONParser.decode(Data(json.utf8))
+        XCTAssertEqual(day.scopeNote?.wholeFleetFigures, ["Compliance benchmark"])
+    }
+
+    func testTheOutreachTiersCarryTheLeftOutCountOnlyWithTheSwitchOn() {
+        let on = StaleDeviceService.snapshot(
+            from: [], dataCollectedDate: Date(), scope: FleetScope(excludesUnmanaged: true))
+        XCTAssertNotNil(on.scopeNote)
+        let off = StaleDeviceService.snapshot(from: [], dataCollectedDate: Date())
+        XCTAssertNil(off.scopeNote)
+    }
+
     func testTheMarkerBuildsTheNote() throws {
         let marker = RecordedFleetScope(
             macsKey: RecordedFleetScope.unmanagedOut, mobileKey: nil, macsLeftOut: 5,

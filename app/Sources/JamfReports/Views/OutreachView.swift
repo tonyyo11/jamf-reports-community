@@ -26,6 +26,7 @@ struct OutreachView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: snapshot.scopeNote)
             if Self.showsCollectBanner(
                 loadedSource: loadedSource, dataSource: dataSource, demoMode: workspace.demoMode) {
                 CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])

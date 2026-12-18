@@ -21,6 +21,9 @@ final class FleetScopeDefaultOffTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        // The refusal list is process-wide: another suite's oversize file would print in the
+        // report's appendix.
+        BoundedFile.resetSizeRefusals()
         root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-ScopeOff-\(UUID().uuidString)", isDirectory: true)
         dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)

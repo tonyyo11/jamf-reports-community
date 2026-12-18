@@ -34,6 +34,7 @@ struct SecurityPostureView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: snapshot.scopeNote)
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("security posture"))

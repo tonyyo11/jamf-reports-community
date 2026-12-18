@@ -18,6 +18,8 @@ struct CompliancePostureView: View {
     /// loads.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// The scope is on, so the bands (counted over every device) say so.
+    @State private var scopeOn = false
 
     var body: some View {
         PageScaffold {
@@ -29,6 +31,9 @@ struct CompliancePostureView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            if scopeOn {
+                ScopeFootnote(note: .wholeFleet([L("Compliance Posture")]))
+            }
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("compliance posture"))
@@ -121,6 +126,7 @@ struct CompliancePostureView: View {
             mscpResults = []
             mscpUnreadable = false
         }
+        scopeOn = await workspace.fleetScopeForDevices().excludesUnmanaged
         guard !workspace.demoMode else {
             snapshot = DemoData.compliancePostureSnapshot
             mscpResults = DemoData.complianceBaselineResults

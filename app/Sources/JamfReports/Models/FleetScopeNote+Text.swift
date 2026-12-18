@@ -3,16 +3,30 @@ import Foundation
 extension FleetScopeNote {
     /// The note a day's marker supports; nil for a day with no marker (the whole fleet). Macs
     /// are absent when the day counted none and could not scope any; mobile devices are
-    /// uncounted when the day has some and no key.
-    init?(recorded: RecordedFleetScope?, hasMacs: Bool = true, hasMobile: Bool = false) {
+    /// uncounted when the day has some and no key. `wholeFleet` names the figures of the surface
+    /// that count every device whatever the switch says (see `proWholeFleetFigures`); the
+    /// `security` shares join them when the day recorded them as whole fleet.
+    init?(
+        recorded: RecordedFleetScope?, hasMacs: Bool = true, hasMobile: Bool = false,
+        wholeFleet: [String] = []
+    ) {
         guard let recorded else { return nil }
         self.init(
             macsLeftOut: recorded.macsLeftOut, mobileLeftOut: recorded.mobileLeftOut,
             macsUnknown: recorded.macsUnknown, mobileUnknown: recorded.mobileUnknown,
             unreadableSources: Set((recorded.unreadableSources ?? []).compactMap(
                 UnmanagedKeys.Source.init(rawValue:))),
+            wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
+                + wholeFleet,
             macsAbsent: !hasMacs && recorded.macsKey == nil,
             mobileUncounted: hasMobile && recorded.mobileKey == nil)
+    }
+
+    /// The Jamf Pro figures that count every device under the switch (spec table, class A):
+    /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
+    /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).
+    static func proWholeFleetFigures() -> [String] {
+        [L("Agent coverage"), L("Patch compliance"), L("Compliance benchmark"), L("Action Items")]
     }
 
     /// The note with only the whole-fleet caption: for a screen whose figures ignore the
@@ -100,8 +114,13 @@ extension FleetScopeNote {
 extension DailySummary {
     /// What this day's marker says it left out; nil for a day that counted the whole fleet.
     var scopeNote: FleetScopeNote? {
-        FleetScopeNote(
+        var figures: [String] = []
+        if crowdstrikePct != nil || securityAgentCoverage != nil { figures.append(L("Agent coverage")) }
+        if patchPct != nil { figures.append(L("Patch compliance")) }
+        if compliancePct != nil { figures.append(L("Compliance benchmark")) }
+        if actionItemsP0 != nil || actionItemsP1 != nil { figures.append(L("Action Items")) }
+        return FleetScopeNote(
             recorded: fleetScope, hasMacs: totalDevices > 0,
-            hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0)
+            hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0, wholeFleet: figures)
     }
 }

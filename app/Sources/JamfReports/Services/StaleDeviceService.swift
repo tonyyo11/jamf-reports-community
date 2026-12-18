@@ -88,6 +88,8 @@ struct StaleDeviceService: Sendable {
         /// Devices list. Counted over the Macs with their binary, so a left-out Mac with no
         /// binary is in `binaryMissingCount` alone.
         var macsLeftOut = 0
+        /// What the screen says about them; nil with the switch off.
+        var scopeNote: FleetScopeNote?
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
@@ -163,7 +165,8 @@ struct StaleDeviceService: Sendable {
                 dataCollectedDate: collected,
                 staleBasis: staleBasis,
                 binaryMissingCount: binaryMissing,
-                macsLeftOut: split.leftOut
+                macsLeftOut: split.leftOut,
+                scopeNote: scopeNote(scope, split.leftOut, split.unknown)
             )
         }
 
@@ -211,8 +214,15 @@ struct StaleDeviceService: Sendable {
             dataCollectedDate: dataCollectedDate,
             staleBasis: staleBasis,
             binaryMissingCount: binaryMissing,
-            macsLeftOut: split.leftOut
+            macsLeftOut: split.leftOut,
+            scopeNote: scopeNote(scope, split.leftOut, split.unknown)
         )
+    }
+
+    /// The tiers count Macs only, so the note names no mobile figure.
+    private static func scopeNote(_ scope: FleetScope, _ leftOut: Int, _ unknown: Int) -> FleetScopeNote? {
+        scope.excludesUnmanaged
+            ? FleetScopeNote(macsLeftOut: leftOut, macsUnknown: unknown) : nil
     }
 
     // MARK: - CSV export

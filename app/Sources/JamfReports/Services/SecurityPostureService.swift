@@ -36,6 +36,10 @@ struct SecurityPostureService: Sendable {
         /// Every Mac's counts, for P0 and P1 (a product's own counts); nil unless the scope
         /// recounted the shares over the kept Macs, when `fleetCounts` is not them.
         var wholeFleetCounts: SecurityFleetCounts?
+        /// What the scope left out of the shares, and which figures stay whole fleet (P0 and P1,
+        /// and the shares themselves when the rows could not recount them); nil with the switch
+        /// off.
+        var scopeNote: FleetScopeNote?
         /// What P0 and P1 count.
         var actionCounts: SecurityFleetCounts { wholeFleetCounts ?? fleetCounts }
         var policy: SecurityControlPolicy = .default
@@ -243,8 +247,21 @@ struct SecurityPostureService: Sendable {
             hasTotal: summary?.totalDevices != nil,
             fleetCounts: fleet,
             wholeFleetCounts: basis?.recounted == true ? basis?.whole : nil,
+            scopeNote: scopeNote(run: run, basis: basis),
             policy: policy
         )
+    }
+
+    /// The footnote under the header: the Macs left out, and the figures that count every Mac.
+    private static func scopeNote(
+        run: SummaryScopeRun?, basis: ReportEngine.SecurityBasis?
+    ) -> FleetScopeNote? {
+        guard var run else { return nil }
+        // The shares are whole fleet when the rows could not recount them, as the summary marks.
+        run.securityWholeFleet = basis?.recounted != true
+        return FleetScopeNote(
+            recorded: run.recorded, hasMacs: run.wholeMacs > 0,
+            wholeFleet: [L("Action Items"), L("Agent coverage")])
     }
 
     /// "60%" → 60.0. Best-effort: returns 0 on any parse failure since the
