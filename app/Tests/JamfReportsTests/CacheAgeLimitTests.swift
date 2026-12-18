@@ -52,4 +52,18 @@ final class CacheAgeLimitTests: XCTestCase {
         XCTAssertTrue(read.unreadable)
         XCTAssertEqual(ReportConfig.cacheAgeHours(read.config), 168)
     }
+
+    func testJamfCliBlockWithoutTheKeyIsTheDefaultAndZeroIsKept() throws {
+        let bare = try ConfigLoader.loadFromString("jamf_cli:\n  profile: p\n")
+        XCTAssertEqual(ReportConfig.cacheAgeHours(bare), JamfCLIConfig.defaultMaxCacheAgeHours)
+        let unlimited = try ConfigLoader.loadFromString("jamf_cli:\n  max_cache_age_hours: 0\n")
+        XCTAssertEqual(ReportConfig.cacheAgeHours(unlimited), 0)
+    }
+
+    func testFleetSourceDefaultFollowsTheOneDefault() {
+        XCTAssertEqual(
+            FleetDeviceStore.Source(
+                workspace: "w", demoMode: false, school: false, protect: false
+            ).maxCacheAgeHours, JamfCLIConfig.defaultMaxCacheAgeHours)
+    }
 }

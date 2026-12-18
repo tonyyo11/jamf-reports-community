@@ -51,7 +51,8 @@ extension TrendStore {
     /// so the series changes definition once, not on every day a snapshot was missing.
     nonisolated static func resolvingStale(
         _ summaries: [DailySummary], rule: StaleRule, dataDir: URL?,
-        computersMaxAgeHours: Int = 168, budget: TimeInterval? = nil
+        computersMaxAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
+        budget: TimeInterval? = nil
     ) -> [DailySummary] {
         let oldestFirst = summaries.sorted { $0.date < $1.date }
         let upgradeRule = upgradeStaleRule(summaries)
@@ -139,7 +140,8 @@ extension TrendStore {
     /// made once per Mac (`StaleAgesStore`).
     nonisolated static func snapshotStaleAges(
         days: Set<String>, rule: StaleRule, dataDir: URL,
-        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
+        budget: TimeInterval = staleMeasureBudget,
+        computersMaxAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         expected: [String: ExpectedStale] = [:]
     ) -> [String: StaleAgeCounts] {
         measureStaleDays(
@@ -151,7 +153,8 @@ extension TrendStore {
     /// `shouldStop` answered first.
     nonisolated static func measureStaleDays(
         days: Set<String>, rule: StaleRule, dataDir: URL,
-        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
+        budget: TimeInterval = staleMeasureBudget,
+        computersMaxAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         expected: [String: ExpectedStale] = [:], shouldStop: () -> Bool = { false }
     ) -> (ages: [String: StaleAgeCounts], finished: Bool) {
         guard !days.isEmpty else { return ([:], true) }

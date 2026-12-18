@@ -77,7 +77,7 @@ final class FleetDeviceStore {
         var securityCloud = false
         /// `jamf_cli.max_cache_age_hours` as the summary reads it: a match against inventory
         /// older than this, behind a newer list, is left out.
-        var maxCacheAgeHours = 168
+        var maxCacheAgeHours = JamfCLIConfig.defaultMaxCacheAgeHours
     }
 
     /// What was read from disk; rules do not change it.
@@ -146,7 +146,9 @@ final class FleetDeviceStore {
                 workspace: workspace, demoMode: demoMode, school: products.isSchool,
                 protect: products.has(.protect), securityCloud: products.has(.securityCloud),
                 maxCacheAgeHours: maxCacheAgeHours
-                    ?? (demoMode ? 168 : Self.configuredMaxCacheAgeHours(workspace: workspace)))
+                    ?? (demoMode
+                        ? JamfCLIConfig.defaultMaxCacheAgeHours
+                        : Self.configuredMaxCacheAgeHours(workspace: workspace)))
             let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
             var facts: Facts
             var reread = false
@@ -399,9 +401,9 @@ final class FleetDeviceStore {
     /// `jamf_cli.max_cache_age_hours` of the workspace's config.yaml, 168 when the block, the
     /// key or the file is absent (`resolvedMaxCacheAgeHours`; 0 would withhold nothing).
     private nonisolated static func configuredMaxCacheAgeHours(workspace: String) -> Int {
-        ProfileService.workspaceURL(for: workspace)
-            .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) }?
-            .jamfCli?.resolvedMaxCacheAgeHours ?? 168
+        ReportConfig.cacheAgeHours(
+            ProfileService.workspaceURL(for: workspace)
+                .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) })
     }
 
     /// The collect date of each layer's newest list.
