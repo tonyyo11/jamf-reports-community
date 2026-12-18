@@ -305,15 +305,14 @@ private func scheduledRunSingleBody(
     var configError: Error?
     let routingConfig: ReportConfig?
     do {
-        routingConfig = ownsFolder && FileManager.default.fileExists(atPath: configURL.path)
-            ? try ConfigLoader.load(from: configURL) : nil
+        routingConfig = ownsFolder ? try ConfigLoader.loadIfPresent(from: configURL) : nil
     } catch {
         routingConfig = nil
         configError = error
     }
     // A config the full decode rejects still carries the webhook the failure card goes to.
     let routingNotify = configError == nil ? nil : NotifyConfigLoader.scoped(at: configURL)
-    if routingConfig == nil {
+    if routingConfig == nil, configError == nil {
         AppLogger.schedule.warning(
             "[routing] no usable config for \(profile, privacy: .private) — treating as Jamf Pro")
     }
@@ -343,7 +342,7 @@ private func scheduledRunSingleBody(
             + "scheduling it."
         fputs(message + "\n", stderr)
         AppLogger.schedule.notice("\(LogRedactor.redact(message), privacy: .private)")
-        if ownsFolder, FileManager.default.fileExists(atPath: configURL.path),
+        if ownsFolder, ConfigLoader.isPresent(configURL),
            let refusedRecorder = ScheduledRunRecorder(workspace: workspace, label: runLabel) {
             refusedRecorder.record(message)
             refusedRecorder.finish(outcome: .skipped, refused: true)
@@ -419,14 +418,13 @@ private func scheduledRunSingleBody(
     // would back up and collect as Jamf Pro. The CLI `backup` fails the same way.
     if mode != .jamfCLIOnly, let configError {
         let message = LogRedactor.redact(
-            "[error] '\(profile)': config.yaml does not decode, so the product cannot be told "
-                + "and nothing ran: \(configError.englishDescription)")
+            "[error] '\(profile)': " + ConfigLoader.undecodableText(configError))
         fputs(message + "\n", stderr)
         recorder?.record(message)
         finish(.failed, exitCode: 1)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: nil, profile: profile, mode: mode,
-            errorDescription: configError.localizedDescription, recorder: nil,
+            errorDescription: ConfigLoader.undecodableText(configError), recorder: nil,
             fallbackNotify: routingNotify, scheduleKey: cardKey)
         return 1
     }

@@ -885,7 +885,8 @@ final class WorkspaceStore {
         let priorSummary = clearedConfigSummary()
         var movedAside = false
         do {
-            if FileManager.default.fileExists(atPath: config.path) {
+            // Present, so a dangling link is moved aside too, and the reseed has a clear name.
+            if ConfigLoader.isPresent(config) {
                 try FileManager.default.moveItem(
                     at: config, to: workspaceURL.appendingPathComponent(backupName)
                 )
@@ -1526,16 +1527,19 @@ final class WorkspaceStore {
             environmentConfigUnreadable = false
             return
         }
-        let config = ProfileService.workspaceURL(for: profile).flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-        }
-        var environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
+        let configURL = ProfileService.workspaceURL(for: profile)?
+            .appendingPathComponent("config.yaml")
+        var environment = configURL.map {
+            EnvironmentProfiles.read(configURL: $0, workspace: profile)
+        } ?? EnvironmentProfiles.resolve(config: nil, workspace: profile)
         // A peer's Protect-only edit this Mac has not confirmed leaves the workspace as it was.
         if environment.isProtectOnly, !environment.isConfirmedProtectOnly(workspace: profile) {
             environment.jamfPro = profile
         }
         environmentProfiles = environment
-        environmentConfigUnreadable = config == nil
+        // Missing or unreadable, as before: a Protect login's folder may have no config.yaml.
+        environmentConfigUnreadable = environment.unreadable != nil
+            || !(configURL.map(ConfigLoader.isPresent) ?? false)
     }
 
     /// After credentials are saved: a profile's auth method or scope level may have changed, so

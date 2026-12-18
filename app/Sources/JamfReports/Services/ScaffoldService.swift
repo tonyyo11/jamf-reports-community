@@ -26,10 +26,10 @@ enum ScaffoldService {
     @discardableResult
     static func writeConfig(
         to url: URL, eas: [ProposedEA], profile: String,
-        workspace: ProfilesConfigWriter.NewWorkspace? = nil
+        workspace: ProfilesConfigWriter.NewWorkspace? = nil, exclusive: Bool = false
     ) throws -> String {
         let yaml = minimalConfigYAML(profile: profile, eas: eas, workspace: workspace)
-        try write(yaml, to: url)
+        try write(yaml, to: url, exclusive: exclusive)
         return yaml
     }
 
@@ -39,9 +39,26 @@ enum ScaffoldService {
     ///   - profile: Profile slug written into `jamf_cli.profile`, or the block's slots.
     @discardableResult
     static func writeMinimalConfig(
-        to url: URL, profile: String, workspace: ProfilesConfigWriter.NewWorkspace? = nil
+        to url: URL, profile: String, workspace: ProfilesConfigWriter.NewWorkspace? = nil,
+        exclusive: Bool = false
     ) throws -> String {
-        try writeConfig(to: url, eas: [], profile: profile, workspace: workspace)
+        try writeConfig(
+            to: url, eas: [], profile: profile, workspace: workspace, exclusive: exclusive)
+    }
+
+    /// The minimal config.yaml, created only if nothing is at `url`: nil when an entry (a file, or
+    /// a link whose target is gone) is already there, including one a peer's sync landed between
+    /// a caller's check and this write. Never replaces anything.
+    @discardableResult
+    static func createMinimalConfigIfAbsent(
+        at url: URL, profile: String, workspace: ProfilesConfigWriter.NewWorkspace
+    ) throws -> String? {
+        do {
+            return try writeMinimalConfig(
+                to: url, profile: profile, workspace: workspace, exclusive: true)
+        } catch let error as CocoaError where error.code == .fileWriteFileExists {
+            return nil
+        }
     }
 
     /// The minimal config.yaml plus a Protect-only `profiles:` block, created exclusively: an
@@ -54,9 +71,10 @@ enum ScaffoldService {
         return yaml
     }
 
-    private static func write(_ yaml: String, to url: URL) throws {
+    private static func write(_ yaml: String, to url: URL, exclusive: Bool) throws {
         // 0600: config.yaml may embed column names that reflect org EA naming.
-        try AtomicInstall.write(Data(yaml.utf8), to: url, mode: 0o600, sweeping: nil)
+        try AtomicInstall.write(
+            Data(yaml.utf8), to: url, mode: 0o600, exclusive: exclusive, sweeping: nil)
     }
 
     // MARK: - Private helpers

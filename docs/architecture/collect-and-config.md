@@ -245,6 +245,15 @@ slot cannot point this Mac at another tenant). Every Jamf Pro entry point applie
 `CLIBridge.refusesProCommand`, before the product check: collect (`CollectRouter.run`, which also
 checks the config it was handed, for School), backup, backup diff, Health audit, group analysis,
 device and mobile device lookup and the CLI `device` command (`CLIBridgeError.wrongProduct`);
+a config.yaml that is there and does not load (a dangling link too) reads through
+`EnvironmentProfiles.read` as the old-shape defaults plus `unreadable`, and `refusesProCommand`
+refuses it first with the collect's own `configLoadFailed` sentence, since those defaults call the
+workspace Jamf Pro; `backup` alone passes `allowingUnreadable` (a backup of a Jamf Pro server does
+not stop for a typo, #347). `CLIBridge.collect` reads `routingConfig` before the auth probe and
+again after `ensureWorkspace`; the background refresh stands down on a throw, as catch-up and
+auto-remediation do. A routing site asks `ConfigLoader.isPresent` or `loadIfPresent`, never
+`fileExists` (which follows a link) or `try? ConfigLoader.load` (which reads a bad file as no
+file); the remaining `try?` reads are display reads (a number, a name, a toggle, a webhook);
 `CollectRouter.runRefusal` and `backupRefusal` apply it again as the check the schedule and
 CLI entry points make before the tick lock and the run record. The shared-config pin's
 `protect.profile` value is `profiles.protect` once the block exists, read as the decoder reads

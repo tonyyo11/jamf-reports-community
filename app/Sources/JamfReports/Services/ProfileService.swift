@@ -184,7 +184,7 @@ enum ProfileService {
                   ProfileName.folderKey(name) == key else { return nil }
             let config = root.appendingPathComponent(component)
                 .appendingPathComponent("config.yaml")
-            return FileManager.default.fileExists(atPath: config.path) ? (component, name) : nil
+            return ConfigLoader.isPresent(config) ? (component, name) : nil
         }
     }
 
@@ -337,7 +337,7 @@ enum ProfileService {
         guard let id = WorkspaceID(name) else { return false }
         let config = WorkspacePaths.workspaceURL(for: id, under: root)
             .appendingPathComponent("config.yaml")
-        return FileManager.default.fileExists(atPath: config.path)
+        return ConfigLoader.isPresent(config)
     }
 
     /// Profiles of the workspace folders under `root` (holding a `config.yaml`) that no
@@ -356,7 +356,7 @@ enum ProfileService {
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
             .compactMap { folder -> String? in
                 let config = folder.appendingPathComponent("config.yaml")
-                guard FileManager.default.fileExists(atPath: config.path),
+                guard ConfigLoader.isPresent(config),
                       let name = ProfileName.name(fromPathComponent: folder.lastPathComponent),
                       isValid(name), !claimed.contains(ProfileName.folderKey(name))
                 else { return nil }

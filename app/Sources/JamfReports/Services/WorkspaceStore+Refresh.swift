@@ -48,9 +48,18 @@ extension WorkspaceStore {
     func runBackgroundRefresh(profile: String, tier: CollectionTier) async throws -> Int32 {
         if let refusal = generateRefusal() { throw refusal }
         // Exit 0 with the data still stale reads as a failure, so the coordinator backs off.
-        let refused = await Task.detached(priority: .utility) {
-            WorkspaceStore.refusedBeforeAutomaticCollect(
-                profile: profile, config: WorkspaceStore.loadReportConfig(profile: profile))
+        let refused = await Task.detached(priority: .utility) { () -> Bool in
+            // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
+            let config: ReportConfig?
+            do { config = try routingConfig(profile: profile) } catch {
+                AppLogger.collect.warning(
+                    """
+                    Background refresh skipped for \(profile, privacy: .private): \
+                    config.yaml does not decode
+                    """)
+                return true
+            }
+            return WorkspaceStore.refusedBeforeAutomaticCollect(profile: profile, config: config)
         }.value
         if refused { return 0 }
         beginCollect(for: profile, status: "refreshing data in the background · \(profile)")
@@ -622,6 +631,7 @@ extension WorkspaceStore {
                 return false
             }
             // `audit` turned off in this workspace: the sweep must not run it behind the switch.
+            // A display read: an unreadable file lists none, and `audit` then refuses it.
             let typed = ProfileService.workspaceURL(for: activeProfile).flatMap {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
             }?.jamfCli?.collectSkip
@@ -721,6 +731,8 @@ extension WorkspaceStore {
             SharedConfigPin.securityCloudAllowed(profile: $0, name: $1)
         }
     ) -> [String] {
+        // A display read, for the health strip: the nil case below already drops the Jamf Pro
+        // kinds for a School or Protect login. Collects route on `routingConfig`, which throws.
         let config = ProfileService.workspaceURL(for: profile).flatMap {
             try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
         }

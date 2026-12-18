@@ -283,8 +283,8 @@ extension ReportEngine {
 
     /// Another workspace under `root` whose data folder resolves to this one and whose
     /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
-    /// read): the pass would remove names that workspace keeps. A root that cannot be listed
-    /// counts too.
+    /// read, a dangling link included, or that gives no data folder): the pass would remove names
+    /// that workspace keeps. A root that cannot be listed counts too.
     private static func anotherWorkspaceKeepsNames(
         _ scope: ReduceScope, root: URL, dataDirOf: (URL) -> URL?
     ) -> Bool {
@@ -299,8 +299,11 @@ extension ReportEngine {
             let folder = URL(fileURLWithPath: resolved(entry), isDirectory: true)
             let config = folder.appendingPathComponent("config.yaml")
             guard folder.path != scope.workspaceURL.path,
-                  FileManager.default.fileExists(atPath: config.path),
-                  dataDirOf(folder).map(resolved) == mine else { continue }
+                  ConfigLoader.isPresent(config) else { continue }
+            // A peer config that is there but gives no data folder cannot be told apart from one
+            // that shares it, so it keeps names.
+            guard let theirs = dataDirOf(folder) else { return true }
+            guard resolved(theirs) == mine else { continue }
             guard let text = try? ConfigLoader.readText(at: config) else { return true }
             switch ConfigLoader.keepAccountNamesSetting(text: text) {
             case .absent, .notKept: continue

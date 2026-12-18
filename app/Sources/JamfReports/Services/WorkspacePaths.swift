@@ -555,7 +555,7 @@ enum WorkspacePaths {
             return safe
         }
         let configURL = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: configURL.path) else { return nil }
+        guard ConfigLoader.isPresent(configURL) else { return nil }
 
         let text: String
         do {

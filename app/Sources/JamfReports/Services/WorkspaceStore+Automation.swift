@@ -1132,8 +1132,9 @@ extension WorkspaceStore {
         loadReportConfig(profile: profile)?.notify
     }
 
-    /// A profile's decoded config.yaml. Best-effort — nil when the workspace has
-    /// no config or it fails to decode.
+    /// A profile's decoded config.yaml, for the `notify:` webhook a card goes to. A display read,
+    /// best-effort: nil when the workspace has no config or it fails to decode, and then the card
+    /// goes nowhere. Routing reads use `routingConfig`, which throws.
     nonisolated static func loadReportConfig(profile: String) -> ReportConfig? {
         guard ProfileService.isValid(profile),
               let url = ProfileService.workspaceURL(for: profile)?
