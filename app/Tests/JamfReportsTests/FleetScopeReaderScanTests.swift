@@ -15,6 +15,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/MSCPComplianceService.swift": "class A: mSCP results come from the ea-results rows, a whole-fleet count over a whole-fleet denominator (Decision 4)",
         "Engine/CoreDashboard+ManagementHealth.swift": "Management Health already leaves unmanaged Macs out (Decision 2)",
         "Engine/DeviceScanPasses.swift": "device-scan targets (Decision 7)",
+        "Engine/EASheets.swift": "class A: EA tabs are ea-results rows (device name only, no ID or serial), whole fleet; computers is read only to look up a serial by name (Decision 4)",
+        "Engine/MSCPChartDataBuilder.swift": "class A: reads dated ea-results snapshots only (Decision 4)",
         "Engine/ManagementReport.swift": "Management Health",
         "Engine/ReportEngine+AccountNameReduce.swift": "collect-time snapshot rewrite",
         "Engine/ReportEngine+AccountNameReducers.swift": "collect-time snapshot rewrite",
@@ -65,11 +67,9 @@ final class FleetScopeReaderScanTests: XCTestCase {
 
     /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
     private static let pending: Set<String> = [
-        "Engine/EASheets.swift",
         "Engine/HtmlReport+Inputs.swift",
         "Engine/HtmlReport+Sections.swift",
         "Engine/HtmlReport.swift",
-        "Engine/MSCPChartDataBuilder.swift",
         "Engine/ReportEngine.swift",
         "Models/DemoData+Security.swift",
         "Models/HardwareEncryption.swift",
