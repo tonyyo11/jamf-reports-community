@@ -92,6 +92,8 @@ extension HtmlReport {
         /// Mobile devices left out of the mobile section; nil with the switch off or when the
         /// rows cannot say.
         var mobileLeftOut: Int?
+        /// Mobile devices kept with no readable managed state; nil with the switch off.
+        var mobileUnknown: Int?
 
         var macRows: [[String: Any]] { keptComputers ?? computers }
         var complianceRows: [[String: Any]] { keptDeviceCompliance ?? deviceCompliance }
@@ -284,6 +286,8 @@ extension HtmlReport {
             let (mobile, mobileLeftOut) = loaded.scoped(by: fleetScope)
             inputs.mobile = mobile
             inputs.mobileLeftOut = mobileLeftOut
+            inputs.mobileUnknown = fleetScope.excludesUnmanaged
+                ? loaded.unknownManagedState(by: fleetScope) : nil
             if mobile.totalDevices > 0 {
                 sources.append(.init(
                     label: "Mobile devices", kind: MobileFleetService.deviceKind,

@@ -714,6 +714,12 @@ struct ReportEngine: Sendable {
                 + "will reflect this run"
             AppLogger.collect.info("\(msg, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .ok, text: msg))
+            // One line a headless run's log keeps, so a count that moved says why.
+            if let note = summary.scopeNote {
+                let line = "[info] " + note.logLine
+                AppLogger.collect.info("\(line, privacy: .private)")
+                onLine?(.init(timestamp: Date(), level: .info, text: line))
+            }
             return true
         } catch {
             let msg = "\(Self.summaryNotWrittenMarker) \(error.englishDescription)"

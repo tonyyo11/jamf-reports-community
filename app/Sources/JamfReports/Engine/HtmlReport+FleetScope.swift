@@ -90,6 +90,29 @@ extension HtmlReport {
             fleet: basis.shares, whole: basis.whole, p0Gaps: p0Gaps, total: basis.total)
     }
 
+    /// What the scope left out of this report, from the run that decided its figures; nil with
+    /// the switch off. Mobile devices are named only when the mobile section loaded some.
+    func scopeNote(_ inputs: Inputs) -> FleetScopeNote? {
+        guard let run = inputs.scopeRun else { return nil }
+        let hasMobile = (inputs.mobile?.totalDevices ?? 0) > 0 || inputs.mobileLeftOut != nil
+        var note = FleetScopeNote(
+            recorded: run.recorded, hasMacs: run.wholeMacs > 0, hasMobile: hasMobile)
+        note?.mobileLeftOut = inputs.mobileLeftOut
+        note?.mobileUnknown = hasMobile ? inputs.mobileUnknown : nil
+        note?.mobileUncounted = hasMobile && inputs.mobileLeftOut == nil
+        return note
+    }
+
+    /// One strip under the header saying so; empty with the switch off, so the page is the one
+    /// it always was. The inline style keeps the style sheet unchanged.
+    func scopeStrip(_ inputs: Inputs) -> String {
+        guard let note = scopeNote(inputs), !note.sentences.isEmpty else { return "" }
+        let text = HtmlSectionFormatters.escapeHTML(note.englishText)
+        return "\n<div class=\"scope-strip\" role=\"note\" style=\"background:var(--bg2);"
+            + "border-bottom:1px solid var(--border);padding:0.5rem 2rem;font-size:0.82rem;"
+            + "color:var(--subtext)\">\(text)</div>"
+    }
+
     struct SecurityCounts {
         let fleet: SecurityFleetCounts?
         let whole: SecurityFleetCounts?

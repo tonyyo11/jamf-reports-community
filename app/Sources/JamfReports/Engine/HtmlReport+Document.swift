@@ -38,7 +38,7 @@ extension HtmlReport {
         <a class="skip-link" href="#main-content">Skip to main content</a>
         \(buildHeader(
             title: titleEscaped, facts: headerFacts(inputs, profile: profile),
-            controls: controls))
+            controls: controls) + scopeStrip(inputs))
         <main id="main-content">
         \(mainBody)
         </main>

@@ -406,13 +406,13 @@ enum MetricAlertEvaluator {
         switch comparison {
         case .below:
             guard comparison.isCrossed(value, level: threshold) else { return nil }
-            return makeHit(metric: metric, value: value, prior: nil,
+            return makeHit(metric: metric, current: current, value: value, prior: nil,
                            ruleDescription: "below \(trim(threshold))",
                            message: "\(shown(value, metric, pf, beside: threshold)) — "
                                + "below threshold \(trim(threshold))")
         case .above:
             guard comparison.isCrossed(value, level: threshold) else { return nil }
-            return makeHit(metric: metric, value: value, prior: nil,
+            return makeHit(metric: metric, current: current, value: value, prior: nil,
                            ruleDescription: "above \(trim(threshold))",
                            message: "\(shown(value, metric, pf, beside: threshold)) — "
                                + "above threshold \(trim(threshold))")
@@ -427,7 +427,7 @@ enum MetricAlertEvaluator {
                 ? trimmedZero(pf.numberText(drop, beside: threshold)) : trim(drop)
             let msg = "\(shown(value, metric, pf)) — dropped \(dropText)\(unit) vs "
                 + "\(priorSummary.date) (\(shown(priorValue, metric, pf)))"
-            return makeHit(metric: metric, value: value, prior: priorValue,
+            return makeHit(metric: metric, current: current, value: value, prior: priorValue,
                            ruleDescription: "drops_more_than \(trim(threshold))",
                            message: msg)
         }
@@ -468,13 +468,17 @@ enum MetricAlertEvaluator {
         }
     }
 
+    /// The measured-value line says when the figure counted fewer devices than the fleet has
+    /// (`(unmanaged left out)`), beside the value, never in the label or rule that name the hit.
     private static func makeHit(
-        metric: AlertMetric, value: Double, prior: Double?,
+        metric: AlertMetric, current day: DailySummary, value: Double, prior: Double?,
         ruleDescription: String, message: String
     ) -> MetricAlertHit {
-        MetricAlertHit(
+        let leftOut = day.scopeBasis(metric.scopeReach) == RecordedFleetScope.unmanagedOut
+        return MetricAlertHit(
             metricLabel: metric.label, ruleDescription: ruleDescription,
-            current: value, prior: prior, message: message
+            current: value, prior: prior,
+            message: leftOut ? message + " (unmanaged left out)" : message
         )
     }
 

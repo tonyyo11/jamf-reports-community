@@ -21,4 +21,9 @@ extension MobileFleetService.Snapshot {
         counted.inventoryKind = inventoryKind
         return (counted, split.unknown == richDevices.count ? nil : split.leftOut)
     }
+
+    /// How many of the inventory devices report no managed state; they are kept and counted.
+    func unknownManagedState(by scope: FleetScope) -> Int {
+        scope.partition(richDevices, managed: MobileSummary.managedFlag(of:)).unknown
+    }
 }
