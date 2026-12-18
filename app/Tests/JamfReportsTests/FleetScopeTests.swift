@@ -95,8 +95,11 @@ final class FleetScopeTests: XCTestCase {
 
     func testNoReadableSourceGivesNoKeysNotZeroLeftOut() {
         XCTAssertNil(on.unmanagedKeys(computers: nil, compliance: nil))
-        XCTAssertNotNil(on.unmanagedKeys(computers: [], compliance: nil))
-        XCTAssertNotNil(on.unmanagedKeys(computers: nil, compliance: []))
+        XCTAssertEqual(
+            on.unmanagedKeys(computers: [], compliance: nil)?.unreadable, [.compliance])
+        XCTAssertEqual(
+            on.unmanagedKeys(computers: nil, compliance: [])?.unreadable, [.computers])
+        XCTAssertEqual(on.unmanagedKeys(computers: [], compliance: [])?.unreadable, [])
     }
 
     func testOffKeepsEveryRowWithoutKeys() {

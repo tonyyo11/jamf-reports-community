@@ -68,7 +68,11 @@ struct FleetScope: Sendable, Equatable {
         computers: [[String: Any]]?, compliance: [[String: Any]]?
     ) -> UnmanagedKeys? {
         guard excludesUnmanaged, computers != nil || compliance != nil else { return nil }
-        return UnmanagedKeys(computers: computers ?? [], compliance: compliance ?? [])
+        var unreadable: Set<UnmanagedKeys.Source> = []
+        if computers == nil { unreadable.insert(.computers) }
+        if compliance == nil { unreadable.insert(.compliance) }
+        return UnmanagedKeys(
+            computers: computers ?? [], compliance: compliance ?? [], unreadable: unreadable)
     }
 
     /// Whether a row of a source with no managed flag (a `security` device row, an EA row) is
@@ -137,14 +141,22 @@ struct FleetScope: Sendable, Equatable {
 /// both, by the same rules as `ComputerDateIndex` (a shared identifier matches nothing).
 struct UnmanagedKeys: Sendable {
     private let index: ComputerDateIndex
-    /// Macs the join could read a flag for.
+    enum Source: Sendable, Hashable { case computers, compliance }
+
+    /// Every Mac either source lists.
     let macCount: Int
     /// Macs whose flag is false, by `computers` first and `device-compliance` second.
     let unmanagedCount: Int
     /// Macs with no parseable flag in either source.
     let unknownCount: Int
+    /// A source the caller could not read: the counts come from the other one alone, and the
+    /// screen says they could not be fully counted.
+    let unreadable: Set<Source>
 
-    fileprivate init(computers: [[String: Any]], compliance: [[String: Any]]) {
+    fileprivate init(
+        computers: [[String: Any]], compliance: [[String: Any]], unreadable: Set<Source> = []
+    ) {
+        self.unreadable = unreadable
         var byComplianceSerial: [String: String] = [:]
         var sharedSerials: Set<String> = []
         for row in compliance {
@@ -207,6 +219,8 @@ struct FleetScopeNote: Sendable, Equatable {
     var macsLeftOut: Int?
     var mobileLeftOut: Int?
     var macsUnknown: Int?
+    /// Sources the Mac counts could not read; any entry means "could not be fully counted".
+    var unreadableSources: Set<UnmanagedKeys.Source> = []
     /// Devices a row-level join could not place (devices, not device-by-EA rows).
     var unmatched: Int?
     /// Figures that stay whole-fleet, named for the caption.
