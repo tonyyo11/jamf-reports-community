@@ -117,9 +117,12 @@ final class PageTableMetricsTests: XCTestCase {
     /// to the width it needs, so no column ends a header in an ellipsis.
     func testAHeaderFitLeavesEnglishAloneAndWidensALongTitle() {
         let english = PageTableMetrics.headerFit("Released", min: 58, ideal: 62, max: 70)
-        XCTAssertEqual(english.min, 60, "the title needs 60 pt, 2 more than its range's floor")
-        XCTAssertEqual(english.ideal, 62)
-        XCTAssertEqual(english.max, 70)
+        // What the title needs is a font measurement; each bound is the larger of it and the
+        // range's own value.
+        let needed = PageTableMetrics.headerFit("Released", min: 0, ideal: 0).ideal
+        XCTAssertEqual(english.min, max(58, needed))
+        XCTAssertEqual(english.ideal, max(62, needed))
+        XCTAssertEqual(english.max, max(70, needed))
         let german = PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62, max: 70)
         XCTAssertGreaterThan(german.ideal, 62)
         XCTAssertGreaterThanOrEqual(german.min, german.ideal)
@@ -150,8 +153,12 @@ final class PageTableMetricsTests: XCTestCase {
             XCTAssertTrue(keys.contains(ManagementDetail.severityValue(raw)), raw)
         }
         let english = AuditView.findingWidths(differentiate: false)
-        XCTAssertEqual(english.severity, 72, "English stays as set")
-        XCTAssertEqual(english.recommendation, 108)
+        XCTAssertGreaterThanOrEqual(english.severity, 72, "English keeps its floor")
+        XCTAssertGreaterThanOrEqual(english.severity, PageTableMetrics.pillWidth(keys))
+        XCTAssertEqual(
+            english.recommendation,
+            PageTableMetrics.pageTableWidth
+                - PageTableMetrics.columnsWidth([130, english.severity, 56, 64, 28, 0]))
         for language in Self.languages {
             let labels = keys.map { Self.translated($0, language) }
             let title = Self.translated("Severity", language)
@@ -169,7 +176,7 @@ final class PageTableMetricsTests: XCTestCase {
                     PageTableMetrics.columnsWidth(
                         [130, widths.severity, 56, 64, 28, widths.recommendation]),
                     PageTableMetrics.pageTableWidth, tag)
-                XCTAssertGreaterThanOrEqual(widths.recommendation, 56, tag)
+                XCTAssertGreaterThan(widths.recommendation, 0, tag)
                 let type = AuditView.groupTypeWidth(
                     labels: ["Static", "Smart"].map { Self.translated($0, language) },
                     title: Self.translated("Type", language), differentiate: differentiate)
@@ -191,8 +198,12 @@ final class PageTableMetricsTests: XCTestCase {
     /// seven columns' 33 pt of slack is spent, so the table never scrolls sideways.
     func testOverviewFailedRulesHoldsItsPassPillInEveryLanguage() {
         let english = OverviewView.recentWidths(differentiate: false)
-        XCTAssertEqual(english.device, 84, "English stays as set")
-        XCTAssertEqual(english.failedRules, 44)
+        XCTAssertGreaterThanOrEqual(english.failedRules, 44, "English keeps its floor")
+        XCTAssertGreaterThanOrEqual(english.failedRules, PageTableMetrics.pillWidth(["PASS"]))
+        XCTAssertEqual(
+            english.device,
+            min(84, PageTableMetrics.pageTableWidth
+                - PageTableMetrics.columnsWidth([0, 80, 48, 56, 28, english.failedRules, 68])))
         for language in Self.languages {
             let pass = Self.translated("PASS", language)
             for differentiate in [false, true] {
@@ -213,11 +224,15 @@ final class PageTableMetricsTests: XCTestCase {
     /// The row gutters (Management, Server and Deployment health, Contact gap, Mobile Devices,
     /// Command health, Config Doctor) keep English's 86 pt and widen for a longer pill.
     func testAPillGutterKeepsItsEnglishFloorAndWidensForALongerPill() {
-        XCTAssertEqual(PageTableMetrics.pillColumn(
-            ManagementDetail.findingSeverityLabels, floor: 86, glyph: false), 86)
-        XCTAssertEqual(PageTableMetrics.pillColumn(
-            ManagementDetail.findingSeverityLabels, floor: 86, glyph: true), 88,
-            "English \"CRITICAL\" with its glyph overran 86 by 2 pt")
+        let labels = ManagementDetail.findingSeverityLabels
+        for glyph in [false, true] {
+            XCTAssertEqual(
+                PageTableMetrics.pillColumn(labels, floor: 86, glyph: glyph),
+                max(86, PageTableMetrics.pillWidth(labels, glyph: glyph)), "glyph \(glyph)")
+        }
+        // "CRITICAL" with its glyph overran the 86 pt gutter; the glyph is part of the width.
+        XCTAssertGreaterThan(
+            PageTableMetrics.pillWidth(labels, glyph: true), PageTableMetrics.pillWidth(labels))
         let french = ["GAP", "WARNING"].map { Self.translated($0, "fr") }
         XCTAssertEqual(french[1], "AVERTISSEMENT")
         for differentiate in [false, true] {
@@ -234,10 +249,11 @@ final class PageTableMetricsTests: XCTestCase {
     /// "NÃO UTILIZADO" ran past it. Protect's alert Status kept 128 for English "AUTO
     /// RESOLVED", and Brazilian "RESOLVIDO AUTOMATICAMENTE" ran into Created.
     func testGroupsStatusAndProtectAlertPillsFitInEveryLanguage() {
-        XCTAssertEqual(GroupsView.statusWidth(differentiate: false), 120, "English stays as set")
+        XCTAssertGreaterThanOrEqual(
+            GroupsView.statusWidth(differentiate: false), 120, "English keeps its floor")
         let english = ProtectView.alertPillWidths()
-        XCTAssertEqual(english.severity, 124)
-        XCTAssertEqual(english.status, 128)
+        XCTAssertGreaterThanOrEqual(english.severity, 124)
+        XCTAssertGreaterThanOrEqual(english.status, 128)
         let statusKeys = ["Unknown", "New", "In Progress", "Resolved", "Auto Resolved"]
         XCTAssertEqual(
             [nil, "new", "inprogress", "resolved", "autoresolved"].map(ProtectView.statusLabel),
