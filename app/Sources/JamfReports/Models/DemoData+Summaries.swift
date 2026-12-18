@@ -6,22 +6,44 @@ import os
 /// and every mobile, Protect and School series ends on the summary its screens describe.
 extension DemoData {
 
-    /// The series Trends and the Overview chart for `workspace`, cached per demo workspace.
+    /// The series Trends and the Overview chart for `workspace`, cached per demo workspace, over
+    /// the whole fleet. A screen that follows the fleet scope reads `trends(for:scope:)`.
     static func trends(for workspace: String) -> [TrendSeries.Metric: [Double]] {
-        trendsByWorkspace[workspace] ?? trendsByWorkspace[org.profile] ?? trends
+        trends(for: workspace, scope: .whole)
     }
 
-    private static let trendsByWorkspace: [String: [TrendSeries.Metric: [Double]]] =
-        Dictionary(cliProfiles.map { ($0.name, buildTrends(for: $0.name)) },
+    /// The same under `scope`: the mobile, School and Security Cloud series end on the figures
+    /// the scope counts, the others are the whole fleet's (every demo Mac is managed).
+    static func trends(
+        for workspace: String, scope: FleetScope
+    ) -> [TrendSeries.Metric: [Double]] {
+        let table = scope.excludesUnmanaged ? keptTrendsByWorkspace : trendsByWorkspace
+        return table[workspace] ?? table[org.profile] ?? trends
+    }
+
+    private static let trendsByWorkspace = trendTable(.whole)
+    private static let keptTrendsByWorkspace = trendTable(FleetScope(excludesUnmanaged: true))
+
+    private static func trendTable(
+        _ scope: FleetScope
+    ) -> [String: [TrendSeries.Metric: [Double]]] {
+        Dictionary(cliProfiles.map { ($0.name, buildTrends(for: $0.name, scope: scope)) },
                    uniquingKeysWith: { first, _ in first })
+    }
 
     /// The mobile platforms `workspace`'s demo history holds, in Trends' heading order. Built for
     /// the workspace asked about on first read and kept, so a view body never rebuilds the
     /// summaries they come from, and the first read does not build every demo workspace's.
     static func platforms(for workspace: String) -> [TrendPlatform] {
-        let key = cliProfiles.contains { $0.name == workspace } ? workspace : org.profile
+        platforms(for: workspace, scope: .whole)
+    }
+
+    /// The same over the days `scope` counts.
+    static func platforms(for workspace: String, scope: FleetScope) -> [TrendPlatform] {
+        let name = cliProfiles.contains { $0.name == workspace } ? workspace : org.profile
+        let key = "\(name)|\(scope.excludesUnmanaged)"
         if let kept = platformCache.withLock({ $0[key] }) { return kept }
-        let built = TrendPlatforms.ordered(fleetSummaries(for: key))
+        let built = TrendPlatforms.ordered(fleetSummaries(for: name, scope: scope))
         platformCache.withLock { $0[key] = built }
         return built
     }
@@ -29,17 +51,49 @@ extension DemoData {
     private static let platformCache = OSAllocatedUnfairLock(
         initialState: [String: [TrendPlatform]]())
 
-    private static func buildTrends(for workspace: String) -> [TrendSeries.Metric: [Double]] {
+    private static func buildTrends(
+        for workspace: String, scope: FleetScope
+    ) -> [TrendSeries.Metric: [Double]] {
         let environment = environmentProducts(for: workspace)
-        if environment.isSchool { return schoolTrends.merging(schoolPlatformTrends) { $1 } }
+        let history = scope.excludesUnmanaged ? keptHistory : wholeHistory
+        if environment.isSchool {
+            return history.school.merging(history.schoolPlatform) { $1 }
+        }
         var series = trends
         if environment.composition != .macsOnly {
-            series.merge(mobileTrends) { $1 }
-            series.merge(mobilePlatformTrends) { $1 }
+            series.merge(history.mobile) { $1 }
+            series.merge(history.mobilePlatform) { $1 }
         }
         if environment.has(.protect) { series.merge(protectTrends) { $1 } }
-        if environment.has(.securityCloud) { series.merge(securityCloudTrends) { $1 } }
+        if environment.has(.securityCloud) { series.merge(history.securityCloud) { $1 } }
         return series
+    }
+
+    /// The series that end on a figure the fleet scope changes (mobile, School, Security Cloud),
+    /// built once per scope.
+    private struct ScopedHistory {
+        let mobile: [TrendSeries.Metric: [Double]]
+        let mobilePlatform: [TrendSeries.Metric: [Double]]
+        let school: [TrendSeries.Metric: [Double]]
+        let schoolPlatform: [TrendSeries.Metric: [Double]]
+        let securityCloud: [TrendSeries.Metric: [Double]]
+    }
+
+    private static let wholeHistory = makeHistory(.whole)
+    private static let keptHistory = makeHistory(FleetScope(excludesUnmanaged: true))
+
+    private static func makeHistory(_ scope: FleetScope) -> ScopedHistory {
+        let mobile = scoped(scope).mobileSummary
+        let platform = platformTrends(of: mobile, specs: mobileSpecs)
+        let school = scopedSchoolSummary(scope)
+        let schoolPlatform = platformTrends(of: school?.mobile, specs: schoolMobileSpecs)
+        return ScopedHistory(
+            mobile: poolSummingPlatforms(
+                endingOn(mobileDay(mobile), mobileSpecs, relative: true),
+                of: mobile, platformSeries: platform, specs: mobileSpecs),
+            mobilePlatform: platform, school: schoolTrends(school, platform: schoolPlatform),
+            schoolPlatform: schoolPlatform,
+            securityCloud: securityCloudSeries(scope))
     }
 
     // MARK: - Protect
@@ -83,18 +137,23 @@ extension DemoData {
     // MARK: - Security Cloud
 
     /// The device count grew with the rollout; the share of rows with a device and the HIGH count
-    /// settled. The last week is `securityRiskRows`.
-    private static let securityCloudTrends: [TrendSeries.Metric: [Double]] = endingOn(
-        DailySummary(date: "", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
-                     staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
-            .withEnvironment(
-                products: nil, protect: nil, securityCloud: securityCloudFigures(for: org.profile)),
-        [
-            .securityCloudDevices: (start: 410, jitter: 3, isCount: true),
-            .securityCloudMatched: (start: 90, jitter: 1.2, isCount: false),
-            .securityCloudHighRisk: (start: 31, jitter: 2, isCount: true),
-            .securityCloudMediumRisk: (start: 11, jitter: 1.5, isCount: true),
-        ])
+    /// settled. The last week is `securityRiskRows`, matched against the devices `scope` counts.
+    private static func securityCloudSeries(
+        _ scope: FleetScope
+    ) -> [TrendSeries.Metric: [Double]] {
+        endingOn(
+            DailySummary(date: "", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+                         staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+                .withEnvironment(
+                    products: nil, protect: nil,
+                    securityCloud: securityCloudFigures(for: org.profile, scope: scope)),
+            [
+                .securityCloudDevices: (start: 410, jitter: 3, isCount: true),
+                .securityCloudMatched: (start: 90, jitter: 1.2, isCount: false),
+                .securityCloudHighRisk: (start: 31, jitter: 2, isCount: true),
+                .securityCloudMediumRisk: (start: 11, jitter: 1.5, isCount: true),
+            ])
+    }
 
     /// The Security Cloud figures of the three days before the newest: four fewer devices a day
     /// back, all of them SECURE, and one more HIGH on the odd ones (one fewer SECURE), so the
@@ -130,15 +189,6 @@ extension DemoData {
                      staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
                      mobile: mobile)
     }
-
-    /// The 25 demo mobile devices' history, ending on `mobileSummary`.
-    private static let mobileTrends: [TrendSeries.Metric: [Double]] = poolSummingPlatforms(
-        endingOn(mobileDay(mobileSummary), mobileSpecs, relative: true),
-        of: mobileSummary, platformSeries: mobilePlatformTrends, specs: mobileSpecs)
-
-    /// Each demo platform's cut of those figures, ending on its entry in `mobileSummary`.
-    private static let mobilePlatformTrends: [TrendSeries.Metric: [Double]] =
-        platformTrends(of: mobileSummary, specs: mobileSpecs)
 
     /// `pool` with each count figure replaced by the sum of its platform lines, week by week.
     /// Each line rounds on its own, so a pool built alone drifted a device from the lines under
@@ -178,9 +228,12 @@ extension DemoData {
     // MARK: - Jamf School
 
     /// meridianedu's history: Macs, stale Macs and the mobile figures School rows carry,
-    /// ending on `schoolSummary`. No SOFA feed is cached, so no OS currency series.
-    private static let schoolTrends: [TrendSeries.Metric: [Double]] = {
-        guard let summary = schoolSummary else { return [:] }
+    /// ending on the School summary the scope counts. No SOFA feed is cached, so no OS currency
+    /// series.
+    private static func schoolTrends(
+        _ summary: DailySummary?, platform: [TrendSeries.Metric: [Double]]
+    ) -> [TrendSeries.Metric: [Double]] {
+        guard let summary else { return [:] }
         var series: [TrendSeries.Metric: [Double]] = [
             .managedDevices: rounded(trend(
                 start: Double(summary.totalDevices - 41), end: Double(summary.totalDevices),
@@ -193,8 +246,8 @@ extension DemoData {
         }
         return series.merging(poolSummingPlatforms(
             endingOn(summary, schoolMobileSpecs, relative: true), of: summary.mobile,
-            platformSeries: schoolPlatformTrends, specs: schoolMobileSpecs)) { $1 }
-    }()
+            platformSeries: platform, specs: schoolMobileSpecs)) { $1 }
+    }
 
     private static let schoolMobileSpecs: [TrendSeries.Metric: SeriesSpec] = [
         .mobileManaged: (start: -28, jitter: 2, isCount: true),
@@ -202,9 +255,12 @@ extension DemoData {
         .mobileStale: (start: 6, jitter: 1.5, isCount: true),
     ]
 
-    /// Each School platform's cut of the same figures, ending on its entry in `schoolSummary`.
-    private static let schoolPlatformTrends: [TrendSeries.Metric: [Double]] =
-        platformTrends(of: schoolSummary?.mobile, specs: schoolMobileSpecs)
+    /// The School summary under `scope`, as the School writer records it.
+    static func scopedSchoolSummary(_ scope: FleetScope) -> DailySummary? {
+        scope.excludesUnmanaged ? keptSchoolSummary : schoolSummary
+    }
+
+    private static let keptSchoolSummary = schoolSummary(scope: FleetScope(excludesUnmanaged: true))
 
     // MARK: - Helpers
 
@@ -236,8 +292,15 @@ extension DemoData {
     /// less history. The newest day carries the device maps, mobile figures, products and
     /// Protect figures its environment has; meridianedu's are its School summaries.
     static func fleetSummaries(for workspace: String) -> [DailySummary] {
+        fleetSummaries(for: workspace, scope: .whole)
+    }
+
+    /// The same under `scope`: every day that holds mobile figures counts the devices the scope
+    /// keeps and carries the marker a live summary would, so the days compare with each other.
+    static func fleetSummaries(for workspace: String, scope: FleetScope) -> [DailySummary] {
         let environment = environmentProducts(for: workspace)
-        if environment.isSchool { return schoolFleetSummaries }
+        if environment.isSchool { return schoolFleetSummaries(scope) }
+        let fleet = scoped(scope)
         let idx = cliProfiles.firstIndex { $0.name == workspace } ?? 0
         let offset = Double(idx * 4)
         let lastIndex = max(trendDates.count - 1 - idx, 0)
@@ -247,12 +310,13 @@ extension DemoData {
         }
         let mixed = environment.composition != .macsOnly
         let protect = protectFigures(for: workspace)
-        let securityCloud = securityCloudFigures(for: workspace)
+        let securityCloud = securityCloudFigures(for: workspace, scope: scope)
         return (0...lastIndex).map { i in
             let newest = i == lastIndex
             let back = lastIndex - i
-            let olderMobile = mixed && !newest ? olderMobileSummary(back: back) : nil
-            let maps = newest ? deviceMaps(forProfileAt: idx, mobile: mixed) : .init()
+            let olderMobile = mixed && !newest ? olderMobileSummary(back: back, of: fleet) : nil
+            let maps = newest ? deviceMaps(forProfileAt: idx, mobile: mixed, scope: scope) : .init()
+            let hasMobile = newest && mixed || olderMobile != nil
             let summary = DailySummary(
                 date: trendDates[safe: i] ?? "2026-04-20",
                 totalDevices: deviceCount(forProfileAt: idx),
@@ -262,13 +326,14 @@ extension DemoData {
                 osCurrentPct: value(.osCurrent, at: i) - offset,
                 crowdstrikePct: value(.edrAgent, at: i) - offset,
                 patchPct: value(.patch, at: i) - offset,
-                mobileDeviceCount: newest && mixed || olderMobile != nil ? mobileDeviceCount : nil,
-                mobile: newest && mixed ? mobileSummary : olderMobile,
+                mobileDeviceCount: hasMobile ? fleet.mobileCount : nil,
+                mobile: newest && mixed ? fleet.mobileSummary : olderMobile,
                 osMajorCounts: maps.osMajor,
                 modelFamilyCounts: maps.modelFamily,
                 mobileFormFactorCounts: maps.formFactor,
                 lastSeenBuckets: maps.lastSeen,
-                osVersionCounts: maps.osVersion)
+                osVersionCounts: maps.osVersion,
+                fleetScope: fleet.marker(hasMobile: hasMobile))
             guard newest else {
                 return summary.withEnvironment(
                     products: nil, protect: protect.flatMap { olderProtect($0, back: back) },
@@ -288,8 +353,10 @@ extension DemoData {
     /// 25 devices until five days before it and has been under the built-in level since, so
     /// that row has a dated start. The other figures are the newest day's; the per-platform
     /// split is only the newest day's.
-    private static func olderMobileSummary(back: Int) -> MobileSummary? {
-        guard back <= 9, var older = mobileSummary, let current = older.osCurrent else { return nil }
+    private static func olderMobileSummary(back: Int, of fleet: ScopedFleet) -> MobileSummary? {
+        guard back <= 9, var older = fleet.mobileSummary, let current = older.osCurrent else {
+            return nil
+        }
         older.osCurrent = .init(met: back <= 4 ? current.met + back % 2 : 21, of: current.of)
         older.platforms = nil
         return older
@@ -311,26 +378,38 @@ extension DemoData {
         return older
     }
 
+    private static func schoolFleetSummaries(_ scope: FleetScope) -> [DailySummary] {
+        scope.excludesUnmanaged ? keptSchoolFleetSummaries : wholeSchoolFleetSummaries
+    }
+
+    private static let wholeSchoolFleetSummaries = makeSchoolFleetSummaries(.whole)
+    private static let keptSchoolFleetSummaries =
+        makeSchoolFleetSummaries(FleetScope(excludesUnmanaged: true))
+
     /// meridianedu's weekly summaries: Macs and stale Macs from its trend, then the newest
-    /// written by the School writer from `schoolSnapshot`.
-    private static let schoolFleetSummaries: [DailySummary] = {
-        let macs = schoolTrends[.managedDevices] ?? []
-        let stale = schoolTrends[.stale] ?? []
+    /// written by the School writer from `schoolSnapshot` under `scope`. Under a scope every
+    /// day carries the newest day's marker, as the mobile days of the Jamf Pro fleet do.
+    private static func makeSchoolFleetSummaries(_ scope: FleetScope) -> [DailySummary] {
+        let history = scope.excludesUnmanaged ? keptHistory : wholeHistory
+        let newest = scopedSchoolSummary(scope)
+        let macs = history.school[.managedDevices] ?? []
+        let stale = history.school[.stale] ?? []
         let older = trendDates.indices.dropLast().map { i in
             DailySummary(
                 date: trendDates[i], totalDevices: Int((macs[safe: i] ?? 0).rounded()),
                 fileVaultPct: nil, compliancePct: nil,
                 staleCount: stale[safe: i].map { Int($0.rounded()) }, osCurrentPct: nil,
                 crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
-                mobile: olderSchoolMobile(back: trendDates.count - 1 - i))
+                mobile: olderSchoolMobile(back: trendDates.count - 1 - i, of: newest),
+                fleetScope: newest?.fleetScope)
         }
-        return older + [schoolSummary].compactMap { $0 }
-    }()
+        return older + [newest].compactMap { $0 }
+    }
 
     /// The School summary of `back` weeks before the newest: its mobile figures with fewer stale
     /// iPads, so the stale-device share crossed the built-in level only two weeks ago.
-    private static func olderSchoolMobile(back: Int) -> MobileSummary? {
-        guard back <= 8, var older = schoolSummary?.mobile, let current = older.stale else {
+    private static func olderSchoolMobile(back: Int, of newest: DailySummary?) -> MobileSummary? {
+        guard back <= 8, var older = newest?.mobile, let current = older.stale else {
             return nil
         }
         older.stale = back <= 2 ? current - back : current - 4
@@ -339,9 +418,12 @@ extension DemoData {
     }
 
     /// The device maps of the profile at `index`: meridian-prod's are `summaryDeviceMaps`;
-    /// each later one is those Mac maps scaled to its own Mac count, each map summing to it.
-    static func deviceMaps(forProfileAt index: Int, mobile: Bool) -> SummaryDeviceMaps.Fields {
-        let maps = summaryDeviceMaps
+    /// each later one is those Mac maps scaled to its own Mac count, each map summing to it. The
+    /// mobile part counts the devices `scope` keeps.
+    static func deviceMaps(
+        forProfileAt index: Int, mobile: Bool, scope: FleetScope
+    ) -> SummaryDeviceMaps.Fields {
+        let maps = scoped(scope).deviceMaps
         guard index > 0 else { return maps }
         let total = deviceCount(forProfileAt: index)
         let macOS = maps.osMajor?.filter { $0.key.hasPrefix("macOS ") }
@@ -478,7 +560,14 @@ extension DemoData {
     /// `workspace`'s card: the Mac counts below with its own mobile days; a School workspace's
     /// summaries carry mobile figures only.
     static func overviewChanges(for workspace: String, format: PercentFormat) -> OverviewChanges? {
-        let summaries = fleetSummaries(for: workspace)
+        overviewChanges(for: workspace, format: format, scope: .whole)
+    }
+
+    /// The same over the days `scope` counts.
+    static func overviewChanges(
+        for workspace: String, format: PercentFormat, scope: FleetScope
+    ) -> OverviewChanges? {
+        let summaries = fleetSummaries(for: workspace, scope: scope)
         if environmentProducts(for: workspace).isSchool {
             return OverviewChanges.build(summaries: summaries, format: format)
         }

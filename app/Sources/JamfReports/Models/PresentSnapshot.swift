@@ -74,9 +74,13 @@ struct SchoolTileValues: Equatable, Sendable {
     /// The platform words a School device's OS gives (`SchoolFleetService.Device.platform`).
     static let knownPlatforms: Set<String> = ["iOS", "iPadOS", "macOS", "tvOS", "visionOS"]
 
+    /// The counts under `scope`: every figure counts the devices Jamf School does not mark
+    /// unmanaged, as the Devices list does with its default chip.
     static func make(
-        snapshot: SchoolFleetService.Snapshot, staleDays: Int, now: Date
+        snapshot all: SchoolFleetService.Snapshot, staleDays: Int, now: Date,
+        scope: FleetScope = .whole
     ) -> SchoolTileValues {
+        let snapshot = all.scoped(by: scope).snapshot
         // A word not on the list joins "Unknown", so the counts still add up to the total.
         var counts: [String: Int] = [:]
         for row in snapshot.platformCounts {
@@ -153,6 +157,8 @@ struct PresentSettings {
     /// The demo workspace's profile in demo mode, else nil.
     var demoProfile: String?
     var now: Date
+    /// The fleet scope the device counts follow; the loaded setting, the in-memory one in demo.
+    var scope: FleetScope = .whole
 }
 
 @MainActor

@@ -343,7 +343,7 @@ final class WorkspaceStore {
         // where its history has a series.
         if demoMode,
            metric.isMobile || metric.isPlatformLine || metric.isProtect || metric.isSecurityCloud,
-           DemoData.trends(for: profile)[metric] == nil { return false }
+           DemoData.trends(for: profile, scope: demoFleetScope)[metric] == nil { return false }
         if metric.isProtect, !protectMetricsOffered { return false }
         if metric.isSecurityCloud, !securityCloudMetricsOffered { return false }
         if metric.isServerHealth, !serverHealthMetricsOffered { return false }
@@ -1356,7 +1356,7 @@ final class WorkspaceStore {
         if demoMode {
             guard let index = DemoData.cliProfiles.firstIndex(where: { $0.name == profile })
             else { return nil }
-            return DemoData.deviceCount(forProfileAt: index)
+            return DemoData.deviceCount(forProfileAt: index, scope: demoFleetScope)
         }
         return deviceCounts[profile]
     }

@@ -13,6 +13,15 @@ final class DeviceListTextTests: XCTestCase {
 
     private let dec9 = Date(timeIntervalSince1970: 1_796_817_600)  // 2026-12-09 12:00 UTC
 
+    func testTheFleetScopeReadsAsUnmanagedDevicesLeftOut() {
+        let rule = StaleRule(days: 30)
+        let query = FleetScope(excludesUnmanaged: true)
+            .queryScope(DeviceQuery(platforms: [.macOS]))
+        XCTAssertEqual(
+            DeviceListText.filters(query, rule: rule, sources: [.jamfProComputer], asOf: nil),
+            "macOS · Unmanaged devices left out")
+    }
+
     func testGroupHeadersNameTheGroupAndItsShare() {
         let rows = [device("a"), device("b")]
         XCTAssertEqual(DeviceListText.groupHeader(

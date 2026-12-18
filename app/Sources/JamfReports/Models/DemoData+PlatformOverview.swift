@@ -6,7 +6,12 @@ extension DemoData {
     /// major's devices per week back (60% at most) are still on the major before it. Those
     /// earlier days hold the map alone; nothing else reads them.
     static func platformOverview(for workspace: String) -> PlatformOverview {
-        let summaries = fleetSummaries(for: workspace)
+        platformOverview(for: workspace, scope: .whole)
+    }
+
+    /// The same over the days `scope` counts.
+    static func platformOverview(for workspace: String, scope: FleetScope) -> PlatformOverview {
+        let summaries = fleetSummaries(for: workspace, scope: scope)
         guard let newest = summaries.last, let map = newest.osMajorCounts else { return .empty }
         // The workspace's own earlier dates: a later demo workspace's history ends sooner.
         let earlier = summaries.dropLast().map(\.date).reversed().enumerated()

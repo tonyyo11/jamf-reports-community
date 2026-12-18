@@ -208,8 +208,9 @@ extension TrendsView {
 #Preview("Trends: Exported chart") {
     let metric = TrendSeries.Metric.stability
     ChartExportView(
-        trendPoints: TrendDemoSeries.points(for: metric, range: .w26), metric: metric,
-        domain: TrendDemoSeries.chartDomain(for: metric, range: .w26),
+        trendPoints: TrendDemoSeries.points(for: metric, range: .w26, scope: .whole),
+        metric: metric,
+        domain: TrendDemoSeries.chartDomain(for: metric, range: .w26, scope: .whole),
         axisLabel: metric.displayLabel(
             benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
         definitionChanges: [], alertLevels: [], shadesAlerts: true)
@@ -220,7 +221,7 @@ extension TrendsView {
 
 #Preview("Trends: Archive bars") {
     let metric = TrendSeries.Metric.stability
-    let values = TrendDemoSeries.values(for: metric)
+    let values = TrendDemoSeries.values(for: metric, scope: .whole)
     let top = max(values.max() ?? 1, 1)
     HStack(spacing: 4) {
         ForEach(Array(zip(TrendDemoSeries.dates, values).enumerated()), id: \.offset) { idx, pair in

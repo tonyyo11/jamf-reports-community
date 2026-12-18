@@ -206,6 +206,12 @@ enum DeviceInventoryService {
             .lazy.compactMap { clean($0) }.first ?? ""
     }
 
+    /// The managed flag of one `device-compliance` row as text, blank when the row carries none.
+    /// The one reader, for the Devices record and `UnmanagedKeys`.
+    static func managedFlag(ofCompliance item: [String: Any]) -> String {
+        clean(item["managed"]) ?? ""
+    }
+
     private static func emptySnapshot(warning: String) -> DeviceInventorySnapshot {
         DeviceInventorySnapshot(
             devices: [],
@@ -243,6 +249,48 @@ enum DeviceInventoryService {
 }
 
 // MARK: - Workspace validation
+
+extension DeviceInventoryService {
+
+    /// The saved config.yaml as the decoder's raw mapping. Empty when the workspace has no
+    /// config.yaml (every default applies); nil when the workspace or the file is there but
+    /// cannot be read, so a caller says "could not be read" instead of reading it as off.
+    /// Unsaved edits never reach it (`FleetScope.load`).
+    static func savedConfigMapping(profile: String) -> [String: Any]? {
+        guard let root = validatedWorkspaceRoot(profile: profile) else { return nil }
+        var warnings: [String] = []
+        return configMapping(root: root, warnings: &warnings)
+    }
+
+    /// The one reader of a workspace's config.yaml for the screens and `FleetScope.load`.
+    /// A file that is missing is the defaults (`[:]`); one that is a link, not a regular file,
+    /// over the size limit, not text or not YAML is nil with the reason in `warnings`.
+    static func configMapping(root: URL, warnings: inout [String]) -> [String: Any]? {
+        let url = root.appendingPathComponent("config.yaml")
+        var info = stat()
+        if lstat(url.path, &info) != 0, errno == ENOENT { return [:] }
+        guard let file = validatedFile(url, root: root, followingLink: true) else {
+            warnings.append("config.yaml is not a regular file inside the workspace; "
+                + "its settings were not read")
+            return nil
+        }
+        let before = warnings.count
+        guard let text = readText(file, root: root, maxBytes: 256 * 1024, warnings: &warnings)
+        else {
+            // `readData` names a size or type refusal itself.
+            if warnings.count == before {
+                warnings.append("config.yaml could not be read; its settings were not read")
+            }
+            return nil
+        }
+        do {
+            return try ConfigLoader.rawMapping(fromYAML: text)
+        } catch {
+            warnings.append("config.yaml is not valid YAML; its settings were not read")
+            return nil
+        }
+    }
+}
 
 fileprivate extension DeviceInventoryService {
 
@@ -348,12 +396,7 @@ fileprivate extension DeviceInventoryService {
     /// Reads config.yaml through the engine's loader, so a value reads as the decoder would
     /// read it.
     static func loadConfigHints(root: URL, warnings: inout [String]) -> ConfigHints {
-        var values: [String: Any] = [:]
-        let configURL = root.appendingPathComponent("config.yaml")
-        if let configFile = validatedFile(configURL, root: root, followingLink: true),
-           let text = readText(configFile, root: root, maxBytes: 256 * 1024, warnings: &warnings) {
-            values = (try? ConfigLoader.rawMapping(fromYAML: text)) ?? [:]
-        }
+        let values = configMapping(root: root, warnings: &warnings) ?? [:]
 
         let profile = profileName(ofWorkspace: root)
         // A refused data_dir reads nothing, never the default folder in its place.
@@ -598,7 +641,7 @@ extension DeviceInventoryService {
         record.lastContact = clean(item["last_contact"]) ?? clean(item["last_checkin"]) ?? ""
         record.checkInDate = parseDate(record.lastContact)
         record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact, now: now)
-        record.managedState = managedLabel(clean(item["managed"]) ?? "")
+        record.managedState = managedLabel(managedFlag(ofCompliance: item))
         // jamf-cli's own `stale` flag is a 14-day cut: it decides only a row with no day count.
         if let days = record.daysSinceContact {
             record.stale = days > staleThresholdDays
@@ -979,7 +1022,9 @@ extension DeviceInventoryService {
 
     /// The Macs in the newest `computers` snapshot alone, unmerged, for the Protect match; nil
     /// when the workspace has no such snapshot. The merged Devices load reads far more.
-    static func cachedComputerRecords(profile: String) -> [DeviceInventoryRecord]? {
+    static func cachedComputerRecords(
+        profile: String, scope: FleetScope = .whole
+    ) -> [DeviceInventoryRecord]? {
         guard let root = validatedWorkspaceRoot(profile: profile) else { return nil }
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
@@ -991,6 +1036,7 @@ extension DeviceInventoryService {
         let locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
         return jsonArray(from: url, root: root, warnings: &warnings)
             .map { recordFromComputer($0, source: url.lastPathComponent, locations: locations) }
+            .filter { scope.keeps(managedText: $0.managedState) }
     }
 
     /// The rows of the newest snapshot under any of `names`; empty when there is none or it

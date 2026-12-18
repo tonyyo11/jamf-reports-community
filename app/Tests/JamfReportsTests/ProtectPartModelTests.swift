@@ -63,6 +63,27 @@ final class ProtectPartModelTests: XCTestCase {
         XCTAssertEqual(link.shown, ShownFigure(count: 3, figure: .other))
     }
 
+    func testTheScopeLeavesAnUnmanagedMacOutOfTheNoRecordCountAndItsLink() throws {
+        var unmanaged = device("u", protect: .noRecord)
+        unmanaged.readings[.managed] = FleetDevice.onOff(false)
+        // Every real device carries a managed reading, so the scope's "not off" can see it.
+        let devices = (fleet + [unmanaged]).map { device -> FleetDevice in
+            var device = device
+            if device.readings[.managed] == nil {
+                device.readings[.managed] = FleetDevice.onOff(true)
+            }
+            return device
+        }
+        let whole = try counts(lines(devices)).noRecord
+        let scoped = try counts(ProtectPartModel.noRecordLines(
+            devices: devices, inventory: .jamfPro, withheldHours: nil, opensDeviceList: true,
+            hasInventory: true, scope: FleetScope(excludesUnmanaged: true))).noRecord
+        XCTAssertEqual(whole.n, 4)
+        XCTAssertEqual(scoped.n, 3)
+        let link = try XCTUnwrap(scoped.query)
+        XCTAssertEqual(link.apply(to: devices, resolved: .none).total, scoped.n)
+    }
+
     func testProductWordIsJamfSchoolOnASchoolInventory() throws {
         let school = try counts(lines(fleet, inventory: .jamfSchool))
         XCTAssertEqual(school.noRecord.product, "Jamf School")

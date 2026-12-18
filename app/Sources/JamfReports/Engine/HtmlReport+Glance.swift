@@ -43,7 +43,8 @@ extension HtmlReport {
         return [
             FigureSpec(label: "Security score", unit: "%", polarity: .higherIsBetter,
                        read: { $0.securityScore }, format: { config.percentFormat.numberText($0) },
-                       comparable: { $0.securityScoreBasis == $1.securityScoreBasis }),
+                       comparable: { $0.securityScoreBasis == $1.securityScoreBasis
+                           && DailySummary.scopeComparable(.security, $0, $1) }),
             FigureSpec(label: "P0 security gaps", unit: "", polarity: .lowerIsBetter,
                        read: { $0.actionItemsP0.map(Double.init) },
                        format: { String(format: "%.0f", $0) }, comparable: always),
@@ -51,7 +52,8 @@ extension HtmlReport {
                        read: { $0.patchPct }, format: percent,
                        comparable: { $0.patchPctBasis == $1.patchPctBasis }),
             FigureSpec(label: "On current macOS", unit: "%", polarity: .higherIsBetter,
-                       read: { $0.osCurrentPct }, format: percent, comparable: always),
+                       read: { $0.osCurrentPct }, format: percent,
+                       comparable: { DailySummary.scopeComparable(.macs, $0, $1) }),
             FigureSpec(label: "Stale Macs (>\(staleDays) days)", unit: "",
                        polarity: .lowerIsBetter, read: { $0.staleCount.map(Double.init) },
                        format: { String(format: "%.0f", $0) },
@@ -116,7 +118,7 @@ extension HtmlReport {
     /// still holds the Macs the intervention list shows under their own reason. Nil when the
     /// computers snapshot names none, or is absent.
     static func binaryMissingNote(_ inputs: Inputs) -> String? {
-        let count = inputs.binaryMissingCount
+        let count = inputs.staleIncludedBinaryMissing
         return count > 0 ? "includes \(count) without the Jamf binary, listed apart" : nil
     }
 
@@ -126,7 +128,7 @@ extension HtmlReport {
     /// reason); the computers snapshot's rule count stands in when the summary has none.
     static func staleFigure(_ inputs: Inputs) -> (count: Int, includingBinaryMissing: Int) {
         if let count = inputs.summaries.last?.staleCount {
-            return (count, inputs.binaryMissingCount)
+            return (count, inputs.staleIncludedBinaryMissing)
         }
         return (inputs.computers.isEmpty ? 0 : inputs.staleMacCount, 0)
     }

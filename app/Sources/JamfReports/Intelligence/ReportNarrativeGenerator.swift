@@ -29,6 +29,8 @@ struct ReportNarrativeInput: Sendable {
     /// misleading 0). Reuses `FleetInsightInput.budget` for the token cap.
     func promptContext(maxApproxTokens: Int = 1_000) -> String {
         var lines: [String] = ["Fleet executive summary metrics:"]
+        // First, so the token cap never drops it: the model must know what the counts leave out.
+        if let note = metrics.scopeNote { lines.append("- Scope: \(note)") }
         appendInt(&lines, "Total devices", metrics.totalDevices)
         appendInt(&lines, "Managed devices", metrics.managedCount)
         if let score = metrics.securityScore {

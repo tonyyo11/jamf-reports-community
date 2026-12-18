@@ -88,6 +88,8 @@ struct ChangeFilter: Sendable, Hashable, Codable {
     var fileVaultRule: String?
     var staleDays: Int?
     var staleBasis: [String]?
+    /// The scope the count was taken under (`ComputerChanges.scope`); nil is the whole fleet.
+    var scope: String?
 
     /// Nil for a count of 0 or not measured, an unreadable baseline, or a stamp that is not a
     /// snapshot stamp (it names a file, so it is never trusted as a path).
@@ -99,7 +101,7 @@ struct ChangeFilter: Sendable, Hashable, Codable {
         return ChangeFilter(
             kind: kind, currentStamp: current, baselineStamp: baseline,
             fileVaultRule: part.fileVaultRule, staleDays: part.staleDays,
-            staleBasis: part.staleBasis)
+            staleBasis: part.staleBasis, scope: part.scope)
     }
 
     /// Nil also without a `computers_stamp`, which summaries before B2c lack.
@@ -143,7 +145,7 @@ struct ChangeFilter: Sendable, Hashable, Codable {
     init(
         kind: ChangeKind, currentStamp: String, baselineStamp: String,
         computersStamp: String? = nil, fileVaultRule: String? = nil, staleDays: Int? = nil,
-        staleBasis: [String]? = nil
+        staleBasis: [String]? = nil, scope: String? = nil
     ) {
         self.kind = kind
         self.currentStamp = currentStamp
@@ -152,6 +154,7 @@ struct ChangeFilter: Sendable, Hashable, Codable {
         self.fileVaultRule = fileVaultRule
         self.staleDays = staleDays
         self.staleBasis = staleBasis
+        self.scope = scope
     }
 }
 

@@ -1,0 +1,126 @@
+import Foundation
+
+extension FleetScopeNote {
+    /// The note a day's marker supports; nil for a day with no marker (the whole fleet). Macs
+    /// are absent when the day counted none and could not scope any; mobile devices are
+    /// uncounted when the day has some and no key. `wholeFleet` names the figures of the surface
+    /// that count every device whatever the switch says (see `proWholeFleetFigures`); the
+    /// `security` shares join them when the day recorded them as whole fleet.
+    init?(
+        recorded: RecordedFleetScope?, hasMacs: Bool = true, hasMobile: Bool = false,
+        wholeFleet: [String] = []
+    ) {
+        guard let recorded else { return nil }
+        self.init(
+            macsLeftOut: recorded.macsLeftOut, mobileLeftOut: recorded.mobileLeftOut,
+            macsUnknown: recorded.macsUnknown, mobileUnknown: recorded.mobileUnknown,
+            unreadableSources: Set((recorded.unreadableSources ?? []).compactMap(
+                UnmanagedKeys.Source.init(rawValue:))),
+            wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
+                + wholeFleet,
+            macsAbsent: !hasMacs && recorded.macsKey == nil,
+            mobileUncounted: hasMobile && recorded.mobileKey == nil)
+    }
+
+    /// The Jamf Pro figures that count every device under the switch (spec table, class A):
+    /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
+    /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).
+    static func proWholeFleetFigures() -> [String] {
+        [L("Agent coverage"), L("Patch compliance"), L("Compliance benchmark"), L("Action Items")]
+    }
+
+    /// The note with only the whole-fleet caption: for a screen whose figures ignore the
+    /// scope, where "left out of these figures" would be false.
+    static func wholeFleet(_ figures: [String]) -> FleetScopeNote {
+        FleetScopeNote(wholeFleetFigures: figures, macsAbsent: true)
+    }
+
+    /// One whole sentence per fact, Macs first. A count that could not be read says so; a
+    /// measured 0 is a 0. Plurals are two whole strings, never a suffix.
+    var sentences: [String] {
+        var lines: [String] = []
+        if !macsAbsent { lines += macSentences }
+        lines += mobileSentences
+        if !wholeFleetFigures.isEmpty {
+            lines.append(L("These figures count every device, unmanaged ones included: \(Localization.joined(wholeFleetFigures))."))
+        }
+        return lines
+    }
+
+    var text: String { sentences.joined(separator: " ") }
+
+    /// The same sentences in English, for a workbook, report, log or model prompt.
+    var englishText: String { Localization.english { text } }
+
+    private var macSentences: [String] {
+        var lines: [String] = []
+        if let macs = macsLeftOut {
+            lines.append(macs == 1
+                ? L("\(macs) unmanaged Mac is left out of these figures.")
+                : L("\(macs) unmanaged Macs are left out of these figures."))
+        } else {
+            lines.append(L("Unmanaged Macs could not be counted this run."))
+        }
+        if let unknown = macsUnknown, unknown > 0 {
+            lines.append(unknown == 1
+                ? L("\(unknown) Mac reports no managed state and is counted.")
+                : L("\(unknown) Macs report no managed state and are counted."))
+        }
+        if unreadableSources.contains(.computers) {
+            lines.append(L("Left-out Macs could not be fully counted: the computers inventory could not be read."))
+        }
+        if unreadableSources.contains(.compliance) {
+            lines.append(L("Left-out Macs could not be fully counted: the device compliance list could not be read."))
+        }
+        return lines
+    }
+
+    private var mobileSentences: [String] {
+        var lines: [String] = []
+        if let mobile = mobileLeftOut {
+            lines.append(mobile == 1
+                ? L("\(mobile) unmanaged mobile device is left out of these figures.")
+                : L("\(mobile) unmanaged mobile devices are left out of these figures."))
+        } else if mobileUncounted {
+            lines.append(L("Unmanaged mobile devices could not be counted this run."))
+        }
+        if let unknown = mobileUnknown, unknown > 0 {
+            lines.append(unknown == 1
+                ? L("\(unknown) mobile device reports no managed state and is counted.")
+                : L("\(unknown) mobile devices report no managed state and are counted."))
+        }
+        return lines
+    }
+
+    /// The one headless log line: "unmanaged devices left out: Macs 4, mobile 2". A count that
+    /// could not be read says so. Plain English by construction, never `L`.
+    var logLine: String {
+        func count(_ value: Int?, uncounted: Bool = true) -> String {
+            value.map(String.init) ?? (uncounted ? "could not be counted" : "none")
+        }
+        var parts: [String] = []
+        if !macsAbsent { parts.append("Macs \(count(macsLeftOut))") }
+        if mobileLeftOut != nil || mobileUncounted { parts.append("mobile \(count(mobileLeftOut))") }
+        var line = "unmanaged devices left out: " + parts.joined(separator: ", ")
+        let kept = [("Macs", macsUnknown), ("mobile", mobileUnknown)]
+            .compactMap { name, value in value.flatMap { $0 > 0 ? "\(name) \($0)" : nil } }
+        if !kept.isEmpty { line += "; kept with no managed state: " + kept.joined(separator: ", ") }
+        let unread = unreadableSources.map(\.rawValue).sorted()
+        if !unread.isEmpty { line += "; could not read: " + unread.joined(separator: ", ") }
+        return line
+    }
+}
+
+extension DailySummary {
+    /// What this day's marker says it left out; nil for a day that counted the whole fleet.
+    var scopeNote: FleetScopeNote? {
+        var figures: [String] = []
+        if crowdstrikePct != nil || securityAgentCoverage != nil { figures.append(L("Agent coverage")) }
+        if patchPct != nil { figures.append(L("Patch compliance")) }
+        if compliancePct != nil { figures.append(L("Compliance benchmark")) }
+        if actionItemsP0 != nil || actionItemsP1 != nil { figures.append(L("Action Items")) }
+        return FleetScopeNote(
+            recorded: fleetScope, hasMacs: totalDevices > 0,
+            hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0, wholeFleet: figures)
+    }
+}

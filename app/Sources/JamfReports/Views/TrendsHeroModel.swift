@@ -113,19 +113,24 @@ struct TrendsHeroModel {
         return IssuesBlockText.day(d, yearUnlessCurrent: true)
     }
 
-    /// With `demoProfile` set, the demo series for that workspace; otherwise `store`'s.
+    /// With `demoProfile` set, the demo series for that workspace under `demoScope`; otherwise
+    /// `store`'s.
     @MainActor
     static func make(
         store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, story: ChartStory,
         labels: MetricLabelInputs, alertLevels: [AlertLevel], demoProfile: String?,
-        percentFormat: PercentFormat
+        demoScope: FleetScope, percentFormat: PercentFormat
     ) -> TrendsHeroModel {
         let demo = demoProfile != nil
-        let points = points(store: store, metric: metric, range: range, demoProfile: demoProfile)
+        let points = points(
+            store: store, metric: metric, range: range, demoProfile: demoProfile,
+            demoScope: demoScope)
         let values = points.map(\.value)
         let levels = demo ? [] : alertLevels.filter { $0.metric == metric }
         let changes = demo ? [] : store.definitionChangeDates(metric: metric)
-        let domain = domain(store: store, metric: metric, range: range, demoProfile: demoProfile)
+        let domain = domain(
+            store: store, metric: metric, range: range, demoProfile: demoProfile,
+            demoScope: demoScope)
         let statsRun = demo ? points : store.comparablePoints(metric: metric)
         let label = metric.displayLabel(labels)
         let bandSeries = bandSeries(store: store, range: range, demo: demo)
@@ -179,17 +184,23 @@ struct TrendsHeroModel {
 
     @MainActor
     static func points(
-        store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?
+        store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?,
+        demoScope: FleetScope
     ) -> [TrendPoint] {
-        demoProfile.map { TrendDemoSeries.points(for: metric, range: range, workspace: $0) }
+        demoProfile.map {
+            TrendDemoSeries.points(for: metric, range: range, workspace: $0, scope: demoScope)
+        }
             ?? store.points(metric: metric)
     }
 
     @MainActor
     static func domain(
-        store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?
+        store: TrendStore, metric: TrendSeries.Metric, range: TrendRange, demoProfile: String?,
+        demoScope: FleetScope
     ) -> ClosedRange<Date>? {
-        demoProfile.map { TrendDemoSeries.chartDomain(for: metric, range: range, workspace: $0) }
+        demoProfile.map {
+            TrendDemoSeries.chartDomain(for: metric, range: range, workspace: $0, scope: demoScope)
+        }
             // The band chart falls back to its own days when no summary covers them.
             ?? (metric == .mscpBandTrend ? store.bandChartDomain : store.chartDomain)
     }

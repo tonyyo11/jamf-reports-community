@@ -28,7 +28,7 @@ final class DemoSecurityAgreementTests: XCTestCase {
 
     func testTheSummaryAndTheStoreMatchTheSameSecurityCloudDevices() async throws {
         let store = await loadedStore()
-        let figures = try XCTUnwrap(DemoData.securityCloudFigures(for: DemoData.org.profile))
+        let figures = try XCTUnwrap(DemoData.securityCloudFigures(for: DemoData.org.profile, scope: .whole))
         let share = try XCTUnwrap(store.securityCloudCorrelation?.matchedShare)
         XCTAssertEqual(figures.matched, share, "one match, whichever way it is computed")
         XCTAssertEqual(figures.count, DemoData.securityRiskRows.count)

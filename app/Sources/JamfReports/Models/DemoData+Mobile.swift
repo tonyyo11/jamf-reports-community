@@ -13,31 +13,15 @@ extension DemoData {
     /// No tvOS or visionOS feed, so a demo Apple TV stays unknown.
     static let demoLatestByFeed: [String: [Int: String]] = ["ios": [18: "18.2.1", 17: "17.6.1"]]
 
-    static let mobileSummary: MobileSummary? = {
-        let devices = DemoData.makeDemoSnapshot().richDevices
-            .map { MobileSummary.device($0) }
-        return MobileSummary.build(
-            devices, latestByFeed: demoLatestByFeed, staleDays: 30, now: referenceDate)
-    }()
+    /// The whole fleet's; `scoped(_:)` has the figures under a scope.
+    static let mobileSummary: MobileSummary? = scoped(.whole).mobileSummary
 
     /// The 524 demo Macs and 25 mobile devices as `SummaryDeviceMaps` writes a live summary's
     /// maps, for Fleet's device tiles, model families included.
-    static let summaryDeviceMaps: SummaryDeviceMaps.Fields = {
-        let macs = SummaryDeviceMaps.computers(
-            outreachRecords, rule: StaleRule(days: 30), now: referenceDate)
-        let mobile = SummaryDeviceMaps.mobile(
-            DemoData.makeDemoSnapshot().richDevices, now: referenceDate)
-        return SummaryDeviceMaps.Fields(
-            osMajor: macs.osMajor.merging(mobile.osMajor, uniquingKeysWith: +),
-            modelFamily: macs.modelFamily.isEmpty ? nil : macs.modelFamily,
-            formFactor: mobile.formFactor,
-            lastSeen: LastSeenBuckets(computers: macs.lastSeen, mobile: mobile.lastSeen),
-            osVersion: macs.osVersion.merging(mobile.osVersion, uniquingKeysWith: +))
-    }()
+    static let summaryDeviceMaps: SummaryDeviceMaps.Fields = scoped(.whole).deviceMaps
 
     /// The same 25 devices by type, as `SummaryDeviceMaps` writes a live summary's map.
-    static let mobileFormFactorCounts: [String: Int]? = SummaryDeviceMaps.mobile(
-        DemoData.makeDemoSnapshot().richDevices, now: referenceDate).formFactor
+    static let mobileFormFactorCounts: [String: Int]? = scoped(.whole).mobileFormFactorCounts
 }
 
 // MARK: - The demo mobile fleet

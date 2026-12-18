@@ -26,6 +26,7 @@ struct OutreachView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: snapshot.scopeNote)
             if Self.showsCollectBanner(
                 loadedSource: loadedSource, dataSource: dataSource, demoMode: workspace.demoMode) {
                 CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
@@ -114,7 +115,8 @@ struct OutreachView: View {
             snapshot = StaleDeviceService.snapshot(
                 from: DemoData.outreachRecords,
                 staleDays: staleDays,
-                dataCollectedDate: DemoData.referenceDate
+                dataCollectedDate: DemoData.referenceDate,
+                scope: FleetScope(excludesUnmanaged: workspace.configState.excludeUnmanaged)
             )
             loadedSource = source
             selectedTier = Self.tierToShow(selectedTier, counts: snapshot.tierCounts)
@@ -123,7 +125,12 @@ struct OutreachView: View {
         let profile = workspace.profile
         guard let loaded = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
-            read: { StaleDeviceService.snapshot(profile: profile, demoMode: false, staleDays: staleDays) }
+            read: {
+                StaleDeviceService.snapshot(
+                    profile: profile, demoMode: false, staleDays: staleDays,
+                    // An unreadable config.yaml counts the whole fleet (the read logs it).
+                    scope: FleetScope.load(profile: profile))
+            }
         ) else { return }
         snapshot = loaded
         loadedSource = source

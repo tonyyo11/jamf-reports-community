@@ -19,13 +19,19 @@ struct ComputerDates: Sendable, Hashable {
     var fileVault: String?
     var neverInventoried: Bool
     var hardwareEncrypted: Bool?
+    /// The managed flag as text (`DeviceInventoryService.managedFlag(ofComputer:)`); blank when
+    /// the row carries none. Read by `FleetScope` only, and no part of the Mac's identity: two
+    /// Macs that differ only here are equal and hash alike.
+    var managedFlag: ManagedFlagText
 
     init(
         jamfID: String? = nil, serial: String? = nil,
         checkIn: Date? = nil, inventory: Date? = nil, contact: Date? = nil,
         name: String? = nil, osVersion: String? = nil,
-        fileVault: String? = nil, neverInventoried: Bool = false, hardwareEncrypted: Bool? = nil
+        fileVault: String? = nil, neverInventoried: Bool = false, hardwareEncrypted: Bool? = nil,
+        managedState: String = ""
     ) {
+        self.managedFlag = ManagedFlagText(text: managedState)
         self.fileVault = fileVault
         self.neverInventoried = neverInventoried
         self.hardwareEncrypted = hardwareEncrypted
@@ -66,7 +72,8 @@ struct ComputerDates: Sendable, Hashable {
             contact: date(general, ["lastContact"]),
             name: text(general, ["name"]) ?? text(item, ["name"]),
             osVersion: text(item["operatingSystem"] as? [String: Any] ?? [:], ["version"])
-                ?? text(item, ["operatingSystemVersion"]) ?? text(general, ["osVersion"]))
+                ?? text(item, ["operatingSystemVersion"]) ?? text(general, ["osVersion"]),
+            managedState: DeviceInventoryService.managedFlag(ofComputer: item))
         guard security else { return }
         neverInventoried = NeverInventoried.isNeverInventoried(computer: item)
         hardwareEncrypted = HardwareEncryption.isHardwareEncrypted(computer: item)
@@ -100,6 +107,14 @@ struct ComputerDates: Sendable, Hashable {
             ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
         return items?.map { ComputerDates(item: $0, security: security) }
     }
+}
+
+/// A managed flag carried beside a Mac's dates without joining its `==` or hash, so a flag
+/// read for the scope cannot change a drift diff, a change-filter set or a golden.
+struct ManagedFlagText: Hashable, Sendable {
+    var text: String
+    static func == (_: Self, _: Self) -> Bool { true }
+    func hash(into _: inout Hasher) {}
 }
 
 struct ComputerSnapshot: Sendable {

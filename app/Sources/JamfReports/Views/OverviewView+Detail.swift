@@ -226,7 +226,7 @@ extension OverviewView {
     }
 
     private func securityAgentDetail(_ agent: SecurityAgent) -> some View {
-        let fleet = overviewFleetCount
+        let fleet = overviewWholeFleetCount
         return VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
                 kicker: agent.name,
@@ -534,7 +534,8 @@ extension OverviewView {
 
     func metricValues(_ metric: TrendSeries.Metric) -> [Double] {
         if workspace.demoMode {
-            return DemoData.trends(for: workspace.profile)[metric] ?? []
+            return DemoData.trends(
+                for: workspace.profile, scope: workspace.demoFleetScope)[metric] ?? []
         }
         return trendStore.currentPoints(metric: metric).map(\.printedValue)
     }

@@ -1,0 +1,190 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// `devices.exclude_unmanaged` at each of its readers (review checklist class 6): decoder,
+/// schema, saved-file reader, Settings state and write, Config Doctor, edited-keys list.
+final class FleetScopeConfigTests: XCTestCase {
+
+    private func decoded(_ yaml: String) throws -> ReportConfig {
+        try ConfigLoader.loadFromString(yaml)
+    }
+
+    func testDecoderDefaultsToOffAndReadsABoolean() throws {
+        XCTAssertNil(try decoded("display:\n  percent_decimals: 1\n").devices?.excludeUnmanaged)
+        XCTAssertFalse(FleetScope(config: try decoded("display:\n  percent_decimals: 1\n"))
+            .excludesUnmanaged)
+        XCTAssertTrue(FleetScope(
+            config: try decoded("devices:\n  exclude_unmanaged: true\n")).excludesUnmanaged)
+        XCTAssertFalse(FleetScope(
+            config: try decoded("devices:\n  exclude_unmanaged: false\n")).excludesUnmanaged)
+    }
+
+    func testANonBooleanReadsAsOffInTheDecoderAndTheRawReader() throws {
+        for typed in ["yes", "1", "sometimes", "[a]"] {
+            let yaml = "devices:\n  exclude_unmanaged: \(typed)\n"
+            XCTAssertFalse(FleetScope(config: try decoded(yaml)).excludesUnmanaged, typed)
+            XCTAssertFalse(FleetScope(raw: try ConfigLoader.rawMapping(fromYAML: yaml))
+                .excludesUnmanaged, typed)
+        }
+        // A quoted or capitalised boolean is a boolean to both readers.
+        for typed in ["True", "\"true\""] {
+            let yaml = "devices:\n  exclude_unmanaged: \(typed)\n"
+            XCTAssertEqual(
+                FleetScope(raw: try ConfigLoader.rawMapping(fromYAML: yaml)).excludesUnmanaged,
+                FleetScope(config: try decoded(yaml)).excludesUnmanaged, typed)
+        }
+    }
+
+    func testSchemaKnowsTheBlockAndTheKey() {
+        XCTAssertEqual(ConfigSchema.knownKeys(at: ["devices"]), ["exclude_unmanaged"])
+        XCTAssertTrue(ConfigSchema.knownKeys(at: [])?.contains("devices") == true)
+    }
+
+    func testDoctorNamesANonBooleanAndStaysQuietOtherwise() throws {
+        let rows = ConfigDoctorService.fileReadBooleanRows(
+            try ConfigLoader.rawMapping(fromYAML: "devices:\n  exclude_unmanaged: yes\n"))
+        XCTAssertEqual(rows.map(\.id), ["config.value.devices.exclude_unmanaged"])
+        for ok in ["true", "false"] {
+            XCTAssertEqual(ConfigDoctorService.fileReadBooleanRows(
+                try ConfigLoader.rawMapping(
+                    fromYAML: "devices:\n  exclude_unmanaged: \(ok)\n")), [])
+        }
+    }
+
+    func testTheEditedKeysListIncludesTheKey() {
+        XCTAssertTrue(ConfigEditedKeys.paths.contains(["devices", "exclude_unmanaged"]))
+    }
+
+    // MARK: - Settings state and write
+
+    func testTurningItOnWritesTheKeyAndOffRemovesTheBlock() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        try write("output:\n  output_dir: Generated Reports\n", profile: profile, root: root)
+        var loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        XCTAssertFalse(loaded.state.excludeUnmanaged)
+
+        var state = loaded.state
+        state.excludeUnmanaged = true
+        _ = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        let on = try saved(profile: profile, root: root)
+        XCTAssertTrue(on.contains("devices:"))
+        XCTAssertTrue(on.contains("exclude_unmanaged: true"))
+        loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        XCTAssertTrue(loaded.state.excludeUnmanaged)
+
+        state = loaded.state
+        state.excludeUnmanaged = false
+        _ = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        let off = try saved(profile: profile, root: root)
+        XCTAssertFalse(off.contains("devices"), off)
+        XCTAssertFalse(off.contains("exclude_unmanaged"))
+    }
+
+    func testASaveThatChangesNothingAddsNoDevicesBlock() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        try write("output:\n  output_dir: Generated Reports\n", profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        _ = try ConfigService.save(
+            profile: profile, state: loaded.state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        XCTAssertFalse(try saved(profile: profile, root: root).contains("devices"))
+    }
+
+    func testAnExplicitFalseOrANonBooleanIsLeftAsTypedWhenNothingChanged() throws {
+        for typed in ["false", "yes"] {
+            let root = try workspaceRoot()
+            let profile = "scope-\(UUID().uuidString.lowercased())"
+            try write("devices:\n  exclude_unmanaged: \(typed)\n", profile: profile, root: root)
+            let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+            XCTAssertFalse(loaded.state.excludeUnmanaged, typed)
+            _ = try ConfigService.save(
+                profile: profile, state: loaded.state, existingDocument: loaded.document,
+                workspaceRoot: root)
+            XCTAssertTrue(
+                try saved(profile: profile, root: root).contains("exclude_unmanaged: \(typed)"),
+                typed)
+        }
+    }
+
+    func testTurningItOffKeepsOtherKeysOfTheBlock() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        try write("devices:\n  exclude_unmanaged: true\n  future_key: 3\n",
+                  profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        var state = loaded.state
+        state.excludeUnmanaged = false
+        _ = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        let text = try saved(profile: profile, root: root)
+        XCTAssertFalse(text.contains("exclude_unmanaged"))
+        XCTAssertTrue(text.contains("future_key: 3"))
+    }
+
+    // MARK: - The saved-file reader
+
+    func testTheSavedFileReaderTellsAMissingFileFromOneItCannotRead() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        var warnings: [String] = []
+        XCTAssertEqual(
+            DeviceInventoryService.configMapping(root: root, warnings: &warnings)?.count, 0,
+            "no config.yaml is the defaults, which read as off")
+        XCTAssertTrue(warnings.isEmpty)
+
+        let file = root.appendingPathComponent("config.yaml")
+        try "devices:\n  exclude_unmanaged: true\n".write(to: file, atomically: true, encoding: .utf8)
+        let mapping = try XCTUnwrap(DeviceInventoryService.configMapping(root: root, warnings: &warnings))
+        XCTAssertTrue(FleetScope(raw: mapping).excludesUnmanaged)
+
+        try "- not\n- a mapping\n".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings),
+                     "bad YAML is not off")
+        XCTAssertEqual(warnings.count, 1)
+
+        warnings = []
+        let padding = String(repeating: "# pad\n", count: 60_000)
+        try (padding + "devices:\n  exclude_unmanaged: true\n")
+            .write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings),
+                     "a file over the size limit is not off")
+        XCTAssertEqual(warnings.count, 1, "the size refusal is named once")
+    }
+
+    func testAFolderWhereTheFileShouldBeIsNotOff() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("config.yaml"), withIntermediateDirectories: true)
+        var warnings: [String] = []
+        XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings))
+        XCTAssertFalse(warnings.isEmpty)
+    }
+
+    private func workspaceRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JamfReportsTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return root
+    }
+
+    private func write(_ text: String, profile: String, root: URL) throws {
+        let url = try ConfigService.configURL(for: profile, workspaceRoot: root)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    private func saved(profile: String, root: URL) throws -> String {
+        try String(
+            contentsOf: ConfigService.configURL(for: profile, workspaceRoot: root),
+            encoding: .utf8)
+    }
+}

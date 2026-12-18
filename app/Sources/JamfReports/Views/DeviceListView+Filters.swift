@@ -46,6 +46,7 @@ extension DeviceListView {
                         .font(.footnote)
                         .fixedSize()
                 }
+                scopeButton(computed)
             }
             ForEach(changeLogNotes(computed), id: \.self) { note in
                 Text(note).font(.footnote).foregroundStyle(Theme.Text.secondary)
@@ -55,6 +56,18 @@ extension DeviceListView {
                 Text(note).font(.footnote).foregroundStyle(Theme.Text.secondary)
             }
             notCollectedLine(computed)
+        }
+    }
+
+    /// The fleet scope's way out and back: the chip in the sentence names what the list leaves
+    /// out, and this lists those devices too. Nothing shows while the switch is off.
+    @ViewBuilder private func scopeButton(_ computed: DeviceListComputed) -> some View {
+        if includesUnmanaged, store.fleetScope.excludesUnmanaged {
+            Button(L("Leave unmanaged devices out")) { includesUnmanaged = false }
+                .buttonStyle(.link).font(.footnote).fixedSize()
+        } else if computed.query.predicates.contains(FleetScope.keptPredicate) {
+            Button(L("Include unmanaged devices")) { includesUnmanaged = true }
+                .buttonStyle(.link).font(.footnote).fixedSize()
         }
     }
 

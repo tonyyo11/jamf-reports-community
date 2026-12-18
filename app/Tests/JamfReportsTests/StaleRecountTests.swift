@@ -170,6 +170,28 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertEqual(resolvedPair.first?.staleRule, RecordedStaleRule(StaleRule(days: 30)))
     }
 
+    /// A day that left unmanaged devices out is never measured from a snapshot, which holds
+    /// every Mac: its recorded count stays, and its own ages still answer a new threshold.
+    func testADayThatRecordsAFleetScopeIsNotMeasuredFromASnapshot() throws {
+        let dir = try dataDir(computers: true)
+        let whole = try written("", dataDir: dir)
+        let marked = try whole.recording(RecordedFleetScope(macsKey: "unmanaged-out"))
+        let basis = StaleRule(days: 30, basis: [.checkIn, .inventory])
+        let plain = try XCTUnwrap(
+            TrendStore.resolvingStale([whole], rule: basis, dataDir: dir, budget: 10).first)
+        XCTAssertEqual(plain.staleCount, 8, "the unmarked day is measured again")
+        let kept = try XCTUnwrap(
+            TrendStore.resolvingStale([marked], rule: basis, dataDir: dir, budget: 10).first)
+        XCTAssertEqual(kept.staleCount, marked.staleCount)
+        XCTAssertEqual(kept.staleRule, marked.staleRule)
+        XCTAssertNotNil(kept.fleetScope)
+        // Another threshold on the same basis still reads the day's own ages.
+        let longer = try XCTUnwrap(
+            TrendStore.resolvingStale(
+                [marked], rule: StaleRule(days: 60), dataDir: dir, budget: 10).first)
+        XCTAssertEqual(longer.staleCount, 4, "61, 1500, never, flagged")
+    }
+
     func testAnotherBasisIsMeasuredAgainWithTheComputersSnapshot() throws {
         let dir = try dataDir(computers: true)
         let summary = try written("", dataDir: dir)

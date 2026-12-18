@@ -24,6 +24,29 @@ struct SchoolDashboard: Sendable {
 
     private var staleThreshold: Int { config.thresholds?.resolvedStaleDays ?? 30 }
 
+    /// `devices.exclude_unmanaged`: the device tabs list and count the devices Jamf School does
+    /// not mark unmanaged. The Users tab keeps every user (a user has no managed state), and the
+    /// School overview, DEP, group and class tabs print School's own counts.
+    private var fleetScope: FleetScope { FleetScope(config: config) }
+
+    /// The tab's device rows under the scope, from the newest `school-devices` snapshot.
+    private func scopedDevices() throws -> (
+        members: [[String: Any]], trashed: Int, leftOut: Int?
+    ) {
+        let raw = try loadSchoolJSON(names: ["school-devices", "school_devices"])
+        return SchoolFleetService.partitionDevices(flattenSchoolList(raw), scope: fleetScope)
+    }
+
+    /// What the scope left out of the device tabs, Macs and mobile devices apart, in English for
+    /// the row under each tab's title; nil with the switch off or no device list.
+    private func scopeNoteText() -> String? {
+        guard fleetScope.excludesUnmanaged,
+              let raw = try? loadSchoolJSON(names: ["school-devices", "school_devices"])
+        else { return nil }
+        return SchoolFleetService.scopeNote(rows: flattenSchoolList(raw), scope: fleetScope)?
+            .englishText
+    }
+
     // MARK: - writeAll
 
     /// Write all Jamf School sheets; skip missing snapshots, collect unexpected failures.
@@ -482,8 +505,7 @@ struct SchoolDashboard: Sendable {
     // MARK: - Device Inventory (from school-devices bridge snapshot)
 
     func writeSchoolDeviceInventory() throws {
-        let raw = try loadSchoolJSON(names: ["school-devices", "school_devices"])
-        let items = SchoolFleetService.partitionFleet(flattenSchoolList(raw)).members
+        let items = try scopedDevices().members
         let ws = workbook.addSheet("Device Inventory")
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 18)
@@ -493,7 +515,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "Device Inventory",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 10
+            ncols: 10,
+            scope: scopeNoteText()
         )
         // The scan's columns come last, so no existing column moves; blank when the device
         // was not scanned or the scan is missing or unreadable.
@@ -524,8 +547,7 @@ struct SchoolDashboard: Sendable {
     // MARK: - OS Versions (from school-devices)
 
     func writeSchoolOSVersions() throws {
-        let raw = try loadSchoolJSON(names: ["school-devices", "school_devices"])
-        let items = SchoolFleetService.partitionFleet(flattenSchoolList(raw)).members
+        let items = try scopedDevices().members
         var counts: [String: Int] = [:]
         for item in items {
             let os = stringField(item, ["os"])
@@ -537,7 +559,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "OS Versions",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 2
+            ncols: 2,
+            scope: scopeNoteText()
         )
         ws.write("OS Version", row: row, col: 0, format: .header)
         ws.write("Count", row: row, col: 1, format: .header)
@@ -556,13 +579,12 @@ struct SchoolDashboard: Sendable {
     // MARK: - Device Status (from school-devices)
 
     func writeSchoolDeviceStatus() throws {
-        let raw = try loadSchoolJSON(names: ["school-devices", "school_devices"])
-        let (items, trashed) = SchoolFleetService.partitionFleet(flattenSchoolList(raw))
+        let (items, trashed, leftOut) = try scopedDevices()
         var managed = 0
         var unmanaged = 0
         var supervised = 0
         for item in items {
-            if let b = item["isManaged"] as? Bool { b ? (managed += 1) : (unmanaged += 1) }
+            if let b = SchoolFleetService.managedFlag(item) { b ? (managed += 1) : (unmanaged += 1) }
             if let b = item["isSupervised"] as? Bool, b { supervised += 1 }
         }
         let ws = workbook.addSheet("Device Status")
@@ -571,15 +593,20 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "Device Status",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 2
+            ncols: 2,
+            scope: scopeNoteText()
         )
         ws.write("Status", row: row, col: 0, format: .header)
         ws.write("Count", row: row, col: 1, format: .header)
         row += 1
-        let pairs: [(String, Int)] = [
+        // Under the scope every counted device is managed or unknown, so an "Unmanaged" row would
+        // print a measured 0; the row says what was left out, or "Unknown" when no row says.
+        let unmanagedRow: (String, Any) = fleetScope.excludesUnmanaged
+            ? ("Unmanaged Left Out", leftOut ?? "Unknown") : ("Unmanaged", unmanaged)
+        let pairs: [(String, Any)] = [
             ("Total Devices", items.count),
             ("Managed", managed),
-            ("Unmanaged", unmanaged),
+            unmanagedRow,
             ("Supervised", supervised),
             ("In Trash (not counted above)", trashed),
         ]
@@ -593,8 +620,7 @@ struct SchoolDashboard: Sendable {
     // MARK: - Stale Devices (from school-devices)
 
     func writeSchoolStaleDevices() throws {
-        let raw = try loadSchoolJSON(names: ["school-devices", "school_devices"])
-        let items = SchoolFleetService.partitionFleet(flattenSchoolList(raw)).members
+        let items = try scopedDevices().members
         // The Devices screen's rule: stale is MORE than the threshold, and a check-in that does
         // not read is unknown, so the device is left out.
         let stale = items.compactMap { item -> (item: [String: Any], days: Int)? in
@@ -611,7 +637,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "Stale Devices (>\(staleThreshold) days)",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 4
+            ncols: 4,
+            scope: scopeNoteText()
         )
         let hdrs = ["Device Name", "Serial", "Last Checkin", "Days Since Checkin"]
         for (col, h) in hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }

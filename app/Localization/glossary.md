@@ -66,3 +66,6 @@ config.yaml and every config key, command, flag, path and file name, anything in
 | change log | journal des changements | registro de cambios | Änderungsprotokoll | registro de alterações | registro delle modifiche | 変更ログ |
 | rebuilt (a day) | reconstitué | reconstruido | neu aufgebaut | reconstruído | ricostruito | 再構築 |
 | Changed (filter) | Modifié | Con cambios | Geändert | Alterado | Modificati | 変更あり |
+| left out (of the figures) | exclu | excluido | ausgeschlossen | excluído | escluso | 除外 |
+| no managed state | aucun état de gestion | sin estado de gestión | kein Verwaltungsstatus | sem estado de gerenciamento | nessuno stato di gestione | 管理状態なし |
+| whole fleet | ensemble du parc | toda la flota | gesamte Flotte | toda a frota | intero parco dispositivi | フリート全体 |

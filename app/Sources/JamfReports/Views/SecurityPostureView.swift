@@ -29,6 +29,7 @@ struct SecurityPostureView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: snapshot.scopeNote)
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("security posture"))
@@ -119,7 +120,11 @@ struct SecurityPostureView: View {
         let profile = workspace.profile
         guard let loaded = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
-            read: { SecurityPostureService.load(profile: profile) }
+            read: {
+                // An unreadable config.yaml counts the whole fleet (the read logs it).
+                SecurityPostureService.load(
+                    profile: profile, scope: FleetScope.load(profile: profile))
+            }
         ) else { return }
         snapshot = loaded
         loadedSource = source
@@ -144,7 +149,7 @@ struct SecurityPostureView: View {
         _ snapshot: SecurityPostureService.Snapshot
     ) -> (p0: Int?, p1: Int?) {
         guard snapshot.hasTotal else { return (nil, nil) }
-        return (p0TileCount(snapshot.fleetCounts), snapshot.fleetCounts.p1)
+        return (p0TileCount(snapshot.actionCounts), snapshot.actionCounts.p1)
     }
 
     /// An Action Items caption with the values the tile leaves out because Jamf did not
@@ -374,12 +379,12 @@ struct SecurityPostureView: View {
                     actionTile(level: "P0", count: actionItems.p0,
                                caption: Self.actionCaption(
                                    L("FileVault / SIP / Firewall gaps"),
-                                   notReported: snapshot.fleetCounts.p0NotReported),
+                                   notReported: snapshot.actionCounts.p0NotReported),
                                tone: .danger)
                     actionTile(level: "P1", count: actionItems.p1,
                                caption: Self.actionCaption(
                                    L("Gatekeeper gaps"),
-                                   notReported: snapshot.fleetCounts.p1NotReported),
+                                   notReported: snapshot.actionCounts.p1NotReported),
                                tone: .warn)
                 }
                 openDevicesRow
