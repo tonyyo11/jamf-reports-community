@@ -84,7 +84,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
         for workspace in [sandbox, msp, edu] {
             XCTAssertNil(DemoData.environmentProfiles(for: workspace).securityCloud, workspace)
             XCTAssertFalse(DemoData.environmentProducts(for: workspace).has(.securityCloud))
-            XCTAssertNil(DemoData.securityCloudFigures(for: workspace), workspace)
+            XCTAssertNil(DemoData.securityCloudFigures(for: workspace, scope: .whole), workspace)
         }
     }
 
@@ -95,7 +95,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
         XCTAssertEqual(
             DemoData.resolvedProfile("meridian-prod-security-cloud", workspace: prod).product,
             .securityCloud)
-        XCTAssertNotNil(DemoData.securityCloudFigures(for: prod))
+        XCTAssertNotNil(DemoData.securityCloudFigures(for: prod, scope: .whole))
     }
 
     func testProfilesAndConnectionNameTheProductsTheyLogInTo() {

@@ -69,7 +69,8 @@ final class PresentSession {
         return TrendsHeroModel.make(
             store: snapshot.store, metric: metric, range: range, story: snapshot.story,
             labels: snapshot.labels, alertLevels: settings.alertLevels,
-            demoProfile: snapshot.demoProfile, percentFormat: settings.percentFormat)
+            demoProfile: snapshot.demoProfile, demoScope: settings.scope,
+            percentFormat: settings.percentFormat)
     }
 
     var canGoBack: Bool { stepIndex.map { $0 > 0 } ?? false }

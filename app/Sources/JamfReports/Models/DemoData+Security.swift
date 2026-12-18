@@ -539,8 +539,12 @@ extension DemoData {
     /// The demo's Mobile Devices findings, counted from the Mobile Devices demo fleet through
     /// the same rules the screen filters with. The iOS feed is the newest of each demo version;
     /// no update scan ran, so that finding is left out.
-    static var mobileAuditFindings: [AuditFinding] {
-        mobileDevicesFindings(DemoData.makeDemoSnapshot(), context: mobileFindingContext)
+    static var mobileAuditFindings: [AuditFinding] { mobileAuditFindings(scope: .whole) }
+
+    /// The same over the devices `scope` counts, as the live Audit card passes the scope.
+    static func mobileAuditFindings(scope: FleetScope) -> [AuditFinding] {
+        mobileDevicesFindings(
+            scoped(scope).mobile, context: mobileFindingContext, scope: scope)
     }
 
     /// What the demo's Mobile Devices filters and Audit findings judge devices against.

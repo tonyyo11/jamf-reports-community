@@ -52,7 +52,8 @@ extension OverviewView {
         let profile = workspace.profile
         guard !workspace.demoMode else {
             workspace.revalidateLens(
-                platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: profile)),
+                platforms: TrendPlatforms.lensChoices(
+                    DemoData.platforms(for: profile, scope: workspace.demoFleetScope)),
                 for: profile)
             return
         }

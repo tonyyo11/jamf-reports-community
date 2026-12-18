@@ -24,7 +24,7 @@ final class TrendPickerRenderTests: XCTestCase {
                     candidates: candidates, demoMode: true, isSchool: workspace.isSchoolWorkspace,
                     storeOffers: { _ in false }, hasMSCPBandHistory: false,
                     hasPoints: {
-                        !TrendDemoSeries.points(for: $0, range: .all, workspace: profile).isEmpty
+                        !TrendDemoSeries.points(for: $0, range: .all, workspace: profile, scope: .whole).isEmpty
                     })
             }
         ).groups

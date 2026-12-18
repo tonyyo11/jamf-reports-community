@@ -17,12 +17,17 @@ extension WorkspaceStore {
             overLevel: overLevel, excludeUnmanaged: scope.excludesUnmanaged)
     }
 
+    /// The scope demo mode counts under: its live setting, since a demo workspace has no
+    /// config.yaml. Every demo screen that reads `DemoData` takes its scope from here, so a
+    /// toggle in Config changes them together.
+    var demoFleetScope: FleetScope { FleetScope(excludesUnmanaged: configState.excludeUnmanaged) }
+
     /// The scope the Devices screens count under: the saved config.yaml (never an unsaved edit),
     /// read off the main actor; demo mode has no file, so its live setting. An unreadable file
     /// counts the whole fleet and the read logs it (`FleetScope.load`); the screens do not yet
     /// say the scope was unknown.
     func fleetScopeForDevices() async -> FleetScope {
-        if demoMode { return FleetScope(excludesUnmanaged: configState.excludeUnmanaged) }
+        if demoMode { return demoFleetScope }
         let profile = profile
         return await Task.detached { FleetScope.load(profile: profile) }.value ?? .whole
     }

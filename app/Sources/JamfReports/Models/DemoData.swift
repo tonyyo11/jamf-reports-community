@@ -280,6 +280,16 @@ enum DemoData {
         max(totalDevices - index * 37, 0)
     }
 
+    /// The Macs the sidebar badge and Fleet show for the profile at `index` under `scope`: the
+    /// newest summary's total. Only the School district has unmanaged Macs.
+    static func deviceCount(forProfileAt index: Int, scope: FleetScope) -> Int {
+        let isSchool = cliProfiles.indices.contains(index)
+            && environmentProducts(for: cliProfiles[index].name).isSchool
+        return isSchool
+            ? scopedSchoolSummary(scope)?.totalDevices ?? deviceCount(forProfileAt: index)
+            : deviceCount(forProfileAt: index)
+    }
+
     static let customEAs: [CustomEA] = [
         .init(name: "Disk Usage", column: "Boot Drive Percentage Full", type: .percentage, warn: 80, crit: 90),
         .init(name: "macOS Version", column: "Operating System Version", type: .version, currentVersions: ["15.4", "15.3.2"]),

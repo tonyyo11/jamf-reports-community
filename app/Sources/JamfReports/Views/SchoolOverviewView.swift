@@ -138,11 +138,13 @@ struct SchoolOverviewView: View {
             // The demo district, never this Mac's workspace; its checklist is done.
             self.scope = scope
             snapshot = DemoData.schoolSnapshot
-            platforms = DemoData.platformOverview(for: profile)
+            platforms = DemoData.platformOverview(for: profile, scope: scope)
             workspace.revalidateLens(
-                platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: profile)),
+                platforms: TrendPlatforms.lensChoices(
+                    DemoData.platforms(for: profile, scope: scope)),
                 for: profile)
-            changes = DemoData.overviewChanges(for: profile, format: percentFormat)
+            changes = DemoData.overviewChanges(
+                for: profile, format: percentFormat, scope: scope)
             loadedSource = source
             return
         }

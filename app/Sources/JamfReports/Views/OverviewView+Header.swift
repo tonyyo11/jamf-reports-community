@@ -31,10 +31,17 @@ extension OverviewView {
         return macs == 1 ? L("\(macs) Mac · \(baseline)") : L("\(macs) Macs · \(baseline)")
     }
 
+    /// What the newest day left out; the demo's own summary says the same in demo mode.
+    private var scopeNote: FleetScopeNote? {
+        workspace.demoMode
+            ? DemoData.scopeNote(for: workspace.profile, scope: workspace.demoFleetScope)
+            : trendStore.filteredSummaries.last?.scopeNote
+    }
+
     var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             pageHeader
-            ScopeFootnote(note: workspace.demoMode ? nil : trendStore.filteredSummaries.last?.scopeNote)
+            ScopeFootnote(note: scopeNote)
             if workspace.showsPlatformLens { PlatformLensControl() }
         }
     }

@@ -1263,7 +1263,7 @@ struct AuditView: View {
             deploymentCard = DemoData.deploymentHealth
             managementSettings = DemoData.managementSettings
             configUnreadable = false
-            mobileFindingList = DemoData.mobileAuditFindings
+            mobileFindingList = DemoData.mobileAuditFindings(scope: workspace.demoFleetScope)
             findingsLoadedKey = key
             loadedKey = key
             return
