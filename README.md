@@ -29,6 +29,10 @@ The repository is `jamf-reports-community`. The app is featured in the
 - **Reports** as Excel workbooks, self-contained HTML, PDF and CSV, from a template or your own
   choice of sheets, with percentages to one decimal (`56.7%`) or as whole numbers (`57%`). See
   [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
+- **A switch for unmanaged devices**: leave the devices Jamf marks unmanaged out of the totals,
+  shares and charts (Config › Output › Device scope), for Jamf Pro and Jamf School. Each screen and
+  report says how many it left out, and Trends marks the day you changed it. See
+  [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
 - **History** from a daily snapshot: trend charts, and quarter or month reports with the start,
   end and change for each figure. See
   [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends)
