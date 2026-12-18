@@ -203,6 +203,7 @@ struct MobileDevicesSection: View {
 }
 
 #Preview("Mobile Devices: switch off") {
-    pagePreview(MobileDevicesSection(findings: DemoData.mobileAuditFindings).padding())
+    pagePreview(
+        MobileDevicesSection(findings: DemoData.mobileAuditFindings(scope: .whole)).padding())
 }
 #endif
