@@ -61,8 +61,63 @@ enum DeviceListText {
             checkedWords(options) ?? L("Any of: \(anyOfList(options, rule: rule, sources: sources))")
         case .change(let filter): filter.kind.label
         case .noPrestage: L("No prestage")
+        case .changed(let window, let fact): changedWords(window, fact)
         }
     }
+
+    /// "Changed in the last 7 days"; with a kind, "OS version: changed in the last 7 days".
+    static func changedWords(_ window: ChangeWindow, _ fact: ChangeFact?) -> String {
+        let days = window == .days7
+        guard let fact else {
+            return days ? L("Changed in the last 7 days") : L("Changed in the last 30 days")
+        }
+        let kind = TimelineText.factTitle(fact)
+        return days ? L("\(kind): changed in the last 7 days")
+            : L("\(kind): changed in the last 30 days")
+    }
+
+    /// A window's menu item; one that starts before the history says so.
+    static func changeWindowTitle(_ window: ChangeWindow, enabled: Bool) -> String {
+        switch (window, enabled) {
+        case (.days7, true): L("Last 7 days")
+        case (.days30, true): L("Last 30 days")
+        case (.days7, false): L("Last 7 days (history starts later)")
+        case (.days30, false): L("Last 30 days (history starts later)")
+        }
+    }
+
+    /// One rollout under the bar: "macOS 26.6 → 26.7: 461 Macs on 3 December".
+    static func rolloutLine(_ group: ChangeLogGroup) -> String {
+        let change = TimelineText.change(
+            group.fact, a: group.a, b: group.b,
+            platform: group.source == .jamfProComputer ? "macOS" : "OS")
+        let day = TimelineText.day(group.day)
+        let count = group.keys.count
+        return group.source == .jamfProComputer
+            ? L("\(change): \(count) Macs on \(day)") : L("\(change): \(count) devices on \(day)")
+    }
+
+    /// The sentence for a `changed` filter's window: "history from 2 November", the rollouts it
+    /// holds, capped, and what the log could not say. Empty for no `changed` filter.
+    static func changeLogNotes(_ match: ChangeLogMatch, sources: Set<DeviceSource>) -> [String] {
+        var notes: [String] = []
+        let first = match.firstDay.filter { sources.isEmpty || sources.contains($0.key) }.values.min()
+        if let first { notes.append(L("History from \(TimelineText.day(first))")) }
+        let shown = match.groups.suffix(rolloutCap)
+        notes += shown.map(rolloutLine)
+        if match.groups.count > shown.count {
+            notes.append(L("Showing \(shown.count) of \(match.groups.count) rollouts"))
+        }
+        if match.largeDay {
+            notes.append(L("A day in this window moved so many devices that its snapshot may be incomplete."))
+        }
+        if match.unreadable {
+            notes.append(L("A month of the change log could not be read, so this list may miss devices."))
+        }
+        return notes
+    }
+
+    static let rolloutCap = 3
 
     private static func anyOfList(
         _ options: [DevicePredicate], rule: StaleRule, sources: Set<DeviceSource>

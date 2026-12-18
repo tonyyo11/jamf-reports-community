@@ -291,6 +291,11 @@ final class FleetDeviceStore {
                 inputs.notInList[filter] = match.unmatchedCount(in: records)
                 inputs.changeKeys[filter] = Set(
                     records.filter(match.contains).map(FleetDeviceConverters.key(mac:)))
+            case .changed(let window, let fact):
+                guard inputs.changeLogMatches[predicate] == nil else { continue }
+                inputs.changeLogMatches[predicate] = ChangeLogMatch()
+                guard let resolveChangeLog else { continue }
+                inputs.changeLogMatches[predicate] = await resolveChangeLog(window, fact)
             case .noPrestage:
                 inputs.noPrestageKeys = inputs.noPrestageKeys ?? []
                 guard let source = facts?.source,

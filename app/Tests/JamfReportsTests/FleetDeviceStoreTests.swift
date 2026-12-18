@@ -619,6 +619,27 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertNil(inputs.noPrestageKeys, "a set no predicate asks for stays absent")
     }
 
+    func testResolveFillsTheChangedSetFromTheChangeLog() async {
+        let store = FleetDeviceStore()
+        await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
+        var asked: [(ChangeWindow, ChangeFact?)] = []
+        store.resolveChangeLog = { window, fact in
+            asked.append((window, fact))
+            return ChangeLogMatch(
+                keys: ["udid:a"], firstDay: [.jamfProComputer: "2026-11-02"])
+        }
+        let predicate = DevicePredicate.changed(.days7, .os)
+        let inputs = await store.resolve(DeviceQuery(predicates: [.anyOf([predicate, predicate])]))
+        XCTAssertEqual(inputs.changeLogMatches[predicate]?.keys, ["udid:a"])
+        XCTAssertEqual(inputs.changeLogMatches[predicate]?.firstDay[.jamfProComputer], "2026-11-02")
+        XCTAssertEqual(asked.count, 1, "one predicate, one question")
+        XCTAssertNil(inputs.noPrestageKeys, "a set no predicate asks for stays absent")
+        store.resolveChangeLog = nil
+        let none = await store.resolve(DeviceQuery(predicates: [predicate]))
+        XCTAssertEqual(none.changeLogMatches[predicate], ChangeLogMatch(),
+                       "without a log the set is settled and empty")
+    }
+
     func testClearDropsEverything() async {
         let store = FleetDeviceStore()
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
