@@ -19,6 +19,10 @@ struct TickState: Codable, Sendable {
     /// When the previous wake that took the lock ran. A long gap before the next wake means the
     /// Mac was off or asleep, which lets a daily schedule run on the first wake of a day.
     var lastTick: Date?
+    /// When the background item last woke: stamped by a wake without `--now` only, since a Run now
+    /// or `schedules run` also stamps `lastTick` and says nothing about the agent. Nil on a store
+    /// from before it; `TickerWakeCheck` reads it.
+    var lastWake: Date?
     /// Labels whose last run failed in a way a retry repeats (`ScheduleRunOutcome.retryCouldHelp`
     /// false): the hourly retries after the backoffs skip them.
     var retryWouldRepeat: Set<String> = []
@@ -43,6 +47,7 @@ struct TickState: Codable, Sendable {
             [String: Date].self, forKey: .dayFirstStarted)) ?? [:]
         retryCount = try c.decodeIfPresent([String: Int].self, forKey: .retryCount) ?? [:]
         lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick)
+        lastWake = try c.decodeIfPresent(Date.self, forKey: .lastWake)
         retryWouldRepeat = try c.decodeIfPresent(Set<String>.self, forKey: .retryWouldRepeat) ?? []
         // An unreadable entry reads as no outcome (the retry runs every profile); it must not
         // cost the stamps above, which would re-run every schedule.

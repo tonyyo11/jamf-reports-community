@@ -1,0 +1,47 @@
+import Foundation
+
+/// The CLI's read on whether the background item has woken lately. `SMAppService.status` can
+/// say enabled while launchd never starts the agent, so the evidence is the tick's own stamps
+/// (`TickState.lastWake`, `lastTick`), not the status.
+enum TickerWakeCheck {
+    /// Two `StartInterval`s (300 s each): a working agent has woken inside this.
+    static let staleAfter: TimeInterval = 600
+
+    /// The one `ticker:` line, without a newline. Warns only when no wake is recorded and the
+    /// stored schedules are old enough to have had one: `lastTick` joins the rule because a
+    /// `schedules run` stamps it and an upgrade leaves `lastWake` nil on a working agent. A Mac
+    /// with managed schedules only has no store to date, so it warns only on two stale stamps.
+    static func line(
+        status: TickerStatus, state: TickState, storeModified: Date?, now: Date
+    ) -> String {
+        func stale(_ stamp: Date?) -> Bool {
+            stamp.map { now.timeIntervalSince($0) > staleAfter } ?? true
+        }
+        let prefix = "ticker: \(status.rawValue)"
+        let wake = state.lastWake.map { "last wake \($0.formatted(.iso8601))" }
+        if let wake, !stale(state.lastWake) { return "\(prefix), \(wake)" }
+        let silent: Bool
+        if let storeModified {
+            silent = stale(state.lastTick) && now.timeIntervalSince(storeModified) > staleAfter
+        } else {
+            silent = state.lastWake != nil && state.lastTick != nil && stale(state.lastTick)
+        }
+        guard silent else { return "\(prefix), \(wake ?? "no wake recorded yet")" }
+        return "[warn] \(prefix), \(wake ?? "no wake recorded"); log out and in, or restart, "
+            + "so macOS starts the background item"
+    }
+
+    /// Prints `line` to stderr, so `schedules list`'s stdout stays what scripts read.
+    static func report(
+        registrar: any TickerRegistrar = SMAppServiceRegistrar(),
+        state: TickState = TickState.load(),
+        storeURL: URL = ScheduleStore.defaultURL,
+        now: Date = Date()
+    ) {
+        let modified = (try? FileManager.default.attributesOfItem(atPath: storeURL.path))?[
+            .modificationDate] as? Date
+        let text = line(
+            status: registrar.status, state: state, storeModified: modified, now: now)
+        CLIRun.write(text + "\n", to: .standardError)
+    }
+}

@@ -201,6 +201,7 @@ struct Capabilities: AsyncParsableCommand {
     @Flag(help: "Emit machine-readable JSON.") var json = false
 
     func run() async throws {
+        defer { TickerWakeCheck.report() }
         let bridge = await MainActor.run { CLIBridge() }
         let snapshot = await CapabilityService.probe(executor: DefaultCLIExecutor(bridge: bridge))
         if json {

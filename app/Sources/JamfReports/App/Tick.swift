@@ -79,8 +79,10 @@ func runTick(
 ) async -> Int32 {
     let now = environment.clock()
     let lock = environment.lock
+    var isRunNow = false
     if let idx = arguments.firstIndex(of: "--now"), idx + 1 < arguments.count,
        !arguments[idx + 1].hasPrefix("--") {
+        isRunNow = true
         do {
             try TickRunner.requestRunNow(label: arguments[idx + 1], dir: environment.markerDir)
         } catch {
@@ -139,6 +141,7 @@ func runTick(
     // schedule just waits for its fire. A wake a long run turns away stamps `.tick.blocked`,
     // so the run's own length never reads as the Mac being off.
     state.lastTick = now
+    if !isRunNow { state.lastWake = now }
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(profiles: profiles)
     defer { failures.finish() }

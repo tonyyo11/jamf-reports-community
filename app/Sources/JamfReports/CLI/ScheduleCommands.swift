@@ -15,6 +15,7 @@ struct Schedules: AsyncParsableCommand {
         static let configuration = CommandConfiguration(abstract: "List stored schedules.")
         func run() async throws {
             let records = ScheduleStore().load()
+            defer { TickerWakeCheck.report() }
             if records.isEmpty { print("no hand-built schedules"); return }
             let discovered = records.contains(where: \.allWorkspaces)
                 ? ProfileService.discoverLocal() : []
@@ -159,6 +160,9 @@ struct Schedules: AsyncParsableCommand {
             // is idempotent and picks it up now instead of the next launch.
             WorkspaceStore.bootstrapTickerHeadless()
             print("saved \(record.label)")
+            CLIRun.write(
+                "[info] background item: \(SMAppServiceRegistrar().status.rawValue); "
+                    + "first wake expected within 5 minutes\n", to: .standardError)
         }
     }
 

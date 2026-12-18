@@ -250,6 +250,14 @@ for what each mode does. A schedule added this way is
 picked up by the bundled background item on its next wake, gets the same missed-run
 catch-up as one built in the GUI, and shows up in the dead-man switch.
 
+`schedules add` prints `[info] background item: <status>; first wake expected within 5 minutes`,
+and `schedules list` and `capabilities` print one `ticker:` line, all on stderr, so the
+tab-separated list on stdout is unchanged. The line names the last time the background item woke.
+It starts with `[warn]` when no wake is recorded, the stored schedules are older than ten
+minutes and nothing else has run them: macOS has registered the item but not started it, and
+logging out and in (or restarting) is the fix. A schedule just added has had no chance to wake,
+so it does not warn.
+
 ## Examples
 
 ```sh

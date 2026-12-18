@@ -89,6 +89,7 @@ versions in this repository map to git tags.
 
 ### Changed
 
+- `jamf-reports schedules add` prints the background item's status on stderr, and `schedules list` and `capabilities` print a `ticker:` line there with the last time the item woke. When no wake is recorded and the schedules are more than ten minutes old, the line starts with `[warn]` and says to log out and in or restart. The list on stdout is unchanged.
 - With **Leave unmanaged devices out** on, the workbook's Active Devices tab replaces its Managed and Unmanaged rows with one "Unmanaged Left Out" row, because every Mac counted is managed or unknown and a managed share would read 100%. With it off both rows are as before.
 - With **Leave unmanaged devices out** on, the workbook's Executive Summary replaces its "Managed Devices" row with "Unmanaged Left Out" and adds an "Unmanaged Devices" row that says what was left out. The Compliance Posture tab does the same for "Device Compliance (managed %)". The Mobile Inventory tab's "Unmanaged" row reads "Unmanaged Left Out". With it off the rows are as before.
 - With **Leave unmanaged devices out** on, the workbook's Cover adds an "Unmanaged Devices" row, and each tab that prints a device total carries a one-line note under its title saying how many unmanaged devices were left out. With it off neither appears.

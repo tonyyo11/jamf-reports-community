@@ -75,6 +75,48 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(state.lastTick, now)
     }
 
+    /// `lastWake` is the agent's own evidence: a plain wake stamps it, a Run now does not.
+    func testOnlyAWakeWithoutNowStampsLastWake() async throws {
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+        let afterRunNow = TickState.load(url: env.stateURL)
+        XCTAssertEqual(afterRunNow.lastTick, now)
+        XCTAssertNil(afterRunNow.lastWake)
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(TickState.load(url: env.stateURL).lastWake, now)
+    }
+
+    func testTickerLineWarnsOnlyWhenNoWakeFollowsAnOldStore() {
+        func line(wake: TimeInterval?, tick: TimeInterval?, store: TimeInterval?) -> String {
+            var state = TickState()
+            state.lastWake = wake.map { now.addingTimeInterval(-$0) }
+            state.lastTick = tick.map { now.addingTimeInterval(-$0) }
+            return TickerWakeCheck.line(
+                status: .enabled, state: state,
+                storeModified: store.map { now.addingTimeInterval(-$0) }, now: now)
+        }
+        let old = 3_600.0
+        // Upgrade: no lastWake, but wakes keep lastTick fresh.
+        XCTAssertFalse(line(wake: nil, tick: 120, store: old).contains("[warn]"))
+        // A new store has had no chance to wake.
+        XCTAssertEqual(
+            line(wake: nil, tick: nil, store: 60), "ticker: enabled, no wake recorded yet")
+        // Old store, nothing recorded or both stale: warn.
+        XCTAssertTrue(line(wake: nil, tick: nil, store: old).hasPrefix("[warn] ticker: enabled"))
+        XCTAssertTrue(line(wake: old, tick: old, store: old).contains("last wake"))
+        XCTAssertTrue(line(wake: old, tick: old, store: old).hasPrefix("[warn]"))
+        // A fresh wake never warns.
+        XCTAssertTrue(
+            line(wake: 100, tick: nil, store: old).hasPrefix("ticker: enabled, last wake"))
+        // Managed only (no store): neither recorded is no warn; both stale warns.
+        XCTAssertFalse(line(wake: nil, tick: nil, store: nil).contains("[warn]"))
+        XCTAssertTrue(line(wake: old, tick: old, store: nil).hasPrefix("[warn]"))
+    }
+
     /// A due run holds the tick's lock, so the workspace passes inside it may rewrite files.
     func testADueRunSeesTheLockHeld() async throws {
         let seen = Counter()
