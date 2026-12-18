@@ -62,9 +62,12 @@ struct DeviceTable: View {
                         row: $0, column: column, isFirst: column == columns.first, field: field,
                         staleRule: staleRule, fileVaultNoted: fileVaultNoted)
                 }
-                // The first column also carries each group's name and count.
+                // The first column also carries each group's name and count. The last column
+                // takes the width the others leave, so the table reaches the page edge.
                 .width(min: DeviceColumns.screenWidth(column).min,
-                       ideal: DeviceColumns.screenWidth(column).ideal)
+                       ideal: DeviceColumns.screenWidth(column).ideal,
+                       max: column == columns.last
+                           ? nil : DeviceColumns.screenWidth(column).ideal + 24)
             }
         } rows: {
             if let groups = result.groups {

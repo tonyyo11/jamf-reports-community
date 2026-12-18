@@ -68,11 +68,16 @@ enum DeviceColumns {
     /// sideways instead of narrowing.
     static func screenWidth(_ column: DeviceColumn) -> (min: CGFloat, ideal: CGFloat) {
         switch column {
-        case .name: (120, 170)
+        case .name: (120, 136)
         case .os: (48, 52)
         case .lastContact: (84, 100)
         case .user: (64, 80)
-        case .risk, .securityCloudRisk: (64, 72)
+        // The Risk pill is the level in capitals: French "Aucun problème" is 14 mono characters
+        // at 10.5 pt, about 113 pt with the pill's padding (more under Differentiate Without
+        // Color). The name column gave up the 34 pt this costs. Security Cloud risk is plain
+        // text that truncates, so it keeps the narrow width.
+        case .risk: (116, 116)
+        case .securityCloudRisk: (64, 72)
         case .reason: (80, 90)
         case .fact: (60, 72)
         case .serial, .model, .platform: (80, 96)

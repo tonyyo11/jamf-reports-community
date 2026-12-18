@@ -105,6 +105,24 @@ final class DeviceRowTests: XCTestCase {
             typical.map { DeviceColumns.screenWidth($0).ideal }.reduce(0, +) + 80, 565)
     }
 
+    /// The Risk pill is the level in capitals, mono 10.5 pt with 0.6 tracking (6.9 pt a Latin
+    /// character, 11.1 pt a wide one) and 16 pt of padding. The longest translation, French
+    /// "Aucun problème", must fit the column; the English test run cannot see it.
+    func testTheRiskColumnFitsTheLongestTranslatedLevel() {
+        let keys = ["Clean", "Low", "Medium", "High", "Critical"]
+        var widest: (width: CGFloat, text: String) = (0, "")
+        for entry in LocalizationCatalogTests.catalog where keys.contains(entry.key) {
+            for value in entry.units.values.compactMap({ $0.first?.value }) {
+                let width = value.reduce(CGFloat(16)) { sum, character in
+                    sum + (character.unicodeScalars.contains { $0.value >= 0x2E80 } ? 11.1 : 6.9)
+                }
+                if width > widest.width { widest = (width, value) }
+            }
+        }
+        XCTAssertGreaterThan(widest.width, 100, "the catalog read found no long level")
+        XCTAssertLessThanOrEqual(widest.width, DeviceColumns.screenWidth(.risk).min, widest.text)
+    }
+
     func testANotCollectedCellSaysWhy() {
         var pad = device(.jamfProMobile)
         pad.readings[.passcode] = .notCollected(.needsProduct("Jamf Protect"))
