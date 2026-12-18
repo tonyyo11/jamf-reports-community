@@ -121,7 +121,7 @@ struct EnvironmentCard: View {
             }
         }
         if let date = row.newestSnapshot {
-            Text(L("Newest snapshot \(Self.relative.localizedString(for: date, relativeTo: demo ? DemoData.referenceDate : Date()))"))
+            Text(L("Newest snapshot \(Localization.relative(date, to: demo ? DemoData.referenceDate : Date()))"))
                 .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
         }
         if row.pinNeedsConfirming {
@@ -317,12 +317,6 @@ struct EnvironmentCard: View {
             }
         }
     }
-
-    private static let relative: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
 }
 
 /// Shown on the Environment card while a merge's journal is pending.

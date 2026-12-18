@@ -28058,46 +28058,6 @@
         }
       }
     },
-    ", better" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", besser"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", mejor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", mieux"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", meglio"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "、良好"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", melhor"
-          }
-        }
-      }
-    },
     ", duration %@" : {
       "localizations" : {
         "de" : {
@@ -28254,46 +28214,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", o que desativa a verificação de atualidade"
-          }
-        }
-      }
-    },
-    ", worse" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", schlechter"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", peor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", pire"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", peggio"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "、悪化"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", pior"
           }
         }
       }
@@ -58220,6 +58140,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler"
+          }
+        }
+      }
+    },
+    "Could not be read: %@. Refresh to collect it again; the file is named in Settings › Logging." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht lesbar: %@. Aktualisieren Sie, um sie erneut zu erfassen; die Datei wird in Einstellungen › Protokollierung genannt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer: %@. Actualice para recopilarlos de nuevo; el archivo se indica en Ajustes › Registro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture impossible : %@. Actualisez pour les collecter de nouveau ; le fichier est nommé dans Réglages › Journalisation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere: %@. Aggiorna per raccoglierli di nuovo; il file è indicato in Impostazioni › Logging."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取れませんでした：%@。更新すると再度収集します。ファイル名は設定›ログに記載されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler: %@. Atualize para coletá-los de novo; o arquivo é nomeado em Ajustes › Registro."
           }
         }
       }
@@ -174938,48 +174898,88 @@
         }
       }
     },
-    "config.yaml has %lld security_policy %@ the app does not read: " : {
+    "config.yaml has %lld security_policy settings the app does not read: %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml enthält %lld security_policy-%@, die die App nicht liest: "
+            "value" : "config.yaml enthält %1$lld security_policy-Einstellungen, die die App nicht liest: %2$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "config.yaml has %1$lld security_policy %2$@ the app does not read: "
+            "value" : "config.yaml has %1$lld security_policy settings the app does not read: %2$@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml tiene %1$lld %2$@ de security_policy que la aplicación no lee: "
+            "value" : "config.yaml tiene %1$lld ajustes de security_policy que la app no lee: %2$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml contient %1$lld %2$@ de security_policy que l’app ne lit pas : "
+            "value" : "config.yaml contient %1$lld réglages security_policy que l’app ne lit pas : %2$@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml contiene %lld %@ di security_policy che l’app non legge: "
+            "value" : "config.yaml contiene %1$lld impostazioni security_policy che l’app non legge: %2$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlのsecurity_policyに、アプリが読み取らない%2$@が%1$lld件あります: "
+            "value" : "config.yamlに、アプリが読み取らないsecurity_policyの設定が%1$lld件あります：%2$@。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O config.yaml tem %lld %@ de security_policy que o app não lê: "
+            "value" : "config.yaml tem %1$lld ajustes de security_policy que o app não lê: %2$@."
+          }
+        }
+      }
+    },
+    "config.yaml has 1 security_policy setting the app does not read: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml enthält 1 security_policy-Einstellung, die die App nicht liest: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml tiene 1 ajuste de security_policy que la app no lee: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml contient 1 réglage security_policy que l’app ne lit pas : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml contiene 1 impostazione security_policy che l’app non legge: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlに、アプリが読み取らないsecurity_policyの設定が1件あります：%@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml tem 1 ajuste de security_policy que o app não lê: %@."
           }
         }
       }
@@ -175878,6 +175878,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não começa com https://"
+          }
+        }
+      }
+    },
+    "down %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sinkt %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "baja %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en baisse %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scende %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 下降"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cai %@"
+          }
+        }
+      }
+    },
+    "down %@, better" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sinkt %@, besser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "baja %@, mejor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en baisse %@, mieux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scende %@, meglio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 下降、良好"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cai %@, melhor"
+          }
+        }
+      }
+    },
+    "down %@, worse" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sinkt %@, schlechter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "baja %@, peor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en baisse %@, moins bien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scende %@, peggio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 下降、悪化"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cai %@, pior"
           }
         }
       }
@@ -185895,6 +186015,46 @@
         }
       }
     },
+    "shortly" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in Kürze"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en breve"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sous peu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a breve"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まもなく"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em breve"
+          }
+        }
+      }
+    },
     "since %@" : {
       "localizations" : {
         "de" : {
@@ -188279,6 +188439,126 @@
         }
       }
     },
+    "up %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "steigt %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sube %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en hausse %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sale %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上昇"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sobe %@"
+          }
+        }
+      }
+    },
+    "up %@, better" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "steigt %@, besser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sube %@, mejor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en hausse %@, mieux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sale %@, meglio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上昇、良好"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sobe %@, melhor"
+          }
+        }
+      }
+    },
+    "up %@, worse" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "steigt %@, schlechter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sube %@, peor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en hausse %@, moins bien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sale %@, peggio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 上昇、悪化"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sobe %@, pior"
+          }
+        }
+      }
+    },
     "users" : {
       "localizations" : {
         "de" : {
@@ -188982,6 +189262,46 @@
     },
     "— %@" : {
       "shouldTranslate" : false
+    },
+    "• %@ (output.csv_folder is on)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• %@ (output.csv_folder ist aktiviert)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• %@ (output.csv_folder está activado)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• %@ (output.csv_folder est activé)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• %@ (output.csv_folder è attivo)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• %@（output.csv_folder がオン）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• %@ (output.csv_folder está ativado)"
+          }
+        }
+      }
     },
     "• summary_<date>.json (Trends snapshot)" : {
       "localizations" : {

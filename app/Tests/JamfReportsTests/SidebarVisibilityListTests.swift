@@ -55,7 +55,7 @@ final class SidebarVisibilityListTests: XCTestCase {
     }
 
     func testTheCoreHelpTextNamesTheCoreRowsInSidebarOrder() {
-        XCTAssertEqual(SettingsView.coreTabNames, "Overview, Devices, Data Sources, Settings")
+        XCTAssertEqual(SettingsView.coreTabNames, "Overview, Devices, Data Sources, and Settings")
     }
 
     /// A Jamf School workspace lists only the tabs it has.

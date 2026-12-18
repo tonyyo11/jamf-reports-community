@@ -515,10 +515,10 @@ struct GenerateSheet: View {
             }
 
             if state.writesCSVFolderFromConfig {
-                Text("• " + GenerateSheetState.writtenFiles(
+                let files = GenerateSheetState.writtenFiles(
                     for: .csvFolder, profile: profile, schoolMode: state.schoolMode,
                     prefix: state.filePrefix)
-                    + " (output.csv_folder is on)")
+                Text(L("• \(files) (output.csv_folder is on)"))
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }

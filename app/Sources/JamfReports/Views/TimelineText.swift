@@ -113,7 +113,7 @@ enum TimelineText {
     /// "FileVault changed and changed back the next day on 3 Dec, 9 Dec and 14 Dec; ..."
     static func reversalNote(_ fact: ChangeFact, days: [String]) -> String {
         let title = deviceFact(fact)?.title ?? factTitle(fact)
-        let list = days.sorted().map(shortDay).formatted(.list(type: .and))
+        let list = Localization.joined(days.sorted().map(shortDay))
         return L("\(title) changed and changed back the next day on \(list); this may be the server reporting two ways.")
     }
 

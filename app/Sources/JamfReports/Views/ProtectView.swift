@@ -280,10 +280,9 @@ struct ProtectView: View {
                 }
             }
         ) {
-            Text("Could not be read: "
-                + snapshot.unreadableKinds.map { $0.replacingOccurrences(of: "protect-", with: "") }
-                    .joined(separator: ", ")
-                + ". Refresh to collect it again; the file is named in Settings › Logging.")
+            let kinds = snapshot.unreadableKinds
+                .map { $0.replacingOccurrences(of: "protect-", with: "") }.joined(separator: ", ")
+            Text(L("Could not be read: \(kinds). Refresh to collect it again; the file is named in Settings › Logging."))
         }
     }
 
@@ -1251,7 +1250,7 @@ struct ProtectView: View {
             return Self.dayFormatter.string(from: date)
         } else {
             // For spans <60 days, use relative formatting
-            return Self.relativeFormatter.localizedString(for: date, relativeTo: now)
+            return Localization.relative(date, to: now, named: false, abbreviated: true)
         }
     }
 
@@ -1263,12 +1262,6 @@ struct ProtectView: View {
         formatter.dateFormat = "yyyy-MM-dd"
         // A formatter built per call read the zone at that moment; this one follows changes.
         formatter.timeZone = .autoupdatingCurrent
-        return formatter
-    }()
-
-    nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
         return formatter
     }()
 }

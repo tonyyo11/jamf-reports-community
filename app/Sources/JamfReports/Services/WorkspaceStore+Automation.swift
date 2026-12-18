@@ -480,7 +480,7 @@ extension WorkspaceStore {
               let claim = SharedWorkspace.readClaim(profile: profile),
               claim.host.id != SharedWorkspace.currentHost.id,
               !claim.isExpired(at: now) else { return nil }
-        return L("\(claim.host.display) is running \(claim.operation) in this shared workspace \(ReportEngine.approximateAge(until: claim.expiresAt)). Scheduled runs here wait for it; Refresh still works.")
+        return L("\(claim.host.display) is running \(claim.operation) in this shared workspace \(Localization.approximateAge(until: claim.expiresAt)). Scheduled runs here wait for it; Refresh still works.")
     }
 
     /// Each schedule's placeholder last run and status replaced with its newest finished run in

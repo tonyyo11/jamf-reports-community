@@ -517,7 +517,7 @@ struct CSVEAWalkthroughSheet: View {
         if agents > 0 { parts.append((agents == 1 ? L("\(agents) Security Agent") : L("\(agents) Security Agents"))) }
         let head: String?
         if !parts.isEmpty {
-            head = L("Added \(parts.joined(separator: " and ")) to config.yaml for profile \(profile). They appear in the Config tab now and in reports after the next generate.")
+            head = L("Added \(Localization.joined(parts)) to config.yaml for profile \(profile). They appear in the Config tab now and in reports after the next generate.")
         } else {
             head = notes.isEmpty ? L("Those columns are already in config.yaml.") : nil
         }

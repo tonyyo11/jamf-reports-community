@@ -1181,7 +1181,7 @@ struct SettingsView: View {
 
     /// The tabs no switch can hide, as the sidebar names them, in sidebar order.
     nonisolated static var coreTabNames: String {
-        Tab.sidebarOrder.filter(\.isCoreTab).map(\.label).joined(separator: ", ")
+        Localization.joined(Tab.sidebarOrder.filter(\.isCoreTab).map(\.label))
     }
 
     /// The sidebar's own groups less the tabs that cannot be hidden and those the workspace

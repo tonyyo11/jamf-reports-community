@@ -87,14 +87,42 @@ enum Localization {
         appTable = "Localizable"
     }
 
+    /// The locale of the language `L` text is in: the app's language, English while building text
+    /// that leaves the app. `Locale.current` is the system's, which can differ.
+    static var languageLocale: Locale {
+        Locale(identifier: isEnglishOnly ? "en" : (Bundle.main.preferredLocalizations.first ?? "en"))
+    }
+
     /// A list joined with the app's own "and", inside an `L` sentence. `ListFormatter`'s default
     /// follows the system locale, which can differ from the language the sentence is in. Screen
     /// dates keep `Locale.current` (decision-log); a joined list carries words, so it follows `L`.
     static func joined(_ items: [String]) -> String {
-        let id = isEnglishOnly ? "en" : (Bundle.main.preferredLocalizations.first ?? "en")
         let formatter = ListFormatter()
-        formatter.locale = Locale(identifier: id)
+        formatter.locale = languageLocale
         return formatter.string(from: items) ?? items.joined(separator: ", ")
+    }
+
+    /// "2 days ago" or "yesterday" in the sentence's language, for a time inside an `L` sentence
+    /// or a cell beside one. Built per call: the locale follows `isEnglishOnly`, and a shared
+    /// formatter would have to be mutated.
+    static func relative(
+        _ date: Date, to now: Date = Date(), named: Bool = true, abbreviated: Bool = false
+    ) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = languageLocale
+        if named { formatter.dateTimeStyle = .named }
+        if abbreviated { formatter.unitsStyle = .abbreviated }
+        return formatter.localizedString(for: date, relativeTo: now)
+    }
+
+    /// A claim's age in the sentence's language; `ReportEngine.approximateAge` stays English for
+    /// the log lines that use it.
+    static func approximateAge(since date: Date, now: Date = Date()) -> String {
+        relative(min(date, now), to: now, named: false)
+    }
+
+    static func approximateAge(until date: Date, now: Date = Date()) -> String {
+        date.timeIntervalSince(now) < 60 ? L("shortly") : relative(date, to: now, named: false)
     }
 
     /// Runs `body` with `L` returning its English source, whatever the app's language.

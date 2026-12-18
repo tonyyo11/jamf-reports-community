@@ -648,16 +648,19 @@ struct StatTile: View {
         // The direction word follows the number; "better"/"worse" is the tile's verdict, so a
         // stale count that fell reads "down, better" and one that rose reads "up, worse".
         if let delta {
-            let verdict = switch deltaTrend {
-            case .up: L(", better")
-            case .down: L(", worse")
-            case .flat: ""
-            }
             // A flat tile still draws a signed delta, so it is announced without a verdict;
             // "No Data", "Not comparable" and a zero change stay silent.
             if deltaTrend != .flat || Self.isSignedChange(delta) {
-                let direction = deltaPointsUp(delta, trend: deltaTrend) ? "up" : "down"
-                parts.append("\(direction) \(delta)\(verdict)")
+                let up = deltaPointsUp(delta, trend: deltaTrend)
+                let announced = switch (up, deltaTrend) {
+                case (true, .up): L("up \(delta), better")
+                case (true, .down): L("up \(delta), worse")
+                case (true, .flat): L("up \(delta)")
+                case (false, .up): L("down \(delta), better")
+                case (false, .down): L("down \(delta), worse")
+                case (false, .flat): L("down \(delta)")
+                }
+                parts.append(announced)
             }
         }
         if let sub { parts.append(sub) }

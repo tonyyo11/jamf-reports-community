@@ -147,12 +147,6 @@ struct StaleDataBanner: View {
         source.shouldDisplayBanner && onCollect != nil
     }
 
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
-
     /// Public for tests — lets us assert the rendered copy without standing
     /// up a SwiftUI snapshot harness.
     var message: String {
@@ -160,7 +154,7 @@ struct StaleDataBanner: View {
         case .fresh:
             return ""
         case .stale(let date):
-            let relative = Self.relativeFormatter.localizedString(for: date, relativeTo: Date())
+            let relative = Localization.relative(date)
             return L("Stale data — last fetched \(relative)")
         case .neverFetchedLive:
             return L("No live data fetched yet — run Collect to populate")

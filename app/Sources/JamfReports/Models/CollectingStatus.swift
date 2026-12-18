@@ -136,16 +136,10 @@ struct CollectingStatus: Equatable, Sendable {
         return facts
     }
 
-    nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
-
     /// Every caller passes a past event; a time after `now` is a clock read taken before the
     /// event was written (a summary saved after the line's inputs), so it reads as now.
     static func relative(_ date: Date, now: Date) -> String {
-        relativeFormatter.localizedString(for: min(date, now), relativeTo: now)
+        Localization.relative(min(date, now), to: now)
     }
 
     /// One summary of overdue and failing scheduled runs (the 2.6 dead-man switch wording).
