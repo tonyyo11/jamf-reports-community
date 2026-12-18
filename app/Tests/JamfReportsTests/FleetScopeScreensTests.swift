@@ -9,15 +9,15 @@ import XCTest
 final class FleetScopeScreensTests: XCTestCase {
 
     private let profile = "fleetscopescreens"
-    private var workspace: URL!
-    private var dataDir: URL!
-    private static let day: Date = {
+    private nonisolated(unsafe) var workspace: URL!
+    private nonisolated(unsafe) var dataDir: URL!
+    private nonisolated static let day: Date = {
         var parts = DateComponents()
         parts.year = 2026; parts.month = 12; parts.day = 17; parts.hour = 12
         return Calendar.current.date(from: parts) ?? Date()
     }()
     private static let on = FleetScope(excludesUnmanaged: true)
-    private static let configText = "devices:\n  exclude_unmanaged: true\n"
+    private nonisolated static let configText = "devices:\n  exclude_unmanaged: true\n"
 
     override func setUpWithError() throws {
         try super.setUpWithError()

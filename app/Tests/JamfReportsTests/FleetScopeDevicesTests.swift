@@ -9,8 +9,8 @@ import XCTest
 final class FleetScopeDevicesTests: XCTestCase {
 
     private let profile = "fleetscopedevices"
-    private var dataDir: URL!
-    private static let day: Date = {
+    private nonisolated(unsafe) var dataDir: URL!
+    private nonisolated static let day: Date = {
         var parts = DateComponents()
         parts.year = 2026; parts.month = 12; parts.day = 17; parts.hour = 12
         return Calendar.current.date(from: parts) ?? Date()
