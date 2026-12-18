@@ -508,7 +508,7 @@ two SHOULD-FIX items. Changed:
 - **MUST-FIX, steps 3, 6 and 7.** 565's two `scopeReach` switches have no default, so the new
   `TrendSeries.Metric` and `AlertMetric` cases do not compile without them. Step 7 is folded into
   steps 3 and 6, and the later steps are renumbered. Premise 8 now says the 565 branch is
-  committed and clean (checked: `git -C wt-565 status` printed nothing; head c425540a), and cites
+  committed and clean (checked: the issue 565 branch's `git status` printed nothing; head c425540a), and cites
   the switches and the scope-first `sameBasis`; Risk 4 and the overlap table follow.
 - **SHOULD-FIX, Decision 2 / step 6.** The alert tests gain the case that, under 565's
   scope-first `sameBasis` (checked at `Services/MetricAlertEvaluator.swift:451` on the branch),
