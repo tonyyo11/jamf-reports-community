@@ -118,7 +118,7 @@ final class SidebarGroupsTests: XCTestCase {
 
     func testTheGeneratedCountSitsOnTheReportHistoryRowOnly() {
         func badge(_ tab: Tab) -> String? {
-            Sidebar.badgeText(for: tab, trends: 3, reports: 12, schedules: 2)
+            Sidebar.badgeText(for: tab, trends: 3, reports: 12, schedules: 2, visibility: TabVisibility())
         }
         XCTAssertEqual(badge(.reportHistory), "12")
         XCTAssertEqual(badge(.trends), "3")
@@ -126,6 +126,16 @@ final class SidebarGroupsTests: XCTestCase {
         for tab in Tab.allCases where ![.reportHistory, .trends, .schedules].contains(tab) {
             XCTAssertNil(badge(tab), "\(tab) has no badge")
         }
-        XCTAssertNil(Sidebar.badgeText(for: .reportHistory, trends: 0, reports: 0, schedules: 0))
+        XCTAssertNil(Sidebar.badgeText(for: .reportHistory, trends: 0, reports: 0, schedules: 0,
+            visibility: TabVisibility()))
+    }
+
+    func testTheGeneratedCountHidesWithTheGeneratedPart() {
+        var visibility = TabVisibility()
+        visibility.toggle(.reports)
+        XCTAssertNil(Sidebar.badgeText(
+            for: .reportHistory, trends: 3, reports: 12, schedules: 2, visibility: visibility))
+        XCTAssertEqual(Sidebar.badgeText(
+            for: .trends, trends: 3, reports: 12, schedules: 2, visibility: visibility), "3")
     }
 }

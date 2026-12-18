@@ -253,18 +253,19 @@ struct Sidebar: View {
             for: item,
             trends: workspace.demoMode ? DemoData.trendDates.count : liveTrendCount,
             reports: workspace.demoMode ? DemoData.generatedReports.count : liveReportCount,
-            schedules: workspace.schedules.count)
+            schedules: workspace.schedules.count, visibility: visibility)
     }
 
     /// The Generated count sits on the Report History row, the trend count on Trends and the
-    /// schedule count on Automation; no other row carries one.
+    /// schedule count on Automation; no other row carries one. The Generated count shows only
+    /// while the Generated part is visible, since it counts what that part lists.
     nonisolated static func badgeText(
-        for item: Tab, trends: Int, reports: Int, schedules: Int
+        for item: Tab, trends: Int, reports: Int, schedules: Int, visibility: TabVisibility
     ) -> String? {
         let count: Int
         switch item {
         case .trends: count = trends
-        case .reportHistory: count = reports
+        case .reportHistory: count = visibility.isVisible(.reports) ? reports : 0
         case .schedules: count = schedules
         default: return nil
         }
