@@ -1049,8 +1049,9 @@ try await ReportEngine.schoolGenerateReport(
     /// lookup (which can run `jamf-cli config list`) run detached: most callers are on the main
     /// actor. A config.yaml that does not load refuses too: nothing says which product the
     /// workspace is, and the old-shape defaults would call it Jamf Pro. `allowingUnreadable` is
-    /// `backup`'s: a backup of a Jamf Pro server does not stop for a typo (#347). `resolved` is
-    /// the test seam.
+    /// `backup`'s: a backup of a Jamf Pro server does not stop for a typo (#347), but only on
+    /// jamf-cli's positive answer that the login is Jamf Pro; no answer, or another product,
+    /// keeps the refusal. `resolved` is the test seam.
     nonisolated static func refusesProCommand(
         profile: String, operation: String, onLine: (@Sendable (LogLine) -> Void)?,
         environment known: EnvironmentProfiles? = nil, allowingUnreadable: Bool = false,
@@ -1060,10 +1061,12 @@ try await ReportEngine.schoolGenerateReport(
     ) async -> String? {
         let refusal = await Task.detached { () -> String? in
             let environment = known ?? EnvironmentProfiles.read(workspace: profile)
-            if !allowingUnreadable, let refusal = environment.unreadableRefusal { return refusal }
+            let jamfPro = environment.jamfPro ?? profile
+            if let refusal = environment.unreadableRefusal {
+                guard allowingUnreadable, resolved(jamfPro)?.product == .pro else { return refusal }
+            }
             if let refusal = environment.proCommandRefusal(
                 workspace: profile, operation: operation) { return refusal }
-            let jamfPro = environment.jamfPro ?? profile
             return resolved(jamfPro)?.proRefusal(profile: jamfPro, operation: operation)
         }.value
         guard let refusal else { return nil }

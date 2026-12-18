@@ -168,8 +168,7 @@ final class CLIProductGuardTests: XCTestCase {
         let backup = await CLIBridge.refusesProCommand(
             profile: broken, operation: "Backup", onLine: nil, allowingUnreadable: true,
             resolved: { _ in resolved })
-        XCTAssertNotNil(backup)
-        XCTAssertFalse(backup?.contains("could not be parsed") == true, backup ?? "nil")
+        XCTAssertNotNil(backup, "a School login is no Jamf Pro answer: the refusal stands")
     }
 
     /// The auto-remediation and catch-up collects run no collect on an undecodable config.yaml.

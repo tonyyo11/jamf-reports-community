@@ -87,12 +87,28 @@ final class UndecodableConfigGUITests: XCTestCase {
     }
 
     /// `backup` of a Jamf Pro server does not stop for a typo (#347).
-    func testBackupsGateLetsAnUndecodableConfigThrough() async throws {
+    func testBackupsGateLetsAnUndecodableConfigThroughOnlyForAProLogin() async throws {
         try write(broken)
-        let refusal = await CLIBridge.refusesProCommand(
-            profile: profile, operation: "Backup", onLine: nil, allowingUnreadable: true,
-            resolved: { _ in nil })
-        XCTAssertNil(refusal)
+        func gate(_ product: JamfCLIProduct?) async -> String? {
+            await CLIBridge.refusesProCommand(
+                profile: profile, operation: "Backup", onLine: nil, allowingUnreadable: true,
+                resolved: { _ in
+                    product.map {
+                        var resolved = ProfileAuthMethod.Resolved(
+                            authMethod: "oauth2", isTenantLevel: false)
+                        resolved.product = $0
+                        return resolved
+                    }
+                })
+        }
+        let pro = await gate(.pro)
+        XCTAssertNil(pro)
+        for other in [nil, .unknown, .school, .protect] as [JamfCLIProduct?] {
+            let refusal = await gate(other)
+            XCTAssertTrue(
+                refusal?.contains("config.yaml could not be parsed") == true,
+                "\(String(describing: other)): \(refusal ?? "nil")")
+        }
     }
 
     func testTheDevicePageGateCarriesTheDecodeError() async throws {
