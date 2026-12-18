@@ -336,7 +336,7 @@ final class PageTableMetricsTests: XCTestCase {
                 + widths.connection + 48
             let card = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad
             XCTAssertLessThanOrEqual(identity, card, "\(language): the identity line fits")
-            XCTAssertGreaterThanOrEqual(text.computer, 96, language)
+            XCTAssertGreaterThanOrEqual(text.computer, 72, language)
             XCTAssertGreaterThanOrEqual(text.plan, 56, language)
             print("width \(language) protectComputers \(widths) text \(text) "
                   + "identityRow \(identity) of \(card)")

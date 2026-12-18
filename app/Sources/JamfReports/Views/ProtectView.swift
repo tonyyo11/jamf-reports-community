@@ -817,7 +817,9 @@ struct ProtectView: View {
         let spacing: CGFloat = 4 * 12
         let rest = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad - spacing
             - pills.web - pills.fullDiskAccess - pills.connection
-        let computer = min(140, max(96, rest - 56))
+        // Computer gives up width below its 96 floor (to 72) before the line runs past the card:
+        // macOS 15 measures Spanish pills about 7 pt wider than macOS 27 does.
+        let computer = min(140, max(min(96, rest - 56), 72))
         return (computer, min(80, max(56, rest - computer)))
     }
 
