@@ -62,8 +62,6 @@ struct Scaffold: AsyncParsableCommand {
     func run() async throws {
         CLIRun.requireSafeOutput(out)
         let outURL = URL(fileURLWithPath: out)
-        try FileManager.default.createDirectory(
-            at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         // A workspace's own config.yaml gets its `profiles:` block (D3). Anywhere else the
         // file is profile-agnostic (`jamf_cli.profile: ""`), since a block must name the
         // workspace it serves. Like Python's `scaffold`, this OVERWRITES `--out` if it
@@ -73,8 +71,10 @@ struct Scaffold: AsyncParsableCommand {
         }
         let profile = workspace ?? ""
         let kind = workspace.map { ProfilesConfigWriter.NewWorkspace.of($0) }
+        let existed = FileManager.default.fileExists(atPath: outURL.path)
+        try prepareFolder(of: outURL, workspace: workspace, kind: kind)
         guard let csv else {
-            try keepCopy(of: outURL)
+            if existed { try keepCopy(of: outURL) }
             let written = try ScaffoldService.writeMinimalConfig(
                 to: outURL, profile: profile, workspace: kind)
             SharedConfigPin.confirmWrittenConfig(written, at: outURL)
@@ -84,11 +84,29 @@ struct Scaffold: AsyncParsableCommand {
         let sample = try ScaffoldService.readSample(from: URL(fileURLWithPath: csv))
         let eas = ScaffoldService.proposeEAs(
             headers: sample.headers, sampleRows: sample.rows, mappedHeaders: [])
-        try keepCopy(of: outURL)
+        if existed { try keepCopy(of: outURL) }
         let written = try ScaffoldService.writeConfig(
             to: outURL, eas: eas, profile: profile, workspace: kind)
         SharedConfigPin.confirmWrittenConfig(written, at: outURL)
         print(outURL.path)
+    }
+
+    /// A workspace folder is made through `initializeWorkspace`, the seam the GUI uses (owner-only
+    /// folders, the never-index marker), after the case-variant check it lacks. Any other folder
+    /// is made owner-only too.
+    private func prepareFolder(
+        of outURL: URL, workspace: String?, kind: ProfilesConfigWriter.NewWorkspace?
+    ) throws {
+        guard let workspace else {
+            try FileManager.default.createDirectory(
+                at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            return
+        }
+        if let refusal = CLIRun.profileRefusal(workspace) { CLIRun.fail(refusal) }
+        try ReportEngine.initializeWorkspace(
+            profile: workspace, workspacesRoot: ProfileService.workspacesRoot(), kind: kind,
+            onLine: { _ in })
     }
 
     /// On stderr, so stdout stays the one path a script reads.

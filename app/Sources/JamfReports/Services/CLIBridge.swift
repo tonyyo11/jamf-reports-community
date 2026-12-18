@@ -2776,7 +2776,7 @@ try await ReportEngine.inventoryCSV(
     /// Creates `profile`'s workspace on first use and records the profile in its
     /// config. Throws the reason the workspace can't be used, so callers need not
     /// guess one: a bare "not found" once hid a rejected profile name.
-    private func ensureWorkspace(
+    func ensureWorkspace(
         profile: String,
         kind known: ProfilesConfigWriter.NewWorkspace? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void

@@ -1,0 +1,80 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// D9: the CLI creates a workspace through `initializeWorkspace` and leaves one owner-only.
+@MainActor
+final class CLIWorkspaceSeamTests: XCTestCase {
+    nonisolated(unsafe) private var root: URL!
+
+    override func setUpWithError() throws {
+        // Under the home folder: `scaffold --out` refuses /private/var paths.
+        root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-seam-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Jamf-Reports"), withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.appendingPathComponent("Jamf-Reports").path, 1)
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func mode(_ url: URL) throws -> Int {
+        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+        return (attrs[.posixPermissions] as? NSNumber)?.intValue ?? -1
+    }
+
+    func testFirstCollectCreatesTheWorkspaceAndReadsItsConfig() async throws {
+        let config = try await Collect.prepared(profile: "fresh-ws")
+        let dir = try XCTUnwrap(ProfileService.workspaceURL(for: "fresh-ws"))
+        XCTAssertNotNil(config, "the routing config is re-read after the workspace exists")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: dir.appendingPathComponent("config.yaml").path))
+        XCTAssertEqual(try mode(dir), 0o700)
+        XCTAssertEqual(try mode(dir.appendingPathComponent("automation/logs")), 0o700)
+    }
+
+    func testScaffoldInsideTheRootUsesTheWorkspaceSeam() async throws {
+        let dir = try XCTUnwrap(ProfileService.workspaceURL(for: "scaf-ws"))
+        try await Scaffold.parse(["--out", dir.appendingPathComponent("config.yaml").path]).run()
+        XCTAssertEqual(try mode(dir), 0o700)
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: dir.appendingPathComponent(".metadata_never_index").path))
+        XCTAssertTrue(try String(contentsOf: dir.appendingPathComponent("config.yaml"),
+                                 encoding: .utf8).contains("minimal workspace config"))
+        let backups = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasPrefix("config.yaml.bak-") }
+        XCTAssertEqual(backups, [], "the minimal config initializeWorkspace wrote is not a copy to keep")
+    }
+
+    func testScaffoldOutsideTheRootCreatesAnOwnerOnlyFolder() async throws {
+        let dir = root.appendingPathComponent("elsewhere/sub", isDirectory: true)
+        try await Scaffold.parse(["--out", dir.appendingPathComponent("config.yaml").path]).run()
+        XCTAssertEqual(try mode(dir), 0o700)
+    }
+
+    func testACLICommandLeavesAWorkspaceOwnerOnly() async throws {
+        let dir = try XCTUnwrap(ProfileService.workspaceURL(for: "wide-ws"))
+        let file = dir.appendingPathComponent("Generated Reports/r.xlsx")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o755])
+        try Data("x".utf8).write(to: file)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o755], ofItemAtPath: dir.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        let lock = TickLock(url: root.appendingPathComponent(".tick.lock"))
+
+        struct Boom: Error {}
+        try await CLIRun.exclusively(profile: "wide-ws", lock: lock) { @Sendable () -> Void in }
+        XCTAssertEqual(try mode(dir), 0o700)
+        XCTAssertEqual(try mode(file), 0o600)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        do { try await CLIRun.exclusively(profile: "wide-ws", lock: lock) { @Sendable () throws -> Void in throw Boom() } }
+        catch is Boom {}
+        XCTAssertEqual(try mode(file), 0o600, "a failed body is tightened too")
+    }
+}

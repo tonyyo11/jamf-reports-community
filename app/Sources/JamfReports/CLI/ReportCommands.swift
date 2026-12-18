@@ -135,9 +135,24 @@ struct Collect: AsyncParsableCommand {
         // profile that belongs to another product.
         if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
         let tiers = try CLIRun.parseTiers(tiers)
-        try await CLIRun.exclusively(profile: profile) {
-            try await Self.perform(profile: profile, tiers: tiers, force: force, config: config)
+        let refusal: String? = try await CLIRun.exclusively(profile: profile) {
+            // The same seam the GUI's collect creates a new profile's workspace through. Its
+            // config.yaml decides the route, so it is read again afterwards: a first collect
+            // of a School profile would otherwise route as Jamf Pro (D9).
+            let created = try await Self.prepared(profile: profile)
+            if let refusal = Self.refusal(profile: profile, config: created) { return refusal }
+            try await Self.perform(profile: profile, tiers: tiers, force: force, config: created)
+            return nil
         }
+        // After the lock is given back: `fail` exits the process.
+        if let refusal { CLIRun.fail(refusal) }
+    }
+
+    /// Creates the workspace on first use, then reads the routing config the route follows.
+    static func prepared(profile: String) async throws -> ReportConfig? {
+        let bridge = await MainActor.run { CLIBridge() }
+        try await bridge.ensureWorkspace(profile: profile, onLine: CLIRun.printLogLine)
+        return collectRoutingConfig(profile: profile)
     }
 
     /// The collect itself, in a Needs attention scope of its own. `proCollect` is the test seam.

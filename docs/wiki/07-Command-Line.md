@@ -179,8 +179,14 @@ A few behaviors worth knowing:
 - `scaffold --csv <path>` reads the export once and writes only `custom_eas` for its
   columns Jamf Reports does not already know. No `columns` mapping is written, and the CSV is
   not read again by `generate`, `collect` or any schedule.
-- `collect` tolerates a missing `config.yaml` and proceeds with defaults; `generate`
-  and `html` require one to exist and fail without it. `scaffold --out <path>` with
+- `collect` on a profile with no workspace creates it, as the app does: the folders, a
+  minimal `config.yaml` for what jamf-cli says the profile is (Jamf Pro or Jamf School), and
+  the never-index marker. `generate` and `html` require a `config.yaml` to exist and fail
+  without it. `scaffold --out <path>` inside `~/Jamf-Reports/<profile>/` creates the
+  workspace the same way; any other folder it creates is owner-only (0700). Every
+  command that writes in a workspace (`collect`, `generate`, `html`, `backup`) leaves it
+  owner-only (0700 folders, 0600 files) when it ends, including a workspace an older
+  `scaffold` left at 0755. `scaffold --out <path>` with
   `--csv` omitted writes a minimal jamf-cli-only `config.yaml` — the same starting
   point the GUI onboarding's Workspace step writes — so a `config.yaml` can
   be created headlessly with no CSV export at all.

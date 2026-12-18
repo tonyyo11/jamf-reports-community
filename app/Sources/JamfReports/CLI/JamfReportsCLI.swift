@@ -140,6 +140,7 @@ enum CLIRun {
     /// it, nothing runs: one line on stderr and exit `TickRunner.queuedExitCode`, the code a
     /// tick turned away by the lock exits with. `fail` exits without unwinding, so a command
     /// that ends with a failure exit returns what it would have exited with and fails after.
+    /// After the body, returned or thrown, the profile's workspace is tightened to 0700/0600.
     /// Past the lock's time limit the process ends and `profile`'s Run History says why.
     static func exclusively<T: Sendable>(
         profile: String,
@@ -148,7 +149,18 @@ enum CLIRun {
         _ body: () async throws -> T
     ) async throws -> T {
         let giveUp = onGiveUp ?? lockGiveUp(.command, workspaces: { [profile] })
-        guard let result = try await lock.holdingForRun(onGiveUp: giveUp, body) else {
+        guard let result = try await lock.holdingForRun(onGiveUp: giveUp, {
+            // Whatever the body wrote, a failed run included, ends owner-only (a workspace
+            // `scaffold` made at 0755 included), as the scheduled path's sweep does.
+            do {
+                let value = try await body()
+                await WorkspacePermissionHardener.tightenOffMain(profile: profile)
+                return value
+            } catch {
+                await WorkspacePermissionHardener.tightenOffMain(profile: profile)
+                throw error
+            }
+        }) else {
             FileHandle.standardError.write(Data("error: \(TickLock.busyMessage)\n".utf8))
             throw ExitCode(TickRunner.queuedExitCode)
         }
