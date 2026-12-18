@@ -34,7 +34,11 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.macsIdentityCertExpiringCount", "DailySummary.macsMultipleAdminsCount",
         "DailySummary.macsLowDiskCount",
         "DailySummary.appInstallersHealth", "DailySummary.patchPolicyHealth",
-        "DailySummary.changes",
+        "DailySummary.changes", "DailySummary.fleetScope",
+        "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
+        "RecordedFleetScope.macsBase", "RecordedFleetScope.securityWholeFleet",
+        "RecordedFleetScope.macsLeftOut", "RecordedFleetScope.mobileLeftOut",
+        "RecordedFleetScope.macsUnknown",
         "MSCPBandCounts.pass", "MSCPBandCounts.low", "MSCPBandCounts.medLow",
         "MSCPBandCounts.medium", "MSCPBandCounts.high", "MSCPBandCounts.noData",
         "Share.met", "Share.of",
@@ -90,6 +94,9 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.securityCloudRiskCounts", "DailySummary.osMajorCounts",
         "DailySummary.osVersionCounts", "DailySummary.modelFamilyCounts",
         "DailySummary.mobileFormFactorCounts", "MobileSummary.osCurrentBasis",
+        // Compared bases and a base name from the app's own vocabulary, never a device.
+        "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
+        "RecordedFleetScope.macsBase",
         "MobileSummary.platforms", "LastSeenBuckets.mobilePlatforms", "RecordedStaleRule.basis",
         "ComputerChanges.currentStamp", "ComputerChanges.baselineStamp",
         "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule",
@@ -204,7 +211,11 @@ final class DailySummaryPresentingTests: XCTestCase {
             staleRule: RecordedStaleRule(key: "30d:\(plant("basis"))"),
             staleAges: StaleAgeCounts([(age: .days(40), flag: false)]),
             staleSource: StaleSource(snapshot: plant("snapshot"), measuredAt: Self.fixed),
-            osVersionCounts: [plant("version"): 9])
+            osVersionCounts: [plant("version"): 9],
+            fleetScope: RecordedFleetScope(
+                key: plant("key"), macsKey: plant("key"), mobileKey: plant("key"),
+                macsBase: plant("base"), securityWholeFleet: true, macsLeftOut: 2,
+                mobileLeftOut: 1, macsUnknown: 3))
     }
 
     // MARK: Walk

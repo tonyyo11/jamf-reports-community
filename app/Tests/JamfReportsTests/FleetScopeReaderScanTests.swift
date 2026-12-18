@@ -36,6 +36,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/EnvironmentCardState.swift": "names the kind a card needs",
         "Services/ProfileService.swift": "names an auth method",
         "Services/SnapshotArchiveService.swift": "names what a kind feeds",
+        "Services/TrendStore+AgentBackfill.swift": "history: a day that records a fleet scope is skipped (its figures are not a whole-fleet snapshot's)",
+        "Services/TrendStore+StaleRecount.swift": "history: a day that records a fleet scope keeps its own scoped ages and is never measured from a snapshot",
         "Theme/ProvenanceBadge.swift": "a preview",
         "Views/AuditView.swift": "names a screen",
         "Views/DDMBlueprintView.swift": "names the kinds a freshness chip lists",
@@ -78,8 +80,6 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/SecurityScoreInputs.swift",
         "Services/StaleDeviceService.swift",
         "Services/SummaryDeviceMaps.swift",
-        "Services/TrendStore+AgentBackfill.swift",
-        "Services/TrendStore+StaleRecount.swift",
     ]
 
     private static let kinds = [
