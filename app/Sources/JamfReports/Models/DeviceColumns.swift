@@ -70,7 +70,7 @@ enum DeviceColumns {
         switch column {
         case .name: (120, 170)
         case .os: (48, 52)
-        case .lastContact: (84, 92)
+        case .lastContact: (84, 100)
         case .user: (64, 80)
         case .risk, .securityCloudRisk: (64, 72)
         case .reason: (80, 90)
