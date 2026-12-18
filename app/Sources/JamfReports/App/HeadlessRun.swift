@@ -418,14 +418,13 @@ private func scheduledRunSingleBody(
     // would back up and collect as Jamf Pro. The CLI `backup` fails the same way.
     if mode != .jamfCLIOnly, let configError {
         let message = LogRedactor.redact(
-            "[error] '\(profile)': config.yaml does not decode, so the product cannot be told "
-                + "and nothing ran: \(configError.englishDescription)")
+            "[error] '\(profile)': " + ConfigLoader.undecodableText(configError))
         fputs(message + "\n", stderr)
         recorder?.record(message)
         finish(.failed, exitCode: 1)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: nil, profile: profile, mode: mode,
-            errorDescription: configError.localizedDescription, recorder: nil,
+            errorDescription: ConfigLoader.undecodableText(configError), recorder: nil,
             fallbackNotify: routingNotify, scheduleKey: cardKey)
         return 1
     }

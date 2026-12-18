@@ -1030,8 +1030,7 @@ try await ReportEngine.schoolGenerateReport(
         profile: String, onLine: @Sendable (LogLine) -> Void
     ) throws -> ReportConfig? {
         do { return try routingConfig(profile: profile) } catch {
-            let message = "[error] config.yaml does not decode, so the product cannot be told "
-                + "and nothing ran: \(error.englishDescription)"
+            let message = "[error] " + ConfigLoader.undecodableText(error)
             AppLogger.cli.error("\(message, privacy: .private)")
             onLine(.init(timestamp: Date(), level: .fail, text: message))
             throw CLIBridgeError.configLoadFailed(

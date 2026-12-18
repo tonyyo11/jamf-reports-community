@@ -1567,6 +1567,14 @@ enum ConfigLoader {
         (error as? LoadError)?.keyPathDetail ?? describeDecodingFailure(error)
     }
 
+    /// The sentence a refused run, a run record or a webhook card carries for a config.yaml that
+    /// does not load: the decoder's key path and problem, or "the file may be corrupt". Never the
+    /// error's own text, which names the path (peers can read a run record) or quotes a line.
+    static func undecodableText(_ error: Error) -> String {
+        "config.yaml does not decode, so the product cannot be told and nothing ran: "
+            + (displayDetail(of: error) ?? "the file may be corrupt")
+    }
+
     /// A workspace's config for a screen that holds only its name. `unreadable` is true when
     /// config.yaml is there and does not load, so a screen can say so instead of reading the
     /// defaults as the user's choice.
