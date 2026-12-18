@@ -146,6 +146,15 @@ enum DeviceListText {
         }
     }
 
+    /// The coverage row's name for a layer's own list: the count is Macs listed in that product,
+    /// not the Jamf Pro inventory check the Overview agent tiles count.
+    static func listedInName(_ layer: SecurityLayer) -> String {
+        switch layer {
+        case .protect: L("In Jamf Protect")
+        case .securityCloud: L("In Jamf Security Cloud")
+        }
+    }
+
     static func layerStateText(_ kind: LayerState.Kind) -> String {
         switch kind {
         case .record: L("record")

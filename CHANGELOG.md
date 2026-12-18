@@ -179,6 +179,7 @@ versions in this repository map to git tags.
 - Trends opens on the first figure of the platform with the most devices.
 - A share on Trends shows how many devices it counts, for example 120 of 210 reporting managed devices.
 - A figure that covers more than the chosen platform stays on the Overview, labelled with what it covers.
+- The Overview's Security Agents tiles say where their count comes from: "47 of 100 Macs · connected, per Jamf Pro". Security › Security coverage names its rows "In Jamf Protect" and "In Jamf Security Cloud", since they count the Macs each product lists, so the two figures for Jamf Protect no longer look like a disagreement.
 
 ### Removed
 
