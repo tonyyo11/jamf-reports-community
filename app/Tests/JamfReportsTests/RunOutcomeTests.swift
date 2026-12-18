@@ -35,7 +35,9 @@ final class RunOutcomeTests: XCTestCase {
 
     // MARK: - Carrier
 
-    private func profile(_ name: String, exit: Int32 = 0, _ outcome: RunOutcome?) -> ProfileOutcome {
+    private func profile(
+        _ name: String, exit: Int32 = 0, _ outcome: RunOutcome?
+    ) -> ProfileOutcome {
         ProfileOutcome(
             profile: name, exitCode: exit, incomplete: outcome == .partial,
             retryCouldHelp: false, started: Date(), finished: Date(), outcome: outcome)
@@ -50,7 +52,8 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(code([profile("a", .ok), profile("b", .skipped)]), 0)
         XCTAssertEqual(code([profile("a", .skipped), profile("b", .skipped)]), 0)
         XCTAssertEqual(code([profile("a", .failed), profile("b", .ok)]), 1, "nothing landed")
-        XCTAssertEqual(ScheduleRunOutcome(over: [profile("a", .skipped)], ran: []).outcome, .skipped)
+        XCTAssertEqual(
+            ScheduleRunOutcome(over: [profile("a", .skipped)], ran: []).outcome, .skipped)
     }
 
     func testAStoredProfileOutcomeWithoutAnOutcomeIsDerivedNeverOk() throws {
@@ -95,7 +98,9 @@ final class RunOutcomeTests: XCTestCase {
 
     // MARK: - --tick --now
 
-    private func run(_ name: String, _ reason: TickScheduler.Reason = .runNow) -> TickScheduler.DueRun {
+    private func run(
+        _ name: String, _ reason: TickScheduler.Reason = .runNow
+    ) -> TickScheduler.DueRun {
         let schedule = Schedule(
             name: name, profile: "alpha", schedule: "Daily 06:00", cadence: "custom",
             mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
@@ -153,8 +158,8 @@ final class RunOutcomeTests: XCTestCase {
             .appendingPathComponent("outcome-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: workspace) }
-        return try XCTUnwrap(ScheduledRunRecorder(
-            workspace: workspace, label: "com.example.alpha.snapshot-only"))
+        let label = "com.github.tonyyo11.jamf-reports-community.alpha.snapshot-only"
+        return try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
     }
 
     private func status(_ recorder: ScheduledRunRecorder) throws -> [String: Any] {
@@ -234,8 +239,8 @@ final class RunOutcomeTests: XCTestCase {
 
     // MARK: - Watcher
 
-    private let notDue = "[skip] computers: "
-        + (ReportEngine.CollectSkipReason.notDue(lastRun: nil, cadence: .seconds(86400)).skipDetail ?? "")
+    private let notDue = "[skip] computers: " + (ReportEngine.CollectSkipReason
+        .notDue(lastRun: nil, cadence: .seconds(86400)).skipDetail ?? "")
     private let nothing = "\(ReportEngine.summaryNotWrittenMarker) "
         + "\(ReportEngine.noSourceLandedReason) — Trends did not advance"
 
