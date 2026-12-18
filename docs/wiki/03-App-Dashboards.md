@@ -1,12 +1,21 @@
 # Dashboards
 
-The app organizes its screens into sidebar groups. This page is a tour of each group.
-Every non-core screen can be hidden from **Settings → Sidebar Visibility**; the core
+The sidebar has five groups, in the same order in every workspace: **Today** (Overview, Fleet, Devices,
+Trends, Health Audit), **Security** (Security, Compliance), **Operations** (Patch & OS Updates, DDM
+Blueprints, Policies & Profiles, Extension Attributes, Groups & Searches, Offline Outreach),
+**Reports** (Report History, Automation) and **Configuration** (Config, Customize, Data Sources,
+Backups, Settings). A row is left out when its product is not in the workspace and never moves.
+Four rows hold more than one screen, picked with a switcher at the top of the page: Security
+(Posture, Jamf Protect, Jamf Security Cloud), Compliance (Posture, Benchmarks), Patch & OS Updates
+(Patch, OS Updates) and Report History (Generated, Run History). The sections below describe each
+screen; they keep the headings of earlier versions.
+Every non-core screen can be hidden from **Settings → Sidebar Visibility**, which lists each
+screen of a switcher row on its own and hides the row when every one of them is hidden; the core
 screens (Overview, Devices, Data Sources, Settings) cannot be hidden. The sidebar also
 follows the workspace's products: Compliance Benchmarks appears only with a Platform API
-profile, and Jamf Protect only with Jamf Protect connected. Security Posture, Jamf Protect and
-Jamf Security Cloud share one **Security** row: a switcher above the page picks the part, and a
-workspace with only one of them sees that page alone. A Jamf School workspace and a Protect-only workspace show a
+profile, and Jamf Protect only with Jamf Protect connected. A switcher row whose workspace has
+only one of its screens opens that page alone, under the row's name. Devices is third in the
+sidebar, so ⌘] from Overview reaches it in two presses. A Jamf School workspace and a Protect-only workspace show a
 shorter list.
 
 Most screenshots here use the app's demo data. The ones captioned "Test server" come from a
@@ -505,7 +514,7 @@ writes them. A row for a platform that is not Apple's is counted apart and never
 | Shortcut | Menu | What it does |
 |----------|------|--------------|
 | ⌘0 | View › Cycle Sidebar | Steps the sidebar from full to icons only to hidden. In a narrow window it alternates between icons and hidden. |
-| ⌘[ and ⌘] | View › Previous Tab, Next Tab | Moves to the previous or next screen the sidebar shows. |
+| ⌘[ and ⌘] | View › Previous Tab, Next Tab | Moves to the previous or next row the sidebar shows; a switcher row is one stop. |
 | ⌘1 to ⌘9 | View › Switch to *name* | Switches to the workspace in that place in the workspace menu. |
 | ⌘R | File › Refresh | Refreshes the screen you are on. |
 | ⌘F | File › Find… | Puts the cursor in the screen's search field: Devices, Health Audit, Generated, Automation and the log viewer in Settings. |
