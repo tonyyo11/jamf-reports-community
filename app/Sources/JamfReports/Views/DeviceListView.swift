@@ -17,6 +17,9 @@ struct DeviceListView: View {
     @State var linked: DeviceQuery?
     /// The ends of the change log, for the Changed menu; empty until read.
     @State var changeSummary = ChangeLogSummary()
+    /// The user chose to list the unmanaged devices the fleet scope leaves out; a new link or
+    /// another workspace puts the scope back.
+    @State var includesUnmanaged = false
 
     init(query: DeviceQuery = DeviceQuery()) {
         _query = State(initialValue: query)
@@ -29,6 +32,7 @@ struct DeviceListView: View {
         var query: DeviceQuery
         var revision: Int
         var loaded: Bool
+        var includesUnmanaged: Bool
     }
 
     var body: some View {
@@ -49,7 +53,8 @@ struct DeviceListView: View {
             Task { await workspace.loadFleetDevices() }
         }
         .task(id: ComputeKey(
-            query: query, revision: store.revision, loaded: store.state == .loaded)) {
+            query: query, revision: store.revision, loaded: store.state == .loaded,
+            includesUnmanaged: includesUnmanaged)) {
             await compute()
         }
         // Previous Tab (Cmd-[) reads this to go back from a page first, and clears it to do so.
@@ -63,6 +68,7 @@ struct DeviceListView: View {
             page = nil
             query = DeviceQuery()
             linked = nil
+            includesUnmanaged = false
         }
         // A link's query, on appear or when a link arrives while the list is showing.
         .onChange(of: workspace.pendingDeviceQuery, initial: true) {
@@ -70,6 +76,7 @@ struct DeviceListView: View {
             workspace.pendingDeviceQuery = nil
             query = pending
             linked = pending
+            includesUnmanaged = false
             page = nil
         }
     }
@@ -185,7 +192,7 @@ struct DeviceListView: View {
 
     /// An empty list means "nothing to do" only when Needs attention is all that narrows it.
     nonisolated static func onlyNeedsAttention(_ query: DeviceQuery) -> Bool {
-        query.predicates == [.needsAttention] && query.platforms.isEmpty
+        withoutScope(query).predicates == [.needsAttention] && query.platforms.isEmpty
             && query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -193,8 +200,17 @@ struct DeviceListView: View {
     /// a search, platform or filter added on top makes the gap the user's own.
     nonisolated static func isAsLinked(_ query: DeviceQuery, _ linked: DeviceQuery?) -> Bool {
         guard let linked else { return false }
-        return query.platforms == linked.platforms && query.predicates == linked.predicates
+        return query.platforms == linked.platforms
+            && withoutScope(query).predicates == withoutScope(linked).predicates
             && query.search == linked.search
+    }
+
+    /// The query less the fleet scope's predicate: a link carries it or not by the count that
+    /// opened it, and neither is a filter the user chose.
+    nonisolated static func withoutScope(_ query: DeviceQuery) -> DeviceQuery {
+        var query = query
+        query.predicates.removeAll { $0 == FleetScope.keptPredicate }
+        return query
     }
 
     nonisolated static func changeFilters(in query: DeviceQuery) -> [ChangeFilter] {
@@ -244,7 +260,9 @@ struct DeviceListView: View {
     /// query or load cancels this one before it lands.
     private func compute() async {
         guard store.state == .loaded else { return }
-        let query = query
+        let chosen = query
+        // The list leaves out what the count that opens it leaves out (the same call).
+        let query = includesUnmanaged ? chosen : store.fleetScope.queryScope(chosen)
         // Typing waits for a pause: a detached pass, once started, runs to its end.
         if let previous = computed, previous.query.search != query.search {
             try? await Task.sleep(for: .milliseconds(150))
@@ -264,8 +282,8 @@ struct DeviceListView: View {
                 revision: revision)
         }.value
         guard !Task.isCancelled else { return }
-        let sorted = Self.sortingOnShown(query, columns: result.screenColumns)
-        guard sorted == query else {
+        let sorted = Self.sortingOnShown(chosen, columns: result.screenColumns)
+        guard sorted == chosen else {
             self.query = sorted
             return
         }

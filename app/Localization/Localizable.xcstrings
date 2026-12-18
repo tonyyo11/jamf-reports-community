@@ -83986,6 +83986,46 @@
         }
       }
     },
+    "Include unmanaged devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Geräte einbeziehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir dispositivos no gestionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclure les appareils non gérés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includi i dispositivi non gestiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイスを含める"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir dispositivos não gerenciados"
+          }
+        }
+      }
+    },
     "Info" : {
       "comment" : "Severity and log level. Noun (information).",
       "localizations" : {
@@ -92593,6 +92633,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Último resumo %@"
+          }
+        }
+      }
+    },
+    "Leave unmanaged devices out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Geräte ausschließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir dispositivos no gestionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exclure les appareils non gérés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escludi i dispositivi non gestiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイスを除外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir dispositivos não gerenciados"
           }
         }
       }
@@ -162718,6 +162798,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os dispositivos não gerenciados voltam a ser contados a partir deste dia. Antes, ficavam de fora, e esses dias não puderam ser contados novamente."
+          }
+        }
+      }
+    },
+    "Unmanaged devices left out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Geräte ausgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos no gestionados excluidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils non gérés exclus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivi non gestiti esclusi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイスは除外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos não gerenciados excluídos"
           }
         }
       }

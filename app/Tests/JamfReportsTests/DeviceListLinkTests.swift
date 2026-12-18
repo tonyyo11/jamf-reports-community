@@ -97,6 +97,23 @@ final class DeviceListLinkTests: XCTestCase {
         XCTAssertFalse(DeviceListView.onlyNeedsAttention(DeviceQuery()))
     }
 
+    /// The scope's predicate rides on the list's query, never on the user's: it is neither a
+    /// filter that stops "nothing to do" nor one that ends the link's own list.
+    func testTheFleetScopeIsNotAFilterTheUserChose() {
+        let scope = FleetScope(excludesUnmanaged: true)
+        let attention = DeviceQuery(predicates: [.needsAttention])
+        XCTAssertTrue(DeviceListView.onlyNeedsAttention(scope.queryScope(attention)))
+        let link = DeviceQuery(platforms: [.macOS], predicates: [.reason(.stale)])
+        XCTAssertTrue(DeviceListView.isAsLinked(scope.queryScope(link), link))
+        XCTAssertTrue(DeviceListView.isAsLinked(link, scope.queryScope(link)))
+        XCTAssertFalse(DeviceListView.isAsLinked(
+            scope.queryScope(DeviceQuery(platforms: [.macOS], predicates: [.reason(.noJamfBinary)])),
+            link))
+        XCTAssertEqual(DeviceListView.withoutScope(scope.queryScope(link)), link)
+        XCTAssertEqual(scope.queryScope(scope.queryScope(link)), scope.queryScope(link),
+                       "a link a scoped count opened is not scoped twice")
+    }
+
     /// A link's figure is compared with the list only while the list is still the link's.
     func testTheDifferenceLineIsOnlyForTheLinksOwnList() {
         let link = DeviceQuery(platforms: [.macOS], predicates: [.reason(.stale)])
