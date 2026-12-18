@@ -134,6 +134,12 @@ for **Upload** in Jamf Pro or for another MDM.
 The background item is registered only while something is scheduled. With managed automation
 off and no schedules, the app registers nothing.
 
+The background item is a per-user launch agent, so it runs only while someone is logged in to
+that Mac. A Mac at the login window runs no schedule and reports nothing. Turn on
+`notify.heartbeat: true` (daily heartbeat card) and alert in the receiver when a day's card is
+missing. If you run your own agent that calls `jamf-reports --tick`, make it a per-user
+LaunchAgent, not a LaunchDaemon.
+
 ## 6. First launch on each Mac
 
 Each person does this once:

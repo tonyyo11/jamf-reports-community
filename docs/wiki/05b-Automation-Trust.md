@@ -223,6 +223,11 @@ switch itself runs every five minutes regardless of the GUI, so this is now a na
 than "every scheduled run happened to stop" — it is specifically "the one thing that runs
 everything else was never allowed to run at all."
 
+The same gap opens when nobody is logged in. The background item is a per-user launch agent
+and the dead-man switch runs inside it, so a Mac at the login window runs nothing and reports
+nothing. Set `notify.heartbeat: true` and alert on a day with no heartbeat card; that is the
+only signal that works when the Mac cannot speak.
+
 ## Metric alerts
 
 Metric alerts watch the numbers in the daily summary and fire when a threshold is crossed.

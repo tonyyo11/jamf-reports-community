@@ -191,11 +191,13 @@ A few behaviors worth knowing:
   label, and a failure posts the failure card. These signals are best-effort and additive —
   a webhook or recording failure never changes the exit code or the command's stdout. `html`
   does not emit these signals.
-- Every `jamf-reports` command, read-only ones like `check`, `capabilities` and `--version`
-  included, first does the background-item setup an app launch does: the one-time import of
-  schedules from an older install's `~/Library/LaunchAgents` files (archiving and removing
-  the managed ones), then registering the background item if **Manage automation** is on or
-  a hand-built schedule exists. A command never unregisters the item, and never turns one
+- Every `jamf-reports` command except `verify` and help (`help`, `--help`, `-h`) first does the
+  background-item setup an app launch does: the one-time import of schedules from an older
+  install's `~/Library/LaunchAgents` files (archiving and removing the managed ones), then
+  registering the background item if **Manage automation** is on or a hand-built schedule
+  exists. Read-only commands like `check` and `capabilities` do it too, and so does any other
+  first word, a mistyped one included: `--version` does it and then fails with exit 64, because
+  the CLI has no such option yet. A command never unregisters the item, and never turns one
   back on that was switched off under **Login Items › Allow in the Background**.
 
 ### Templates
@@ -308,7 +310,20 @@ The background item is registered when something is scheduled: **Manage automati
 on, or a hand-built schedule exists. Launching the app from its bundle registers or
 unregisters it to match; a `jamf-reports` command only ever registers it, as noted above.
 If the CLI was installed as a symlink, confirm under **Login Items › Allow in the
-Background** that JamfReports is listed. A schedule you instead build yourself
+Background** that JamfReports is listed.
+
+The background item is a per-user launch agent: it runs only while that person is logged in,
+and the dead-man switch runs inside the same process. A Mac sitting at the login window runs
+no schedule and reports nothing. Turn on `notify.heartbeat: true` and have the webhook
+receiver alert when a day's heartbeat card is missing; it is the one signal that still works
+when the Mac cannot speak.
+
+An organisation that runs its own agent instead of the bundled item calls `jamf-reports
+--tick` (not `--scheduled-run`) every five minutes. That gets the item's own catch-up, overdue
+digest and heartbeat. The agent must be a per-user LaunchAgent, not a LaunchDaemon: the
+app's workspaces and credentials belong to a user, not to root. `--scheduled-run` sends no heartbeat, since it would fire on
+every run of every schedule and answer "the scheduler ran" rather than "the app's own
+scheduler is alive". A schedule you instead build yourself
 around the CLI — a `launchd` job or `cron` entry calling `collect`/`generate` directly —
 **does** get most of the app's automation-trust machinery: metric alerts (collect only),
 the `notify:` webhook digests, and Run History under a `cli-collect` / `cli-generate` label.
