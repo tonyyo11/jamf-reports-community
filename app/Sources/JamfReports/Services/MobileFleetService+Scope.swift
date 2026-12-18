@@ -9,7 +9,10 @@ extension MobileFleetService.Snapshot {
         guard scope.excludesUnmanaged, !richDevices.isEmpty else { return (self, nil) }
         let split = scope.partition(richDevices, managed: MobileSummary.managedFlag(of:))
         var counted = Self(
-            isDetected: isDetected, lightDevices: lightDevices, richDevices: split.kept,
+            // The list rows carry no managed flag; with no kept device left they would stand in
+            // for the fleet in `totalDevices`.
+            isDetected: isDetected, lightDevices: split.kept.isEmpty ? [] : lightDevices,
+            richDevices: split.kept,
             profiles: profiles, sourceFile: sourceFile, snapshotDate: snapshotDate)
         counted.sourceDates = sourceDates
         counted.inventoryCollected = inventoryCollected
