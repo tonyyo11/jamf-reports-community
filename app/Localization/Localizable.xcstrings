@@ -117483,19 +117483,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parches y actualizaciones del SO"
+            "value" : "Parches y actualizaciones"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Correctifs et mises à jour d’OS"
+            "value" : "Correctifs et mises à jour"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Patch e aggiornamenti del SO"
+            "value" : "Patch e aggiornamenti"
           }
         },
         "ja" : {
@@ -117507,7 +117507,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Patches e atualizações do SO"
+            "value" : "Patches e atualizações"
           }
         }
       }
@@ -128560,7 +128560,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Historique des rapports"
+            "value" : "Historique"
           }
         },
         "it" : {
@@ -128578,7 +128578,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Histórico de relatórios"
+            "value" : "Histórico"
           }
         }
       }

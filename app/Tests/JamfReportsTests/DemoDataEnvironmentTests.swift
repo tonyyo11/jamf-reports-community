@@ -135,7 +135,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
             let visibility = store(workspace).tabVisibility(hiddenRaw: "")
             return Set(Tab.allCases.filter { visibility.isVisible($0) })
         }
-        XCTAssertEqual(shown(edu), Tab.schoolTabs)
+        XCTAssertEqual(shown(edu), Tab.schoolTabs.union([.reportHistory]))
         let all = Set(Tab.allCases)
         XCTAssertEqual(shown(prod), all)
         XCTAssertEqual(

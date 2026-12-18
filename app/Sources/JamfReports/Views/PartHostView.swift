@@ -244,6 +244,10 @@ struct PartHostView: View {
     pagePreview(PartHostView(selection: .constant(.reports)))
 }
 
+#Preview("Host: Report History, Run History") {
+    pagePreview(PartHostView(selection: .constant(.runs)))
+}
+
 #Preview("Host: Security, switcher") {
     pagePreview(PartHostView(selection: .constant(.securityPosture)))
 }

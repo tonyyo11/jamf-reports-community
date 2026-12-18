@@ -42,7 +42,8 @@ struct PageScaffold<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) {
                 if let partHeader { partHeader }
-                content
+                // Cleared for what the page draws: a sheet or a nested page is not the part.
+                content.environment(\.partHeader, nil)
             }
             .padding(EdgeInsets(
                 top: Theme.Metrics.pagePadTop,

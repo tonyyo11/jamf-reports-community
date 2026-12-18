@@ -115,4 +115,17 @@ final class SidebarGroupsTests: XCTestCase {
         XCTAssertEqual(parts.count, Set(parts).count)
         for host in hosts { for part in host.parts { XCTAssertEqual(part.host, host) } }
     }
+
+    func testTheGeneratedCountSitsOnTheReportHistoryRowOnly() {
+        func badge(_ tab: Tab) -> String? {
+            Sidebar.badgeText(for: tab, trends: 3, reports: 12, schedules: 2)
+        }
+        XCTAssertEqual(badge(.reportHistory), "12")
+        XCTAssertEqual(badge(.trends), "3")
+        XCTAssertEqual(badge(.schedules), "2")
+        for tab in Tab.allCases where ![.reportHistory, .trends, .schedules].contains(tab) {
+            XCTAssertNil(badge(tab), "\(tab) has no badge")
+        }
+        XCTAssertNil(Sidebar.badgeText(for: .reportHistory, trends: 0, reports: 0, schedules: 0))
+    }
 }

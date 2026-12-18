@@ -249,18 +249,24 @@ struct Sidebar: View {
     /// profiles and schedules already come through the store) and never reads
     /// a folder, since the demo profile's name could match a real workspace.
     private func badge(for item: Tab) -> String? {
+        Self.badgeText(
+            for: item,
+            trends: workspace.demoMode ? DemoData.trendDates.count : liveTrendCount,
+            reports: workspace.demoMode ? DemoData.generatedReports.count : liveReportCount,
+            schedules: workspace.schedules.count)
+    }
+
+    /// The Generated count sits on the Report History row, the trend count on Trends and the
+    /// schedule count on Automation; no other row carries one.
+    nonisolated static func badgeText(
+        for item: Tab, trends: Int, reports: Int, schedules: Int
+    ) -> String? {
         let count: Int
         switch item {
-        case .trends:
-            count = workspace.demoMode ? DemoData.trendDates.count : liveTrendCount
-        case .reportHistory:
-            count = workspace.demoMode
-                ? DemoData.generatedReports.count
-                : liveReportCount
-        case .schedules:
-            count = workspace.schedules.count
-        default:
-            return nil
+        case .trends: count = trends
+        case .reportHistory: count = reports
+        case .schedules: count = schedules
+        default: return nil
         }
         return count > 0 ? "\(count)" : nil
     }
