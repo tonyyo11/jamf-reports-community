@@ -4,6 +4,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(git -C "${here}" rev-parse --show-toplevel)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/class-sweep-test.XXXXXX")"
 trap 'trash "${tmp}" 2>/dev/null || true' EXIT
 cd "${tmp}"
@@ -29,4 +30,44 @@ all="$("${here}/class-sweep" --limit 0)" || fail "--limit 0 exited $?"
 (("$(print -r -- "${all}" | grep -c 'Many.swift:')" == 30)) || fail "--limit 0 did not list all 30"
 
 "${here}/class-sweep" --limit x >/dev/null 2>&1 && fail "bad --limit accepted"
+# Canary: every symbol a class grep names must still match something in the real tree. A renamed
+# seam otherwise leaves the grep returning a smaller list, and nobody sees the class go quiet.
+# `contents(atPath` is an API pattern the checklist names, not a seam; it matches nothing today.
+python3 -I - "${here}/class-sweep" "${repo}" <<'PY' || fail "a class grep names a symbol that no longer exists"
+import re, subprocess, sys
+script, repo = sys.argv[1:3]
+EXEMPT = {r"contents\(atPath"}
+
+def top_level(rx):
+    parts, depth, cur, i = [], 0, "", 0
+    while i < len(rx):
+        ch = rx[i]
+        if ch == "\\":
+            cur += rx[i:i + 2]
+            i += 2
+            continue
+        depth += ch in "([" and 1 or ch in ")]" and -1 or 0
+        if ch == "|" and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    return parts + [cur]
+
+rows = re.findall(r"""^\s*c "(\d+): [^"]*" '([^']*)'""", open(script).read(), re.M)
+if len(rows) != 20:
+    sys.exit(f"canary: found {len(rows)} class greps in class-sweep, expected 20")
+dead = []
+for num, rx in rows:
+    for alt in top_level(rx):
+        if alt in EXEMPT:
+            continue
+        hit = subprocess.run(["grep", "-rlE", "--include=*.swift", "-e", alt, "app/Sources"],
+                             cwd=repo, capture_output=True, text=True).stdout.strip()
+        if not hit:
+            dead.append(f"class {num}: {alt}")
+if dead:
+    sys.exit("canary: no match in app/Sources for:\n  " + "\n  ".join(dead))
+PY
 print "test-class-sweep: ok"
