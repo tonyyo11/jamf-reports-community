@@ -6,7 +6,7 @@ import ImageIO
 // MARK: - Chart data types
 
 struct ChartSeries: Sendable {
-    let label: String
+    var label: String
     let color: CGColor
     let points: [(date: Date, value: Double)]
     /// Days the series' definition changed: the line chart breaks there and marks the day.

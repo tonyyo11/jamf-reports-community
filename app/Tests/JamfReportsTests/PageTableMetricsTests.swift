@@ -99,14 +99,31 @@ final class PageTableMetricsTests: XCTestCase {
             PageTableMetrics.contentHeight(rows: 2, rowHeight: 23), needed)
     }
 
-    /// The Generated table's column ideals: 764 pt with their spacing, so it scrolls at the
-    /// 640 pt minimum page width and not in a wide window, where its allowance was an empty band.
+    /// The Generated table's column ideals: 777 pt with their spacing and inset, so it scrolls at
+    /// the 640 pt minimum page width and not in a wide window, where its allowance was an empty
+    /// band. A page at that width holds 567 pt of table once its scroller shows.
     func testTheScrollerAllowanceFollowsTheWidthTheColumnsNeed() {
         let columns: [CGFloat] = [240, 180, 44, 52, 56, 96]
-        XCTAssertEqual(PageTableMetrics.columnsWidth(columns), 764)
+        XCTAssertEqual(PageTableMetrics.columnsWidth(columns), 668 + 6 * 17 + 7)
+        XCTAssertEqual(PageTableMetrics.columnsWidth([]), 0)
+        XCTAssertEqual(PageTableMetrics.pageTableWidth, 640 - 2 * 28 - 17)
         XCTAssertTrue(PageTableMetrics.scrollsSideways(columns: columns, width: 640))
         XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: columns, width: 1_000))
         XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: columns, width: 0), "unmeasured")
         XCTAssertFalse(PageTableMetrics.scrollsSideways(columns: [], width: 640))
+    }
+
+    /// The ranges were set for the English titles and stay; a longer title widens every bound
+    /// to the width it needs, so no column ends a header in an ellipsis.
+    func testAHeaderFitLeavesEnglishAloneAndWidensALongTitle() {
+        let english = PageTableMetrics.headerFit("Released", min: 58, ideal: 62, max: 70)
+        XCTAssertEqual(english.min, 60, "the title needs 60 pt, 2 more than its range's floor")
+        XCTAssertEqual(english.ideal, 62)
+        XCTAssertEqual(english.max, 70)
+        let german = PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62, max: 70)
+        XCTAssertGreaterThan(german.ideal, 62)
+        XCTAssertGreaterThanOrEqual(german.min, german.ideal)
+        XCTAssertEqual(german.max, german.ideal)
+        XCTAssertNil(PageTableMetrics.headerFit("Veröffentlicht", min: 58, ideal: 62).max)
     }
 }

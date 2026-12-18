@@ -286,8 +286,8 @@ extension OverviewView {
         let rows = recentRows
         return Table(rows, selection: $activitySelection) {
             // Ideals equal the minimums: the table sizes to their sum and shares any spare
-            // width out, so a larger ideal only made it scroll sideways in a narrow card. Each
-            // column also costs about 16 pt of spacing, so seven columns fit the 582 pt card at
+            // width out, so a larger ideal only made it scroll sideways in a narrow card. With
+            // their spacing (`PageTableMetrics.columnsWidth`) the seven fit `pageTableWidth` at
             // 640 pt; Department is not drawn (the workbook keeps it).
             TableColumn("Device") { d in
                 Text(Self.shownOrDash(d.name)).font(.callout.weight(.semibold)).lineLimit(1)

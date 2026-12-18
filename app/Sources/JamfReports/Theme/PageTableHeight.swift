@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Height arithmetic for a `Table` inside a scrolling page, kept apart from the modifier so it
@@ -74,11 +75,56 @@ enum PageTableMetrics {
 }
 
 extension PageTableMetrics {
-    /// The width a table's columns ask for: their ideals plus the 16 pt of cell spacing each
-    /// costs (measured in the 2.13 renders). A table scrolls sideways when this is more than
-    /// its card, and not otherwise.
+    /// The width a table on a page at `PageScaffold.minSupportedWidth` has: the page less its
+    /// padding and the 17 pt the vertical scroller takes once the page is taller than the window
+    /// (tables and cards end at x 595, not 612, in the 640 pt renders of 2026-12-18). A card
+    /// around the table takes its own padding off this.
+    static let pageTableWidth: CGFloat =
+        PageScaffold<EmptyView>.minSupportedWidth - 2 * Theme.Metrics.pagePadH - 17
+
+    /// The width a table's columns ask for: their ideals, 17 pt of cell spacing each and the
+    /// table's 7 pt leading inset (every divider in the 2026-12-18 renders sits there; the
+    /// 16 pt once assumed here left Patch's last column clipped). A table scrolls sideways when
+    /// this is more than its card, and not otherwise.
     static func columnsWidth(_ ideals: [CGFloat]) -> CGFloat {
-        ideals.reduce(0, +) + CGFloat(ideals.count) * 16
+        ideals.isEmpty ? 0 : ideals.reduce(0, +) + CGFloat(ideals.count) * 17 + 7
+    }
+
+    /// A string's width in `font`, with `kern` after each character as `.tracking` draws it.
+    static func textWidth(_ text: String, font: NSFont, kern: CGFloat = 0) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: font, .kern: kern]).width)
+    }
+
+    /// The widest `Pill` among `labels`: its capitals in mono 10.5 pt semibold at 0.6 tracking
+    /// and 16 pt of padding, plus the Differentiate Without Color glyph and its 4 pt gap when
+    /// `glyph` is set.
+    static func pillWidth(_ labels: [String], glyph: Bool = false) -> CGFloat {
+        let font = NSFont(name: "IBMPlexMono-SemiBold", size: 10.5)
+            ?? .monospacedSystemFont(ofSize: 10.5, weight: .semibold)
+        let text = labels.map { textWidth($0.screenCaps, font: font, kern: 0.6) }.max() ?? 0
+        return text + 16 + (glyph ? glyphWidth + 4 : 0)
+    }
+
+    /// The widest of the Pill's status glyphs at 9 pt semibold.
+    private static var glyphWidth: CGFloat {
+        let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+        return ["checkmark.circle.fill", "exclamationmark.triangle.fill", "xmark.octagon.fill"]
+            .compactMap {
+                NSImage(systemSymbolName: $0, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(config)?.size.width
+            }
+            .max().map(ceil) ?? 9
+    }
+
+    /// A column's width range with its header title kept whole: the title's width at the table
+    /// header's 11 pt plus 12 pt of cell margin is the least any bound may be. The ranges were
+    /// set for the English titles, which this leaves alone; a longer translation ("Veröffentlicht",
+    /// "コンプライアンス") widens the column instead of ending in an ellipsis.
+    static func headerFit(
+        _ title: String, min: CGFloat, ideal: CGFloat, max: CGFloat? = nil
+    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        let needed = textWidth(title, font: .systemFont(ofSize: 11)) + 12
+        return (Swift.max(min, needed), Swift.max(ideal, needed), max.map { Swift.max($0, needed) })
     }
 
     /// Whether a table whose columns ask for `columns` scrolls sideways in `width`. Unknown

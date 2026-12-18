@@ -49358,7 +49358,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun problème"
+            "value" : "Sain"
           }
         },
         "it" : {
@@ -79877,7 +79877,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Generated Reports"
+            "value" : "生成されたレポート"
           }
         },
         "pt-BR" : {
@@ -97200,6 +97200,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medido de outra forma"
+          }
+        }
+      }
+    },
+    "Med-Low" : {
+      "comment" : "Compliance band name (failure count). The workbook keeps the English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel-niedrig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media-baja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moyen-faible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media-bassa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中低"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Médio-baixo"
           }
         }
       }
@@ -119955,6 +119996,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dados parciais (snapshot recuperado)"
+          }
+        }
+      }
+    },
+    "Pass" : {
+      "comment" : "Compliance band name (failure count). The workbook keeps the English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réussi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合格"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprovado"
           }
         }
       }
