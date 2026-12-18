@@ -289,7 +289,7 @@ final class ScheduledRunUndecodableConfigTests: XCTestCase {
             .first { $0.hasSuffix(".log") })
         let text = try String(contentsOf: logs.appendingPathComponent(log), encoding: .utf8)
         XCTAssertTrue(text.contains("config.yaml does not decode"), text)
-        XCTAssertTrue(text.contains("Config decode failed"), text)
+        XCTAssertTrue(text.contains("thresholds"), "the key path stays: \(text)")
     }
 
     /// notify lives in the file that failed to decode; its own failure card must still go out.
