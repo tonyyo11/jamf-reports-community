@@ -54,6 +54,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
     /// feeds a screen or a report stays `pending` until that path routes too.
     private static let scoped: [String: String] = [
         "Engine/ChangeFilterResolver.swift": "rebuilds a change list under the scope its count was taken with",
+        "Engine/CoreDashboard+FleetScope.swift": "the workbook's scope run, kept rows and security basis",
+        "Engine/CoreDashboard.swift": "workbook tabs read kept rows; EA, mSCP, Inventory, Hardware, Patch, Management Health stay whole fleet (Decision 4)",
         "Engine/ReportEngine+FleetScope.swift": "the summary writer's scope: keys, kept rows, the marker",
         "Engine/ReportEngine+EnvironmentFinalize.swift": "matched shares count the inventory the day's marker counted",
         "Engine/ReportEngine+FleetChanges.swift": "drift counts take the setting's scope",
@@ -63,7 +65,6 @@ final class FleetScopeReaderScanTests: XCTestCase {
 
     /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
     private static let pending: Set<String> = [
-        "Engine/CoreDashboard.swift",
         "Engine/EASheets.swift",
         "Engine/HtmlReport+Inputs.swift",
         "Engine/HtmlReport+Sections.swift",

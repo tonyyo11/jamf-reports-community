@@ -198,7 +198,7 @@ extension CoreDashboard {
         let drift = SnapshotFleetDrift(
             current: current, currentAt: pair.current.date,
             prior: prior, priorAt: pair.prior.date, rule: rule,
-            policy: config.resolvedSecurityPolicy)
+            policy: config.resolvedSecurityPolicy, scope: fleetScope)
 
         let ws = workbook.addSheet("Fleet Drift")
         let stamp = DateFormatter()
