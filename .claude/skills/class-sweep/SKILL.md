@@ -35,4 +35,7 @@ built: a `--bypass REGEX` option that lists the raw API calls the seam replaces 
 mention the seam. It needs its own design (what counts as the raw call per seam).
 
 Self-check: `${CLAUDE_SKILL_DIR}/scripts/test-class-sweep` (a throwaway repo; covers the default
-`--limit` path, `--limit 0` and a bad `--limit`).
+`--limit` path, `--limit 0` and a bad `--limit`). It also checks, on the real tree, that every
+symbol a class grep names still matches something in `app/Sources`, so a renamed seam fails CI
+instead of leaving the class's grep quietly shorter. When it fails, update the class grep and the
+checklist row together; `contents(atPath` is exempt because it is an API pattern, not a seam.

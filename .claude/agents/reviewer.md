@@ -19,7 +19,10 @@ one of them is a finding.
 Check, in this order: architecture, code quality, tests, performance. Look for correctness bugs
 and regressions, contract changes that break callers, input-handling and secret-handling
 problems, and tests missing for new behavior or failure paths. A test that would still pass if
-the code under it returned nothing is a finding. Skip style-only comments unless asked.
+the code under it returned nothing is a finding. For each new or changed function, name the test
+that calls it across its real boundary (the caller, the file, the process or the screen that uses
+it); a unit test of the function alone does not count, and a function with none is a finding.
+Skip style-only comments unless asked.
 
 Output, one entry per issue class:
 

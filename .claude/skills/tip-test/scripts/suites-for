@@ -1,0 +1,62 @@
+#!/bin/zsh
+# Print a `swift test --filter` regex for the suites that mention the types a change touches, so a
+# track can run its own suites while one lock-held full run stays at the gate.
+# Usage: suites-for BASE      (BASE is a ref; the diff is BASE..working tree)
+# A suite is listed when its file is named for a changed Sources file (`Foo.swift` and
+# `Foo+Bar.swift` match `FooTests.swift`, `FooBarTests.swift`) or when the test file itself
+# changed. Only when no changed source has a suite of its own does it fall back to suites whose file
+# mentions a type the source declares; a type used everywhere (`PercentFormat`, `Theme`) then names
+# too many suites, and past 40 the script says so and prints nothing to filter by.
+# `--filter` matches test class names, not file names.
+set -euo pipefail
+base="${1:?usage: suites-for BASE}"
+root="$(git rev-parse --show-toplevel)"
+cd "${root}"
+git rev-parse --verify --quiet "${base}^{commit}" >/dev/null || {
+  print -u2 "suites-for: ${base} is not a commit"
+  exit 2
+}
+
+changed=("${(@f)$(git diff --name-only --diff-filter=AMR "${base}" -- app/Sources app/Tests | grep -E '\.swift$' || true)}")
+types=()
+suites=()
+named=()
+for f in "${changed[@]}"; do
+  [[ -n "${f}" ]] || continue
+  if [[ "${f}" == app/Tests/* ]]; then
+    suites+=("${(@f)$(grep -hoE '(class|struct) +[A-Za-z0-9_]+(Tests|Suite)\b' "${f}" | awk '{print $2}' || true)}")
+  else
+    stem="${${f:t:r}%%+*}"
+    for tf in "${(@f)$(find app/Tests -name "${stem}*Tests.swift" 2>/dev/null)}"; do
+      [[ -n "${tf}" ]] && named+=("${(@f)$(grep -hoE '(class|struct) +[A-Za-z0-9_]+(Tests|Suite)\b' "${tf}" | awk '{print $2}' || true)}")
+    done
+    types+=("${(@f)$(grep -hoE '^[[:space:]]*((public|internal|private|fileprivate|final|indirect) +)*(class|struct|enum|actor|protocol|extension) +[A-Z][A-Za-z0-9_]+' "${f}" | awk '{print $NF}' || true)}")
+  fi
+done
+types=("${(@u)types:#}")
+named=("${(@u)named:#}")
+if ((${#named[@]} + ${#suites[@]})); then
+  print -u2 "suites-for: ${#named[@]} suite(s) named for changed sources, ${#suites[@]} changed test suite(s)"
+  all=("${named[@]}" "${suites[@]}")
+  all=("${(@ou)all:#}")
+  print -r -- "${(j:|:)all}"
+  exit 0
+fi
+for t in "${types[@]}"; do
+  files=("${(@f)$(grep -rlw --include='*.swift' -e "${t}" app/Tests || true)}")
+  for tf in "${files[@]}"; do
+    [[ -n "${tf}" ]] || continue
+    suites+=("${(@f)$(grep -hoE '(class|struct) +[A-Za-z0-9_]+(Tests|Suite)\b' "${tf}" | awk '{print $2}' || true)}")
+  done
+done
+suites=("${(@u)suites:#}")
+print -u2 "suites-for: ${#types[@]} type(s) in changed sources, ${#suites[@]} suite(s)"
+((${#suites[@]})) || {
+  print -u2 "suites-for: no suite names a touched type; run the full suite at the gate"
+  exit 0
+}
+((${#suites[@]} <= 40)) || {
+  print -u2 "suites-for: ${#suites[@]} suites is too broad to filter; run the full suite"
+  exit 0
+}
+print -r -- "${(j:|:)${(@o)suites}}"
