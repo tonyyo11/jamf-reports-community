@@ -268,6 +268,7 @@ extension PresentSettings {
             openingRange: defaults.string(forKey: "defaultTrendRange")
                 .flatMap(TrendRange.init(rawValue:)) ?? .w4,
             metricCandidates: workspace.availableMetrics,
-            demoProfile: workspace.demoMode ? workspace.profile : nil, now: now)
+            demoProfile: workspace.demoMode ? workspace.profile : nil, now: now,
+            scope: FleetScope(excludesUnmanaged: workspace.configState.excludeUnmanaged))
     }
 }

@@ -8,6 +8,8 @@ struct SchoolOverviewView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var snapshot: SchoolFleetService.Snapshot = .empty
+    /// The fleet scope the device tiles count under, read with the snapshot.
+    @State private var scope: FleetScope = .whole
     @State private var scanTurnedOff = false
     @State private var checklist: GettingStartedChecklist?
     /// From the School daily summaries, which the snapshot does not hold.
@@ -47,7 +49,7 @@ struct SchoolOverviewView: View {
                 if snapshot.devicesDate != nil {
                     let values = SchoolTileValues.make(
                         snapshot: snapshot, staleDays: staleDays,
-                        now: workspace.demoMode ? DemoData.referenceDate : Date())
+                        now: workspace.demoMode ? DemoData.referenceDate : Date(), scope: scope)
                     captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
                 }
                 if let changes {
@@ -74,7 +76,9 @@ struct SchoolOverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
-        .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: "\(dataSource)|\(reloads)|\(workspace.configState.excludeUnmanaged)") {
+            await load()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -126,8 +130,10 @@ struct SchoolOverviewView: View {
             loadedSource = nil; snapshot = .empty; checklist = nil; platforms = .empty; changes = nil
         }
         let profile = workspace.profile
+        let scope = await workspace.fleetScopeForDevices()
         if workspace.demoMode {
             // The demo district, never this Mac's workspace; its checklist is done.
+            self.scope = scope
             snapshot = DemoData.schoolSnapshot
             platforms = DemoData.platformOverview(for: profile)
             workspace.revalidateLens(
@@ -165,6 +171,7 @@ struct SchoolOverviewView: View {
             }
         ) else { return }
         snapshot = loaded
+        self.scope = scope
         scanTurnedOff = scanOff
         platforms = built
         changes = changed
