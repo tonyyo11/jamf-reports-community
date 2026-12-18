@@ -11,6 +11,9 @@ struct ChartSeries: Sendable {
     let points: [(date: Date, value: Double)]
     /// Days the series' definition changed: the line chart breaks there and marks the day.
     var definitionChanges: [Date] = []
+    /// The first day after a run of summaries without the figure: the line chart starts a new
+    /// stroke there and draws no marker. Reports leave it empty.
+    var gapBreaks: [Date] = []
     /// What the latest of those changes changed, appended to its footnote clause.
     var definitionChangeReason: String? = nil
 }
@@ -139,6 +142,9 @@ enum ChartRenderer {
         let scale = axisScale(maxValue: byDay.flatMap(\.values).max() ?? 0, kind: yAxis)
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
         let changes = series.map { Set($0.definitionChanges.map(calendar.startOfDay)) }
+        let strokeBreaks = zip(series, changes).map { s, changed in
+            changed.union(s.gapBreaks.map(calendar.startOfDay))
+        }
         let note = lineNotes(series: series, footnote: footnote, asOf: asOf, calendar: calendar,
                              first: first, last: last)
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
@@ -159,9 +165,10 @@ enum ChartRenderer {
             ctx.setLineWidth(2.5)
             if pts.count > 1 {
                 ctx.move(to: start)
-                // A day whose definition changed starts a new stroke, not a join.
+                // A day whose definition changed, or that follows a run without the figure,
+                // starts a new stroke, not a join.
                 for (day, pt) in zip(days, pts).dropFirst() {
-                    if changes[index].contains(day) { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+                    if strokeBreaks[index].contains(day) { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
                 }
                 ctx.strokePath()
             }

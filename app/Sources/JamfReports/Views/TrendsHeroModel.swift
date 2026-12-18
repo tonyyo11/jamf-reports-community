@@ -9,6 +9,9 @@ struct TrendsHeroModel {
     let points: [TrendPoint]
     /// Days in range where the figure's definition changed; none in demo mode.
     let definitionChanges: [Date]
+    /// The first point after each run of summaries that lack the figure. They split the line like
+    /// `definitionChanges` but draw no marker and add no "measured differently" caption.
+    let gapBreaks: [Date]
     let domain: ClosedRange<Date>?
     let yDomain: ClosedRange<Double>
     /// What the chart's y scale spans: `yDomain`, with a floor of 0 dropped 2% of the span below
@@ -131,7 +134,12 @@ struct TrendsHeroModel {
         let yDomain = yDomain(
             metric: metric, values: values + levels.map(\.threshold) + stackTops, story: story)
         let changeValues = changeSeries(for: metric, points, store: store, demoMode: demo)
-        let segments = TrendsView.lineSegmentIndices(points.map(\.date), breaks: changes)
+        let history = history(store: store, metric: metric, points: points, demo: demo)
+        let gapBreaks = history.runs.compactMap { run in
+            run.to.flatMap { end in points.first { $0.date > end }?.date }
+        }
+        let segments = TrendsView.lineSegmentIndices(
+            points.map(\.date), breaks: changes + gapBreaks)
         let highlights = story.annotates && metric != .mscpBandTrend
             ? TrendHighlights.compute(
                 points.map { TrendHighlights.Point(date: $0.date, value: $0.value) },
@@ -139,7 +147,7 @@ struct TrendsHeroModel {
             : nil
         return TrendsHeroModel(
             metric: metric, range: range, label: label, points: points,
-            definitionChanges: changes, domain: domain, yDomain: yDomain,
+            definitionChanges: changes, gapBreaks: gapBreaks, domain: domain, yDomain: yDomain,
             percentTicks: TrendsView.percentTicks(for: yDomain),
             countTicks: TrendsView.countTicks(for: yDomain), alertLevels: levels,
             shadesAlerts: story.tellsTakeaway, statsRun: statsRun,
@@ -147,7 +155,7 @@ struct TrendsHeroModel {
             delta: (changeValues.last ?? 0) - (changeValues.first ?? 0),
             takeawayText: takeaway(metric: metric, label: label, run: statsRun, story: story),
             facts: facts(metric: metric, points: points, levels: levels, highlights: highlights,
-                         story: story, format: percentFormat),
+                         story: story, format: percentFormat, history: history),
             highlights: highlights,
             definitionCaption: definitionCaption(
                 metric: metric, store: store, demoMode: demo, changes: changes,
@@ -252,12 +260,39 @@ struct TrendsHeroModel {
             format: .whole, range: TrendChange.range(of: run.map(\.printedValue)))
     }
 
+    /// What the loaded history says about where the figure was and was not recorded. Demo mode
+    /// has no summaries: its snapshot days are the line's own points and it has no runs.
+    struct HistoryNotes {
+        /// The figure's first recorded day when it is later than the first summary's.
+        var startsOn: Date?
+        /// Runs of summaries without the figure, over all loaded history.
+        var runs: [UnrecordedRun] = []
+        /// The dates of the summaries in range, for "No snapshots" spans.
+        var snapshotDates: [Date]
+    }
+
+    @MainActor
+    private static func history(
+        store: TrendStore, metric: TrendSeries.Metric, points: [TrendPoint], demo: Bool
+    ) -> HistoryNotes {
+        guard !demo else { return HistoryNotes(snapshotDates: points.map(\.date)) }
+        let first = store.firstRecordedDate(metric: metric)
+        let late = first.flatMap { start in
+            store.firstSummaryDate.map { start > $0 } == true ? start : nil
+        }
+        return HistoryNotes(
+            startsOn: late, runs: store.unrecordedRuns(metric: metric),
+            snapshotDates: store.summaryDatesInRange)
+    }
+
     /// The facts the story adds, in one row above the chart: each alert level (and, from
-    /// guided, how many snapshots fell past it), then at annotated the high, low, largest change
-    /// and average with their dates.
+    /// guided, how many snapshots fell past it), the day the figure's history starts, the spans
+    /// with no snapshot or no figure, then at annotated the high, low, largest change and
+    /// average with their dates.
     private static func facts(
         metric: TrendSeries.Metric, points: [TrendPoint], levels: [AlertLevel],
-        highlights: TrendHighlights?, story: ChartStory, format: PercentFormat
+        highlights: TrendHighlights?, story: ChartStory, format: PercentFormat,
+        history: HistoryNotes
     ) -> [TrendStoryFact] {
         guard metric != .mscpBandTrend else { return [] }
         let unit = metric.unit
@@ -284,17 +319,11 @@ struct TrendsHeroModel {
             }
             return TrendStoryFact(shape: .dashedLine, text: text, tone: Theme.Colors.warn)
         }
-        // An unexplained break in the line reads as a change in the fleet or the measurement.
-        let gaps = TrendsView.lineGaps(points.map(\.date))
-        for gap in gaps.suffix(TrendsView.maxGapFacts) {
-            facts.append(TrendStoryFact(
-                shape: .gap, text: L("No snapshots between \(day(gap.from)) and \(day(gap.to))")))
+        if let start = history.startsOn {
+            let date = start.formatted(dayStyle(newest: points.last?.date, start))
+            facts.append(TrendStoryFact(shape: nil, text: L("History starts on \(date)")))
         }
-        if gaps.count > TrendsView.maxGapFacts {
-            let more = gaps.count - TrendsView.maxGapFacts
-            facts.append(TrendStoryFact(shape: nil, text: more == 1
-                ? L("\(more) earlier gap") : L("\(more) earlier gaps")))
-        }
+        facts += gapFacts(history: history, newest: points.last?.date)
         if let h = highlights {
             facts.append(TrendStoryFact(
                 shape: .triangle, text: L("High \(pointText(h.high)), \(day(h.high.date))")))
@@ -312,6 +341,49 @@ struct TrendsHeroModel {
             if let avg = TrendsView.valueStats(points.map(\.printedValue))?.avg {
                 facts.append(TrendStoryFact(shape: nil, text: L("Average \(value(avg))")))
             }
+        }
+        return facts
+    }
+
+    /// Month and day, plus the year when any of `dates` is not in the newest point's year.
+    private static func dayStyle(newest: Date?, _ dates: Date...) -> Date.FormatStyle {
+        let calendar = Calendar.current
+        let current = newest.map { calendar.component(.year, from: $0) }
+        let other = dates.contains { calendar.component(.year, from: $0) != current }
+        return other && current != nil
+            ? .dateTime.month(.abbreviated).day().year() : .dateTime.month(.abbreviated).day()
+    }
+
+    /// One fact per span without a snapshot and per run of snapshots without the figure that
+    /// overlaps the shown range, newest last, under the one `maxGapFacts` budget. An unexplained
+    /// break in the line reads as a change in the fleet or the measurement.
+    private static func gapFacts(history: HistoryNotes, newest: Date?) -> [TrendStoryFact] {
+        func span(_ from: Date, _ to: Date) -> (String, String) {
+            let style = dayStyle(newest: newest, from, to)
+            return (from.formatted(style), to.formatted(style))
+        }
+        typealias Entry = (from: Date, to: Date, text: String)
+        var entries: [Entry] = TrendsView.lineGaps(history.snapshotDates).map { gap in
+            let (a, b) = span(gap.from, gap.to)
+            return (gap.from, gap.to, L("No snapshots between \(a) and \(b)"))
+        }
+        if let low = history.snapshotDates.first, let high = history.snapshotDates.last {
+            for run in history.runs where run.from <= high && (run.to ?? high) >= low {
+                let (a, b) = span(run.from, run.to ?? run.from)
+                entries.append((run.from, run.to ?? high, run.to == nil
+                    ? L("Not recorded since \(a)")
+                    : run.to == run.from ? L("Not recorded on \(a)")
+                    : L("Not recorded between \(a) and \(b)")))
+            }
+        }
+        entries.sort { ($0.from, $0.to) < ($1.from, $1.to) }
+        var facts = entries.suffix(TrendsView.maxGapFacts).map {
+            TrendStoryFact(shape: .gap, text: $0.text)
+        }
+        if entries.count > TrendsView.maxGapFacts {
+            let more = entries.count - TrendsView.maxGapFacts
+            facts.append(TrendStoryFact(shape: nil, text: more == 1
+                ? L("\(more) earlier gap") : L("\(more) earlier gaps")))
         }
         return facts
     }

@@ -95,6 +95,105 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertTrue(texts.contains("Average 84%"), "\(texts)")
     }
 
+    // MARK: - History start and gaps
+
+    private func fileVaultDay(_ date: String, _ value: Double?) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 100, fileVaultPct: value, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli")
+    }
+
+    /// The FileVault hero over `days` (date, value), no alert levels.
+    private func fileVaultHero(_ days: [(String, Double?)]) -> TrendsHeroModel {
+        let history = TrendStore(
+            summaries: days.map { fileVaultDay($0.0, $0.1) }, range: .all)
+        return TrendsHeroModel.make(
+            store: history, metric: .fileVault, range: .all, story: .guided, labels: labels,
+            alertLevels: [], demoProfile: nil, percentFormat: .standard)
+    }
+
+    private func text(_ date: String, year: Bool = false) throws -> String {
+        let parsed = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: date))
+        return year ? parsed.formatted(.dateTime.month(.abbreviated).day().year())
+            : parsed.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    private func factTexts(_ hero: TrendsHeroModel) -> [String] { hero.facts.map(\.text) }
+
+    func testALateFigureSaysWhenItsHistoryStartsAndNamesNoRun() throws {
+        let hero = fileVaultHero([
+            ("2026-10-01", nil), ("2026-10-02", nil), ("2026-10-03", 90), ("2026-10-04", 91)])
+        XCTAssertTrue(factTexts(hero).contains("History starts on \(try text("2026-10-03"))"))
+        XCTAssertFalse(factTexts(hero).contains { $0.hasPrefix("Not recorded") })
+        XCTAssertEqual(hero.gapBreaks, [])
+    }
+
+    func testAFigureRecordedFromTheFirstSummaryHasNoHistoryCaption() {
+        let hero = fileVaultHero([("2026-10-01", 90), ("2026-10-02", 91)])
+        XCTAssertFalse(factTexts(hero).contains { $0.hasPrefix("History starts") })
+    }
+
+    func testAnUnrecordedRunBreaksTheLineAndIsNamedNotCalledNoSnapshots() throws {
+        let hero = fileVaultHero([
+            ("2026-10-01", 90), ("2026-10-02", 91), ("2026-10-03", nil), ("2026-10-04", nil),
+            ("2026-10-05", 92), ("2026-10-06", 93)])
+        XCTAssertEqual(hero.values, [90, 91, 92, 93])
+        XCTAssertEqual(hero.gapBreaks, [try XCTUnwrap(
+            SummaryJSONParser.dateFormatter.date(from: "2026-10-05"))])
+        XCTAssertEqual(hero.segments, [0, 0, 1, 1])
+        XCTAssertEqual(hero.definitionChanges, [], "a gap break marks no changed definition")
+        XCTAssertNil(hero.definitionCaption)
+        XCTAssertTrue(factTexts(hero).contains(
+            "Not recorded between \(try text("2026-10-03")) and \(try text("2026-10-04"))"))
+        XCTAssertFalse(factTexts(hero).contains { $0.hasPrefix("No snapshots") })
+    }
+
+    func testATrailingRunReadsSinceAndASingleDayReadsOn() throws {
+        let trailing = fileVaultHero([
+            ("2026-10-01", 90), ("2026-10-02", 91), ("2026-10-03", nil), ("2026-10-04", nil)])
+        XCTAssertTrue(factTexts(trailing).contains("Not recorded since \(try text("2026-10-03"))"))
+        XCTAssertEqual(trailing.gapBreaks, [], "no point follows the run")
+        let single = fileVaultHero([("2026-10-01", 90), ("2026-10-02", nil), ("2026-10-03", 91)])
+        XCTAssertTrue(factTexts(single).contains("Not recorded on \(try text("2026-10-02"))"))
+    }
+
+    func testNoSnapshotsAndNotRecordedNeverNameTheSameSpan() throws {
+        // Daily to Oct 3, nothing until Oct 12, then Oct 12 without the figure: the hole is
+        // "No snapshots" and each side's missing day is its own "Not recorded" run.
+        let hero = fileVaultHero([
+            ("2026-10-01", 90), ("2026-10-02", 91), ("2026-10-03", nil), ("2026-10-12", nil),
+            ("2026-10-13", 92), ("2026-10-14", 93)])
+        let facts = factTexts(hero)
+        // Three spans, oldest first: Oct 3 not recorded, the hole, Oct 12 not recorded. The
+        // budget keeps the newest two; no "Not recorded" run spans the hole.
+        XCTAssertEqual(facts.filter { $0.hasPrefix("No snapshots") },
+                       ["No snapshots between \(try text("2026-10-03")) and \(try text("2026-10-12"))"])
+        XCTAssertEqual(facts.filter { $0.hasPrefix("Not recorded") },
+                       ["Not recorded on \(try text("2026-10-12"))"])
+        XCTAssertTrue(facts.contains("1 earlier gap"), "\(facts)")
+    }
+
+    func testTheSharedCapKeepsTheNewestAndCountsBothKinds() throws {
+        var days: [(String, Double?)] = []
+        for d in 1...12 { days.append((String(format: "2026-10-%02d", d), d % 2 == 0 ? nil : 90)) }
+        days.append(("2026-10-13", 90))
+        let facts = factTexts(fileVaultHero(days))
+        XCTAssertEqual(facts.filter { $0.hasPrefix("Not recorded") }.count, TrendsView.maxGapFacts)
+        XCTAssertTrue(facts.contains { $0.hasSuffix("earlier gaps") }, "\(facts)")
+    }
+
+    func testADateOutsideTheNewestYearPrintsItsYear() throws {
+        let hero = fileVaultHero([
+            ("2025-12-29", 90), ("2025-12-30", nil), ("2025-12-31", 91), ("2026-01-01", 92)])
+        XCTAssertTrue(factTexts(hero).contains("Not recorded on \(try text("2025-12-30", year: true))"))
+    }
+
+    func testTheDemoProfileHasNoHistoryNotes() {
+        let facts = factTexts(model(demoProfile: "demo"))
+        XCTAssertFalse(facts.contains { $0.hasPrefix("History starts") || $0.hasPrefix("Not recorded") })
+    }
+
     func testTheScoreCaptionIsTheStoresNote() {
         XCTAssertEqual(model().definitionCaption,
                        store.securityScoreDefinitionNote(edrAgentName: nil))
