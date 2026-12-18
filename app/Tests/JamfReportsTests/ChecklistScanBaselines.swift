@@ -16,6 +16,9 @@ enum ChecklistScanBaselines {
         "Services/AttentionLog.swift": 1,
         "Services/BackupMaintenance.swift": 4,
         "Services/CLIBridge.swift": 2,
+        // Folder listings, each after an entry() check refuses a link or a non-folder.
+        "Services/ChangeLogFacts.swift": 1,
+        "Services/ChangeLogStore.swift": 2,
         "Services/CloudStorage.swift": 1,
         "Services/ConfigDoctorService+Environment.swift": 1,
         "Services/ConfigDoctorService.swift": 2,
