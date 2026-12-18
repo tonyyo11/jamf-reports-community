@@ -97,7 +97,8 @@ extension HtmlReport {
         let hasMobile = (inputs.mobile?.totalDevices ?? 0) > 0 || inputs.mobileLeftOut != nil
         var note = FleetScopeNote(
             recorded: run.recorded, hasMacs: run.wholeMacs > 0, hasMobile: hasMobile,
-            wholeFleet: FleetScopeNote.proWholeFleetFigures())
+            wholeFleet: FleetScopeNote.proWholeFleetFigures()
+                + (inputs.totalIsWholeFleet ? [L("Total Computers")] : []))
         note?.mobileLeftOut = inputs.mobileLeftOut
         note?.mobileUnknown = hasMobile ? inputs.mobileUnknown : nil
         note?.mobileUncounted = hasMobile && inputs.mobileLeftOut == nil

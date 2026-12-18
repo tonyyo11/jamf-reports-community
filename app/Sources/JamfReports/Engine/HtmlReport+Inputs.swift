@@ -89,6 +89,8 @@ extension HtmlReport {
         /// Every Mac in the fleet when a figure's numerator counts every Mac (agent coverage);
         /// nil when `totalDevices` is that count.
         var wholeFleetDevices: Int?
+        /// `totalDevices` is the overview's server-wide count: no `security` summary to scope it.
+        var totalIsWholeFleet = false
         /// Mobile devices left out of the mobile section; nil with the switch off or when the
         /// rows cannot say.
         var mobileLeftOut: Int?
@@ -314,7 +316,7 @@ extension HtmlReport {
             }
         }
         // With no `security` summary the total stays the overview's, which is server-wide.
-        if let total = security.total { inputs.totalDevices = total }
+        if let total = security.total { inputs.totalDevices = total } else { inputs.totalIsWholeFleet = true }
         if run.wholeMacs > 0 { inputs.wholeFleetDevices = run.wholeMacs }
     }
 

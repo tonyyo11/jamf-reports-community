@@ -202,8 +202,12 @@ final class FleetScopeHtmlTests: XCTestCase {
         try FileManager.default.removeItem(at: dataDir.appendingPathComponent("security"))
         let (_, scoped) = try inputs(on)
         let (_, whole) = try inputs()
-        XCTAssertEqual(scoped.totalDevices, whole.totalDevices, "server-wide, captioned in Step 10")
+        XCTAssertEqual(scoped.totalDevices, whole.totalDevices, "server-wide, and captioned so")
         XCTAssertNil(scoped.scopeRun?.keptMacs)
+        XCTAssertTrue(scoped.totalIsWholeFleet)
+        let (report, _) = try inputs(on)
+        XCTAssertTrue(report.scopeNote(scoped)?.wholeFleetFigures.contains("Total Computers") == true)
+        XCTAssertFalse(whole.totalIsWholeFleet)
     }
 
     func testTheSwitchOffBuildsNoScopeAndKeepsEveryList() throws {
