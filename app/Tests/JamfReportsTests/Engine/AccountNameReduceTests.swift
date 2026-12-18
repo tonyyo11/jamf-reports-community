@@ -383,6 +383,32 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(try text(file), Self.names)
     }
 
+    /// A peer folder whose config.yaml is there but unreadable (a link that leads nowhere), or
+    /// that gives no data folder, may keep names: the pass is refused, not skipped past it.
+    func testAPeerConfigThatCannotBeReadOrPlacedKeepsNames() throws {
+        let keeper = workspace.deletingLastPathComponent().appendingPathComponent("keeper")
+        try FileManager.default.createDirectory(at: keeper, withIntermediateDirectories: true)
+        let shared = dataDir.resolvingSymlinksInPath().standardizedFileURL
+        let config = keeper.appendingPathComponent("config.yaml")
+        func refused(placed: URL?) throws -> Bool {
+            ReportEngine.reduceAccountNames(
+                workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+                shouldStop: { true }, stillHolds: { true },
+                gateProbes: .init(home: root, hasPin: { _ in false }),
+                dataDirOfWorkspace: { $0.lastPathComponent == "keeper" ? placed
+                    : try? WorkspacePaths.dataDir(workspace: $0) },
+                onLine: { _ in }) == nil
+        }
+        try FileManager.default.createSymbolicLink(
+            atPath: config.path, withDestinationPath: root.appendingPathComponent("gone").path)
+        XCTAssertTrue(try refused(placed: shared), "a dangling link")
+        try FileManager.default.removeItem(at: config)
+        try "jamf_cli:\n  keep_account_names: false\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        XCTAssertFalse(try refused(placed: shared), "a readable config that keeps nothing")
+        XCTAssertTrue(try refused(placed: nil), "a config that names no data folder")
+    }
+
     func testA25NothingIsWrittenWithoutTheLock() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         XCTAssertNil(try reduce(holds: false))
