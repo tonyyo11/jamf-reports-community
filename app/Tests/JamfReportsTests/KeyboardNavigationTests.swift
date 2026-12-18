@@ -310,11 +310,15 @@ final class KeyboardNavigationTests: XCTestCase {
     }
 
     func testHostMappingNamesTheRowForEveryPartAndSelfForEveryOtherTab() {
+        let hosts = Tab.allCases.filter { !$0.parts.isEmpty }
         for tab in Tab.allCases {
-            XCTAssertEqual(tab.host, Tab.security.parts.contains(tab) ? .security : tab)
+            XCTAssertEqual(tab.host, hosts.first { $0.parts.contains(tab) } ?? tab)
         }
         XCTAssertEqual(Tab.security.parts, [.securityPosture, .protectDashboard, .securityCloud])
-        XCTAssertTrue(Tab.patch.parts.isEmpty)
+        XCTAssertEqual(Tab.compliance.parts, [.compliancePosture, .complianceBenchmarks])
+        XCTAssertEqual(Tab.patchUpdates.parts, [.patch, .updates])
+        XCTAssertEqual(Tab.reportHistory.parts, [.reports, .runs])
+        XCTAssertTrue(Tab.overview.parts.isEmpty)
     }
 
     // MARK: - Helpers
