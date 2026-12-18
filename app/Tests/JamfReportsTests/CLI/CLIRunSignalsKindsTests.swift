@@ -162,4 +162,20 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         XCTAssertEqual(String(decoding: reader.readDataToEndOfFile(), as: UTF8.self),
                        "alpha\u{1B}[2J\n")
     }
+
+    /// A non-blocking stdout that fills (EAGAIN) waits for room instead of dropping the rest.
+    func testWriteAllWaitsOutANonBlockingDescriptor() async throws {
+        var fds: [Int32] = [0, 0]
+        XCTAssertEqual(pipe(&fds), 0)
+        _ = fcntl(fds[1], F_SETFL, fcntl(fds[1], F_GETFL) | O_NONBLOCK)
+        let readEnd = fds[0]
+        let count = 300_000
+        let read = Task.detached {
+            FileHandle(fileDescriptor: readEnd, closeOnDealloc: true).readDataToEndOfFile().count
+        }
+        CLIRun.writeAll(Array(repeating: 0x41, count: count), to: fds[1])
+        close(fds[1])
+        let received = await read.value
+        XCTAssertEqual(received, count)
+    }
 }

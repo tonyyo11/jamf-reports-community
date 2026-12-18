@@ -115,15 +115,21 @@ enum CLIRun {
         writeAll(Array(shown.utf8), to: stream.fileDescriptor)
     }
 
-    /// Every byte of `bytes` to `descriptor`, resuming after a short write or EINTR. Stops at
-    /// the first other error (EPIPE: nobody is reading) without reporting it.
+    /// Every byte of `bytes` to `descriptor`, resuming after a short write or EINTR, and after
+    /// EAGAIN once a non-blocking descriptor can take more. Stops at the first other error
+    /// (EPIPE: nobody is reading) without reporting it.
     static func writeAll(_ bytes: [UInt8], to descriptor: Int32) {
         bytes.withUnsafeBytes { buffer in
             guard let base = buffer.baseAddress else { return }
             var offset = 0
             while offset < buffer.count {
                 let n = Foundation.write(descriptor, base + offset, buffer.count - offset)
-                if n > 0 { offset += n } else if n < 0, errno == EINTR { continue } else { return }
+                if n > 0 { offset += n; continue }
+                guard n < 0, errno == EINTR || errno == EAGAIN else { return }
+                if errno == EAGAIN {
+                    var ready = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+                    _ = poll(&ready, 1, -1)
+                }
             }
         }
     }
