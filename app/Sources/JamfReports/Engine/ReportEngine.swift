@@ -1186,10 +1186,11 @@ struct ReportEngine: Sendable {
         // P0 = FileVault, SIP or Firewall failures, P1 = Gatekeeper failures, and the score,
         // all as the Security Posture screen counts them. `totalDevices` here may come from
         // inventory-summary when the security summary carries none.
-        // The whole fleet's counts: P0 and P1 are class A (a product's own count), and so is the
-        // agent factor's denominator.
+        // Over the aggregate the on-counts cover, not `wholeMacs`: P0 and P1 are class A (a
+        // product's own count) and must equal the switch off's, and a managed-only aggregate
+        // plus the left-out Macs would read each of them as a failure.
         let fleet = SecurityFleetCounts.build(
-            totalDevices: wholeMacs, onCounts: securityOnCounts, devices: securityDevices,
+            totalDevices: aggregateMacs, onCounts: securityOnCounts, devices: securityDevices,
             hardware: hardware, policy: securityPolicy)
         // The shares and the score count the kept Macs when the `security` rows can recount them
         // (Decision 4); otherwise every one stays whole fleet and the marker says so, since a

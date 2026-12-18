@@ -163,6 +163,24 @@ final class FleetScopeSummaryTests: XCTestCase {
         XCTAssertEqual(scope.macsLeftOut, 4, "the left-out count is still shown")
     }
 
+    func testAManagedOnlyAggregateGivesTheSameActionItemsWithTheSwitchOnAndOff() throws {
+        // The on-counts cover 26 Macs; a denominator of 26 + 4 would read each left-out Mac as
+        // a failure of every control.
+        var security = try XCTUnwrap(fixture("security") as? [[String: Any]])
+        var summaryRow = security[0]
+        var data = try XCTUnwrap(summaryRow["data"] as? [String: Any])
+        data["total_devices"] = 26
+        summaryRow["data"] = data
+        security[0] = summaryRow
+        try replace("security", with: security)
+        let whole = try summary()
+        let kept = try summary(config: on)
+        XCTAssertEqual(kept.fleetScope?.macsBase, "security:managed-only")
+        XCTAssertNotNil(whole.actionItemsP0)
+        XCTAssertEqual(kept.actionItemsP0, whole.actionItemsP0)
+        XCTAssertEqual(kept.actionItemsP1, whole.actionItemsP1)
+    }
+
     func testMoreRowsLeftOutThanTheAggregateHoldsIsNotCountedNotZero() throws {
         var security = try XCTUnwrap(fixture("security") as? [[String: Any]])
         var summaryRow = security[0]

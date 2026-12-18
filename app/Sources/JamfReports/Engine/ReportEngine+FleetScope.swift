@@ -13,8 +13,13 @@ struct SummaryScopeRun {
     /// Which total the Mac count was made from: "security" or "inventory-summary".
     private(set) var base = "security"
 
-    /// The whole-fleet Mac count: the denominator of a figure whose numerator counts every Mac.
+    /// The whole-fleet Mac count: the denominator of a figure whose numerator counts every Mac
+    /// (agent coverage). Not the base of the `security` counts: see `aggregate`.
     private(set) var wholeMacs: Int
+    /// The `security` summary's total (else the `inventory-summary` sum), the Mac count its
+    /// on-counts were taken over. A managed-only aggregate is smaller than `wholeMacs`, and a
+    /// count built over `wholeMacs` would read every left-out Mac as a failure.
+    let aggregate: Int
 
     var mobileKey: String?
     var mobileLeftOut: Int?
@@ -29,6 +34,7 @@ struct SummaryScopeRun {
         self.keys = keys
         self.base = base
         wholeMacs = aggregate
+        self.aggregate = aggregate
         guard scope.excludesUnmanaged, let keys, aggregate > 0 else { return }
         let made = FleetScope.keptMacTotal(
             aggregate: aggregate, macsLeftOut: keys.unmanagedCount, overview: overview)
@@ -128,8 +134,9 @@ extension ReportEngine {
     }
 
     /// The `security` counts the shares and the score are taken over. `shares` is the recounted
-    /// fleet when the rows could, else the whole fleet's; `whole` stays over every Mac (P0, P1
-    /// and the agent factor are a product's own counts).
+    /// fleet when the rows could, else the unscoped one; `whole` stays over the aggregate the
+    /// on-counts cover (P0, P1 and the agent factor are a product's own counts), which is what
+    /// the switch off would count.
     struct SecurityBasis {
         let shares: SecurityFleetCounts
         let whole: SecurityFleetCounts
@@ -156,7 +163,7 @@ extension ReportEngine {
         guard let summary, let aggregate = summary.totalDevices else { return nil }
         let onCounts = SecurityFleetCounts.onCounts(summary)
         let whole = SecurityFleetCounts.build(
-            totalDevices: run.wholeMacs, onCounts: onCounts, devices: devices, hardware: hardware,
+            totalDevices: run.aggregate, onCounts: onCounts, devices: devices, hardware: hardware,
             policy: policy)
         let basis = securityShareBasis(
             run: run, whole: whole, onCounts: onCounts, devices: devices, aggregate: aggregate,
@@ -188,7 +195,7 @@ extension ReportEngine {
         hardware: [String: Bool], policy: SecurityControlPolicy
     ) -> SecurityShareBasis {
         let unchanged = SecurityShareBasis(
-            fleet: whole, total: run.wholeMacs, onCounts: onCounts, recounted: false,
+            fleet: whole, total: run.aggregate, onCounts: onCounts, recounted: false,
             wholeFleet: run.scope.excludesUnmanaged)
         guard run.macsScoped, fromSecurity, let kept = run.keptMacs,
               let scoped = scopedSecurity(
