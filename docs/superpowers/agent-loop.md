@@ -47,6 +47,7 @@ review verdicts.
 | Task reviewer (Sonnet `reviewer`) | Brief, report, review package (4 KB to 376 KB across 48 packages) | Verdict, tagged findings with checklist numbers | 1 first review (24 reviewer verdicts across 28 tasks) | `as-tool` | Independent verification of a diff the controller did not write. |
 | Security reviewer (Opus `security-reviewer`) | Same, through the security lens | Verdict, MUST-FIX / SHOULD-FIX / CONSIDER | 1 for anything that reads or writes workspace files, adds a product gate or sends data out (8 verdicts) | `as-tool` | Independent verification where a miss is expensive; the stronger model is for this seat only. |
 | Visual reviewer (Sonnet `visual-reviewer`), added 2026-12, not yet scored | Review package, the folder of rendered PNGs (`render-previews`) | Verdict, tagged findings under class 20 | 1 for a task that adds or changes a screen | `as-tool` | Independent verification of something a diff cannot show: how the screen looks at the minimum width and in each kind of workspace. The controller renders; the seat only reads. |
+| Acceptance tests (Sonnet `acceptance-tests`), added 2026-12-17, off until a wave opts in | The approved spec section and the public surface, never the plan or the implementation | Test files and a list of spec ambiguities | 1 for a task that changes behaviour, before the implementer starts | `as-tool` | Independent verification of tests: the implementer's own tests pass at about the rate all runs do (Spec2Repo, arXiv 2612.13254: 60% against 59% FCR), so they say little. The controller checks the seat's files are unchanged at review. Measure on the first wave that uses it: rounds to approval and MUST-FIX count against the baseline, and how many tasks failed the seat's tests on first output (none means the seat adds nothing). Change one thing per wave: do not run it in a wave that also turns on `wave-review`'s `disprove`. |
 | Scoped re-review of a fix round, large or touching a seam | FIX_BASE..head package, report | Verdict on the fix | 0 or 1 per fix round (7 re-review seats) | `as-tool` | Above the threshold below the controller cannot verify it as cheaply as a fresh reader. |
 | Scoped re-review of a small, plain fix round | The same | The same | Was 1 per fix round | `fold` | Under about 150 changed source lines, no new seam, file write path or product gate: the controller reads the diff and the report (8 rounds were confirmed by the controller as closed that way, 11 by ledger phrase; the controller's account is that none missed a defect). |
 | Research or comparison agent (web pages, another repository, a long log) | Far more than the loop needs | A compact findings file | 0 to 2 per wave | `as-tool` | Reads far more than the loop needs afterwards. |
@@ -117,6 +118,11 @@ The loop is judged on numbers the ledger already records, per task:
 - **Re-review seats and controller reads:** how many re-reviews were dispatched, and how many fix
   rounds the controller read itself.
 - **Full-suite result at completion:** the `Executed N tests` or `N/0` figure.
+- **Died dirty, ruled out and classes (recorded from the 3.0 wave, not yet scored):** an agent that
+  stopped with uncommitted work, and whether a `refs/wip` snapshot recovered it (`git for-each-ref refs/wip`);
+  findings the controller rejected after reading them (`ruled out N`); and the class numbers on a
+  review line (`classes 5:1 19:2; unclassed 1`). A class number that keeps appearing under
+  `unclassed` is a candidate for a 21st checklist class or a CI check.
 - **First-push CI result:** per PR, the first `CI <PR>:` ledger line (passed or failed, and the jobs it names); later lines for the same PR are follow-ups. The metric is `ci_first_push`.
 
 `loop-eval` reads these from the ledger (`.superpowers/sdd/<plan>/progress.md`). The ledger is
