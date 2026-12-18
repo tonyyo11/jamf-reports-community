@@ -1,0 +1,64 @@
+== Users
+Users,,,,,
+Generated: <run>,,,,,
+,,,,,
+Username,First Name,Last Name,Email,Location ID,Status
+school-user-001,First001,Last001,user-001@example.invalid,101,Active
+school-user-002,First002,Last002,user-002@example.invalid,102,Active
+school-user-003,First003,Last003,user-003@example.invalid,103,Active
+school-user-004,First004,Last004,user-004@example.invalid,104,Active
+== Device Inventory
+Device Inventory,,,,,,,,,
+Generated: <run>,,,,,,,,,
+,,,,,,,,,
+Device Name,Serial,Model,OS Version,Managed,Last Checkin,Enrollment,Storage (GB),Battery (%) when scanned,Scanned
+Lab Mac 1,SCHOOL-SERIAL-001,MacBook Air,macOS 26.6.2,Yes,2026-12-16 09:00:00,,,,
+Lab Mac 2,SCHOOL-SERIAL-002,MacBook Air,macOS 26.6.2,Yes,2026-10-01 09:00:00,,,,
+Lab Mac 3,SCHOOL-SERIAL-003,MacBook Air,macOS 26.6.2,No,2026-10-01 09:00:00,,,,
+Lab Mac 4,SCHOOL-SERIAL-004,MacBook Air,macOS 26.6.2,No,2026-12-16 09:00:00,,,,
+Lab Mac 5,SCHOOL-SERIAL-005,MacBook Air,macOS 26.6.2,,2026-12-16 09:00:00,,,,
+Lab Mac 6,SCHOOL-SERIAL-006,MacBook Air,macOS 26.6.2,Yes,2026-12-16 09:00:00,,,,
+Cart iPad 8,SCHOOL-SERIAL-008,iPad (10th generation),iPadOS 18.1,Yes,2026-12-16 09:00:00,,,,
+Cart iPad 9,SCHOOL-SERIAL-009,iPad (10th generation),iPadOS 18.1,Yes,2026-10-01 09:00:00,,,,
+Cart iPad 10,SCHOOL-SERIAL-010,iPad (10th generation),iPadOS 18.1,No,2026-12-16 09:00:00,,,,
+Cart iOS  11,SCHOOL-SERIAL-011,iPad (10th generation),iOS 27.0,Yes,2026-10-01 09:00:00,,,,
+Cart iPad 12,SCHOOL-SERIAL-012,iPad (10th generation),iPadOS 18.1,,2026-12-16 09:00:00,,,,
+Cart tvOS 13,SCHOOL-SERIAL-013,iPad (10th generation),tvOS 18.0,Yes,2026-12-16 09:00:00,,,,
+No platform,SCHOOL-SERIAL-014,iPad (10th generation),,No,2026-10-18 09:00:00,,,,
+== OS Versions
+OS Versions,
+Generated: <run>,
+,
+OS Version,Count
+tvOS 18,1
+macOS 26,6
+iPadOS 18,4
+iOS 27,1
+Unknown,1
+== Device Status
+Device Status,
+Generated: <run>,
+,
+Status,Count
+Total Devices,13
+Managed,7
+Unmanaged,4
+Supervised,7
+In Trash (not counted above),1
+== Stale Devices
+Stale Devices (>30 days),,,
+Generated: <run>,,,
+,,,
+Device Name,Serial,Last Checkin,Days Since Checkin
+Lab Mac 2,SCHOOL-SERIAL-002,2026-10-01 09:00:00,77
+Lab Mac 3,SCHOOL-SERIAL-003,2026-10-01 09:00:00,77
+Cart iPad 9,SCHOOL-SERIAL-009,2026-10-01 09:00:00,77
+Cart iOS  11,SCHOOL-SERIAL-011,2026-10-01 09:00:00,77
+No platform,SCHOOL-SERIAL-014,2026-10-18 09:00:00,60
+== Device Health
+Device Health,,
+Generated: <run>,,
+,,
+Figure,Count,Of
+Users with no device,0,4
+Per-device details,not collected yet,
