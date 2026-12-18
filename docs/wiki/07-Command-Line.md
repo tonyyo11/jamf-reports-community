@@ -160,11 +160,12 @@ A few behaviors worth knowing:
   file is created. `school-check` refuses a workspace that is not a Jamf School one the same way.
   A scheduled run of such a profile (`--scheduled-run` or the background item) instead prints a
   `[skip]` line and exits `0`, so nothing retries it and no failure webhook is sent.
-- A `config.yaml` that exists but does not decode fails `collect`, `backup` and `schedules add`
-  with exit `1` and the decode error, before any lock, Run History record or card, and fails a
+- A `config.yaml` that exists but does not decode, or a `config.yaml` link that leads nowhere,
+  fails `collect`, `backup`, `device` and `schedules add` with exit `1` and the decode error, before any lock, Run History record or card, and fails a
   scheduled run with its record and card: without the file the product cannot be told, and a Jamf
   School profile would run as Jamf Pro. A missing `config.yaml` still collects (the first collect
-  creates it). Error text on stderr is redacted.
+  creates it). Error text on stderr is redacted, including an error a command throws that the
+  argument parser prints.
 - A shared-config change (another Mac edited `config.yaml`) is shown by `check` with the line
   `confirm in the app: Config Doctor`. The command line has no confirm: the pin is the look at the
   values, and a script that could confirm would take it away.
@@ -205,7 +206,9 @@ A few behaviors worth knowing:
   that kept nothing (no Jamf Pro part and no Protect part) is recorded as skipped and posts
   none. All four record to Run History under a `cli-collect` / `cli-generate` / `cli-html` /
   `cli-backup` label, and a failure, or a collect where no source landed, posts the failure
-  card, through the `notify:` block alone when `config.yaml` does not decode. A `backup` where
+  card. A `config.yaml` that does not decode stops `html` and `backup` before the record opens,
+  so they write no record and post no card; `generate` and `html` print the decode error. A
+  scheduled backup that kept nothing is recorded as skipped too. A `backup` where
   Protect fell short beside a Jamf Pro backup that stood is partial and exits `7`. These
   signals are best-effort and additive — a webhook or recording failure never changes the exit
   code or the command's stdout.
@@ -277,9 +280,10 @@ for what each mode does. A schedule added this way is
 picked up by the bundled background item on its next wake, gets the same missed-run
 catch-up as one built in the GUI, and shows up in the dead-man switch.
 
-`schedules add` prints `[info] background item: <status>; first wake expected within 5 minutes`,
-and `schedules list` and `capabilities` print one `ticker:` line, all on stderr, so the
-tab-separated list on stdout is unchanged. The line names the last time the background item woke.
+`schedules add` prints `[info] background item: <status>`, followed by `; first wake expected
+within 5 minutes` when the status is `enabled`, and `schedules list` and `capabilities` print one
+`ticker:` line, all on stderr, so the tab-separated list on stdout is unchanged. The line names the
+last time the background item woke; a wake that a long run holding the lock turned away counts.
 It starts with `[warn]` when no wake is recorded, the stored schedules are older than ten
 minutes and nothing else has run them: macOS has registered the item but not started it, and
 logging out and in (or restarting) is the fix. A schedule just added has had no chance to wake,
@@ -318,11 +322,12 @@ exit code says which:
 | 0 | ok, or skipped (a scheduled run that its configuration says not to do: another product's profile, a peer collected recently, a School backup with no Protect part) |
 | 1 | failed (a collect where no source landed included), or a direct command refused for another product, or run as root |
 | 2-6, 8 | `backup` only: jamf-cli's own code (3 = expired or invalid credentials; re-authenticate the profile) |
-| 7 | partial: some sources, sheets or a scheduled backup's Protect part did not land, and what did land is written. From `backup` alone, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point. |
+| 7 | partial: some sources, sheets or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. From a backup, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
 | 64 | usage |
 | 75 | not run: another collect, report or scheduled run holds the lock (`schedules run`: queued for the next wake) |
 
-A partial run prints a `[partial] …` line on stderr. A failed run prints `error: …` with the
+A partial run prints a `[partial] …` line on stderr. `collect` prints `[ok] collect complete for
+<profile>` on stdout only when it is ok or skipped. A failed run prints `error: …` with the
 cause and, for expired credentials, the re-authentication command; a `backup` that timed out
 exits `1`. Usage errors (`64`) are a mistyped `--word`, an unknown `--tiers` token on `collect`
 or `schedules add`, and, on `--scheduled-run`, a missing `--profile` or a `--mode`, `--tiers`,
