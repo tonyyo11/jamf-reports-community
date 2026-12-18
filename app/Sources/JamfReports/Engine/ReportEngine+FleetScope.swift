@@ -68,7 +68,12 @@ extension ReportEngine {
         guard let data, let object = try? JSONSerialization.jsonObject(with: data) else {
             return nil
         }
-        return (object as? [[String: Any]])
+        return snapshotRows(object: object)
+    }
+
+    /// The same, from a snapshot already parsed.
+    static func snapshotRows(object: Any?) -> [[String: Any]]? {
+        (object as? [[String: Any]])
             ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
     }
 
@@ -78,6 +83,43 @@ extension ReportEngine {
         (try? loadLatestSnapshotData(
             kind: "overview", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now))
             .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [Any] }
+    }
+
+    /// The counts a `security` share is taken over, and why.
+    struct SecurityShareBasis {
+        /// The fleet the shares and the score read; the whole fleet's when nothing was recounted.
+        let fleet: SecurityFleetCounts
+        /// Its Mac total: the kept Macs when recounted, else every Mac.
+        let total: Int
+        let onCounts: [SecurityControl: Int]
+        /// The rows left the left-out Macs out of the counts (Decision 4).
+        let recounted: Bool
+        /// The switch is on and the Mac counts could not be taken from the rows, so every share
+        /// is whole fleet and the day's marker says so.
+        let wholeFleet: Bool
+    }
+
+    /// The one place the `security` shares pick their base, for the daily summary and the
+    /// workbook alike. `whole` is the fleet over every Mac (P0, P1 and the agent factor stay on
+    /// it, being a product's own counts). With the switch off it is returned unchanged.
+    static func securityShareBasis(
+        run: SummaryScopeRun, whole: SecurityFleetCounts, onCounts: [SecurityControl: Int],
+        devices: [SecurityDevice], aggregate: Int, fromSecurity: Bool,
+        hardware: [String: Bool], policy: SecurityControlPolicy
+    ) -> SecurityShareBasis {
+        let unchanged = SecurityShareBasis(
+            fleet: whole, total: run.wholeMacs, onCounts: onCounts, recounted: false,
+            wholeFleet: run.scope.excludesUnmanaged)
+        guard run.macsScoped, fromSecurity, let kept = run.keptMacs,
+              let scoped = scopedSecurity(
+                run: run, onCounts: onCounts, devices: devices, aggregate: aggregate,
+                policy: policy)
+        else { return unchanged }
+        return SecurityShareBasis(
+            fleet: SecurityFleetCounts.build(
+                totalDevices: kept, onCounts: scoped.onCounts, devices: scoped.devices,
+                hardware: hardware, policy: policy),
+            total: kept, onCounts: scoped.onCounts, recounted: true, wholeFleet: false)
     }
 
     /// The `security` on-counts and device rows the shares are counted over, with the Macs the

@@ -1185,29 +1185,20 @@ struct ReportEngine: Sendable {
         // The shares and the score count the kept Macs when the `security` rows can recount them
         // (Decision 4); otherwise every one stays whole fleet and the marker says so, since a
         // share over a kept total and whole-fleet on-counts would read past the truth.
-        var shareFleet = fleet
-        var shareTotal = wholeMacs
-        var shareOn = securityOnCounts
-        if scopeRun.macsScoped {
-            if totalFromSecurity,
-               let scoped = Self.scopedSecurity(
-                   run: scopeRun, onCounts: securityOnCounts, devices: securityDevices,
-                   aggregate: aggregateMacs, policy: securityPolicy) {
-                shareFleet = SecurityFleetCounts.build(
-                    totalDevices: totalDevices, onCounts: scoped.onCounts, devices: scoped.devices,
-                    hardware: hardware, policy: securityPolicy)
-                shareTotal = totalDevices
-                shareOn = scoped.onCounts
-                sipCount = scoped.onCounts[.sip]
-                firewallCount = scoped.onCounts[.firewall]
-                gatekeeperCount = scoped.onCounts[.gatekeeper]
-                // jamf-cli's reported percentage is whole fleet; the kept share is recounted.
-                fileVaultPct = scoped.onCounts[.fileVault].flatMap { pct(of: $0, total: shareTotal) }
-            } else {
-                scopeRun.securityWholeFleet = true
-            }
-        } else if scope.excludesUnmanaged {
-            scopeRun.securityWholeFleet = true
+        let shares = Self.securityShareBasis(
+            run: scopeRun, whole: fleet, onCounts: securityOnCounts, devices: securityDevices,
+            aggregate: aggregateMacs, fromSecurity: totalFromSecurity, hardware: hardware,
+            policy: securityPolicy)
+        let shareFleet = shares.fleet
+        let shareTotal = shares.total
+        let shareOn = shares.onCounts
+        scopeRun.securityWholeFleet = shares.wholeFleet
+        if shares.recounted {
+            sipCount = shareOn[.sip]
+            firewallCount = shareOn[.firewall]
+            gatekeeperCount = shareOn[.gatekeeper]
+            // jamf-cli's reported percentage is whole fleet; the kept share is recounted.
+            fileVaultPct = shareOn[.fileVault].flatMap { pct(of: $0, total: shareTotal) }
         }
         let securityScoped = scope.excludesUnmanaged && !scopeRun.securityWholeFleet
         // Nil when no Mac reported the control (a fleet of Macs with no inventory yet).
@@ -1238,16 +1229,10 @@ struct ReportEngine: Sendable {
             patchRows: patchRows, complianceRows: securityScoped ? complianceRows : allComplianceRows,
             eaRows: eaRows, computerDates: computerDates)
         if turnedOff.contains(Self.sofaKind) { scoreSources.sofa = nil }
-        var scoreMeasures = SecurityScoreInputs.measures(
-            for: scoreFactors, fleet: shareFleet, sources: scoreSources, config: config, now: now)
-        if securityScoped {
-            // The agent factor divides by `fleet.totalDevices`: over the kept total its
-            // numerator (every Mac that reports) would read past the whole fleet.
-            scoreMeasures.merge(
-                SecurityScoreInputs.measures(
-                    for: scoreFactors.filter { $0.kind == .agent }, fleet: fleet,
-                    sources: scoreSources, config: config, now: now)) { _, whole in whole }
-        }
+        // The agent factor stays over the whole fleet (its numerator counts every Mac that reports).
+        let scoreMeasures = SecurityScoreInputs.measures(
+            for: scoreFactors, fleet: shareFleet, wholeFleet: securityScoped ? fleet : nil,
+            sources: scoreSources, config: config, now: now)
         let score = SecurityScoreCalculator.score(factors: scoreFactors, measures: scoreMeasures)
         // Score is only meaningful when at least one factor contributed. Its value is
         // already rounded to a tenth by `SecurityScoreCalculator`.
