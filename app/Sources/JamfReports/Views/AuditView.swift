@@ -797,7 +797,9 @@ struct AuditView: View {
                                 .lineLimit(1)
                         }
                     }
-                    .frame(height: tableHeight(rowCount: duplicateSerials.groups.count, maxHeight: 320))
+                    .pageTableHeight(
+                        rows: duplicateSerials.groups.count, rowHeight: PageTableMetrics.textRowHeight,
+                        columns: [140, 120, 160, 120])
                 }
             }
         }
@@ -1123,7 +1125,9 @@ struct AuditView: View {
                             }
                             .width(min: 64, ideal: 64)
                         }
-                        .frame(height: tableHeight(rowCount: sortedHygiene.count, maxHeight: 430))
+                        .pageTableHeight(
+                            rows: sortedHygiene.count, rowHeight: PageTableMetrics.wrappedRowHeight,
+                            columns: [260, 64, 44, 64, 170, 64])
                     }
                 }
             }
@@ -1187,10 +1191,6 @@ struct AuditView: View {
         if count == 0 { return Pill(text: "0", tone: .danger) }
         if count <= 5 { return Pill(text: "\(count)", tone: .warn) }
         return Pill(text: "\(count)", tone: .muted)
-    }
-
-    private func tableHeight(rowCount: Int, maxHeight: CGFloat = 420) -> CGFloat {
-        min(max(CGFloat(rowCount) * 36 + 48, 152), maxHeight)
     }
 
     private func lastRunLabel(_ date: Date?, empty: String) -> String {
