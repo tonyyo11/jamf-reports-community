@@ -4,6 +4,16 @@ import XCTest
 
 final class ComplianceBandingServiceTests: XCTestCase {
 
+    /// The screen translates the name and keeps the range; every band label and the donut's
+    /// "label (range)" go through it. The workbook still reads `label` and `rangeLabel` as is.
+    func testShownKeepsTheRangeAfterTheBandName() {
+        for band in ComplianceBandingService.Band.allCases {
+            XCTAssertEqual(ComplianceBandingService.shown(band.label), band.label)
+            let composed = "\(band.label) (\(band.rangeLabel))"
+            XCTAssertTrue(ComplianceBandingService.shown(composed).hasSuffix(" (\(band.rangeLabel))"))
+        }
+    }
+
     // MARK: - v3.5 parity anchor
     //
     // Mirrors `_category_counts()` in jamf_reports_cli_v3.5.py against a

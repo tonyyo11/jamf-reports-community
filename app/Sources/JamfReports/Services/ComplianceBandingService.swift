@@ -56,6 +56,14 @@ struct ComplianceBandingService: Sendable {
         }
     }
 
+    /// A band's name for the screen. `label` and the donut's "label (range)" are values the
+    /// workbook and reports share, so they stay English; only the name part is translated and
+    /// the range after it is kept.
+    static func shown(_ label: String) -> String {
+        guard let open = label.range(of: " (") else { return LShown(label) }
+        return LShown(String(label[..<open.lowerBound])) + label[open.lowerBound...]
+    }
+
     /// Bucket `failures` into the six bands and return `[ComplianceBand]` in
     /// donut-legend order. An empty input returns six bands with zero counts
     /// (so the donut renders an "empty state" disc instead of disappearing).

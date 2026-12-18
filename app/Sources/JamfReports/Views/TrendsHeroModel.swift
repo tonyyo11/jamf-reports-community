@@ -218,7 +218,14 @@ struct TrendsHeroModel {
     private static func bandSeries(
         store: TrendStore, range: TrendRange, demo: Bool
     ) -> [ChartSeries] {
-        demo ? TrendDemoSeries.mscpStackedSeries(range: range) : store.mscpStackedSeries()
+        // Named for the screen here: the slide image rebuilds the model under
+        // `Localization.english`, so a deck keeps the English names.
+        (demo ? TrendDemoSeries.mscpStackedSeries(range: range) : store.mscpStackedSeries())
+            .map { series in
+                var named = series
+                named.label = ComplianceBandingService.shown(series.label)
+                return named
+            }
     }
 
     /// The values a change compares, as printed (`TrendPoint.printedValue`): for a metric whose
