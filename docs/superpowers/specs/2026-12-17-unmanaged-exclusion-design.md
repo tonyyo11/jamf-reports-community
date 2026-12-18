@@ -299,8 +299,8 @@ Each decision gives the options, the recommendation first, and where the recomme
     `MobileSummary.Device.managed: Bool?`) are looked up by `(jamfID:, serial:)`; the predicate
     takes a `Bool?` and parses text with `BinaryMissing.managed`. `unmatched` counts devices, not
     device-by-EA rows (checklist class 12). `EAResultRow`'s name-only shape
-    (`JamfCLIDecoder.swift:555-565`) is all unmatched, so mSCP and agent coverage follow the scope
-    only when Step 1 shows `ea-results` rows carry an ID or serial.
+    (`JamfCLIDecoder.swift:555-565`) is all unmatched, and Step 1 showed the rows carry no ID or serial, so mSCP and agent
+    coverage stay whole fleet (Decision 4).
 *   **One source resolver.** The four families open `computers` differently (summary: `computers`
     with `max_cache_age_hours`; workbook: three names, no age limit; HTML: `computers`,
     `computers-inventory`; GUI: three names). `FleetScope.load(profile:dataDir:)` is the one place
@@ -321,8 +321,8 @@ Each decision gives the options, the recommendation first, and where the recomme
     and model maps and last-seen buckets built from rows (`SummaryDeviceMaps`); `osCurrentPct`;
     mobile figures from inventory rows; Protect and Security Cloud matched shares (both sides over
     kept Macs); the per-device sheets and tiles; everything the GUI derives from the per-device
-    list. Agent coverage, the mSCP universe and the compliance proxy follow **only if** Step 1
-    shows `ea-results` rows join to Macs by ID or serial (then by device, not rows).
+    list. Agent coverage, the mSCP universe and the compliance proxy do not follow the scope: Step 1 showed
+    `ea-results` rows carry no ID or serial (see the gate result below).
     *Re-sourced for `osCurrentPct` only:* when the switch is on and `computers` is readable, the
     numerator and the denominator both come from the kept rows of that one snapshot (bare version
     keys, kept row count), so a share cannot exceed 100 from two snapshots (the parked OS-current item in the
@@ -331,18 +331,18 @@ Each decision gives the options, the recommendation first, and where the recomme
     (`OverviewLiveData.swift:160`) and Present (`PresentController.swift:237`) stay on
     `inventory-summary` and are captioned whole fleet; promoting them is a later request.
     **Step 1 gate result (proven on the NFR snapshot above):** the `security` `device` rows list
-    every Mac with a value per control and carry the serial, so the security shares stay
-    conditional-and-recountable. `ea-results` rows carry the device name only, so agent coverage,
-    the mSCP universe and the compliance proxy move to the aggregate list (whole fleet, captioned);
-    the metric table's "C (needs `ea-results` join)" rows are then unaffected by the scope, and
-    `securityWholeFleet` covers them. A join by device name is not made (names are not unique).
+    every Mac with a value per control and carry the serial, so the `security` shares stay
+    conditional-and-recountable (`securityWholeFleet` applies to those shares only). `ea-results`
+    rows carry the device name only, so agent coverage, the mSCP universe and the compliance proxy
+    are not recountable: they sit in the metric table's class A, whole fleet and captioned. Their
+    numerator counts every Mac, so their denominator is the whole-fleet Mac count (kept plus left
+    out), never `keptMacTotal`. A join by device name is not made (names are not unique).
     *Aggregate* (whole fleet, captioned "includes unmanaged Macs: Jamf Pro reports this figure
     for the whole fleet"): patch coverage per title and `PatchStatusService.fleetCompliancePct`, the
     `overview` rows, the `os_version` rows of `security`, group member counts, policy and profile
     scope, Platform benchmarks and audits.
 *   **The Mac denominator is one function.** `FleetScope.keptMacTotal(aggregate:, macsLeftOut:)` is
-    the only place a kept Mac total is made, and `totalDevices`, the security shares, agent
-    coverage and mSCP all call it. With the switch on it is `aggregate - macsLeftOut`, where
+    the only place a kept Mac total is made, and `totalDevices` and the `security` shares call it. With the switch on it is `aggregate - macsLeftOut`, where
     `aggregate` is the `security` summary's `total_devices` (else the `inventory-summary` sum) and
     `macsLeftOut` counts rows this login can read. The marker records the base used. The row count
     does not replace the aggregate and `SiteScope` does not decide the base (it is
@@ -662,7 +662,7 @@ A = unaffected.
 |---|---|
 | stability, activeDevices, stale, managedDevices (`totalDevices`), osCurrent | S |
 | compliance, fileVault, sip, firewall, gatekeeper, secureBootPct, bootstrapPct, xprotectPct, cvePct | C |
-| edrAgent, `agent(_)`, mscpBandTrend, mscpScorePct | C (needs `ea-results` join) |
+| edrAgent, `agent(_)`, mscpBandTrend, mscpScorePct, compliance proxy | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
 | securityScore | C (basis pair plus its own basis) |
 | mobileManaged, mobileOSCurrent, mobilePasscode, mobileSupervised, mobileDataProtection, mobileStale, mobileJailbroken, `mobilePlatform` | S |
 | protectMatched, securityCloudMatched | S |
