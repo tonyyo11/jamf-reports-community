@@ -305,8 +305,8 @@ display:
 #   or unreadable is kept and counted apart; check-in age and the Jamf binary are
 #   not part of it. Jamf binary missing, the enrollment safety net and device scan
 #   targets keep seeing every Mac. Any value other than true or false reads as
-#   false. This build reads and saves the key; the report, summary, Overview and
-#   Devices figures follow it as each is routed through the scope (see CHANGELOG).
+#   false. This build reads and saves the key only; no report, summary or screen
+#   follows it yet, so a true here changes nothing.
 #
 devices:
   exclude_unmanaged: false
