@@ -572,7 +572,7 @@ struct ExtensionAttributesView: View {
                         }
                         .width(min: 60, ideal: 80)
                     }
-                    .pageTableHeight(rows: snapshot.definitions.count, scrollsSideways: true)
+                    .pageTableHeight(rows: snapshot.definitions.count, columns: [200, 100, 100, 80])
                 }
             }
         }

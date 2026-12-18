@@ -463,7 +463,7 @@ struct BackupsView: View {
                 }
                 .pageTableHeight(
                     rows: backups.count, rowHeight: PageTableMetrics.backupRowHeight,
-                    scrollsSideways: true)
+                    columns: [160, 120, 44, 64, 120])
                 .scrollContentBackground(.hidden)
             }
         }

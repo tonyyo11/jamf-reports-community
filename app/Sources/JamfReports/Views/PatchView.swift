@@ -677,7 +677,7 @@ struct PatchView: View {
                         }
                         .width(min: 90, ideal: 130)
                     }
-                    .pageTableHeight(rows: recentFailures.count, scrollsSideways: true)
+                    .pageTableHeight(rows: recentFailures.count, columns: [180, 160, 200, 130])
                 }
             }
         }

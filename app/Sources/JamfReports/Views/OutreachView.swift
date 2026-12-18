@@ -331,7 +331,7 @@ struct OutreachView: View {
                     }
                     .pageTableHeight(
                         rows: devices.count, rowHeight: PageTableMetrics.deviceRowHeight,
-                        scrollsSideways: true)
+                        columns: [140, 110, 120, 140, 100, 80])
                     .contextMenu(forSelectionType: DeviceInventoryRecord.ID.self) { ids in
                         if let id = ids.first, let device = devices.first(where: { $0.id == id }) {
                             Button(L("Copy Name")) { copy(text: device.displayName, then: L("Copied name")) }

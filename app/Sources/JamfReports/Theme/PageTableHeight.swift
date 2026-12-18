@@ -73,16 +73,46 @@ enum PageTableMetrics {
     }
 }
 
+extension PageTableMetrics {
+    /// The width a table's columns ask for: their ideals plus the 16 pt of cell spacing each
+    /// costs (measured in the 2.13 renders). A table scrolls sideways when this is more than
+    /// its card, and not otherwise.
+    static func columnsWidth(_ ideals: [CGFloat]) -> CGFloat {
+        ideals.reduce(0, +) + CGFloat(ideals.count) * 16
+    }
+
+    /// Whether a table whose columns ask for `columns` scrolls sideways in `width`. Unknown
+    /// width (before the first layout) is not scrolling.
+    static func scrollsSideways(columns: [CGFloat], width: CGFloat) -> Bool {
+        width > 0 && columnsWidth(columns) > width
+    }
+}
+
 extension View {
     /// Sizes a `Table` in a `PageScaffold` to its rows, up to the visible height of the page.
-    /// `scrollsSideways` is for a table whose columns can be wider than its card.
+    /// `columns` is the table's column ideals: the sideways scroller's allowance is kept only
+    /// while they do not fit the table's width. A wide window fits them, and the allowance then
+    /// showed as an empty band under the last row. Omit it for a table that always fits.
     func pageTableHeight(
-        rows: Int, rowHeight: CGFloat = PageTableMetrics.rowHeight, scrollsSideways: Bool = false
+        rows: Int, rowHeight: CGFloat = PageTableMetrics.rowHeight, columns: [CGFloat] = []
     ) -> some View {
-        containerRelativeFrame(.vertical, alignment: .top) { viewport, _ in
-            PageTableMetrics.height(
-                rows: rows, rowHeight: rowHeight, scrollsSideways: scrollsSideways,
-                viewport: viewport)
-        }
+        modifier(PageTableHeightModifier(rows: rows, rowHeight: rowHeight, columns: columns))
+    }
+}
+
+private struct PageTableHeightModifier: ViewModifier {
+    let rows: Int
+    let rowHeight: CGFloat
+    let columns: [CGFloat]
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+            .containerRelativeFrame(.vertical, alignment: .top) { viewport, _ in
+                let scrolls = PageTableMetrics.scrollsSideways(columns: columns, width: width)
+                return PageTableMetrics.height(
+                    rows: rows, rowHeight: rowHeight, scrollsSideways: scrolls, viewport: viewport)
+            }
     }
 }

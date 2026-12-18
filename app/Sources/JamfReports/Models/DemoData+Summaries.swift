@@ -132,12 +132,34 @@ extension DemoData {
     }
 
     /// The 25 demo mobile devices' history, ending on `mobileSummary`.
-    private static let mobileTrends: [TrendSeries.Metric: [Double]] =
-        endingOn(mobileDay(mobileSummary), mobileSpecs, relative: true)
+    private static let mobileTrends: [TrendSeries.Metric: [Double]] = poolSummingPlatforms(
+        endingOn(mobileDay(mobileSummary), mobileSpecs, relative: true),
+        of: mobileSummary, platformSeries: mobilePlatformTrends, specs: mobileSpecs)
 
     /// Each demo platform's cut of those figures, ending on its entry in `mobileSummary`.
     private static let mobilePlatformTrends: [TrendSeries.Metric: [Double]] =
         platformTrends(of: mobileSummary, specs: mobileSpecs)
+
+    /// `pool` with each count figure replaced by the sum of its platform lines, week by week.
+    /// Each line rounds on its own, so a pool built alone drifted a device from the lines under
+    /// it (all mobile stale -1 beside iOS -1 and iPadOS -1). A figure a platform lacks stays as
+    /// built, since there is nothing to add up.
+    private static func poolSummingPlatforms(
+        _ pool: [TrendSeries.Metric: [Double]], of mobile: MobileSummary?,
+        platformSeries: [TrendSeries.Metric: [Double]], specs: [TrendSeries.Metric: SeriesSpec]
+    ) -> [TrendSeries.Metric: [Double]] {
+        var pool = pool
+        let words = Array((mobile?.platforms ?? [:]).keys)
+        for (metric, spec) in specs where spec.isCount {
+            guard let figure = TrendSeries.MobileFigure(metric: metric), !words.isEmpty else {
+                continue
+            }
+            let lines = words.compactMap { platformSeries[.mobilePlatform($0, figure)] }
+            guard lines.count == words.count, let weeks = lines.first?.count else { continue }
+            pool[metric] = (0..<weeks).map { week in lines.reduce(0) { $0 + $1[week] } }
+        }
+        return pool
+    }
 
     /// `specs` for each platform entry of `mobile`, as `.mobilePlatform` series. A figure the
     /// entry lacks (an Apple TV has no tvOS feed) gets no series.
@@ -169,7 +191,9 @@ extension DemoData {
                 start: Double(stale + 9), end: Double(stale), jitter: 2,
                 pinnedLast: Double(stale))).map { max($0, 0) }
         }
-        return series.merging(endingOn(summary, schoolMobileSpecs, relative: true)) { $1 }
+        return series.merging(poolSummingPlatforms(
+            endingOn(summary, schoolMobileSpecs, relative: true), of: summary.mobile,
+            platformSeries: schoolPlatformTrends, specs: schoolMobileSpecs)) { $1 }
     }()
 
     private static let schoolMobileSpecs: [TrendSeries.Metric: SeriesSpec] = [
