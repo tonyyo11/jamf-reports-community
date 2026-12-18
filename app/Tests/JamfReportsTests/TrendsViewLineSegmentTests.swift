@@ -3,6 +3,7 @@ import XCTest
 
 /// Pins `TrendsView.lineSegmentIndices`: the hero line breaks at a gap well past the
 /// history's own cadence, and nowhere else.
+@MainActor
 final class TrendsViewLineSegmentTests: XCTestCase {
 
     private func days(_ offsets: [Int]) -> [Date] {

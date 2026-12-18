@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class WorkspaceStoreChangeLogTests: XCTestCase {
 
-    private var root: URL!
+    private nonisolated(unsafe) var root: URL!
     private nonisolated var fm: FileManager { .default }
 
     override func setUpWithError() throws {
