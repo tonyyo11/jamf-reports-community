@@ -170,6 +170,11 @@ struct FleetScope: Sendable, Equatable {
         }
     }
 
+    /// Whether the Devices list counts the device: the same predicate `queryScope` adds.
+    func keeps(_ device: FleetDevice) -> Bool {
+        !excludesUnmanaged || Self.keptPredicate.matches(device, resolved: .none)
+    }
+
     static let keptPredicate = DevicePredicate.anyOf([
         .reading(.managed, .on), .reading(.managed, .notReported),
         .reading(.managed, .notCollected),
@@ -205,7 +210,7 @@ struct UnmanagedKeys: Sendable {
         for row in compliance {
             guard let serial = Self.key(row["serial"] as? String) else { continue }
             if byComplianceSerial[serial] != nil { sharedSerials.insert(serial) }
-            byComplianceSerial[serial] = Self.managedText(row["managed"])
+            byComplianceSerial[serial] = DeviceInventoryService.managedFlag(ofCompliance: row)
         }
         for serial in sharedSerials { byComplianceSerial[serial] = nil }
         var macs: [ComputerDates] = []
@@ -256,15 +261,6 @@ struct UnmanagedKeys: Sendable {
     private static func key(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return trimmed?.isEmpty == false ? trimmed : nil
-    }
-
-    /// A `device-compliance` flag as text: a boolean or a string; anything else is blank.
-    private static func managedText(_ value: Any?) -> String {
-        switch value {
-        case let flag as Bool: flag ? "true" : "false"
-        case let text as String: text
-        default: ""
-        }
     }
 }
 

@@ -323,7 +323,8 @@ struct SecurityCloudCorrelation: Sendable {
     ) -> SecurityCloudCorrelation? {
         let computers = DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
         guard computers != nil || mobile.isDetected else { return nil }
-        let devices = mobileScope.partition(mobile.richDevices) { $0.general?.managed }.kept
+        let devices = mobileScope.partition(
+            mobile.richDevices, managed: MobileSummary.managedFlag(of:)).kept
             .map { udidRecord($0.general?.udid, source: "mobile") }
         return build(rows: rows, inventory: (computers ?? []) + devices)
     }

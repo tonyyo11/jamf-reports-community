@@ -194,6 +194,9 @@ final class FleetDeviceStore {
         state = .loaded
     }
 
+    /// The scope the loaded devices' counts follow: the whole fleet before a load.
+    var fleetScope: FleetScope { rules?.scope ?? .whole }
+
     /// Called on a profile switch and on the demo-mode toggle: nothing of the previous
     /// workspace stays, and a load still running is dropped.
     func clear() {

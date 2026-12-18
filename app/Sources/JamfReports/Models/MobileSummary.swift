@@ -142,6 +142,10 @@ struct MobileSummary: Codable, Sendable, Equatable {
         !status.localizedCaseInsensitiveContains("none")
     }
 
+    /// A row's managed flag; nil is not reported. The one reader: the summary, the scope's
+    /// partition and the Devices list's reading all call it.
+    static func managedFlag(of item: MobileDeviceInventoryItem) -> Bool? { item.general?.managed }
+
     /// The Jamf Pro reading of one `mobile-devices-list` row (`MobileFleetService` accessors).
     /// The form factor picks the feed: an Apple TV is judged against tvOS, a Vision Pro against
     /// visionOS, and a device nothing places against iOS, as before tvOS and visionOS counted.
@@ -152,7 +156,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
         let platform = SummaryDeviceMaps.mobilePlatform(deviceType: item.deviceType, form: form)
         let feed = SOFAFeedService.mobileFeed(platform: platform) ?? "ios"
         return Device(
-            managed: item.general?.managed,
+            managed: managedFlag(of: item),
             supervised: item.general?.supervised,
             passcodeCompliant: MobileFleetService.passcodeCompliant(of: item),
             dataProtected: MobileFleetService.dataProtected(of: item),

@@ -965,7 +965,7 @@ struct ReportEngine: Sendable {
                let inventory = try? JSONDecoder().decode(
                    [MobileDeviceInventoryItem].self, from: mobileData),
                inventory.contains(where: { $0.general != nil }) {
-                let kept = scope.partition(inventory) { $0.general?.managed }
+                let kept = scope.partition(inventory, managed: MobileSummary.managedFlag(of:))
                 mobileKey = RecordedFleetScope.unmanagedOut
                 mobileLeftOut = kept.leftOut
                 mobileDeviceCount = kept.kept.count

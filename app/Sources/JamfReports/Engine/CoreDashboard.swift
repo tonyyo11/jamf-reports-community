@@ -1951,7 +1951,7 @@ struct CoreDashboard: Sendable {
             "Serial Number": MobileFleetService.serialNumber(of: device, listRow: listRow) ?? "",
             "Device Family": MobileFleetService.typeLabel(
                 for: factor, deviceType: device.deviceType),
-            "Managed": yesNoUnknown(general?.managed),
+            "Managed": yesNoUnknown(MobileSummary.managedFlag(of: device)),
             "Supervised": yesNoUnknown(general?.supervised),
             "Shared iPad": yesNoUnknown(general?.sharedIpad),
             "Model": MobileFleetService.model(of: device, listRow: listRow) ?? "",
@@ -3096,7 +3096,8 @@ struct CoreDashboard: Sendable {
     /// one `MobileSummary.device` judges the device against.
     private func mobileOSCounts() -> [String: [String: Int]] {
         var counts: [String: [String: Int]] = [:]
-        let kept = fleetScope.partition(loadMobileInventoryRows()) { $0.general?.managed }.kept
+        let kept = fleetScope.partition(
+            loadMobileInventoryRows(), managed: MobileSummary.managedFlag(of:)).kept
         for item in kept {
             let ver = item.general?.osVersion ?? ""
             guard OSVersionName.isMeasured(ver),

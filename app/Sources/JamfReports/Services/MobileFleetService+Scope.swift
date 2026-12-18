@@ -7,7 +7,7 @@ extension MobileFleetService.Snapshot {
     /// zero. A device with no readable flag is kept.
     func scoped(by scope: FleetScope) -> (snapshot: Self, leftOut: Int?) {
         guard scope.excludesUnmanaged, !richDevices.isEmpty else { return (self, nil) }
-        let split = scope.partition(richDevices, managed: { $0.general?.managed })
+        let split = scope.partition(richDevices, managed: MobileSummary.managedFlag(of:))
         var counted = Self(
             isDetected: isDetected, lightDevices: lightDevices, richDevices: split.kept,
             profiles: profiles, sourceFile: sourceFile, snapshotDate: snapshotDate)

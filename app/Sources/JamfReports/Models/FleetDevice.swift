@@ -241,6 +241,13 @@ struct DeviceRules: Sendable, Equatable {
     /// Issues-block figures over their level, as the issues block judged them
     /// (`OverviewHealth.crossed`); their reasons sort first.
     var overLevel: Set<IssueFigure> = []
+    /// `devices.exclude_unmanaged`: the counts and the Devices list leave unmanaged devices out.
+    /// It changes no verdict and no stored device, so a flip only re-derives and raises the
+    /// store's revision (the left-out devices stay in the list, the unmanaged lists and the
+    /// binary-missing findings).
+    var excludeUnmanaged = false
+
+    var scope: FleetScope { FleetScope(excludesUnmanaged: excludeUnmanaged) }
 
     /// The reason order these rules give (`AttentionReason.order(overLevel:)`).
     var reasonOrder: [AttentionReason] { AttentionReason.order(overLevel: overLevel) }

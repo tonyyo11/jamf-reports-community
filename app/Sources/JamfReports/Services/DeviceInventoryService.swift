@@ -206,6 +206,12 @@ enum DeviceInventoryService {
             .lazy.compactMap { clean($0) }.first ?? ""
     }
 
+    /// The managed flag of one `device-compliance` row as text, blank when the row carries none.
+    /// The one reader, for the Devices record and `UnmanagedKeys`.
+    static func managedFlag(ofCompliance item: [String: Any]) -> String {
+        clean(item["managed"]) ?? ""
+    }
+
     private static func emptySnapshot(warning: String) -> DeviceInventorySnapshot {
         DeviceInventorySnapshot(
             devices: [],
@@ -635,7 +641,7 @@ extension DeviceInventoryService {
         record.lastContact = clean(item["last_contact"]) ?? clean(item["last_checkin"]) ?? ""
         record.checkInDate = parseDate(record.lastContact)
         record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact, now: now)
-        record.managedState = managedLabel(clean(item["managed"]) ?? "")
+        record.managedState = managedLabel(managedFlag(ofCompliance: item))
         // jamf-cli's own `stale` flag is a 14-day cut: it decides only a row with no day count.
         if let days = record.daysSinceContact {
             record.stale = days > staleThresholdDays

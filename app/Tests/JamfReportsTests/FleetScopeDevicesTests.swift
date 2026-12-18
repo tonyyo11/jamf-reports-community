@@ -1,0 +1,142 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The Devices store and its counts over the fleet-scope fixture (30 Macs: 4 unmanaged, 2 with no
+/// managed state, 2 with no Jamf binary; 10 mobile devices, 2 unmanaged): a count and the list
+/// it opens are one function, and the summary's kept totals are the list's.
+@MainActor
+final class FleetScopeDevicesTests: XCTestCase {
+
+    private let profile = "fleetscopedevices"
+    private var dataDir: URL!
+    private static let day: Date = {
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 12; parts.day = 17; parts.hour = 12
+        return Calendar.current.date(from: parts) ?? Date()
+    }()
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-ScopeDevices-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        dataDir = workspaces.appendingPathComponent("\(profile)/jamf-cli-data", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let stamp = GoldenFleetClock.stamp(Self.day.addingTimeInterval(-3600))
+        for kind in ["computers", "device-compliance", "security", "ea-results", "overview",
+                     "mobile-devices-list"] {
+            let target = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(
+                at: TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"),
+                to: target.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+    }
+
+    private func rules(exclude: Bool) -> DeviceRules {
+        DeviceRules(
+            staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+            certWarningDays: 30, diskLevels: .defaults, excludeUnmanaged: exclude)
+    }
+
+    private func loaded(exclude: Bool, into store: FleetDeviceStore = FleetDeviceStore())
+        async -> FleetDeviceStore {
+        var products = EnvironmentProducts.demo
+        products.products = [.jamfPro]
+        await store.load(
+            workspace: profile, rules: rules(exclude: exclude), demoMode: false, products: products)
+        return store
+    }
+
+    private func count(
+        _ store: FleetDeviceStore, platforms: Set<DevicePlatform>,
+        predicates: [DevicePredicate] = []
+    ) -> Int {
+        let query = store.fleetScope.queryScope(
+            DeviceQuery(platforms: platforms, predicates: predicates))
+        return query.count(in: store.devices, resolved: .none)
+    }
+
+    private func summary(exclude: Bool) throws -> DailySummary {
+        let config = try ConfigLoader.loadFromString(
+            exclude ? "devices:\n  exclude_unmanaged: true\n" : "")
+        let summaries = dataDir.deletingLastPathComponent().appendingPathComponent("summaries")
+        try? FileManager.default.removeItem(at: summaries)
+        let engine = ReportEngine(config: config, dataDir: dataDir)
+        XCTAssertEqual(
+            engine.emitSummaryJSON(
+                summariesDir: summaries,
+                liveKinds: ["computers", "security", "mobile-devices-list"], day: Self.day),
+            .wrote)
+        let file = summaries.appendingPathComponent(
+            "summary_\(SummaryJSONParser.dateFormatter.string(from: Self.day)).json")
+        return try SummaryJSONParser.decode(Data(contentsOf: file))
+    }
+
+    // MARK: - Agreement
+
+    func testTheListCountsAreTheSummarysKeptTotalsWithTheSwitchOn() async throws {
+        let store = await loaded(exclude: true)
+        XCTAssertEqual(store.devices.count, 40, "the store keeps every device")
+        let kept = try summary(exclude: true)
+        XCTAssertEqual(kept.totalDevices, 26)
+        XCTAssertEqual(count(store, platforms: [.macOS]), kept.totalDevices)
+        XCTAssertEqual(kept.mobileDeviceCount, 8)
+        XCTAssertEqual(count(store, platforms: DevicePlatform.mobile), kept.mobileDeviceCount)
+    }
+
+    func testTheListCountsAreTheSummarysTotalsWithTheSwitchOff() async throws {
+        let store = await loaded(exclude: false)
+        let whole = try summary(exclude: false)
+        XCTAssertEqual(count(store, platforms: [.macOS]), 30)
+        XCTAssertEqual(count(store, platforms: [.macOS]), whole.totalDevices)
+        XCTAssertEqual(count(store, platforms: DevicePlatform.mobile), 10)
+        XCTAssertEqual(count(store, platforms: DevicePlatform.mobile), whole.mobileDeviceCount)
+    }
+
+    /// The count-side readers (`UnmanagedKeys`, the mobile partition) and the list's reading
+    /// read the flag through the same functions, so no device is on one side and not the other.
+    func testEveryKeptDeviceHasANotOffReadingAndEveryLeftOutDeviceReadsOff() async {
+        let store = await loaded(exclude: true)
+        let scope = store.fleetScope
+        let leftOut = store.devices.filter { !scope.keeps($0) }
+        XCTAssertEqual(leftOut.count, 6, "four Macs and two mobile devices")
+        XCTAssertTrue(leftOut.allSatisfy { $0.readings[.managed] == FleetDevice.onOff(false) })
+    }
+
+    // MARK: - What the scope leaves alone
+
+    func testTheUnmanagedAndNoBinaryListsAreTheSameOnAndOff() async {
+        let off = await loaded(exclude: false)
+        let on = await loaded(exclude: true)
+        for predicates in [[DevicePredicate.reading(.managed, .off)],
+                           [.reason(.noJamfBinary)], [.reason(.unmanaged)]] {
+            XCTAssertEqual(
+                count(on, platforms: [], predicates: predicates),
+                count(off, platforms: [], predicates: predicates), "\(predicates)")
+        }
+        XCTAssertEqual(count(on, platforms: [.macOS], predicates: [.reading(.managed, .off)]), 4)
+        XCTAssertEqual(count(on, platforms: [.macOS], predicates: [.reason(.noJamfBinary)]), 2)
+    }
+
+    func testAFlipOnlyReDerivesAndKeepsEveryDevice() async {
+        let store = await loaded(exclude: false)
+        let reads = store.factReads
+        let revision = store.revision
+        _ = await loaded(exclude: true, into: store)
+        XCTAssertEqual(store.factReads, reads, "the scope is a rule, not a source")
+        XCTAssertGreaterThan(store.revision, revision)
+        XCTAssertEqual(store.devices.count, 40)
+        XCTAssertTrue(store.fleetScope.excludesUnmanaged)
+    }
+
+    func testTheDefaultRulesAreTheWholeFleet() {
+        XCTAssertFalse(rules(exclude: false).excludeUnmanaged)
+        XCTAssertEqual(FleetDeviceStore().fleetScope, .whole)
+    }
+}

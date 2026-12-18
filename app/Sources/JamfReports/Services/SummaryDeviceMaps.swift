@@ -157,7 +157,7 @@ enum SummaryDeviceMaps {
             seen.computers = result.lastSeen
         }
         if let all = mobileData.map(mobileRows),
-           case let rows = scope.partition(all, managed: { $0.general?.managed }).kept,
+           case let rows = scope.partition(all, managed: MobileSummary.managedFlag(of:)).kept,
            !rows.isEmpty {
             let result = mobile(rows, now: now)
             os.merge(result.osMajor, uniquingKeysWith: +)

@@ -3,7 +3,7 @@ import Foundation
 extension WorkspaceStore {
     /// The rules the device list judges by: the loaded config's stale, contact-gap, certificate
     /// and security values, and the issues block's crossed figures, whose reasons sort first.
-    func deviceRules(overLevel: Set<IssueFigure>) -> DeviceRules {
+    func deviceRules(overLevel: Set<IssueFigure>, scope: FleetScope = .whole) -> DeviceRules {
         let agent = RiskScoringService.configuredAgent(configState.securityAgents)
         return DeviceRules(
             staleRule: configState.staleRule, contactGapDays: configState.contactGapDaysValue,
@@ -14,7 +14,17 @@ extension WorkspaceStore {
             securityAgent: agent.map {
                 .init(column: $0.column, connectedValue: $0.connectedValue)
             },
-            overLevel: overLevel)
+            overLevel: overLevel, excludeUnmanaged: scope.excludesUnmanaged)
+    }
+
+    /// The scope the Devices screens count under: the saved config.yaml (never an unsaved edit),
+    /// read off the main actor; demo mode has no file, so its live setting. An unreadable file
+    /// counts the whole fleet and the read logs it (`FleetScope.load`); the screens do not yet
+    /// say the scope was unknown.
+    func fleetScopeForDevices() async -> FleetScope {
+        if demoMode { return FleetScope(excludesUnmanaged: configState.excludeUnmanaged) }
+        let profile = profile
+        return await Task.detached { FleetScope.load(profile: profile) }.value ?? .whole
     }
 
     /// Loads the device store for the active workspace. The list calls it on appear and when
@@ -22,7 +32,8 @@ extension WorkspaceStore {
     func loadFleetDevices() async {
         dropChangeLogReader()
         let health = await loadOverviewHealth()
-        let rules = deviceRules(overLevel: Set(health.crossed.map(\.figure)))
+        let rules = deviceRules(
+            overLevel: Set(health.crossed.map(\.figure)), scope: await fleetScopeForDevices())
         await fleetDevices.load(
             workspace: profile, rules: rules, demoMode: demoMode, products: environmentProducts)
     }
