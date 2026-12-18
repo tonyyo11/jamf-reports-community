@@ -97,14 +97,14 @@ final class FleetScopeHistoryTests: XCTestCase {
         ] + TrendSeries.Metric.mobileMetrics
             + TrendSeries.MobileFigure.allCases.map { .mobilePlatform("iOS", $0) }
         let conditional: [TrendSeries.Metric] = [
-            .compliance, .fileVault, .sip, .firewall, .gatekeeper, .securityScore,
+            .fileVault, .sip, .firewall, .gatekeeper, .securityScore,
         ]
         for metric in everyMetric {
             let expected: ScopeReach
             if scoped.contains(metric) {
                 expected = metric.isMobile || metric.isPlatformLine ? .mobile : .macs
             } else if conditional.contains(metric) {
-                expected = metric == .compliance ? .compliance : .security
+                expected = .security
             } else {
                 expected = .none
             }
@@ -128,7 +128,7 @@ final class FleetScopeHistoryTests: XCTestCase {
             let expected: ScopeReach = macs.contains(metric) ? .macs
                 : security.contains(metric) ? .security
                 : mobile.contains(metric) ? .mobile
-                : metric == .compliancePct ? .compliance : .none
+                : .none
             XCTAssertEqual(metric.scopeReach, expected, metric.rawValue)
         }
     }
@@ -210,7 +210,15 @@ final class FleetScopeHistoryTests: XCTestCase {
         XCTAssertFalse(MetricAlertEvaluator.sameBasis(.mobileStaleCount, after, before))
     }
 
-    func testTheCompliancProxyIsWholeFleetBothWays() throws {
+    func testTheComplianceFigureIsWholeFleetRealOrProxy() throws {
+        let real = day("2026-12-01")
+        XCTAssertEqual(real.complianceIsProxy, false)
+        XCTAssertTrue(MetricAlertEvaluator.sameBasis(
+            .compliancePct, try real.recording(Self.out), real),
+            "the real figure counts every ea-results row, so a flip changes nothing")
+        XCTAssertEqual(
+            TrendStore.comparablePoints(of: .compliance, in: [real, try real.recording(Self.out)])?
+                .count, 2)
         var proxy = try XCTUnwrap(
             JSONSerialization.jsonObject(
                 with: JSONEncoder().encode(day("2026-12-01"))) as? [String: Any])
@@ -380,7 +388,7 @@ final class FleetScopeHistoryTests: XCTestCase {
         XCTAssertNil(filled.staleRule)
         XCTAssertNil(filled.staleAges)
         XCTAssertNil(filled.securityScore)
-        XCTAssertNil(filled.compliancePct)
+        XCTAssertEqual(filled.compliancePct, 80, "compliance counts whole fleet on both days")
         XCTAssertNil(filled.mobile)
         XCTAssertNil(filled.mobileDeviceCount)
         XCTAssertNil(filled.protectMatched)
@@ -539,10 +547,10 @@ final class FleetScopeHistoryTests: XCTestCase {
             return report.buildAtAGlance(inputs).html
         }
         let across = html(day("2026-12-01"), day("2026-12-08", scope: Self.out))
-        // Security score, on current macOS, stale and compliance count the devices; patch
+        // Security score, on current macOS and stale count the devices; compliance, patch
         // compliance and P0 gaps do not, and keep their comparison.
         XCTAssertEqual(across.components(separatedBy: "Not comparable with the earlier figure")
-            .count - 1, 4, across)
+            .count - 1, 3, across)
         let beside = html(day("2026-12-01", scope: Self.out), day("2026-12-08", scope: Self.out))
         XCTAssertFalse(beside.contains("Not comparable with the earlier figure"), beside)
         XCTAssertFalse(html(day("2026-12-01"), day("2026-12-08"))

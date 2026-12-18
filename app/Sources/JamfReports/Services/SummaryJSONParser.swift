@@ -428,7 +428,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
     func filling(from older: DailySummary) -> DailySummary {
         let differs = scopeDiffers(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false
-        let olderComplianceWins = older.compliancePct != nil && !differs.security
+        // Compliance counts whole fleet on both days (`ScopeReach.none`), so a flip never blocks it.
+        let olderComplianceWins = older.compliancePct != nil
             && (compliancePct == nil || olderIsReal)
         let patchFromOlder = patchPct == nil
         let staleFromOlder = staleCount == nil && !differs.macs

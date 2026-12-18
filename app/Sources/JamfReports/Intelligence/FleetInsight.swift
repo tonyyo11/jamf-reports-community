@@ -233,8 +233,7 @@ extension FleetInsightInput {
             // The proxy and a benchmark's result, or two score definitions, do not compare.
             // "Compliance" alone merged with "Patch compliance" in the model's wording.
             share("Compliance benchmark" + proxy, \.compliancePct,
-                  comparable: previous?.complianceIsProxy == current.complianceIsProxy
-                    && DailySummary.scopeComparable(.compliance, current, previous)),
+                  comparable: previous?.complianceIsProxy == current.complianceIsProxy),
             current.securityScore.map {
                 Fact(label: "Security score", value: .number($0),
                      prior: previous?.securityScoreBasis == current.securityScoreBasis

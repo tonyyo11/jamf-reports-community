@@ -61,8 +61,7 @@ extension HtmlReport {
                        countsBinaryMissing: true),
             FigureSpec(label: complianceLabel(isProxy: current.complianceIsProxy), unit: "%",
                        polarity: .higherIsBetter, read: { $0.compliancePct }, format: percent,
-                       comparable: { $0.complianceIsProxy == $1.complianceIsProxy
-                           && DailySummary.scopeComparable(.compliance, $0, $1) }),
+                       comparable: { $0.complianceIsProxy == $1.complianceIsProxy }),
         ]
     }
 

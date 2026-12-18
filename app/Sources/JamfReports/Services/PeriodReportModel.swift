@@ -154,9 +154,8 @@ struct PeriodReportModel: Sendable {
         "fileVaultPct": .security, "sipPct": .security, "firewallPct": .security,
         "gatekeeperPct": .security, "secureBootPct": .security, "bootstrapPct": .security,
         "xprotectPct": .security, "cvePct": .security, "securityScore": .security,
-        "compliancePct": .compliance,
-        "patchPct": ScopeReach.none, "mscpScorePct": ScopeReach.none,
-        "crowdstrikePct": ScopeReach.none,
+        "compliancePct": ScopeReach.none, "patchPct": ScopeReach.none,
+        "mscpScorePct": ScopeReach.none, "crowdstrikePct": ScopeReach.none,
     ]
 
     static func scopeReach(of metricID: String) -> ScopeReach {

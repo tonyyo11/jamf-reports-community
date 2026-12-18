@@ -114,10 +114,9 @@ enum ScopeReach: Sendable {
     case mobile
     /// A `security` share: scoped unless the day recorded `securityWholeFleet`.
     case security
-    /// The compliance figure: a `security`-style share, except the four-control proxy, which
-    /// is whole fleet (it counts `ea-results` rows, which carry no ID to join).
-    case compliance
-    /// Whole fleet either way (an aggregate, an agent, mSCP, a product's own count).
+    /// Whole fleet either way (an aggregate, an agent, mSCP, a product's own count, and the
+    /// compliance figure: the real one counts `ea-results` rows and the proxy counts every
+    /// `security` device row, so neither is recounted over the kept Macs).
     case none
 }
 
@@ -137,8 +136,6 @@ extension DailySummary {
         case .macs: return macs
         case .mobile: return scope.mobileKey ?? Self.uncountedScope
         case .security: return scope.securityWholeFleet ? "" : macs
-        case .compliance:
-            return complianceIsProxy == true || scope.securityWholeFleet ? "" : macs
         }
     }
 
@@ -155,8 +152,7 @@ extension DailySummary {
     func scopeDiffers(from other: DailySummary) -> (macs: Bool, mobile: Bool, security: Bool) {
         (scopeBasis(.macs) != other.scopeBasis(.macs),
          scopeBasis(.mobile) != other.scopeBasis(.mobile),
-         scopeBasis(.compliance) != other.scopeBasis(.compliance)
-            || scopeBasis(.security) != other.scopeBasis(.security))
+         scopeBasis(.security) != other.scopeBasis(.security))
     }
 }
 
@@ -167,12 +163,11 @@ extension TrendSeries.Metric {
         case .stability, .activeDevices, .stale, .managedDevices, .osCurrent,
              .protectMatched, .securityCloudMatched:
             .macs
-        case .compliance: .compliance
         case .fileVault, .sip, .firewall, .gatekeeper, .securityScore: .security
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
             .mobile
-        case .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers, .protectOpenAlerts,
+        case .compliance, .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers, .protectOpenAlerts,
              .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
              .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk,
              .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
@@ -189,14 +184,13 @@ extension AlertMetric {
         case .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct,
              .securityCloudMatchedPct:
             .macs
-        case .compliancePct: .compliance
         case .fileVaultPct, .sipPct, .firewallPct, .gatekeeperPct, .secureBootPct,
              .bootstrapPct, .xprotectPct, .cvePct, .securityScore:
             .security
         case .mobileOSCurrentPct, .mobilePasscodePct, .mobileSupervisedPct,
              .mobileDataProtectionPct, .mobileStaleCount, .mobileJailbrokenCount:
             .mobile
-        case .patchPct, .mscpScorePct, .actionItemsP0, .protectComputerCount,
+        case .compliancePct, .patchPct, .mscpScorePct, .actionItemsP0, .protectComputerCount,
              .protectOpenAlertCount, .protectHighAlertCount, .protectSignaturesBehindCount,
              .protectAgentBehindCount, .protectDisconnectedCount, .securityCloudDeviceCount,
              .securityCloudHighRiskCount, .serverCredentialDaysLeft, .jamfProNotificationCount,
