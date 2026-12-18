@@ -10,7 +10,8 @@ import Synchronization
 ///
 /// What it does, so the cost stays bounded:
 /// - only summaries without `securityAgentCoverage` are touched, and nothing is read when
-///   none is missing or no agent is configured;
+///   none is missing or no agent is configured; a day that records a fleet scope is left as it
+///   is, since a snapshot's coverage counts every Mac over a total that left some out;
 /// - only the newest `agentBackfillMaxDays` such days that have a snapshot stamped that local
 ///   day (the newest of the day, sync-conflict copies and manifests excluded) are read;
 /// - each snapshot is decoded once per app session: the result, or the fact that it could not
@@ -30,7 +31,8 @@ extension TrendStore {
                   from: workspace.appendingPathComponent("config.yaml"))
         else { return summaries }
         let agents = SecurityScoreInputs.namedAgents(in: config)
-        let days = summaries.filter { $0.securityAgentCoverage == nil }.map(\.date)
+        let days = summaries.filter { $0.securityAgentCoverage == nil && $0.fleetScope == nil }
+            .map(\.date)
         guard !agents.isEmpty, !days.isEmpty else { return summaries }
         // A data_dir the path rules refuse leaves the summaries as recorded.
         guard let dataDir = WorkspacePaths.dataDirOrLog(for: profile, category: .report)
@@ -41,7 +43,8 @@ extension TrendStore {
         let edr = SecurityScoreInputs.edrAgent(in: config)
             .map { SecurityScoreInputs.agentKey($0.name) }
         return summaries.map { summary in
-            guard summary.securityAgentCoverage == nil, let counts = installed[summary.date]
+            guard summary.securityAgentCoverage == nil, summary.fleetScope == nil,
+                  let counts = installed[summary.date]
             else { return summary }
             var coverage: [String: Double] = [:]
             for (name, count) in counts {

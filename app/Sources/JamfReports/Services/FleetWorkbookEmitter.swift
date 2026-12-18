@@ -47,7 +47,8 @@ enum FleetWorkbookEmitter {
 
     private static func buildWorkbook(for model: FleetWorkbookModel, notes: [String]) -> Workbook {
         let wb = Workbook()
-        fleetSummarySheet(wb.addSheet("Fleet Summary"), model, notes: notes)
+        let scopeNote = model.mixedScope.map { ["Note: " + $0] } ?? []
+        fleetSummarySheet(wb.addSheet("Fleet Summary"), model, notes: notes + scopeNote)
         perProfileSheet(wb.addSheet("Per-Profile Breakdown"), model)
         securityPostureSheet(wb.addSheet("Security Posture"), model)
         complianceSheet(wb.addSheet("Compliance"), model)

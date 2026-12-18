@@ -43,7 +43,8 @@ extension HtmlReport {
         return [
             FigureSpec(label: "Security score", unit: "%", polarity: .higherIsBetter,
                        read: { $0.securityScore }, format: { config.percentFormat.numberText($0) },
-                       comparable: { $0.securityScoreBasis == $1.securityScoreBasis }),
+                       comparable: { $0.securityScoreBasis == $1.securityScoreBasis
+                           && DailySummary.scopeComparable(.security, $0, $1) }),
             FigureSpec(label: "P0 security gaps", unit: "", polarity: .lowerIsBetter,
                        read: { $0.actionItemsP0.map(Double.init) },
                        format: { String(format: "%.0f", $0) }, comparable: always),
@@ -51,7 +52,8 @@ extension HtmlReport {
                        read: { $0.patchPct }, format: percent,
                        comparable: { $0.patchPctBasis == $1.patchPctBasis }),
             FigureSpec(label: "On current macOS", unit: "%", polarity: .higherIsBetter,
-                       read: { $0.osCurrentPct }, format: percent, comparable: always),
+                       read: { $0.osCurrentPct }, format: percent,
+                       comparable: { DailySummary.scopeComparable(.macs, $0, $1) }),
             FigureSpec(label: "Stale Macs (>\(staleDays) days)", unit: "",
                        polarity: .lowerIsBetter, read: { $0.staleCount.map(Double.init) },
                        format: { String(format: "%.0f", $0) },
@@ -59,7 +61,8 @@ extension HtmlReport {
                        countsBinaryMissing: true),
             FigureSpec(label: complianceLabel(isProxy: current.complianceIsProxy), unit: "%",
                        polarity: .higherIsBetter, read: { $0.compliancePct }, format: percent,
-                       comparable: { $0.complianceIsProxy == $1.complianceIsProxy }),
+                       comparable: { $0.complianceIsProxy == $1.complianceIsProxy
+                           && DailySummary.scopeComparable(.compliance, $0, $1) }),
         ]
     }
 
