@@ -1214,7 +1214,8 @@ struct SidebarVisibilityCard: View {
     private var hiddenTabsManaged: Bool { ManagedPreference.isForced("hiddenTabs") }
 
     var body: some View {
-        Card(padding: 18) {
+        let core = SettingsView.coreTabNames
+        return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     SectionHeader(title: L("Sidebar Visibility"))
@@ -1229,8 +1230,7 @@ struct SidebarVisibilityCard: View {
                           ? ManagedPreference.note : L("Restore every hidden tab to the sidebar."))
                 }
                 Text(hiddenTabsManaged ? ManagedPreference.note
-                     : L("Hide dashboards you don't use. Core tabs "
-                         + "(\(SettingsView.coreTabNames)) cannot be hidden."))
+                     : L("Hide dashboards you don't use. Core tabs (\(core)) cannot be hidden."))
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                 ForEach(
