@@ -84,6 +84,10 @@ final class FleetScopeTests: XCTestCase {
             computer(id: "3", serial: "OK", remote: false),
         ]
         let keys = try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: []))
+        // Macs 1 and 2 share a serial, so a serial-keyed row keeps both: neither is counted.
+        XCTAssertEqual(keys.macCount, 3)
+        XCTAssertEqual(keys.placedCount, 1)
+        XCTAssertEqual(keys.unmanagedCount, 1)
         XCTAssertEqual(on.keeps(jamfID: nil, serial: "SHARED", keys: keys), .unmatched)
         XCTAssertEqual(on.keeps(jamfID: nil, serial: nil, keys: keys), .unmatched)
         XCTAssertEqual(on.keeps(jamfID: "", serial: " ", keys: keys), .unmatched)

@@ -145,9 +145,13 @@ struct UnmanagedKeys: Sendable {
 
     /// Every Mac either source lists.
     let macCount: Int
-    /// Macs whose flag is false, by `computers` first and `device-compliance` second.
+    /// Macs the join can place by each identifier they carry. The two counts below cover these
+    /// only: a Mac that shares an identifier is `.unmatched` and kept by the rows keyed on it,
+    /// so counting it as left out would make the figures disagree.
+    let placedCount: Int
+    /// Placed Macs whose flag is false, by `computers` first and `device-compliance` second.
     let unmanagedCount: Int
-    /// Macs with no parseable flag in either source.
+    /// Placed Macs with no parseable flag in either source.
     let unknownCount: Int
     /// A source the caller could not read: the counts come from the other one alone, and the
     /// screen says they could not be fully counted.
@@ -185,10 +189,23 @@ struct UnmanagedKeys: Sendable {
             macs.append(ComputerDates(
                 serial: serial, managedState: byComplianceSerial[serial] ?? ""))
         }
-        index = ComputerDateIndex(macs)
+        let index = ComputerDateIndex(macs)
+        let placed = macs.filter { Self.isPlaced($0, in: index) }
+        self.index = index
         macCount = macs.count
-        unmanagedCount = macs.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
-        unknownCount = macs.filter { BinaryMissing.managed($0.managedFlag.text) == nil }.count
+        placedCount = placed.count
+        unmanagedCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
+        unknownCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == nil }.count
+    }
+
+    /// Every identifier the Mac carries resolves to it alone, so a row keyed by either one
+    /// finds it; a Mac with a shared serial is `.unmatched` for a serial-keyed row and stays out
+    /// of the counts.
+    private static func isPlaced(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
+        let id = key(mac.jamfID), serial = key(mac.serial)
+        guard id != nil || serial != nil else { return false }
+        return (id == nil || index.match(jamfID: id, serial: nil) != nil)
+            && (serial == nil || index.match(jamfID: nil, serial: serial) != nil)
     }
 
     fileprivate func result(jamfID: String?, serial: String?) -> FleetScope.KeepResult {
