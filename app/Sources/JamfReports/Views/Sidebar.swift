@@ -4,6 +4,9 @@ struct Sidebar: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Binding var activeTab: Tab
     let mode: SidebarMode
+    /// Replaces what the workspace and the stored choices decide. Only a preview sets it, for a
+    /// workspace kind no demo workspace is (Jamf Protect only).
+    var visibilityOverride: TabVisibility?
     /// Per-user tab visibility — backed by `@AppStorage("hiddenTabs")` at the
     /// app root. The Sidebar filters out hidden items and skips groups that
     /// would render empty so the layout never shows orphan headers.
@@ -24,9 +27,13 @@ struct Sidebar: View {
     /// Newest data-folder mtime per profile, read off the main actor; an absent key is unread.
     @State private var syncedDates: [String: Date?] = [:]
 
+    private var visibility: TabVisibility {
+        visibilityOverride ?? workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+    }
+
     /// Groups filtered by user visibility. Empty groups are dropped entirely.
     private var visibleGroups: [Tab.NavGroup] {
-        let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+        let visibility = visibility
         return Tab.navGroups.compactMap { group in
             let visible = group.items.filter { visibility.isVisible($0) }
             guard !visible.isEmpty else { return nil }
@@ -220,6 +227,7 @@ struct Sidebar: View {
             hoveredItem = hovering ? item : (hoveredItem == item ? nil : hoveredItem)
         }
         .accessibilityLabel(navAccessibilityLabel(for: item))
+        .accessibilityHint(navAccessibilityHint(for: item))
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .help(item.label)
     }
@@ -227,6 +235,14 @@ struct Sidebar: View {
     private func navAccessibilityLabel(for item: Tab) -> String {
         guard let badge = badge(for: item) else { return item.label }
         return "\(item.label), \(badge)"
+    }
+
+    /// A host row names how many sections it opens ("3 sections"); a plain row says nothing.
+    private func navAccessibilityHint(for item: Tab) -> String {
+        guard !item.parts.isEmpty else { return "" }
+        let visibility = visibility
+        let count = item.parts.filter { visibility.isVisible($0) }.count
+        return count == 1 ? L("\(count) section") : L("\(count) sections")
     }
 
     /// Counts what the tab lists. Demo mode counts the demo's own data (its
@@ -464,10 +480,26 @@ struct Sidebar: View {
 
 #Preview("Sidebar, compact") { sidebarPreview(.compact, width: Theme.Metrics.sidebarWidthCompact) }
 
+#Preview("Sidebar, Jamf School") {
+    sidebarPreview(.expanded, width: Theme.Metrics.sidebarWidthExpanded, profile: "meridianedu")
+}
+
+#Preview("Sidebar, Jamf Protect only") {
+    sidebarPreview(
+        .expanded, width: Theme.Metrics.sidebarWidthExpanded,
+        visibility: TabVisibility().limited(to: EnvironmentProducts(
+            products: [.protect], composition: .unknown)))
+}
+
 @MainActor
-private func sidebarPreview(_ mode: SidebarMode, width: CGFloat) -> some View {
-    Sidebar(activeTab: .constant(.overview), mode: mode)
-        .environment(WorkspaceStore(demoMode: true))
+private func sidebarPreview(
+    _ mode: SidebarMode, width: CGFloat, profile: String? = nil,
+    visibility: TabVisibility? = nil
+) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    if let profile { workspace.setProfile(profile) }
+    return Sidebar(activeTab: .constant(.overview), mode: mode, visibilityOverride: visibility)
+        .environment(workspace)
         .frame(width: width, height: 800)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
