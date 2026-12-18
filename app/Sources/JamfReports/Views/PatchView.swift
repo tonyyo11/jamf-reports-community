@@ -245,14 +245,19 @@ struct PatchView: View {
         }
     }
 
-    /// The titles a tile counts: the same ratios `PatchStatusService.Snapshot` counts with.
     /// The Title column's ideal: what the other five columns' `ideals` leave of the card (the
-    /// page's table width less the card's 18 pt padding each side), up to 130.
+    /// page's table width less the card's 18 pt padding each side), between `titleFloor` and
+    /// 130. Below the floor the table scrolls sideways instead.
     nonisolated static func titleWidth(others ideals: [CGFloat]) -> CGFloat {
-        min(130, max(48, PageTableMetrics.pageTableWidth - 2 * 18
+        min(130, max(titleFloor, PageTableMetrics.pageTableWidth - 2 * 18
             - PageTableMetrics.columnsWidth(ideals + [0])))
     }
 
+    /// "Google Chrome" (90 pt) and "Mozilla Firefox" (84) whole in callout medium; at 73 German
+    /// read "Google Ch…".
+    nonisolated static let titleFloor: CGFloat = 96
+
+    /// The titles a tile counts: the same ratios `PatchStatusService.Snapshot` counts with.
     nonisolated static func titles(_ titles: [PatchStatusRow], in filter: TitleFilter?) -> [PatchStatusRow] {
         guard let filter else { return titles }
         return titles.filter { title in
@@ -301,7 +306,8 @@ struct PatchView: View {
                 // on a 640 pt page; the workbook keeps those names. Each header title keeps its
                 // width in any language, and Title gives up what that costs: it takes what the
                 // other five leave of the card (the page's table width less the card's 18 pt
-                // padding each side), so the last column is never the one cut.
+                // padding each side), down to its floor; past that the table scrolls sideways
+                // rather than cut the last column.
                 let latest = PageTableMetrics.headerFit(
                     L("Latest"), min: 56, ideal: 60, max: 72)
                 let released = PageTableMetrics.headerFit(
@@ -312,8 +318,8 @@ struct PatchView: View {
                     L("Compliance"), min: 76, ideal: 80, max: 90)
                 let failures = PageTableMetrics.headerFit(
                     L("Failures"), min: 54, ideal: 56, max: 64)
-                let titleIdeal = Self.titleWidth(
-                    others: [latest, released, behind, compliance, failures].map(\.ideal))
+                let others = [latest, released, behind, compliance, failures].map(\.ideal)
+                let titleIdeal = Self.titleWidth(others: others)
                 Table(sortedTitles) {
                     TableColumn("Title") { title in
                         Text(title.title)
@@ -323,7 +329,7 @@ struct PatchView: View {
                             .help(title.title)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: min(96, titleIdeal), ideal: titleIdeal)
+                    .width(min: Self.titleFloor, ideal: titleIdeal)
 
                     // Seven columns did not fit the card on a 640 pt page, so On Latest is not
                     // drawn here; the workbook keeps it. Ideals plus spacing stay inside the
@@ -399,7 +405,9 @@ struct PatchView: View {
                     }
                     .width(min: failures.min, ideal: failures.ideal, max: failures.max)
                 }
-                .pageTableHeight(rows: sortedTitles.count, rowHeight: PageTableMetrics.textRowHeight)
+                .pageTableHeight(
+                    rows: sortedTitles.count, rowHeight: PageTableMetrics.textRowHeight,
+                    columns: [titleIdeal] + others)
             }
         }
     }
