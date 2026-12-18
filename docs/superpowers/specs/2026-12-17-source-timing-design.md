@@ -203,15 +203,17 @@ The gate is checked twice (class 4):
   `JamfCLIInstaller.installedVersionOffMain`, calls `CollectRouter.runRefusal(profile:operation:
   "Source timing", config:)` for the workspace (P21), and rebuilds the plan from the current
   config. It runs only the ticked kinds that are still in `timeableSources` of the rebuilt plan,
-  each as the login that plan names for it; a ticked kind that dropped out is reported as
-  skipped with its reason, never run.
+  each as the login that plan names for it; a ticked kind that dropped out is never run. It is
+  stored with outcome `skipped`, and the card shows the rebuilt plan's `skipReason` beside it
+  (the record keeps the word only, because that reason is GUI text). A skipped command has no
+  calls, and the card shows that reason in place of its counts.
 
 ## Record format (English, schema 1)
 
 ```
 { "schema": 1, "startedAt": "<ISO8601, the run's one now>", "jamfCLIVersion": "1.38.0",
   "commands": [ { "kind", "product", "command",           // display text, CollectSourcesPlan.command
-                  "outcome": "finished" | "stoppedAtLimit" | "cancelled" | "launchFailed",
+                  "outcome": "finished" | "stoppedAtLimit" | "cancelled" | "launchFailed" | "skipped",
                   "exitCode": Int?, "wallSeconds": Double?, "callsSeen": Int, "droppedLines": Int,
                   "throttleWaitSeconds": Double?,
                   "calls": [ { "method": String?, "path": String?, "page": Int?, "pageSize": Int?,
@@ -251,7 +253,7 @@ All tests use injected stubs. They never run jamf-cli: a stub binary not named `
 - `SourceTimingServiceTests` (stub executor):
   - The run holds the tick lock (pattern of `ManualCollectTickLockTests`).
   - Each command gets `callTimeout` for its kind: 180 s for a server-health kind, 60 minutes for `computers`.
-  - A `runRefusal` at run start runs nothing; a ticked kind missing from the rebuilt plan is reported skipped and not run.
+  - A `runRefusal` at run start runs nothing; a ticked kind missing from the rebuilt plan is not run and is stored with outcome `skipped`.
   - A held lock refuses with `timingInProgress`, and `isCollectRefusal` is true.
   - A timeout outcome keeps the partial calls; cancel stops between and during commands.
   - Nothing is written under `state/`, `automation/logs` or `jamf-cli-data`.
@@ -273,12 +275,17 @@ All tests use injected stubs. They never run jamf-cli: a stub binary not named `
    - Run one Pro list, one parallel Pro report, one Protect list, one School list and the Security Cloud list on NFR and the test School tenant.
    - Scrub hosts to `example.*` and IDs per `app/Tests/JamfReportsTests/Fixtures/README.md`.
    - Commit as `app/Tests/JamfReportsTests/Fixtures/jamf-cli/verbose-1.38.0/<command>.txt`.
+   - Each line is the argv collect runs for that kind (the matrix row plus the quiet flags), with
+     `-v` in front. The Pro, Protect and School rows carry no `--no-input`, and the Security Cloud
+     row does (`Engine/ReportEngine.swift:3273-3297`, `:3381-3382`, `:3750-3752`;
+     `Engine/ReportEngine+SecurityCloud.swift:19`). The Pro computers row uses
+     `computerInventorySections` (`Engine/ReportEngine.swift:3240-3243`), not one section.
    - Paste-ready block (stdout discarded, stderr bounded):
    ```
-   jamf-cli -v -p <nfr-pro-profile> --no-input pro computers list --section GENERAL --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-pro-computers.txt
-   jamf-cli -v -p <nfr-pro-profile> --no-input pro report patch-status --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-pro-patch-status.txt
-   jamf-cli -v -p <nfr-protect-profile> --no-input protect computers list --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-protect-computers.txt
-   jamf-cli -v -p <school-test-profile> --no-input school devices list --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-school-devices.txt
+   jamf-cli -v -p <nfr-pro-profile> pro computers list --section GENERAL,HARDWARE,OPERATING_SYSTEM,USER_AND_LOCATION,SECURITY,DISK_ENCRYPTION,PURCHASING --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-pro-computers.txt
+   jamf-cli -v -p <nfr-pro-profile> pro report patch-status --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-pro-patch-status.txt
+   jamf-cli -v -p <nfr-protect-profile> protect computers list --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-protect-computers.txt
+   jamf-cli -v -p <school-test-profile> school devices list --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-school-devices.txt
    jamf-cli -v -p <nfr-security-profile> --no-input security risk list --output json --no-hints --no-version-check 2>&1 >/dev/null | head -300 > v-security-risk.txt
    ```
    - Files: fixtures only.
@@ -390,9 +397,10 @@ No config key is added: the cap and the limit are constants, so `config.example.
 
 ## Review resolution
 
-The plan review of 2026-12-17 (tree 943e1e0f) found two MUST-FIX and two SHOULD-FIX items here.
-The review text this resolution was written from ends partway through the "gate is checked
-twice" item; anything after it was not seen. Changed:
+The plan review of 2026-12-17 (tree 943e1e0f) found two MUST-FIX and two SHOULD-FIX items here,
+and one CONSIDER. A first pass applied the four from a copy of the review cut off partway
+through the run-start gate item; a second pass checked all five against the whole review
+section and the tree. Changed:
 
 - **MUST-FIX, D1 path templating.** The path rule is now default-deny, as the review gave it:
   keep only lowercase-hyphen words and `vN`; template the rest, and always template the segment
@@ -405,8 +413,17 @@ twice" item; anything after it was not seen. Changed:
   D6, step 6, the class 7 row and the #488 risk call it instead of `collectKindTimeout`, and a
   service test pins both limits.
 - **SHOULD-FIX, D7.** The case is `CLICommand.timing(kind:profile:staleDays:)`; it derives the
-  argv from the four matrices, so it cannot run an arbitrary command. `Source.args` is dropped
-  as no longer needed, and step 2 and the tests follow.
+  argv from the four matrices, so it cannot run an arbitrary command. `staleDays` is added to the
+  review's `.timing(kind:profile:)` because the Pro matrix needs it
+  (`collectCommandMatrix(profile:platformProfile:staleDays:)`, `Engine/ReportEngine.swift:3324-3326`).
+  `Source.args` is dropped as no longer needed, and step 2 and the tests follow.
 - **SHOULD-FIX, "The gate is checked twice" (class 4).** At run start the service re-checks
   `CollectRouter.runRefusal` (added P21), rebuilds the plan from the current config, and runs
-  only ticked kinds still timeable in it.
+  only ticked kinds still timeable in it. Second pass: a dropped kind was "reported as skipped"
+  with no record value for it; the record gains outcome `skipped`, the card shows the rebuilt
+  plan's reason, and the service test says so.
+- **CONSIDER, step 1 (second pass).** The capture lines now use collect's own argv. The review
+  said collect adds no `--no-input`; that holds for the Pro, Protect and School matrices, but the
+  Security Cloud row carries it (`Engine/ReportEngine+SecurityCloud.swift:19`), so that line
+  keeps it. The Pro computers line also used `--section GENERAL` where collect passes the
+  joined `computerInventorySections`; it now passes the same list.
