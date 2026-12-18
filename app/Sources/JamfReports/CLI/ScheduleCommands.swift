@@ -196,11 +196,18 @@ struct Schedules: AsyncParsableCommand {
             guard known.contains(label) else {
                 CLIRun.fail("no schedule with label '\(label)'")
             }
+            // The child exits with the label's outcome code (`runDue`).
             let code = await TickRunner.spawnNow(
                 label: label, wait: true, onLine: CLIRun.printLogLine)
             if code == TickRunner.queuedExitCode {
                 print("queued — another run is in progress; it runs on the next wake")
-                return
+                throw ExitCode(code)
+            }
+            if code == RunOutcome.partial.exitCode(passthrough: 0) {
+                CLIRun.write(
+                    "[partial] schedule '\(label)' finished partial; its Run History names what "
+                        + "is missing\n", to: .standardError)
+                throw ExitCode(code)
             }
             if code != 0 { CLIRun.fail("schedule exited \(code)", code: code) }
         }

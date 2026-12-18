@@ -150,7 +150,7 @@ final class ScheduledRunFailureCardTests: XCTestCase {
             config: try loadConfig(), profile: profile, mode: .snapshotOnly,
             errorDescription: "refused", recorder: recorder, scheduleKey: "a",
             stateRoot: root.appendingPathComponent("card-state"))
-        recorder.finish(exitCode: 1)
+        recorder.finish(outcome: .failed, exitCode: 1)
         let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
         XCTAssertTrue(text.contains("failure webhook notification failed for '\(profile)': HTTP 503"),
                       text)

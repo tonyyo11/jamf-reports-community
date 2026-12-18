@@ -133,7 +133,7 @@ other ten MUST-FIX and SHOULD-FIX gaps from the matrix are smaller:
 | P41 | `--scheduled-run` drops unknown `--tiers` tokens and invalid `--exclude-profiles` names silently, the same class as P32. `CLIRun.parseTiers` does the same for `collect --tiers` and `schedules add --tiers`: unknown tokens are dropped, and when none parse it falls back to every tier. | read-code | `App/HeadlessRun.swift:786-797`; `Services/ProfileService.swift:429-431`; `CLI/JamfReportsCLI.swift:53-59` |
 | P42 | Three CLI sites write to stderr with `FileHandle.standardError.write`, and `CLIRun.write` itself writes with `FileHandle.write`. Those raise an exception on EPIPE once SIGPIPE is ignored. | read-code; the EPIPE exception is documented Foundation behaviour, not run (open) | `CLI/UtilityCommands.swift:99`, `:266`; `CLI/JamfReportsCLI.swift:69-72`, `:112` |
 | P43 | `ProfileOutcome` is `Codable` and stored per Mac in `tick-state.json`; `ScheduleRunOutcome.init(over:)` merges the stored ones with this run's. | read-code | `Services/TickScheduler.swift:130-160`, `:28`, `:349-360` |
-| P44 | The School collect has no nothing-landed marker. When every School source fails with codes `isCollectDead` does not count (exit 2), it prints `[partial] N of N …` and goes on. A Protect-only collect with no report kind landed already throws `collectDead` (exit 1). The Security Cloud-only route is open. | read-code, open | `Engine/ReportEngine.swift:4938-4960`, `:818-820`; `Services/CollectRouter.swift:585-598` |
+| P44 | The School collect has no nothing-landed marker. When every School source fails with codes `isCollectDead` does not count (exit 2), it prints `[partial] N of N …` and goes on. A Protect-only collect with no report kind landed already throws `collectDead` (exit 1). A Security Cloud-only config is refused before any collect (`EnvironmentProfiles.refusal`), so it has no route (read in S7). | read-code | `Engine/ReportEngine.swift:4938-4960`, `:818-820`; `Services/CollectRouter.swift:585-598` |
 | P45 | `CLIRun.fail` writes its message without `LogRedactor.redact`. The scheduled twin of a decode failure redacts (`App/HeadlessRun.swift:402-404`). Whether a YAML decode error quotes the offending line is open. | read-code, open | `CLI/JamfReportsCLI.swift:112-115`; `Engine/ConfigDecoder.swift:1516-1520` (read-reviewer) |
 | P46 | No CLI command tightens workspace permissions. The scheduled path does after a run (`App/HeadlessRun.swift:583`, `:725`), and so does GUI generation. | proven (grep) | `rg -n 'WorkspacePermissionHardener' app/Sources/JamfReports/CLI` finds nothing; `Services/CLIBridge+Generation.swift:257` |
 | P47 | jamf-cli inherits the parent's `HOME` (`Services/CLIBridge.swift:2750`). Under `sudo -u <user>` from a policy with `HOME=/var/root`, jamf-cli would look for its config under `/var/root`. | read-code, open (not run) | `Services/CLIBridge.swift:2745-2755` |
@@ -205,8 +205,10 @@ devices landed, `writeSchoolSummary` returns `.nothingToSummarize` without a lin
 `summaryFailed`, which suppresses the success card, as it does for Jamf Pro. This is one line in
 `Engine/ReportEngine.swift`; `isCollectDead` and every verdict stay untouched, so the retry verdict
 for an exit-2 run does not change (P4). Protect-only already fails with `collectDead`. The
-Security Cloud-only route is read in S7: if it can end with nothing landed and no throw, it gets
-the same line; otherwise the table below is corrected to say what it does.
+Security Cloud-only route was read in S7: there is none. A `profiles:` block naming only
+Security Cloud is refused by `EnvironmentProfiles.refusal` before any collect, so a scheduled run
+is skipped (exit 0, a `refused` record, WARN row) and a direct command exits 1 with no record. It
+needs no marker.
 
 A run whose outcome is failed for nothing landed posts the failure card, through the existing
 one-per-day `cardKey` throttle. Today it posts no card at all (P3).
@@ -689,7 +691,7 @@ running". That is the wrong signal, so `--scheduled-run` gets no heartbeat.
 
 | | Jamf Pro | Jamf School | Protect-only | Security Cloud-only | Demo |
 |---|---|---|---|---|---|
-| Outcome contract (gap 1) | All four outcomes, every entry | `collect` and `generate`: the same contract. Every School source failing with exit 2 gives failed through the new School marker (D1). A scheduled backup with no Protect part is **skipped**, exit 0, row OK as today. A direct `html` or `backup` refusal stays exit 1. | Every source failing already throws `collectDead`: failed, exit 1. Otherwise the same contract. `generate` from cache: same. | Open until S7 reads its route (D1). | No headless runs. The GUI's Run now is off in demo mode. |
+| Outcome contract (gap 1) | All four outcomes, every entry | `collect` and `generate`: the same contract. Every School source failing with exit 2 gives failed through the new School marker (D1). A scheduled backup with no Protect part is **skipped**, exit 0, row OK as today. A direct `html` or `backup` refusal stays exit 1. | Every source failing already throws `collectDead`: failed, exit 1. Otherwise the same contract. `generate` from cache: same. | No route: the config is refused before a collect (D1). A scheduled run is skipped, exit 0, `refused` record, WARN row; a direct command exits 1 with no record. | No headless runs. The GUI's Run now is off in demo mode. |
 | Registration detect (gap 2) | `ticker:` line | Same | Same | Same | Not shown. Nothing registers in demo. |
 | Root refusal (gap 3) | Yes | Yes | Yes | Yes | n/a |
 | Workspace seam (gap 5) | `scaffold` and `collect`, 0700 | `scaffold` and a first `collect` write the School scaffold through `initializeWorkspace(kind:)`, and `collect` routes on the re-read School config | The kind `NewWorkspace.of(profile)` resolves; the scaffold contents are unchanged | Same | n/a |
@@ -952,7 +954,7 @@ Plan review (verdict: ready with changes) and security review, each finding with
 | Plan 2: no carrier to the process boundary | Applied. `RunProgress.outcome` → `ProfileOutcome.outcome` (optional, P43) → `ScheduleRunOutcome.outcome`, worst-of in `init(over:)`; `runDue` returns `failed ? 1 : labelCode`. `TickScheduler.swift` and `ReportEngine+CollectPlan.swift` added to S7. |
 | Plan 3: D6 warn rule has no data | Applied, with a managed-only rule the review did not cover. "Since <registered time>" dropped. |
 | Plan 4: D9(b) ordering | Applied: validate, refusal, lock, `ensureWorkspace`, re-read, refusal, route; collect creating config.yaml is a Changed bullet in S5. |
-| Plan 5: School and Protect-only nothing-landed | Read (P44). School gets the marker (one line in `ReportEngine.swift`; `writeSchoolSummary` prints nothing of its own in that case); Protect-only already fails; Security Cloud-only stays open and is read first in S7. |
+| Plan 5: School and Protect-only nothing-landed | Read (P44). School gets the marker (one line in `ReportEngine.swift`; `writeSchoolSummary` prints nothing of its own in that case); Protect-only already fails; Security Cloud-only has no route (refused first), read in S7. |
 | Plan 6: record disagrees with exit | Applied as D2 (c) and Q4. |
 | Plan 7: backup exit 7 row and card | Made Q5; recommendation keeps today's FAIL row and failure card, because the code says so (P15). No Changed bullet for it under the recommendation. |
 | Plan 8: S7 before S8 | Applied. CLI backup's Protect-short row and bullet moved to S8; the scheduled backup's stays in S7, where the watcher already exists. |

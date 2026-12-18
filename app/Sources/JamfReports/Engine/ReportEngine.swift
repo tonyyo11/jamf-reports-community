@@ -4863,8 +4863,12 @@ struct ReportEngine: Sendable {
         var schoolOutcomes: [CollectOutcome] = []
         var schoolSaved: Set<String> = []
         var unlanded: [String] = []
+        var stopped = false
         for (index, (args, kind)) in commands.enumerated() {
-            if stopsRun(left: commands[index...].map(\.kind), onLine: onLine) { break }
+            if stopsRun(left: commands[index...].map(\.kind), onLine: onLine) {
+                stopped = true
+                break
+            }
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[info] collecting \(kind) for \(profile)"))
             let schoolResult: (Int32, Data)?
@@ -4958,6 +4962,13 @@ struct ReportEngine: Sendable {
             profile: workspace.name, dataDir: dataDir, workspacePaths: workspacePaths,
             landedKinds: schoolSaved, day: now, onLine: onLine)
         reportUnlanded(unlanded, attempted: commands.count, onLine: onLine)
+        // The Jamf Pro collect's nothing-landed line: `writeSchoolSummary` writes nothing and
+        // says nothing when no device landed, and the run would otherwise read as partial. A
+        // stopped run is continued, not failed, as in the Jamf Pro collect.
+        if !stopped, !schoolOutcomes.isEmpty, schoolSaved.isEmpty {
+            onLine(.init(timestamp: Date(), level: .warn, text: "\(summaryNotWrittenMarker) "
+                + "\(noSourceLandedReason) — Trends did not advance"))
+        }
     }
 
     /// `jamf_cli.collect_skip` lists the School device scan.

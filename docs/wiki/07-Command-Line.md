@@ -202,7 +202,8 @@ A few behaviors worth knowing:
   `collect` evaluates metric alerts and posts the `notify:` webhook digest (just like a
   snapshot-only scheduled run); `generate` posts its digest like a jamf-cli-only run (from
   cache, so no alerts). Both record to Run History under a `cli-collect` / `cli-generate`
-  label, and a failure posts the failure card. These signals are best-effort and additive —
+  label, and a failure, or a collect where no source landed, posts the failure card. These
+  signals are best-effort and additive —
   a webhook or recording failure never changes the exit code or the command's stdout. `html`
   does not emit these signals.
 - Every `jamf-reports` subcommand except `verify` first does the background-item setup an app
@@ -303,23 +304,47 @@ jamf-reports check --profile prod
 
 ## Exit codes
 
-Commands exit `0` on success and non-zero on failure, following the `jamf-cli`
-convention where the command passes jamf-cli's exit code through: `backup` exits with
-jamf-cli's own code, so `3` means expired or invalid credentials (re-authenticate the
-profile). `collect`, `generate`, `html`, `device` and the other commands exit `1` on any
-failure, expired credentials included, and print `error: …` or `Error: …` with the cause
-and the re-authentication command. Argument and usage errors exit `64`: a mistyped `--word`, an unknown `--tiers` token on `collect` or `schedules add`, and, on `--scheduled-run`, a missing `--profile` or a `--mode`, `--tiers`, `--label` or `--exclude-profiles` value that does not parse. `jamf-reports --version` prints the version and exits `0`. Exit code `75` means the command did
-not run because a collect, a report or a scheduled run on this Mac holds the lock; run it
-again when that finishes. This makes the commands safe
-to gate on in a shell script:
+Every command and scheduled run ends with one outcome (ok, partial, failed or skipped), and the
+exit code says which:
+
+| Code | Meaning |
+|---|---|
+| 0 | ok, or skipped (a scheduled run that its configuration says not to do: another product's profile, a peer collected recently, a School backup with no Protect part) |
+| 1 | failed (a collect where no source landed included), or a direct command refused for another product, or run as root |
+| 2-6, 8 | `backup` only: jamf-cli's own code (3 = expired or invalid credentials; re-authenticate the profile) |
+| 7 | partial: some sources, sheets or a scheduled backup's Protect part did not land, and what did land is written. From `backup` alone, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point. |
+| 64 | usage |
+| 75 | not run: another collect, report or scheduled run holds the lock (`schedules run`: queued for the next wake) |
+
+A partial run prints a `[partial] …` line on stderr. A failed run prints `error: …` with the
+cause and, for expired credentials, the re-authentication command; a `backup` that timed out
+exits `1`. Usage errors (`64`) are a mistyped `--word`, an unknown `--tiers` token on `collect`
+or `schedules add`, and, on `--scheduled-run`, a missing `--profile` or a `--mode`, `--tiers`,
+`--label` or `--exclude-profiles` value that does not parse. `jamf-reports --version` prints the
+version and exits `0`.
+
+`collect`, `generate`, `html`, `backup` and `--scheduled-run` take the lock and exit `75` when it
+is held. `schedules run` prints a "queued" line and exits `75`; the run happens at the background
+item's next wake. `schedules run <label>`, `--scheduled-run` and `--tick --now <label>` exit with
+the run's own code. A plain `--tick` wake keeps `0`, `1` (a tick-state stamp could not be written)
+and `75`, since launchd is its only reader. Read-only commands such as `check` and `device` take
+no lock.
+
+Every run with a record also writes `outcome` to `<workspace>/automation/<label>_status.json`,
+and the last line of its log ends with `outcome=<value>`. Scripts that need more than the code
+read `outcome`, not `success`.
+
+Run a report after a collect that landed something, partial included:
 
 ```sh
-jamf-reports collect --profile prod && jamf-reports generate --profile prod
+jamf-reports collect --profile my-tenant; rc=$?
+[ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] && jamf-reports generate --profile my-tenant
 ```
 
-`collect`, `generate`, `html`, `backup` and `--scheduled-run` take the lock and exit `75`
-when it is held; `schedules run` instead prints a "queued" line and exits `0` when another run holds
-the lock, and the run happens at the background item's next wake. Read-only commands such as `check` and `device` take no lock.
+From a Jamf policy, which runs as root, run the CLI as the logged-in user with
+`launchctl asuser <uid> sudo -H -u <user> jamf-reports …` and exit with its code. A `7` then
+shows as a failed policy with the `[partial]` line in the policy log; that is intended. A
+script that wants partial to pass maps `7` to `0` itself.
 
 ## Scheduling
 

@@ -421,16 +421,20 @@ final class ExistingCLISetupFlow {
                     "First-collect run recorder unavailable — this run will not appear in Run History"
                 )
             }
+            let honesty = CollectHonestyWatcher()
             do {
                 let exit = try await CLIBridge().collect(profile: profile, force: true) { line in
+                    honesty.observe(line.text)
                     recorder?.record(line.text)
                     onLine(line)
                 }
-                recorder?.finish(exitCode: exit)
+                recorder?.finish(
+                    outcome: honesty.outcome(exitCode: exit, skipped: honesty.stoodDown),
+                    exitCode: exit)
                 return exit
             } catch {
                 recorder?.record("[error] \(error.englishDescription)")
-                recorder?.finish(exitCode: 1)
+                recorder?.finish(outcome: .failed, exitCode: 1)
                 throw error
             }
         }

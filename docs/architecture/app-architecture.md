@@ -545,8 +545,19 @@ workspace write, print the reason once on stderr through `CLIRun.fail` and exit 
 bridge's own `onLine` as well would print it twice, and a refusal that falls through to the bridge
 reaches ArgumentParser as `Error: …`. `school-check` refuses a workspace without `school_cli`
 the same way. `--scheduled-run` and the tick instead log `[skip]` and exit 0, so nothing
-retries. Only exit codes the bridge returns (`backup` passes jamf-cli's) reach the shell;
-an error thrown out of `run()`, `ReportEngine.authExpired` included, exits 1, never 3.
+retries. **Outcome contract (3.0).** Every run ends with one `RunOutcome` (ok, partial, failed,
+skipped; `RunOutcome.decide`, first rule wins), carried on `RunProgress`, `ProfileOutcome` and
+`ScheduleRunOutcome` (a multi-profile run takes the worst). `exitCode(passthrough:)` maps it at
+the process boundary only (`scheduledRun`, `runDue` for the `--tick --now` label, the CLI
+commands through `CLIRun.finish`): ok and skipped 0, partial 7, failed the passed code or 1
+(`-2` becomes 1). `ScheduleRunOutcome.exitCode` stays the internal code the retry rules read.
+Records write `outcome`, and a failed one `success` false with its code; the footer
+`[info] exit N after Ns outcome=<x>` is read by whole-line match only (`RunFooter`). Readers
+take `outcome` first and keep the older rules for a record without one. A collect where no
+source landed (`CollectHonestyWatcher.nothingLanded`: the `noSourceLandedReason` marker with no
+`not due (last: ` skip in the run; School writes the marker too) is failed. Only exit codes the
+bridge returns (`backup` passes jamf-cli's) reach the shell; an error thrown out of `run()`,
+`ReportEngine.authExpired` included, exits 1, never 3.
 `schedules list` prints the effective mode (`Schedules.List.effectiveMode`).
 
 **xlsx + HTML only — no PDF.** PDF generation uses `WKWebView`, which needs an

@@ -167,6 +167,20 @@ enum CLIRun {
         return result
     }
 
+    /// Ends a command whose run finished with `outcome` (wiki 07 "Exit codes"): ok and skipped
+    /// return, partial writes `[partial] <partial>` to stderr and exits 7, failed fails with
+    /// `failed` and exits 1. Call after the tick lock is given back: it can end the process.
+    static func finish(_ outcome: RunOutcome, partial: String, failed: String) throws {
+        switch outcome {
+        case .ok, .skipped: return
+        case .partial:
+            write(LogRedactor.redact("[partial] " + partial) + "\n", to: .standardError)
+            throw ExitCode(outcome.exitCode(passthrough: 0))
+        case .failed:
+            fail(failed, code: outcome.exitCode(passthrough: 1))
+        }
+    }
+
     /// Print an error to stderr and exit with the given code (jamf-cli convention).
     static func fail(_ message: String, code: Int32 = 1) -> Never {
         // A Jamf policy recipe stores CLI stderr as a policy log on the server.

@@ -217,6 +217,17 @@ final class ProBackupTests: XCTestCase {
         XCTAssertFalse(BackupMaintenance.hasScheduledJamfProBackup(profile: ctx.profile))
     }
 
+    /// A skipped backup schedule is stamped in `lastSucceeded`, which ends its retries; it leaves
+    /// no folder with a Jamf Pro part, so it is still no history (D5).
+    func test_aSkippedBackupScheduleOnRecordIsNoHistory() throws {
+        let ctx = try makeContext(config: shared)
+        XCTAssertFalse(BackupMaintenance.hasScheduledJamfProBackup(
+            profile: ctx.profile, backupRanHere: { _ in true }))
+        try addHistory(ctx, "20260101T010101", pro: "skipped")
+        XCTAssertFalse(BackupMaintenance.hasScheduledJamfProBackup(
+            profile: ctx.profile, backupRanHere: { _ in true }))
+    }
+
     func test_aFailedBackupLaunchLeavesNoStagingFolder() async throws {
         let ctx = try makeContext(config: nil)
         try FileManager.default.setAttributes(

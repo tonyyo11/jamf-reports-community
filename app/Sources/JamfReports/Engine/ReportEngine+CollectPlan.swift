@@ -58,7 +58,8 @@ extension ReportEngine {
             case .tierNotSelected(let tier):
                 return "tier \(tier.rawValue) not selected"
             case .notDue(let lastRun, let cadence):
-                return "not due (last: \(collectLogDateLabel(lastRun)), cadence: \(cadence.label))"
+                return "\(Self.notDueDetailPrefix)\(collectLogDateLabel(lastRun)), "
+                    + "cadence: \(cadence.label))"
             case .repeatedTimeouts(let retryAfter):
                 return "timed out \(WorkspaceStore.repeatedTimeoutsBeforeBackoff) runs in a row; "
                     + "next automatic try after \(collectLogDateLabel(retryAfter)) "
@@ -103,6 +104,10 @@ extension ReportEngine {
         }
 
         /// A cadence skip, the only kind that says the server answered recently.
+        /// Starts a not-due skip's detail; `CollectHonestyWatcher` reads it as proof the server
+        /// answered recently. The device scan's own not-due line is a different form.
+        static let notDueDetailPrefix = "not due (last: "
+
         var isNotDue: Bool {
             if case .notDue = self { return true }
             return false
@@ -251,6 +256,7 @@ extension ReportEngine {
             var protectOnly = false
             var ranToEnd = false
             var refused = false
+            var outcome: RunOutcome?
         }
         private let state = Mutex(State())
 
@@ -274,6 +280,12 @@ extension ReportEngine {
         var refused: Bool {
             get { state.withLock { $0.refused } }
             set { state.withLock { $0.refused = newValue } }
+        }
+        /// The outcome the scheduled run decided where it finished its record; nil when it
+        /// returned before that (an invalid profile name), which reads as derived from its exit.
+        var outcome: RunOutcome? {
+            get { state.withLock { $0.outcome } }
+            set { state.withLock { $0.outcome = newValue } }
         }
         /// A run that stopped for any reason (a stop the tick does not continue included) is cut
         /// short, whatever it set before the stop.

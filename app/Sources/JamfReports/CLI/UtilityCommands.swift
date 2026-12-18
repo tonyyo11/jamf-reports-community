@@ -42,11 +42,12 @@ struct Backup: AsyncParsableCommand {
             return code
         }
         // Explain the exit code (cause + remediation) rather than printing a bare
-        // integer — same translation the GUI and the scheduled path use.
+        // integer — same translation the GUI and the scheduled path use. jamf-cli's own code
+        // passes through; a timeout's -2 exits 1, not 254.
         if code != 0 {
             CLIRun.fail(
-                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"), code: code
-            )
+                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"),
+                code: RunOutcome.failed.exitCode(passthrough: code))
         }
     }
 }

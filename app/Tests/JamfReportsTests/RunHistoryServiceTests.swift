@@ -55,10 +55,10 @@ final class RunHistoryServiceTests: XCTestCase {
     }
 
     func testExitCodeParserHandlesSignedValues() {
-        XCTAssertEqual(RunHistoryService.exitCode(from: "[info] exit 0 after 1s"), 0)
-        XCTAssertEqual(RunHistoryService.exitCode(from: "[info] exit 2 after 1s"), 2)
-        XCTAssertEqual(RunHistoryService.exitCode(from: "[info] exit -1 after 1s"), -1)
-        XCTAssertNil(RunHistoryService.exitCode(from: "[info] exited normally"))
+        XCTAssertEqual(RunFooter.parse("[info] exit 0 after 1s")?.exitCode, 0)
+        XCTAssertEqual(RunFooter.parse("[info] exit 2 after 1s")?.exitCode, 2)
+        XCTAssertEqual(RunFooter.parse("[info] exit -1 after 1s")?.exitCode, -1)
+        XCTAssertNil(RunFooter.parse("[info] exited normally"))
     }
 
     // MARK: - A crashed run must never fabricate exit 0 / .ok
@@ -78,7 +78,7 @@ final class RunHistoryServiceTests: XCTestCase {
     func testExitCodeIgnoresAnExitTokenInsideAWarningLine() throws {
         let warn = "[warn] patch-device-failures: jamf-cli could not fetch device_failures: "
             + "exit 0 upstream"
-        XCTAssertNil(RunHistoryService.exitCode(from: warn))
+        XCTAssertNil(RunFooter.parse(warn))
         let logURL = try writeLog("[info] started\n\(warn)\n")
         let (exitCode, _, _) = RunHistoryService.parseLogTail(from: logURL)
         XCTAssertNil(exitCode, "a crashed run with server text in its tail must not read as exit 0")

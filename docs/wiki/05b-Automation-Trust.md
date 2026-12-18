@@ -37,9 +37,9 @@ dead-man coverage, add the schedule to the app instead — the Automation screen
 ## The data freshness strip
 
 The dead-man switch asks whether the schedule fired. This asks a different question:
-**did the data actually land?** A run can fire, exit 0, and still leave one source months
-stale — a per-source failure is a warning in the run log and never reaches the run's exit
-code. Before 2.7.0 that degradation was only visible on whichever screen happened to read
+**did the data actually land?** A run can fire, exit 7 (partial), and leave one source
+months stale: the run log names the source, and the exit code says only that something did
+not land. Before 2.7.0 that degradation was only visible on whichever screen happened to read
 that source.
 
 The strip sits across the top of the window on **every** screen, so you no longer have to

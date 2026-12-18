@@ -48,6 +48,24 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         }
     }
 
+    /// Exit 2 is no outage evidence (`isCollectDead`), so the run does not throw; the School
+    /// marker makes it failed instead of partial (D1).
+    func testSchoolRunWhereEverySourceExitsTwoSaysNothingLanded() async throws {
+        try installStub(executable: true, exitCode: 2)
+        let stub: URL = bin
+        let seen = LineBox()
+        let watcher = CollectHonestyWatcher()
+        try await ReportEngine.schoolCollect(
+            workspace: WorkspaceID(validating: profile),
+            profile: profile, workspacePaths: WorkspacePaths.self, force: true,
+            locateJamfCLI: { stub }, onLine: { seen.append($0); watcher.observe($0.text) })
+        XCTAssertTrue(seen.texts.contains {
+            $0.hasPrefix("\(ReportEngine.summaryNotWrittenMarker) "
+                + ReportEngine.noSourceLandedReason)
+        }, "\(seen.texts)")
+        XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .failed)
+    }
+
     /// UNCAPTURED fixture: go-keyring's error shape, printed on stderr only.
     private func installLockedKeychainStub() throws {
         let body = "#!/bin/sh\necho 'Error: reading keychain item jamf-cli/p/client-secret: "
