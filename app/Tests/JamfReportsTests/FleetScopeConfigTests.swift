@@ -129,6 +129,44 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertTrue(text.contains("future_key: 3"))
     }
 
+    // MARK: - The saved-file reader
+
+    func testTheSavedFileReaderTellsAMissingFileFromOneItCannotRead() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        var warnings: [String] = []
+        XCTAssertEqual(
+            DeviceInventoryService.configMapping(root: root, warnings: &warnings)?.count, 0,
+            "no config.yaml is the defaults, which read as off")
+        XCTAssertTrue(warnings.isEmpty)
+
+        let file = root.appendingPathComponent("config.yaml")
+        try "devices:\n  exclude_unmanaged: true\n".write(to: file, atomically: true, encoding: .utf8)
+        let mapping = try XCTUnwrap(DeviceInventoryService.configMapping(root: root, warnings: &warnings))
+        XCTAssertTrue(FleetScope(raw: mapping).excludesUnmanaged)
+
+        try "- not\n- a mapping\n".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings),
+                     "bad YAML is not off")
+        XCTAssertEqual(warnings.count, 1)
+
+        warnings = []
+        let padding = String(repeating: "# pad\n", count: 60_000)
+        try (padding + "devices:\n  exclude_unmanaged: true\n")
+            .write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings),
+                     "a file over the size limit is not off")
+        XCTAssertEqual(warnings.count, 1, "the size refusal is named once")
+    }
+
+    func testAFolderWhereTheFileShouldBeIsNotOff() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("config.yaml"), withIntermediateDirectories: true)
+        var warnings: [String] = []
+        XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings))
+        XCTAssertFalse(warnings.isEmpty)
+    }
+
     private func workspaceRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("JamfReportsTests-\(UUID().uuidString)", isDirectory: true)

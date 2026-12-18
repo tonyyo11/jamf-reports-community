@@ -12,9 +12,17 @@ struct FleetScope: Sendable, Equatable {
     static let whole = FleetScope(excludesUnmanaged: false)
 
     /// The saved config.yaml only, read the way the decoder reads it (`true` and `false` in any
-    /// case, quoted or not; anything else is off). Never an unsaved edit.
-    static func load(profile: String) -> FleetScope {
-        FleetScope(raw: DeviceInventoryService.savedConfigMapping(profile: profile))
+    /// case, quoted or not; anything else is off). Never an unsaved edit. nil when the file is
+    /// there and cannot be read: the caller says the scope could not be read, since a silent
+    /// "off" would count every device while the admin believes the switch is on.
+    static func load(profile: String) -> FleetScope? {
+        guard let raw = DeviceInventoryService.savedConfigMapping(profile: profile) else {
+            AppLogger.event(
+                .platform, .error,
+                "devices.exclude_unmanaged: config.yaml could not be read, so the fleet scope is unknown")
+            return nil
+        }
+        return FleetScope(raw: raw)
     }
 
     /// From a `ConfigLoader.rawMapping`.
