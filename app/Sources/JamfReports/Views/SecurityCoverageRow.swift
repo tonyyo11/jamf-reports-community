@@ -52,7 +52,7 @@ struct SecurityCoverageRow: View {
 
     @ViewBuilder
     private func layerRow(_ layer: SecurityCoverage.LayerFigure) -> some View {
-        let name = DeviceListText.layerName(layer.layer)
+        let name = DeviceListText.listedInName(layer.layer)
         switch layer.result {
         case .figure(let figure):
             figureRow(name, figure)

@@ -14,4 +14,9 @@ final class OutreachViewTests: XCTestCase {
         XCTAssertFalse(OutreachView.showsCollectBanner(
             loadedSource: "a", dataSource: "a", demoMode: true))
     }
+
+    func testTheFallbackSerialCellShowsADashForAMissingSerial() {
+        XCTAssertEqual(OutreachView.fallbackSerial(""), "—")
+        XCTAssertEqual(OutreachView.fallbackSerial("C02XK1ZZJGH5"), "C02XK1ZZJGH5")
+    }
 }

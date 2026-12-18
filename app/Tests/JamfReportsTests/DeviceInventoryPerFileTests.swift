@@ -1,0 +1,109 @@
+import XCTest
+@testable import JamfReports
+
+/// The Mac loader has one body for the newest files and for a day's rows (change log step 2):
+/// `records(computerRows:complianceRows:…)` is what `load` runs, so the two cannot drift.
+final class DeviceInventoryPerFileTests: XCTestCase {
+
+    private var root: URL!
+    private let profile = "perfile"
+
+    override func setUpWithError() throws {
+        root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("jrc-perfile-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(profile, isDirectory: true),
+            withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private var dataDir: URL {
+        root.appendingPathComponent(profile, isDirectory: true)
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+    }
+
+    /// The captured Mac and compliance files, copied under stamped names where `load` looks.
+    private func installCapturedFiles() throws {
+        let fixtures = TestFixtures.dir("jamf-cli-data")
+        for (kind, name, stamped) in [
+            ("computers", "computers-v4/computers-v4.json", "computers_20260901T090000.json"),
+            ("device-compliance", "device-compliance/device-compliance.json",
+             "device-compliance_20260901T090000.json"),
+        ] {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try TestFixtures.copyFile(
+                fixtures.appendingPathComponent(name), to: folder.appendingPathComponent(stamped))
+        }
+    }
+
+    /// Pinned on the code before `records` existed: the refactor moves the merge, not its result.
+    func testNewestLoadIsUnchangedOnExistingFixtures() throws {
+        try installCapturedFiles()
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(snapshot.devices.count, 104)
+        XCTAssertEqual(snapshot.warnings, [])
+        XCTAssertEqual(snapshot.unreadable, [:])
+        XCTAssertEqual(snapshot.sourceFiles.map { URL(fileURLWithPath: $0).lastPathComponent },
+                       ["computers_20260901T090000.json", "device-compliance_20260901T090000.json"])
+        let labs = snapshot.devices.filter { $0.name.hasPrefix("Lab-Mac-") }
+            .sorted { $0.name < $1.name }
+        XCTAssertEqual(labs.map(\.id),
+                       ["serial:fxtr0021aa", "serial:fxtr0022aa", "serial:fxtr0023aa"])
+        XCTAssertEqual(labs.map(\.serial), ["FXTR0021AA", "FXTR0022AA", "FXTR0023AA"])
+        XCTAssertEqual(Set(labs.map(\.source)), ["computers_20260901T090000.json"])
+        XCTAssertEqual(labs.map(\.lastContact),
+                       ["2022-04-11T09:15:42.318Z", "2024-03-18T13:02:51.447Z", ""])
+        XCTAssertTrue(labs.allSatisfy(\.stale))
+        XCTAssertEqual(snapshot.devices.first?.id, "name:backancient")
+    }
+
+    private func rows(_ url: URL) throws -> [[String: Any]] {
+        let data = try Data(contentsOf: url)
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+    }
+
+    func testRowsEntryPointEqualsNewestFileLoad() throws {
+        try installCapturedFiles()
+        let computers = dataDir.appendingPathComponent(
+            "computers/computers_20260901T090000.json")
+        let compliance = dataDir.appendingPathComponent(
+            "device-compliance/device-compliance_20260901T090000.json")
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertFalse(snapshot.devices.isEmpty)
+
+        let merger = DeviceInventoryService.records(
+            computerRows: try rows(computers), complianceRows: try rows(compliance),
+            snapshotDate: Date(), staleThresholdDays: snapshot.staleDays,
+            computersSource: computers.lastPathComponent,
+            complianceSource: compliance.lastPathComponent)
+        // `load` sorts by risk and restates stale under the config's rule: the same two steps.
+        let rule = StaleRule(days: snapshot.staleDays, basis: snapshot.staleBasis)
+        let fromRows = merger.records.map {
+            DeviceInventoryService.restatingStale($0, rule: rule)
+        }
+        XCTAssertEqual(Set(fromRows.map(\.id)).count, fromRows.count)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: fromRows.map { ($0.id, $0) }),
+                       Dictionary(uniqueKeysWithValues: snapshot.devices.map { ($0.id, $0) }))
+        XCTAssertEqual(DeviceInventoryService.leftOutWarnings(merger.leftOutRows),
+                       snapshot.warnings)
+    }
+
+    /// Two rows no identifier can tell apart are left out and counted under the file's name,
+    /// the same warning the newest-file load gives.
+    func testRowsEntryPointCountsLeftOutRowsUnderTheSourceName() {
+        let row: [String: Any] = ["name": "Twin", "serial": "S1"]
+        let twin: [String: Any] = ["name": "Twin", "serial": "S2"]
+        let sameName: [String: Any] = ["name": "Twin"]
+        let merger = DeviceInventoryService.records(
+            computerRows: [], complianceRows: [row, twin, sameName], snapshotDate: Date(),
+            complianceSource: "device-compliance_x.json")
+        XCTAssertEqual(merger.records.count, 2)
+        XCTAssertEqual(merger.leftOutRows, ["device-compliance_x.json": 1])
+    }
+}

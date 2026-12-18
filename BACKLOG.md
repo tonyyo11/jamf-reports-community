@@ -9,7 +9,7 @@ nothing is tracked in two places.
 
 ## Open epics
 
-- [Epic: Jamf Pro 11.32–11.34 API — action logs, Apple Vision Pro, and inventory fields not read yet](https://github.com/tonyyo11/jamf-reports-community/issues/390)
+- [Epic: Jamf Pro 11.32–11.35 API — action logs, Apple Vision Pro, and inventory fields not read yet](https://github.com/tonyyo11/jamf-reports-community/issues/390)
 - [Epic: 2.13 — server and admin health, new sources, change and aging views, micro-refresh and Automation](https://github.com/tonyyo11/jamf-reports-community/issues/421)
 
 Closed epics are not listed here — see the

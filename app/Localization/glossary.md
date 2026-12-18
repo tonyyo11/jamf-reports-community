@@ -62,3 +62,7 @@ config.yaml and every config key, command, flag, path and file name, anything in
 | demo mode | mode démo | modo demo | Demomodus | modo de demonstração | modalità demo | デモモード |
 | Settings (app) | Réglages | Ajustes | Einstellungen | Ajustes | Impostazioni | 設定 |
 | Login Items (macOS) | Ouverture | Ítems de inicio | Anmeldeobjekte | Itens de Início | Elementi login | ログイン項目 |
+| Timeline (device page) | Chronologie | Cronología | Zeitverlauf | Linha do tempo | Cronologia | タイムライン |
+| change log | journal des changements | registro de cambios | Änderungsprotokoll | registro de alterações | registro delle modifiche | 変更ログ |
+| rebuilt (a day) | reconstitué | reconstruido | neu aufgebaut | reconstruído | ricostruito | 再構築 |
+| Changed (filter) | Modifié | Con cambios | Geändert | Alterado | Modificati | 変更あり |

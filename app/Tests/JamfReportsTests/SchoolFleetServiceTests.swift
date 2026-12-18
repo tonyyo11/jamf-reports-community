@@ -154,3 +154,36 @@ extension SchoolFleetServiceTests {
                        [serial: "North Campus"])
     }
 }
+
+extension SchoolFleetServiceTests {
+    func test_locationsFromRowsEqualsLoadLocations() throws {
+        try write(SchoolRows.json([
+            SchoolRows.row("school-locations", 1, ["id": 4, "name": "North Campus"]),
+            SchoolRows.row("school-locations", 2, ["id": 5], omitting: ["name"]),
+            SchoolRows.row("school-locations", 3, ["id": 6], omitting: ["name"],
+                           malformed: ["locationName": "Annex"]),
+            SchoolRows.row("school-locations", 4, omitting: ["id"]),
+        ]), kind: "school-locations")
+        let loaded = SchoolFleetService.loadLocations(dataDir: dataDir)
+        XCTAssertEqual(loaded, ["4": "North Campus", "6": "Annex"])
+
+        let folder = dataDir.appendingPathComponent("school-locations", isDirectory: true)
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil).first)
+        let rows = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]])
+        XCTAssertEqual(SchoolFleetService.locations(rows: rows), loaded)
+    }
+
+    func test_devicesSnapshotFromRowsEqualsTheFileLoad() throws {
+        let rows = [SchoolRows.device(1), SchoolRows.device(2, ["inTrash": true])]
+        try write(SchoolRows.json(rows), kind: SchoolFleetService.devicesKind)
+        let loaded = SchoolFleetService.load(dataDir: dataDir)
+        let date = try XCTUnwrap(loaded.devicesDate)
+        let fromRows = SchoolFleetService.devicesSnapshot(rows: rows, date: date)
+        XCTAssertEqual(loaded.devices.count, 1)
+        XCTAssertEqual(fromRows.devices.map(\.id), loaded.devices.map(\.id))
+        XCTAssertEqual(fromRows.trashedCount, loaded.trashedCount)
+        XCTAssertEqual(fromRows.devicesDate, loaded.devicesDate)
+    }
+}

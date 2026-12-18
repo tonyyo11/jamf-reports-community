@@ -43,6 +43,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     private struct ReadCaches {
         var points: [TrendSeries.Metric: [TrendPoint]] = [:]
         var offers: [TrendSeries.Metric: Bool] = [:]
+        var runs: [TrendSeries.Metric: [UnrecordedRun]] = [:]
     }
     /// The platforms that head the Trends picker, over all loaded history and not the shown
     /// range. Stored, not computed: the picker reads it in a view body.
@@ -74,6 +75,30 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     var summaryCount: Int { allSummaries.count }
     /// The oldest summary's `yyyy-MM-dd`; nil with none.
     var oldestSummaryDay: String? { allSummaries.map(\.date).min() }
+
+    /// The oldest loaded summary's date, over all history and not the shown range.
+    var firstSummaryDate: Date? { allSummaries.map(\.parsedDate).min() }
+
+    /// The first date any loaded summary carries `metric`; nil when none does.
+    func firstRecordedDate(metric: TrendSeries.Metric) -> Date? {
+        UnrecordedRunCounter.firstRecordedDate(of: metric, in: allSummaries)
+    }
+
+    /// The runs of loaded summaries, after the figure's first recorded day, that lack it. Reads
+    /// all history; kept until a summary list changes, as the picker and the hero both ask.
+    func unrecordedRuns(metric: TrendSeries.Metric) -> [UnrecordedRun] {
+        if let kept = readCaches.runs[metric] { return kept }
+        let built = UnrecordedRunCounter.unrecordedRuns(
+            of: metric, in: allSummaries, gaps: UnrecordedRunCounter.gaps(in: allSummaries))
+        readCaches.runs[metric] = built
+        return built
+    }
+
+    /// The distinct dates of the summaries in the shown range, whether or not they carry the
+    /// figure: what "No snapshots" spans are measured over.
+    var summaryDatesInRange: [Date] {
+        Set(filteredSummaries.map(\.parsedDate)).sorted()
+    }
 
     private(set) var currentProfile: String?
     private(set) var currentRange: TrendRange = .w4

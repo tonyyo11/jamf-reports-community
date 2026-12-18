@@ -61,6 +61,31 @@ the line in the log. The quiet forms are a loop over rows that turned out empty,
 text that appears either way, and a nil check on a path that returns nil for every input. When
 in doubt, break the code and run the test: it has to fail.
 
+## A failing golden
+
+A golden test fails when the code's output no longer equals a committed expectation
+(`GoldenFleetTests`, `YAMLParseCharacterizationTests`, `EnvironmentProfilesGoldenTests`, the
+workbook and HTML goldens). Regenerating it, for example with `JRC_UPDATE_PARSE_GOLDENS=1`, writes
+whatever the code now produces, so it turns a bug green. Triage first:
+
+1. Run the failing test on the base ref and on the head (`tip-test --filter <Suite>` on each).
+2. Fails on the head only: the change moved the output. Run `format-diff` between the two refs.
+   A deliberate change gets a CHANGELOG Changed bullet and the golden is regenerated with the
+   one-line diff quoted in the commit body. A change nobody meant is a bug: fix the code.
+3. Fails on both: the golden is stale, or a live bug has been hiding. Keep the case, rewrite the
+   expectation by hand from the source of truth (a captured fixture, a hand computation), and name
+   the epic issue when it was a bug.
+4. An agent never regenerates a golden to get green; it reports the diff and which case it is.
+
+## Checklist classes held by tests
+
+`ChecklistClassScanTests` holds checklist class 5 (a raw file read outside `BoundedFile`) and the
+literal font, color and radius part of class 20 (in `Views/`) as per-file counts in
+`ChecklistScanBaselines`. A count above its baseline fails the test. Fix the new site, or add it
+to the baseline and say why in the PR body. Class 19 is held the same way by
+`PercentFormatTests.testNoPercentageIsPrintedOutsideTheFormatter`. Class 2 stays with review: its
+grep cannot tell decoded data from a UI default, and almost every hit lacks a comment.
+
 ## Fixture Provenance
 
 The committed fixtures used by the suite are synthetic demo-tenant data, fabricated for

@@ -169,6 +169,12 @@ struct StaleRule: Sendable, Equatable {
         return age > .days(days)
     }
 
+    /// The Mac verdict the Devices list and the change log both give: a Mac whose Jamf binary is
+    /// missing is never stale, it has its own state.
+    func isStale(_ inputs: StaleInputs, binaryMissing: Bool, now: Date) -> Bool {
+        !binaryMissing && isStale(inputs, now: now)
+    }
+
     // MARK: - Age bands
 
     /// The band of a day count: recent up to 1x `days`, stale over 1x up to 3x, older over 3x

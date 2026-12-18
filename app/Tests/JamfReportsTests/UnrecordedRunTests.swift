@@ -58,9 +58,9 @@ final class UnrecordedRunTests: XCTestCase {
     func testRunEndpointsOnBetweenAndSince() {
         let found = runs(history(10, missing: [3, 5, 6, 8, 9]))
         XCTAssertEqual(found, [
-            UnrecordedRun(kind: .notRecorded, from: at(3), to: at(3)),
-            UnrecordedRun(kind: .notRecorded, from: at(5), to: at(6)),
-            UnrecordedRun(kind: .notRecorded, from: at(8), to: nil),
+            UnrecordedRun(from: at(3), to: at(3)),
+            UnrecordedRun(from: at(5), to: at(6)),
+            UnrecordedRun(from: at(8), to: nil),
         ])
     }
 
@@ -72,8 +72,8 @@ final class UnrecordedRunTests: XCTestCase {
         }
         XCTAssertEqual(UnrecordedRunCounter.gaps(in: summaries).count, 1)
         XCTAssertEqual(runs(summaries), [
-            UnrecordedRun(kind: .notRecorded, from: at(3), to: at(3)),
-            UnrecordedRun(kind: .notRecorded, from: at(10), to: at(11)),
+            UnrecordedRun(from: at(3), to: at(3)),
+            UnrecordedRun(from: at(10), to: at(11)),
         ])
     }
 
@@ -81,7 +81,7 @@ final class UnrecordedRunTests: XCTestCase {
         // Recorded days 0-1, a stretch without it, then recorded again: the stretch is a run
         // although the island is the figure's first recorded stretch.
         XCTAssertEqual(runs(history(10, missing: [2, 3, 4, 5])), [
-            UnrecordedRun(kind: .notRecorded, from: at(2), to: at(5))])
+            UnrecordedRun(from: at(2), to: at(5))])
     }
 
     func testALeadingRunIsNoRun() {
@@ -97,12 +97,12 @@ final class UnrecordedRunTests: XCTestCase {
         // Both lacking it: one date, one run.
         var lacking = history(10, missing: [5])
         lacking.insert(day(5, fileVault: nil), at: 5)
-        XCTAssertEqual(runs(lacking), [UnrecordedRun(kind: .notRecorded, from: at(5), to: at(5))])
+        XCTAssertEqual(runs(lacking), [UnrecordedRun(from: at(5), to: at(5))])
     }
 
-    // MARK: - Kinds
+    // MARK: - Platform lines
 
-    func testKindsNotRecordedAndNoDevices() {
+    func testAPlatformLineIsMissingOnADayWithoutThatPlatform() {
         let ipad = TrendSeries.Metric.mobilePlatform("iPadOS", .passcode)
         let both = devices("iPadOS", 2) + devices("iOS", 2)
         let summaries = [
@@ -115,36 +115,20 @@ final class UnrecordedRunTests: XCTestCase {
             day(6, mobile: mobile(devices("iOS", 2))),               // newest, no iPadOS
         ]
         XCTAssertEqual(runs(summaries, of: ipad), [
-            UnrecordedRun(kind: .noDevices, from: at(1), to: at(1)),
-            UnrecordedRun(kind: .notRecorded, from: at(2), to: at(4)),
-            UnrecordedRun(kind: .noDevices, from: at(6), to: nil),
+            UnrecordedRun(from: at(1), to: at(4)),
+            UnrecordedRun(from: at(6), to: nil),
         ])
-        // The all-mobile line cannot tell the two apart: always notRecorded.
-        XCTAssertEqual(runs(summaries, of: .mobilePasscode), [
-            UnrecordedRun(kind: .notRecorded, from: at(2), to: at(2))])
+    }
+
+    func testFirstRecordedDate() {
+        XCTAssertEqual(
+            UnrecordedRunCounter.firstRecordedDate(
+                of: .fileVault, in: history(6, missing: [0, 1])), at(2))
+        XCTAssertNil(UnrecordedRunCounter.firstRecordedDate(
+            of: .fileVault, in: history(3, missing: [0, 1, 2])))
     }
 
     // MARK: - Gaps
-
-    func testGapSpansWithAnExplicitLimit() {
-        let dates = [0, 1, 2, 9, 10].map(at)
-        let day: TimeInterval = 86_400
-        XCTAssertEqual(UnrecordedRunCounter.gapSpans(dates, limit: 3 * day).map(\.from), [at(2)])
-        XCTAssertEqual(UnrecordedRunCounter.gapSpans(dates, limit: 10 * day).count, 0)
-        XCTAssertEqual(UnrecordedRunCounter.gapSpans(dates, limit: 0.5 * day).count, 4)
-    }
-
-    func testSpansAtTheViewsOwnLimitMatchLineGaps() {
-        for offsets in [[0, 1, 2, 3, 4, 5, 6, 7, 21, 22, 23], [0, 7, 14, 21, 35, 42], [0, 1, 2]] {
-            let dates = offsets.map(at)
-            let mine = UnrecordedRunCounter.gapLimit(dates)
-                .map { UnrecordedRunCounter.gapSpans(dates, limit: $0) } ?? []
-            let views = TrendsView.lineGaps(dates)
-            XCTAssertEqual(mine.map(\.from), views.map(\.from), "\(offsets)")
-            XCTAssertEqual(mine.map(\.to), views.map(\.to), "\(offsets)")
-        }
-        XCTAssertNil(UnrecordedRunCounter.gapLimit([at(0)]))
-    }
 
     func testGapsAreOverDistinctDates() {
         // Weekly summaries, each written twice. Over distinct dates the cadence is a week and

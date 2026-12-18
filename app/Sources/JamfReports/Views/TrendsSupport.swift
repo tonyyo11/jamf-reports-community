@@ -227,6 +227,8 @@ struct ChartExportView: View {
     let axisLabel: String
     /// The hero's definition changes and alert levels, drawn the same way.
     let definitionChanges: [Date]
+    /// The first point after each run of summaries without the figure: splits the line only.
+    var gapBreaks: [Date] = []
     let alertLevels: [AlertLevel]
     let shadesAlerts: Bool
 
@@ -239,6 +241,13 @@ struct ChartExportView: View {
 
     private var points: [ExportPoint] {
         trendPoints.enumerated().map { idx, pt in ExportPoint(index: idx, date: pt.date, value: pt.value) }
+    }
+
+    /// The segment each point belongs to; a gap break splits the line like a definition change.
+    static func segments(
+        _ dates: [Date], definitionChanges: [Date], gapBreaks: [Date]
+    ) -> [Int] {
+        TrendsView.lineSegmentIndices(dates, breaks: definitionChanges + gapBreaks)
     }
 
     private var isPercentMetric: Bool { metric.unit == "%" }
@@ -280,7 +289,8 @@ struct ChartExportView: View {
 
     var body: some View {
         // Each segment is its own series, so the line breaks at a gap or a changed definition.
-        let segments = TrendsView.lineSegmentIndices(points.map(\.date), breaks: definitionChanges)
+        let segments = Self.segments(
+            points.map(\.date), definitionChanges: definitionChanges, gapBreaks: gapBreaks)
         Chart {
             TrendStoryMarks(
                 points: trendPoints, segments: segments, changes: definitionChanges,

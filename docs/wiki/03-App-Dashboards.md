@@ -274,10 +274,15 @@ A Jamf School workspace gets a Device health card instead; see
   above the list say which sources could not be read and what reading the Mac inventory
   skipped. Links from other screens (Fleet rows and Since last collect counts, for example)
   open the list already filtered, and **Show all devices** clears it.
+  **Changed** lists the devices that changed in the last 7 or 30 days, for any change or one
+  kind (OS version, FileVault, name, user, managed, stale or newly recorded), from the change
+  log; a window that starts before the first recorded day is disabled, and under the bar the
+  list says where history starts and names any rollout (a change on 20 or more devices in one
+  day) in the window.
   Data source: the collected inventory of every platform (tier 1); the table shows what
   jamf-cli collected, and no CSV export is merged in.
 - **Device page** — double-click a device. It shows the device's readings with their source and
-  date, its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a Jamf
+  date, a **Timeline** of what changed on it and when (see Data Provenance), its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a Jamf
   Pro device, **Refresh from server**, which reads that device again and saves the answer.
   A Jamf Pro Mac's page adds **What to do** (each risk factor with its points and remediation,
   the steps for a Mac without the Jamf binary, and management fields with certificate and

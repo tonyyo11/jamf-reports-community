@@ -98,6 +98,7 @@ struct AgentCardView: View {
                 .monospacedDigit()
             HStack(spacing: 6) {
                 Mono(text: agentInstalledOverTotalLabel(installed: agent.installed, fleetCount: fleetCount), size: 10.5)
+                    .fixedSize(horizontal: false, vertical: true)
                 if agent.trend == .up {
                     Image(systemName: "arrow.up").font(.caption2.weight(.bold))
                         .foregroundStyle(Theme.Colors.ok)
@@ -154,10 +155,14 @@ struct AgentCardView: View {
 /// unknown" (e.g. live mode before any trend snapshot lands) — render the
 /// count alone rather than nonsensical "47 of 0 Macs".
 func agentInstalledOverTotalLabel(installed: Int, fleetCount: Int) -> String {
-    guard fleetCount > 0 else {
-        return installed == 1 ? L("\(installed) Mac") : L("\(installed) Macs")
+    let counts: String
+    if fleetCount > 0 {
+        counts = L("\(installed) of \(fleetCount) Macs")
+    } else {
+        counts = installed == 1 ? L("\(installed) Mac") : L("\(installed) Macs")
     }
-    return L("\(installed) of \(fleetCount) Macs")
+    // Source named: Security > Security coverage counts Jamf Protect's own list instead.
+    return L("\(counts) · connected, per Jamf Pro")
 }
 
 /// Composite accessibility label announcing coverage and gap.

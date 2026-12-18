@@ -233,6 +233,14 @@ extension ReportEngine {
         }, operation: body)
     }
 
+    /// Runs `body` as a scheduled or headless collect, the one kind that builds change log
+    /// history. The included CLI's `collect` and every in-app collect leave it unbound.
+    static func asScheduledRun<T: Sendable>(
+        _ body: @Sendable () async throws -> T
+    ) async rethrows -> T {
+        try await $scheduledRun.withValue(true, operation: body)
+    }
+
     /// What a scheduled run planned, what it left and why it stopped, kept as values for the tick
     /// (`ReportEngine.runProgress`); the log lines say the same for people.
     final class RunProgress: Sendable {

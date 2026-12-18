@@ -21,9 +21,15 @@ workflow agent cannot receive.
    seat reads PNGs; it renders nothing, and with no folder it does not run.
 4. Call Workflow with `name: "wave-review"` and
    `args: {tasks: [{id, package, report, security, visual, kind}]}` (`kind` is `review` or `re-review`).
-   Stay under about 10 seats per run; split a larger wave.
+   Stay under about 10 seats per run; split a larger wave. Add `disprove: true` to args for a
+   second pass in which a fresh reviewer tries to refute each MUST-FIX and SHOULD-FIX; it adds one
+   seat per review that has any, so count it against the 10 and run it for one wave before keeping it.
 5. When it returns, read each review and rule on its findings yourself; a review is a claim, not
    evidence. Append the returned `ledger` lines to `.superpowers/sdd/<plan>/progress.md`.
+   Each ledger line ends with the class numbers its findings carried (`classes 5:1 19:2`) and
+   `unclassed N` for findings no class covers; a class that keeps turning up there is a candidate
+   for the checklist. With `disprove`, a line also says how many findings the second pass
+   knocked down; the controller still rules on each, and the review keeps every finding.
 6. Every entry in `uncovered` is a seat that died. Dispatch that reviewer with the Agent tool and
    ledger it the usual way; never record an uncovered seat as Approved.
 

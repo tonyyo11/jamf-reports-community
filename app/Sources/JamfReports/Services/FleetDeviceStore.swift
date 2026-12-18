@@ -53,6 +53,11 @@ final class FleetDeviceStore {
     @ObservationIgnored var resolveChange:
         (@MainActor (ChangeFilter, StaleRule, SecurityControlPolicy) async -> ChangeFilterResult)?
 
+    /// The Changed filter's match from the change log (`WorkspaceStore.resolveChangeLog`), set
+    /// by the owning `WorkspaceStore`.
+    @ObservationIgnored var resolveChangeLog:
+        (@MainActor (ChangeWindow, ChangeFact?) async -> ChangeLogMatch)?
+
     /// Awaited after a load's read and before it lands: tests hold a load here to finish
     /// another first.
     @ObservationIgnored var beforeLanding: (@MainActor () async -> Void)?
@@ -286,6 +291,11 @@ final class FleetDeviceStore {
                 inputs.notInList[filter] = match.unmatchedCount(in: records)
                 inputs.changeKeys[filter] = Set(
                     records.filter(match.contains).map(FleetDeviceConverters.key(mac:)))
+            case .changed(let window, let fact):
+                guard inputs.changeLogMatches[predicate] == nil else { continue }
+                inputs.changeLogMatches[predicate] = ChangeLogMatch()
+                guard let resolveChangeLog else { continue }
+                inputs.changeLogMatches[predicate] = await resolveChangeLog(window, fact)
             case .noPrestage:
                 inputs.noPrestageKeys = inputs.noPrestageKeys ?? []
                 guard let source = facts?.source,
@@ -493,26 +503,13 @@ final class FleetDeviceStore {
         // The filename stamp where there is one; the loader's date is the file's modified time.
         let collected = facts.judgedAt[.jamfProMobile] ?? mobile.snapshotDate ?? Date.distantPast
         if let date = mobile.snapshotDate { facts.collected[.jamfProMobile] = date }
-        let context = MobileFinding.Context(
-            latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
-            updateErrors: mobile.updateErrors)
         var seen = Set<String>()
-        if mobile.richDevices.isEmpty {
-            facts.mobile = mobile.lightDevices.map {
-                var device = FleetDeviceConverters.device(mobileRow: $0, collected: collected)
-                device.key = FleetDevice.unique(device.key, in: &seen)
-                return device
-            }
-        } else {
-            for item in mobile.richDevices {
-                var converted = FleetDeviceConverters.device(
-                    mobile: item, collected: collected, context: context, sites: sites)
-                converted.device.key = FleetDevice.unique(converted.device.key, in: &seen)
-                facts.mobile.append(converted.device)
-                facts.mobileFindings[converted.device.key] = converted.findings
-                facts.mobileUDIDs.append(item.general?.udid)
-            }
+        for var entry in mobileDevices(mobile, collected: collected, sites: sites) {
+            entry.device.key = FleetDevice.unique(entry.device.key, in: &seen)
+            facts.mobile.append(entry.device)
+            if let findings = entry.findings { facts.mobileFindings[entry.device.key] = findings }
         }
+        facts.mobileUDIDs = mobile.richDevices.map { $0.general?.udid }
         let records = facts.macRecords
         attachProtectFacts(&facts, protect: protect) {
             ProtectProCorrelation.build(protect: $0, pro: records)
@@ -522,6 +519,27 @@ final class FleetDeviceStore {
             protect: facts.protect, securityRead: facts.securityCloudRead, macRecords: records,
             mobileUDIDs: facts.mobileUDIDs, school: false, withheld: facts.layerWithheld
         ).securityCloud
+    }
+
+    /// The mobile devices of a snapshot as the converters build them, before `FleetDevice.unique`
+    /// suffixes a repeated key, so a caller can count the repeats first. The inventory rows when
+    /// there are any, else the light list, which carries no findings.
+    nonisolated static func mobileDevices(
+        _ mobile: MobileFleetService.Snapshot, collected: Date, sites: [String: String]
+    ) -> [(device: FleetDevice, findings: Set<MobileFinding>?)] {
+        guard !mobile.richDevices.isEmpty else {
+            return mobile.lightDevices.map {
+                (FleetDeviceConverters.device(mobileRow: $0, collected: collected), nil)
+            }
+        }
+        let context = MobileFinding.Context(
+            latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
+            updateErrors: mobile.updateErrors)
+        return mobile.richDevices.map {
+            let converted = FleetDeviceConverters.device(
+                mobile: $0, collected: collected, context: context, sites: sites)
+            return (converted.device, converted.findings)
+        }
     }
 
     private nonisolated static func readSchool(
@@ -566,17 +584,27 @@ final class FleetDeviceStore {
     nonisolated static func schoolDevices(
         _ snapshot: SchoolFleetService.Snapshot, locations: [String: String]
     ) -> [FleetDevice] {
+        var seen = Set<String>()
+        return schoolDevicesBeforeUnique(snapshot, locations: locations).map {
+            var device = $0
+            device.key = FleetDevice.unique(device.key, in: &seen)
+            return device
+        }
+    }
+
+    /// `schoolDevices` before `FleetDevice.unique` suffixes a repeated key, so a caller can count
+    /// the repeats first, as `mobileDevices` does for mobile.
+    nonisolated static func schoolDevicesBeforeUnique(
+        _ snapshot: SchoolFleetService.Snapshot, locations: [String: String]
+    ) -> [FleetDevice] {
         let byLocation = FleetDeviceConverters.depLocations(
             snapshot.depDevices, locations: locations)
         let collected = snapshot.devicesDate ?? Date.distantPast
-        var seen = Set<String>()
         return snapshot.devices.map {
-            var device = FleetDeviceConverters.device(
+            FleetDeviceConverters.device(
                 school: $0, collected: collected, detail: snapshot.deviceDetail,
                 detailFailedAt: snapshot.deviceDetailFailedAt,
                 location: $0.serial.isEmpty ? nil : byLocation[$0.serial])
-            device.key = FleetDevice.unique(device.key, in: &seen)
-            return device
         }
     }
 

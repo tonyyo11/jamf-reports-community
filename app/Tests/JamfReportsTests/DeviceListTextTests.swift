@@ -356,4 +356,40 @@ final class DeviceListTextTests: XCTestCase {
             "macOS · Managed reported · Jamf Protect checked · "
             + "Any of: Managed: Off, Jamf Protect: no record")
     }
+
+    // MARK: - Changed (change log step 12)
+
+    func testTheChangedSentenceNamesTheWindowAndTheKind() {
+        XCTAssertEqual(DeviceListText.changedWords(.days7, nil), "Changed in the last 7 days")
+        XCTAssertEqual(DeviceListText.changedWords(.days30, nil), "Changed in the last 30 days")
+        XCTAssertEqual(DeviceListText.changedWords(.days7, .os),
+                       "OS version: changed in the last 7 days")
+        XCTAssertEqual(
+            DeviceListText.words(.changed(.days30, nil), rule: StaleRule(days: 30), sources: []),
+            "Changed in the last 30 days")
+        XCTAssertTrue(DeviceListText.changeWindowTitle(.days30, enabled: false)
+            .contains("history starts later"))
+    }
+
+    func testRolloutsFollowTheSentenceCappedAtThree() {
+        func group(_ index: Int, _ source: DeviceSource = .jamfProComputer) -> ChangeLogGroup {
+            ChangeLogGroup(
+                source: source, day: "2026-12-0\(index)", fact: .os, a: "26.6", b: "26.7",
+                keys: Set((0..<(20 + index)).map { "k\($0)" }))
+        }
+        var match = ChangeLogMatch(
+            groups: (1...5).map { group($0) }, firstDay: [.jamfProComputer: "2026-11-02"])
+        let notes = DeviceListText.changeLogNotes(match, sources: [.jamfProComputer])
+        XCTAssertEqual(notes.first, "History from \(TimelineText.day("2026-11-02"))")
+        XCTAssertEqual(notes[1], "macOS 26.6 → 26.7: 23 Macs on \(TimelineText.day("2026-12-03"))")
+        XCTAssertEqual(notes.count, 1 + 3 + 1, "history, three rollouts, the cap line")
+        XCTAssertEqual(notes.last, "Showing 3 of 5 rollouts")
+        XCTAssertEqual(
+            DeviceListText.rolloutLine(group(1, .jamfSchool)),
+            "OS 26.6 → 26.7: 21 devices on \(TimelineText.day("2026-12-01"))")
+        match.largeDay = true
+        match.unreadable = true
+        let more = DeviceListText.changeLogNotes(match, sources: [])
+        XCTAssertEqual(more.count, notes.count + 2)
+    }
 }

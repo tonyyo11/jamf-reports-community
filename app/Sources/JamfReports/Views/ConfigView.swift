@@ -378,9 +378,10 @@ struct ConfigView: View {
         PageHeader(
             kicker: L("Workspace · \(workspace.profile)"),
             title: "config.yaml",
-            subtitle: configDisplayPath
+            subtitle: configDisplayPath,
+            wrapsTrailing: true
         ) {
-            HStack(spacing: 8) {
+            WrappingRow {
                 if workspace.hasUnsavedChanges && saveStatus == .idle {
                     Pill(text: L("Unsaved changes"), tone: .warn, icon: "pencil")
                         .transition(.opacity)

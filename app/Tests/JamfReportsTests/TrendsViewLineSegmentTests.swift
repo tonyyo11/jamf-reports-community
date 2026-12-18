@@ -90,6 +90,25 @@ final class TrendsViewLineSegmentTests: XCTestCase {
         XCTAssertEqual(runs.map { $0.map(\.value) }, [[20, 30, 30]])
     }
 
+    /// A day with a summary but no value has no point, so the line must break at the next
+    /// point; `gapBreaks` is that point's date, kept apart from a definition change.
+    func testADayWithASummaryButNoValueBreaksTheLine() {
+        // Daily points on days 0-3 and 5-6; day 4 had a summary without the figure.
+        let dates = days([0, 1, 2, 3, 5, 6])
+        XCTAssertEqual(TrendsView.lineSegmentIndices(dates), [0, 0, 0, 0, 0, 0])
+        XCTAssertEqual(TrendsView.lineSegmentIndices(dates, breaks: days([5])), [0, 0, 0, 0, 1, 1])
+    }
+
+    func testChartExportSegmentsBreakAtAGapBreakAndADefinitionChange() {
+        let dates = days([0, 1, 2, 3, 5, 6])
+        XCTAssertEqual(
+            ChartExportView.segments(dates, definitionChanges: days([2]), gapBreaks: days([5])),
+            [0, 0, 1, 1, 2, 2])
+        XCTAssertEqual(
+            ChartExportView.segments(dates, definitionChanges: [], gapBreaks: []),
+            [0, 0, 0, 0, 0, 0])
+    }
+
     func testMarkersCloseTogetherShareOneLabel() {
         // Breaks after Dec 1 and Dec 3 in a four-week range: one label, not two printed over
         // each other.

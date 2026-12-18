@@ -602,6 +602,55 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(DiagnosticRedactor().redactText(LogRedactor.redact(log)), log)
     }
 
+    // MARK: - Change log
+
+    /// Change log section 8: the bundle reads no Application Support path, so a log for the
+    /// same workspace leaves no file, path or line in it.
+    func testBundleWithAChangeLogPresentHoldsNoLogPathOrLine() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let support = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let marker = "udid:LOGMARKER-4F2A"
+        var edits = ChangeLogEdits()
+        edits.add["2026-05-30"] = [
+            .change(ChangeLine(d: "2026-05-30", s: .jamfProComputer, k: marker,
+                               f: .os, a: "26.5", b: "26.6")),
+            .seen(SeenLine(d: "2026-05-30", s: .jamfProComputer, k: marker)),
+        ]
+        let store = ChangeLogStore(
+            dataDir: workspace.sources.dataDir, workspace: workspace.sources.workspaceName,
+            root: support)
+        XCTAssertEqual(try store.apply(edits), ["2026-05"])
+        let months = support.appendingPathComponent("change-log", isDirectory: true)
+        let logFiles = try fileSet(under: months)
+        XCTAssertEqual(logFiles.filter { $0.hasSuffix("2026-05.jsonl") }.count, 1)
+        let logText = try logFiles.map {
+            try String(contentsOf: months.appendingPathComponent($0), encoding: .utf8)
+        }.joined()
+        XCTAssertTrue(logText.contains(marker), "the log holds the marker the bundle must lack")
+
+        let outputDir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: outputDir) }
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: workspace.sources, outputDir: outputDir,
+            profileSlug: "changelog", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        let files = try fileSet(under: extracted)
+        XCTAssertTrue(files.contains("logs/run.log"), "the bundle was built from the workspace")
+        for name in files {
+            XCTAssertFalse(name.contains("change-log") || name.hasSuffix(".jsonl")
+                || name.hasSuffix("mark.json"), "log file in the bundle: \(name)")
+            let text = try String(
+                contentsOf: extracted.appendingPathComponent(name), encoding: .utf8)
+            XCTAssertFalse(text.contains(marker), "log line in \(name)")
+            XCTAssertFalse(text.contains("change-log"), "log path in \(name)")
+        }
+    }
+
     // MARK: - Bundle structure
 
     func testStageFilesProducesRedactedTree() throws {
