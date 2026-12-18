@@ -79,6 +79,7 @@ final class FleetScopeDisclosureTests: XCTestCase {
         let macLines = try XCTUnwrap(dash.scopeNote).sentences.prefix {
             $0.contains("Mac") || $0.contains("Outreach")
         }
+        XCTAssertTrue(macLines.contains("1 of them has no Jamf binary and stays under Outreach."))
         // The marker does not record the Macs the join could not place; the run's note does.
         XCTAssertEqual(
             Array(macLines),

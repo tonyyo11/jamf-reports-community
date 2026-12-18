@@ -162,7 +162,10 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertEqual(note.unmatched, 2)
         XCTAssertTrue(note.sentences.contains(
             "2 Macs could not be matched by serial or Jamf ID and are counted."))
-        XCTAssertTrue(note.logLine.contains("; kept unmatched: Macs 2"), note.logLine)
+        XCTAssertEqual(
+            note.logLine,
+            "unmanaged devices left out: Macs 4; kept with no managed state: Macs 2; "
+                + "kept unmatched: Macs 2; of the Macs, no Jamf binary: 1")
         XCTAssertNil(FleetScopeNote(run: SummaryScopeRun(
             scope: .whole, keys: nil, aggregate: 30, base: "security", overview: nil)))
         var one = note

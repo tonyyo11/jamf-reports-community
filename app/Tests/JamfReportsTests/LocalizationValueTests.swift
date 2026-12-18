@@ -99,6 +99,11 @@ final class LocalizationSentenceWordsTests: XCTestCase {
             XCTAssertEqual(Localization.joined(["Patch", "Updates"]), "Patch and Updates")
             XCTAssertEqual(Localization.approximateAge(until: now.addingTimeInterval(1_200), now: now),
                            "in 20 minutes")
+            XCTAssertEqual(Localization.approximateAge(since: now.addingTimeInterval(-1_200), now: now),
+                           "20 minutes ago")
+            // The second call reads a cached formatter and must say the same.
+            XCTAssertEqual(Localization.approximateAge(since: now.addingTimeInterval(-1_200), now: now),
+                           "20 minutes ago")
         }
     }
 
