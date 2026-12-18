@@ -76,7 +76,7 @@ final class WorkspaceStoreChangeLogTests: XCTestCase {
         let reads = await reader.reads()
         XCTAssertLessThan(reads, months.count, "five months were not all read for two lines")
         let all = await reader.timeline(for: "udid:a", source: .jamfProComputer, limit: nil)
-        XCTAssertEqual(all.total, 20)
+        XCTAssertEqual(all.total, 11, "ten changes and the first recorded day")
     }
 
     func testTheChangedMatchReadsTheWindowsMonthsAndKeepsTheDayBefore() async throws {

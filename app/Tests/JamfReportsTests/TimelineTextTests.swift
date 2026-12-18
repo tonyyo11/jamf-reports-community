@@ -125,12 +125,12 @@ final class TimelineTextTests: XCTestCase {
             lines: lines, key: key, source: source, limit: TimelineText.lineCap,
             historyFrom: "2026-01-01", keptDays: nil, complete: true)
         XCTAssertEqual(capped.shown, 60)
-        XCTAssertEqual(capped.total, 84)
-        XCTAssertEqual(TimelineText.showAll(capped.total), "Show all 84 changes")
+        XCTAssertEqual(capped.total, 85, "84 changes and the first recorded day")
+        XCTAssertEqual(TimelineText.showAll(capped.total), "Show all 85 changes")
         let all = ChangeLogTimeline.timeline(
             lines: lines, key: key, source: source, limit: nil, historyFrom: "2026-01-01",
             keptDays: nil, complete: true)
-        XCTAssertEqual(all.shown, 84)
+        XCTAssertEqual(all.shown, 85)
     }
 
     func testNowDiffersOnlyWhereTheLastLoggedValueIsNotWhatNowReads() {

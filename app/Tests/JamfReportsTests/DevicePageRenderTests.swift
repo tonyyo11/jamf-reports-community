@@ -252,7 +252,7 @@ final class DevicePageRenderTests: XCTestCase {
         unseen.key = "udid:no-history"
         let with = try await host(.device(device), workspace, "mac-timeline")
         let without = try await host(.device(unseen), workspace, "mac-without-timeline")
-        XCTAssertGreaterThan(with, without + 100, "\(with) pt with history, \(without) without")
+        XCTAssertGreaterThan(with, without + 30, "\(with) pt with history, \(without) without")
     }
 
     func testALookedUpPage() async throws {

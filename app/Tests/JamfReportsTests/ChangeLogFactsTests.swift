@@ -129,9 +129,10 @@ final class ChangeLogFactsTests: XCTestCase {
         XCTAssertEqual(device[.firewall], "on")
         XCTAssertEqual(device[.gatekeeper], "on")
         XCTAssertEqual(device[.bootstrapToken], "on")
-        // No contact date, address, model, serial or version: they are not logged.
+        // No contact date, address, model, serial or version: they are not logged, and a device
+        // in no site (Jamf's "None") has no site fact.
         XCTAssertEqual(Set(device.keys), [
-            .name, .os, .user, .site, .managed, .supervised, .sip, .firewall, .gatekeeper,
+            .name, .os, .user, .managed, .supervised, .sip, .firewall, .gatekeeper,
             .bootstrapToken,
         ])
         XCTAssertEqual(day.serverIDs[udid31], "31")
