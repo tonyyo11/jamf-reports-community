@@ -30,7 +30,7 @@ enum BackupMaintenance {
     ) -> Bool {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
         let configURL = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: configURL.path) else { return false }
+        guard ConfigLoader.isPresent(configURL) else { return false }
         do {
             let config = try ConfigLoader.load(from: configURL)
             // The same tri-state `ReportEngine.coordinationGate` reads; only an explicit

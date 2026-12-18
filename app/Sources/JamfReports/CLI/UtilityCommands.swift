@@ -291,9 +291,15 @@ struct Device: AsyncParsableCommand {
     @Option(help: "Workspace profile slug.") var profile: String
     @Option(help: "Device serial number or id.") var id: String
 
-    /// No onLine: `CLIRun.fail` is the one place the text is printed.
+    /// No onLine: `CLIRun.fail` is the one place the text is printed. A config.yaml that does not
+    /// decode cannot say which product this is, as for `collect` and `backup` (D10): the Pro
+    /// gate's own read would take it for Jamf Pro on its own profile.
     static func refusal(profile: String) async -> String? {
-        await CLIBridge.refusesProCommand(profile: profile, operation: "Device lookup", onLine: nil)
+        do { _ = try routingConfig(profile: profile) } catch {
+            return CLIRun.undecodableConfigText(error)
+        }
+        return await CLIBridge.refusesProCommand(
+            profile: profile, operation: "Device lookup", onLine: nil)
     }
 
     func run() async throws {

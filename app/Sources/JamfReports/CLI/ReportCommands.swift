@@ -6,10 +6,9 @@ import Foundation
 /// throws, because nil routes as Jamf Pro and would collect a School profile as the wrong product.
 func routingConfig(profile: String) throws -> ReportConfig? {
     guard let url = ProfileService.workspaceURL(for: profile)?
-        .appendingPathComponent("config.yaml"),
-        FileManager.default.fileExists(atPath: url.path)
+        .appendingPathComponent("config.yaml")
     else { return nil }
-    return try ConfigLoader.load(from: url)
+    return try ConfigLoader.loadIfPresent(from: url)
 }
 
 struct Generate: AsyncParsableCommand {

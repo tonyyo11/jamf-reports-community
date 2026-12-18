@@ -130,6 +130,31 @@ final class CLIProductGuardTests: XCTestCase {
         }
     }
 
+    /// `fileExists` follows a link, so a dangling config.yaml link read as no file and routed
+    /// as Jamf Pro. Every reader that routes on it now fails closed.
+    func testADanglingConfigLinkFailsInsteadOfRoutingAsJamfPro() async throws {
+        let slug = "dangling-ws"
+        let dir = try XCTUnwrap(ProfileService.workspaceURL(for: slug))
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: dir.appendingPathComponent("config.yaml").path,
+            withDestinationPath: root.appendingPathComponent("gone.yaml").path)
+        XCTAssertThrowsError(try routingConfig(profile: slug))
+        XCTAssertNotNil(ProBackup.readConfig(profile: slug).failure)
+        let device = await Device.refusal(profile: slug)
+        XCTAssertTrue(device?.contains("config.yaml does not decode") == true, device ?? "nil")
+        XCTAssertNil(try routingConfig(profile: "no-such-ws"), "a missing file still collects")
+    }
+
+    /// `device`'s Pro-command gate reads config.yaml with `try?`; the command fails an
+    /// undecodable file first, as `collect` and `backup` do.
+    func testDeviceRefusesAnUndecodableConfig() async throws {
+        let broken = "school-broken-3"
+        try writeBroken(broken)
+        let refusal = await Device.refusal(profile: broken)
+        XCTAssertTrue(refusal?.contains("config.yaml does not decode") == true, refusal ?? "nil")
+    }
+
     /// `fail` and the thrown refusals print the decode error, which can quote a config value.
     func testUndecodableConfigTextIsRedacted() {
         struct Quoting: Error, CustomStringConvertible {

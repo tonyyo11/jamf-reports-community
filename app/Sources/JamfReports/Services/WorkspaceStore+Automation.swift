@@ -1137,11 +1137,10 @@ extension WorkspaceStore {
     nonisolated static func loadReportConfig(profile: String) -> ReportConfig? {
         guard ProfileService.isValid(profile),
               let url = ProfileService.workspaceURL(for: profile)?
-                .appendingPathComponent("config.yaml"),
-              FileManager.default.fileExists(atPath: url.path) else {
+                .appendingPathComponent("config.yaml") else {
             return nil
         }
-        return try? ConfigLoader.load(from: url)
+        return try? ConfigLoader.loadIfPresent(from: url)
     }
 
     // MARK: - Catch-up-on-wake

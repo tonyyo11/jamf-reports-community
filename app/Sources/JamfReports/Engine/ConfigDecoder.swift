@@ -1611,6 +1611,19 @@ enum ConfigLoader {
     }
 
     /// Load and decode `config.yaml` at `url`, merging defaults via `withDefaults()`.
+    /// Something is at `url`, a link included, dangling or not: `fileExists` follows a link, so
+    /// a dangling one would read as no config.yaml, which routes as Jamf Pro.
+    static func isPresent(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path) || FileManager.isLink(url)
+    }
+
+    /// The config at `url`: nil when nothing is there, a throw for anything there that does not
+    /// load (a dangling link included, as `fileNotFound`).
+    static func loadIfPresent(from url: URL) throws -> ReportConfig? {
+        guard isPresent(url) else { return nil }
+        return try load(from: url)
+    }
+
     static func load(from url: URL) throws -> ReportConfig {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LoadError.fileNotFound(url)
