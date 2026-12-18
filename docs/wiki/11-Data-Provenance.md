@@ -104,6 +104,20 @@ groups, managed, supervised, security controls and the stale verdict under the d
 rule), not last contact, serial or any account name beyond the username. The stale verdict of a
 rebuilt day uses the rule that day's summary recorded; a day with none has no stale line.
 
+The build runs only in a scheduled or headless run, after that run's collect, and stops when
+the scan budget (`jamf_cli.scan_budget_minutes`, 30 minutes by default) is used, a refresh is
+waiting in the app, or the run's own budget ends; it is skipped while another Mac holds the
+shared-workspace claim, and a later run continues where it stopped. A collect started in the
+app or with the included CLI records today only. Jamf School's build runs after its device
+scan.
+
+The log is stored in the app's Application Support folder, never in the workspace, in a
+folder for each workspace and a file for each month. Folders are owner-only (0700) and files
+0600, and the folder is excluded from Time Machine. It is not in a diagnostic bundle, a
+backup, a webhook or the AI Fleet Insight's input. It holds about 10 bytes per device per
+day (150 KB a month for 500 devices, 7.5 MB for 25,000) and is pruned to the kept snapshots;
+a device that has left the source has its lines removed.
+
 ### Tier 3 — Daily digest
 
 Once per collection run, the app writes one `summary_<date>.json` file of aggregated fleet
