@@ -771,16 +771,25 @@ struct ProtectView: View {
                 // Every computer, lazily: a large Protect tenant lists thousands.
                 let computers = snapshot.computers
                 if !computers.isEmpty {
+                    // Measured once for the grid: each pill column builds symbol images and
+                    // measures fonts, which a row cannot repeat on every redraw.
+                    let pills = Self.computerPillWidths()
+                    let text = Self.computerTextWidths(pills: pills)
                     LazyVStack(spacing: 0) {
-                        computerHeaderRow
+                        computerHeaderRow(pills: pills, text: text)
                         ForEach(computers.indices, id: \.self) { index in
-                            computerRow(computers[index], isLast: index == computers.count - 1)
+                            computerRow(
+                                computers[index], isLast: index == computers.count - 1,
+                                pills: pills, text: text)
                         }
                     }
                 }
             }
         }
     }
+
+    typealias ComputerPillWidths = (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat)
+    typealias ComputerTextWidths = (computer: CGFloat, plan: CGFloat)
 
     /// The computers grid's three pill columns, each its widest pill with the glyph Differentiate
     /// Without Color adds: 92, 56 and 88 for English, wider for Spanish "SIN CONEXIÓN" or
@@ -790,7 +799,7 @@ struct ProtectView: View {
         web: [String] = [L("Active"), L("Inactive"), L("Unknown")],
         fullDiskAccess: [String] = [L("Yes"), L("No"), L("Unknown")],
         connection: [String] = [L("Online"), L("Offline")]
-    ) -> (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat) {
+    ) -> ComputerPillWidths {
         let icons = ["checkmark", "xmark"]
         return (
             PageTableMetrics.pillColumn(web, floor: 92, glyph: true, icons: icons),
@@ -803,8 +812,8 @@ struct ProtectView: View {
     /// pills need 331 pt of the 483 the five columns share). Computer gives up width first, to
     /// 96, then Plan to 56; both truncate with their full text on hover.
     nonisolated static func computerTextWidths(
-        pills: (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat)
-    ) -> (computer: CGFloat, plan: CGFloat) {
+        pills: ComputerPillWidths
+    ) -> ComputerTextWidths {
         let spacing: CGFloat = 4 * 12
         let rest = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad - spacing
             - pills.web - pills.fullDiskAccess - pills.connection
@@ -814,9 +823,9 @@ struct ProtectView: View {
 
     /// Headings over the same widths as `computerRow`, on one line or two as the rows are; the
     /// pills and second-line values had no labels.
-    private var computerHeaderRow: some View {
-        let pills = Self.computerPillWidths()
-        let text = Self.computerTextWidths(pills: pills)
+    private func computerHeaderRow(
+        pills: ComputerPillWidths, text: ComputerTextWidths
+    ) -> some View {
         let identity: [(String, CGFloat, Alignment)] = [
             (L("Computer"), text.computer, .leading), (L("Plan"), text.plan, .leading),
             (L("Web Protection"), pills.web, .center),
@@ -853,20 +862,23 @@ struct ProtectView: View {
         }
     }
 
-    @ViewBuilder
-    private func computerRow(_ computer: ProtectComputerRow, isLast: Bool) -> some View {
-        let text = Self.computerTextWidths(pills: Self.computerPillWidths())
-        return VStack(spacing: 0) {
+    private func computerRow(
+        _ computer: ProtectComputerRow, isLast: Bool,
+        pills: ComputerPillWidths, text: ComputerTextWidths
+    ) -> some View {
+        VStack(spacing: 0) {
             // Every column has a fixed width, about 830 pt in all. Where the page is narrower the
             // agent columns move to a second line under the plan, instead of the row pushing the
             // whole page wider than the window.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    computerIdentityColumns(computer)
+                    computerIdentityColumns(computer, pills: pills, text: text)
                     computerAgentColumns(computer)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 12) { computerIdentityColumns(computer) }
+                    HStack(spacing: 12) {
+                        computerIdentityColumns(computer, pills: pills, text: text)
+                    }
                     HStack(spacing: 12) { computerAgentColumns(computer) }
                         .padding(.leading, text.computer + text.plan + 12)
                 }
@@ -885,9 +897,9 @@ struct ProtectView: View {
 
     /// Name and OS, plan, Web Protection, Full Disk Access and connection: 504 pt in English.
     @ViewBuilder
-    private func computerIdentityColumns(_ computer: ProtectComputerRow) -> some View {
-        let pills = Self.computerPillWidths()
-        let text = Self.computerTextWidths(pills: pills)
+    private func computerIdentityColumns(
+        _ computer: ProtectComputerRow, pills: ComputerPillWidths, text: ComputerTextWidths
+    ) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(computer.hostName ?? L("Unknown"))
                 .font(.footnote.weight(.medium))

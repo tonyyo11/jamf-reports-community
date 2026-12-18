@@ -97,21 +97,47 @@ enum Localization {
     /// follows the system locale, which can differ from the language the sentence is in. Screen
     /// dates keep `Locale.current` (decision-log); a joined list carries words, so it follows `L`.
     static func joined(_ items: [String]) -> String {
-        let formatter = ListFormatter()
-        formatter.locale = languageLocale
+        let formatter = listFormatters.get(languageLocale.identifier) { id in
+            let formatter = ListFormatter()
+            formatter.locale = Locale(identifier: id)
+            return formatter
+        }
         return formatter.string(from: items) ?? items.joined(separator: ", ")
     }
 
+    /// One formatter per language and style: a grid asks for one per row on every redraw, and
+    /// building a formatter costs far more than formatting with it. The locale follows
+    /// `isEnglishOnly`, so the key carries it and no formatter is ever mutated after it is built.
+    private final class FormatterCache<F: Formatter>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var formatters: [String: F] = [:]
+
+        func get(_ key: String, make: (String) -> F) -> F {
+            lock.lock()
+            defer { lock.unlock() }
+            if let hit = formatters[key] { return hit }
+            let formatter = make(key)
+            formatters[key] = formatter
+            return formatter
+        }
+    }
+
+    private static let listFormatters = FormatterCache<ListFormatter>()
+    private static let relativeFormatters = FormatterCache<RelativeDateTimeFormatter>()
+
     /// "2 days ago" or "yesterday" in the sentence's language, for a time inside an `L` sentence
-    /// or a cell beside one. Built per call: the locale follows `isEnglishOnly`, and a shared
-    /// formatter would have to be mutated.
+    /// or a cell beside one.
     static func relative(
         _ date: Date, to now: Date = Date(), named: Bool = true, abbreviated: Bool = false
     ) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = languageLocale
-        if named { formatter.dateTimeStyle = .named }
-        if abbreviated { formatter.unitsStyle = .abbreviated }
+        let key = "\(languageLocale.identifier)|\(named)|\(abbreviated)"
+        let formatter = relativeFormatters.get(key) { _ in
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = languageLocale
+            if named { formatter.dateTimeStyle = .named }
+            if abbreviated { formatter.unitsStyle = .abbreviated }
+            return formatter
+        }
         return formatter.localizedString(for: date, relativeTo: now)
     }
 
