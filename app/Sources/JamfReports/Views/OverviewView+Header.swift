@@ -44,9 +44,10 @@ extension OverviewView {
             title: L("\(workspace.org.name) Fleet Overview"),
             subtitle: headerSubtitle,
             // The demo dataset is frozen on purpose; an age warning on it is noise.
-            lastModified: workspace.demoMode ? nil : trendStore.filteredSummaries.last?.parsedDate
+            lastModified: workspace.demoMode ? nil : trendStore.filteredSummaries.last?.parsedDate,
+            wrapsTrailing: true
         ) {
-            HStack(spacing: 8) {
+            WrappingRow {
                 PNPButton(title: L("Customize"), icon: "slider.horizontal.3") {
                     showCustomize = true
                 }

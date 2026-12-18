@@ -76,7 +76,11 @@ struct DeviceCell: View {
                     .foregroundStyle(Self.color(tone, contrast: contrast))
                     .accessibilityHidden(true)
             }
+            // Two lines fit the row (it is as tall as a two-line name), so "52 days ago" and a
+            // longer translated age wrap instead of truncating.
             Mono(text: shownContactText, color: Self.color(tone, contrast: contrast))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             if fromInventory {
                 // The "(inventory)" note does not fit a 640 pt table; the help and the spoken
                 // value carry it.

@@ -49,6 +49,12 @@ struct OutreachView: View {
         }
     }
 
+    /// The Serial cell of a Mac with no device row: a dash for a missing serial, as the shared
+    /// cell draws, never a blank.
+    nonisolated static func fallbackSerial(_ serial: String) -> String {
+        serial.isEmpty ? "—" : serial
+    }
+
     /// The banner reads the snapshot's cache source, which is the empty snapshot's until the
     /// load lands: drawn earlier, it asks for a collect the workspace already has.
     nonisolated static func showsCollectBanner(
@@ -283,7 +289,7 @@ struct OutreachView: View {
                             if let row = listed[FleetDeviceConverters.key(mac: device)] {
                                 DeviceCell(column: .serial, device: row, staleRule: staleRule)
                             } else {
-                                Text(device.serial.isEmpty ? "—" : device.serial)
+                                Text(Self.fallbackSerial(device.serial))
                                     .lineLimit(1)
                                     .foregroundStyle(Theme.Text.secondary)
                             }

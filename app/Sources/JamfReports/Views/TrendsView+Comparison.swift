@@ -146,7 +146,7 @@ extension TrendsView {
 
     /// A list of names as the reader's language joins them ("A, B and C").
     nonisolated static func namesList(_ names: [String]) -> String {
-        ListFormatter.localizedString(byJoining: names)
+        Localization.joined(names)
     }
 
     /// `points` split where `changes` start a new definition, so no line joins two of them.

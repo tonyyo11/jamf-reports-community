@@ -9973,6 +9973,46 @@
         }
       }
     },
+    "%@ · connected, per Jamf Pro" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · verbunden, laut Jamf Pro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · conectado, según Jamf Pro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · connecté, selon Jamf Pro"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · connesso, secondo Jamf Pro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 接続済み(Jamf Pro調べ)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · conectado, segundo o Jamf Pro"
+          }
+        }
+      }
+    },
     "%@ · exit %d" : {
       "localizations" : {
         "de" : {
@@ -20135,52 +20175,6 @@
         }
       }
     },
-    "%lld of %lld Security Cloud devices match a Jamf Pro device." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld Security-Cloud-Geräten entsprechen einem Jamf-Pro-Gerät."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld Security Cloud devices match a Jamf Pro device."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld de %2$lld dispositivos de Security Cloud coinciden con un dispositivo de Jamf Pro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld appareils Security Cloud sur %2$lld correspondent à un appareil Jamf Pro."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld dispositivi Security Cloud su %2$lld corrispondono a un dispositivo Jamf Pro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Security Cloud のデバイス %2$lld 台中 %1$lld 台が Jamf Pro のデバイスと一致しています。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld de %2$lld dispositivos do Security Cloud correspondem a um dispositivo do Jamf Pro."
-          }
-        }
-      }
-    },
     "%lld of %lld Security Cloud device with an inventory ID" : {
       "localizations" : {
         "de" : {
@@ -20223,6 +20217,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de %lld dispositivo do Security Cloud com ID de inventário"
+          }
+        }
+      }
+    },
+    "%lld of %lld Security Cloud devices match a Jamf Pro device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Security-Cloud-Geräten entsprechen einem Jamf-Pro-Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Security Cloud devices match a Jamf Pro device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld dispositivos de Security Cloud coinciden con un dispositivo de Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld appareils Security Cloud sur %2$lld correspondent à un appareil Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dispositivi Security Cloud su %2$lld corrispondono a un dispositivo Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security Cloud のデバイス %2$lld 台中 %1$lld 台が Jamf Pro のデバイスと一致しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld dispositivos do Security Cloud correspondem a um dispositivo do Jamf Pro."
           }
         }
       }
@@ -28326,46 +28366,6 @@
         }
       }
     },
-    "1 other-platform row not counted" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Zeile einer anderen Plattform nicht mitgezählt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 fila de otra plataforma no contada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 ligne d'une autre plateforme non comptée"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 riga di un'altra piattaforma non conteggiata"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "他のプラットフォームの 1 行は集計対象外"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 linha de outra plataforma não contada"
-          }
-        }
-      }
-    },
     "1 or more" : {
       "localizations" : {
         "de" : {
@@ -28402,6 +28402,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 ou mais"
+          }
+        }
+      }
+    },
+    "1 other-platform row not counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile einer anderen Plattform nicht mitgezählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 fila de otra plataforma no contada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ligne d'une autre plateforme non comptée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 riga di un'altra piattaforma non conteggiata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のプラットフォームの 1 行は集計対象外"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 linha de outra plataforma não contada"
           }
         }
       }
@@ -59265,46 +59305,6 @@
         }
       }
     },
-    "Covers: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umfasst: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cubre: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couvre : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copre: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "対象: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrange: %@"
-          }
-        }
-      }
-    },
     "Covers Security Cloud devices on every platform" : {
       "localizations" : {
         "de" : {
@@ -59421,6 +59421,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrange todas as plataformas"
+          }
+        }
+      }
+    },
+    "Covers: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umfasst: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cubre: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couvre : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copre: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrange: %@"
           }
         }
       }
@@ -82285,6 +82325,46 @@
         }
       }
     },
+    "In Jamf Protect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Jamf Protect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Jamf Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Jamf Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Jamf Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protectに存在"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Jamf Protect"
+          }
+        }
+      }
+    },
     "In Jamf School" : {
       "localizations" : {
         "de" : {
@@ -82321,6 +82401,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Jamf School"
+          }
+        }
+      }
+    },
+    "In Jamf Security Cloud" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Jamf Security Cloud"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Jamf Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Jamf Security Cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Jamf Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Security Cloudに存在"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Jamf Security Cloud"
           }
         }
       }

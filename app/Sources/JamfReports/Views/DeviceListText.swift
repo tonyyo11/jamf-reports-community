@@ -146,6 +146,15 @@ enum DeviceListText {
         }
     }
 
+    /// The coverage row's name for a layer's own list: the count is Macs listed in that product,
+    /// not the Jamf Pro inventory check the Overview agent tiles count.
+    static func listedInName(_ layer: SecurityLayer) -> String {
+        switch layer {
+        case .protect: L("In Jamf Protect")
+        case .securityCloud: L("In Jamf Security Cloud")
+        }
+    }
+
     static func layerStateText(_ kind: LayerState.Kind) -> String {
         switch kind {
         case .record: L("record")
@@ -286,7 +295,7 @@ enum DeviceListText {
             titles[text, default: []].append(fact.title)
         }
         return order.map { text in
-            L("\(ListFormatter.localizedString(byJoining: titles[text] ?? [])) (\(text))")
+            L("\(Localization.joined(titles[text] ?? [])) (\(text))")
         }
     }
 
@@ -298,7 +307,7 @@ enum DeviceListText {
         guard !listed.isEmpty else { return nil }
         let reasons = Set(listed.map { reasonText($0.reason) })
         if listed.count > 1, let reason = reasons.first, reasons.count == 1 {
-            let titles = ListFormatter.localizedString(byJoining: listed.map(\.fact.title))
+            let titles = Localization.joined(listed.map(\.fact.title))
             return L("Not collected in this workspace (\(reason)): \(titles)")
         }
         let items = notCollectedItems(listed).joined(separator: "; ")

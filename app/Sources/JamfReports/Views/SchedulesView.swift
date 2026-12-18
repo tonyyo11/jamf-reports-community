@@ -191,9 +191,10 @@ struct SchedulesView: View {
         PageHeader(
             kicker: L("Background item · every 5 min"),
             title: L("Scheduled Runs"),
-            subtitle: headerSubtitle
+            subtitle: headerSubtitle,
+            wrapsTrailing: true
         ) {
-            HStack(spacing: 8) {
+            WrappingRow {
                 // A reload re-reads profiles and schedules, and in demo mode
                 // put a chosen demo profile back to meridian-prod.
                 PNPButton(title: L("Refresh"), icon: "arrow.clockwise") {

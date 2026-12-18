@@ -316,11 +316,16 @@ extension OverviewView {
         .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: RecentDeviceRow.ID.self) { selection in
             if let id = selection.first, let device = rows.first(where: { $0.id == id }) {
-                Button("Copy Serial Number") {
-                    SystemActions.copyToClipboard(device.serial)
+                // A command that would copy an empty value is not offered.
+                if Self.shownOrDash(device.serial) != "—" {
+                    Button("Copy Serial Number") {
+                        SystemActions.copyToClipboard(device.serial)
+                    }
                 }
-                Button("Copy User") {
-                    SystemActions.copyToClipboard(device.user)
+                if Self.shownOrDash(device.user) != "—" {
+                    Button("Copy User") {
+                        SystemActions.copyToClipboard(device.user)
+                    }
                 }
                 if let jamfID = device.numericJamfID,
                    let url = workspace.consoleURL(forComputerID: jamfID) {

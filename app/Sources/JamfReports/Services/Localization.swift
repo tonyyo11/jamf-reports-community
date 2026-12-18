@@ -85,6 +85,16 @@ enum Localization {
         appTable = "Localizable"
     }
 
+    /// A list joined with the app's own "and", inside an `L` sentence. `ListFormatter`'s default
+    /// follows the system locale, which can differ from the language the sentence is in. Screen
+    /// dates keep `Locale.current` (decision-log); a joined list carries words, so it follows `L`.
+    static func joined(_ items: [String]) -> String {
+        let id = isEnglishOnly ? "en" : (Bundle.main.preferredLocalizations.first ?? "en")
+        let formatter = ListFormatter()
+        formatter.locale = Locale(identifier: id)
+        return formatter.string(from: items) ?? items.joined(separator: ", ")
+    }
+
     /// Runs `body` with `L` returning its English source, whatever the app's language.
     static func english<T>(_ body: () throws -> T) rethrows -> T {
         try $isEnglishOnly.withValue(true, operation: body)
