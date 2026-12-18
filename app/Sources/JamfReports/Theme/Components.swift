@@ -439,11 +439,18 @@ struct SegmentedControl<Value: Hashable>: View {
     /// False when a caller's own `ViewThatFits` picks between label sets: a scrolling
     /// fallback in here is flexible, so the caller would always accept the first set.
     var scrollsWhenNarrow = true
+    /// What VoiceOver says for a segment, where the drawn label is a short form that two
+    /// segments can share; the drawn label when nil.
+    var spokenLabel: ((Value) -> String)?
 
-    init(selection: Binding<Value>, options: [(Value, String, String?)], scrollsWhenNarrow: Bool = true) {
+    init(
+        selection: Binding<Value>, options: [(Value, String, String?)],
+        scrollsWhenNarrow: Bool = true, spokenLabel: ((Value) -> String)? = nil
+    ) {
         self._selection = selection
         self.options = options.map { ($0.0, $0.1, $0.2) }
         self.scrollsWhenNarrow = scrollsWhenNarrow
+        self.spokenLabel = spokenLabel
     }
 
     /// A row too long for the window (German runs long) scrolls instead of widening the page.
@@ -485,7 +492,7 @@ struct SegmentedControl<Value: Hashable>: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(opt.label)
+                .accessibilityLabel(spokenLabel?(opt.value) ?? opt.label)
                 .accessibilityAddTraits(selection == opt.value ? .isSelected : [])
             }
         }

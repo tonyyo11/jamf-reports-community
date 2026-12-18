@@ -96,8 +96,14 @@
 								<!--
 									key:     hiddenTabs
 									value:   string, comma-separated tab names, default empty
-									Sidebar tabs to hide. Overview, Computers, Data Sources and
-									Settings cannot be hidden.
+									Sidebar tabs to hide. Overview, Devices, Data Sources and
+									Settings cannot be hidden. A row that holds several screens
+									goes when all of them are named: securityPosture,
+									protectDashboard and securityCloud (Security);
+									compliancePosture and complianceBenchmarks (Compliance);
+									patch and updates (Patch and OS Updates); reports and runs
+									(Report History). The names security, compliance,
+									patchUpdates and reportHistory hide nothing.
 								-->
 								<key>hiddenTabs</key>
 								<string>complianceBenchmarks,ddmBlueprints</string>

@@ -30,7 +30,7 @@ the app, so it sees the same preferences and profiles.
 | `defaultTrendRange` | String | `W4` | The range Overview and Trends open on: `W4`, `W12`, `W26`, `W52` or `All`. | Yes |
 | `groupSmallOSVersions` | Boolean | `true` | The macOS version donuts on Overview and Security Posture show the six versions with the most Macs, and the newest release, and put the rest in one grey Other slice. `false` shows every version. The details list every version either way. | Yes |
 | `cardTrendLines` | Boolean | `true` | The small trend line on each Overview card and in each metric button on Trends. `false` leaves the figure and its change. | Yes |
-| `hiddenTabs` | String | empty | Sidebar tabs to hide, as a comma-separated list. Overview, Computers, Data Sources and Settings are never hidden. To get the value, hide the tabs in Settings › Sidebar Visibility on a test Mac and run `defaults read com.tonyyo.jamfreports hiddenTabs`. | Yes |
+| `hiddenTabs` | String | empty | Sidebar tabs to hide, as a comma-separated list. Overview, Devices, Data Sources and Settings are never hidden. A row that holds several screens is hidden by naming all of them (Security: `securityPosture`, `protectDashboard`, `securityCloud`; Compliance: `compliancePosture`, `complianceBenchmarks`; Patch & OS Updates: `patch`, `updates`; Report History: `reports`, `runs`); the names `security`, `compliance`, `patchUpdates` and `reportHistory` hide nothing. To get the value, hide the tabs in Settings › Sidebar Visibility on a test Mac and run `defaults read com.tonyyo.jamfreports hiddenTabs`. | Yes |
 
 **Managed values win.** macOS returns a configuration profile's value to the app ahead of
 anything the user sets. When a profile sets a key, its control in Settings (or Trends' range

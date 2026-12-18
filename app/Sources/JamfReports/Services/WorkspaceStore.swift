@@ -1688,9 +1688,10 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
     case policyProfile, extensionAttributes
     case outreach, protectDashboard, groupInventory
     case securityCloud
-    /// The sidebar row for Posture, Jamf Protect and Jamf Security Cloud. It is never the
+    /// A sidebar row that stands for several parts: Security (Posture, Jamf Protect, Jamf
+    /// Security Cloud), Compliance, Patch & OS Updates and Report History. A host is never the
     /// selected tab: a part is (see `landing`).
-    case security
+    case security, compliance, patchUpdates, reportHistory
 
     var id: String { rawValue }
 
@@ -1731,6 +1732,9 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .protectDashboard:  L("Jamf Protect")
         case .securityCloud:     L("Jamf Security Cloud")
         case .security:          L("Security")
+        case .compliance:        L("Compliance")
+        case .patchUpdates:      L("Patch & OS Updates")
+        case .reportHistory:     L("Report History")
         case .groupInventory:    L("Groups & Searches")
         }
     }
@@ -1763,6 +1767,9 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
         case .protectDashboard:  "shield.lefthalf.filled"
         case .securityCloud:     "cloud"
         case .security:          "checkmark.shield"
+        case .compliance:        "checklist"
+        case .patchUpdates:      "arrow.triangle.2.circlepath"
+        case .reportHistory:     "clock.arrow.circlepath"
         case .groupInventory:    "rectangle.3.group"
         }
     }
@@ -1791,15 +1798,22 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
              .securityPosture, .compliancePosture, .complianceBenchmarks,
              .patch, .updates, .ddmBlueprints,
              .policyProfile, .extensionAttributes,
-             .outreach, .protectDashboard, .groupInventory, .securityCloud, .security:
+             .outreach, .protectDashboard, .groupInventory, .securityCloud, .security,
+             .compliance, .patchUpdates, .reportHistory:
             return false
         }
     }
 
     /// The part cases a host's sidebar row stands for, in switcher order; empty for any tab
-    /// that is not a host. Written for any host: Security is the only one.
+    /// that is not a host.
     var parts: [Tab] {
-        self == .security ? [.securityPosture, .protectDashboard, .securityCloud] : []
+        switch self {
+        case .security: [.securityPosture, .protectDashboard, .securityCloud]
+        case .compliance: [.compliancePosture, .complianceBenchmarks]
+        case .patchUpdates: [.patch, .updates]
+        case .reportHistory: [.reports, .runs]
+        default: []
+        }
     }
 
     /// The sidebar row this tab sits under: the host for a part, the tab itself otherwise.
@@ -1843,32 +1857,36 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
                        composition: composition)
     }
 
-    /// A labeled group of tabs as they appear in the sidebar.
+    /// A labeled group of tabs as they appear in the sidebar. The id, not the translated
+    /// label, is its identity: a caseless language can give a heading and a row one string.
     /// Shared by `Sidebar` (rendering) and keyboard-nav helpers (ordering).
-    struct NavGroup: Sendable {
+    struct NavGroup: Sendable, Identifiable {
+        enum ID: String, Sendable, CaseIterable {
+            case today, security, operations, reports, configuration
+        }
+
+        let id: ID
         let label: String
         let items: [Tab]
     }
 
     /// Canonical sidebar navigation groups. `Sidebar` renders these directly;
-    /// `sidebarOrder` is derived from them so the two cannot diverge.
-    /// `.onboarding` is intentionally absent: the sidebar never lists it.
+    /// `sidebarOrder` is derived from them so the two cannot diverge. The order and the
+    /// grouping are the same in every workspace: a row that its product lacks is absent, never
+    /// moved. `.onboarding` is intentionally absent: the sidebar never lists it.
     static var navGroups: [NavGroup] {
         [
-            .init(label: L("REPORTS"),
-                  items: [.overview, .fleet, .trends, .audit, .reports]),
-            .init(label: L("FLEET"),
-                  items: [.devices, .groupInventory]),
-            .init(label: L("POSTURE"),
-                  items: [.security, .compliancePosture, .complianceBenchmarks, .outreach]),
-            .init(label: L("OPERATIONS"),
-                  items: [.patch, .updates, .ddmBlueprints, .policyProfile, .extensionAttributes]),
-            .init(label: L("AUTOMATION"),
-                  items: [.schedules, .runs]),
-            .init(label: L("CONFIGURATION"),
-                  items: [.config, .customize, .sources, .backups]),
-            .init(label: L("SYSTEM"),
-                  items: [.settings]),
+            .init(id: .today, label: L("TODAY"),
+                  items: [.overview, .fleet, .devices, .trends, .audit]),
+            .init(id: .security, label: L("SECURITY"),
+                  items: [.security, .compliance]),
+            .init(id: .operations, label: L("OPERATIONS"),
+                  items: [.patchUpdates, .ddmBlueprints, .policyProfile, .extensionAttributes,
+                          .groupInventory, .outreach]),
+            .init(id: .reports, label: L("REPORTS"),
+                  items: [.reportHistory, .schedules]),
+            .init(id: .configuration, label: L("CONFIGURATION"),
+                  items: [.config, .customize, .sources, .backups, .settings]),
         ]
     }
 

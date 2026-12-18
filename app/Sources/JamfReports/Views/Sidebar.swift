@@ -4,6 +4,9 @@ struct Sidebar: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Binding var activeTab: Tab
     let mode: SidebarMode
+    /// Replaces what the workspace and the stored choices decide. Only a preview sets it, for a
+    /// workspace kind no demo workspace is (Jamf Protect only).
+    var visibilityOverride: TabVisibility?
     /// Per-user tab visibility — backed by `@AppStorage("hiddenTabs")` at the
     /// app root. The Sidebar filters out hidden items and skips groups that
     /// would render empty so the layout never shows orphan headers.
@@ -24,13 +27,17 @@ struct Sidebar: View {
     /// Newest data-folder mtime per profile, read off the main actor; an absent key is unread.
     @State private var syncedDates: [String: Date?] = [:]
 
+    private var visibility: TabVisibility {
+        visibilityOverride ?? workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+    }
+
     /// Groups filtered by user visibility. Empty groups are dropped entirely.
     private var visibleGroups: [Tab.NavGroup] {
-        let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+        let visibility = visibility
         return Tab.navGroups.compactMap { group in
             let visible = group.items.filter { visibility.isVisible($0) }
             guard !visible.isEmpty else { return nil }
-            return Tab.NavGroup(label: group.label, items: visible)
+            return Tab.NavGroup(id: group.id, label: group.label, items: visible)
         }
     }
 
@@ -85,7 +92,7 @@ struct Sidebar: View {
     @ViewBuilder
     private var navStack: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(visibleGroups, id: \.label) { group in
+            ForEach(visibleGroups) { group in
                 navSection(group)
             }
         }
@@ -220,6 +227,7 @@ struct Sidebar: View {
             hoveredItem = hovering ? item : (hoveredItem == item ? nil : hoveredItem)
         }
         .accessibilityLabel(navAccessibilityLabel(for: item))
+        .accessibilityHint(navAccessibilityHint(for: item))
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .help(item.label)
     }
@@ -229,22 +237,37 @@ struct Sidebar: View {
         return "\(item.label), \(badge)"
     }
 
+    /// A host row names how many sections it opens ("3 sections"); a plain row says nothing.
+    private func navAccessibilityHint(for item: Tab) -> String {
+        guard !item.parts.isEmpty else { return "" }
+        let visibility = visibility
+        let count = item.parts.filter { visibility.isVisible($0) }.count
+        return count == 1 ? L("\(count) section") : L("\(count) sections")
+    }
+
     /// Counts what the tab lists. Demo mode counts the demo's own data (its
     /// profiles and schedules already come through the store) and never reads
     /// a folder, since the demo profile's name could match a real workspace.
     private func badge(for item: Tab) -> String? {
+        Self.badgeText(
+            for: item,
+            trends: workspace.demoMode ? DemoData.trendDates.count : liveTrendCount,
+            reports: workspace.demoMode ? DemoData.generatedReports.count : liveReportCount,
+            schedules: workspace.schedules.count, visibility: visibility)
+    }
+
+    /// The Generated count sits on the Report History row, the trend count on Trends and the
+    /// schedule count on Automation; no other row carries one. The Generated count shows only
+    /// while the Generated part is visible, since it counts what that part lists.
+    nonisolated static func badgeText(
+        for item: Tab, trends: Int, reports: Int, schedules: Int, visibility: TabVisibility
+    ) -> String? {
         let count: Int
         switch item {
-        case .trends:
-            count = workspace.demoMode ? DemoData.trendDates.count : liveTrendCount
-        case .reports:
-            count = workspace.demoMode
-                ? DemoData.generatedReports.count
-                : liveReportCount
-        case .schedules:
-            count = workspace.schedules.count
-        default:
-            return nil
+        case .trends: count = trends
+        case .reportHistory: count = visibility.isVisible(.reports) ? reports : 0
+        case .schedules: count = schedules
+        default: return nil
         }
         return count > 0 ? "\(count)" : nil
     }
@@ -464,10 +487,26 @@ struct Sidebar: View {
 
 #Preview("Sidebar, compact") { sidebarPreview(.compact, width: Theme.Metrics.sidebarWidthCompact) }
 
+#Preview("Sidebar, Jamf School") {
+    sidebarPreview(.expanded, width: Theme.Metrics.sidebarWidthExpanded, profile: "meridianedu")
+}
+
+#Preview("Sidebar, Jamf Protect only") {
+    sidebarPreview(
+        .expanded, width: Theme.Metrics.sidebarWidthExpanded,
+        visibility: TabVisibility().limited(to: EnvironmentProducts(
+            products: [.protect], composition: .unknown)))
+}
+
 @MainActor
-private func sidebarPreview(_ mode: SidebarMode, width: CGFloat) -> some View {
-    Sidebar(activeTab: .constant(.overview), mode: mode)
-        .environment(WorkspaceStore(demoMode: true))
+private func sidebarPreview(
+    _ mode: SidebarMode, width: CGFloat, profile: String? = nil,
+    visibility: TabVisibility? = nil
+) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    if let profile { workspace.setProfile(profile) }
+    return Sidebar(activeTab: .constant(.overview), mode: mode, visibilityOverride: visibility)
+        .environment(workspace)
         .frame(width: width, height: 800)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

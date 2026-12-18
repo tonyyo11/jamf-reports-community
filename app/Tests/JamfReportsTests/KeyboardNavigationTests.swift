@@ -23,9 +23,9 @@ final class KeyboardNavigationTests: XCTestCase {
     func testNextTabSkipsHiddenTab() {
         var v = TabVisibility()
         v.toggle(.fleet)
-        // Starting from .overview the next visible should skip .fleet → .trends
+        // Starting from .overview the next visible should skip .fleet → .devices
         let result = nextVisibleTab(from: .overview, in: v)
-        XCTAssertEqual(result, .trends)
+        XCTAssertEqual(result, .devices)
     }
 
     func testNextTabSkipsHiddenTabAtBoundary() {
@@ -81,16 +81,16 @@ final class KeyboardNavigationTests: XCTestCase {
     func testPrevTabSkipsHiddenTab() {
         var v = TabVisibility()
         v.toggle(.fleet)
-        // Backward from .trends, .fleet is hidden → should land on .overview
-        let result = previousVisibleTab(from: .trends, in: v)
+        // Backward from .devices, .fleet is hidden → should land on .overview
+        let result = previousVisibleTab(from: .devices, in: v)
         XCTAssertEqual(result, .overview)
     }
 
     func testPrevTabSkipsHiddenTabAtBoundary() {
         var v = TabVisibility()
-        // Hide .fleet (index 1). Backward from .trends (index 2) skips it → .overview.
+        // Hide .fleet (index 1). Backward from .devices (index 2) skips it → .overview.
         v.toggle(.fleet)
-        let result = previousVisibleTab(from: .trends, in: v)
+        let result = previousVisibleTab(from: .devices, in: v)
         XCTAssertEqual(result, .overview)
     }
 
@@ -152,7 +152,8 @@ final class KeyboardNavigationTests: XCTestCase {
     }
 
     func testSidebarOrderContainsAllNonOnboardingNonPartCases() {
-        let expected = Set(Tab.allCases).subtracting([.onboarding]).subtracting(Tab.security.parts)
+        let expected = Set(Tab.allCases).subtracting([.onboarding])
+            .subtracting(Tab.allCases.flatMap(\.parts))
         let actual = Set(Tab.sidebarOrder)
         XCTAssertEqual(actual, expected,
             "sidebarOrder must list every Tab except .onboarding and the part cases")
@@ -167,24 +168,28 @@ final class KeyboardNavigationTests: XCTestCase {
          composition)
     }
 
-    /// Cmd-] and Cmd-[ step over the row, so from any part they land after or before Security,
-    /// and a step that names Security lands on a part.
-    func testCmdBracketNeverYieldsSecurity() {
+    /// Cmd-] and Cmd-[ step over the row, so from any part they land after or before its host,
+    /// and a step that names a host lands on a part.
+    func testCmdBracketNeverYieldsAHost() {
         let (visibility, composition) = products(.jamfPro, .protect, .securityCloud)
         for part in Tab.security.parts {
             let next = nextVisibleTab(from: part, in: visibility)
-            XCTAssertEqual(next, .compliancePosture, "\(part.rawValue) steps past the row")
-            XCTAssertEqual(previousVisibleTab(from: part, in: visibility), .groupInventory,
+            XCTAssertEqual(next, .compliance, "\(part.rawValue) steps past the row")
+            XCTAssertEqual(previousVisibleTab(from: part, in: visibility), .audit,
                            "\(part.rawValue) steps back past the row")
         }
-        XCTAssertEqual(nextVisibleTab(from: .groupInventory, in: visibility), .security)
+        for part in Tab.compliance.parts {
+            XCTAssertEqual(nextVisibleTab(from: part, in: visibility), .patchUpdates)
+            XCTAssertEqual(previousVisibleTab(from: part, in: visibility), .security)
+        }
+        XCTAssertEqual(nextVisibleTab(from: .audit, in: visibility), .security)
         for current in Tab.allCases {
             for step in [nextVisibleTab(from: current, in: visibility),
                          previousVisibleTab(from: current, in: visibility)] {
                 guard let step else { continue }
                 let landed = Tab.landing(
                     step, current: current, visibility: visibility, composition: composition)
-                XCTAssertNotEqual(landed, .security)
+                XCTAssertTrue(landed.parts.isEmpty, "\(current) stepped onto a host")
             }
         }
     }
@@ -258,6 +263,21 @@ final class KeyboardNavigationTests: XCTestCase {
             current: .backups, visibility: visibility, composition: composition), .overview)
     }
 
+    /// A managed `hiddenTabs` change that hides the open part or the open tab moves the window
+    /// to the host's next visible part, or to Overview when the whole host is hidden.
+    func testAManagedHiddenTabsChangeMovesTheOpenTab() {
+        let environment = EnvironmentProducts(products: [.jamfPro], composition: .mixed)
+        func settled(_ raw: String, from tab: Tab) -> Tab {
+            Tab.afterVisibilityChange(
+                current: tab, visibility: TabVisibility.parse(raw).limited(to: environment),
+                composition: .mixed)
+        }
+        XCTAssertEqual(settled("patch", from: .patch), .updates)
+        XCTAssertEqual(settled("patch,updates", from: .patch), .overview)
+        XCTAssertEqual(settled("audit", from: .audit), .overview)
+        XCTAssertEqual(settled("audit", from: .patch), .patch)
+    }
+
     func testVisibleTabStays() {
         let (visibility, composition) = products(.jamfPro, .protect)
         for tab in [Tab.securityPosture, .protectDashboard, .patch, .devices] {
@@ -305,11 +325,15 @@ final class KeyboardNavigationTests: XCTestCase {
     }
 
     func testHostMappingNamesTheRowForEveryPartAndSelfForEveryOtherTab() {
+        let hosts = Tab.allCases.filter { !$0.parts.isEmpty }
         for tab in Tab.allCases {
-            XCTAssertEqual(tab.host, Tab.security.parts.contains(tab) ? .security : tab)
+            XCTAssertEqual(tab.host, hosts.first { $0.parts.contains(tab) } ?? tab)
         }
         XCTAssertEqual(Tab.security.parts, [.securityPosture, .protectDashboard, .securityCloud])
-        XCTAssertTrue(Tab.patch.parts.isEmpty)
+        XCTAssertEqual(Tab.compliance.parts, [.compliancePosture, .complianceBenchmarks])
+        XCTAssertEqual(Tab.patchUpdates.parts, [.patch, .updates])
+        XCTAssertEqual(Tab.reportHistory.parts, [.reports, .runs])
+        XCTAssertTrue(Tab.overview.parts.isEmpty)
     }
 
     // MARK: - Helpers

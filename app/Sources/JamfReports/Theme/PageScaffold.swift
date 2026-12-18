@@ -5,7 +5,8 @@ import SwiftUI
 /// Centralises the page-padding block that was copy-pasted into ~27 dashboard
 /// views: a `ScrollView` wrapping a leading-aligned `VStack` padded with the
 /// shared `Theme.Metrics.page*` constants. The header (`PageHeader`) scrolls
-/// with the content, matching the long-standing behaviour of every dashboard.
+/// with the content, matching the long-standing behaviour of every dashboard; a part's
+/// switcher (`partHeader`) is pinned above the scroll instead.
 ///
 /// Minimum supported content width is `PageScaffold.minSupportedWidth`; callers
 /// must verify their content does not clip below it.
@@ -27,6 +28,7 @@ struct PageScaffold<Content: View>: View {
 
     private let spacing: CGFloat
     private let content: Content
+    @Environment(\.partHeader) private var partHeader
 
     /// - Parameters:
     ///   - spacing: Vertical spacing between stacked content blocks. Defaults to
@@ -40,14 +42,53 @@ struct PageScaffold<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) {
-                content
+                // Cleared for what the page draws: a sheet or a nested page is not the part.
+                content.environment(\.partHeader, nil)
             }
             .padding(EdgeInsets(
-                top: Theme.Metrics.pagePadTop,
+                top: partHeader == nil ? Theme.Metrics.pagePadTop : spacing,
                 leading: Theme.Metrics.pagePadH,
                 bottom: Theme.Metrics.pagePadBottom,
                 trailing: Theme.Metrics.pagePadH
             ))
         }
+        // The part's switcher stays put while a long page scrolls under it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let partHeader {
+                partHeader
+                    .padding(.horizontal, Theme.Metrics.pagePadH)
+                    .padding(.top, Theme.Metrics.pagePadTop)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.Colors.winBG)
+            }
+        }
     }
 }
+
+private struct PartHeaderKey: EnvironmentKey {
+    // A computed default: `AnyView` is not `Sendable`, so a stored static would not compile.
+    static var defaultValue: AnyView? { nil }
+}
+
+extension EnvironmentValues {
+    /// What `PartHostView` draws above the page of the part it shows (the switcher, and
+    /// Security's coverage row): the first thing in the page, above its `PageHeader`. Nil for a
+    /// page drawn on its own.
+    var partHeader: AnyView? {
+        get { self[PartHeaderKey.self] }
+        set { self[PartHeaderKey.self] = newValue }
+    }
+}
+
+#if DEBUG
+#Preview("Part header pinned over a long page") {
+    PageScaffold {
+        ForEach(0..<40, id: \.self) { row in Text(verbatim: "Row \(row)") }
+    }
+    .environment(\.partHeader, AnyView(
+        SegmentedControl(
+            selection: .constant("A"), options: [("A", "Posture", nil), ("B", "Benchmarks", nil)])))
+    .preferredColorScheme(.dark)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 400)
+}
+#endif

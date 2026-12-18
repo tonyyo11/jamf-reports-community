@@ -5,10 +5,6 @@ import SwiftUI
 /// reads the device store's risk list and match, which `PartHostView` loads; what it draws is
 /// `SecurityCloudPartModel`.
 struct SecurityCloudPartView: View {
-    /// Drawn first in the page, above its header: the Security host's switcher and coverage
-    /// row. Nil when the page is drawn alone.
-    var header: AnyView?
-
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     /// What the plan and the pin say about the source, for `dataSource`.
@@ -22,7 +18,6 @@ struct SecurityCloudPartView: View {
 
     var body: some View {
         PageScaffold {
-            if let header { header }
             PageHeader(
                 kicker: L("Security"), title: L("Jamf Security Cloud"),
                 subtitle: model?.coversLine,

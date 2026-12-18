@@ -55,17 +55,18 @@ final class EnvironmentProductsTests: XCTestCase {
     }
 
     func testSchoolTabs() {
-        XCTAssertEqual(tabs(env(.jamfSchool)), Tab.schoolTabs)
+        XCTAssertEqual(tabs(env(.jamfSchool)), Tab.schoolTabs.union([.reportHistory]),
+                       "Report History is the row for Generated and Run History")
         XCTAssertEqual(
             tabs(env(.jamfSchool, .protect)),
-            Tab.schoolTabs.union([.protectDashboard, .backups, .security]),
+            Tab.schoolTabs.union([.protectDashboard, .backups, .security, .reportHistory]),
             "Protect is backed up alone, and its part is the Security row")
     }
 
     func testProtectOnlyTabs() {
         XCTAssertEqual(tabs(env(.protect)), [
-            .overview, .protectDashboard, .security, .trends, .reports, .schedules, .runs, .config,
-            .sources, .settings, .onboarding,
+            .overview, .protectDashboard, .security, .trends, .reports, .schedules, .runs,
+            .reportHistory, .config, .sources, .settings, .onboarding,
         ])
     }
 

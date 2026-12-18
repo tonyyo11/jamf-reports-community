@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The page behind the Security row: the selected part (Posture, Jamf Protect or Jamf Security
-/// Cloud), with a switcher above it when two or more parts are visible. It keeps no selection of
-/// its own: the selected part is `ContentView`'s `tab`, so a link that lands while Security is on
-/// screen moves the page. It loads the device store the parts read, once, for all of them, and
-/// draws the coverage row above whichever part is selected.
+/// The page behind a host row (Security, Compliance, Patch & OS Updates, Report History): the
+/// selected part, with a switcher above it when two or more parts are visible. It keeps no
+/// selection of its own: the selected part is `ContentView`'s `tab`, so a link that lands while
+/// the host is on screen moves the page. For Security it also loads the device store the parts
+/// read, once, for all of them, and draws the coverage row above whichever part is selected;
+/// the other hosts' parts load their own data.
 struct PartHostView: View {
     @Binding var selection: Tab
     @Environment(WorkspaceStore.self) private var workspace
@@ -20,6 +21,7 @@ struct PartHostView: View {
 
     var body: some View {
         page
+            .environment(\.partHeader, header)
             .task(id: workspace.overviewHealthLoadKey) {
                 if needsStore { await workspace.loadFleetDevices() }
             }
@@ -48,26 +50,40 @@ struct PartHostView: View {
     @ViewBuilder
     private var page: some View {
         switch shown {
-        case .securityPosture: SecurityPostureView(header: header)
-        case .protectDashboard: ProtectView(header: header)
-        case .securityCloud: SecurityCloudPartView(header: header)
+        case .securityPosture: SecurityPostureView()
+        case .protectDashboard: ProtectView()
+        case .securityCloud: SecurityCloudPartView()
+        case .compliancePosture: CompliancePostureView()
+        case .complianceBenchmarks: ComplianceBenchmarksView()
+        case .patch: PatchView()
+        case .updates: UpdatesView()
+        case .reports: ReportsView()
+        case .runs: RunsView()
         default: EmptyView()
         }
     }
 
-    /// The switcher when two or more parts are visible, then the coverage row when it is
-    /// expected, else the line the workspace's notice gives this part; nil when none is drawn.
+    private var isSecurity: Bool { selection.host == .security }
+
+    /// The switcher when two or more parts are visible, then (Security only) the coverage row
+    /// when it is expected, else the line the workspace's notice gives this part; nil when none
+    /// is drawn.
     private var header: AnyView? {
         let products = workspace.environmentProducts
-        let choice = Self.headerChoice(
+        let choice = isSecurity ? Self.headerChoice(
             visibleParts: visibleParts, shown: shown ?? selection, products: products,
             composition: workspace.environmentComposition, coverage: coverage)
+            : HeaderChoice(
+                switcher: Self.switcherParts(visibleParts: visibleParts), row: false, notice: nil)
         guard choice.switcher != nil || choice.row || choice.notice != nil else { return nil }
         return AnyView(VStack(alignment: .leading, spacing: 12) {
             if let switcher = choice.switcher {
                 SegmentedControl(
                     selection: $selection,
-                    options: switcher.map { ($0, Self.segmentLabel($0), nil) })
+                    options: switcher.map { ($0, Self.segmentLabel($0), nil) },
+                    spokenLabel: Self.spokenLabel)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(L("Sections"))
             }
             if choice.row {
                 SecurityCoverageRow(
@@ -85,14 +101,15 @@ struct PartHostView: View {
     // MARK: - Coverage
 
     private var rowExpected: Bool {
-        SecurityCoverage.rowExpected(
+        isSecurity && SecurityCoverage.rowExpected(
             products: workspace.environmentProducts, composition: workspace.environmentComposition)
     }
 
     /// Changes when the workspace does, and when the store lands different devices.
     private var coverageKey: String {
         let store = workspace.fleetDevices
-        return "\(workspace.demoMode)|\(workspace.profile)|\(store.revision)"
+        return "\(workspace.demoMode)|\(workspace.profile)"
+            + "|\(store.revision)"
             + "|\(store.state == .loaded)|\(rowExpected)"
     }
 
@@ -178,9 +195,23 @@ struct PartHostView: View {
         visibleParts.count < 2 ? nil : visibleParts
     }
 
-    /// The segment's name: the part's own label, "Posture" for Security Posture.
+    /// The segment's name: the part's label without the word the host already says. Posture
+    /// (Security) and Posture (Compliance) both read "Posture"; the spoken label stays the
+    /// part's full one.
     nonisolated static func segmentLabel(_ part: Tab) -> String {
-        part == .securityPosture ? L("Posture") : part.label
+        switch part {
+        case .securityPosture, .compliancePosture: L("Posture")
+        case .complianceBenchmarks: L("Benchmarks")
+        case .patch: L("Patch")
+        case .reports: L("Generated")
+        default: part.label
+        }
+    }
+
+    /// What VoiceOver says for a segment: the part's full name, and "Generated reports" where
+    /// the drawn "Generated" alone does not say what is generated.
+    nonisolated static func spokenLabel(_ part: Tab) -> String {
+        part == .reports ? L("Generated reports") : part.label
     }
 
     /// Whether the parts read the device store, so the host loads it: the coverage row, which is
@@ -196,8 +227,30 @@ struct PartHostView: View {
     }
 
     private var needsStore: Bool {
-        Self.needsStore(
+        isSecurity && Self.needsStore(
             parts: visibleParts, products: workspace.environmentProducts,
             composition: workspace.environmentComposition)
     }
 }
+
+#if DEBUG
+#Preview("Host: Compliance, switcher") {
+    pagePreview(PartHostView(selection: .constant(.compliancePosture)))
+}
+
+#Preview("Host: Patch & OS Updates, switcher") {
+    pagePreview(PartHostView(selection: .constant(.patch)))
+}
+
+#Preview("Host: Report History, switcher") {
+    pagePreview(PartHostView(selection: .constant(.reports)))
+}
+
+#Preview("Host: Report History, Run History") {
+    pagePreview(PartHostView(selection: .constant(.runs)))
+}
+
+#Preview("Host: Security, switcher") {
+    pagePreview(PartHostView(selection: .constant(.securityPosture)))
+}
+#endif

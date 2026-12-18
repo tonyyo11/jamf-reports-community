@@ -61,4 +61,60 @@ final class LegacyTabTests: XCTestCase {
         XCTAssertEqual(noProtect.navigationRefusal(to: .securityCloud),
                        "Jamf Security Cloud is not available for this workspace")
     }
+
+    /// The 28 raw values the 2.12.0 sidebar and links carried. `resolving` still reads each one;
+    /// each lands on a row of the 3.0 sidebar (or is the unlisted onboarding tab), and a part
+    /// of a host keeps its own name and its own hidden bit.
+    func testEvery2_12RawValueStillResolvesToARowOrAPartOfOne() {
+        let raw2_12 = [
+            "overview", "fleet", "trends", "audit", "devices", "deviceLookup", "mobileFleet",
+            "schoolDevices", "reports", "runs", "schedules", "securityPosture", "protectDashboard",
+            "compliancePosture", "complianceBenchmarks", "patch", "updates", "ddmBlueprints",
+            "policyProfile", "extensionAttributes", "groupInventory", "outreach", "config",
+            "customize", "sources", "backups", "settings", "onboarding",
+        ]
+        XCTAssertEqual(raw2_12.count, 28)
+        for name in raw2_12 {
+            guard let tab = Tab.resolving(name) else { XCTFail("\(name) resolves"); continue }
+            XCTAssertTrue(Tab.sidebarOrder.contains(tab.host) || tab.host == .onboarding, name)
+        }
+        XCTAssertEqual(Tab.resolving("patch")?.host, .patchUpdates)
+        XCTAssertEqual(Tab.resolving("runs")?.host, .reportHistory)
+        XCTAssertEqual(Tab.resolving("reports")?.host, .reportHistory)
+        XCTAssertEqual(Tab.resolving("complianceBenchmarks")?.host, .compliance)
+    }
+
+    /// A stored `patch` hides Patch Compliance and leaves OS Updates; a host name hides nothing.
+    func testAStoredPartNameHidesThatPartOnlyAndAHostNameHidesNothing() {
+        let part = TabVisibility.parse("patch,runs,complianceBenchmarks")
+        XCTAssertFalse(part.isVisible(.patch))
+        XCTAssertTrue(part.isVisible(.updates))
+        XCTAssertFalse(part.isVisible(.runs))
+        XCTAssertTrue(part.isVisible(.reports))
+        XCTAssertFalse(part.isVisible(.complianceBenchmarks))
+        XCTAssertTrue(part.isVisible(.compliance), "one visible part keeps the row")
+        let host = TabVisibility.parse("security,compliance,patchUpdates,reportHistory")
+        XCTAssertEqual(host.serialize(), "")
+        for hostTab in [Tab.security, .compliance, .patchUpdates, .reportHistory] {
+            XCTAssertTrue(host.isVisible(hostTab))
+        }
+    }
+
+    func testAPostedHostNameLandsOnItsDefaultPart() {
+        let visibility = TabVisibility().limited(to: EnvironmentProducts(
+            products: [.jamfPro, .platform], composition: .unknown))
+        for (host, first) in [(Tab.compliance, Tab.compliancePosture), (.patchUpdates, .patch),
+                              (.reportHistory, .reports)] {
+            XCTAssertEqual(Tab.landing(Tab.resolving(host.rawValue) ?? .overview, current: .overview,
+                                       visibility: visibility, composition: .unknown), first)
+        }
+    }
+
+    /// All of a host's parts hidden hides the row; a forced managed value per part hides that
+    /// part only.
+    func testHidingEveryPartOfAHostHidesItsRow() {
+        let all = TabVisibility.parse("patch,updates")
+        XCTAssertFalse(all.isVisible(.patchUpdates))
+        XCTAssertNotNil(all.navigationRefusal(to: .patchUpdates))
+    }
 }

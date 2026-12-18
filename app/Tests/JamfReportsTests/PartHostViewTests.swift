@@ -172,4 +172,29 @@ final class PartHostViewTests: XCTestCase {
         XCTAssertEqual(
             PartHostView.coverageAfterRead(current: old, fresh: replacement), replacement)
     }
+
+    // MARK: - Every host
+
+    func testSegmentLabelsAreTheShortFormsAndTheSpokenLabelStaysFull() {
+        XCTAssertEqual(PartHostView.segmentLabel(.securityPosture), "Posture")
+        XCTAssertEqual(PartHostView.segmentLabel(.compliancePosture), "Posture")
+        XCTAssertEqual(PartHostView.segmentLabel(.complianceBenchmarks), "Benchmarks")
+        XCTAssertEqual(PartHostView.segmentLabel(.patch), "Patch")
+        XCTAssertEqual(PartHostView.segmentLabel(.updates), "OS Updates")
+        XCTAssertEqual(PartHostView.segmentLabel(.reports), "Generated")
+        XCTAssertEqual(PartHostView.spokenLabel(.reports), "Generated reports")
+        XCTAssertEqual(PartHostView.spokenLabel(.securityPosture), Tab.securityPosture.label)
+        XCTAssertEqual(PartHostView.segmentLabel(.runs), "Run History")
+        XCTAssertEqual(PartHostView.segmentLabel(.protectDashboard), "Jamf Protect")
+        XCTAssertEqual(PartHostView.segmentLabel(.securityCloud), "Jamf Security Cloud")
+        XCTAssertNotEqual(Tab.securityPosture.label, Tab.compliancePosture.label)
+    }
+
+    func testEveryHostHasASegmentPerVisiblePartAndNoneAtOne() {
+        for host in Tab.allCases where !host.parts.isEmpty {
+            XCTAssertEqual(PartHostView.switcherParts(visibleParts: host.parts),
+                           host.parts.count < 2 ? nil : host.parts, host.rawValue)
+            XCTAssertNil(PartHostView.switcherParts(visibleParts: [host.parts[0]]), host.rawValue)
+        }
+    }
 }

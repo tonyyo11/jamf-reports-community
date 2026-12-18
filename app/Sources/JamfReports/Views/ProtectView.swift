@@ -8,10 +8,6 @@ struct ProtectView: View {
     /// True on the Overview of a Jamf Protect-only workspace: the issues block draws above the
     /// content. The Jamf Protect sidebar row's page has none.
     var asOverview = false
-    /// Drawn first in the page, above its header: the Security host's switcher and coverage
-    /// row. Nil when the page is drawn alone.
-    var header: AnyView?
-
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
@@ -39,7 +35,6 @@ struct ProtectView: View {
 
     var body: some View {
         PageScaffold {
-            if let header { header }
             PageHeader(
                 kicker: L("Protect"),
                 title: L("Jamf Protect"),

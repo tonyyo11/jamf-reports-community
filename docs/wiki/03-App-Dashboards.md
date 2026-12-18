@@ -1,12 +1,21 @@
 # Dashboards
 
-The app organizes its screens into sidebar groups. This page is a tour of each group.
-Every non-core screen can be hidden from **Settings → Sidebar Visibility**; the core
+The sidebar has five groups, in the same order in every workspace: **Today** (Overview, Fleet, Devices,
+Trends, Health Audit), **Security** (Security, Compliance), **Operations** (Patch & OS Updates, DDM
+Blueprints, Policies & Profiles, Extension Attributes, Groups & Searches, Offline Outreach),
+**Reports** (Report History, Automation) and **Configuration** (Config, Customize, Data Sources,
+Backups, Settings). A row is left out when its product is not in the workspace and never moves.
+Four rows hold more than one screen, picked with a switcher at the top of the page: Security
+(Posture, Jamf Protect, Jamf Security Cloud), Compliance (Posture, Benchmarks), Patch & OS Updates
+(Patch, OS Updates) and Report History (Generated, Run History). The sections below follow the five groups,
+and **Where things moved** maps the 2.12 rows to them.
+Every non-core screen can be hidden from **Settings → Sidebar Visibility**, which lists each
+screen of a switcher row on its own and hides the row when every one of them is hidden; the core
 screens (Overview, Devices, Data Sources, Settings) cannot be hidden. The sidebar also
 follows the workspace's products: Compliance Benchmarks appears only with a Platform API
-profile, and Jamf Protect only with Jamf Protect connected. Security Posture, Jamf Protect and
-Jamf Security Cloud share one **Security** row: a switcher above the page picks the part, and a
-workspace with only one of them sees that page alone. A Jamf School workspace and a Protect-only workspace show a
+profile, and Jamf Protect only with Jamf Protect connected. A switcher row whose workspace has
+only one of its screens opens that page alone, under the row's name. Devices is third in the
+sidebar, so ⌘] from Overview reaches it in two presses. A Jamf School workspace and a Protect-only workspace show a
 shorter list.
 
 Most screenshots here use the app's demo data. The ones captioned "Test server" come from a
@@ -35,7 +44,32 @@ Jamf School-only setup gets through onboarding. A Jamf School workspace has its 
 Overview, Devices and Trends screens and a workbook of its own; see
 [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School).
 
-## Reports
+## Where things moved
+
+| In 2.12 | In 3.0 |
+|---|---|
+| Overview, Fleet, Trends, Health Audit, Devices | The same rows, under **Today** |
+| Device Lookup, Mobile Devices, School Devices | **Devices** (one list for every platform) |
+| Security Posture | **Security**, Posture |
+| Jamf Protect | **Security**, Jamf Protect |
+| Compliance Posture | **Compliance**, Posture |
+| Compliance Benchmarks | **Compliance**, Benchmarks |
+| Patch Compliance | **Patch & OS Updates**, Patch |
+| OS Updates | **Patch & OS Updates**, OS Updates |
+| Generated | **Report History**, Generated |
+| Run History | **Report History**, Run History |
+| Automation | **Automation** row, under **Reports** |
+| DDM Blueprints, Policies & Profiles, Extension Attributes, Groups & Searches, Offline Outreach | The same rows, under **Operations** |
+| Config, Customize, Data Sources, Backups, Settings | The same rows, under **Configuration** |
+
+A switcher row shows its screens as segments only when two or more are visible. A workspace with
+only Jamf Protect (no Jamf Pro) has a **Security** row holding that one screen, with no switcher;
+it does not show a row called "Jamf Protect". Links and bookmarks that name a 2.12 screen still
+open that screen in its new place.
+
+## Today
+
+Overview, Fleet, Devices, Trends and Health Audit: where the fleet stands and how it is changing.
 
 ![Overview](images/overview.png)
 
@@ -107,6 +141,33 @@ Overview, Devices and Trends screens and a workbook of its own; see
   device inventory and lists those Macs under their own reason. The list says so when you open
   it from the figure.
   Data source: the collected inventory of every platform (tier 1).
+- **Devices** — every device in the workspace on every platform (Macs, iPhone, iPad, Apple TV,
+  Vision Pro), one row each. Search by name, serial, user, asset tag or ID; filter by platform,
+  Needs attention and one attention reason (each shows its device count); group by reason,
+  department, building, site or location; sort by any column; export the list to CSV (its
+  shown columns, plus Department when a listed device has one); right-click a row to copy its
+  name or serial number. Lines
+  above the list say which sources could not be read and what reading the Mac inventory
+  skipped. Links from other screens (Fleet rows and Since last collect counts, for example)
+  open the list already filtered, and **Show all devices** clears it.
+  **Changed** lists the devices that changed in the last 7 or 30 days, for any change or one
+  kind (OS version, FileVault, name, user, managed, stale or newly recorded), from the change
+  log; a window that starts before the first recorded day is disabled, and under the bar the
+  list says where history starts and names any rollout (a change on 20 or more devices in one
+  day) in the window.
+  Data source: the collected inventory of every platform (tier 1); the table shows what
+  jamf-cli collected, and no CSV export is merged in.
+- **Device page** — double-click a device. It shows the device's readings with their source and
+  date, a **Timeline** of what changed on it and when (see Data Provenance), its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a Jamf
+  Pro device, **Refresh from server**, which reads that device again and saves the answer.
+  A Jamf Pro Mac's page adds **What to do** (each risk factor with its points and remediation,
+  the steps for a Mac without the Jamf binary, and management fields with certificate and
+  contact-gap steps), its failed patch titles, and the DDM and MDM command lines from the
+  device scan. When the security policy sets
+  `fileVault_off_hardware_encrypted` to warning or not counted (lower than FileVault's own
+  level), FileVault off on a hardware-encrypted Mac reads "Off (hardware-encrypted)" and
+  adds no risk points; otherwise it reads plain "Off". A value Jamf
+  did not collect shows neutral, not red.
 - **Trends** — historical charts over archived snapshots, including SIP, firewall and
   Gatekeeper lines and, on macOS 27, an AI Trend Insight card that summarises how the
   offered metrics moved over the selected range. See
@@ -153,51 +214,6 @@ Overview, Devices and Trends screens and a workbook of its own; see
   off. Neither changes a policy's warning or critical level.
   Data source: `pro audit` (instance-config checks, fetched by the Run Audit button)
   and group lists (tier 1); the Management health card reads the `computers` snapshot.
-- **Generated** — the library of reports already produced, with **Generate…** (a sheet:
-  a template or your own sheets, the formats XLSX, HTML, PDF, CSV and CSV folder (one CSV per workbook tab), whether to collect
-  fresh data first, and whether to run a Health Audit first), Export PDF, an inventory CSV
-  export, and a **Period report** button that builds a
-  start/end/change workbook for a rolling or calendar window — see
-  [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
-  Data source: generated report catalog (no single tier; see [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance) for report composition).
-
-### Present
-
-**View › Present** opens a window for showing the fleet in a meeting. The menu item is
-unavailable until the app has a workspace or demo mode is on. Present reads aggregate figures
-from the saved summaries once, when it opens, and keeps them in memory; it writes nothing to
-disk. With no collect yet it says "Present needs at least one collect" and covers nothing.
-Once it finds a collect, the app's main windows are covered by a "Presenting in another window"
-placeholder and minimized, so no sidebar, device list or sheet shows on a shared screen.
-Workspace switching and demo mode are off while presenting, and a change of workspace or demo
-mode ends the Present session.
-
-Move between the steps with **Next** and **Back** or the right and left arrow keys; the footer
-says which step you are on. The steps that have nothing to show drop out.
-
-1. **Where we stand**: figures only, with no links. A Jamf Pro workspace follows the Overview's
-   layout: the **Devices** count, the score cards you chose, the macOS adoption chart and the
-   mobile figures, each only where the Overview would show it. A Jamf School workspace shows
-   its device counts; a Jamf Protect-only workspace and other add-on workspaces show the
-   figures they collect. Trend lines are never drawn, whatever the Settings switch says.
-2. **What changed**: the Overview's **Since last collect** card, with rows that open nothing.
-   It needs a Jamf Pro workspace with Macs and daily summaries from at least two days.
-3. **Over time**: the Trends chart for one metric, with a **Metric** menu and a range switch.
-   Changing the range here does not change the range on Trends. It needs daily summaries from at least two days.
-
-Under the adoption chart and the step 3 chart, **Save image for slide** writes a PNG (the save
-panel opens on the Desktop, named by the chart and its date) and **Copy description** copies a
-text description of the chart. Both are in English.
-
-**Figures only.** Present shows aggregates and never a device, user, host, tenant or credential
-name. What it leaves out is listed under **Not shown here**, each with a reason: "This
-workspace can't show it", "Your layout turns it off" or "Not shown while presenting".
-Sections left out on purpose are the AI insight (generated text), the top failing rules and
-security agents (device-level data), recent activity (it lists devices) and the sections that
-show this Mac's folders and connection.
-
-**Esc** or **Close** closes the Present window. The main windows stay covered until you
-choose **Stop presenting** on one of them.
 
 ### Management health
 
@@ -263,67 +279,47 @@ Macs in no prestage.
 A Jamf School workspace gets a Device health card instead; see
 [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School).
 
-## Fleet
+### Present
 
-- **Devices** — every device in the workspace on every platform (Macs, iPhone, iPad, Apple TV,
-  Vision Pro), one row each. Search by name, serial, user, asset tag or ID; filter by platform,
-  Needs attention and one attention reason (each shows its device count); group by reason,
-  department, building, site or location; sort by any column; export the list to CSV (its
-  shown columns, plus Department when a listed device has one); right-click a row to copy its
-  name or serial number. Lines
-  above the list say which sources could not be read and what reading the Mac inventory
-  skipped. Links from other screens (Fleet rows and Since last collect counts, for example)
-  open the list already filtered, and **Show all devices** clears it.
-  **Changed** lists the devices that changed in the last 7 or 30 days, for any change or one
-  kind (OS version, FileVault, name, user, managed, stale or newly recorded), from the change
-  log; a window that starts before the first recorded day is disabled, and under the bar the
-  list says where history starts and names any rollout (a change on 20 or more devices in one
-  day) in the window.
-  Data source: the collected inventory of every platform (tier 1); the table shows what
-  jamf-cli collected, and no CSV export is merged in.
-- **Device page** — double-click a device. It shows the device's readings with their source and
-  date, a **Timeline** of what changed on it and when (see Data Provenance), its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a Jamf
-  Pro device, **Refresh from server**, which reads that device again and saves the answer.
-  A Jamf Pro Mac's page adds **What to do** (each risk factor with its points and remediation,
-  the steps for a Mac without the Jamf binary, and management fields with certificate and
-  contact-gap steps), its failed patch titles, and the DDM and MDM command lines from the
-  device scan. When the security policy sets
-  `fileVault_off_hardware_encrypted` to warning or not counted (lower than FileVault's own
-  level), FileVault off on a hardware-encrypted Mac reads "Off (hardware-encrypted)" and
-  adds no risk points; otherwise it reads plain "Off". A value Jamf
-  did not collect shows neutral, not red.
+**View › Present** opens a window for showing the fleet in a meeting. The menu item is
+unavailable until the app has a workspace or demo mode is on. Present reads aggregate figures
+from the saved summaries once, when it opens, and keeps them in memory; it writes nothing to
+disk. With no collect yet it says "Present needs at least one collect" and covers nothing.
+Once it finds a collect, the app's main windows are covered by a "Presenting in another window"
+placeholder and minimized, so no sidebar, device list or sheet shows on a shared screen.
+Workspace switching and demo mode are off while presenting, and a change of workspace or demo
+mode ends the Present session.
 
-![Jamf Protect on a test server](images/live/jamf-protect.png)
-*Test server: a Jamf Pro NFR server with four virtual Macs.*
+Move between the steps with **Next** and **Back** or the right and left arrow keys; the footer
+says which step you are on. The steps that have nothing to show drop out.
 
-- **Jamf Protect** — Protect alerts, open alerts by age (under 24 hours, 1 to 7 days, 7 to 30 days,
-  30 days or more, and "No date" where an alert has none), agent versions, and plans. Recent
-  Alerts lists open alerts first, then by severity, before the 50-alert cut, with a Rule column.
-  A **Jamf Pro match** card
-  shows which Protect computers match a Jamf Pro computer (by hardware UUID or serial
-  number, never by name), which have no Jamf Pro record, and which Jamf Pro Macs have no
-  Protect record. The computers table shows each computer's signatures version and last
-  disconnection reason, and a line above it says how many computers are behind the newest
-  signatures in the tenant (the newest version any computer reports). A **Protect agents**
-  card counts the computers whose signatures are behind, whose agent is behind the installer
-  and that have been disconnected for more than a day, each as "N of M computers", or "Not
-  evaluated" and the reason. The signatures and agent counts name the version they were
-  compared with; the disconnected count does not. Below it, the disconnect reasons are
-  counted. A count opens Devices filtered to those Macs, except in a Jamf Protect-only
-  workspace, which has no device list. An agent on a plan with automatic updates off can be
-  held back on purpose, so the card says so once the agent count is evaluated. Shows an explicit
-  "Protect not detected" state for tenants that do not run Jamf Protect.
-  Data source: Jamf Protect GraphQL API (separate OAuth2 credentials, tier 2).
-- **Groups & Searches** — computer and mobile-device group inventory (smart vs. static)
-  with each group's member count and description. Empty groups are flagged, and so are
-  computer groups no policy or profile uses (from the Health Audit's **Analyze Groups**; mobile
-  groups are not analysed), and a summary row also counts policies with no scope. Saved advanced mobile-device searches spell out their
-  criteria, and the list is not cut off.
-  Data source: Classic API computer/mobile-device group lists (tier 1, same as the group
-  lists in Health Audit above), advanced mobile-device searches, and the latest Analyze
-  Groups result.
+1. **Where we stand**: figures only, with no links. A Jamf Pro workspace follows the Overview's
+   layout: the **Devices** count, the score cards you chose, the macOS adoption chart and the
+   mobile figures, each only where the Overview would show it. A Jamf School workspace shows
+   its device counts; a Jamf Protect-only workspace and other add-on workspaces show the
+   figures they collect. Trend lines are never drawn, whatever the Settings switch says.
+2. **What changed**: the Overview's **Since last collect** card, with rows that open nothing.
+   It needs a Jamf Pro workspace with Macs and daily summaries from at least two days.
+3. **Over time**: the Trends chart for one metric, with a **Metric** menu and a range switch.
+   Changing the range here does not change the range on Trends. It needs daily summaries from at least two days.
 
-## Posture
+Under the adoption chart and the step 3 chart, **Save image for slide** writes a PNG (the save
+panel opens on the Desktop, named by the chart and its date) and **Copy description** copies a
+text description of the chart. Both are in English.
+
+**Figures only.** Present shows aggregates and never a device, user, host, tenant or credential
+name. What it leaves out is listed under **Not shown here**, each with a reason: "This
+workspace can't show it", "Your layout turns it off" or "Not shown while presenting".
+Sections left out on purpose are the AI insight (generated text), the top failing rules and
+security agents (device-level data), recent activity (it lists devices) and the sections that
+show this Mac's folders and connection.
+
+**Esc** or **Close** closes the Present window. The main windows stay covered until you
+choose **Stop presenting** on one of them.
+
+## Security
+
+Security and Compliance. Each row holds its screens behind a switcher: Security has Posture, Jamf Protect and Jamf Security Cloud; Compliance has Posture and Benchmarks.
 
 **Security coverage.** At the top of every Security part, a row counts the Macs that have each
 layer (management, Jamf Protect, Jamf Security Cloud) with each layer's match rate and the date of
@@ -350,6 +346,29 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   control to work first. Freshness chips show the age of the underlying data source.
   Data source: `pro report security` (tier 2) aggregates, device inventory and, for the
   hardware rule, the `computers` snapshot (tier 1).
+
+![Jamf Protect on a test server](images/live/jamf-protect.png)
+*Test server: a Jamf Pro NFR server with four virtual Macs.*
+
+- **Jamf Protect** — Protect alerts, open alerts by age (under 24 hours, 1 to 7 days, 7 to 30 days,
+  30 days or more, and "No date" where an alert has none), agent versions, and plans. Recent
+  Alerts lists open alerts first, then by severity, before the 50-alert cut, with a Rule column.
+  A **Jamf Pro match** card
+  shows which Protect computers match a Jamf Pro computer (by hardware UUID or serial
+  number, never by name), which have no Jamf Pro record, and which Jamf Pro Macs have no
+  Protect record. The computers table shows each computer's signatures version and last
+  disconnection reason, and a line above it says how many computers are behind the newest
+  signatures in the tenant (the newest version any computer reports). A **Protect agents**
+  card counts the computers whose signatures are behind, whose agent is behind the installer
+  and that have been disconnected for more than a day, each as "N of M computers", or "Not
+  evaluated" and the reason. The signatures and agent counts name the version they were
+  compared with; the disconnected count does not. Below it, the disconnect reasons are
+  counted. A count opens Devices filtered to those Macs, except in a Jamf Protect-only
+  workspace, which has no device list. An agent on a plan with automatic updates off can be
+  held back on purpose, so the card says so once the agent count is evaluated. Shows an explicit
+  "Protect not detected" state for tenants that do not run Jamf Protect.
+  Data source: Jamf Protect GraphQL API (separate OAuth2 credentials, tier 2).
+
 - **Compliance Posture** — a compliance-band distribution donut (Pass / Low / Med-Low /
   Medium / High / No Data), control-coverage gaps, and a per-OS breakdown. When
   `compliance.baselines` configures more than one mSCP/STIG baseline (for example, one per
@@ -367,13 +386,10 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   state for a Platform profile at tenant level or one with no data yet.
   Data source: Jamf Platform API `compliance-devices` (tier 1) and device inventory (tier
   1).
-- **Offline Outreach** — stale devices bucketed into outreach tiers (31–90 / 91–180 /
-  180+ days) by stale age (the oldest date `thresholds.stale_basis` lists, by default the
-  check-in) with a one-click clipboard mail-merge of the affected users.
-  Data source: per-device last-check-in dates from device-compliance (tier 1) and device
-  inventory (tier 1).
 
 ## Operations
+
+Patch & OS Updates (Patch, OS Updates), DDM Blueprints, Policies & Profiles, Extension Attributes, Groups & Searches and Offline Outreach.
 
 ![Patch Compliance](images/patch-compliance.png)
 
@@ -410,17 +426,32 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   EAs jamf-cli collected, with a guessed type for each, and adds the ones you pick to
   `config.yaml` as tracked EAs or security agents; it can also import a CSV export once.
   Data source: per-device EA results (tier 1) and device inventory (tier 1).
+- **Groups & Searches** — computer and mobile-device group inventory (smart vs. static)
+  with each group's member count and description. Empty groups are flagged, and so are
+  computer groups no policy or profile uses (from the Health Audit's **Analyze Groups**; mobile
+  groups are not analysed), and a summary row also counts policies with no scope. Saved advanced mobile-device searches spell out their
+  criteria, and the list is not cut off.
+  Data source: Classic API computer/mobile-device group lists (tier 1, same as the group
+  lists in Health Audit above), advanced mobile-device searches, and the latest Analyze
+  Groups result.
+- **Offline Outreach** — stale devices bucketed into outreach tiers (31–90 / 91–180 /
+  180+ days) by stale age (the oldest date `thresholds.stale_basis` lists, by default the
+  check-in) with a one-click clipboard mail-merge of the affected users.
+  Data source: per-device last-check-in dates from device-compliance (tier 1) and device
+  inventory (tier 1).
 
-## Automation
+## Reports
 
-- **Automation** — when the managed automation policy is on, this tab shows a single policy toggle that determines what the bundled background item runs for
-  unattended collection and reporting, an Automation Health section (overdue/failing
-  schedules), a Notifications section (Teams/Slack webhook configuration), and
-  report-group management for consolidated multi-profile reports. When managed
-  automation is off, it's the manual schedule editor instead. See
-  [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation) and
-  [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
-  Data source: no tier (configuration and schedule management).
+Report History (Generated, Run History) and Automation.
+
+- **Generated** — the library of reports already produced, with **Generate…** (a sheet:
+  a template or your own sheets, the formats XLSX, HTML, PDF, CSV and CSV folder (one CSV per workbook tab), whether to collect
+  fresh data first, and whether to run a Health Audit first), Export PDF, an inventory CSV
+  export, and a **Period report** button that builds a
+  start/end/change workbook for a rolling or calendar window — see
+  [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
+  Data source: generated report catalog (no single tier; see [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance) for report composition).
+
 ![Run History on a test server](images/live/run-history.png)
 *Test server: a Jamf Pro NFR server with four virtual Macs.*
 
@@ -431,7 +462,18 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   nothing — see [AI Insights](https://github.com/tonyyo11/jamf-reports-community/wiki/03b-AI-Insights).
   Data source: no tier (local log files, not API data).
 
+- **Automation** — when the managed automation policy is on, this tab shows a single policy toggle that determines what the bundled background item runs for
+  unattended collection and reporting, an Automation Health section (overdue/failing
+  schedules), a Notifications section (Teams/Slack webhook configuration), and
+  report-group management for consolidated multi-profile reports. When managed
+  automation is off, it's the manual schedule editor instead. See
+  [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation) and
+  [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
+  Data source: no tier (configuration and schedule management).
+
 ## Configuration
+
+Config, Customize, Data Sources, Backups and Settings.
 
 - **Config** — the `config.yaml` editor, with a read-only From config.yaml tab for what no
   other tab edits. See
@@ -487,8 +529,6 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   A Jamf School workspace with Jamf Protect shows Backups too and backs up Protect alone.
   Data source: `jamf-cli pro backup` and `jamf-cli protect backup` exports (tier 2).
 
-## System
-
 - **Settings** — app preferences: the jamf-cli install/update check, **App updates** (whether
   Jamf Reports checks GitHub once a day for a new stable release; it never downloads one),
   connections,
@@ -510,7 +550,7 @@ writes them. A row for a platform that is not Apple's is counted apart and never
 | Shortcut | Menu | What it does |
 |----------|------|--------------|
 | ⌘0 | View › Cycle Sidebar | Steps the sidebar from full to icons only to hidden. In a narrow window it alternates between icons and hidden. |
-| ⌘[ and ⌘] | View › Previous Tab, Next Tab | Moves to the previous or next screen the sidebar shows. |
+| ⌘[ and ⌘] | View › Previous Tab, Next Tab | Moves to the previous or next row the sidebar shows; a switcher row is one stop. |
 | ⌘1 to ⌘9 | View › Switch to *name* | Switches to the workspace in that place in the workspace menu. |
 | ⌘R | File › Refresh | Refreshes the screen you are on. |
 | ⌘F | File › Find… | Puts the cursor in the screen's search field: Devices, Health Audit, Generated, Automation and the log viewer in Settings. |
