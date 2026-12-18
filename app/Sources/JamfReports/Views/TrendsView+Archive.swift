@@ -157,7 +157,8 @@ extension TrendsView {
             percentFormat: percentFormat
         ) {
             ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
-                            definitionChanges: changes, alertLevels: levels,
+                            definitionChanges: changes, gapBreaks: hero.gapBreaks,
+                            alertLevels: levels,
                             shadesAlerts: hero.shadesAlerts)
         }
 

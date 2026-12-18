@@ -91,6 +91,21 @@ final class SlideImageTests: XCTestCase {
         XCTAssertNotNil(slide.takeaway, "the guided story shows a takeaway")
     }
 
+    /// A day with a summary but no stale count has no point: the slide's line starts a new
+    /// stroke at the next point, with no definition-change marker.
+    func testTheImageBreaksTheLineAtADayWithoutTheFigure() throws {
+        var days = staleDays()
+        days[2] = DailySummary(
+            date: "2026-12-03", totalDevices: 100, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli")
+        let slide = try trend(SlideImage.chart(from: session(days: days)))
+        let next = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-04"))
+        XCTAssertEqual(slide.series.first?.gapBreaks, [next])
+        XCTAssertEqual(slide.series.first?.definitionChanges, slide.definitionChangeDays)
+        XCTAssertNotNil(SlideImage.render(.trend(slide)))
+    }
+
     /// Pseudo-localization marks every translated string, except inside the English scope.
     func testNoTranslatedTextReachesTheImageNotesOrDescription() throws {
         try Localization.$isPseudo.withValue(true) {

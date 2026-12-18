@@ -349,6 +349,20 @@ final class ChartRendererTests: XCTestCase {
                                                 asOf: day("2026-11-12")))
     }
 
+    /// A report's series carry no `gapBreaks`: an unrelated break day leaves the chart byte for
+    /// byte as it was, and a break on a drawn day starts a new stroke.
+    func testGapBreaksDrawNothingUnlessTheyFallOnADrawnDay() throws {
+        let points = (0..<8).map { (day("2026-11-\(String(format: "%02d", 10 + $0))"), Double($0 + 1)) }
+        func render(_ breaks: [Date]) throws -> Data {
+            var series = ChartSeries(label: "A", color: medium, points: points)
+            series.gapBreaks = breaks
+            return try XCTUnwrap(ChartRenderer.lineChart(series: [series], yAxis: .count))
+        }
+        let plain = try render([])
+        XCTAssertEqual(try render([day("2026-12-25")]), plain)
+        XCTAssertNotEqual(try render([day("2026-11-14")]), plain)
+    }
+
     // MARK: - Previews
 
     /// Writes every chart shape Tony saw to `JRC_CHART_PREVIEW_DIR` for a person to look at.

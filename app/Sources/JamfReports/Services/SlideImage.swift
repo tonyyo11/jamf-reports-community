@@ -51,7 +51,8 @@ enum SlideImage {
             let series = metric == .mscpBandTrend ? model.bandSeries : [ChartSeries(
                 label: model.label, color: ChartPalette.cgColor(forMetric: metric),
                 points: model.points.map { ($0.date, $0.value) },
-                definitionChanges: model.definitionChanges, definitionChangeReason: reason)]
+                definitionChanges: model.definitionChanges, gapBreaks: model.gapBreaks,
+                definitionChangeReason: reason)]
             guard let asOf = ChartRenderer.newestPointDate(series) else { return nil }
             return .trend(TrendSlide(
                 metric: metric, title: model.label, series: series,
