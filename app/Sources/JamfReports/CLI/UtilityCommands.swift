@@ -21,33 +21,52 @@ struct Backup: AsyncParsableCommand {
             CLIRun.fail(CLIRun.undecodableConfigText(error))
         }
         if let refusal { CLIRun.fail(refusal) }
-        let code = try await CLIRun.exclusively(profile: profile) { () -> Int32 in
+        let (code, outcome) = try await CLIRun.exclusively(profile: profile) {
+            () -> (Int32, RunOutcome) in
+            try await Self.perform(profile: profile)
+        }
+        // After the lock is given back: `fail` and `finish` can end the process. jamf-cli's own
+        // code passes through; a timeout's -2 exits 1, not 254.
+        if code != 0 {
+            CLIRun.fail(
+                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"),
+                code: outcome.exitCode(passthrough: code))
+        }
+        try CLIRun.finish(
+            outcome,
+            partial: "backup for '\(profile)' is incomplete; the lines above say which "
+                + "product's part is missing",
+            failed: "backup for '\(profile)' failed")
+    }
+
+    /// The backup in a Run History record of its own, returning jamf-cli's exit and the outcome.
+    static func perform(profile: String) async throws -> (Int32, RunOutcome) {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
+        let onLine = signals.teeing(CLIRun.printLogLine)
+        do {
             let bridge = await MainActor.run { CLIBridge() }
             // Label like the GUI/scheduled path so a cron'd `backup` participates in
             // the same "keep newest 10" retention instead of growing unbounded.
             let label = "scheduled-\(BackupMaintenance.dateStamp())"
-            let run = try await bridge.backupRun(
-                profile: profile, label: label, onLine: CLIRun.printLogLine)
-            let code = run.exit
-            // Run housekeeping BEFORE the possible CLIRun.fail below (which exits the
-            // process) so an exit-7 partial export is pruned like any other backup —
-            // CLIRun.fail never returns, so housekeeping is otherwise unreachable.
-            // Second caller of the shared housekeeping (the scheduled run is the other):
-            // prune old scheduled backups and sweep abandoned `.tmp-*` staging dirs.
-            if CLIBridge.backupOutputIsPrunable(exit: code) {
+            let run = try await bridge.backupRun(profile: profile, label: label, onLine: onLine)
+            // Run housekeeping BEFORE the possible CLIRun.fail in `run()` (which exits the
+            // process) so an exit-7 partial export is pruned like any other backup. Second
+            // caller of the shared housekeeping (the scheduled run is the other): prune old
+            // scheduled backups and sweep abandoned `.tmp-*` staging dirs.
+            if CLIBridge.backupOutputIsPrunable(exit: run.exit) {
                 BackupMaintenance.performPostSuccessHousekeeping(
-                    profile: profile, justFinished: run.folder,
-                    onLine: CLIRun.printLogLine)
+                    profile: profile, justFinished: run.folder, onLine: onLine)
             }
-            return code
-        }
-        // Explain the exit code (cause + remediation) rather than printing a bare
-        // integer — same translation the GUI and the scheduled path use. jamf-cli's own code
-        // passes through; a timeout's -2 exits 1, not 254.
-        if code != 0 {
-            CLIRun.fail(
-                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"),
-                code: RunOutcome.failed.exitCode(passthrough: code))
+            // Explain the exit code (cause + remediation) rather than a bare integer: the same
+            // translation the GUI and the scheduled path use.
+            let detail = run.exit == 0 ? nil : CLIBridge.explainExit(
+                run.exit, operation: "Backup for '\(profile)'")
+            let outcome = await signals.finishBackup(
+                code: run.exit, keptNothing: run.folder == nil, failureDetail: detail)
+            return (run.exit, outcome)
+        } catch {
+            await signals.finishFailure(error)
+            throw error
         }
     }
 }
@@ -118,12 +137,12 @@ struct Scaffold: AsyncParsableCommand {
         guard let backup = try ConfigService.backUp(url) else { return }
         let omitted = ConfigService.backupOmissions(backup)
         let restore = omitted.count > 1 ? "them" : "it"
-        FileHandle.standardError.write(
-            Data(("note: kept a copy of the existing file at \(backup.path)"
+        CLIRun.write(
+            "note: kept a copy of the existing file at \(backup.path)"
                 + (omitted.isEmpty ? "" : "; its \(omitted.joined(separator: " and ")) "
                     + "\(omitted.count > 1 ? "are" : "is") not kept, so enter \(restore) again "
                     + "after a restore")
-                + "\n").utf8))
+                + "\n", to: .standardError)
     }
 }
 
@@ -286,8 +305,9 @@ struct Device: AsyncParsableCommand {
             CLIRun.fail("device lookup failed for '\(id)' (auth, or device not found)", code: 1)
         }
         if result.fromCache {
-            FileHandle.standardError.write(
-                Data("warning: live lookup failed — returned last-known-good cache\n".utf8))
+            CLIRun.write(
+                "warning: live lookup failed — returned last-known-good cache\n",
+                to: .standardError)
         }
         CLIRun.write(String(decoding: result.data, as: UTF8.self) + "\n", to: .standardOutput)
     }

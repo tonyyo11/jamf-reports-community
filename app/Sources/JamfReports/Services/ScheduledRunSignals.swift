@@ -825,11 +825,11 @@ final class CollectHonestyWatcher: Sendable {
 /// never changes stdout/stderr. `finishSuccess` returns the run's outcome, which the command
 /// maps to its exit code (`CLIRun.exit(for:partial:failed:)`).
 /// A `collect` run maps to a `snapshot-only` digest (it produces a fresh summary
-/// and evaluates alerts); a `generate` run maps to a `jamf-cli-only` digest (it
-/// generates from cache and does NOT evaluate alerts — the same rule the
-/// scheduled path applies to jamf-cli-only).
+/// and evaluates alerts); `generate` and `html` map to a `jamf-cli-only` digest (they
+/// generate from cache and do NOT evaluate alerts — the same rule the
+/// scheduled path applies to jamf-cli-only); `backup` maps to the `backup` digest.
 struct CLIRunSignals: Sendable {
-    enum Kind: Sendable { case collect, generate }
+    enum Kind: Sendable { case collect, generate, html, backup }
 
     let profile: String
     let workspace: URL?
@@ -840,6 +840,9 @@ struct CLIRunSignals: Sendable {
     /// Watches the run's own log stream for the two markers that make a bare
     /// exit 0 a lie. `generate` never emits them, so it is simply always quiet.
     let honesty: CollectHonestyWatcher
+    /// The config's `notify:` block read alone, for a config.yaml the full decode rejects, so
+    /// a failure card still posts (`HeadlessRun.swift` does the same for a scheduled run).
+    var fallbackNotify: NotifyConfig?
     /// The run's start: the day its metric alerts judge the newest summary against, so a
     /// collect that crosses midnight is still alerted on the day it dated its summary.
     var startedAt: Date = Date()
@@ -851,7 +854,12 @@ struct CLIRunSignals: Sendable {
     /// Whether this run may post the success digest and evaluate alerts.
     var announcesSuccess: Bool { Self.announcesSuccess(for: kind, honesty: honesty) }
 
-    static func evaluatesAlerts(for kind: Kind) -> Bool { kind == .collect }
+    static func evaluatesAlerts(for kind: Kind) -> Bool {
+        switch kind {
+        case .collect: return true
+        case .generate, .html, .backup: return false
+        }
+    }
 
     /// The gate, per kind, mirroring what `HeadlessRun.swift` does for each mode.
     ///
@@ -860,22 +868,41 @@ struct CLIRunSignals: Sendable {
     /// write left Trends where it was (`HeadlessRun.swift:480`). A `generate` renders a
     /// real workbook whether or not the summary write that follows it succeeded
     /// — `ReportEngine.generate` emits the same marker — so only a stand-down
-    /// suppresses it, matching the scheduled twin at `HeadlessRun.swift:547`/`:558`.
+    /// suppresses it, matching the scheduled twin at `HeadlessRun.swift:547`/`:558`. An `html`
+    /// run's file is its artifact. A `backup` announces only a complete one: Protect falling
+    /// short beside a Jamf Pro backup is partial and gets no success card.
     static func announcesSuccess(for kind: Kind, honesty: CollectHonestyWatcher) -> Bool {
-        kind == .collect ? honesty.producedFreshSnapshot : !honesty.stoodDown
+        switch kind {
+        case .collect: return honesty.producedFreshSnapshot
+        case .generate, .html: return !honesty.stoodDown
+        case .backup: return !honesty.incomplete
+        }
     }
 
     /// The digest run-mode label a CLI kind reports.
     static func mode(for kind: Kind) -> Schedule.RunMode {
-        kind == .collect ? .snapshotOnly : .jamfCLIOnly
+        switch kind {
+        case .collect: return .snapshotOnly
+        case .generate, .html: return .jamfCLIOnly
+        case .backup: return .backup
+        }
+    }
+
+    /// The label's last component: `cli-collect`, `cli-generate`, `cli-html`, `cli-backup`.
+    private static func slug(for kind: Kind) -> String {
+        switch kind {
+        case .collect: return "collect"
+        case .generate: return "generate"
+        case .html: return "html"
+        case .backup: return "backup"
+        }
     }
 
     /// A distinct, valid LaunchAgent-style label so CLI runs appear honestly in
-    /// Run History (`<prefix>.<profile>.cli-collect` / `.cli-generate`) rather
+    /// Run History (`<prefix>.<profile>.cli-collect` and so on) rather
     /// than being attributed to a scheduled agent.
     static func cliLabel(workspace: WorkspaceID, kind: Kind) -> String {
-        let kindSlug = kind == .collect ? "collect" : "generate"
-        return "\(LaunchAgentWriter.labelPrefix).\(workspace.labelComponent).cli-\(kindSlug)"
+        "\(LaunchAgentWriter.labelPrefix).\(workspace.labelComponent).cli-\(slug(for: kind))"
     }
 
     /// Best-effort setup for an included-CLI run. Resolves the workspace, loads
@@ -886,9 +913,8 @@ struct CLIRunSignals: Sendable {
     static func begin(profile: String, kind: Kind, config: ReportConfig? = nil) -> CLIRunSignals {
         let id = WorkspaceID(profile)
         let workspace = id.map { WorkspacePaths.workspaceURL(for: $0) }
-        let resolvedConfig = config ?? workspace.flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-        }
+        let configURL = workspace?.appendingPathComponent("config.yaml")
+        let resolvedConfig = config ?? configURL.flatMap { try? ConfigLoader.load(from: $0) }
         let recorder = id.flatMap {
             ScheduledRunRecorder(
                 workspace: WorkspacePaths.workspaceURL(for: $0),
@@ -897,7 +923,9 @@ struct CLIRunSignals: Sendable {
         return CLIRunSignals(
             profile: profile, workspace: workspace, config: resolvedConfig,
             mode: mode(for: kind), kind: kind, recorder: recorder,
-            honesty: CollectHonestyWatcher()
+            honesty: CollectHonestyWatcher(),
+            fallbackNotify: resolvedConfig == nil
+                ? configURL.flatMap { NotifyConfigLoader.scoped(at: $0) } : nil
         )
     }
 
@@ -933,7 +961,7 @@ struct CLIRunSignals: Sendable {
     func finishSuccess(artifact: URL? = nil, sheetFailures: Int = 0) async -> RunOutcome {
         let outcome = honesty.outcome(
             exitCode: 0, sheetFailures: sheetFailures, skipped: honesty.stoodDown)
-        let verb = kind == .collect ? "collect" : "report"
+        let verb = kind == .collect ? "collect" : kind == .backup ? "backup" : "report"
         if let artifact {
             recorder?.record("[ok] \(verb) complete: \(artifact.lastPathComponent)")
         } else if outcome != .failed {
@@ -963,7 +991,7 @@ struct CLIRunSignals: Sendable {
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: config, profile: profile, mode: mode,
                 errorDescription: ReportEngine.noSourceLandedReason, recorder: nil,
-                scheduleKey: "cli.\(kind).\(profile)")
+                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
         }
         return outcome
     }
@@ -982,7 +1010,46 @@ struct CLIRunSignals: Sendable {
         recorder?.finish(outcome: .failed, exitCode: 1)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: config, profile: profile, mode: mode,
-            errorDescription: desc, recorder: nil, scheduleKey: "cli.\(kind).\(profile)"
+            errorDescription: desc, recorder: nil, fallbackNotify: fallbackNotify,
+            scheduleKey: "cli.\(kind).\(profile)"
         )
+    }
+
+    /// Close a `backup` run: the record line, the success card for a complete one, the failure
+    /// card for a failed one, and the record's outcome, which it returns for the command's exit
+    /// code. `code` is jamf-cli's own, passed through for a failure. A run that kept nothing
+    /// (no Jamf Pro part and no Protect part) did what its configuration says: skipped.
+    /// Protect falling short beside a Jamf Pro backup that stood is partial; jamf-cli's own 7
+    /// is a failure, since a partial export is no restore point.
+    func finishBackup(code: Int32, keptNothing: Bool, failureDetail: String?) async -> RunOutcome {
+        let outcome = honesty.outcome(
+            exitCode: code, skipped: code == 0 && keptNothing && !honesty.incomplete)
+        let line: String
+        switch outcome {
+        case .failed:
+            line = "[error] " + (failureDetail ?? "backup for '\(profile)' failed")
+        case .partial:
+            line = "[partial] backup for '\(profile)' is incomplete; the lines above say which "
+                + "product's part is missing"
+        case .skipped:
+            line = "[ok] backup ran for '\(profile)' and kept nothing: no Jamf Pro part was "
+                + "written and Jamf Protect left no objects"
+        case .ok:
+            line = "[ok] backup complete for \(profile)"
+        }
+        recorder?.record(line)
+        if outcome == .ok, announcesSuccess {
+            await ScheduledRunSignals.notifyScheduledRun(
+                config: config, profile: profile, mode: mode, artifact: nil, recorder: recorder,
+                now: startedAt)
+        }
+        recorder?.finish(outcome: outcome, exitCode: outcome.exitCode(passthrough: code))
+        if outcome == .failed {
+            await ScheduledRunSignals.notifyScheduledRunFailure(
+                config: config, profile: profile, mode: mode,
+                errorDescription: failureDetail ?? line, recorder: nil,
+                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
+        }
+        return outcome
     }
 }

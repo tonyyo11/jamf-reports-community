@@ -3,9 +3,9 @@
 Most likely failure modes, what they mean, and the recovery path. Walk this list before
 opening an issue. The app's **Run History** screen streams full `jamf-cli` output for any
 run the app itself scheduled or ran — a schedule built in the Automation screen, or a
-manual Collect/Generate from the GUI. A `jamf-reports collect` or `generate` run
-records there as a `cli-collect` or `cli-generate` run; the other CLI commands (`html`,
-`backup`, `check`, `device`) and your own cron/launchd wrapper around them do not appear
+manual Collect/Generate from the GUI. A `jamf-reports collect`, `generate`, `html` or `backup` run
+records there as a `cli-collect`, `cli-generate`, `cli-html` or `cli-backup` run; the other CLI
+commands (`check`, `device`) and your own cron/launchd wrapper around them do not appear
 there, so use `log stream` (below) for those. Copy whichever output applies into an
 issue if a failure is not listed here.
 

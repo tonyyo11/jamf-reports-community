@@ -235,18 +235,36 @@ struct Html: AsyncParsableCommand {
                               onLine: output == nil ? CLIRun.printLogLine : nil)
             .deletingPathExtension().appendingPathExtension("html")
         let outputURL = output.map { URL(fileURLWithPath: $0) } ?? defaultURL
-        try await CLIRun.exclusively(profile: profile) {
-            // No run record opens here, so its items land in the app record with no run log,
-            // like the GUI's manual collect.
+        let outcome = try await CLIRun.exclusively(profile: profile) {
             try await AttentionLog.recording(profile: profile) {
-                _ = try await ReportEngine.generateHTML(
-                    config: config, dataDir: dataDir, outputURL: outputURL,
-                    workspace: try WorkspaceID(validating: profile), onLine: CLIRun.printLogLine)
-                await ReportEngine.sealRun(
-                    artifacts: [outputURL], config: config, profile: profile,
-                    onLine: CLIRun.printLogLine)
+                try await Self.write(
+                    config: config, dataDir: dataDir, outputURL: outputURL, profile: profile)
             }
         }
         print(outputURL.path)
+        try CLIRun.finish(
+            outcome, partial: "report for '\(profile)' is incomplete; the lines above say why",
+            failed: "report for '\(profile)' failed")
+    }
+
+    /// The report in a Run History record of its own, returning its outcome. The HTML file is
+    /// the artifact, so a stood-down run is the only one that posts no success card.
+    static func write(
+        config: ReportConfig, dataDir: URL, outputURL: URL, profile: String
+    ) async throws -> RunOutcome {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .html, config: config)
+        signals.bindAttention()
+        let onLine = signals.teeing(CLIRun.printLogLine)
+        do {
+            _ = try await ReportEngine.generateHTML(
+                config: config, dataDir: dataDir, outputURL: outputURL,
+                workspace: try WorkspaceID(validating: profile), onLine: onLine)
+            await ReportEngine.sealRun(
+                artifacts: [outputURL], config: config, profile: profile, onLine: onLine)
+            return await signals.finishSuccess(artifact: outputURL)
+        } catch {
+            await signals.finishFailure(error)
+            throw error
+        }
     }
 }

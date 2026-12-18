@@ -198,14 +198,20 @@ A few behaviors worth knowing:
   `--csv` omitted writes a minimal jamf-cli-only `config.yaml` — the same starting
   point the GUI onboarding's Workspace step writes — so a `config.yaml` can
   be created headlessly with no CSV export at all.
-- `collect` and `generate` surface the app's automation-trust signals. A successful
-  `collect` evaluates metric alerts and posts the `notify:` webhook digest (just like a
-  snapshot-only scheduled run); `generate` posts its digest like a jamf-cli-only run (from
-  cache, so no alerts). Both record to Run History under a `cli-collect` / `cli-generate`
-  label, and a failure, or a collect where no source landed, posts the failure card. These
-  signals are best-effort and additive —
-  a webhook or recording failure never changes the exit code or the command's stdout. `html`
-  does not emit these signals.
+- `collect`, `generate`, `html` and `backup` surface the app's automation-trust signals. A
+  successful `collect` evaluates metric alerts and posts the `notify:` webhook digest (just
+  like a snapshot-only scheduled run); `generate` and `html` post their digest like a
+  jamf-cli-only run (from cache, so no alerts); a complete `backup` posts its digest, and one
+  that kept nothing (no Jamf Pro part and no Protect part) is recorded as skipped and posts
+  none. All four record to Run History under a `cli-collect` / `cli-generate` / `cli-html` /
+  `cli-backup` label, and a failure, or a collect where no source landed, posts the failure
+  card, through the `notify:` block alone when `config.yaml` does not decode. A `backup` where
+  Protect fell short beside a Jamf Pro backup that stood is partial and exits `7`. These
+  signals are best-effort and additive — a webhook or recording failure never changes the exit
+  code or the command's stdout.
+- A reader that goes away (`jamf-reports collect … | head`) does not end the run: output
+  written after it is dropped, and the run finishes, records its outcome and gives the lock
+  back, where it used to die with exit `141` mid-run.
 - Every `jamf-reports` subcommand except `verify` first does the background-item setup an app
   launch does: the one-time import of schedules from an older install's
   `~/Library/LaunchAgents` files (archiving and removing the managed ones), then registering the
@@ -379,7 +385,8 @@ every run of every schedule and answer "the scheduler ran" rather than "the app'
 scheduler is alive". A schedule you instead build yourself
 around the CLI — a `launchd` job or `cron` entry calling `collect`/`generate` directly —
 **does** get most of the app's automation-trust machinery: metric alerts (collect only),
-the `notify:` webhook digests, and Run History under a `cli-collect` / `cli-generate` label.
+the `notify:` webhook digests, and Run History under a `cli-collect`, `cli-generate`,
+`cli-html` or `cli-backup` label.
 The one exception is the **dead-man switch**, which can only measure "overdue" against a
 schedule the app itself knows about; a cron/launchd job you write yourself is not one, so it
 cannot tell that your own timer stopped. Likewise, an external scheduler calling

@@ -106,9 +106,26 @@ enum CLIRun {
 
     /// Writes `text`, made safe for a terminal when `stream` is one; a pipe or file gets the
     /// bytes unchanged, so a script reads the value as jamf-cli or the cache holds it.
+    ///
+    /// `write(2)`, not `FileHandle.write`: the headless entries ignore SIGPIPE, so a reader that
+    /// went away (`| head`) makes the write fail with EPIPE, and `FileHandle.write` turns that
+    /// into a raised exception. A failed write ends the output quietly; the run goes on.
     static func write(_ text: String, to stream: FileHandle) {
         let shown = isatty(stream.fileDescriptor) == 1 ? terminalSafe(text) : text
-        stream.write(Data(shown.utf8))
+        writeAll(Array(shown.utf8), to: stream.fileDescriptor)
+    }
+
+    /// Every byte of `bytes` to `descriptor`, resuming after a short write or EINTR. Stops at
+    /// the first other error (EPIPE: nobody is reading) without reporting it.
+    static func writeAll(_ bytes: [UInt8], to descriptor: Int32) {
+        bytes.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return }
+            var offset = 0
+            while offset < buffer.count {
+                let n = Foundation.write(descriptor, base + offset, buffer.count - offset)
+                if n > 0 { offset += n } else if n < 0, errno == EINTR { continue } else { return }
+            }
+        }
     }
 
     /// `text` with C0 controls other than tab and newline, DEL, C1 controls, the line and
@@ -161,7 +178,7 @@ enum CLIRun {
                 throw error
             }
         }) else {
-            FileHandle.standardError.write(Data("error: \(TickLock.busyMessage)\n".utf8))
+            write("error: \(TickLock.busyMessage)\n", to: .standardError)
             throw ExitCode(TickRunner.queuedExitCode)
         }
         return result

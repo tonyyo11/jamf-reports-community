@@ -1225,14 +1225,15 @@ package func runJamfReports() async {
     CrashReporter.install()
 
     let cliArgs = CommandLine.arguments
+    // Every headless entry (the tick, a scheduled run, the CLI) ignores SIGPIPE: a reader that goes
+    // away (the GUI quitting mid Run now, `| head`) makes a write fail with EPIPE instead of
+    // killing the run with 141 mid-collect and the tick lock held. The GUI keeps the default.
+    if cliArgs.count > 1, JamfReportsCLI.routesToCLI(cliArgs[1]) { signal(SIGPIPE, SIG_IGN) }
     // Anchored to position (not a whole-array `contains`) so an option VALUE that
     // happens to equal "--scheduled-run" can't divert the process — mirrors
     // LaunchAgentWriter's plist parser (`args[1] == "--scheduled-run"`) and the
     // routesToCLI check below (`cliArgs[1]`).
     if cliArgs.count > 1, cliArgs[1] == "--tick" {
-        // Run now streams this process's output through a pipe; if the GUI quits mid-run, a write
-        // must fail with EPIPE instead of killing the tick (and the collect) with SIGPIPE.
-        signal(SIGPIPE, SIG_IGN)
         SystemProxy.installForScheduledRun()
         let code = Task.detached { await runTick(arguments: cliArgs) }
         exit(await code.value)

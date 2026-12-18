@@ -14,9 +14,10 @@ Two of these features — metric alerts and webhook notifications — plus Run H
 fire from **any** run of the report machinery, whether it comes from the app's own
 schedules (managed or hand-built, run from the bundled background item) or from the
 included `jamf-reports` CLI. A `jamf-reports collect` evaluates metric alerts and posts the
-notify digest exactly like a snapshot-only scheduled run; a `jamf-reports generate` posts
-its digest like a jamf-cli-only run (it generates from cache, so it does not evaluate
-alerts). Both record to Run History under a distinct `cli-collect` / `cli-generate` label,
+notify digest exactly like a snapshot-only scheduled run; a `jamf-reports generate` or `html`
+posts its digest like a jamf-cli-only run (it generates from cache, so it does not evaluate
+alerts), and a complete `backup` posts its own. All record to Run History under a distinct
+`cli-collect` / `cli-generate` / `cli-html` / `cli-backup` label,
 so a self-scheduled cron/launchd job that calls the CLI is no longer invisible.
 
 Every scheduled run also records **failing config checks** in its own log. A run collects
