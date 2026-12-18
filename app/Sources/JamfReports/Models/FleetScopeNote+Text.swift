@@ -47,6 +47,17 @@ extension FleetScopeNote {
         return note
     }
 
+    /// The note for a list of mobile devices the scope partitioned (the Audit's mobile
+    /// findings): its left-out count, or that it could not be counted when no device reports a
+    /// managed state or config.yaml could not be read. nil with the switch off.
+    static func mobileList(leftOut: Int?, unknown: Int, scope: FleetScope) -> FleetScopeNote? {
+        if scope.unreadable { return FleetScopeNote(macsAbsent: true, mobileUncounted: true) }
+        guard scope.excludesUnmanaged else { return nil }
+        return FleetScopeNote(
+            mobileLeftOut: leftOut, mobileUnknown: unknown, macsAbsent: true,
+            mobileUncounted: leftOut == nil)
+    }
+
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
     /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
     /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).

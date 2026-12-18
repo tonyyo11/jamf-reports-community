@@ -90,6 +90,27 @@ final class FleetScopeDevicesTests: XCTestCase {
         XCTAssertEqual(count(store, platforms: DevicePlatform.mobile), kept.mobileDeviceCount)
     }
 
+    func testTheDevicesChipSaysHowManyItLeavesOut() async {
+        let store = await loaded(exclude: true)
+        let macs = DeviceQuery(platforms: [.macOS])
+        let computed = DeviceListComputed(
+            devices: store.devices, query: store.fleetScope.queryScope(macs), inputs: .none,
+            noBinary: 0, revision: 0)
+        XCTAssertEqual(computed.result.total, 26)
+        XCTAssertEqual(computed.leftOut, 4)
+        func words(_ leftOut: Int?) -> String {
+            DeviceListText.filters(
+                computed.query, rule: StaleRule(days: 30), sources: [], asOf: nil,
+                leftOut: leftOut)
+        }
+        XCTAssertEqual(words(computed.leftOut), "macOS · 4 unmanaged devices left out")
+        XCTAssertEqual(words(1), "macOS · 1 unmanaged device left out")
+        XCTAssertEqual(words(nil), "macOS · Unmanaged devices left out")
+        let unscoped = DeviceListComputed(
+            devices: store.devices, query: macs, inputs: .none, noBinary: 0, revision: 0)
+        XCTAssertNil(unscoped.leftOut, "no chip, no count")
+    }
+
     func testTheListCountsAreTheSummarysTotalsWithTheSwitchOff() async throws {
         let store = await loaded(exclude: false)
         let whole = try summary(exclude: false)

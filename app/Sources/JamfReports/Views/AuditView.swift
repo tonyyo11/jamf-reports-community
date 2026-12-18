@@ -130,6 +130,7 @@ struct AuditView: View {
     /// config.yaml is there and does not load: the cards below judge by the built-in defaults.
     @State private var configUnreadable = false
     @State private var mobileFindingList: [AuditFinding] = []
+    @State private var mobileScopeNote: FleetScopeNote?
 
     @State private var isRunningAudit = false
     @State private var isRunningHygiene = false
@@ -702,7 +703,7 @@ struct AuditView: View {
                     mobileOnly: workspace.environmentProducts.composition == .mobileOnly,
                     now: workspace.demoMode ? DemoData.referenceDate : Date())
             }
-            MobileDevicesSection(findings: mobileFindingList)
+            MobileDevicesSection(findings: mobileFindingList, scopeNote: mobileScopeNote)
                 .id(MobileDevicesSection.anchorID)
         }
     }
@@ -1264,6 +1265,10 @@ struct AuditView: View {
             managementSettings = DemoData.managementSettings
             configUnreadable = false
             mobileFindingList = DemoData.mobileAuditFindings(scope: workspace.demoFleetScope)
+            let demoFleet = DemoData.scoped(workspace.demoFleetScope)
+            mobileScopeNote = FleetScopeNote.mobileList(
+                leftOut: demoFleet.mobileLeftOut, unknown: demoFleet.mobileUnknown,
+                scope: workspace.demoFleetScope)
             findingsLoadedKey = key
             loadedKey = key
             return
@@ -1290,6 +1295,7 @@ struct AuditView: View {
         managementSettings = nil
         configUnreadable = false
         mobileFindingList = []
+        mobileScopeNote = nil
         hasPreviousAudit = false
         let loadProfile = workspace.profile
         // A switch cancels this task but not its awaits: drop what arrives for the old profile.
@@ -1433,7 +1439,10 @@ struct AuditView: View {
                     profile: profile, staleDays: staleDays, now: Date(),
                     scope: FleetScope.load(profile: profile))
             }
-        ) { mobileFindingList = mobile }
+        ) {
+            mobileFindingList = mobile.findings
+            mobileScopeNote = mobile.scopeNote
+        }
 
         let hygieneSnapshots = await bridge.cachedJSONSnapshots(
             profile: loadProfile,

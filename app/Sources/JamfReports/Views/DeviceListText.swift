@@ -25,14 +25,23 @@ enum DeviceListText {
     }
 
     /// The query in words, then the collect dates: "Stale: Macs: no check-in for more than 30
-    /// days · as of Dec 9".
+    /// days · as of Dec 9". `leftOut` counts the devices the fleet scope's chip keeps off this
+    /// list, so the chip says how many.
     static func filters(
-        _ query: DeviceQuery, rule: StaleRule, sources: Set<DeviceSource>, asOf: String?
+        _ query: DeviceQuery, rule: StaleRule, sources: Set<DeviceSource>, asOf: String?,
+        leftOut: Int? = nil
     ) -> String {
         // Every platform but macOS is what a mobile count opens: one word, not six names.
         var parts = DevicePlatform.isMobile(query.platforms) ? [L("Mobile")]
             : query.platforms.sorted { $0.rawValue < $1.rawValue }.map(platformName)
-        parts += query.predicates.map { words($0, rule: rule, sources: sources) }
+        parts += query.predicates.map { predicate in
+            guard predicate == FleetScope.keptPredicate, let leftOut else {
+                return words(predicate, rule: rule, sources: sources)
+            }
+            return leftOut == 1
+                ? L("\(leftOut) unmanaged device left out")
+                : L("\(leftOut) unmanaged devices left out")
+        }
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         if !search.isEmpty { parts.append(L("Search: \(search)")) }
         if parts.isEmpty { parts.append(L("All devices")) }

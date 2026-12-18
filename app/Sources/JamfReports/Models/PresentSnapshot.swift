@@ -186,6 +186,8 @@ struct PresentSnapshot {
     let notShown: [LeftOut]
     let changesStep: StepOutcome
     let overTimeStep: StepOutcome
+    /// What the fleet scope left out of the figures; nil with the switch off.
+    var scopeNote: FleetScopeNote?
 
     var isDemo: Bool { demoProfile != nil }
 

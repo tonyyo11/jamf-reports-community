@@ -90,7 +90,19 @@ struct PresentSnapshotBuilder {
             adoptionImage: adoptionImage,
             school: schoolValues(kind),
             trendMetrics: metrics, labels: labels, story: settings.story, notShown: left,
-            changesStep: changesStep, overTimeStep: overTimeStep)
+            changesStep: changesStep, overTimeStep: overTimeStep,
+            scopeNote: scopeNote(kind))
+    }
+
+    /// The device counts and score cards come from the newest summary (a School workspace's from
+    /// its device list), so the note is that day's, with a flip of the setting since.
+    private func scopeNote(_ kind: PresentKind) -> FleetScopeNote? {
+        let scope = settings.scope
+        if let demo, kind != .school { return DemoData.scopeNote(for: demo, scope: scope) }
+        guard kind == .school else { return FleetScopeNote.forSummary(newest, saved: scope) }
+        guard scope.excludesUnmanaged else { return scope.unreadableNote }
+        let school = demo != nil ? DemoData.schoolSnapshot : load?.school
+        return school.map { $0.scoped(by: scope).scopeNote }
     }
 
     // MARK: Step 1, Jamf Pro
