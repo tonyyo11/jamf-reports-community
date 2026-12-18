@@ -139,6 +139,18 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         XCTAssertEqual(signals.fallbackNotify?.url, "https://hooks.example.test/abc")
     }
 
+    /// `generate` with failed sheets: partial, which `CLIRun.finish` exits 7 for.
+    func testAGenerateWithFailedSheetsIsPartial() async throws {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .generate)
+        let artifact = root.appendingPathComponent("report.xlsx")
+        let outcome = await signals.finishSuccess(artifact: artifact, sheetFailures: 1)
+        XCTAssertEqual(outcome, .partial)
+        XCTAssertEqual(outcome.exitCode(passthrough: 0), 7)
+        let json = try status(.generate)
+        XCTAssertEqual(json["outcome"] as? String, "partial")
+        XCTAssertEqual(json["sheet_failures"] as? Int, 1)
+    }
+
     /// A stand-down is skipped on purpose, not a product refusal: no `refusedLine`, no `refused`.
     func testAStandDownIsSkippedWithNoRefusedLine() async throws {
         let signals = CLIRunSignals.begin(profile: profile, kind: .collect)
