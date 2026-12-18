@@ -129,6 +129,23 @@ final class DeviceExportTests: XCTestCase {
         XCTAssertTrue(DeviceColumns.screenColumns(shown, query: query).contains(.fact(.fileVault)))
     }
 
+    /// With no user or risk to take the places, a workspace with Security Cloud draws its risk
+    /// column; a user and a risk push it (and serial) out of the four.
+    func testSecurityCloudRiskIsDrawnUnlessUserAndRiskTakeTheColumns() {
+        var mac = device("a")
+        mac.layers[.securityCloud] = .record
+        let shown = DeviceColumns.shown(devices: [mac], query: DeviceQuery())
+        XCTAssertEqual(DeviceColumns.screenColumns(shown, query: DeviceQuery()),
+                       [.name, .serial, .os, .lastContact, .securityCloudRisk])
+
+        mac.user = "u"
+        mac.riskLevel = .low
+        let crowded = DeviceColumns.shown(devices: [mac], query: DeviceQuery())
+        XCTAssertTrue(crowded.contains(.securityCloudRisk))
+        XCTAssertEqual(DeviceColumns.screenColumns(crowded, query: DeviceQuery()),
+                       [.name, .os, .lastContact, .user, .risk])
+    }
+
     func testNameDetailIsModelThenKind() {
         var mac = device("a")
         mac.model = "MacBook Air"
