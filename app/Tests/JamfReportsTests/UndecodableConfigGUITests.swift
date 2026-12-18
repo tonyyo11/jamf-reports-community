@@ -74,6 +74,22 @@ final class UndecodableConfigGUITests: XCTestCase {
 
     // MARK: - The Pro gate
 
+    /// A config.yaml that is a link loop, or a link to a folder, is present and does not load.
+    func testALinkLoopAndALinkToAFolderAreUnreadable() throws {
+        let fm = FileManager.default
+        let folder = root.appendingPathComponent("a-folder", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: configURL.path, withDestinationPath: folder.path)
+        XCTAssertNotNil(
+            EnvironmentProfiles.read(workspace: profile).unreadable, "a link to a folder")
+        try fm.removeItem(at: configURL)
+
+        let loop = root.appendingPathComponent("loop.yaml")
+        try fm.createSymbolicLink(atPath: loop.path, withDestinationPath: loop.path)
+        try fm.createSymbolicLink(atPath: configURL.path, withDestinationPath: loop.path)
+        XCTAssertNotNil(EnvironmentProfiles.read(workspace: profile).unreadable, "a link loop")
+    }
+
     func testTheProGateRefusesAnUndecodableConfigWithTheDecodeError() async throws {
         try write(broken)
         let lines = Lines()
@@ -158,17 +174,22 @@ final class UndecodableConfigGUITests: XCTestCase {
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
             jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
-        store.resolveAuthMethod = { _ in nil }
+        let probes = Lines()
+        store.resolveAuthMethod = { probes.add($0); return nil }
         let exit = try await store.runBackgroundRefresh(profile: profile, tier: .refresh)
         XCTAssertEqual(exit, 0, "stood down: the coordinator backs off, nothing ran")
-        let runs = try? FileManager.default.contentsOfDirectory(
-            atPath: WorkspacePaths.runHistoryDir(for: profile).path)
-        XCTAssertEqual(runs ?? [], [], "no Run History record opened")
+        XCTAssertEqual(probes.all, [], "no auth probe")
+        XCTAssertEqual(snapshots(), [], "no collect landed")
+        let history = try WorkspacePaths.runHistoryDir(for: profile)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: history.path),
+                       "no Run History record opened")
     }
 
     // MARK: - runSchedule
 
-    /// A scheduled run on an undecodable config.yaml lands nothing and posts one failure card.
+    /// A scheduled run on an undecodable config.yaml lands nothing, posts one failure card, and
+    /// its run log names the key path without the workspace path or the "treating as Jamf Pro"
+    /// fallback (the read that keeps the error, not `try?`).
     func testARunScheduleOnAnUndecodableConfigLandsNothing() async throws {
         WebhookCapture.start()
         defer { WebhookCapture.stop() }
@@ -180,6 +201,30 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertEqual(outcome.exitCode, 1)
         XCTAssertEqual(snapshots(), [], "nothing landed")
         XCTAssertEqual(WebhookCapture.posted.count, 1)
+        let log = runLogText()
+        XCTAssertTrue(log.contains("config.yaml does not decode"), log)
+        XCTAssertTrue(log.contains("thresholds"), log)
+        XCTAssertFalse(log.contains(root.path), "the run log names no path: \(log)")
+    }
+
+    /// A config.yaml link that leads nowhere has no key path to show: the run log says the file
+    /// may be corrupt, and the path the error would have carried is not in it.
+    func testARunScheduleOnADanglingLinkLogsNoPath() async throws {
+        try linkDangling()
+        let outcome = await runBrokenSchedule()
+        XCTAssertEqual(outcome.outcome, .failed)
+        let log = runLogText()
+        XCTAssertTrue(log.contains("the file may be corrupt"), log)
+        XCTAssertFalse(log.contains(root.path), "the run log names no path: \(log)")
+    }
+
+    private func runLogText() -> String {
+        let dir = ProfileService.workspaceURL(for: profile)!
+            .appendingPathComponent("automation/logs", isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.compactMap {
+            try? String(contentsOf: dir.appendingPathComponent($0), encoding: .utf8)
+        }.joined(separator: "\n")
     }
 
     private func runBrokenSchedule() async -> ScheduleRunOutcome {
@@ -194,6 +239,35 @@ final class UndecodableConfigGUITests: XCTestCase {
         return await runSchedule(schedule, verbose: false)
     }
 
+    /// The refusal line, the run record and the webhook card name what is wrong with the file
+    /// by key path, never by the error's text, which carries the workspace path.
+    func testTheRefusalTextCarriesNoPath() async throws {
+        let text = ConfigLoader.undecodableText(ConfigLoader.LoadError.fileNotFound(configURL))
+        XCTAssertTrue(text.hasSuffix("the file may be corrupt"), text)
+        XCTAssertFalse(text.contains(root.path), text)
+        try linkDangling()
+        let lines = Lines()
+        do {
+            _ = try await CLIBridge().collect(
+                profile: profile, force: true, onLine: { lines.add($0.text) })
+            XCTFail("a dangling config.yaml link must fail the collect")
+        } catch CLIBridgeError.configLoadFailed {}
+        XCTAssertFalse(lines.all.contains { $0.contains(root.path) }, "\(lines.all)")
+        XCTAssertTrue(
+            lines.all.contains { $0.hasSuffix("the file may be corrupt") }, "\(lines.all)")
+    }
+
+    /// A source switch is not written into a config.yaml that does not load: read as no config,
+    /// the Protect-only check would pass.
+    func testASourceSwitchIsRefusedOnAnUndecodableConfig() throws {
+        try write(broken)
+        XCTAssertThrowsError(
+            try CollectSkipConfigWriter.setCollecting("sofa", false, profile: profile))
+        XCTAssertThrowsError(
+            try CollectSkipConfigWriter.setOptedIn(true, kind: "admin-accounts", profile: profile))
+        XCTAssertEqual(try String(contentsOf: configURL, encoding: .utf8), broken)
+    }
+
     // MARK: - ensureWorkspace
 
     /// `fileExists` follows a link, so a dangling config.yaml link read as no config and the
@@ -205,7 +279,7 @@ final class UndecodableConfigGUITests: XCTestCase {
             try await CLIBridge().ensureWorkspace(
                 profile: profile, onLine: { lines.add($0.text) })
             XCTFail("a dangling config.yaml link is not a workspace to initialize")
-        } catch {}
+        } catch CLIBridgeError.directoryOperationFailed {}
         XCTAssertFalse(lines.all.contains { $0.contains("initializing workspace") }, "\(lines.all)")
         XCTAssertFalse(
             FileManager.default.fileExists(atPath: root.appendingPathComponent("gone.yaml").path),
@@ -275,6 +349,13 @@ final class UndecodableConfigGUITests: XCTestCase {
         try linkDangling()
         XCTAssertTrue(ConfigLoader.read(profile: profile).unreadable)
         XCTAssertTrue(ProfileService.hasWorkspace(profile, under: root))
+        // The folder scan that finds a case variant: a link is a workspace's config.yaml.
+        XCTAssertEqual(ProfileService.caseVariantWorkspace(of: profile.uppercased()), profile)
+        // The local-only listing: a workspace no jamf-cli profile names.
+        XCTAssertEqual(ProfileService.localOnlyWorkspaces(under: root, cliNames: []), [profile])
+        // The data-folder read errors instead of answering the default for a file it cannot read.
+        XCTAssertThrowsError(
+            try WorkspacePaths.dataDir(workspace: ProfileService.workspaceURL(for: profile)!))
     }
 
     func testTheConfigResetMovesADanglingLinkAside() async throws {
@@ -286,6 +367,33 @@ final class UndecodableConfigGUITests: XCTestCase {
         let names = try FileManager.default.contentsOfDirectory(
             atPath: ProfileService.workspaceURL(for: profile)!.path)
         XCTAssertTrue(names.contains { $0.hasPrefix("config.yaml.broken-") }, "\(names)")
+    }
+
+    /// A config.yaml that is a link to a file elsewhere: the reset moves the link, never the
+    /// file it points at, and leaves that file as it was.
+    func testTheConfigResetMovesALiveLinkNotItsTarget() async throws {
+        let target = root.appendingPathComponent("outside.yaml")
+        try "jamf_cli:\n  data_dir: jamf-cli-data\n".write(
+            to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            atPath: configURL.path, withDestinationPath: target.path)
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        let failure = await store.restoreDefaultConfig()
+        XCTAssertNil(failure)
+        let workspace = ProfileService.workspaceURL(for: profile)!
+        let moved = try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: workspace.path)
+                .first { $0.hasPrefix("config.yaml.broken-") })
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(
+                atPath: workspace.appendingPathComponent(moved).path), target.path,
+            "the link itself moved")
+        XCTAssertEqual(
+            try String(contentsOf: target, encoding: .utf8),
+            "jamf_cli:\n  data_dir: jamf-cli-data\n", "its target is untouched")
+        XCTAssertNil(try? FileManager.default.destinationOfSymbolicLink(atPath: configURL.path),
+                     "the new config.yaml is a file of its own")
     }
 
     func testTheSchoolStaleCutOffWarnsOnADanglingLink() throws {
