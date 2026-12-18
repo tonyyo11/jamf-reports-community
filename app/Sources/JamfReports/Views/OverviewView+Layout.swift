@@ -250,7 +250,10 @@ extension OverviewView {
         let sections = visibleLiveSections
         let data: OverviewLiveData
         do {
-            data = try await OverviewLiveDataLoader.load(profile: profile, sections: sections)
+            // An unreadable config.yaml counts the whole fleet (the read logs it).
+            let scope = await Task.detached { FleetScope.load(profile: profile) }.value ?? .whole
+            data = try await OverviewLiveDataLoader.load(
+                profile: profile, sections: sections, scope: scope)
         } catch {
             // Only cancellation is thrown; the read that replaced this one paints.
             return
@@ -337,7 +340,7 @@ extension OverviewView {
     var agents: [SecurityAgent] {
         guard !workspace.demoMode else { return DemoData.securityAgents }
         return OverviewLiveDataLoader.agents(
-            live.agents, overFleet: overviewFleetCount, edrAgentName: workspace.edrAgentName,
+            live.agents, overFleet: overviewWholeFleetCount, edrAgentName: workspace.edrAgentName,
             edrSeries: trendStore.currentPoints(metric: .edrAgent).map(\.value))
     }
 

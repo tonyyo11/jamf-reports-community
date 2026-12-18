@@ -70,6 +70,14 @@ struct OverviewView: View {
         return trendStore.filteredSummaries.last?.totalDevices ?? 0
     }
 
+    /// The Macs an agent card divides by: `overviewFleetCount` plus the Macs the scope left out
+    /// (`OverviewLiveDataLoader.wholeFleetMacs`), since an agent's installed count is whole fleet.
+    var overviewWholeFleetCount: Int {
+        workspace.demoMode
+            ? DemoData.totalDevices
+            : OverviewLiveDataLoader.wholeFleetMacs(of: trendStore.filteredSummaries.last)
+    }
+
     var body: some View {
         Group {
             if let drill {
