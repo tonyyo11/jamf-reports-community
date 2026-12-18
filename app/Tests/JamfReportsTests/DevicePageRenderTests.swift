@@ -240,6 +240,21 @@ final class DevicePageRenderTests: XCTestCase {
         XCTAssertGreaterThan(with, without + 100, "\(with) pt with the section, \(without) without")
     }
 
+    /// The Timeline is part of a listed device's page: the same demo Mac under its own key
+    /// (with history) and under one the log has never seen (the header line only).
+    func testTheTimelineAddsToADemoMacPage() async throws {
+        let workspace = WorkspaceStore(demoMode: true)
+        await workspace.loadFleetDevices()
+        let device = try XCTUnwrap(workspace.fleetDevices.devices.first {
+            $0.name == "MERIDIAN-JS-MBP"
+        })
+        var unseen = device
+        unseen.key = "udid:no-history"
+        let with = try await host(.device(device), workspace, "mac-timeline")
+        let without = try await host(.device(unseen), workspace, "mac-without-timeline")
+        XCTAssertGreaterThan(with, without + 100, "\(with) pt with history, \(without) without")
+    }
+
     func testALookedUpPage() async throws {
         let detail = DeviceDetail(
             lookupID: "42", title: "42",
