@@ -546,7 +546,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                scrollsSideways: true)
+                columns: [44, 180, 124, 96, 104, 74, 28])
             .scrollContentBackground(.hidden)
         }
     }

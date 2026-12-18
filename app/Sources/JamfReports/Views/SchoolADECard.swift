@@ -28,7 +28,7 @@ struct SchoolADECard: View {
                     }
                 }
                 .font(.callout)
-                .pageTableHeight(rows: devices.count, scrollsSideways: true)
+                .pageTableHeight(rows: devices.count, columns: [110, 120, 90, 80, 100])
             }
         }
     }

@@ -21,11 +21,12 @@ enum DemoData {
         from: DateComponents(year: 2026, month: 4, day: 25, hour: 6, minute: 1)
     ) ?? Date(timeIntervalSince1970: 1_777_096_860)
 
-    // 26 weekly snapshots, ending 2026-04-20.
+    // 26 weekly snapshots, ending on `referenceDate`'s day, so the Overview's "Issues as of"
+    // day is the snapshot day. They ended on Apr 20, five days before the Apr 25 snapshot.
     static let trendDates: [String] = {
         var dates: [String] = []
         let cal = Calendar(identifier: .iso8601)
-        var end = DateComponents(calendar: cal, year: 2026, month: 4, day: 20).date!
+        var end = cal.startOfDay(for: referenceDate)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
@@ -70,12 +71,19 @@ enum DemoData {
     /// Macs with the demo EDR agent connected. The EDR score card's latest
     /// point is derived from it so the tile and the agent card agree.
     private static let edrInstalled = 506
-    private static let fileVaultTrend = trend(start: 78, end: 96, jitter: 2.2)
+    /// Ends on the FileVault card's share of the fleet, `securityControls.fileVault`.
+    private static let fileVaultTrend = trend(
+        start: 78, end: 96, jitter: 2.2, pinnedLast: coverage(securityControls.fileVault))
     /// Ends on the Pass share of `complianceBands` (213 of the 502 Macs with
     /// data), the first baseline's rate, which is what a live summary records.
     /// It ended at 84.5%, more than the top failing rule's 134 failures allow.
     private static let complianceTrend = trend(start: 28, end: 42, jitter: 3, pinnedLast: 42.4)
-    private static let staleTrend = trend(start: 48, end: 22, jitter: 4)
+    /// Macs out of contact over 30 days in the fleet inventory: what the Offline Outreach tiers
+    /// add up to and the Overview's Stale tile shows. The series ends on it, unpinned it ended
+    /// on 25.
+    static let staleMacCount = fleetMacs.filter { $0.daysSinceContact > 30 }.count
+    private static let staleTrend = trend(
+        start: 48, end: 22, jitter: 4, pinnedLast: Double(staleMacCount))
     /// Ends on the share of `osDistribution` flagged current, so the On
     /// Current macOS card and the Overview donut agree.
     private static let osCurrentTrend = trend(

@@ -198,9 +198,14 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             opens: .trends)
     }
 
-    /// The header's platform list, in Jamf's words, most rows first; nil with no `osType`.
+    /// The header's platform list as the screens name platforms, most rows first; nil with no
+    /// `osType`. Two raw values that name one platform (`MAC_OS`, `macOS`) show once.
     var coversLine: String? {
-        let names = otherFields.filter { $0.field == "osType" }.map(\.value)
+        var names: [String] = []
+        for row in otherFields where row.field == "osType" {
+            let name = SecurityRiskRow.platformName(row.value)
+            if !names.contains(name) { names.append(name) }
+        }
         return names.isEmpty ? nil : L("Covers: \(names.joined(separator: ", "))")
     }
 
@@ -216,7 +221,7 @@ struct SecurityCloudPartModel: Sendable, Equatable {
 
     static func overTimeText(_ line: OverTime) -> String {
         guard let date = line.date else { return L("High: \(line.high) · Medium: \(line.medium)") }
-        let day = date.formatted(date: .abbreviated, time: .omitted)
+        let day = IssuesBlockText.day(date, yearUnlessCurrent: true)
         return L("High: \(line.high) · Medium: \(line.medium) on \(day)")
     }
 
