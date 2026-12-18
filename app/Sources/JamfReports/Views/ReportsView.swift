@@ -111,20 +111,24 @@ struct ReportsView: View {
         }
     }
 
-    /// The profile menu's label: "All Profiles", the one chosen, or how many.
     /// Filename's and Type's ideals: what Sheets and Devices leave of the page's table width,
     /// so both stay in view at scroll position zero on a 640 pt page (a translated header
     /// widens them). Filename, whose middle gives way by design, gives up width first, down to
-    /// 220, then Type, down to 110.
+    /// `filenameFloor`, then Type, down to 110.
     nonisolated static func leadWidths(
         sheets: CGFloat, devices: CGFloat
     ) -> (filename: CGFloat, type: CGFloat) {
         let left = PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([0, 0, sheets, devices])
-        let type = min(180, max(110, left - 220))
-        return (min(240, max(220, left - type)), type)
+        let type = min(180, max(110, left - filenameFloor))
+        return (min(240, max(filenameFloor, left - type)), type)
     }
 
+    /// At 220 English Type was 169 pt and cut "Workbook · Mobile Inventory (iPad)" (170 pt in
+    /// footnote); 215 leaves it 174, where Japanese showed it whole.
+    nonisolated static let filenameFloor: CGFloat = 215
+
+    /// The profile menu's label: "All Profiles", the one chosen, or how many.
     static func profileFilterLabel(_ selection: Set<String>) -> String {
         switch selection.count {
         case 0: return L("All Profiles")
@@ -168,7 +172,7 @@ struct ReportsView: View {
                             }
                             .accessibilityLabel(r.accessibilityLabel)
                         }
-                        .width(min: 220, ideal: lead.filename)
+                        .width(min: Self.filenameFloor, ideal: lead.filename)
                         TableColumn("Type") { r in
                             Text(r.source).font(.footnote).lineLimit(1).help(r.source)
                         }

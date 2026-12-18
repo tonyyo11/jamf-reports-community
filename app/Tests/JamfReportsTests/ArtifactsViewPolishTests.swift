@@ -132,7 +132,9 @@ final class ArtifactsViewPolishTests: XCTestCase {
                 value("Devices", language), min: 52, ideal: 52, max: 84).ideal
             let lead = ReportsView.leadWidths(sheets: sheets, devices: devices)
             XCTAssertGreaterThanOrEqual(lead.type, 110, language)
-            XCTAssertGreaterThanOrEqual(lead.filename, 220, language)
+            XCTAssertGreaterThanOrEqual(lead.filename, ReportsView.filenameFloor, language)
+            // "Workbook · Mobile Inventory (iPad)" is 170 pt in footnote.
+            if language == "en" { XCTAssertGreaterThanOrEqual(lead.type, 172, language) }
             XCTAssertLessThanOrEqual(
                 PageTableMetrics.columnsWidth([lead.filename, lead.type, sheets, devices]),
                 PageTableMetrics.pageTableWidth, language)
