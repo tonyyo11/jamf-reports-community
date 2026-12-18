@@ -246,6 +246,13 @@ struct PatchView: View {
     }
 
     /// The titles a tile counts: the same ratios `PatchStatusService.Snapshot` counts with.
+    /// The Title column's ideal: what the other five columns' `ideals` leave of the card (the
+    /// page's table width less the card's 18 pt padding each side), up to 130.
+    nonisolated static func titleWidth(others ideals: [CGFloat]) -> CGFloat {
+        min(130, max(48, PageTableMetrics.pageTableWidth - 2 * 18
+            - PageTableMetrics.columnsWidth(ideals + [0])))
+    }
+
     nonisolated static func titles(_ titles: [PatchStatusRow], in filter: TitleFilter?) -> [PatchStatusRow] {
         guard let filter else { return titles }
         return titles.filter { title in
@@ -290,12 +297,11 @@ struct PatchView: View {
                     .help("Save the patch titles table as a PNG image")
                 }
                 let failingDevices = snapshot.failingDevicesByTitle
-                // The table lays columns out at their ideal width plus about 17 pt of cell spacing
-                // each: ideals sum to 418 pt (537 with spacing) against the 548 pt a card holds
-                // on a 640 pt page; the longer headers ("Latest Version", "Days Behind") did not
-                // fit their columns. The workbook keeps those names.
-                // Each header title keeps its width in any language; Title takes what is left of
-                // the card's 548 pt (452 once the six columns' spacing is out), down to 96.
+                // The longer headers ("Latest Version", "Days Behind") did not fit their columns
+                // on a 640 pt page; the workbook keeps those names. Each header title keeps its
+                // width in any language, and Title gives up what that costs: it takes what the
+                // other five leave of the card (the page's table width less the card's 18 pt
+                // padding each side), so the last column is never the one cut.
                 let latest = PageTableMetrics.headerFit(
                     L("Latest"), min: 56, ideal: 60, max: 72)
                 let released = PageTableMetrics.headerFit(
@@ -306,9 +312,8 @@ struct PatchView: View {
                     L("Compliance"), min: 76, ideal: 80, max: 90)
                 let failures = PageTableMetrics.headerFit(
                     L("Failures"), min: 54, ideal: 56, max: 64)
-                let others = [latest, released, behind, compliance, failures]
-                    .reduce(0) { $0 + $1.ideal }
-                let titleIdeal = min(130, max(96, 452 - others))
+                let titleIdeal = Self.titleWidth(
+                    others: [latest, released, behind, compliance, failures].map(\.ideal))
                 Table(sortedTitles) {
                     TableColumn("Title") { title in
                         Text(title.title)
@@ -318,11 +323,11 @@ struct PatchView: View {
                             .help(title.title)
                             .accessibilityLabel("\(title.title), patch title")
                     }
-                    .width(min: 96, ideal: titleIdeal)
+                    .width(min: min(96, titleIdeal), ideal: titleIdeal)
 
-                    // Seven columns did not fit the 548 pt card (each costs about 16 pt of
-                    // spacing), so On Latest is not drawn here; the workbook keeps it. Ideals
-                    // plus spacing stay inside the card, and Title is the one uncapped column.
+                    // Seven columns did not fit the card on a 640 pt page, so On Latest is not
+                    // drawn here; the workbook keeps it. Ideals plus spacing stay inside the
+                    // card, and Title is the one uncapped column.
                     TableColumn("Latest") { title in
                         Text(title.latest)
                             .font(Theme.Fonts.mono(11))
