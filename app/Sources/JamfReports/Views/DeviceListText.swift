@@ -286,7 +286,7 @@ enum DeviceListText {
             titles[text, default: []].append(fact.title)
         }
         return order.map { text in
-            L("\(ListFormatter.localizedString(byJoining: titles[text] ?? [])) (\(text))")
+            L("\(Localization.joined(titles[text] ?? [])) (\(text))")
         }
     }
 
@@ -298,7 +298,7 @@ enum DeviceListText {
         guard !listed.isEmpty else { return nil }
         let reasons = Set(listed.map { reasonText($0.reason) })
         if listed.count > 1, let reason = reasons.first, reasons.count == 1 {
-            let titles = ListFormatter.localizedString(byJoining: listed.map(\.fact.title))
+            let titles = Localization.joined(listed.map(\.fact.title))
             return L("Not collected in this workspace (\(reason)): \(titles)")
         }
         let items = notCollectedItems(listed).joined(separator: "; ")

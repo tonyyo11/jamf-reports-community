@@ -79,4 +79,11 @@ final class LocalizationValueTests: XCTestCase {
         }
         XCTAssertEqual(hits, [])
     }
+
+    /// A joined list carries "and", so it follows the app's language, not the system locale.
+    func testJoinedListReadsEnglishForAReport() {
+        XCTAssertEqual(Localization.english { Localization.joined(["A", "B", "C"]) }, "A, B, and C")
+        XCTAssertEqual(Localization.english { Localization.joined(["A", "B"]) }, "A and B")
+        XCTAssertEqual(Localization.english { Localization.joined([]) }, "")
+    }
 }
