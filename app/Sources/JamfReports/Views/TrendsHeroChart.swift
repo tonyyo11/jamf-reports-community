@@ -455,26 +455,25 @@ struct TrendsHeroChart: View {
         }
     }
 
-    /// Shared X-axis marks for all three trend charts. The step and label format come from
-    /// `TrendAxis`; `.all` defers to Swift Charts' automatic spacing and its own label format,
-    /// since the visible span depends on how much history exists.
+    /// Shared X-axis marks for all three trend charts. `TrendAxis` picks the step and format and
+    /// lists the dates: the domain's first and last date, each anchored to its own edge so
+    /// neither is cut at the plot's side, and the interior steps between them.
     @AxisContentBuilder
     static func trendXAxisMarks(
         for range: TrendRange, domain: ClosedRange<Date>, contrast: ColorSchemeContrast
     ) -> some AxisContent {
-        // WCAG 1.4.4: .caption.monospaced() is a Dynamic Type style; scales with text size.
-        if let step = TrendAxis.step(for: range), let format = TrendAxis.dateFormat(for: range) {
-            AxisMarks(values: TrendAxis.ticks(in: domain, step: step)) { _ in
-                AxisValueLabel(format: format)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-            }
-        } else {
-            AxisMarks(values: .automatic(desiredCount: 8)) { _ in
-                AxisValueLabel()
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-            }
+        let style = TrendAxis.labelStyle(for: range, in: domain)
+        AxisMarks(values: TrendAxis.labelledTicks(in: domain, step: style.step)) { value in
+            let date = value.as(Date.self)
+            let isFirst = date == domain.lowerBound && domain.lowerBound < domain.upperBound
+            let isLast = date == domain.upperBound && domain.lowerBound < domain.upperBound
+            // WCAG 1.4.4: .caption.monospaced() is a Dynamic Type style; scales with text size.
+            AxisValueLabel(
+                format: style.format,
+                anchor: isFirst ? .topLeading : isLast ? .topTrailing : .top
+            )
+            .font(.caption.monospaced())
+            .foregroundStyle(Theme.Text.tertiary(contrast))
         }
     }
 
