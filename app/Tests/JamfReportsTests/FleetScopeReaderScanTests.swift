@@ -67,6 +67,9 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/HtmlReport+Sections.swift": "names a source label only; each builder counts the list its caller passes",
         "Engine/HtmlReport.swift": "the security tiles and compliance hero count the kept lists; P0 stays whole fleet",
         "Services/SummaryDeviceMaps.swift": "maps count the kept Macs and mobile devices",
+        "Services/DeviceInventoryService.swift": "loads every record and reads the managed flag in one place; its callers apply the scope",
+        "Services/FleetDeviceStore.swift": "keeps every device; the rules carry the scope the list, counts and no-binary figures follow",
+        "Services/StaleDeviceService.swift": "the Outreach tiers take the scope; the binary-missing count stays over every record",
     ]
 
     /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
@@ -77,17 +80,14 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/CompliancePostureService.swift",
         "Services/ConfigDoctorService.swift",
         "Services/DDMDeviceStatusService.swift",
-        "Services/DeviceInventoryService.swift",
         "Services/EAParseHealthService.swift",
         "Services/ExtensionAttributeService.swift",
-        "Services/FleetDeviceStore.swift",
         "Services/MobileFleetService.swift",
         "Services/OverviewLiveData.swift",
         "Services/PeriodEAReader.swift",
         "Services/RiskScoringService.swift",
         "Services/SecurityPostureService.swift",
         "Services/SecurityScoreInputs.swift",
-        "Services/StaleDeviceService.swift",
     ]
 
     private static let kinds = [
