@@ -216,7 +216,7 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             let name = SecurityRiskRow.platformName(row.value)
             if !names.contains(name) { names.append(name) }
         }
-        return names.isEmpty ? nil : L("Covers: \(names.joined(separator: ", "))")
+        return names.isEmpty ? nil : L("Covers: \(Localization.joined(names))")
     }
 
     static func rowsText(_ rows: Int, of total: Int) -> String {

@@ -1290,7 +1290,7 @@ extension ConfigDoctorService {
                 id: "cloud.peerversions",
                 severity: .warn,
                 title: L("Other Macs are running different app versions"),
-                detail: L("This Mac runs \(SharedWorkspace.appVersion); others report \(mismatched.joined(separator: ", ")). Versions before 2.7.0 order snapshots by modification date, which a sync provider rewrites, and prune backups without checking whose they are."),
+                detail: L("This Mac runs \(SharedWorkspace.appVersion); others report \(Localization.joined(mismatched)). Versions before 2.7.0 order snapshots by modification date, which a sync provider rewrites, and prune backups without checking whose they are."),
                 hint: L("Update every Mac writing to this folder to the same version before relying on the shared history.")
             ))
         }
@@ -1315,7 +1315,7 @@ extension ConfigDoctorService {
             id: "cloud.claim",
             severity: .pass,
             title: L("\(claim.host.display) is running \(claim.operation)"),
-            detail: L("Its claim lasts \(Localization.approximateAge(until: claim.expiresAt, now: inputs.now)). Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside."),
+            detail: L("Its claim expires \(Localization.approximateAge(until: claim.expiresAt, now: inputs.now)). Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside."),
             hint: nil
         )]
     }

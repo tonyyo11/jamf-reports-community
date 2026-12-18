@@ -849,7 +849,7 @@ struct SettingsView: View {
     /// with the position, so it never reads as the opposite of the switch's label.
     nonisolated static func skipExpensiveSubtitle(skipping: Bool) -> String {
         let kinds = ReportEngine.expensivePerDeviceKinds.sorted()
-        let list = L("\(kinds.count) per-device commands (\(kinds.joined(separator: ", ")))")
+        let list = L("\(kinds.count) per-device commands (\(Localization.joined(kinds)))")
         if skipping {
             return L("On: manual refreshes skip the \(list), so the screens built on them keep their last cached values until a collect runs them. Scheduled collects still run them.")
         }

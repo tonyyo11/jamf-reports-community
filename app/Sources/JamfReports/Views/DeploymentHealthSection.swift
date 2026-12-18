@@ -162,7 +162,7 @@ struct DeploymentHealthSection: View {
             counts[.unmeasured].map { L("\($0) unmeasured") },
         ].compactMap { $0 }
         if !parts.isEmpty {
-            lines.append(L("Not judged: \(parts.joined(separator: ", "))"))
+            lines.append(L("Not judged: \(Localization.joined(parts))"))
         }
         if leftOut == 1 {
             lines.append(L("1 row with no ID left out"))

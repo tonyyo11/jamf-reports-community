@@ -22870,7 +22870,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld di questi non ha il binary Jamf e resta nel contatto."
+            "value" : "%lld di questi non ha il binario Jamf e resta nel contatto."
           }
         },
         "ja" : {
@@ -22910,7 +22910,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld di questi non hanno il binary Jamf e restano nel contatto."
+            "value" : "%lld di questi non hanno il binario Jamf e restano nel contatto."
           }
         },
         "ja" : {
@@ -86747,42 +86747,42 @@
         }
       }
     },
-    "Its claim lasts %@. Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside." : {
+    "Its claim expires %@. Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Reservierung gilt %@. Geplante Läufe auf diesem Mac pausieren bis dahin; „Aktualisieren“ funktioniert weiterhin und weist darauf hin, dass es parallel läuft."
+            "value" : "Die Reservierung läuft %@ ab. Geplante Läufe auf diesem Mac pausieren bis dahin; „Aktualisieren“ funktioniert weiterhin und weist darauf hin, dass es parallel läuft."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Su reserva dura %@. Las ejecuciones programadas en este Mac quedarán en espera hasta entonces; Actualizar sigue funcionando e indicará que se ejecuta en paralelo."
+            "value" : "Su reserva expira %@. Las ejecuciones programadas en este Mac quedarán en espera hasta entonces; Actualizar sigue funcionando e indicará que se ejecuta en paralelo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son verrou dure %@. Les exécutions planifiées sur ce Mac s’interrompent jusque-là ; Actualiser fonctionne toujours et indiquera qu’il s’exécute en parallèle."
+            "value" : "Son verrou expire %@. Les exécutions planifiées sur ce Mac s’interrompent jusque-là ; Actualiser fonctionne toujours et indiquera qu’il s’exécute en parallèle."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sua prenotazione dura %@. Le esecuzioni pianificate su questo Mac resteranno in attesa fino ad allora; Aggiorna funziona comunque e segnalerà che è in corso in parallelo."
+            "value" : "La sua prenotazione scade %@. Le esecuzioni pianificate su questo Mac resteranno in attesa fino ad allora; Aggiorna funziona comunque e segnalerà che è in corso in parallelo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この占有は%@が経過するまで続きます。その間、このMacでのスケジュール実行は見送られます。更新は引き続き使用できますが、並行して実行中であることが表示されます。"
+            "value" : "この占有は%@に失効します。その間、このMacでのスケジュール実行は見送られます。更新は引き続き使用できますが、並行して実行中であることが表示されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A reserva dura %@. As execuções agendadas neste Mac ficarão em espera até lá; Atualizar continua funcionando e informará que está sendo executado em paralelo."
+            "value" : "A reserva expira %@. As execuções agendadas neste Mac ficarão em espera até lá; Atualizar continua funcionando e informará que está sendo executado em paralelo."
           }
         }
       }
