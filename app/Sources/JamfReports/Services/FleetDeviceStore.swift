@@ -53,6 +53,11 @@ final class FleetDeviceStore {
     @ObservationIgnored var resolveChange:
         (@MainActor (ChangeFilter, StaleRule, SecurityControlPolicy) async -> ChangeFilterResult)?
 
+    /// The Changed filter's match from the change log (`WorkspaceStore.resolveChangeLog`), set
+    /// by the owning `WorkspaceStore`.
+    @ObservationIgnored var resolveChangeLog:
+        (@MainActor (ChangeWindow, ChangeFact?) async -> ChangeLogMatch)?
+
     /// Awaited after a load's read and before it lands: tests hold a load here to finish
     /// another first.
     @ObservationIgnored var beforeLanding: (@MainActor () async -> Void)?
