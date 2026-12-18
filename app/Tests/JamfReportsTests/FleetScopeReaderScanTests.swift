@@ -4,10 +4,9 @@ import XCTest
 
 /// The guard against a reader that never calls `FleetScope` (spec Risk 1). Every source file that
 /// names a device snapshot kind is listed here, tagged: `unfiltered` for a reader that must see
-/// every device (collect planning, history, enrollment findings, name-only mentions), or
-/// `pending` for a reader whose figures are meant to follow the scope and do not yet. A new
-/// reader fails this test until someone classifies it; a pending reader leaves the list when its
-/// figures route through `FleetScope` and its agreement test covers it.
+/// every device (collect planning, history, enrollment findings, name-only mentions), `scoped`
+/// for a reader whose figures follow the scope, or `pending` for one that should and does not
+/// yet (empty since Step 10). A new reader fails this test until someone classifies it.
 final class FleetScopeReaderScanTests: XCTestCase {
 
     private static let unfiltered: [String: String] = [
@@ -29,6 +28,13 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine+FleetSides.swift": "which sides a collect skips (Decision 7)",
         "Engine/ReportEngine+SecurityCloud.swift": "a jamf-cli command, not a snapshot read",
         "Engine/ReportEngine+SiteScope.swift": "SiteScope compares the unfiltered rows",
+        "Models/DemoData+Security.swift": "the demo audit findings name the category \"security\"; it reads no snapshot (the demo fleet is scoped in DemoData, Step 11)",
+        "Models/HardwareEncryption.swift": "an index of every Mac's hardware-encryption answer by serial or name; the readers that count Macs look their rows up in it after they keep them",
+        "Services/ConfigDoctorService.swift": "diagnostics: compares the whole `computers` and `ea-results` lists with each other, never a figure the scope changes",
+        "Services/DDMDeviceStatusService.swift": "the DDM screen's enabled and total sit beside the per-device scan lists, which Decision 7 keeps over every Mac; a kept total would disagree with its own list",
+        "Services/EAParseHealthService.swift": "class A: ea-results rows carry the device name only, whole fleet (Decision 4)",
+        "Services/PeriodEAReader.swift": "class A: dated ea-results snapshots, whole fleet (Decision 4)",
+        "Services/RiskScoringService.swift": "class A: ea-results agent rows, whole fleet; the per-device score reads one record, not a count (Decision 4)",
         "Models/DemoData+Admin.swift": "names the kinds for the Sources demo",
         "Models/EnrollmentSafetyNet.swift": "enrollment finding keeps unmanaged Macs",
         "Models/JamfCLIAuthMethod.swift": "names an auth method",
@@ -57,6 +63,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
     /// Readers routed through `FleetScope` for the daily summary (Design 2.1). A reader that also
     /// feeds a screen or a report stays `pending` until that path routes too.
     private static let scoped: [String: String] = [
+        "Engine/ReportEngine.swift": "the summary writer reads every snapshot raw and routes them through `ReportEngine+FleetScope`",
         "Engine/ChangeFilterResolver.swift": "rebuilds a change list under the scope its count was taken with",
         "Engine/CoreDashboard+FleetScope.swift": "the workbook's scope run, kept rows and security basis",
         "Engine/CoreDashboard.swift": "workbook tabs read kept rows; EA, mSCP, Inventory, Hardware, Patch, Management Health stay whole fleet (Decision 4)",
@@ -78,17 +85,9 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/StaleDeviceService.swift": "the Outreach tiers take the scope; the binary-missing count stays over every record",
     ]
 
-    /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
-    private static let pending: Set<String> = [
-        "Engine/ReportEngine.swift",
-        "Models/DemoData+Security.swift",
-        "Models/HardwareEncryption.swift",
-        "Services/ConfigDoctorService.swift",
-        "Services/DDMDeviceStatusService.swift",
-        "Services/EAParseHealthService.swift",
-        "Services/PeriodEAReader.swift",
-        "Services/RiskScoringService.swift",
-    ]
+    /// Readers whose figures are meant to follow the scope and do not yet route through it. Empty:
+    /// a new reader is routed (`scoped`) or listed with a reason (`unfiltered`) before it lands.
+    private static let pending: Set<String> = []
 
     private static let kinds = [
         "\"computers\"", "\"computers-list\"", "\"computers_list\"", "\"computers-inventory\"",
@@ -145,6 +144,11 @@ final class FleetScopeReaderScanTests: XCTestCase {
         }
         XCTAssertEqual(found, Self.mobileDeviceReaders.mapValues(\.calls),
                        "classify the new MobileSummary.device( call: scoped, raw or pending")
+    }
+
+    func testNoReaderIsPending() {
+        XCTAssertEqual(Self.pending.sorted(), [],
+                       "route the reader through FleetScope, or list it as unfiltered with a reason")
     }
 
     func testAFileIsOnOneListOnly() {
