@@ -29,12 +29,12 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         candidates += snapshot.baselines.map {
             SecurityScoreFactor(.mscp, weight: 1, target: $0)
         }
-        let posture = SecurityPostureService.load(profile: profile)
-        snapshot.measures = SecurityScoreInputs.measures(
-            for: candidates, fleet: posture.totalDevices > 0 ? posture.fleetCounts : nil,
-            sources: SecurityScoreInputs.load(
-                dataDir: dataDir, factors: candidates, staleRule: config.staleRule),
-            config: config)
+        // The Security Posture screen's own read, over the candidates, so a factor shows the
+        // share the score will count under the saved fleet scope.
+        let scope = FleetScope.load(profile: profile) ?? .whole
+        snapshot.measures = SecurityPostureService.measures(
+            for: candidates, snapshot: SecurityPostureService.load(profile: profile, scope: scope),
+            scope: scope, dataDir: dataDir, config: config)
         return snapshot
     }
 }

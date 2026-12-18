@@ -61,6 +61,39 @@ struct SummaryScopeRun {
     }
 }
 
+extension SummaryScopeRun {
+    /// The run a screen service counts under, from the newest snapshots in `dataDir` (a screen
+    /// applies no cache-age limit, as every screen read). The aggregate is the `security`
+    /// summary's total, else the `inventory-summary` sum, as the summary writer takes it. nil
+    /// with the switch off, which reads nothing.
+    static func screen(scope: FleetScope, dataDir: URL, securityTotal: Int?) -> SummaryScopeRun? {
+        guard scope.excludesUnmanaged else { return nil }
+        let inventory = ["inventory-summary", "inventory_summary"].lazy
+            .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
+            .compactMap { try? JSONDecoder().decode([InventorySummaryRow].self, from: $0) }.first
+        return SummaryScopeRun(
+            scope: scope, keys: keys(scope: scope, dataDir: dataDir),
+            aggregate: securityTotal ?? inventory?.reduce(0) { $0 + $1.count } ?? 0,
+            base: securityTotal != nil ? "security" : "inventory-summary",
+            overview: newest(["overview"], in: dataDir) as? [Any])
+    }
+
+    /// The keys alone, for a reader that has the kept Macs decided already (the score's sources).
+    static func keys(scope: FleetScope, dataDir: URL) -> UnmanagedKeys? {
+        scope.unmanagedKeys(
+            computers: ReportEngine.snapshotRows(
+                object: newest(CoreDashboard.computersKinds, in: dataDir)),
+            compliance: ReportEngine.snapshotRows(
+                object: newest(CoreDashboard.complianceKinds, in: dataDir)))
+    }
+
+    private static func newest(_ kinds: [String], in dataDir: URL) -> Any? {
+        kinds.lazy
+            .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
+            .compactMap { try? JSONSerialization.jsonObject(with: $0) }.first
+    }
+}
+
 extension ReportEngine {
     /// The rows of a `computers` or `device-compliance` snapshot: a bare array, or an envelope
     /// with `results`; nil when absent or neither, so "unreadable" is never an empty list.
