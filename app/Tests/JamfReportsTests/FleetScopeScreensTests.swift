@@ -130,6 +130,27 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: nil), 0)
     }
 
+    /// The Overview's Devices tile is the summary's kept totals; the Devices list counts through
+    /// the same scope, so the two give one number.
+    func testTheOverviewDevicesTileAndTheDevicesListAgreeWithTheSwitchOn() async throws {
+        let kept = try summary(exclude: true)
+        var products = EnvironmentProducts.demo
+        products.products = [.jamfPro]
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile,
+            rules: DeviceRules(
+                staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+                certWarningDays: 30, diskLevels: .defaults, excludeUnmanaged: true),
+            demoMode: false, products: products)
+        let listed = store.devices.filter(store.fleetScope.keeps)
+        XCTAssertEqual(listed.count, kept.totalDevices + (kept.mobileDeviceCount ?? 0))
+        XCTAssertEqual(
+            ScoreCardFigures.devicesCaption(
+                computers: kept.totalDevices, mobile: kept.mobileDeviceCount),
+            "26 computers · 8 mobile")
+    }
+
     // MARK: - Mobile findings
 
     func testMobileFindingsRunOverTheKeptDevicesAndDropNotManaged() throws {
