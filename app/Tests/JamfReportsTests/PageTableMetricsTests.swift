@@ -155,16 +155,28 @@ final class PageTableMetricsTests: XCTestCase {
         let english = AuditView.findingWidths(differentiate: false)
         XCTAssertGreaterThanOrEqual(english.severity, 72, "English keeps its floor")
         XCTAssertGreaterThanOrEqual(english.severity, PageTableMetrics.pillWidth(keys))
-        XCTAssertEqual(
+        XCTAssertGreaterThanOrEqual(english.finding, 110)
+        XCTAssertGreaterThanOrEqual(
             english.recommendation,
-            PageTableMetrics.pageTableWidth
-                - PageTableMetrics.columnsWidth([130, english.severity, 56, 64, 28, 0]))
+            PageTableMetrics.headerFit("Recommendation", min: 0, ideal: 0).ideal,
+            "English holds its header whole")
+        XCTAssertEqual(
+            PageTableMetrics.columnsWidth([
+                english.finding, english.severity, english.category, english.affected, 28,
+                english.recommendation]),
+            PageTableMetrics.pageTableWidth)
         for language in Self.languages {
             let labels = keys.map { Self.translated($0, language) }
             let title = Self.translated("Severity", language)
             for differentiate in [false, true] {
+                let recommendationTitle = PageTableMetrics.headerFit(
+                    Self.translated("Recommendation", language), min: 0, ideal: 0).ideal
                 let widths = AuditView.findingWidths(
-                    severities: labels, title: title, differentiate: differentiate)
+                    severities: labels, title: title,
+                    categoryTitle: Self.translated("Category", language),
+                    affectedTitle: Self.translated("Affected", language),
+                    recommendationTitle: Self.translated("Recommendation", language),
+                    differentiate: differentiate)
                 let tag = "\(language) \(differentiate)"
                 XCTAssertGreaterThanOrEqual(
                     widths.severity,
@@ -172,23 +184,37 @@ final class PageTableMetricsTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(
                     widths.severity,
                     PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, tag)
-                XCTAssertEqual(
-                    PageTableMetrics.columnsWidth(
-                        [130, widths.severity, 56, 64, 28, widths.recommendation]),
-                    PageTableMetrics.pageTableWidth, tag)
-                XCTAssertGreaterThan(widths.recommendation, 0, tag)
+                // No header is cut: each column holds its title, and Finding gives up width
+                // only down to its 110 pt minimum.
+                XCTAssertGreaterThanOrEqual(widths.recommendation, recommendationTitle, tag)
+                XCTAssertGreaterThanOrEqual(
+                    widths.category,
+                    PageTableMetrics.headerFit(
+                        Self.translated("Category", language), min: 0, ideal: 0).ideal, tag)
+                XCTAssertGreaterThanOrEqual(
+                    widths.affected,
+                    PageTableMetrics.headerFit(
+                        Self.translated("Affected", language), min: 0, ideal: 0).ideal, tag)
+                XCTAssertGreaterThanOrEqual(widths.finding, 110, tag)
+                XCTAssertLessThanOrEqual(widths.finding, 130, tag)
+                // The ideals fill the page exactly, or are wider (and the table scrolls
+                // sideways) only when Finding is already at its minimum.
+                let total = PageTableMetrics.columnsWidth([
+                    widths.finding, widths.severity, widths.category, widths.affected, 28,
+                    widths.recommendation])
+                XCTAssertGreaterThanOrEqual(total, PageTableMetrics.pageTableWidth, tag)
+                if widths.finding > 110 {
+                    XCTAssertEqual(total, PageTableMetrics.pageTableWidth, tag)
+                }
                 let type = AuditView.groupTypeWidth(
                     labels: ["Static", "Smart"].map { Self.translated($0, language) },
                     title: Self.translated("Type", language), differentiate: differentiate)
                 XCTAssertGreaterThanOrEqual(type, PageTableMetrics.pillWidth(
                     ["Static", "Smart"].map { Self.translated($0, language) },
                     glyph: differentiate), tag)
-                // Recommendation gives up the width, so a long title of its own ends in an
-                // ellipsis; printed for the visual pass, not held.
-                let recommendationTitle = PageTableMetrics.headerFit(
-                    Self.translated("Recommendation", language), min: 0, ideal: 0).ideal
-                print("width \(tag) severity \(widths.severity) recommendation "
-                      + "\(widths.recommendation) (title \(recommendationTitle)) type \(type)")
+                print("width \(tag) finding \(widths.finding) severity \(widths.severity) "
+                      + "recommendation \(widths.recommendation) "
+                      + "(title \(recommendationTitle)) total \(total) type \(type)")
             }
         }
     }
