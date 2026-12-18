@@ -254,6 +254,23 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertTrue(linkSurvives())
     }
 
+    /// A folder this user cannot search holds a config.yaml that cannot be read, not no
+    /// config.yaml: present, so the load throws and nothing routes as Jamf Pro or creates one.
+    func testAnUnsearchableFolderIsNotAnAbsentConfig() throws {
+        let folder = ProfileService.workspaceURL(for: profile)!
+        try write("jamf_cli:\n  data_dir: jamf-cli-data\n")
+        chmod(folder.path, 0o000)
+        defer { chmod(folder.path, 0o700) }
+        guard access(configURL.path, F_OK) != 0 else {
+            throw XCTSkip("runs as a user that can search it")
+        }
+        XCTAssertTrue(ConfigLoader.isPresent(configURL))
+        XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: configURL))
+        chmod(folder.path, 0o700)
+        XCTAssertFalse(ConfigLoader.isPresent(folder.appendingPathComponent("gone/config.yaml")),
+                       "ENOTDIR or ENOENT under a searchable parent is absent")
+    }
+
     func testTheProfileReaderAndWorkspaceListSeeADanglingLink() throws {
         try linkDangling()
         XCTAssertTrue(ConfigLoader.read(profile: profile).unreadable)

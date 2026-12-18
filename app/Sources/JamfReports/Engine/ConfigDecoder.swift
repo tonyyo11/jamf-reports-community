@@ -1618,9 +1618,13 @@ enum ConfigLoader {
 
     /// Load and decode `config.yaml` at `url`, merging defaults via `withDefaults()`.
     /// Something is at `url`, a link included, dangling or not: `fileExists` follows a link, so
-    /// a dangling one would read as no config.yaml, which routes as Jamf Pro.
+    /// a dangling one would read as no config.yaml, which routes as Jamf Pro. Absent only when
+    /// `lstat` says ENOENT or ENOTDIR: a folder this user cannot search (EACCES) holds a file
+    /// that cannot be read, not no file.
     static func isPresent(_ url: URL) -> Bool {
-        FileManager.default.fileExists(atPath: url.path) || FileManager.isLink(url)
+        var info = stat()
+        if lstat(url.path, &info) == 0 { return true }
+        return errno != ENOENT && errno != ENOTDIR
     }
 
     /// The config at `url`: nil when nothing is there, a throw for anything there that does not
