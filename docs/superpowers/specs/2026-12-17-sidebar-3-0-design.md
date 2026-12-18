@@ -424,7 +424,7 @@ to School. The School and Protect-only Overviews are not touched.
     design adds no demo content, because it adds no screen content.
 *   The sidebar's footer in demo mode shows a fixed "Synced" line; unchanged.
 *   Verification (Testing, Plan step 5): render the previews, run the app in demo mode in a
-    Tart VM (the CI-parity images) and look at each demo workspace at the minimum width, in two
+    CI-parity VM and look at each demo workspace at the minimum width, in two
     languages.
 *   A Protect-only demo workspace would help the owner see that layout; it is a demo-data change
     and is flagged, not built.
