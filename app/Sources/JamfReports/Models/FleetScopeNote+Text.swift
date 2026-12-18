@@ -69,15 +69,26 @@ extension FleetScopeNote {
     ) -> FleetScopeNote? {
         if scope.unreadable { return scope.unreadableNote }
         guard scope.excludesUnmanaged else { return nil }
-        func leftOut(_ belongs: (FleetDevice) -> Bool) -> (present: Bool, count: Int) {
+        // A group where no device reports a managed state has nothing to leave out: its count
+        // is uncounted, never 0 (as `mobileList`), and the devices are named as kept.
+        func leftOut(_ belongs: (FleetDevice) -> Bool) -> (present: Bool, count: Int?, unknown: Int) {
             let members = devices.filter(belongs)
-            return (!members.isEmpty, members.filter { !scope.keeps($0) }.count)
+            let unknown = members.filter { device in
+                guard case .value? = device.readings[.managed] else { return true }
+                return false
+            }.count
+            let out = unknown < members.count ? members.filter { !scope.keeps($0) }.count : nil
+            return (!members.isEmpty, out, unknown)
         }
         let macs = leftOut { $0.platform == .macOS }
-        let mobile = macsOnly ? (present: false, count: 0) : leftOut { $0.platform != .macOS }
+        let mobile = macsOnly ? (present: false, count: nil, unknown: 0)
+            : leftOut { $0.platform != .macOS }
         return FleetScopeNote(
             macsLeftOut: macs.count, mobileLeftOut: mobile.present ? mobile.count : nil,
-            wholeFleetFigures: [figure], macsAbsent: !macs.present)
+            macsUnknown: macs.present ? macs.unknown : nil,
+            mobileUnknown: mobile.present ? mobile.unknown : nil,
+            wholeFleetFigures: [figure], macsAbsent: !macs.present,
+            mobileUncounted: mobile.present && mobile.count == nil)
     }
 
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):

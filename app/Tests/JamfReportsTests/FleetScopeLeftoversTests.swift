@@ -127,6 +127,21 @@ final class FleetScopeLeftoversTests: XCTestCase {
             devices: devices, scope: .whole, figure: "Protect match", macsOnly: true))
     }
 
+    func testTheMatchNoteLeavesAGroupUncountedWhenNoDeviceReportsAManagedState() throws {
+        let devices = [
+            device("a", managed: nil), device("b", managed: nil),
+            device("i", platform: .iPadOS, managed: nil),
+        ]
+        let note = try XCTUnwrap(FleetScopeNote.matchShare(
+            devices: devices, scope: on, figure: "Protect match", macsOnly: false))
+        XCTAssertNil(note.macsLeftOut, "uncounted, never 0")
+        XCTAssertNil(note.mobileLeftOut)
+        XCTAssertEqual(note.macsUnknown, 2)
+        XCTAssertEqual(note.mobileUnknown, 1)
+        XCTAssertTrue(note.englishText.contains("Unmanaged Macs could not be counted this run."))
+        XCTAssertFalse(note.englishText.contains("0 unmanaged"))
+    }
+
     func testTheSecurityCloudPartCarriesTheNoteOnlyWithTheSwitchOn() {
         var kept = device("a")
         kept.layers[.securityCloud] = .record
