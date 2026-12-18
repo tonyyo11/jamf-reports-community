@@ -101,15 +101,36 @@ struct FleetScope: Sendable, Equatable {
 
     /// The one place a kept Mac total is made. `aggregate` is the `security` summary's
     /// `total_devices` (else the `inventory-summary` sum); `macsLeftOut` counts the rows this
-    /// login can read. When the aggregate already leaves unmanaged Macs out nothing is
-    /// subtracted: `alreadyExcludes` is true when it equals Jamf's Managed Computers. More rows
-    /// left out than the aggregate holds means the two disagree: nil (a dash and the unreadable
-    /// caption), never a clamped zero.
+    /// login can read; `overview` is the same run's `pro overview` rows. Whether the aggregate
+    /// already leaves unmanaged Macs out is read from those rows, never passed in: it does when
+    /// Jamf reports unmanaged Macs and the aggregate equals Managed Computers, and then nothing
+    /// is subtracted (they would be removed twice). More rows left out than the aggregate holds
+    /// means the two disagree: the kept total is nil (a dash and the unreadable caption), never
+    /// a clamped zero.
     static func keptMacTotal(
-        aggregate: Int, macsLeftOut: Int, aggregateAlreadyExcludes: Bool = false
-    ) -> Int? {
-        guard !aggregateAlreadyExcludes else { return aggregate }
-        return macsLeftOut > aggregate ? nil : aggregate - macsLeftOut
+        aggregate: Int, macsLeftOut: Int, overview: [Any]?
+    ) -> MacTotals {
+        let managed = SiteScope.fleetTotal(overview, resource: "Managed Computers")
+        let unmanaged = SiteScope.fleetTotal(overview, resource: "Unmanaged Computers")
+        let alreadyExcluded = unmanaged.map { $0 > 0 } == true && managed == aggregate
+        if alreadyExcluded {
+            return MacTotals(
+                kept: aggregate, wholeFleet: aggregate + macsLeftOut, aggregateAlreadyExcluded: true)
+        }
+        return MacTotals(
+            kept: macsLeftOut > aggregate ? nil : aggregate - macsLeftOut,
+            wholeFleet: aggregate, aggregateAlreadyExcluded: false)
+    }
+
+    /// The Mac counts one run's figures use under the scope.
+    struct MacTotals: Sendable, Equatable {
+        /// What a Mac figure counts; nil when the rows left out outnumber the aggregate.
+        let kept: Int?
+        /// Kept plus left out. The denominator of a figure whose numerator counts every Mac
+        /// (agent coverage), never `kept`.
+        let wholeFleet: Int
+        /// Display only: the aggregate was Managed Computers, so the scope subtracted nothing.
+        let aggregateAlreadyExcluded: Bool
     }
 
     // MARK: - The Devices list
