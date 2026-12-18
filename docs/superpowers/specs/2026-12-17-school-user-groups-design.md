@@ -24,13 +24,13 @@ PDF get nothing. Only a Jamf School workspace collects or shows it.
 | # | Premise | Mark | How |
 |---|---|---|---|
 | P1 | `school groups list` exists in jamf-cli 1.38.0 with no flags of its own: product `school`, group "Users & Organization", description "List all user groups". | proven | Looked it up in `Tests/.../Fixtures/jamf-cli/commands-1.38.0.json` (python, read-only). |
-| P2 | The rows are `{description, id, locationId, modified, name, userCount}`, 22 of them on a test Jamf School tenant, on 2026-11-27 and again under 1.38.0 on 2026-12-07. | read | Epic #421 text. The JSON types are **open**: the epic lists keys only. |
+| P2 | The rows are a top-level array of `{description, id, locationId, modified, name, userCount}`, 22 of them on a test Jamf School tenant. Types: `id`, `locationId` and `userCount` are integers, the rest strings; no row has a null or missing `userCount`, and 7 have 0. | proven | Captured 2026-12-18 under jamf-cli 1.38.0, key names, types and counts only (no values). Earlier: epic #421 text, 2026-11-27 and 2026-12-07. |
 | P3 | The command has no location or scope flag, so it returns whatever the API key can see. | proven (flags) / open (what a location-limited login sees) | The P1 lookup. Nothing records how a location-limited School login behaves. |
 | P4 | The app's runnable jamf-cli floor is 1.29.0. Nothing shows `school groups list` exists on 1.29–1.37. | read / open | `Services/JamfCLIInstaller.swift:145`. The repo ships only the 1.38.0 catalog. |
 | P5 | A School collect runs `ReportEngine.schoolCommandMatrix` with no jamf-cli version gate. Protect sources are gated through `minimumJamfCLI`/`jamfCLISkip`. | read | `Engine/ReportEngine.swift:3273`, and `Engine/ReportEngine+CollectPlan.swift:545`, which takes no version, against `:580`/`:590`. `Engine/ReportEngine+ProtectReduce.swift:38`, `:73`, `:79`. |
 | P6 | Several things derive from the matrix, so they need no edit of their own: the Data Sources rows and switches, `collect_skip` validity, the freshness kinds, the demo Data Sources kinds and the help-contract argv check. | read | `Services/CollectSourcesPlan.swift:126-136`, `Engine/ReportEngine+CollectSkip.swift:17`, `Services/DataFreshnessHealth.swift:91`, `Models/DemoData+Admin.swift:192` (its `snapshotBytes` map holds no School kind), `Tests/.../CLIHelpContractTests.swift:87-88`. School kinds are not in `knownCollectKinds` or the tier map, and `planSchoolCollect` gives them the refresh cadence. |
 | P7 | A School workspace that has collected before expects every School kind. A new kind with no landing reads stale until it lands. Today School kinds are not filtered by jamf-cli version; Protect kinds are. | read | `Services/WorkspaceStore+Refresh.swift:760-761` against `:737-739`; `Services/DataFreshnessHealth.swift:127-135`. |
-| P8 | School API keys allow only the methods chosen for them, so an existing key may refuse the new call. A refusal's exit code and stderr are **open**. | read / open | `docs/wiki/13-Permissions-and-Access.md:15`, `:273-276`. |
+| P8 | School API keys allow only the methods chosen for them, so an existing key may refuse the new call. jamf-cli's School client maps both 401 and 403 to one authentication error and exits 1 with no hint, so a refused method cannot be told apart from a bad credential, and `FailureCause.classify` reads a non-zero exit 1 as `.other`, never `.missingPermission`. Under `--output json` the error is a JSON envelope on stdout (`error`, `exitCode`, `exitCodeName`, `message`) with stderr empty; `classify` reads stdout. No refusal was captured: the test key allows every School list command. | read / proven | `docs/wiki/13-Permissions-and-Access.md:15`, `:273-276`; the 401/403 mapping noted against jamf-cli 1.29.0 on 2026-09-15; `Services/FailureCause.swift:281` (non-zero exit is `.other` unless it is a timeout); the stdout envelope and the every-list probe proven 2026-12-18. |
 | P9 | In a School collect, a failed source goes to `unlanded`, gets a `FailureCause` (`missingPermission` when stderr shows forbidden) and a failed record, and the next source runs. The comment says the same-day retry leaves a permanent failure (a 403) alone. | read | `Engine/ReportEngine.swift:4778-4790`; `Services/FailureCause.swift:289`. How Run History and alerts show a source failing every day was not traced: **open**. |
 | P10 | `SchoolDeviceHealth` is the one School calculator for neutral `{count, of}` figures, and device groups with no members already use it. Its card and the workbook's Device Health tab both iterate `Item`. | read | `Models/SchoolDeviceHealth.swift:11-13`, `:146-151`, `:200-205`. `Views/SchoolDeviceHealthCard.swift:13`, `:33-34`. `Engine/SchoolDashboard.swift:131-139`. |
 | P11 | `school overview` already prints a "User Groups" count, and demo data hard-codes it as `"64"`. | read | `Models/DemoData+School.swift:160`. Shown on the "In Jamf School" card: `Views/SchoolOverviewView.swift:69`, `:104`. |
@@ -171,7 +171,7 @@ each a source caption.
   Sources switch to turn it off.
 - (b) Quiet until first landing, through the existing advisory seam.
 
-Recommend **(b)**. Under (a), every upgraded School workspace whose key lacks the method reads
+Recommended **(b)**, but it cannot be built yet (see the end of D10). Under (a), every upgraded School workspace whose key lacks the method reads
 Partial on every collect (P19), with a hand-set switch as the only fix. Under (b):
 
 - `StateFileStore.isAdvisory` also returns true for `school-user-groups` when its newest cause
@@ -190,9 +190,12 @@ Partial on every collect (P19), with a hand-set switch as the only fix. Under (b
   `DataFreshnessHealth` against `isAdvisory` before step 3a, and leave the kind out of the
   expected set while it is advisory if it does.
 
-Step 1 also captures a refusal (exit code and stderr) on a key without the method. Whether
-`FailureCause.classify` reads that stderr as `missingPermission` is open; if it does not, the
-refusal stays an ordinary failure and (b) waits for a classifier case built from the capture.
+Step 1 was to capture a refusal on a key without the method. That settled it the other way
+(P8, 2026-12-18): jamf-cli reports a School 403 as the same exit 1 authentication error as a bad
+credential, so `classify` never gives `.missingPermission`, and keying (b) on that error would also
+hide a broken credential. **Build (a) now**: the refusal stays an ordinary failure, and (b) waits
+until jamf-cli tells a School 403 apart (log it to #421 with this paragraph). Steps 3a and the
+`StateFileStore` and plan-hold tests below are skipped until then.
 The CHANGELOG and wiki still say to allow the user-groups method on the School API key.
 
 ## What each workspace gets
@@ -297,7 +300,7 @@ shape, so step 1 comes first.
    *Files:* `Engine/ReportEngine+ProtectReduce.swift`, `Engine/ReportEngine+CollectPlan.swift`,
    `Engine/ReportEngine.swift`, `Services/CollectSourcesPlan.swift`, `App/HeadlessRun.swift`,
    `Services/WorkspaceStore+Refresh.swift`, and the five test files in P17.
-3a. **Refusal (D10).** Add the kind to `isAdvisory` through its own set, the `isAdvisory` check
+3a. **Refusal (D10). Skipped until jamf-cli tells a School 403 apart (D10).** When it does, add the kind to `isAdvisory` through its own set, the `isAdvisory` check
    in the `schoolCollect` failure branch, and the `advisoryHold` parameter on
    `planSchoolCollect`, passed from `schoolCollect`. If step 1's stderr is not classified as
    `missingPermission`, stop and settle D10 with the owner before building this step. *Files:*

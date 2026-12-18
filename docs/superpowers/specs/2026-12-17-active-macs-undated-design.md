@@ -522,8 +522,8 @@ the sweep's named clamp.
     Outreach, the change log) would have to agree on it, for a story only the sub-line tells.
     Cover the sub-line with a `#Preview` fixture instead.
 -   **Q3.** Route the `checked_in` score factor through the verdict now (unaged Macs left out),
-    marked in the score basis as `checked_in@2`? **Recommended: yes**, with a CHANGELOG Changed
-    bullet. It is the same figure under the same label, and leaving it would be a known sibling
+    marked in the score basis as `checked_in@2`? **Decided 2026-12-18 (owner): yes**, with a
+    CHANGELOG Changed bullet. It is the same figure under the same label, and leaving it would be a known sibling
     left behind. Without the basis id the score steps on upgrade day with no marker (P19). The
     other choice is to leave the factor on today's rule and log it to #421 with the Decision 7
     grep; the factor and the card then disagree on unaged Macs until it lands.
