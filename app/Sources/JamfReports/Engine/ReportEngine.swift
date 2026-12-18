@@ -603,8 +603,21 @@ struct ReportEngine: Sendable {
     /// collect clobbering a good summary.
     static func freshSummaryIsBetter(existing: DailySummary, fresh: DailySummary) -> Bool {
         // A run that read no Macs (their sources absent or past max_cache_age_hours) must not
-        // replace a day that counted them with a mobile-only point.
-        if fresh.totalDevices == 0, existing.totalDevices > 0 { return false }
+        // replace a day that counted them with a mobile-only point. A day whose Macs were all
+        // left out has none kept and measured them all (`macsLeftOut`), so it is not that run.
+        let freshMeasuredMacs = fresh.totalDevices > 0 || (fresh.fleetScope?.macsLeftOut ?? 0) > 0
+        if !freshMeasuredMacs, existing.totalDevices > 0 { return false }
+        // A run that could not tell which Macs are unmanaged (`computers` unreadable) never
+        // replaces a day that counted them, whatever else it landed: its figures are over a
+        // population it could not name. Before the early returns below.
+        if let scope = fresh.fleetScope, scope.macsKey == nil,
+           existing.totalDevices > 0 || existing.fleetScope?.macsKey != nil { return false }
+        // The setting changed since the morning's run: that day's figures count other devices
+        // than the setting now asks for, and a rewrite is the only way they agree with it.
+        let differs = fresh.scopeDiffers(from: existing)
+        if (differs.macs && freshMeasuredMacs) || (differs.mobile && fresh.mobile != nil) {
+            return true
+        }
         // A change part this run measured is newer than the morning's.
         if fresh.changes?.isEmpty == false { return true }
         if existing.complianceIsProxy == true && fresh.complianceIsProxy == false { return true }

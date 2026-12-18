@@ -162602,6 +162602,126 @@
         }
       }
     },
+    "Unmanaged devices are left out from this day. Before, every device counted, and those days could not be counted again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Geräte werden ab diesem Tag ausgeschlossen. Zuvor wurden alle Geräte gezählt, und diese Tage konnten nicht erneut gezählt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dispositivos no gestionados se excluyen desde este día. Antes se contaban todos los dispositivos, y esos días no se pudieron volver a contar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les appareils non gérés sont exclus à partir de ce jour. Auparavant, tous les appareils étaient comptés, et ces jours n'ont pas pu être recomptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dispositivi non gestiti sono esclusi a partire da questo giorno. Prima venivano contati tutti i dispositivi, e quei giorni non hanno potuto essere ricontati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日から、管理対象外のデバイスは除外されます。それ以前はすべてのデバイスが集計されており、その期間は再集計できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dispositivos não gerenciados ficam de fora a partir deste dia. Antes, todos os dispositivos eram contados, e esses dias não puderam ser contados novamente."
+          }
+        }
+      }
+    },
+    "Unmanaged devices could not be counted on one of these days, so it is not compared with the day beside it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Geräte konnten an einem dieser Tage nicht gezählt werden, daher wird er nicht mit dem Nachbartag verglichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dispositivos no gestionados no se pudieron contar en uno de estos días, por lo que no se compara con el día contiguo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les appareils non gérés n'ont pas pu être comptés l'un de ces jours ; il n'est donc pas comparé au jour voisin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dispositivi non gestiti non hanno potuto essere contati in uno di questi giorni, quindi non viene confrontato con il giorno accanto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの日のうち1日は管理対象外のデバイスを集計できなかったため、隣の日とは比較されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dispositivos não gerenciados não puderam ser contados em um destes dias, por isso ele não é comparado com o dia ao lado."
+          }
+        }
+      }
+    },
+    "Unmanaged devices count again from this day. Before, they were left out, and those days could not be counted again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwaltete Geräte werden ab diesem Tag wieder gezählt. Zuvor wurden sie ausgeschlossen, und diese Tage konnten nicht erneut gezählt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dispositivos no gestionados vuelven a contarse desde este día. Antes se excluían, y esos días no se pudieron volver a contar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les appareils non gérés sont de nouveau comptés à partir de ce jour. Auparavant, ils étaient exclus, et ces jours n'ont pas pu être recomptés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dispositivi non gestiti vengono di nuovo contati a partire da questo giorno. Prima erano esclusi, e quei giorni non hanno potuto essere ricontati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日から、管理対象外のデバイスが再び集計されます。それ以前は除外されており、その期間は再集計できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dispositivos não gerenciados voltam a ser contados a partir deste dia. Antes, ficavam de fora, e esses dias não puderam ser contados novamente."
+          }
+        }
+      }
+    },
     "Unmeasured" : {
       "localizations" : {
         "de" : {

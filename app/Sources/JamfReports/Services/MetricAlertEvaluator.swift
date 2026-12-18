@@ -441,10 +441,14 @@ enum MetricAlertEvaluator {
     /// #207 C1), and a security_score drop across a change in the metrics it weighs
     /// (`securityScoreBasis`, epic #207 H1): adding EDR coverage to a score moves it without
     /// the fleet changing. Absent (nil) basis on both sides is treated as unchanged and
-    /// still fires.
+    /// still fires. A change of the devices a figure counts (`scopeReach`: unmanaged devices
+    /// left out on one day and not the other) is a change of basis for every figure of that
+    /// population, checked first and with no default, so a flip of the setting never fires a
+    /// `drops_more_than` rule.
     static func sameBasis(
         _ metric: AlertMetric, _ current: DailySummary, _ prior: DailySummary
     ) -> Bool {
+        guard DailySummary.scopeComparable(metric.scopeReach, current, prior) else { return false }
         switch metric {
         case .compliancePct: return current.complianceIsProxy == prior.complianceIsProxy
         case .patchPct: return current.patchPctBasis == prior.patchPctBasis

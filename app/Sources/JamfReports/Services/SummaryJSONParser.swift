@@ -90,7 +90,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
              // 2.13: the snapshot and instant the stale count was measured at.
              staleSource,
              // Devices per exact OS version ("macOS 26.3.1"); absent on days written before it.
-             osVersionCounts
+             osVersionCounts,
+             // 3.0: which devices the figures counted; written only while unmanaged devices
+             // are left out, so a day without it counted the whole fleet.
+             fleetScope
     }
 
     var id: String { date }
@@ -235,6 +238,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// What changed since the newest earlier-day snapshot (wave B2); nil on a summary no
     /// routed collect measured it for.
     var changes: FleetChangeSummary?
+    /// Which devices this day's figures counted, set only while `devices.exclude_unmanaged` is
+    /// on. Nil is the whole fleet and is never back-filled; `scopeBasis(_:)` is the one reader
+    /// every comparison uses, beside (never inside) a metric's own basis.
+    private(set) var fleetScope: RecordedFleetScope?
 
     /// Value of `patchPctBasis` for the device-weighted definition.
     static let deviceWeightedPatchBasis = "device"
@@ -414,13 +421,21 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return resolved
     }
 
+    /// A population figure is never taken across a change of scope: when the two days counted a
+    /// population over different devices (`scopeDiffers`), nothing of that population comes from
+    /// `older`, only whole-fleet aggregates fill, and `fleetScope` is always this run's (nil
+    /// included), so the figures and the marker that describes them stay one day's.
     func filling(from older: DailySummary) -> DailySummary {
+        let differs = scopeDiffers(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false
-        let olderComplianceWins = older.compliancePct != nil
+        let olderComplianceWins = older.compliancePct != nil && !differs.security
             && (compliancePct == nil || olderIsReal)
         let patchFromOlder = patchPct == nil
-        let staleFromOlder = staleCount == nil
-        let scoreFromOlder = securityScore == nil
+        let staleFromOlder = staleCount == nil && !differs.macs
+        let scoreFromOlder = securityScore == nil && !differs.security
+        let olderMacs = differs.macs ? nil : older
+        let olderSecurity = differs.security ? nil : older
+        let olderMobile = differs.mobile ? nil : older
         // A breakdown comes with its total, never beside the other day's: the range check
         // rejects counts above the total. A `{met, of}` share stands alone.
         let protectAlertsFromOlder = protectOpenAlerts == nil && protectAlertCounts == nil
@@ -429,21 +444,21 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return DailySummary(
             date: date,
             totalDevices: totalDevices,
-            fileVaultPct: fileVaultPct ?? older.fileVaultPct,
+            fileVaultPct: fileVaultPct ?? olderSecurity?.fileVaultPct,
             compliancePct: olderComplianceWins ? older.compliancePct : compliancePct,
             staleCount: staleFromOlder ? older.staleCount : staleCount,
-            osCurrentPct: osCurrentPct ?? older.osCurrentPct,
+            osCurrentPct: osCurrentPct ?? olderMacs?.osCurrentPct,
             crowdstrikePct: crowdstrikePct ?? older.crowdstrikePct,
             patchPct: patchFromOlder ? older.patchPct : patchPct,
             source: source,
             provenance: provenance ?? older.provenance,
-            sipPct: sipPct ?? older.sipPct,
-            firewallPct: firewallPct ?? older.firewallPct,
-            gatekeeperPct: gatekeeperPct ?? older.gatekeeperPct,
-            secureBootPct: secureBootPct ?? older.secureBootPct,
-            bootstrapPct: bootstrapPct ?? older.bootstrapPct,
-            xprotectPct: xprotectPct ?? older.xprotectPct,
-            cvePct: cvePct ?? older.cvePct,
+            sipPct: sipPct ?? olderSecurity?.sipPct,
+            firewallPct: firewallPct ?? olderSecurity?.firewallPct,
+            gatekeeperPct: gatekeeperPct ?? olderSecurity?.gatekeeperPct,
+            secureBootPct: secureBootPct ?? olderSecurity?.secureBootPct,
+            bootstrapPct: bootstrapPct ?? olderSecurity?.bootstrapPct,
+            xprotectPct: xprotectPct ?? olderSecurity?.xprotectPct,
+            cvePct: cvePct ?? olderSecurity?.cvePct,
             mscpScorePct: olderComplianceWins
                 ? older.mscpScorePct : mscpScorePct ?? older.mscpScorePct,
             securityScore: scoreFromOlder ? older.securityScore : securityScore,
@@ -456,16 +471,16 @@ struct DailySummary: Codable, Identifiable, Sendable {
             mscpBandColumns: olderComplianceWins
                 ? older.mscpBandColumns : mscpBandColumns ?? older.mscpBandColumns,
             collectionSources: collectionSources,
-            mobileDeviceCount: mobileDeviceCount ?? older.mobileDeviceCount,
+            mobileDeviceCount: mobileDeviceCount ?? olderMobile?.mobileDeviceCount,
             collectedByHost: collectedByHost ?? older.collectedByHost,
             patchPctBasis: patchFromOlder ? older.patchPctBasis : patchPctBasis,
             securityScoreBasis: scoreFromOlder ? older.securityScoreBasis : securityScoreBasis,
             securityAgentCoverage: mergedAgentCoverage(older.securityAgentCoverage),
-            mobile: mobile.map { $0.filling(from: older.mobile) } ?? older.mobile,
+            mobile: mobile.map { $0.filling(from: olderMobile?.mobile) } ?? olderMobile?.mobile,
             products: products.map { Array(Set($0).union(older.products ?? [])).sorted() }
                 ?? older.products,
             protectComputerCount: protectComputerCount ?? older.protectComputerCount,
-            protectMatched: protectMatched ?? older.protectMatched,
+            protectMatched: protectMatched ?? olderMacs?.protectMatched,
             protectOpenAlerts: protectAlertsFromOlder ? older.protectOpenAlerts : protectOpenAlerts,
             protectAlertCounts: protectAlertsFromOlder
                 ? older.protectAlertCounts : protectAlertCounts,
@@ -474,13 +489,15 @@ struct DailySummary: Codable, Identifiable, Sendable {
             protectDisconnected: protectDisconnected ?? older.protectDisconnected,
             securityCloudDeviceCount: securityCloudFromOlder
                 ? older.securityCloudDeviceCount : securityCloudDeviceCount,
-            securityCloudMatched: securityCloudMatched ?? older.securityCloudMatched,
+            securityCloudMatched: securityCloudMatched ?? olderMacs?.securityCloudMatched,
             securityCloudRiskCounts: securityCloudFromOlder
                 ? older.securityCloudRiskCounts : securityCloudRiskCounts,
-            osMajorCounts: Self.mergedByPlatform(osMajorCounts, older.osMajorCounts),
-            modelFamilyCounts: modelFamilyCounts ?? older.modelFamilyCounts,
-            mobileFormFactorCounts: mobileFormFactorCounts ?? older.mobileFormFactorCounts,
-            lastSeenBuckets: mergedLastSeen(older.lastSeenBuckets),
+            osMajorCounts: Self.mergedByPlatform(
+                osMajorCounts, older.osMajorCounts, macs: !differs.macs, mobile: !differs.mobile),
+            modelFamilyCounts: modelFamilyCounts ?? olderMacs?.modelFamilyCounts,
+            mobileFormFactorCounts: mobileFormFactorCounts ?? olderMobile?.mobileFormFactorCounts,
+            lastSeenBuckets: mergedLastSeen(
+                older.lastSeenBuckets, macs: !differs.macs, mobile: !differs.mobile),
             serverCredentialExpiries: serverCredentialExpiries ?? older.serverCredentialExpiries,
             jamfProNotificationCount: jamfProNotificationCount ?? older.jamfProNotificationCount,
             lapsPendingCount: lapsPendingCount ?? older.lapsPendingCount,
@@ -496,35 +513,50 @@ struct DailySummary: Codable, Identifiable, Sendable {
             staleRule: staleFromOlder ? older.staleRule : staleRule,
             staleAges: staleFromOlder ? older.staleAges : staleAges,
             staleSource: staleFromOlder ? older.staleSource : staleSource,
-            osVersionCounts: Self.mergedByPlatform(osVersionCounts, older.osVersionCounts)
+            osVersionCounts: Self.mergedByPlatform(
+                osVersionCounts, older.osVersionCounts, macs: !differs.macs, mobile: !differs.mobile),
+            fleetScope: fleetScope
         )
     }
 
     /// Per platform group: a group this run measured replaces the older one, a group it did not
     /// measure keeps the older keys (Mac keys start "macOS"; every other key is mobile).
+    /// `macs` and `mobile` say whether the older day counted that group over the same devices;
+    /// a group it did not is never taken from it.
     private static func mergedByPlatform(
-        _ current: [String: Int]?, _ older: [String: Int]?
+        _ current: [String: Int]?, _ older: [String: Int]?, macs: Bool = true, mobile: Bool = true
     ) -> [String: Int]? {
-        guard let current else { return older }
         func isMac(_ key: String) -> Bool { key.hasPrefix("macOS") }
+        let usable = macs && mobile ? older : older?.filter { isMac($0.key) ? macs : mobile }
+        guard let current else { return usable }
         var merged = current
         let hasMac = current.keys.contains(where: isMac)
         let hasMobile = current.keys.contains { !isMac($0) }
-        for (key, count) in older ?? [:] where isMac(key) ? !hasMac : !hasMobile {
+        for (key, count) in usable ?? [:] where isMac(key) ? !hasMac : !hasMobile {
             merged[key] = count
         }
         return merged
     }
 
     /// The computers and mobile halves each fall back to the older summary's half.
-    private func mergedLastSeen(_ older: LastSeenBuckets?) -> LastSeenBuckets? {
-        guard let current = lastSeenBuckets else { return older }
+    private func mergedLastSeen(
+        _ older: LastSeenBuckets?, macs: Bool = true, mobile: Bool = true
+    ) -> LastSeenBuckets? {
+        let macsOlder = macs ? older?.computers : nil
+        let mobileOlder = mobile ? older?.mobile : nil
+        let platformsOlder = mobile ? older?.mobilePlatforms : nil
+        guard let current = lastSeenBuckets else {
+            if macs && mobile { return older }
+            guard macsOlder != nil || mobileOlder != nil || platformsOlder != nil else { return nil }
+            return LastSeenBuckets(
+                computers: macsOlder, mobile: mobileOlder, mobilePlatforms: platformsOlder)
+        }
         return LastSeenBuckets(
-            computers: current.computers ?? older?.computers,
-            mobile: current.mobile ?? older?.mobile,
+            computers: current.computers ?? macsOlder,
+            mobile: current.mobile ?? mobileOlder,
             // The platforms travel with the mobile half they split.
             mobilePlatforms: current.mobile == nil
-                ? older?.mobilePlatforms : current.mobilePlatforms)
+                ? platformsOlder : current.mobilePlatforms)
     }
 
     init(
@@ -589,8 +621,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
         staleRule: RecordedStaleRule? = nil,
         staleAges: StaleAgeCounts? = nil,
         staleSource: StaleSource? = nil,
-        osVersionCounts: [String: Int]? = nil
+        osVersionCounts: [String: Int]? = nil,
+        fleetScope: RecordedFleetScope? = nil
     ) {
+        self.fleetScope = fleetScope
         self.changes = changes
         // A rule or ages without the count they describe say nothing.
         self.staleRule = staleCount == nil ? nil : staleRule
@@ -744,6 +778,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             DeploymentSummaryGroup.self, forKey: .appInstallersHealth)) ?? nil
         patchPolicyHealth = (try? container.decodeIfPresent(
             DeploymentSummaryGroup.self, forKey: .patchPolicyHealth)) ?? nil
+        // `RecordedFleetScope` never throws: an unreadable marker is a basis of its own.
+        fleetScope = try container.decodeIfPresent(RecordedFleetScope.self, forKey: .fleetScope)
         // A malformed part costs that part, never the day.
         changes = (try? container.decodeIfPresent(FleetChangeSummary.self, forKey: .changes))?
             .flatMap { $0.validated() }
@@ -820,6 +856,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(staleRule, forKey: .staleRule)
         try container.encodeIfPresent(staleAges, forKey: .staleAges)
         try container.encodeIfPresent(staleSource, forKey: .staleSource)
+        try container.encodeIfPresent(fleetScope, forKey: .fleetScope)
     }
 }
 
@@ -841,7 +878,9 @@ extension DailySummary {
             staleCount, actionItemsP0, actionItemsP1, actionItemsP2, noBaselineActive,
             mobileDeviceCount,
         ].compactMap { $0 }
-        let derived: [Int] = (mobile?.counts ?? []) + environmentCounts + (staleAges?.counts ?? [])
+        var derived: [Int] = (mobile?.counts ?? []) + environmentCounts
+        derived += staleAges?.counts ?? []
+        derived += fleetScope?.counts ?? []
         let counts: [Int] = [totalDevices] + bands + figures + derived
         return percents.allSatisfy { $0.isFinite && (0...100).contains($0) }
             // A count of devices is never negative; a summary with one is damaged.

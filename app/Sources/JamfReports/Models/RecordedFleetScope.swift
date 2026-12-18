@@ -1,0 +1,204 @@
+import Foundation
+
+/// The scope one day's figures were counted under, written to the daily summary only while
+/// `devices.exclude_unmanaged` is on. A summary with no marker counted the whole fleet; the
+/// marker is never back-filled. Only the keys and `securityWholeFleet` are a basis: a day-to-day
+/// change of a left-out count is the fleet moving, never a change of definition.
+struct RecordedFleetScope: Codable, Sendable, Equatable {
+    /// `key` and the population keys when the figures leave unmanaged devices out.
+    static let unmanagedOut = "unmanaged-out"
+
+    /// Set when this run could scope at least one population from `computers` or
+    /// `device-compliance`; nil when it could scope none, which is its own basis.
+    var key: String?
+    /// The Mac population's key; nil where the Macs could not be scoped.
+    var macsKey: String?
+    /// The mobile population's key; nil where the mobile devices could not be scoped.
+    var mobileKey: String?
+    /// Which total the Mac count was made from (Decision 4); display only, never compared.
+    var macsBase: String?
+    /// True when the `security` shares are whole fleet on this day because the rows could not be
+    /// recounted, so a security figure compares with an unmarked day.
+    var securityWholeFleet: Bool
+    /// What the day left out, for the caption. nil is "could not be read", never 0.
+    var macsLeftOut: Int?
+    var mobileLeftOut: Int?
+    var macsUnknown: Int?
+
+    init(
+        key: String? = RecordedFleetScope.unmanagedOut, macsKey: String? = nil,
+        mobileKey: String? = nil, macsBase: String? = nil, securityWholeFleet: Bool = false,
+        macsLeftOut: Int? = nil, mobileLeftOut: Int? = nil, macsUnknown: Int? = nil
+    ) {
+        self.key = key
+        self.macsKey = macsKey
+        self.mobileKey = mobileKey
+        self.macsBase = macsBase
+        self.securityWholeFleet = securityWholeFleet
+        self.macsLeftOut = macsLeftOut
+        self.mobileLeftOut = mobileLeftOut
+        self.macsUnknown = macsUnknown
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case key, macsKey, mobileKey, macsBase, securityWholeFleet, macsLeftOut, mobileLeftOut,
+             macsUnknown
+    }
+
+    /// Never throws: a marker that does not read costs its day the comparison (every key reads
+    /// nil, which is its own basis), never the day. Dropping it would label a scoped day whole
+    /// fleet. Keys are peer-written text: compared, never shown, and bounded.
+    init(from decoder: Decoder) throws {
+        let container = try? decoder.container(keyedBy: CodingKeys.self)
+        func text(_ key: CodingKeys) -> String? {
+            let value = (try? container?.decodeIfPresent(String.self, forKey: key)) ?? nil
+            return value.flatMap { $0.isEmpty || $0.count > 64 ? nil : $0 }
+        }
+        func count(_ key: CodingKeys) -> Int? {
+            let value = (try? container?.decodeIfPresent(Int.self, forKey: key)) ?? nil
+            return value.flatMap { $0 >= 0 ? $0 : nil }
+        }
+        key = text(.key)
+        macsKey = text(.macsKey)
+        mobileKey = text(.mobileKey)
+        macsBase = text(.macsBase)
+        securityWholeFleet =
+            ((try? container?.decodeIfPresent(Bool.self, forKey: .securityWholeFleet)) ?? nil)
+            ?? false
+        macsLeftOut = count(.macsLeftOut)
+        mobileLeftOut = count(.mobileLeftOut)
+        macsUnknown = count(.macsUnknown)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(key, forKey: .key)
+        try container.encodeIfPresent(macsKey, forKey: .macsKey)
+        try container.encodeIfPresent(mobileKey, forKey: .mobileKey)
+        try container.encodeIfPresent(macsBase, forKey: .macsBase)
+        try container.encode(securityWholeFleet, forKey: .securityWholeFleet)
+        try container.encodeIfPresent(macsLeftOut, forKey: .macsLeftOut)
+        try container.encodeIfPresent(mobileLeftOut, forKey: .mobileLeftOut)
+        try container.encodeIfPresent(macsUnknown, forKey: .macsUnknown)
+    }
+
+    /// Every count, for the summary's range check.
+    var counts: [Int] { [macsLeftOut, mobileLeftOut, macsUnknown].compactMap { $0 } }
+}
+
+/// Which population a figure counts, and so which part of a day's scope is its basis.
+/// Exhaustive switches over `TrendSeries.Metric` and `AlertMetric` return one, so a new figure
+/// cannot compare across a flip of the setting by default.
+enum ScopeReach: Sendable {
+    /// Counted over Macs (`macsKey`): the Mac total, stale, OS currency, matched shares.
+    case macs
+    /// Counted over mobile devices (`mobileKey`).
+    case mobile
+    /// A `security` share: scoped unless the day recorded `securityWholeFleet`.
+    case security
+    /// The compliance figure: a `security`-style share, except the four-control proxy, which
+    /// is whole fleet (it counts `ea-results` rows, which carry no ID to join).
+    case compliance
+    /// Whole fleet either way (an aggregate, an agent, mSCP, a product's own count).
+    case none
+}
+
+extension DailySummary {
+    /// What `scopeBasis` returns for a population the day could not scope.
+    static let uncountedScope = "uncounted"
+
+    /// This day's scope for a figure of `reach`: "" for whole fleet (a day with no marker, or a
+    /// figure the marker does not touch), the population's key when it was left out, and
+    /// `uncountedScope` when the marker says the population could not be counted. Compared
+    /// beside, never joined into, the metric's own basis (a stale rule's key is parsed).
+    func scopeBasis(_ reach: ScopeReach) -> String {
+        guard let scope = fleetScope else { return "" }
+        let macs = scope.macsKey ?? Self.uncountedScope
+        switch reach {
+        case .none: return ""
+        case .macs: return macs
+        case .mobile: return scope.mobileKey ?? Self.uncountedScope
+        case .security: return scope.securityWholeFleet ? "" : macs
+        case .compliance:
+            return complianceIsProxy == true || scope.securityWholeFleet ? "" : macs
+        }
+    }
+
+    /// Whether two days count `reach` over the same devices. A missing day has nothing to
+    /// compare, so it does not differ (as `staleComparable`).
+    static func scopeComparable(
+        _ reach: ScopeReach, _ first: DailySummary?, _ second: DailySummary?
+    ) -> Bool {
+        guard let first, let second else { return true }
+        return first.scopeBasis(reach) == second.scopeBasis(reach)
+    }
+
+    /// Which populations this day and `other` counted over different devices.
+    func scopeDiffers(from other: DailySummary) -> (macs: Bool, mobile: Bool, security: Bool) {
+        (scopeBasis(.macs) != other.scopeBasis(.macs),
+         scopeBasis(.mobile) != other.scopeBasis(.mobile),
+         scopeBasis(.compliance) != other.scopeBasis(.compliance)
+            || scopeBasis(.security) != other.scopeBasis(.security))
+    }
+}
+
+extension TrendSeries.Metric {
+    /// The population this figure counts. No default: a new figure must say.
+    var scopeReach: ScopeReach {
+        switch self {
+        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent,
+             .protectMatched, .securityCloudMatched:
+            .macs
+        case .compliance: .compliance
+        case .fileVault, .sip, .firewall, .gatekeeper, .securityScore: .security
+        case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+             .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
+            .mobile
+        case .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers, .protectOpenAlerts,
+             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
+             .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk,
+             .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
+             .appInstallersAtLevel, .patchPoliciesAtLevel:
+            .none
+        }
+    }
+}
+
+extension AlertMetric {
+    /// The population this figure counts, as `TrendSeries.Metric.scopeReach`. No default.
+    var scopeReach: ScopeReach {
+        switch self {
+        case .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct,
+             .securityCloudMatchedPct:
+            .macs
+        case .compliancePct: .compliance
+        case .fileVaultPct, .sipPct, .firewallPct, .gatekeeperPct, .secureBootPct,
+             .bootstrapPct, .xprotectPct, .cvePct, .securityScore:
+            .security
+        case .mobileOSCurrentPct, .mobilePasscodePct, .mobileSupervisedPct,
+             .mobileDataProtectionPct, .mobileStaleCount, .mobileJailbrokenCount:
+            .mobile
+        case .patchPct, .mscpScorePct, .actionItemsP0, .protectComputerCount,
+             .protectOpenAlertCount, .protectHighAlertCount, .protectSignaturesBehindCount,
+             .protectAgentBehindCount, .protectDisconnectedCount, .securityCloudDeviceCount,
+             .securityCloudHighRiskCount, .serverCredentialDaysLeft, .jamfProNotificationCount,
+             .lapsPendingCount, .adeSyncFailingCount, .appInstallersAtLevelCount,
+             .patchPoliciesAtLevelCount:
+            .none
+        }
+    }
+}
+
+extension FleetScope {
+    /// The caption beside a chart marker where a figure's scope changed between two measured
+    /// days (`from` and `to` are `DailySummary.scopeBasis` values).
+    static func changeReason(from: String, to: String) -> String {
+        if from == DailySummary.uncountedScope || to == DailySummary.uncountedScope {
+            return L("Unmanaged devices could not be counted on one of these days, so it is not compared with the day beside it.")
+        }
+        if to.isEmpty {
+            return L("Unmanaged devices count again from this day. Before, they were left out, and those days could not be counted again.")
+        }
+        return L("Unmanaged devices are left out from this day. Before, every device counted, and those days could not be counted again.")
+    }
+}
