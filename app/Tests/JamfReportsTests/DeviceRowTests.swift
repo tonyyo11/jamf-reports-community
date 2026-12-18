@@ -94,10 +94,9 @@ final class DeviceRowTests: XCTestCase {
             .contains("inventory"))
     }
 
-    /// A full table (name and four data columns) fits the page's table width in every language,
-    /// at the spacing `columnsWidth` counts: name takes what the others leave. Name is back at
-    /// 170, where "MERIDIAN-AA-MBP" shows whole, except where French "Aucun problème" or the
-    /// Differentiate Without Color glyph widens Risk.
+    /// A full table (name and four data columns) fills the page's table width exactly in every
+    /// language, at the spacing `columnsWidth` counts: name takes what the others leave, so the
+    /// rows neither stop short of the page edge nor scroll sideways.
     func testAFullSetOfScreenColumnsFitsTheMinimumPageInEveryLanguage() {
         let keys = ["Clean", "Low", "Medium", "High", "Critical"]
         let catalog = LocalizationCatalogTests.catalog
@@ -119,12 +118,12 @@ final class DeviceRowTests: XCTestCase {
                     let ideals = set.map {
                         DeviceColumns.screenWidth($0, among: set, riskWidth: risk).ideal
                     }
-                    XCTAssertLessThanOrEqual(
+                    XCTAssertEqual(
                         PageTableMetrics.columnsWidth(ideals),
                         PageTableMetrics.pageTableWidth, "\(language) \(set)")
                 }
                 let name = DeviceColumns.screenWidth(.name, among: typical, riskWidth: risk).ideal
-                if language != "fr", !differentiate { XCTAssertEqual(name, 170, language) }
+                if !differentiate { XCTAssertGreaterThanOrEqual(name, 120, language) }
             }
         }
         let french = DeviceColumns.riskWidth(levels: keys.map { value($0, "fr") })

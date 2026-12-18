@@ -62,9 +62,9 @@ enum DeviceColumns {
     /// `PageTableMetrics.pageTableWidth` with `columnsWidth`'s spacing.
     static let maxDataColumns = 4
 
-    /// A column's minimum and ideal width on screen among `columns`. Name takes what the others
-    /// leave of `PageTableMetrics.pageTableWidth`, up to 170 (where "MERIDIAN-AA-MBP" shows
-    /// whole), so a full set fits without a sideways scroll. `riskWidth` is `riskWidth()`.
+    /// A column's minimum and ideal width on screen among `columns`. Name takes all the others
+    /// leave of `PageTableMetrics.pageTableWidth`, so the ideals of a full set add up to it and
+    /// the rows reach the page edge in every language. `riskWidth` is `riskWidth()`.
     static func screenWidth(
         _ column: DeviceColumn, among columns: [DeviceColumn], riskWidth: CGFloat
     ) -> (min: CGFloat, ideal: CGFloat) {
@@ -73,8 +73,9 @@ enum DeviceColumns {
             let others = columns.filter { $0 != .name }
                 .map { screenWidth($0, among: columns, riskWidth: riskWidth).ideal }
             let left = PageTableMetrics.pageTableWidth - PageTableMetrics.columnsWidth(others + [0])
-            // French under Differentiate Without Color leaves about 110; below 96 it scrolls.
-            let ideal = min(170, max(96, left))
+            // Capped at 170, a narrow Risk (Spanish, Japanese) left a strip past the last
+            // column. Below 96 (a wide Risk under Differentiate Without Color) it scrolls.
+            let ideal = max(96, left)
             return (min(120, ideal), ideal)
         case .os: return (48, 52)
         case .lastContact: return (84, 100)
