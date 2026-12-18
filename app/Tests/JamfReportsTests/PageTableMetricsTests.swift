@@ -310,7 +310,7 @@ final class PageTableMetricsTests: XCTestCase {
     /// Protect's computers grid kept 92, 56 and 88 pt for English, so Spanish "SIN CONEXIÓN"
     /// overran Connection. Each column holds its widest pill in every language, with the glyph
     /// Differentiate Without Color adds, and the Schedules Last Run column holds its title.
-    func testProtectComputerPillsAndScheduleLastRunFitInEveryLanguage() {
+    @MainActor func testProtectComputerPillsAndScheduleLastRunFitInEveryLanguage() {
         let english = ProtectView.computerPillWidths()
         XCTAssertGreaterThanOrEqual(english.web, 92, "English keeps its floors")
         XCTAssertGreaterThanOrEqual(english.fullDiskAccess, 56)
