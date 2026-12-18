@@ -670,10 +670,8 @@ private func scheduledRunSingleBody(
             let line = "[info] report not generated: today's collect is still being continued"
             print(line)
             recorder?.record(line)
-            // The same verdict a snapshot-only run gets for this collect.
-            let outcome = honesty.outcome(exitCode: 0, skipped: honesty.stoodDown)
-            finish(outcome)
-            if outcome == .failed { await notifyNothingLanded(routingConfig) }
+            // D2/D4: the slice that ran is ok, exit 0; the day's last slice gives the verdict.
+            finish(.ok)
             return 0
         }
         let config = try routingConfig ?? ConfigLoader.load(from: configURL)
