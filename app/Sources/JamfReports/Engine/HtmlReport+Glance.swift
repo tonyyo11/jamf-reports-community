@@ -119,7 +119,7 @@ extension HtmlReport {
     /// still holds the Macs the intervention list shows under their own reason. Nil when the
     /// computers snapshot names none, or is absent.
     static func binaryMissingNote(_ inputs: Inputs) -> String? {
-        let count = inputs.binaryMissingCount
+        let count = inputs.staleIncludedBinaryMissing
         return count > 0 ? "includes \(count) without the Jamf binary, listed apart" : nil
     }
 
@@ -129,7 +129,7 @@ extension HtmlReport {
     /// reason); the computers snapshot's rule count stands in when the summary has none.
     static func staleFigure(_ inputs: Inputs) -> (count: Int, includingBinaryMissing: Int) {
         if let count = inputs.summaries.last?.staleCount {
-            return (count, inputs.binaryMissingCount)
+            return (count, inputs.staleIncludedBinaryMissing)
         }
         return (inputs.computers.isEmpty ? 0 : inputs.staleMacCount, 0)
     }

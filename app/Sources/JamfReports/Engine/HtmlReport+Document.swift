@@ -97,7 +97,7 @@ extension HtmlReport {
         if let version = (jamfCLIVersion ?? recorded).flatMap(Self.versionNumber(in:)) {
             facts.append(("jamf-cli", version))
         }
-        let macs = [inputs.computers.count, inputs.totalDevices,
+        let macs = [inputs.macRows.count, inputs.totalDevices,
                     inputs.summaries.last?.totalDevices ?? 0].first { $0 > 0 }
         if let macs { facts.append(("Macs", "\(macs)")) }
         if let templateName, !templateName.isEmpty { facts.append(("Template", templateName)) }

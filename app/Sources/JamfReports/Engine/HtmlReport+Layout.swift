@@ -242,9 +242,9 @@ extension HtmlReport {
         case .securityTiles: return buildSecurityControls(inputs)
         case .complianceBands:
             return buildComplianceBands(
-                deviceCompliance: inputs.deviceCompliance, computers: inputs.computers)
+                deviceCompliance: inputs.complianceRows, computers: inputs.macRows)
         case .agentHealth:
-            return buildAgentHealth(eaRows: inputs.eaRows, fleet: inputs.totalDevices)
+            return buildAgentHealth(eaRows: inputs.eaRows, fleet: inputs.agentFleetDevices)
         case .exceptionList: return buildExceptionList()
         case .protectAlerts: return buildProtectAlerts(protectDataDir: protectDir)
         case .protectAgents: return buildProtectAgents(inputs.protectAgents)
@@ -266,7 +266,7 @@ extension HtmlReport {
         case .osCurrency: return buildOSCurrencySection()
         case .interventionList:
             return buildInterventionList(
-                computersInventory: inputs.computers, now: now, management: inputs.management)
+                computersInventory: inputs.interventionRows, now: now, management: inputs.management)
         case .policyTable: return buildPolicyHealthSection(inputs.policyStatus)
         case .profileTable:
             return buildProfileStatusSection(
@@ -282,12 +282,12 @@ extension HtmlReport {
         case .recentFailures:
             return buildRecentFailures(
                 patchFailures: inputs.patchFailures, updateFailures: inputs.updateFailures)
-        case .purchaseCohorts: return buildPurchaseCohorts(computersInventory: inputs.computers)
-        case .buildingBreakdown: return buildBuildingBreakdown(computersInventory: inputs.computers)
+        case .purchaseCohorts: return buildPurchaseCohorts(computersInventory: inputs.macRows)
+        case .buildingBreakdown: return buildBuildingBreakdown(computersInventory: inputs.macRows)
         case .departmentBreakdown:
-            return buildDepartmentBreakdown(computersInventory: inputs.computers)
+            return buildDepartmentBreakdown(computersInventory: inputs.macRows)
         case .orgInfo: return buildCatalogSection(counts: inputs.catalogCounts)
-        case .mobileFleet: return buildMobileFleet(inputs.mobile)
+        case .mobileFleet: return buildMobileFleet(inputs.mobile, leftOut: inputs.mobileLeftOut)
         case .deploymentHealth: return buildDeploymentHealth(inputs)
         case .aiNarrative, .atAGlance, .needsAttention, .jamfDashboard, .auditAppendix:
             return .omitted("drawn outside the detail groups")
@@ -377,8 +377,8 @@ extension HtmlReport {
     /// Each configured agent's coverage over the fleet; an agent no Mac reports has none.
     func agentCoverage(_ inputs: Inputs) -> [(name: String, pct: Double)] {
         guard let rows = inputs.eaRows, !rows.isEmpty else { return [] }
-        let total = inputs.totalDevices > 0
-            ? inputs.totalDevices : MSCPComplianceService.allDistinctDeviceIds(in: rows).count
+        let total = inputs.agentFleetDevices > 0
+            ? inputs.agentFleetDevices : MSCPComplianceService.allDistinctDeviceIds(in: rows).count
         return SecurityAgentCoverage.compute(rows: rows, agents: config.securityAgents ?? [])
             .compactMap { agent -> (name: String, pct: Double)? in
                 guard agent.reporting > 0,

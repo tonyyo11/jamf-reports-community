@@ -62,14 +62,15 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine+EnvironmentFinalize.swift": "matched shares count the inventory the day's marker counted",
         "Engine/ReportEngine+FleetChanges.swift": "drift counts take the setting's scope",
         "Engine/SnapshotFleetDrift.swift": "each day's rows by their own managed flag",
+        "Engine/HtmlReport+FleetScope.swift": "the report's scope run, kept lists and the security basis",
+        "Engine/HtmlReport+Inputs.swift": "loads every snapshot raw and the kept lists beside them; the binary-missing count, safety net and Management Health read the raw list (Decisions 6, 7)",
+        "Engine/HtmlReport+Sections.swift": "names a source label only; each builder counts the list its caller passes",
+        "Engine/HtmlReport.swift": "the security tiles and compliance hero count the kept lists; P0 stays whole fleet",
         "Services/SummaryDeviceMaps.swift": "maps count the kept Macs and mobile devices",
     ]
 
     /// Readers whose figures are meant to follow the scope (Design 2). Not yet routed.
     private static let pending: Set<String> = [
-        "Engine/HtmlReport+Inputs.swift",
-        "Engine/HtmlReport+Sections.swift",
-        "Engine/HtmlReport.swift",
         "Engine/ReportEngine.swift",
         "Models/DemoData+Security.swift",
         "Models/HardwareEncryption.swift",
