@@ -34,6 +34,7 @@ extension OverviewView {
     var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             pageHeader
+            ScopeFootnote(note: workspace.demoMode ? nil : trendStore.filteredSummaries.last?.scopeNote)
             if workspace.showsPlatformLens { PlatformLensControl() }
         }
     }

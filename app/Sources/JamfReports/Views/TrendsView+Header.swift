@@ -23,6 +23,14 @@ extension TrendsView {
     // MARK: Header
 
     var heroHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            heroPageHeader
+            ScopeFootnote(
+                note: workspaceStore.demoMode ? nil : trendStore.filteredSummaries.last?.scopeNote)
+        }
+    }
+
+    private var heroPageHeader: some View {
         PageHeader(
             kicker: L("Trends · \(range.rawValue)"),
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],

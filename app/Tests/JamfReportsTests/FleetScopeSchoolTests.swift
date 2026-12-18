@@ -55,6 +55,21 @@ final class FleetScopeSchoolTests: XCTestCase {
         XCTAssertEqual(scoped.leftOut, 4, "the unmanaged device with no platform word counts too")
     }
 
+    func testTheOverviewNoteCountsMacsAndMobileApart() {
+        let note = snapshot.scoped(by: Self.on).scopeNote
+        XCTAssertEqual(note.macsLeftOut, 2)
+        XCTAssertEqual(note.mobileLeftOut, 1)
+        XCTAssertEqual(note.macsUnknown, 1)
+        XCTAssertEqual(note.mobileUnknown, 1)
+        XCTAssertFalse(note.mobileUncounted)
+        let noFlag = SchoolFleetService.devicesSnapshot(
+            rows: (1...2).map { SchoolRows.device($0, ["os": "iPadOS 18.1"], omitting: ["isManaged"]) },
+            date: SchoolScopeFleet.day).scoped(by: Self.on).scopeNote
+        XCTAssertTrue(noFlag.macsAbsent)
+        XCTAssertTrue(noFlag.mobileUncounted)
+        XCTAssertTrue(noFlag.englishText.contains("Unmanaged mobile devices could not be counted"))
+    }
+
     func testTheSwitchOffReturnsTheSnapshotAndCountsNothingLeftOut() {
         let scoped = snapshot.scoped(by: .whole)
         XCTAssertEqual(scoped.snapshot, snapshot)

@@ -36,6 +36,9 @@ struct SchoolOverviewView: View {
                 lastModified: workspace.demoMode ? nil : snapshot.collectedAt
             )
             if workspace.showsPlatformLens { PlatformLensControl() }
+            if loadedSource == dataSource, scope.excludesUnmanaged {
+                ScopeFootnote(note: snapshot.scoped(by: scope).scopeNote)
+            }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("overview"))
             } else {

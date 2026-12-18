@@ -60,6 +60,13 @@ struct FleetView: View {
     }
 
     private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            pageHeader
+            ScopeFootnote(note: current?.summary?.scopeNote)
+        }
+    }
+
+    private var pageHeader: some View {
         PageHeader(
             kicker: workspace.profile,
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigate(to: .overview) })],

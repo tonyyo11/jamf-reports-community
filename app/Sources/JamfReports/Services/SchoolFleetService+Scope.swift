@@ -72,3 +72,18 @@ extension SchoolFleetService {
             macsAbsent: !macs.present, mobileUncounted: mobile.present && mobile.leftOut == nil)
     }
 }
+
+extension SchoolFleetService.ScopedSnapshot {
+    /// What the scope left out of the Overview's device tiles, Macs and mobile devices apart;
+    /// the caller asks only with the switch on.
+    var scopeNote: FleetScopeNote {
+        let kept = snapshot.devices.map(\.platform)
+        let macsPresent = kept.contains("macOS") || macs.leftOut != nil
+        let mobilePresent = kept.contains { $0 != "macOS" && $0 != "Unknown" } || mobile.leftOut != nil
+        return FleetScopeNote(
+            macsLeftOut: macs.leftOut, mobileLeftOut: mobile.leftOut,
+            macsUnknown: macsPresent ? macs.unknown : nil,
+            mobileUnknown: mobilePresent ? mobile.unknown : nil,
+            macsAbsent: !macsPresent, mobileUncounted: mobilePresent && mobile.leftOut == nil)
+    }
+}
