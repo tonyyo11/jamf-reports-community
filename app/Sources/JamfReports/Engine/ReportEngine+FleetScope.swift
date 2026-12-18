@@ -246,3 +246,20 @@ extension ReportEngine {
         return (lowered, kept)
     }
 }
+
+/// The change parts of a run, made once the run knows which scope its figures counted under.
+/// A struct, so a trailing closure at a call site still means `onLine`.
+struct ScopedChanges {
+    let make: (FleetScope) -> FleetChangeSummary?
+
+    init(_ make: @escaping (FleetScope) -> FleetChangeSummary?) { self.make = make }
+}
+
+extension DailySummary {
+    /// Sets the change parts, taken under the scope this day's Mac figures counted under: the
+    /// configured one when the day counted its Macs, the whole fleet when it could not tell
+    /// which are unmanaged (its drift could not either).
+    mutating func attach(_ changes: ScopedChanges?, under config: ReportConfig) {
+        self.changes = changes?.make(fleetScope?.macsKey != nil ? FleetScope(config: config) : .whole)
+    }
+}

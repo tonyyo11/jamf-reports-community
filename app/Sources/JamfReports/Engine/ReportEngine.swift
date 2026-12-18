@@ -508,7 +508,7 @@ struct ReportEngine: Sendable {
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
         day: Date,
-        changes: FleetChangeSummary? = nil,
+        changes: ScopedChanges? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
         let fm = FileManager.default
@@ -541,7 +541,7 @@ struct ReportEngine: Sendable {
             // this run cannot measure, so nothing goes from known to nil.
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day
-               ).map({ var summary = $0; summary.changes = changes; return summary }),
+               ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
                 var fresh = built.filling(from: existing)
@@ -577,7 +577,7 @@ struct ReportEngine: Sendable {
             return .nothingToSummarize
         }
 
-        summary.changes = changes
+        summary.attach(changes, under: config)
         return Self.writeSummaryFile(summary, to: summaryFile, onLine: onLine)
             ? .wrote : .writeFailed
     }
@@ -3336,9 +3336,12 @@ struct ReportEngine: Sendable {
             unwritten = engine.emitSummaryJSON(
                 summariesDir: summariesDir, provenance: prov,
                 liveKinds: liveKinds, day: day,
-                changes: Self.landedSources.flatMap {
-                    Self.fleetChanges(
-                        landed: $0, dataDir: dataDir, config: config, onLine: onLine)
+                changes: ScopedChanges { scope in
+                    Self.landedSources.flatMap {
+                        Self.fleetChanges(
+                            landed: $0, dataDir: dataDir, config: config, scope: scope,
+                            onLine: onLine)
+                    }
                 },
                 onLine: onLine
             ).partialReason

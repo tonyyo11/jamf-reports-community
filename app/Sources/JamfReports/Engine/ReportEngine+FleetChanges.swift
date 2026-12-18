@@ -4,9 +4,11 @@ extension ReportEngine {
     /// The change parts of today's summary (wave B2), from what this routed run saved. Nil when
     /// it saved neither `computers` nor `compliance-rules`. A part whose pair exists but a file
     /// of which cannot be read is stored as unreadable, with no counts, and logged once naming
-    /// the file; with no earlier-day file there is no part.
+    /// the file; with no earlier-day file there is no part. `scope` is the one the run's figures
+    /// counted under (whole fleet when it could not count the Macs); the configured scope when
+    /// the caller has none.
     static func fleetChanges(
-        landed: LandedSources, dataDir: URL, config: ReportConfig,
+        landed: LandedSources, dataDir: URL, config: ReportConfig, scope: FleetScope? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> FleetChangeSummary? {
         let computers = landed.computerFile.map { loadLanded($0, dataDir: dataDir) }
@@ -16,7 +18,8 @@ extension ReportEngine {
                 case .success(let snapshot)?:
                     return computerChanges(
                         landed: snapshot, dataDir: dataDir, rule: config.staleRule,
-                        policy: config.resolvedSecurityPolicy, scope: FleetScope(config: config),
+                        policy: config.resolvedSecurityPolicy,
+                        scope: scope ?? FleetScope(config: config),
                         onLine: onLine)
                 case .failure(let failure)?:
                     warn(failure, part: "Mac", onLine: onLine)
@@ -98,6 +101,10 @@ extension ReportEngine {
         changes.largeChangePercent = drift.largeChangePercent
         changes.joined = drift.joined.count
         changes.left = drift.left.count
+        if scope.excludesUnmanaged {
+            changes.leftScope = drift.leftScope.count
+            changes.enteredScope = drift.enteredScope.count
+        }
         changes.osChanged = drift.osChanged.count
         if !drift.staleNotCompared {
             changes.becameStale = drift.becameStale.count

@@ -62,6 +62,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule",
         "ComputerChanges.baselineUnreadable", "ComputerChanges.baselineUnreadableReason",
         "ComputerChanges.largeChangePercent", "ComputerChanges.joined", "ComputerChanges.left",
+        "ComputerChanges.leftScope", "ComputerChanges.enteredScope",
         "ComputerChanges.osChanged", "ComputerChanges.becameStale",
         "ComputerChanges.noLongerStale", "ComputerChanges.fileVaultOff",
         "ComputerChanges.fileVaultStoppedReporting", "ComputerChanges.unidentified",
@@ -150,6 +151,8 @@ final class DailySummaryPresentingTests: XCTestCase {
         computers.largeChangePercent = 20
         computers.joined = 1
         computers.left = 0
+        computers.leftScope = 1
+        computers.enteredScope = 0
         computers.osChanged = 1
         computers.becameStale = 1
         computers.noLongerStale = 0

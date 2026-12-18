@@ -77,6 +77,10 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     var largeChangePercent: Int?
     var joined: Int?
     var left: Int?
+    /// Macs that turned unmanaged since the baseline, and Macs managed again: moved by the
+    /// scope, neither enrolled nor removed. Nil with the switch off.
+    var leftScope: Int?
+    var enteredScope: Int?
     var osChanged: Int?
     var becameStale: Int?
     var noLongerStale: Int?
@@ -97,13 +101,14 @@ struct ComputerChanges: Codable, Sendable, Equatable {
         case baselineUnreadableReason = "baseline_unreadable_reason"
         case largeChangePercent = "large_change_percent"
         case joined, left, osChanged = "os_changed", becameStale = "became_stale"
+        case leftScope = "left_scope", enteredScope = "entered_scope"
         case noLongerStale = "no_longer_stale", fileVaultOff = "filevault_off"
         case fileVaultStoppedReporting = "filevault_stopped_reporting"
         case unidentified, ambiguous
     }
 
     private var changeCounts: [Int?] {
-        [joined, left, osChanged, becameStale, noLongerStale, fileVaultOff,
+        [joined, left, leftScope, enteredScope, osChanged, becameStale, noLongerStale, fileVaultOff,
          fileVaultStoppedReporting, unidentified, ambiguous]
     }
 

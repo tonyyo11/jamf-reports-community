@@ -206,7 +206,7 @@ final class FleetScopeWorkbookTests: XCTestCase {
         }
     }
 
-    func testFleetDriftTreatsAMacThatWentUnmanagedAsHavingLeft() throws {
+    func testFleetDriftCountsAMacThatWentUnmanagedAsLeftScopeNotDeparted() throws {
         // Yesterday's snapshot is the fixture; today's has Mac 15 unmanaged.
         try install("computers", object: try fixture("computers"), hoursAgo: 30)
         var today = try XCTUnwrap(fixture("computers") as? [[String: Any]])
@@ -214,15 +214,17 @@ final class FleetScopeWorkbookTests: XCTestCase {
         general["remoteManagement"] = ["managed": false]
         today[14]["general"] = general
         try install("computers", object: today, hoursAgo: 1)
-        func departed(_ yaml: String?) throws -> [String] {
+        func listed(_ title: String, _ yaml: String?) throws -> [String]? {
             let rows = try XCTUnwrap(tab("Fleet Drift", config: yaml))
-            let at = try XCTUnwrap(rows.firstIndex { $0.first == "Departed Devices" })
+            guard let at = rows.firstIndex(where: { $0.first == title }) else { return nil }
             return rows[(at + 2)...].prefix { $0.first?.isEmpty == false }.compactMap(\.first)
         }
-        let off = try departed(nil)
-        let kept = try departed(on)
+        let off = try XCTUnwrap(listed("Departed Devices", nil))
         XCTAssertFalse(off.contains("Fleet-Mac-15"), "still counted when nothing is left out")
-        XCTAssertTrue(kept.contains("Fleet-Mac-15"), "left the counted fleet")
+        XCTAssertNil(try listed("Left Scope (now unmanaged)", nil), "no section with the switch off")
+        XCTAssertFalse(try XCTUnwrap(listed("Departed Devices", on)).contains("Fleet-Mac-15"),
+                       "the Mac is still enrolled: it was not removed")
+        XCTAssertEqual(try listed("Left Scope (now unmanaged)", on), ["Fleet-Mac-15"])
     }
 
     // MARK: Edges
