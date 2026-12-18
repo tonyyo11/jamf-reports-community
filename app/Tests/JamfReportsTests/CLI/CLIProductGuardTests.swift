@@ -140,6 +140,23 @@ final class CLIProductGuardTests: XCTestCase {
         XCTAssertFalse(text.contains("hunter2hunter2hunter2"), text)
     }
 
+    /// An error thrown out of `run()` (`loadProfile`'s decode error, a collect's rethrow) prints
+    /// through `CLIRun.end`, redacted, with ArgumentParser's exit code.
+    func testAnErrorThrownOutOfRunIsRedactedWithItsCode() throws {
+        struct Quoting: Error, CustomStringConvertible {
+            var description: String { "bad line: client_secret: hunter2hunter2hunter2" }
+        }
+        let thrown = try XCTUnwrap(CLIRun.failure(for: Quoting()))
+        XCTAssertEqual(thrown.code, 1)
+        XCTAssertFalse(thrown.text.contains("hunter2hunter2hunter2"), thrown.text)
+        XCTAssertTrue(thrown.text.contains("bad line"), thrown.text)
+        XCTAssertEqual(CLIRun.failure(for: ValidationError("x"))?.code, 64)
+        let partial = try XCTUnwrap(CLIRun.failure(for: ExitCode(7)))
+        XCTAssertEqual(partial.code, 7)
+        XCTAssertEqual(partial.text, "")
+        XCTAssertNil(CLIRun.failure(for: CleanExit.helpRequest()), "help prints as before")
+    }
+
     // MARK: - html and generate
 
     func testHtmlRefusesAJamfSchoolWorkspace() throws {

@@ -859,7 +859,7 @@ private func scheduledRun(profile: String) async -> Int32 {
     do {
         parsed = try ScheduledRunArguments.parse(args, allProfiles: allProfiles)
     } catch {
-        fputs("error: \(error)\n", stderr)
+        CLIRun.write("error: " + LogRedactor.redact("\(error)") + "\n", to: .standardError)
         return 64
     }
     let (modeArg, mode, tiers, label, excludeArg) =
@@ -1193,7 +1193,18 @@ func runIncludedCLI(_ arguments: [String]) async {
     if JamfReportsCLI.registersBackgroundItem(arguments.first) {
         WorkspaceStore.bootstrapTickerHeadless()
     }
-    await JamfReportsCLI.main(arguments)
+    // `main`'s own body, with the error printed through `CLIRun.end`: ArgumentParser would print
+    // an error thrown out of `run()` (a decode error quoting a config line) unredacted.
+    do {
+        var command = try await JamfReportsCLI.asyncParseAsRoot(arguments)
+        if var asyncCommand = command as? AsyncParsableCommand {
+            try await asyncCommand.run()
+        } else {
+            try command.run()
+        }
+    } catch {
+        CLIRun.end(with: error)
+    }
 }
 
 // MARK: - Entry point

@@ -198,6 +198,23 @@ enum CLIRun {
         }
     }
 
+    /// What ArgumentParser prints for `error` thrown out of parsing or `run()`, and the code it
+    /// exits with; nil for a clean exit (help, `--version`), which it prints itself. The text is
+    /// credential-masked like `fail`'s.
+    static func failure(for error: Error) -> (text: String, code: Int32)? {
+        let code = JamfReportsCLI.exitCode(for: error)
+        guard code != .success else { return nil }
+        return (LogRedactor.redact(JamfReportsCLI.fullMessage(for: error)), code.rawValue)
+    }
+
+    /// Ends the process for `error` as ArgumentParser's `main` would, through `failure(for:)` and
+    /// `write`, so the text is redacted and terminal-safe.
+    static func end(with error: Error) -> Never {
+        guard let (text, code) = failure(for: error) else { JamfReportsCLI.exit(withError: error) }
+        if !text.isEmpty { write(text + "\n", to: .standardError) }
+        exit(code)
+    }
+
     /// Print an error to stderr and exit with the given code (jamf-cli convention).
     static func fail(_ message: String, code: Int32 = 1) -> Never {
         // A Jamf policy recipe stores CLI stderr as a policy log on the server.
