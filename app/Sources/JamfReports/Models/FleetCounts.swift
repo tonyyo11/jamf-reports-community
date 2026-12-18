@@ -48,6 +48,10 @@ struct FleetCounts: Sendable, Equatable {
     var supervision: FleetCard?
     var enrollment: FleetCard?
     var school: SchoolCounts?
+    /// The School tiles count every device: Managed and Supervised are the figures the scope
+    /// would empty (a kept device is managed or unknown), so they stay whole fleet and the
+    /// screen says so.
+    var schoolWholeFleet = false
     /// "<source> could not be read: <why>" for each source whose snapshot the store could not
     /// read, as the Devices list says it: its rows are missing from every card.
     var unreadable: [String] = []
@@ -70,7 +74,7 @@ struct FleetCounts: Sendable, Equatable {
     }
 
     /// Under a scope that leaves unmanaged devices out, the cards total and count the kept
-    /// devices and each row's link carries the scope. The School tiles are not scoped yet.
+    /// devices and each row's link carries the scope. The School tiles stay whole fleet.
     init(
         devices all: [FleetDevice], isSchool: Bool, unreadable: [DeviceSource: String] = [:],
         warnings: [String] = [], notCollected: [DeviceFact: NotCollectedReason] = [:],
@@ -81,6 +85,7 @@ struct FleetCounts: Sendable, Equatable {
             + (Self.folderUnreadable(notCollected).map { [$0] } ?? [])
         if isSchool {
             school = Self.school(all)
+            schoolWholeFleet = scope.excludesUnmanaged
         } else {
             fileVault = Self.card(.fileVault, platforms: [.macOS], devices) {
                 Self.onOffRows(.fileVault, platforms: [.macOS], devices, scope: scope)

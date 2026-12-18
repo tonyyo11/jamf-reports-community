@@ -29,7 +29,12 @@ struct FleetStoreCards: View {
                     Text(line).font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let school = counts.school { FleetSchoolTiles(counts: school) }
+            if let school = counts.school {
+                FleetSchoolTiles(counts: school)
+                if counts.schoolWholeFleet {
+                    ScopeFootnote(note: .wholeFleet([L("Managed"), L("Supervised")]))
+                }
+            }
             if counts.fileVault != nil || counts.dataProtection != nil {
                 FleetEncryptionCard(fileVault: counts.fileVault,
                                     dataProtection: counts.dataProtection)

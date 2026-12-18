@@ -148,6 +148,21 @@ final class FleetCountsTests: XCTestCase {
         XCTAssertNil(FleetCounts(devices: devices, isSchool: true).supervision)
     }
 
+    func testTheSchoolTilesStayWholeFleetUnderTheScopeAndSayWhenItIsOn() throws {
+        let devices = [
+            device("a", managed: true, supervised: true),
+            device("b", managed: false, supervised: true),
+            device("c", managed: true, supervised: false),
+        ]
+        let scope = FleetScope(excludesUnmanaged: true)
+        let on = FleetCounts(devices: devices, isSchool: true, scope: scope)
+        let off = FleetCounts(devices: devices, isSchool: true)
+        XCTAssertEqual(on.school, off.school, "a kept device is managed, so scoping would empty them")
+        XCTAssertTrue(on.schoolWholeFleet)
+        XCTAssertFalse(off.schoolWholeFleet)
+        XCTAssertFalse(FleetCounts(devices: devices, isSchool: false, scope: scope).schoolWholeFleet)
+    }
+
     /// The bar with two platforms or more; one platform shows Macs, or every device when the
     /// fleet has no Mac, never "Macs 0". Jamf School summaries count Macs the same way.
     func testTheTotalTileShowsTheBarOrTheOnePlatform() throws {
