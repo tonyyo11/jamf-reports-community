@@ -155,15 +155,21 @@ final class CLIProductGuardTests: XCTestCase {
         XCTAssertTrue(refusal?.contains("config.yaml does not decode") == true, refusal ?? "nil")
     }
 
-    /// The GUI's Pro commands keep `refusesProCommand`'s `try?` read (#347). On an undecodable
-    /// file they still refuse a profile jamf-cli reports as School, through `resolved`.
-    func testTheProGateStillRefusesASchoolLoginOnAnUndecodableConfig() async throws {
+    /// The GUI's Pro commands refuse an undecodable file with its decode error. `backup` alone
+    /// passes `allowingUnreadable` (#347), and then still refuses a profile jamf-cli reports as
+    /// School, through `resolved`.
+    func testTheProGateRefusesAnUndecodableConfigAndBackupsStillRefusesASchoolLogin() async throws {
         let broken = "school-broken-5"
         try writeBroken(broken)
         let resolved = try ProductGuardSeed.seed(profile: broken, product: "school", in: root)
-        let refusal = await CLIBridge.refusesProCommand(
+        let gate = await CLIBridge.refusesProCommand(
             profile: broken, operation: "Health audit", onLine: nil, resolved: { _ in resolved })
-        XCTAssertNotNil(refusal)
+        XCTAssertTrue(gate?.contains("config.yaml could not be parsed") == true, gate ?? "nil")
+        let backup = await CLIBridge.refusesProCommand(
+            profile: broken, operation: "Backup", onLine: nil, allowingUnreadable: true,
+            resolved: { _ in resolved })
+        XCTAssertNotNil(backup)
+        XCTAssertFalse(backup?.contains("could not be parsed") == true, backup ?? "nil")
     }
 
     /// The auto-remediation and catch-up collects run no collect on an undecodable config.yaml.

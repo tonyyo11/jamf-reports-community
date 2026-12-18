@@ -1561,13 +1561,19 @@ enum ConfigLoader {
         }
     }
 
+    /// The part of a load failure that is safe to show: the key path and problem of a decode
+    /// error, nil for anything else (a path, a system error), which the file may name.
+    static func displayDetail(of error: Error) -> String? {
+        (error as? LoadError)?.keyPathDetail ?? describeDecodingFailure(error)
+    }
+
     /// A workspace's config for a screen that holds only its name. `unreadable` is true when
     /// config.yaml is there and does not load, so a screen can say so instead of reading the
     /// defaults as the user's choice.
     static func read(profile: String) -> (config: ReportConfig?, unreadable: Bool) {
         guard let url = ProfileService.workspaceURL(for: profile)?
             .appendingPathComponent("config.yaml") else { return (nil, false) }
-        guard FileManager.default.fileExists(atPath: url.path) else { return (nil, false) }
+        guard isPresent(url) else { return (nil, false) }
         guard let config = try? load(from: url) else { return (nil, true) }
         return (config, false)
     }

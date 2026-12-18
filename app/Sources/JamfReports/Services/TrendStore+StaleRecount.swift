@@ -31,13 +31,10 @@ extension TrendStore {
         guard summaries.contains(where: { $0.staleCount != nil || $0.mobile?.stale != nil }),
               let workspace = ProfileService.workspaceURL(for: profile) else { return summaries }
         let file = workspace.appendingPathComponent("config.yaml")
+        // `loadIfPresent`: nil only for no file; a file that does not load, a dangling link
+        // included, leaves history as recorded.
         let config: ReportConfig?
-        do {
-            config = try ConfigLoader.load(from: file)
-        } catch {
-            guard !FileManager.default.fileExists(atPath: file.path) else { return summaries }
-            config = nil
-        }
+        do { config = try ConfigLoader.loadIfPresent(from: file) } catch { return summaries }
         return resolvingStale(
             summaries, rule: staleRule(for: config, profile: profile),
             dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report),

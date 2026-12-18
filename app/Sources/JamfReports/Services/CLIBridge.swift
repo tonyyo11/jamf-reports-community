@@ -552,9 +552,9 @@ await engine.writeHTMLWithWorkbook(
     /// File-exists-but-unparseable indicates corruption or tampering; the caller
     /// receives `nil` and must abort the operation.
     ///
-    /// Detection mechanism: `FileManager.fileExists` is checked before calling
-    /// `ConfigLoader.load`. The `catch` branch is reached only when the file exists
-    /// but cannot be decoded — there is no ambiguity between the two cases.
+    /// Detection mechanism: `ConfigLoader.isPresent` (a dangling link is present, and fails in
+    /// `load`) is checked before calling `ConfigLoader.load`. The `catch` branch is reached only
+    /// when the file exists but cannot be decoded — there is no ambiguity between the two cases.
     ///
     /// - Parameters:
     ///   - url: Absolute URL of `config.yaml` within the workspace.
@@ -565,7 +565,7 @@ await engine.writeHTMLWithWorkbook(
         at url: URL,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) throws -> ReportConfig {
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        guard ConfigLoader.isPresent(url) else {
             return ReportConfig()
         }
         do {
@@ -575,10 +575,7 @@ await engine.writeHTMLWithWorkbook(
             AppLogger.cli.error("\(msg, privacy: .private)")
             onLine(.init(timestamp: Date(), level: .fail, text: msg))
             throw CLIBridgeError.configLoadFailed(
-                path: url.path,
-                detail: (error as? ConfigLoader.LoadError)?.keyPathDetail
-                    ?? ConfigLoader.describeDecodingFailure(error)
-            )
+                path: url.path, detail: ConfigLoader.displayDetail(of: error))
         }
     }
 
@@ -735,6 +732,9 @@ try await ReportEngine.schoolGenerateReport(
         now: Date,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        // A config.yaml that does not load is the first thing said: it is local and cheap, and
+        // no login answer changes it.
+        _ = try Self.routingConfigOrThrow(profile: profile, onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
         }
@@ -744,19 +744,8 @@ try await ReportEngine.schoolGenerateReport(
         // Scheduled collects run from HeadlessRun.swift and pass skipExpensive=false
         // unconditionally — the toggle only affects manual GUI refreshes.
         let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
-        // Product-type routing reads config.yaml. One that exists and does not decode fails the
-        // collect: nil would route a School profile as Jamf Pro.
-        let config: ReportConfig?
-        do { config = try routingConfig(profile: profile) } catch {
-            let message = "[error] config.yaml does not decode, so the product cannot be told "
-                + "and nothing ran: \(error.englishDescription)"
-            AppLogger.cli.error("\(message, privacy: .private)")
-            onLine(.init(timestamp: Date(), level: .fail, text: message))
-            throw CLIBridgeError.configLoadFailed(
-                path: "",
-                detail: (error as? ConfigLoader.LoadError)?.keyPathDetail
-                    ?? ConfigLoader.describeDecodingFailure(error))
-        }
+        // Read again: a first collect had no config.yaml before `ensureWorkspace` wrote one.
+        let config = try Self.routingConfigOrThrow(profile: profile, onLine: onLine)
         do {
             try await CollectRouter.run(
                 workspace: try WorkspaceID(validating: profile),
@@ -1034,6 +1023,22 @@ try await ReportEngine.schoolGenerateReport(
         return false
     }
 
+    /// `routingConfig`, product-type routing's read of config.yaml. One that exists and does not
+    /// decode fails the collect with an `[error]` line and `configLoadFailed`: nil would route a
+    /// School profile as Jamf Pro.
+    nonisolated private static func routingConfigOrThrow(
+        profile: String, onLine: @Sendable (LogLine) -> Void
+    ) throws -> ReportConfig? {
+        do { return try routingConfig(profile: profile) } catch {
+            let message = "[error] config.yaml does not decode, so the product cannot be told "
+                + "and nothing ran: \(error.englishDescription)"
+            AppLogger.cli.error("\(message, privacy: .private)")
+            onLine(.init(timestamp: Date(), level: .fail, text: message))
+            throw CLIBridgeError.configLoadFailed(
+                path: "", detail: ConfigLoader.displayDetail(of: error))
+        }
+    }
+
     /// The refusal, after one `[error]` line, when the workspace's `profiles:` block cannot run
     /// (`EnvironmentProfiles.refusal`), or when `profile` is known to belong to another product
     /// (Jamf School, Protect, Security Cloud) or is an organization-level integration: no `pro`
@@ -1042,16 +1047,20 @@ try await ReportEngine.schoolGenerateReport(
     /// runs as, the environment's Jamf Pro slot. A caller that already resolved the environment
     /// (`CollectRouter`) passes it; otherwise config.yaml is read. Reading config.yaml and the
     /// lookup (which can run `jamf-cli config list`) run detached: most callers are on the main
-    /// actor. `resolved` is the test seam.
+    /// actor. A config.yaml that does not load refuses too: nothing says which product the
+    /// workspace is, and the old-shape defaults would call it Jamf Pro. `allowingUnreadable` is
+    /// `backup`'s: a backup of a Jamf Pro server does not stop for a typo (#347). `resolved` is
+    /// the test seam.
     nonisolated static func refusesProCommand(
         profile: String, operation: String, onLine: (@Sendable (LogLine) -> Void)?,
-        environment known: EnvironmentProfiles? = nil,
+        environment known: EnvironmentProfiles? = nil, allowingUnreadable: Bool = false,
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved? = {
             ProfileAuthMethod.resolve(profile: $0)
         }
     ) async -> String? {
         let refusal = await Task.detached { () -> String? in
             let environment = known ?? EnvironmentProfiles.read(workspace: profile)
+            if !allowingUnreadable, let refusal = environment.unreadableRefusal { return refusal }
             if let refusal = environment.proCommandRefusal(
                 workspace: profile, operation: operation) { return refusal }
             let jamfPro = environment.jamfPro ?? profile
@@ -1446,7 +1455,8 @@ try await ReportEngine.schoolGenerateReport(
         return folder.appendingPathComponent(file)
     }
 
-    /// `jamf_cli.keep_account_names` as this Mac may use it; false when config.yaml cannot be read.
+    /// `jamf_cli.keep_account_names` as this Mac may use it; false when config.yaml cannot be read
+    /// (a display read: the default that keeps nothing).
     nonisolated private static func keepsAccountNames(profile: String) -> Bool {
         let configured = ProfileService.workspaceURL(for: profile)
             .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) }?
@@ -1774,7 +1784,7 @@ try await ReportEngine.inventoryCSV(
     nonisolated static func auditStaleDays(profile: String) -> Int {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return 30 }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else { return 30 }
+        guard ConfigLoader.isPresent(url) else { return 30 }
         do {
             return try ConfigLoader.load(from: url).thresholds?.resolvedStaleDays ?? 30
         } catch {
@@ -2080,7 +2090,7 @@ try await ReportEngine.inventoryCSV(
         // with Protect, backs up Protect alone.
         if !environment.isSchool, let refusal = await Self.refusesProCommand(
             profile: profile, operation: "Backup", onLine: onLine, environment: environment,
-            resolved: resolved
+            allowingUnreadable: true, resolved: resolved
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
@@ -2798,7 +2808,9 @@ try await ReportEngine.inventoryCSV(
             throw conflict
         }
         let config = workspace.appendingPathComponent("config.yaml")
-        if !FileManager.default.fileExists(atPath: config.path) {
+        // `isPresent`, not `fileExists`: a dangling link is a config.yaml, and writing a new one
+        // would replace the link.
+        if !ConfigLoader.isPresent(config) {
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[info] initializing workspace for \(profile)"))
             // Asking jamf-cli what the profile is runs `config list`, so never on the main actor.
@@ -2819,7 +2831,7 @@ try await ReportEngine.inventoryCSV(
                              text: "[error] workspace init failed for \(profile): \(reason)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
             }
-            guard FileManager.default.fileExists(atPath: config.path) else {
+            guard ConfigLoader.isPresent(config) else {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)

@@ -233,6 +233,8 @@ final class RefreshCoordinator {
         for tier: CollectionTier, profile: String
     ) -> String? {
         guard let probe = tier.stalenessProbeKind else { return nil }
+        // A display read: which kind's age says stale. An unreadable file reads as Jamf Pro here;
+        // the background refresh that acts on the answer stands down before it collects.
         let config = ProfileService.workspaceURL(for: profile).flatMap {
             try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
         }

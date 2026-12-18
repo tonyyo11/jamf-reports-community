@@ -2713,7 +2713,7 @@ struct ReportEngine: Sendable {
         let loadedConfig: ReportConfig?
         let configURL = WorkspacePaths.workspaceURL(for: workspace)
             .appendingPathComponent("config.yaml")
-        if FileManager.default.fileExists(atPath: configURL.path) {
+        if ConfigLoader.isPresent(configURL) {
             let config = try ConfigLoader.load(from: configURL)
             useCachedData = config.jamfCli?.isCachedDataEnabled ?? true
             loadedConfig = config
@@ -4993,7 +4993,7 @@ struct ReportEngine: Sendable {
         var staleDays = 30
         if let workspace = ProfileService.workspaceURL(for: profile) {
             let configURL = workspace.appendingPathComponent("config.yaml")
-            if FileManager.default.fileExists(atPath: configURL.path) {
+            if ConfigLoader.isPresent(configURL) {
                 do {
                     staleDays = try ConfigLoader.load(from: configURL)
                         .thresholds?.resolvedStaleDays ?? 30
@@ -5351,7 +5351,9 @@ struct ReportEngine: Sendable {
         if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         let configURL = workspace.appendingPathComponent("config.yaml")
-        if !fm.fileExists(atPath: configURL.path) {
+        // Present, not followed: a dangling link is a config.yaml; a new one would replace
+        // the link.
+        if !ConfigLoader.isPresent(configURL) {
             let written = try ScaffoldService.writeMinimalConfig(
                 to: configURL, profile: profile, workspace: kind ?? .of(profile))
             SharedConfigPin.confirmWrittenConfig(written, at: configURL, profile: profile)
