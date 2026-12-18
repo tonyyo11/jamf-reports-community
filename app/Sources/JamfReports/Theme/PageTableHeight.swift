@@ -138,6 +138,13 @@ extension PageTableMetrics {
         return (Swift.max(min, needed), Swift.max(ideal, needed), max.map { Swift.max($0, needed) })
     }
 
+    /// The widest of `texts` in a table cell's 13 pt system font, plus the same 12 pt of cell
+    /// margin a header title gets.
+    static func cellWidth<S: Sequence<String>>(_ texts: S) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        return (texts.map { textWidth($0, font: font) }.max() ?? 0) + 12
+    }
+
     /// Whether a table whose columns ask for `columns` scrolls sideways in `width`. Unknown
     /// width (before the first layout) is not scrolling.
     static func scrollsSideways(columns: [CGFloat], width: CGFloat) -> Bool {

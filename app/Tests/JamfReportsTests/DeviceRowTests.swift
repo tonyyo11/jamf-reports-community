@@ -107,6 +107,15 @@ final class DeviceRowTests: XCTestCase {
         XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
         let worst: [DeviceColumn] = [.name, .fact(.fileVault), .reason, .lastContact, .os]
         let typical: [DeviceColumn] = [.name, .os, .lastContact, .user, .risk]
+        // A School list: Serial holds its widest serial, and Name takes what is left.
+        let school: [DeviceColumn] = [.name, .serial, .os, .lastContact, .user]
+        var pad = FleetDevice(key: "k", source: .jamfSchool, platform: .iPadOS, name: "Cart-01",
+                              sourceID: "1", collected: Date())
+        pad.serial = "MHSA004CB4B"
+        let serial = DeviceColumns.serialWidth([pad])
+        XCTAssertEqual(serial, PageTableMetrics.cellWidth(["MHSA004CB4B"]))
+        XCTAssertGreaterThan(serial, 96, "at 96 the serial truncated")
+        XCTAssertEqual(DeviceColumns.serialWidth([]), 96)
         for language in languages {
             let levels = keys.map { value($0, language) }
             for differentiate in [false, true] {
@@ -114,9 +123,10 @@ final class DeviceRowTests: XCTestCase {
                     levels: levels, title: value("Risk", language), differentiate: differentiate)
                 XCTAssertGreaterThanOrEqual(
                     risk, PageTableMetrics.pillWidth(levels, glyph: differentiate), language)
-                for set in [worst, typical] {
+                for set in [worst, typical, school] {
                     let ideals = set.map {
-                        DeviceColumns.screenWidth($0, among: set, riskWidth: risk).ideal
+                        DeviceColumns.screenWidth(
+                            $0, among: set, riskWidth: risk, serialWidth: serial).ideal
                     }
                     XCTAssertEqual(
                         PageTableMetrics.columnsWidth(ideals),
@@ -125,6 +135,10 @@ final class DeviceRowTests: XCTestCase {
                 let name = DeviceColumns.screenWidth(.name, among: typical, riskWidth: risk).ideal
                 // 170 shows "MERIDIAN-AA-MBP" whole; French "Aucun problème" left it 130.
                 if !differentiate { XCTAssertGreaterThanOrEqual(name, 170, language) }
+                let schoolName = DeviceColumns.screenWidth(
+                    .name, among: school, riskWidth: risk, serialWidth: serial).ideal
+                XCTAssertGreaterThanOrEqual(schoolName, 120, language)
+                print("width \(language) \(differentiate) serial \(serial) name \(schoolName)")
             }
         }
     }

@@ -40,6 +40,8 @@ struct DeviceColumnSort: SortComparator {
 struct DeviceTable: View {
     let result: DeviceQueryResult
     let columns: [DeviceColumn]
+    /// `DeviceColumns.serialWidth` over the listed devices.
+    var serialWidth: CGFloat = 96
     let field: DeviceGroupField?
     let staleRule: StaleRule
     /// `FleetDeviceStore.fileVaultNoted()`.
@@ -98,7 +100,8 @@ struct DeviceTable: View {
     private func width(
         _ column: DeviceColumn, _ riskWidth: CGFloat
     ) -> (min: CGFloat, ideal: CGFloat) {
-        DeviceColumns.screenWidth(column, among: columns, riskWidth: riskWidth)
+        DeviceColumns.screenWidth(
+            column, among: columns, riskWidth: riskWidth, serialWidth: serialWidth)
     }
 
     private var sortOrder: Binding<[DeviceColumnSort]> {
