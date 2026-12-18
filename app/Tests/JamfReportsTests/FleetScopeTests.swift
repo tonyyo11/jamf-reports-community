@@ -119,6 +119,20 @@ final class FleetScopeTests: XCTestCase {
         XCTAssertEqual(on.queryScope(scoped), scoped)
     }
 
+    func testQueriesForBinaryMissingUnmanagedAndSafetyNetKeepEveryMac() {
+        let stamps = EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)
+        let seeing: [DevicePredicate] = [
+            .reason(.noJamfBinary), .reason(.unmanaged), .noPrestage(stamps),
+            .reading(.managed, .off), .anyOf([.reason(.stale), .reason(.noJamfBinary)]),
+        ]
+        for predicate in seeing {
+            let query = DeviceQuery(predicates: [.needsAttention, predicate])
+            XCTAssertEqual(on.queryScope(query), query, "\(predicate)")
+        }
+        let other = DeviceQuery(predicates: [.reason(.stale)])
+        XCTAssertNotEqual(on.queryScope(other), other)
+    }
+
     func testTheKeptPredicateIsOnNotReportedOrNotCollectedNeverOff() {
         guard case .anyOf(let options) = FleetScope.keptPredicate else {
             return XCTFail("expected anyOf")

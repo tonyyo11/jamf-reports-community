@@ -102,14 +102,27 @@ struct FleetScope: Sendable, Equatable {
 
     /// The query with the scope added: managed is not off. `DevicePredicate` has no negation and
     /// a new case would change the saved-query format, so it reads as "on, not reported or not
-    /// collected". A count and the list it opens both call this.
+    /// collected". A count and the list it opens both call this. A query that asks for the
+    /// unmanaged Macs, Macs with no Jamf binary or the enrollment safety net is returned as it
+    /// is: those lists keep seeing every Mac, and a Mac with no binary is often unmanaged too.
     func queryScope(_ query: DeviceQuery) -> DeviceQuery {
-        guard excludesUnmanaged, !query.predicates.contains(Self.keptPredicate) else {
+        guard excludesUnmanaged, !query.predicates.contains(Self.keptPredicate),
+              !query.predicates.contains(where: Self.seesEveryMac) else {
             return query
         }
         var scoped = query
         scoped.predicates.append(Self.keptPredicate)
         return scoped
+    }
+
+    /// Predicates whose list the scope never narrows, looked for inside `anyOf` too.
+    static func seesEveryMac(_ predicate: DevicePredicate) -> Bool {
+        switch predicate {
+        case .reason(.noJamfBinary), .reason(.unmanaged), .noPrestage, .reading(.managed, .off):
+            true
+        case .anyOf(let options): options.contains(where: seesEveryMac)
+        default: false
+        }
     }
 
     static let keptPredicate = DevicePredicate.anyOf([
