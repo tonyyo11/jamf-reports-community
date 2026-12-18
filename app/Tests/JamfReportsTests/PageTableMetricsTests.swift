@@ -176,8 +176,12 @@ final class PageTableMetricsTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(type, PageTableMetrics.pillWidth(
                     ["Static", "Smart"].map { Self.translated($0, language) },
                     glyph: differentiate), tag)
+                // Recommendation gives up the width, so a long title of its own ends in an
+                // ellipsis; printed for the visual pass, not held.
+                let recommendationTitle = PageTableMetrics.headerFit(
+                    Self.translated("Recommendation", language), min: 0, ideal: 0).ideal
                 print("width \(tag) severity \(widths.severity) recommendation "
-                      + "\(widths.recommendation) type \(type)")
+                      + "\(widths.recommendation) (title \(recommendationTitle)) type \(type)")
             }
         }
     }
@@ -224,5 +228,40 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertGreaterThan(
             PageTableMetrics.pillWidth(["OK"], icons: ["arrow.triangle.2.circlepath"]),
             PageTableMetrics.pillWidth(["OK"]), "an icon pill counts its icon")
+    }
+
+    /// Groups Status shows Empty and Unused side by side in 120 pt; Brazilian "VAZIO" and
+    /// "NÃO UTILIZADO" ran past it. Protect's alert Status kept 128 for English "AUTO
+    /// RESOLVED", and Brazilian "RESOLVIDO AUTOMATICAMENTE" ran into Created.
+    func testGroupsStatusAndProtectAlertPillsFitInEveryLanguage() {
+        XCTAssertEqual(GroupsView.statusWidth(differentiate: false), 120, "English stays as set")
+        let english = ProtectView.alertPillWidths()
+        XCTAssertEqual(english.severity, 124)
+        XCTAssertEqual(english.status, 128)
+        let statusKeys = ["Unknown", "New", "In Progress", "Resolved", "Auto Resolved"]
+        XCTAssertEqual(
+            [nil, "new", "inprogress", "resolved", "autoresolved"].map(ProtectView.statusLabel),
+            statusKeys)
+        let severityKeys = ["High", "Medium", "Low", "Informational", "Unknown"]
+        for language in Self.languages {
+            let empty = Self.translated("Empty", language)
+            let unused = Self.translated("Unused", language)
+            for differentiate in [false, true] {
+                XCTAssertGreaterThanOrEqual(
+                    GroupsView.statusWidth(
+                        empty: empty, unused: unused, differentiate: differentiate),
+                    PageTableMetrics.pillWidth([empty], glyph: differentiate) + 4
+                        + PageTableMetrics.pillWidth([unused]), language)
+            }
+            let severities = severityKeys.map { Self.translated($0, language) }
+            let statuses = statusKeys.map { Self.translated($0, language) }
+            let widths = ProtectView.alertPillWidths(severities: severities, statuses: statuses)
+            XCTAssertGreaterThanOrEqual(
+                widths.severity, PageTableMetrics.pillWidth(severities, glyph: true), language)
+            XCTAssertGreaterThanOrEqual(
+                widths.status, PageTableMetrics.pillWidth(statuses, glyph: true), language)
+            let status = GroupsView.statusWidth(empty: empty, unused: unused, differentiate: true)
+            print("width \(language) groupsStatus \(status) protect \(widths)")
+        }
     }
 }

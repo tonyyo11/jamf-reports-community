@@ -263,6 +263,17 @@ struct GroupsView: View {
     }
 }
 
+extension GroupsView {
+    /// The Status column: 120, or its Empty and Unused pills side by side with their 4 pt gap
+    /// (Brazilian "VAZIO" and "NÃO UTILIZADO"). Only Empty is a status tone with a glyph.
+    nonisolated static func statusWidth(
+        empty: String = L("Empty"), unused: String = L("Unused"), differentiate: Bool
+    ) -> CGFloat {
+        max(120, PageTableMetrics.pillWidth([empty], glyph: differentiate) + 4
+            + PageTableMetrics.pillWidth([unused]))
+    }
+}
+
 // MARK: - Group table
 
 /// One platform's group table, with member counts and Empty / Unused flags.
@@ -306,8 +317,7 @@ private struct GroupTableCard: View {
         // Empty and Unused side by side.
         let type = PageTableMetrics.pillColumn(
             [L("Smart"), L("Static")], floor: 70, title: L("Type"), glyph: differentiate)
-        let status = max(120, PageTableMetrics.pillWidth([L("Empty")], glyph: differentiate) + 4
-            + PageTableMetrics.pillWidth([L("Unused")]))
+        let status = GroupsView.statusWidth(differentiate: differentiate)
         return Table(visible) {
             TableColumn("Name") { wrapper in
                 Text(wrapper.group.name ?? L("Untitled Group"))
