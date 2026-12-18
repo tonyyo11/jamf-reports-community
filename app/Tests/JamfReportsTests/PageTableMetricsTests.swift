@@ -155,16 +155,28 @@ final class PageTableMetricsTests: XCTestCase {
         let english = AuditView.findingWidths(differentiate: false)
         XCTAssertGreaterThanOrEqual(english.severity, 72, "English keeps its floor")
         XCTAssertGreaterThanOrEqual(english.severity, PageTableMetrics.pillWidth(keys))
-        XCTAssertEqual(
+        XCTAssertGreaterThanOrEqual(english.finding, 110)
+        XCTAssertGreaterThanOrEqual(
             english.recommendation,
-            PageTableMetrics.pageTableWidth
-                - PageTableMetrics.columnsWidth([130, english.severity, 56, 64, 28, 0]))
+            PageTableMetrics.headerFit("Recommendation", min: 0, ideal: 0).ideal,
+            "English holds its header whole")
+        XCTAssertEqual(
+            PageTableMetrics.columnsWidth([
+                english.finding, english.severity, english.category, english.affected, 28,
+                english.recommendation]),
+            PageTableMetrics.pageTableWidth)
         for language in Self.languages {
             let labels = keys.map { Self.translated($0, language) }
             let title = Self.translated("Severity", language)
             for differentiate in [false, true] {
+                let recommendationTitle = PageTableMetrics.headerFit(
+                    Self.translated("Recommendation", language), min: 0, ideal: 0).ideal
                 let widths = AuditView.findingWidths(
-                    severities: labels, title: title, differentiate: differentiate)
+                    severities: labels, title: title,
+                    categoryTitle: Self.translated("Category", language),
+                    affectedTitle: Self.translated("Affected", language),
+                    recommendationTitle: Self.translated("Recommendation", language),
+                    differentiate: differentiate)
                 let tag = "\(language) \(differentiate)"
                 XCTAssertGreaterThanOrEqual(
                     widths.severity,
@@ -172,23 +184,37 @@ final class PageTableMetricsTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(
                     widths.severity,
                     PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, tag)
-                XCTAssertEqual(
-                    PageTableMetrics.columnsWidth(
-                        [130, widths.severity, 56, 64, 28, widths.recommendation]),
-                    PageTableMetrics.pageTableWidth, tag)
-                XCTAssertGreaterThan(widths.recommendation, 0, tag)
+                // No header is cut: each column holds its title, and Finding gives up width
+                // only down to its 110 pt minimum.
+                XCTAssertGreaterThanOrEqual(widths.recommendation, recommendationTitle, tag)
+                XCTAssertGreaterThanOrEqual(
+                    widths.category,
+                    PageTableMetrics.headerFit(
+                        Self.translated("Category", language), min: 0, ideal: 0).ideal, tag)
+                XCTAssertGreaterThanOrEqual(
+                    widths.affected,
+                    PageTableMetrics.headerFit(
+                        Self.translated("Affected", language), min: 0, ideal: 0).ideal, tag)
+                XCTAssertGreaterThanOrEqual(widths.finding, 110, tag)
+                XCTAssertLessThanOrEqual(widths.finding, 130, tag)
+                // The ideals fill the page exactly, or are wider (and the table scrolls
+                // sideways) only when Finding is already at its minimum.
+                let total = PageTableMetrics.columnsWidth([
+                    widths.finding, widths.severity, widths.category, widths.affected, 28,
+                    widths.recommendation])
+                XCTAssertGreaterThanOrEqual(total, PageTableMetrics.pageTableWidth, tag)
+                if widths.finding > 110 {
+                    XCTAssertEqual(total, PageTableMetrics.pageTableWidth, tag)
+                }
                 let type = AuditView.groupTypeWidth(
                     labels: ["Static", "Smart"].map { Self.translated($0, language) },
                     title: Self.translated("Type", language), differentiate: differentiate)
                 XCTAssertGreaterThanOrEqual(type, PageTableMetrics.pillWidth(
                     ["Static", "Smart"].map { Self.translated($0, language) },
                     glyph: differentiate), tag)
-                // Recommendation gives up the width, so a long title of its own ends in an
-                // ellipsis; printed for the visual pass, not held.
-                let recommendationTitle = PageTableMetrics.headerFit(
-                    Self.translated("Recommendation", language), min: 0, ideal: 0).ideal
-                print("width \(tag) severity \(widths.severity) recommendation "
-                      + "\(widths.recommendation) (title \(recommendationTitle)) type \(type)")
+                print("width \(tag) finding \(widths.finding) severity \(widths.severity) "
+                      + "recommendation \(widths.recommendation) "
+                      + "(title \(recommendationTitle)) total \(total) type \(type)")
             }
         }
     }
@@ -278,6 +304,47 @@ final class PageTableMetricsTests: XCTestCase {
                 widths.status, PageTableMetrics.pillWidth(statuses, glyph: true), language)
             let status = GroupsView.statusWidth(empty: empty, unused: unused, differentiate: true)
             print("width \(language) groupsStatus \(status) protect \(widths)")
+        }
+    }
+
+    /// Protect's computers grid kept 92, 56 and 88 pt for English, so Spanish "SIN CONEXIÓN"
+    /// overran Connection. Each column holds its widest pill in every language, with the glyph
+    /// Differentiate Without Color adds, and the Schedules Last Run column holds its title.
+    @MainActor func testProtectComputerPillsAndScheduleLastRunFitInEveryLanguage() {
+        let english = ProtectView.computerPillWidths()
+        XCTAssertGreaterThanOrEqual(english.web, 92, "English keeps its floors")
+        XCTAssertGreaterThanOrEqual(english.fullDiskAccess, 56)
+        XCTAssertGreaterThanOrEqual(english.connection, 88)
+        let englishText = ProtectView.computerTextWidths(pills: english)
+        XCTAssertEqual(englishText.computer, 140, "English keeps its widths")
+        XCTAssertEqual(englishText.plan, 80)
+        for language in Self.languages {
+            func words(_ keys: [String]) -> [String] { keys.map { Self.translated($0, language) } }
+            let web = words(["Active", "Inactive", "Unknown"])
+            let fda = words(["Yes", "No", "Unknown"])
+            let connection = words(["Online", "Offline"])
+            let widths = ProtectView.computerPillWidths(
+                web: web, fullDiskAccess: fda, connection: connection)
+            XCTAssertGreaterThanOrEqual(
+                widths.web, PageTableMetrics.pillWidth(web, glyph: true), language)
+            XCTAssertGreaterThanOrEqual(
+                widths.fullDiskAccess, PageTableMetrics.pillWidth(fda, glyph: true), language)
+            XCTAssertGreaterThanOrEqual(
+                widths.connection, PageTableMetrics.pillWidth(connection, glyph: true), language)
+            let text = ProtectView.computerTextWidths(pills: widths)
+            let identity = text.computer + text.plan + widths.web + widths.fullDiskAccess
+                + widths.connection + 48
+            let card = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad
+            XCTAssertLessThanOrEqual(identity, card, "\(language): the identity line fits")
+            XCTAssertGreaterThanOrEqual(text.computer, 72, language)
+            XCTAssertGreaterThanOrEqual(text.plan, 56, language)
+            print("width \(language) protectComputers \(widths) text \(text) "
+                  + "identityRow \(identity) of \(card)")
+            let title = Self.translated("Last Run", language)
+            XCTAssertGreaterThanOrEqual(
+                SchedulesView.lastRunWidth(title: title),
+                PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, language)
+            XCTAssertGreaterThanOrEqual(SchedulesView.lastRunWidth(title: title), 104, language)
         }
     }
 }

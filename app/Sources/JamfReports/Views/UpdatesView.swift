@@ -400,7 +400,7 @@ struct UpdatesView: View {
 
                     TableColumn("State") { plan in
                         let state = UpdateStatusService.planStateDisplayName(plan.state)
-                        Pill(text: state, tone: pillTone(for: plan.state))
+                        Pill(text: state, tone: pillTone(for: plan.state)).truncatingWithHelp()
                             .accessibilityLabel("State \(state)")
                     }
                     .width(min: 118, ideal: 118)
@@ -454,6 +454,7 @@ struct UpdatesView: View {
 
                     TableColumn("Status") { device in
                         Pill(text: ManagementDetail.displayValue(device.status), tone: .danger)
+                            .truncatingWithHelp()
                             .accessibilityLabel("Status \(ManagementDetail.displayValue(device.status))")
                     }
                     .width(min: 80, ideal: 80)

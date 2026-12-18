@@ -94,6 +94,25 @@ final class PDFExporterTests: XCTestCase {
         return try XCTUnwrap(PDFDocument(url: dest), "no readable PDF at \(dest.path)")
     }
 
+    /// The first page holding `marker`. When none does, the failure names the page count and
+    /// the text length of every page and the PDF is copied out of the test's temp folder
+    /// (removed at tear-down) so a load-sensitive failure can be opened afterwards.
+    private func pageText(
+        containing marker: String, in doc: PDFDocument, name: String
+    ) throws -> String {
+        let texts = (0..<doc.pageCount).map { doc.page(at: $0)?.string ?? "" }
+        if let hit = texts.first(where: { $0.contains(marker) }) { return hit }
+        let kept = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PDFExporterTests-failures", isDirectory: true)
+        try? FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        let copy = kept.appendingPathComponent("\(UUID().uuidString)-\(name)")
+        try? FileManager.default.copyItem(at: outputDir.appendingPathComponent(name), to: copy)
+        struct MarkerMissing: Error, CustomStringConvertible { let description: String }
+        throw MarkerMissing(description: "no page of \(name) holds \"\(marker)\": "
+            + "\(doc.pageCount) pages, text lengths \(texts.map(\.count)), "
+            + "PDF kept at \(copy.path)")
+    }
+
     /// A document longer than a page fills as many pages as it needs, each with text, and
     /// its last line lands on the last page (the export held only the first page before).
     func testALongDocumentFillsSeveralPages() async throws {
@@ -159,9 +178,8 @@ final class PDFExporterTests: XCTestCase {
             <tbody>\(rows)</tbody></table></div></main></body></html>
             """
             let doc = try await exportedDocument(html, name: "heading-\(spacer).pdf")
-            let page = try XCTUnwrap(
-                (0..<doc.pageCount).compactMap { doc.page(at: $0)?.string }
-                    .first { $0.contains("BLOCK-HEADING") })
+            let page = try pageText(containing: "BLOCK-HEADING", in: doc,
+                                    name: "heading-\(spacer).pdf")
             XCTAssertTrue(page.contains("HEAD-CELL") && page.contains("row-1"),
                           "the block was split after its heading (spacer \(spacer))")
         }
@@ -191,9 +209,8 @@ final class PDFExporterTests: XCTestCase {
                 </details></section></main></body></html>
                 """, strategy: .sectionPerPage)
             let doc = try await exportedDocument(html, name: "group-heading-\(count).pdf")
-            let page = try XCTUnwrap(
-                (0..<doc.pageCount).compactMap { doc.page(at: $0)?.string }
-                    .first { $0.contains("TRENDS-HEADING") })
+            let page = try pageText(containing: "TRENDS-HEADING", in: doc,
+                                    name: "group-heading-\(count).pdf")
             XCTAssertTrue(page.contains("CHART-TITLE"),
                           "the group heading was left without its body (\(count) rows)")
         }

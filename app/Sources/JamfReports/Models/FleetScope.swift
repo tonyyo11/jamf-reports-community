@@ -213,6 +213,10 @@ struct UnmanagedKeys: Sendable {
     let unmanagedCount: Int
     /// Placed Macs with no parseable flag in either source.
     let unknownCount: Int
+    /// Of the unmanaged Macs, the `computers` rows that never checked in: the ones with no Jamf
+    /// binary (`BinaryMissing.isMissing(computer:)`), which stay under Outreach whatever the scope
+    /// says. A Mac only `device-compliance` lists has no dates and is not counted.
+    let unmanagedNoBinaryCount: Int
     /// Macs the join cannot place (no identifier, or one another Mac shares): kept whatever
     /// their flag says, so a note names them.
     var unplacedCount: Int { macCount - placedCount }
@@ -259,6 +263,14 @@ struct UnmanagedKeys: Sendable {
         placedCount = placed.count
         unmanagedCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
         unknownCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == nil }.count
+        // `macs` starts with one entry per `computers` row, so the prefix is the dated Macs.
+        // Counted by Outreach's own rule on the row, not the merged flag: a compliance-only
+        // "unmanaged" on a flag-less row leaves the Mac out of the figures, but Outreach does
+        // not list it as binary missing.
+        unmanagedNoBinaryCount = zip(macs.prefix(computers.count), computers).filter { mac, row in
+            Self.isPlaced(mac, in: index) && BinaryMissing.managed(mac.managedFlag.text) == false
+                && BinaryMissing.isMissing(computer: row)
+        }.count
     }
 
     /// Every identifier the Mac carries resolves to it alone, so a row keyed by either one
@@ -307,4 +319,10 @@ struct FleetScopeNote: Sendable, Equatable {
     /// The saved switch changed after the run these figures come from: true when it was turned
     /// on since, false when turned off since, nil when it agrees or is not known.
     var switchedSinceRun: Bool?
+    /// Of the Macs left out, how many have no Jamf binary and so stay under Outreach (Decision 6);
+    /// nil or 0 says nothing.
+    var macsLeftOutNoBinary: Int?
+    /// Jamf School devices of no known platform that were left out: neither the Macs' nor the
+    /// mobile devices' count holds them. nil or 0 says nothing.
+    var unplatformedLeftOut: Int?
 }

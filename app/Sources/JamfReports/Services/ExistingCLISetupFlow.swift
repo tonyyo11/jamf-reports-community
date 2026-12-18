@@ -252,7 +252,7 @@ final class ExistingCLISetupFlow {
     nonisolated static func missingWorkspaceMessage(root: String, profiles: [String]) -> String {
         let folder = profiles.first.map(ProfileName.pathComponent) ?? L("<profile>")
         let example = "\(root)/\(folder)/config.yaml"
-        return L("No workspace for \(profiles.joined(separator: ", ")) under \(root) — expected \(example). Pick the folder that contains the profile folders, or initialize a new workspace below.")
+        return L("No workspace for \(Localization.joined(profiles)) under \(root) — expected \(example). Pick the folder that contains the profile folders, or initialize a new workspace below.")
     }
 
     // MARK: - Proposal

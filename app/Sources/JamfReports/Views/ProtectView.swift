@@ -22,6 +22,8 @@ struct ProtectView: View {
     @State private var showingConnect = false
     /// The "no Protect record" counts, built off the main actor from the store's devices.
     @State private var noRecord: ProtectPartModel.NoRecordLines?
+    /// What the scope leaves out of the counts beside the match share; the share counts every Mac.
+    @State private var matchScopeNote: FleetScopeNote?
     @State private var health: OverviewHealth?
     @State private var collecting = CollectingSignals()
     @State private var isCollecting = false
@@ -219,7 +221,11 @@ struct ProtectView: View {
     /// the store has loaded there are no counts, since 0 would read as "none are missing".
     private func loadNoRecord() async {
         let store = workspace.fleetDevices
-        guard hasInventory, store.state == .loaded else { noRecord = nil; return }
+        guard hasInventory, store.state == .loaded else {
+            noRecord = nil
+            matchScopeNote = nil
+            return
+        }
         let inputs = (
             devices: store.devices,
             inventory: workspace.environmentProducts.isSchool
@@ -230,13 +236,17 @@ struct ProtectView: View {
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == noRecordKey },
             read: {
-                ProtectPartModel.noRecordLines(
+                (ProtectPartModel.noRecordLines(
                     devices: inputs.devices, inventory: inputs.inventory,
                     withheldHours: inputs.withheld, opensDeviceList: inputs.opens,
-                    hasInventory: true, scope: inputs.scope)
+                    hasInventory: true, scope: inputs.scope),
+                 FleetScopeNote.matchShare(
+                    devices: inputs.devices, scope: inputs.scope,
+                    figure: L("Protect match"), macsOnly: true))
             }
         ) else { return }
-        noRecord = made
+        noRecord = made.0
+        matchScopeNote = made.1
     }
 
     // MARK: - Sections
@@ -280,10 +290,9 @@ struct ProtectView: View {
                 }
             }
         ) {
-            Text("Could not be read: "
-                + snapshot.unreadableKinds.map { $0.replacingOccurrences(of: "protect-", with: "") }
-                    .joined(separator: ", ")
-                + ". Refresh to collect it again; the file is named in Settings › Logging.")
+            let kinds = snapshot.unreadableKinds
+                .map { $0.replacingOccurrences(of: "protect-", with: "") }.joined(separator: ", ")
+            Text(L("Could not be read: \(kinds). Refresh to collect it again; the file is named in Settings › Logging."))
         }
     }
 
@@ -762,10 +771,16 @@ struct ProtectView: View {
                 // Every computer, lazily: a large Protect tenant lists thousands.
                 let computers = snapshot.computers
                 if !computers.isEmpty {
+                    // Measured once for the grid: each pill column builds symbol images and
+                    // measures fonts, which a row cannot repeat on every redraw.
+                    let pills = Self.computerPillWidths()
+                    let text = Self.computerTextWidths(pills: pills)
                     LazyVStack(spacing: 0) {
-                        computerHeaderRow
+                        computerHeaderRow(pills: pills, text: text)
                         ForEach(computers.indices, id: \.self) { index in
-                            computerRow(computers[index], isLast: index == computers.count - 1)
+                            computerRow(
+                                computers[index], isLast: index == computers.count - 1,
+                                pills: pills, text: text)
                         }
                     }
                 }
@@ -773,13 +788,50 @@ struct ProtectView: View {
         }
     }
 
+    typealias ComputerPillWidths = (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat)
+    typealias ComputerTextWidths = (computer: CGFloat, plan: CGFloat)
+
+    /// The computers grid's three pill columns, each its widest pill with the glyph Differentiate
+    /// Without Color adds: 92, 56 and 88 for English, wider for Spanish "SIN CONEXIÓN" or
+    /// "DESCONOCIDO". Web Protection and Full Disk Access also show Unknown for a field Protect
+    /// left out.
+    nonisolated static func computerPillWidths(
+        web: [String] = [L("Active"), L("Inactive"), L("Unknown")],
+        fullDiskAccess: [String] = [L("Yes"), L("No"), L("Unknown")],
+        connection: [String] = [L("Online"), L("Offline")]
+    ) -> ComputerPillWidths {
+        let icons = ["checkmark", "xmark"]
+        return (
+            PageTableMetrics.pillColumn(web, floor: 92, glyph: true, icons: icons),
+            PageTableMetrics.pillColumn(fullDiskAccess, floor: 56, glyph: true, icons: icons),
+            PageTableMetrics.pillColumn(connection, floor: 88, glyph: true))
+    }
+
+    /// The identity line's Computer and Plan widths: 140 and 80, less what the pill columns take
+    /// past their English widths so the line still fits the card at `minSupportedWidth` (Spanish
+    /// pills need 331 pt of the 483 the five columns share). Computer gives up width first, to
+    /// 72, then Plan to 56; both truncate with their full text on hover.
+    nonisolated static func computerTextWidths(
+        pills: ComputerPillWidths
+    ) -> ComputerTextWidths {
+        let spacing: CGFloat = 4 * 12
+        let rest = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad - spacing
+            - pills.web - pills.fullDiskAccess - pills.connection
+        // 72, not 96: macOS 15 measures Spanish pills about 7 pt wider than macOS 27 does.
+        let computer = min(140, max(72, rest - 56))
+        return (computer, min(80, max(56, rest - computer)))
+    }
+
     /// Headings over the same widths as `computerRow`, on one line or two as the rows are; the
     /// pills and second-line values had no labels.
-    private var computerHeaderRow: some View {
+    private func computerHeaderRow(
+        pills: ComputerPillWidths, text: ComputerTextWidths
+    ) -> some View {
         let identity: [(String, CGFloat, Alignment)] = [
-            (L("Computer"), 140, .leading), (L("Plan"), 80, .leading),
-            (L("Web Protection"), 92, .center), (L("Full Disk Access"), 56, .center),
-            (L("Connection"), 88, .center)
+            (L("Computer"), text.computer, .leading), (L("Plan"), text.plan, .leading),
+            (L("Web Protection"), pills.web, .center),
+            (L("Full Disk Access"), pills.fullDiskAccess, .center),
+            (L("Connection"), pills.connection, .center)
         ]
         let agent: [(String, CGFloat, Alignment)] = [
             (L("Last Connection"), 80, .trailing), (L("Signatures"), 56, .trailing),
@@ -800,7 +852,8 @@ struct ProtectView: View {
                 HStack(alignment: .bottom, spacing: 12) { cells(identity); cells(agent) }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .bottom, spacing: 12) { cells(identity) }
-                    HStack(alignment: .bottom, spacing: 12) { cells(agent) }.padding(.leading, 152)
+                    HStack(alignment: .bottom, spacing: 12) { cells(agent) }
+                        .padding(.leading, text.computer + text.plan + 12)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -810,21 +863,25 @@ struct ProtectView: View {
         }
     }
 
-    @ViewBuilder
-    private func computerRow(_ computer: ProtectComputerRow, isLast: Bool) -> some View {
+    private func computerRow(
+        _ computer: ProtectComputerRow, isLast: Bool,
+        pills: ComputerPillWidths, text: ComputerTextWidths
+    ) -> some View {
         VStack(spacing: 0) {
             // Every column has a fixed width, about 830 pt in all. Where the page is narrower the
             // agent columns move to a second line under the plan, instead of the row pushing the
             // whole page wider than the window.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    computerIdentityColumns(computer)
+                    computerIdentityColumns(computer, pills: pills, text: text)
                     computerAgentColumns(computer)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 12) { computerIdentityColumns(computer) }
+                    HStack(spacing: 12) {
+                        computerIdentityColumns(computer, pills: pills, text: text)
+                    }
                     HStack(spacing: 12) { computerAgentColumns(computer) }
-                        .padding(.leading, 152)
+                        .padding(.leading, text.computer + text.plan + 12)
                 }
             }
             // Every column is a fixed width, so on a wide card the row was centred and
@@ -839,9 +896,11 @@ struct ProtectView: View {
         }
     }
 
-    /// Name and OS, plan, Web Protection, Full Disk Access and connection: 504 pt.
+    /// Name and OS, plan, Web Protection, Full Disk Access and connection: 504 pt in English.
     @ViewBuilder
-    private func computerIdentityColumns(_ computer: ProtectComputerRow) -> some View {
+    private func computerIdentityColumns(
+        _ computer: ProtectComputerRow, pills: ComputerPillWidths, text: ComputerTextWidths
+    ) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(computer.hostName ?? L("Unknown"))
                 .font(.footnote.weight(.medium))
@@ -852,7 +911,7 @@ struct ProtectView: View {
                 .font(.caption.monospaced())
                 .foregroundStyle(Theme.Text.tertiary(contrast))
         }
-        .frame(width: 140, alignment: .leading)
+        .frame(width: text.computer, alignment: .leading)
 
         // A long plan name ("Protect NFR Threat Prevention") wrapped to three lines in 80 pt
         // and pushed the agent line down; two lines, with the whole name on hover.
@@ -860,24 +919,22 @@ struct ProtectView: View {
             .font(.caption.monospaced())
             .foregroundStyle(Theme.Text.tertiary(contrast))
             .lineLimit(2)
-            .frame(width: 80, alignment: .leading)
+            .frame(width: text.plan, alignment: .leading)
             .help(computer.planName ?? "")
 
-        // INACTIVE fits the 92 pt column. UNKNOWN, which both columns can show, is wider
-        // than the 56 pt Full Disk Access column and overhangs it; `Pill` is fixed-size,
-        // so nothing truncates.
+        // Each column holds its widest pill, UNKNOWN included (`computerPillWidths`).
         booleanPill(computer.webProtectionActive, trueLabel: L("Active"), falseLabel: L("Inactive"))
-            .frame(width: 92, alignment: .center)
+            .frame(width: pills.web, alignment: .center)
             .accessibilityLabel("Web Protection " + Self.spokenState(
                 computer.webProtectionActive, trueWord: "active", falseWord: "inactive"))
 
         booleanPill(computer.fullDiskAccess, trueLabel: L("Yes"), falseLabel: L("No"))
-            .frame(width: 56, alignment: .center)
+            .frame(width: pills.fullDiskAccess, alignment: .center)
             .accessibilityLabel("Full Disk Access " + Self.spokenState(
                 computer.fullDiskAccess, trueWord: "granted", falseWord: "denied"))
 
         connectionPill(computer.connectionStatus)
-            .frame(width: 88, alignment: .center)
+            .frame(width: pills.connection, alignment: .center)
     }
 
     /// Last connection, signatures version and last disconnection reason: 310 pt.
@@ -970,6 +1027,7 @@ struct ProtectView: View {
                     Text(SecurityCoverageText.differsLine)
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
+                    ScopeFootnote(note: matchScopeNote)
                     if !match.notInPro.isEmpty {
                         unmatchedList(
                             title: L("Not in \(product)"), total: match.notInPro.count,
@@ -1251,7 +1309,7 @@ struct ProtectView: View {
             return Self.dayFormatter.string(from: date)
         } else {
             // For spans <60 days, use relative formatting
-            return Self.relativeFormatter.localizedString(for: date, relativeTo: now)
+            return Localization.relative(date, to: now, named: false, abbreviated: true)
         }
     }
 
@@ -1263,12 +1321,6 @@ struct ProtectView: View {
         formatter.dateFormat = "yyyy-MM-dd"
         // A formatter built per call read the zone at that moment; this one follows changes.
         formatter.timeZone = .autoupdatingCurrent
-        return formatter
-    }()
-
-    nonisolated(unsafe) private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
         return formatter
     }()
 }

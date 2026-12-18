@@ -100,7 +100,8 @@ extension ReportEngine {
     /// `max_cache_age_hours`, the summary builder's own rule.
     static func protectSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
-        hasInventory: Bool = true, maxCacheAgeHours: Int = 168, now: Date = Date(),
+        hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
+        now: Date = Date(),
         scope: FleetScope = .whole,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> ProtectSummaryFigures? {
@@ -216,7 +217,8 @@ extension ReportEngine {
     /// near 0 of N.
     static func securityCloudSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
-        hasInventory: Bool = true, maxCacheAgeHours: Int = 168, now: Date = Date(),
+        hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
+        now: Date = Date(),
         scope: FleetScope = .whole, mobileScope: FleetScope = .whole,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> SecurityCloudSummaryFigures? {
@@ -247,7 +249,8 @@ extension ReportEngine {
     static func finalizeEnvironmentSummary(
         summariesDir: URL, dataDir: URL, environment: EnvironmentProfiles,
         workspace: WorkspaceID, landed: [EnvironmentProducts.Product: Set<String>],
-        day: Date = Date(), announcesWrite: Bool = true, maxCacheAgeHours: Int = 168,
+        day: Date = Date(), announcesWrite: Bool = true,
+        maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         deploymentLevels: DeploymentHealth.Levels = .defaults,
         thresholds: ThresholdsConfig = ThresholdsConfig(),
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void

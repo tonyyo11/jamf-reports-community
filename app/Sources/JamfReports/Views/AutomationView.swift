@@ -592,21 +592,14 @@ private struct HealthCard: View {
         }
     }
 
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
-
     private func healthDetail(_ issue: AutomationHealthIssue) -> String {
-        let formatter = Self.relativeFormatter
         let last = issue.lastRunFinishedAt.map {
-            L("last run \(formatter.localizedString(for: $0, relativeTo: Date()))")
+            L("last run \(Localization.relative($0))")
         } ?? L("no run recorded")
         switch issue.kind {
         case .overdue:
             let when = issue.expectedFire.map {
-                formatter.localizedString(for: $0, relativeTo: Date())
+                Localization.relative($0)
             } ?? L("on schedule")
             return L("Should have run \(when) — \(last).")
         case .failing:
@@ -616,7 +609,7 @@ private struct HealthCard: View {
             // for status records written without a numeric code.
             if let reason = issue.reason { return withRerunHint(reason, issue) }
             let cause = issue.lastRunExitCode.map {
-                "\(CLIBridge.explainExit($0, operation: "Last run")) (\(last))."
+                "\(CLIBridge.explainExit($0, operation: L("Last run"))) (\(last))."
             } ?? L("Last run reported failure — \(last).")
             return withRerunHint(cause, issue)
         case .tickerDisabled:

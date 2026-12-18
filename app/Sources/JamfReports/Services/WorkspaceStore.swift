@@ -811,7 +811,7 @@ final class WorkspaceStore {
                     parts.append(removedAgents == 1
                         ? L("\(removedAgents) demo schedule") : L("\(removedAgents) demo schedules"))
                 }
-                return L("Removed demo \(parts.joined(separator: " and ")).")
+                return L("Removed demo \(Localization.joined(parts)).")
             }
         } catch {
             if removedAgents > 0 {

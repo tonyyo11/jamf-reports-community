@@ -287,6 +287,12 @@ struct Pill: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
+    /// A pill whose text is free (a profile name, a plan state) in a column of fixed width: the
+    /// pill is cut at the column's edge, not drawn over its neighbour, and the hover names it.
+    func truncatingWithHelp() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading).clipped().help(LShown(text))
+    }
+
     private var bg: Color {
         let opacity = Self.backgroundOpacity(tone: tone, contrast: contrast)
         switch tone {
@@ -648,16 +654,19 @@ struct StatTile: View {
         // The direction word follows the number; "better"/"worse" is the tile's verdict, so a
         // stale count that fell reads "down, better" and one that rose reads "up, worse".
         if let delta {
-            let verdict = switch deltaTrend {
-            case .up: L(", better")
-            case .down: L(", worse")
-            case .flat: ""
-            }
             // A flat tile still draws a signed delta, so it is announced without a verdict;
             // "No Data", "Not comparable" and a zero change stay silent.
             if deltaTrend != .flat || Self.isSignedChange(delta) {
-                let direction = deltaPointsUp(delta, trend: deltaTrend) ? "up" : "down"
-                parts.append("\(direction) \(delta)\(verdict)")
+                let up = deltaPointsUp(delta, trend: deltaTrend)
+                let announced = switch (up, deltaTrend) {
+                case (true, .up): L("up \(delta), better")
+                case (true, .down): L("up \(delta), worse")
+                case (true, .flat): L("up \(delta)")
+                case (false, .up): L("down \(delta), better")
+                case (false, .down): L("down \(delta), worse")
+                case (false, .flat): L("down \(delta)")
+                }
+                parts.append(announced)
             }
         }
         if let sub { parts.append(sub) }

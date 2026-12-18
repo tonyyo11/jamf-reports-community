@@ -117,7 +117,7 @@ struct WorkspaceMergeSheet: View {
                 }
             }
             if !plan.differingConfigKeys.isEmpty {
-                Text(L("These settings differ, and this workspace's values stay: \(plan.differingConfigKeys.map(Self.full).joined(separator: ", "))"))
+                Text(L("These settings differ, and this workspace's values stay: \(Localization.joined(plan.differingConfigKeys.map(Self.full)))"))
                     .font(.caption).foregroundStyle(Theme.Text.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

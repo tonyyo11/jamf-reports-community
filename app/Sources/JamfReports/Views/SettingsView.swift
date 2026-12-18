@@ -849,7 +849,7 @@ struct SettingsView: View {
     /// with the position, so it never reads as the opposite of the switch's label.
     nonisolated static func skipExpensiveSubtitle(skipping: Bool) -> String {
         let kinds = ReportEngine.expensivePerDeviceKinds.sorted()
-        let list = L("\(kinds.count) per-device commands (\(kinds.joined(separator: ", ")))")
+        let list = L("\(kinds.count) per-device commands (\(Localization.joined(kinds)))")
         if skipping {
             return L("On: manual refreshes skip the \(list), so the screens built on them keep their last cached values until a collect runs them. Scheduled collects still run them.")
         }
@@ -1181,7 +1181,7 @@ struct SettingsView: View {
 
     /// The tabs no switch can hide, as the sidebar names them, in sidebar order.
     nonisolated static var coreTabNames: String {
-        Tab.sidebarOrder.filter(\.isCoreTab).map(\.label).joined(separator: ", ")
+        Localization.joined(Tab.sidebarOrder.filter(\.isCoreTab).map(\.label))
     }
 
     /// The sidebar's own groups less the tabs that cannot be hidden and those the workspace

@@ -23,6 +23,7 @@ config.yaml and every config key, command, flag, path and file name, anything in
 | sheet (workbook) | feuille | hoja | Tabellenblatt | planilha | foglio | シート |
 | generate | générer | generar | erstellen | gerar | generare | 生成 |
 | run (noun) | exécution | ejecución | Lauf | execução | esecuzione | 実行 |
+| Outreach (screen) | relance | contacto | Kontaktaufnahme | contato | contatto | アウトリーチ |
 | schedule (noun) | planification | programación | Zeitplan | agendamento | pianificazione | スケジュール |
 | background item | élément en arrière-plan | elemento en segundo plano | Hintergrundobjekt | item em segundo plano | elemento in background | バックグラウンド項目 |
 | backup | sauvegarde | copia de seguridad | Backup | backup | backup | バックアップ |

@@ -273,7 +273,7 @@ final class SecurityCloudPartTests: XCTestCase {
     func testTheHeaderListsThePlatformsJamfNamesMostRowsFirst() {
         let list = [row("a", "HIGH", os: "iPadOS"), row("b", "LOW", os: "macOS"),
                     row("c", "LOW", os: "macOS"), row("d", "LOW", os: nil)]
-        XCTAssertEqual(make(read: .rows(list)).coversLine, "Covers: macOS, iPadOS")
+        XCTAssertEqual(make(read: .rows(list)).coversLine, "Covers: macOS and iPadOS")
         XCTAssertNil(make(read: .rows([row("a", "HIGH", os: nil)])).coversLine)
         XCTAssertNil(make(read: .notCollected(.neverCollected)).coversLine)
     }

@@ -32,7 +32,7 @@ extension OverviewView {
 
     private var heavyTierStaleMessage: String {
         let tiers = workspace.staleHeavyTiers
-        let names = tiers.map(\.displayName).joined(separator: " and ")
+        let names = Localization.joined(tiers.map(\.displayName))
         // All stale tiers produced no data in a recent collect → "missing"
         // would contradict the just-succeeded collection (#181 field report).
         if !tiers.isEmpty, workspace.heavyTiersWithNoData.isSuperset(of: tiers) {

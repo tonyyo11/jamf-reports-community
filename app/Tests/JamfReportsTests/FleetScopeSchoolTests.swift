@@ -251,7 +251,8 @@ final class FleetScopeSchoolTests: XCTestCase {
         let note = "2 unmanaged Macs are left out of these figures. "
             + "1 Mac reports no managed state and is counted. "
             + "1 unmanaged mobile device is left out of these figures. "
-            + "1 mobile device reports no managed state and is counted."
+            + "1 mobile device reports no managed state and is counted. "
+            + "1 unmanaged device of no known platform is left out of these figures."
         let book = try workbook(exclude: true)
         for tab in ["Device Inventory", "OS Versions", "Device Status", "Stale Devices"] {
             XCTAssertTrue(cells(tab, in: book).contains(note), tab)

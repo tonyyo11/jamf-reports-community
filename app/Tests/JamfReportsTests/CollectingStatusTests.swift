@@ -132,7 +132,7 @@ final class CollectingStatusTests: XCTestCase {
         let next = now.addingTimeInterval(3600)
         let facts = [
             "last collect \(CollectingStatus.relative(written, now: now))",
-            "sources: 2 cached, 1 missing",
+            "sources: 2 cached and 1 missing",
             "next due at or after \(FileDisplay.date(next))",
             "Mac-2 is running collect in this shared workspace.",
         ]

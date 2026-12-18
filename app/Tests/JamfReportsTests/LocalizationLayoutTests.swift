@@ -94,6 +94,17 @@ final class LocalizationLayoutTests: XCTestCase {
         .padding(Theme.Metrics.pagePadH)
     }
 
+    /// A page is laid out at most this tall, and its PNG holds at most the top `maxPNGHeight`
+    /// points: a bitmap of 12,000 points aborted the test process.
+    private static let maxPageHeight: CGFloat = 20_000
+    private static let maxPNGHeight: CGFloat = 6000
+
+    /// The tallest scroll content under `view`, or 0 when nothing scrolls.
+    private static func contentHeight(of view: NSView) -> CGFloat {
+        let own = (view as? NSScrollView)?.documentView?.frame.height ?? 0
+        return view.subviews.reduce(own) { max($0, contentHeight(of: $1)) }
+    }
+
     func testEveryTabFitsAtTheMinimumWidthInEveryLanguage() throws {
         let environment = ProcessInfo.processInfo.environment
         let out = URL(fileURLWithPath: environment["JRC_PREVIEW_OUT"]
@@ -139,37 +150,59 @@ final class LocalizationLayoutTests: XCTestCase {
                    ("collecting-worst", AnyView(Self.worstCollectingLine), workspace),
                    ("changes-mobile-worst", AnyView(Self.worstMobileChanges), workspace)]
             for (name, view, workspace) in pages {
-                let page = view
-                    .environment(workspace)
-                    .environment(\.locale, Locale(identifier: language))
-                    .environment(\.colorScheme, .dark)
-                    .background(Theme.Colors.winBG)
-                let controller = NSHostingController(rootView: AnyView(page))
-                controller.sizingOptions = []
-                let host = controller.view
-                host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
-                let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
-                                      backing: .buffered, defer: false)
-                window.contentViewController = controller
-                host.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-                host.layoutSubtreeIfNeeded()
-                let needed = controller.sizeThatFits(
-                    in: NSSize(width: width, height: .greatestFiniteMagnitude)).width
-                // English is the baseline, measured but not judged.
-                if language == "en" {
-                    englishWidth[name] = needed
-                } else if needed > max(width, englishWidth[name] ?? width) + 1 {
-                    overflows.append("\(language) \(name): \(Int(needed)) pt, "
-                        + "English \(Int(englishWidth[name] ?? 0)) pt")
+                // Each page's SwiftUI graph is freed before the next: tall pages otherwise
+                // exhaust the graph's tables and abort the process.
+                try autoreleasepool {
+                    let page = view
+                        .environment(workspace)
+                        .environment(\.locale, Locale(identifier: language))
+                        .environment(\.colorScheme, .dark)
+                        .background(Theme.Colors.winBG)
+                    let controller = NSHostingController(rootView: AnyView(page))
+                    controller.sizingOptions = []
+                    let host = controller.view
+                    host.frame = NSRect(x: 0, y: 0, width: width, height: 900)
+                    let window = NSWindow(contentRect: host.frame, styleMask: [.borderless],
+                                          backing: .buffered, defer: false)
+                    window.contentViewController = controller
+                    host.layoutSubtreeIfNeeded()
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+                    host.layoutSubtreeIfNeeded()
+                    // A page taller than the frame scrolls, so its lower tables are neither
+                    // laid out nor drawn: grow the frame to the scroll content, lay out again.
+                    let content = Self.contentHeight(of: host)
+                    let tall = min(content, Self.maxPageHeight)
+                    if content > Self.maxPageHeight {
+                        print("layout \(language) \(name): \(Int(content)) pt of content, "
+                            + "laid out to \(Int(Self.maxPageHeight)) pt")
+                    }
+                    if tall > host.frame.height {
+                        window.setContentSize(NSSize(width: width, height: tall))
+                        host.frame = NSRect(x: 0, y: 0, width: width, height: tall)
+                        host.layoutSubtreeIfNeeded()
+                        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+                        host.layoutSubtreeIfNeeded()
+                    }
+                    let needed = controller.sizeThatFits(
+                        in: NSSize(width: width, height: .greatestFiniteMagnitude)).width
+                    // English is the baseline, measured but not judged.
+                    if language == "en" {
+                        englishWidth[name] = needed
+                    } else if needed > max(width, englishWidth[name] ?? width) + 1 {
+                        overflows.append("\(language) \(name): \(Int(needed)) pt, "
+                            + "English \(Int(englishWidth[name] ?? 0)) pt")
+                    }
+                    // The hosting view is flipped: y 0 is the top of the page.
+                    let shot = NSRect(x: 0, y: 0, width: width,
+                                      height: min(host.bounds.height, Self.maxPNGHeight))
+                    if let rep = host.bitmapImageRepForCachingDisplay(in: shot) {
+                        host.cacheDisplay(in: shot, to: rep)
+                        try rep.representation(using: .png, properties: [:])?
+                            .write(to: out.appendingPathComponent(
+                                "\(language)-\(name).png"))
+                    }
+                    window.contentViewController = nil
                 }
-                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    try rep.representation(using: .png, properties: [:])?
-                        .write(to: out.appendingPathComponent(
-                            "\(language)-\(name).png"))
-                }
-                window.contentViewController = nil
             }
         }
         Self.replacement = nil

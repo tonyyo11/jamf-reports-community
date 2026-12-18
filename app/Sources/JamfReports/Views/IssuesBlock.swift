@@ -104,7 +104,7 @@ enum IssuesBlockText {
 
     static func notCollected(_ figures: [IssueFigure]) -> String? {
         figures.isEmpty ? nil
-            : L("Not collected in this workspace: \(figures.map(title).joined(separator: ", "))")
+            : L("Not collected in this workspace: \(Localization.joined(figures.map(title)))")
     }
 
     static var rulesUnreadable: String {

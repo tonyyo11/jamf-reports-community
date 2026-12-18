@@ -19,7 +19,8 @@ extension FleetScopeNote {
             wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
                 + wholeFleet,
             macsAbsent: !hasMacs && recorded.macsKey == nil,
-            mobileUncounted: hasMobile && recorded.mobileKey == nil)
+            mobileUncounted: hasMobile && recorded.mobileKey == nil,
+            macsLeftOutNoBinary: recorded.macsLeftOutNoBinary)
     }
 
     /// The note a run supports, with the Macs its join could not place, which the day's marker
@@ -58,6 +59,38 @@ extension FleetScopeNote {
             mobileUncounted: leftOut == nil)
     }
 
+    /// The note for a match share (Protect's, Security Cloud's): the share counts every device in
+    /// the inventory, unmanaged ones included, since the match is built over the whole
+    /// inventory, while the counts beside it follow the scope. It names `figure` as the whole-fleet
+    /// one and how many unmanaged Macs (and, unless `macsOnly`, mobile devices) the scoped counts
+    /// leave out. nil with the switch off.
+    static func matchShare(
+        devices: [FleetDevice], scope: FleetScope, figure: String, macsOnly: Bool
+    ) -> FleetScopeNote? {
+        if scope.unreadable { return scope.unreadableNote }
+        guard scope.excludesUnmanaged else { return nil }
+        // A group where no device reports a managed state has nothing to leave out: its count
+        // is uncounted, never 0 (as `mobileList`), and the devices are named as kept.
+        func leftOut(_ belongs: (FleetDevice) -> Bool) -> (present: Bool, count: Int?, unknown: Int) {
+            let members = devices.filter(belongs)
+            let unknown = members.filter { device in
+                guard case .value? = device.readings[.managed] else { return true }
+                return false
+            }.count
+            let out = unknown < members.count ? members.filter { !scope.keeps($0) }.count : nil
+            return (!members.isEmpty, out, unknown)
+        }
+        let macs = leftOut { $0.platform == .macOS }
+        let mobile = macsOnly ? (present: false, count: nil, unknown: 0)
+            : leftOut { $0.platform != .macOS }
+        return FleetScopeNote(
+            macsLeftOut: macs.count, mobileLeftOut: mobile.present ? mobile.count : nil,
+            macsUnknown: macs.present ? macs.unknown : nil,
+            mobileUnknown: mobile.present ? mobile.unknown : nil,
+            wholeFleetFigures: [figure], macsAbsent: !macs.present,
+            mobileUncounted: mobile.present && mobile.count == nil)
+    }
+
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
     /// agent coverage, patch compliance, the compliance benchmark and P0 and P1 action items.
     /// A report names them as one list; a day names the ones it has (`DailySummary.scopeNote`).
@@ -77,6 +110,11 @@ extension FleetScopeNote {
         var lines: [String] = []
         if !macsAbsent { lines += macSentences }
         lines += mobileSentences
+        if let other = unplatformedLeftOut, other > 0 {
+            lines.append(other == 1
+                ? L("\(other) unmanaged device of no known platform is left out of these figures.")
+                : L("\(other) unmanaged devices of no known platform are left out of these figures."))
+        }
         if !wholeFleetFigures.isEmpty {
             lines.append(L("These figures count every device, unmanaged ones included: \(Localization.joined(wholeFleetFigures))."))
         }
@@ -101,6 +139,11 @@ extension FleetScopeNote {
             lines.append(macs == 1
                 ? L("\(macs) unmanaged Mac is left out of these figures.")
                 : L("\(macs) unmanaged Macs are left out of these figures."))
+            if let noBinary = macsLeftOutNoBinary, noBinary > 0, macs > 0 {
+                lines.append(noBinary == 1
+                    ? L("\(noBinary) of them has no Jamf binary and stays under Outreach.")
+                    : L("\(noBinary) of them have no Jamf binary and stay under Outreach."))
+            }
         } else {
             lines.append(L("Unmanaged Macs could not be counted this run."))
         }
@@ -154,6 +197,10 @@ extension FleetScopeNote {
             .compactMap { name, value in value.flatMap { $0 > 0 ? "\(name) \($0)" : nil } }
         if !kept.isEmpty { line += "; kept with no managed state: " + kept.joined(separator: ", ") }
         if let unmatched, unmatched > 0, !macsAbsent { line += "; kept unmatched: Macs \(unmatched)" }
+        if let noBinary = macsLeftOutNoBinary, noBinary > 0, !macsAbsent {
+            line += "; of the Macs, no Jamf binary: \(noBinary)"
+        }
+        if let other = unplatformedLeftOut, other > 0 { line += "; no known platform: \(other)" }
         let unread = unreadableSources.map(\.rawValue).sorted()
         if !unread.isEmpty { line += "; could not read: " + unread.joined(separator: ", ") }
         return line

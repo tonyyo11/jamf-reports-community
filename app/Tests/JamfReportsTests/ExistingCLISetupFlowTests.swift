@@ -46,7 +46,7 @@ final class ExistingCLISetupFlowTests: XCTestCase {
             root: "/Volumes/Team/Jamf-Reports", profiles: ["prod", "dev"]
         )
         XCTAssertTrue(message.contains("/Volumes/Team/Jamf-Reports/prod/config.yaml"))
-        XCTAssertTrue(message.contains("prod, dev"))
+        XCTAssertTrue(message.contains("prod and dev"))
         // No configured profile at all still yields a path the operator can check.
         let bare = ExistingCLISetupFlow.missingWorkspaceMessage(root: "/tmp/r", profiles: [])
         XCTAssertTrue(bare.contains("/tmp/r/<profile>/config.yaml"))
