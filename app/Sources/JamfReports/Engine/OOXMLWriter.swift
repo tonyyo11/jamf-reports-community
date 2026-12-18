@@ -947,14 +947,17 @@ final class Workbook: @unchecked Sendable {
 
 extension Worksheet {
     /// Write a two-row title/subtitle header and return the next data row index.
-    /// Mirrors the Python `_write_sheet_header` function exactly.
+    /// Mirrors the Python `_write_sheet_header` function exactly. `scope` is what the fleet scope
+    /// left out of this sheet's device figures, written beside the site note in the blank row.
     @discardableResult
-    func writeSheetHeader(title: String, subtitle: String, ncols: Int = 8) -> Int {
+    func writeSheetHeader(
+        title: String, subtitle: String, ncols: Int = 8, scope: String? = nil
+    ) -> Int {
         mergeRange(firstRow: 0, firstCol: 0, lastRow: 0, lastCol: ncols - 1,
                    value: title, format: .title)
         mergeRange(firstRow: 1, firstCol: 0, lastRow: 1, lastCol: ncols - 1,
                    value: subtitle, format: .subtitle)
-        writeSiteScopeNote(row: 2)
+        writeSiteScopeNote(row: 2, extra: scope)
         return 3
     }
 }

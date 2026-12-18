@@ -188,7 +188,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
         XCTAssertEqual(
             try occurrences(of: "partitionDevices("), [
                 "Engine/SchoolDashboard.swift": 1, "Services/SchoolFleetService.swift": 1,
+                "Services/SchoolFleetService+Scope.swift": 1,
             ],
-            "the workbook's helper and the definition: a new device list goes through one of them")
+            "the workbook's helper, the definition and the tab note's counts: a new device list goes through one of them")
     }
 }

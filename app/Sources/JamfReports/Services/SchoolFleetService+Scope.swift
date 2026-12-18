@@ -48,3 +48,27 @@ extension SchoolFleetService.Snapshot {
             leftOut: anyFlag ? devices.count - counted.devices.count : nil)
     }
 }
+
+extension SchoolFleetService {
+    /// What the scope left out of a School device list, the Macs and the other platforms apart,
+    /// for a tab's note. nil with the switch off. A population with no device is absent (no
+    /// sentence), and one where no device reports a managed state is uncounted, never 0.
+    static func scopeNote(rows: [[String: Any]], scope: FleetScope) -> FleetScopeNote? {
+        guard scope.excludesUnmanaged else { return nil }
+        func population(
+            _ belongs: (String) -> Bool
+        ) -> (present: Bool, leftOut: Int?, unknown: Int) {
+            let part = partitionDevices(
+                rows.filter { belongs(platform(ofOS: text($0, "os"))) }, scope: scope)
+            return (!part.members.isEmpty || part.leftOut != nil, part.leftOut,
+                    part.members.filter { managedFlag($0) == nil }.count)
+        }
+        let macs = population { $0 == "macOS" }
+        let mobile = population { !["macOS", "Unknown"].contains($0) }
+        return FleetScopeNote(
+            macsLeftOut: macs.leftOut, mobileLeftOut: mobile.leftOut,
+            macsUnknown: macs.present ? macs.unknown : nil,
+            mobileUnknown: mobile.present ? mobile.unknown : nil,
+            macsAbsent: !macs.present, mobileUncounted: mobile.present && mobile.leftOut == nil)
+    }
+}

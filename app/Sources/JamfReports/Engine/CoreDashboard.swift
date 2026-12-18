@@ -43,6 +43,11 @@ struct CoreDashboard: Sendable {
     /// with the switch off, so a report with it off reads nothing extra.
     private let scopeRunCache = OnceCache<SummaryScopeRun?>()
     var scopeRun: SummaryScopeRun? { scopeRunCache.value { makeScopeRun() } }
+    private let scopeNoteCache = OnceCache<FleetScopeNote?>()
+    /// What the scope left out, for the cells and prompts that say so; nil with the switch off.
+    var scopeNote: FleetScopeNote? { scopeNoteCache.value { makeScopeNote() } }
+    /// The same in English, written under a sheet's title; nil with the switch off.
+    var scopeNoteText: String? { scopeNote?.englishText }
 
     init(
         config: ReportConfig,
@@ -262,7 +267,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Security Posture"),
                                       subtitle: snapshotSubtitle(names: ["security"], generated: ts),
-                                      ncols: 5)
+                                      ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 12)
@@ -838,7 +843,7 @@ struct CoreDashboard: Sendable {
                                       subtitle: snapshotSubtitle(
                                           names: ["device-compliance", "device_compliance"],
                                           generated: ts),
-                                      ncols: 5)
+                                      ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 16)
         ws.setColumnWidth(2, 2, 10)
@@ -1201,7 +1206,7 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Fleet Summary")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Fleet Summary"),
-                                      subtitle: "Generated: \(ts)", ncols: 3)
+                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 20)
@@ -1309,7 +1314,7 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Inventory")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Inventory"),
-                                      subtitle: "Generated: \(ts)", ncols: 20)
+                                      subtitle: "Generated: \(ts)", ncols: 20, scope: scopeNoteText)
 
         var summaryPairs: [(String, Any)] = [
             ("Total Mobile Devices", summary.total),
@@ -1481,7 +1486,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Check-in Health"),
             subtitle: "\(ruleSubtitle(overdueRule, window: "Threshold")) | Generated: \(ts)",
-            ncols: 6)
+            ncols: 6, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 18)
         ws.setColumnWidth(2, 2, 18)
@@ -1724,7 +1729,8 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
-            subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2)
+            subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2,
+            scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 14)
 
@@ -1915,7 +1921,7 @@ struct CoreDashboard: Sendable {
     /// row with the same id, or from the devices-list alone. Fields are read through
     /// `MobileFleetService`, so the workbook and the mobile screens agree. A blank
     /// string means the snapshot does not report the field.
-    private func normalizeMobileInventory() -> [[String: Any]] {
+    func normalizeMobileInventory() -> [[String: Any]] {
         let rich = loadMobileInventoryRows()
         let light = loadLatestTyped(
             names: ["mobile-devices-list", "mobile_devices_list"],
@@ -2844,8 +2850,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Device Security State"),
             subtitle: "Source: computers (security sections) | Generated: \(ts)",
-            ncols: 7
-        )
+            ncols: 7, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 18)
         ws.setColumnWidth(2, 6, 16)
@@ -2945,7 +2950,7 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Supervision Status")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Supervision Status"),
-                                      subtitle: "Generated: \(ts)", ncols: 5)
+                                      subtitle: "Generated: \(ts)", ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 22)
         ws.setColumnWidth(1, 4, 16)
 
@@ -3144,6 +3149,9 @@ struct CoreDashboard: Sendable {
         /// Values P0 and P1 leave out because Jamf did not report them.
         var p0NotReported: Int?
         var p1NotReported: Int?
+        /// What the fleet scope left out, in English; nil with the switch off. The sheet's row
+        /// and the model's prompt read this one string.
+        var scopeNote: String?
     }
 
     /// Assemble `ExecutiveSummaryMetrics` from the cached jamf-cli snapshots in `dataDir`.
@@ -3153,6 +3161,7 @@ struct CoreDashboard: Sendable {
         applySecurityMetrics(to: &m)
         applyPatchMetric(to: &m)
         applyStaleAndManaged(to: &m)
+        m.scopeNote = scopeNoteText
         return m
     }
 
@@ -3338,6 +3347,9 @@ struct CoreDashboard: Sendable {
             ("Total Computers", fmtInt(m.totalDevices)),
             m.unmanagedLeftOut.map { ("Unmanaged Left Out", fmtInt($0)) }
                 ?? ("Managed Devices", fmtInt(m.managedCount)),
+        ]
+        if let note = m.scopeNote { metricRows.append(("Unmanaged Devices", note)) }
+        metricRows += [
             ("Patch Fleet Compliance", fmtPct(m.patchFleetCompliancePct)),
             ("FileVault Coverage", fmtPct(m.fileVaultPct)),
             ("SIP Coverage", fmtPct(m.sipPct)),
@@ -3441,7 +3453,7 @@ struct CoreDashboard: Sendable {
         // Generation metadata block
         let profile = provenance?.profile
         let cliVersion = provenance?.jamfCLIVersion ?? "unknown"
-        let metadataRows: [(String, String)] = [
+        var metadataRows: [(String, String)] = [
             ("Generated", ts),
             ("Profile", (profile?.isEmpty ?? true) ? "default" : (profile ?? "default")),
             ("jamf-cli version", cliVersion),
@@ -3450,6 +3462,7 @@ struct CoreDashboard: Sendable {
             ("Operator", provenance?.operatorUserHost ?? "—"),
             ("Enrolled Devices", "see Fleet Overview sheet"),
         ]
+        if let note = scopeNoteText { metadataRows.append(("Unmanaged Devices", note)) }
         ws.write("Field", row: row, col: 0, format: .header)
         ws.write("Value", row: row, col: 1, format: .header)
         row += 1
@@ -3603,7 +3616,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         let framework = config.compliance?.resolvedFramework ?? ""
         var row = ws.writeSheetHeader(title: t("Compliance Posture"),
-                                      subtitle: "Generated: \(ts)", ncols: 3)
+                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 10)

@@ -90,7 +90,8 @@ final class FleetScopeSchoolTests: XCTestCase {
         XCTAssertEqual(kept.fleetScope, RecordedFleetScope(
             key: RecordedFleetScope.unmanagedOut, macsKey: RecordedFleetScope.unmanagedOut,
             mobileKey: RecordedFleetScope.unmanagedOut, macsBase: "school-devices",
-            securityWholeFleet: false, macsLeftOut: 2, mobileLeftOut: 1, macsUnknown: 1))
+            securityWholeFleet: false, macsLeftOut: 2, mobileLeftOut: 1, macsUnknown: 1,
+            mobileUnknown: 1))
         XCTAssertEqual(
             kept.osVersionCounts?.filter { $0.key.hasPrefix("macOS") }.values.reduce(0, +), 4,
             "the OS maps count the kept Macs")
@@ -217,6 +218,20 @@ final class FleetScopeSchoolTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(versions.firstIndex(of: "macOS 26").map { versions[$0 + 1] }), "4")
         XCTAssertEqual(cells("Users", in: book).filter { $0.hasPrefix("school-user-") }.count, 4,
                        "users have no managed state; only the trashed one is apart")
+    }
+
+    func testTheDeviceTabsSayWhatWasLeftOutMacsAndMobileApartAndTheUsersTabSaysNothing() throws {
+        let note = "2 unmanaged Macs are left out of these figures. "
+            + "1 Mac reports no managed state and is counted. "
+            + "1 unmanaged mobile device is left out of these figures. "
+            + "1 mobile device reports no managed state and is counted."
+        let book = try workbook(exclude: true)
+        for tab in ["Device Inventory", "OS Versions", "Device Status", "Stale Devices"] {
+            XCTAssertTrue(cells(tab, in: book).contains(note), tab)
+        }
+        XCTAssertFalse(cells("Users", in: book).contains(note))
+        let off = try workbook(exclude: false)
+        XCTAssertFalse(cells("Device Inventory", in: off).contains { $0.contains("left out") })
     }
 
     // MARK: One answer on every surface

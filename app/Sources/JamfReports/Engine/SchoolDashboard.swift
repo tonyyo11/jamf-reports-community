@@ -37,6 +37,16 @@ struct SchoolDashboard: Sendable {
         return SchoolFleetService.partitionDevices(flattenSchoolList(raw), scope: fleetScope)
     }
 
+    /// What the scope left out of the device tabs, Macs and mobile devices apart, in English for
+    /// the row under each tab's title; nil with the switch off or no device list.
+    private func scopeNoteText() -> String? {
+        guard fleetScope.excludesUnmanaged,
+              let raw = try? loadSchoolJSON(names: ["school-devices", "school_devices"])
+        else { return nil }
+        return SchoolFleetService.scopeNote(rows: flattenSchoolList(raw), scope: fleetScope)?
+            .englishText
+    }
+
     // MARK: - writeAll
 
     /// Write all Jamf School sheets; skip missing snapshots, collect unexpected failures.
@@ -505,7 +515,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "Device Inventory",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 10
+            ncols: 10,
+            scope: scopeNoteText()
         )
         // The scan's columns come last, so no existing column moves; blank when the device
         // was not scanned or the scan is missing or unreadable.
@@ -548,7 +559,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "OS Versions",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 2
+            ncols: 2,
+            scope: scopeNoteText()
         )
         ws.write("OS Version", row: row, col: 0, format: .header)
         ws.write("Count", row: row, col: 1, format: .header)
@@ -581,7 +593,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "Device Status",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 2
+            ncols: 2,
+            scope: scopeNoteText()
         )
         ws.write("Status", row: row, col: 0, format: .header)
         ws.write("Count", row: row, col: 1, format: .header)
@@ -624,7 +637,8 @@ struct SchoolDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: "Stale Devices (>\(staleThreshold) days)",
             subtitle: "Generated: \(ISO8601Time.string(now))",
-            ncols: 4
+            ncols: 4,
+            scope: scopeNoteText()
         )
         let hdrs = ["Device Name", "Serial", "Last Checkin", "Days Since Checkin"]
         for (col, h) in hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }

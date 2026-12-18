@@ -56,12 +56,10 @@ extension CoreDashboard {
         macScope.keptComputers(rows, keys: macKeys)
     }
 
-    /// The mobile inventory rows a figure counts, by their `Managed` cell (Yes, No or blank for
-    /// unknown). `leftOut` is nil with the switch off and when no row carries the flag: the
-    /// count could not be made, which is not zero.
-    func keptMobile(_ rows: [[String: Any]]) -> (kept: [[String: Any]], leftOut: Int?) {
-        let scope = fleetScope
-        guard scope.excludesUnmanaged else { return (rows, nil) }
+    /// The mobile inventory rows split by their `Managed` cell (Yes, No or blank for unknown).
+    private func mobileSplit(
+        _ rows: [[String: Any]]
+    ) -> (kept: [[String: Any]], leftOut: Int, unknown: Int) {
         func managed(_ row: [String: Any]) -> Bool? {
             switch row["Managed"] as? String {
             case "Yes": true
@@ -69,8 +67,29 @@ extension CoreDashboard {
             default: nil
             }
         }
-        let split = scope.partition(rows, managed: managed)
+        return fleetScope.partition(rows, managed: managed)
+    }
+
+    /// The mobile inventory rows a figure counts. `leftOut` is nil with the switch off and when
+    /// no row carries the flag: the count could not be made, which is not zero.
+    func keptMobile(_ rows: [[String: Any]]) -> (kept: [[String: Any]], leftOut: Int?) {
+        guard fleetScope.excludesUnmanaged else { return (rows, nil) }
+        let split = mobileSplit(rows)
         return (split.kept, split.unknown == rows.count ? nil : split.leftOut)
+    }
+
+    /// What the scope left out of this report's figures: the Mac counts the summary records,
+    /// and the mobile rows split as the mobile tabs split them. nil with the switch off.
+    func makeScopeNote() -> FleetScopeNote? {
+        guard let run = scopeRun else { return nil }
+        let rows = normalizeMobileInventory()
+        var note = FleetScopeNote(
+            recorded: run.recorded, hasMacs: run.wholeMacs > 0, hasMobile: !rows.isEmpty)
+        let mobile = keptMobile(rows)
+        note?.mobileLeftOut = mobile.leftOut
+        note?.mobileUnknown = rows.isEmpty ? nil : mobileSplit(rows).unknown
+        note?.mobileUncounted = !rows.isEmpty && mobile.leftOut == nil
+        return note
     }
 
     typealias SecurityBasis = ReportEngine.SecurityBasis

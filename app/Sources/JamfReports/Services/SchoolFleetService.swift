@@ -32,10 +32,7 @@ enum SchoolFleetService {
 
         /// The platform word in `os` ("iOS", "iPadOS", "macOS", "tvOS"), or "Unknown". A value the
         /// summary compares, so it stays English; a view shows it through `LShown`.
-        var platform: String {
-            let word = os.prefix { !$0.isNumber && $0 != " " }
-            return word.isEmpty ? "Unknown" : String(word)
-        }
+        var platform: String { SchoolFleetService.platform(ofOS: os) }
 
         /// Whole days since the last check-in, or nil when it is unknown.
         func daysSinceCheckin(now: Date) -> Int? {
@@ -48,6 +45,12 @@ enum SchoolFleetService {
             lastCheckin.map { SchoolFleetService.isStale(lastCheckin: $0, atDays: days, now: now) }
                 ?? false
         }
+    }
+
+    /// The platform word of an `os` text ("iOS 27.0.1" is "iOS"), or "Unknown".
+    static func platform(ofOS os: String) -> String {
+        let word = os.prefix { !$0.isNumber && $0 != " " }
+        return word.isEmpty ? "Unknown" : String(word)
     }
 
     /// A School device last seen MORE than `days` whole days before `now`: the one stale rule
@@ -353,7 +356,7 @@ enum SchoolFleetService {
     }
 
     /// The first key holding a string or number, as text; "" when none does.
-    private static func text(_ row: [String: Any], _ keys: String...) -> String {
+    static func text(_ row: [String: Any], _ keys: String...) -> String {
         for key in keys {
             if let s = row[key] as? String { return s }
             // `is Bool` is also true for a JSON 0 or 1, so test the CF type instead.
