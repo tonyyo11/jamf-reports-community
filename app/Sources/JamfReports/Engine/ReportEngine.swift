@@ -991,9 +991,7 @@ struct ReportEngine: Sendable {
         var scopeRun = SummaryScopeRun(
             scope: scope, keys: scopeKeys, aggregate: totalDevices,
             base: totalFromSecurity ? "security" : "inventory-summary",
-            overview: scope.excludesUnmanaged
-                ? Self.overviewRows(
-                    dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now) : nil)
+            overview: scope.excludesUnmanaged ? SummaryScopeRun.overviewRows(dataDir: dataDir) : nil)
         scopeRun.mobileKey = mobileKey
         scopeRun.mobileLeftOut = mobileLeftOut
         scopeRun.mobileUnknown = mobileUnknown

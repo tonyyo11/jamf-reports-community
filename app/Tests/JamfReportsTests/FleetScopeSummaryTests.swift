@@ -181,6 +181,16 @@ final class FleetScopeSummaryTests: XCTestCase {
         XCTAssertEqual(kept.actionItemsP1, whole.actionItemsP1)
     }
 
+    func testNoOverviewMeansTheBaseIsUnknownAndTheMacsAreNotCounted() throws {
+        try FileManager.default.removeItem(
+            at: dataDir.appendingPathComponent("overview", isDirectory: true))
+        let kept = try summary(config: on)
+        XCTAssertEqual(kept.totalDevices, 30, "the aggregate stands: whole fleet")
+        let scope = try XCTUnwrap(kept.fleetScope)
+        XCTAssertNil(scope.macsKey, "subtracting 4 could remove them twice")
+        XCTAssertNil(scope.macsLeftOut)
+    }
+
     func testMoreRowsLeftOutThanTheAggregateHoldsIsNotCountedNotZero() throws {
         var security = try XCTUnwrap(fixture("security") as? [[String: Any]])
         var summaryRow = security[0]

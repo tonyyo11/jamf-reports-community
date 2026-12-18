@@ -114,7 +114,9 @@ struct FleetScope: Sendable, Equatable {
     /// login can read; `overview` is the same run's `pro overview` rows. Whether the aggregate
     /// already leaves unmanaged Macs out is read from those rows, never passed in: it does when
     /// Jamf reports unmanaged Macs and the aggregate equals Managed Computers, and then nothing
-    /// is subtracted (they would be removed twice). More rows left out than the aggregate holds
+    /// is subtracted (they would be removed twice). With Macs left out and no readable overview
+    /// the base is unknown, so the kept total is nil too: subtracting could remove them twice
+    /// and not subtracting could leave them in. More rows left out than the aggregate holds
     /// means the two disagree: the kept total is nil (a dash and the unreadable caption), never
     /// a clamped zero.
     static func keptMacTotal(
@@ -122,6 +124,9 @@ struct FleetScope: Sendable, Equatable {
     ) -> MacTotals {
         let managed = SiteScope.fleetTotal(overview, resource: "Managed Computers")
         let unmanaged = SiteScope.fleetTotal(overview, resource: "Unmanaged Computers")
+        if macsLeftOut > 0, managed == nil || unmanaged == nil {
+            return MacTotals(kept: nil, wholeFleet: aggregate, aggregateAlreadyExcluded: false)
+        }
         let alreadyExcluded = unmanaged.map { $0 > 0 } == true && managed == aggregate
         if alreadyExcluded {
             return MacTotals(

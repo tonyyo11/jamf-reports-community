@@ -173,7 +173,7 @@ extension HtmlReport {
             rows("Profile status", ["profile-status"]), uniqueKey: "unique_profiles")
         inputs.appStatus = failureReport(
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
-        inputs.deviceCompliance = rows("Device compliance", ["device-compliance"])
+        inputs.deviceCompliance = rows("Device compliance", CoreDashboard.complianceKinds)
         inputs.patchFailures = rows(
             "Patch device failures", ["patch-device-failures", "patch-failures"])
         inputs.updateFailures = Self.updateFailureRows(
@@ -203,7 +203,7 @@ extension HtmlReport {
             inputs.protectAgents = loadProtectAgents()
         }
         inputs.computers = resolvingLocationNames(
-            rows("Computers", ["computers", "computers-inventory"]),
+            rows("Computers", CoreDashboard.computersKinds),
             buildings: buildings, departments: departments)
 
         let secSummary = inputs.security.first { $0["section"] as? String == "summary" }

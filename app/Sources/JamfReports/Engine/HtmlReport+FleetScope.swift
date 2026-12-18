@@ -33,9 +33,9 @@ extension HtmlReport {
         guard scope.excludesUnmanaged else { return nil }
         let keys = scope.unmanagedKeys(
             computers: inputs.computers.isEmpty
-                ? scopeRows(["computers", "computers-inventory"]) : inputs.computers,
+                ? scopeRows(CoreDashboard.computersKinds) : inputs.computers,
             compliance: inputs.deviceCompliance.isEmpty
-                ? scopeRows(["device-compliance"]) : inputs.deviceCompliance)
+                ? scopeRows(CoreDashboard.complianceKinds) : inputs.deviceCompliance)
         let secData = inputs.security.first { $0["section"] as? String == "summary" }?["data"]
             as? [String: Any]
         let fromSecurity = secData.flatMap { asInt($0["total_devices"]) }

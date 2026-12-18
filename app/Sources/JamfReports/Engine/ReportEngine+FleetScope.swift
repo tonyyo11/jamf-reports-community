@@ -90,7 +90,15 @@ extension SummaryScopeRun {
             scope: scope, keys: keys(scope: scope, dataDir: dataDir),
             aggregate: securityTotal ?? inventory?.reduce(0) { $0 + $1.count } ?? 0,
             base: securityTotal != nil ? "security" : "inventory-summary",
-            overview: newest(["overview"], in: dataDir) as? [Any])
+            overview: overviewRows(dataDir: dataDir))
+    }
+
+    /// The newest `pro overview` rows of any age, past the digest's source record: the overview
+    /// is not one of its inputs, and the scope reads it only to learn what the aggregate
+    /// counted. The summary, the screens, the workbook and the HTML report all read it this way,
+    /// so one run's kept Mac total is one figure everywhere.
+    static func overviewRows(dataDir: URL) -> [Any]? {
+        newest(["overview"], in: dataDir) as? [Any]
     }
 
     /// The keys alone, for a reader that has the kept Macs decided already (the score's sources).
@@ -123,14 +131,6 @@ extension ReportEngine {
     static func snapshotRows(object: Any?) -> [[String: Any]]? {
         (object as? [[String: Any]])
             ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
-    }
-
-    /// The newest `pro overview` rows, read past the digest's source record: the overview is
-    /// not one of its inputs, and the scope reads it only to learn what the aggregate counted.
-    static func overviewRows(dataDir: URL, maxCacheAgeHours: Int, now: Date) -> [Any]? {
-        (try? loadLatestSnapshotData(
-            kind: "overview", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now))
-            .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [Any] }
     }
 
     /// The `security` counts the shares and the score are taken over. `shares` is the recounted

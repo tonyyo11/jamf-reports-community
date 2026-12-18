@@ -123,9 +123,18 @@ final class FleetScopeTests: XCTestCase {
         XCTAssertEqual(totals.kept, 560)
         XCTAssertEqual(totals.wholeFleet, 600)
         XCTAssertFalse(totals.aggregateAlreadyExcluded)
+    }
+
+    func testKeptMacTotalIsUnknownNotSubtractedWithMacsLeftOutAndNoReadableOverview() {
+        let none = FleetScope.keptMacTotal(aggregate: 600, macsLeftOut: 40, overview: nil)
+        XCTAssertNil(none.kept, "the base is unknown: subtracting could remove them twice")
+        XCTAssertEqual(none.wholeFleet, 600)
+        XCTAssertNil(FleetScope.keptMacTotal(
+            aggregate: 600, macsLeftOut: 40, overview: overview(managed: "N/A", unmanaged: "40"))
+            .kept, "an overview row that cannot be read says nothing about the base either")
         XCTAssertEqual(
-            FleetScope.keptMacTotal(aggregate: 600, macsLeftOut: 40, overview: nil).kept, 560,
-            "no overview: the aggregate is taken as the whole fleet")
+            FleetScope.keptMacTotal(aggregate: 600, macsLeftOut: 0, overview: nil).kept, 600,
+            "nothing left out: the base cannot matter")
     }
 
     func testKeptMacTotalSubtractsNothingWhenTheAggregateIsAlreadyManagedOnly() {
@@ -141,18 +150,15 @@ final class FleetScopeTests: XCTestCase {
             aggregate: 100, macsLeftOut: 0, overview: overview(managed: "100", unmanaged: "0"))
         XCTAssertEqual(zero.kept, 100)
         XCTAssertFalse(zero.aggregateAlreadyExcluded)
-        // Unreadable counts say nothing about the base: the aggregate stays the whole fleet.
-        let unreadable = FleetScope.keptMacTotal(
-            aggregate: 600, macsLeftOut: 40, overview: overview(managed: "N/A", unmanaged: "40"))
-        XCTAssertEqual(unreadable.kept, 560)
     }
 
     func testKeptMacTotalIsNilNotZeroWhenMoreRowsAreLeftOutThanTheAggregateHolds() {
-        let totals = FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 9, overview: nil)
+        let known = overview(managed: "0", unmanaged: "5")
+        let totals = FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 9, overview: known)
         XCTAssertNil(totals.kept)
         XCTAssertEqual(totals.wholeFleet, 5)
-        XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 5, overview: nil).kept, 0,
-                       "every Mac left out is a measured zero")
+        XCTAssertEqual(FleetScope.keptMacTotal(aggregate: 5, macsLeftOut: 5, overview: known).kept,
+                       0, "every Mac left out is a measured zero")
     }
 
     func testQueryScopeAddsTheKeptPredicateOnce() {
