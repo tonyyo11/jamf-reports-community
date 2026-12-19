@@ -17,6 +17,9 @@ struct EASheetWriter: Sendable {
     let serialHeader: String
     /// The run's one time, so Days Until agrees with the other tabs.
     let now: Date
+    /// The unmanaged switch is on: `ea-results` rows carry a device name only, so a tab counts every
+    /// device whatever the switch says (design Decision 4), and its sheet says so.
+    let excludesUnmanaged: Bool
 
     func write(_ ea: CustomEAConfig, entries: [EAEntry]) {
         switch ea.type {
@@ -32,9 +35,14 @@ struct EASheetWriter: Sendable {
         orgName.isEmpty ? base : "\(orgName) \u{2014} \(base)"
     }
 
+    private func wholeFleetNote(_ ea: CustomEAConfig) -> String? {
+        excludesUnmanaged ? FleetScopeNote.wholeFleet([ea.name]).englishText : nil
+    }
+
     private func writeBoolean(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
-        var row = ws.writeSheetHeader(title: title(ea.name), subtitle: ea.column, ncols: 4)
+        var row = ws.writeSheetHeader(
+            title: title(ea.name), subtitle: ea.column, ncols: 4, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 12)
 
@@ -92,7 +100,8 @@ struct EASheetWriter: Sendable {
 
     private func writePercentage(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
-        var row = ws.writeSheetHeader(title: title(ea.name), subtitle: ea.column, ncols: 4)
+        var row = ws.writeSheetHeader(
+            title: title(ea.name), subtitle: ea.column, ncols: 4, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 20)
         ws.setColumnWidth(1, 1, 12)
 
@@ -139,7 +148,8 @@ struct EASheetWriter: Sendable {
 
     private func writeVersion(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
-        var row = ws.writeSheetHeader(title: title(ea.name), subtitle: ea.column, ncols: 4)
+        var row = ws.writeSheetHeader(
+            title: title(ea.name), subtitle: ea.column, ncols: 4, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 12)
@@ -168,7 +178,8 @@ struct EASheetWriter: Sendable {
 
     private func writeText(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
-        var row = ws.writeSheetHeader(title: title(ea.name), subtitle: ea.column, ncols: 3)
+        var row = ws.writeSheetHeader(
+            title: title(ea.name), subtitle: ea.column, ncols: 3, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 12)
 
@@ -195,7 +206,8 @@ struct EASheetWriter: Sendable {
 
     private func writeDate(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
-        var row = ws.writeSheetHeader(title: title(ea.name), subtitle: ea.column, ncols: 5)
+        var row = ws.writeSheetHeader(
+            title: title(ea.name), subtitle: ea.column, ncols: 5, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 16)
         ws.setColumnWidth(2, 2, 20)
@@ -348,7 +360,8 @@ struct EASheets: Sendable {
     private var writer: EASheetWriter {
         EASheetWriter(config: config, workbook: workbook,
                       orgName: config.branding?.resolvedOrgName ?? "",
-                      deviceHeader: "Computer Name", serialHeader: "Serial Number", now: now)
+                      deviceHeader: "Computer Name", serialHeader: "Serial Number", now: now,
+                      excludesUnmanaged: FleetScope(config: config).excludesUnmanaged)
     }
 
     private func writeWarnings() {

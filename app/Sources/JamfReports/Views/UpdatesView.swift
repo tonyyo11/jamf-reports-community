@@ -12,6 +12,8 @@ struct UpdatesView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     /// Latest OS versions from cached SOFA feeds. Empty until the first collect that
     /// fetches SOFA — view renders nothing new when empty.
     @State private var sofaRows: [SOFAFeedService.OSFamilyRow] = []
@@ -25,6 +27,7 @@ struct UpdatesView: View {
                 // The demo dataset is frozen on purpose; an age warning on it is noise.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: wholeFleetNote)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("OS updates"))
             } else {
@@ -64,6 +67,7 @@ struct UpdatesView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .wholeFleetCaption(note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
