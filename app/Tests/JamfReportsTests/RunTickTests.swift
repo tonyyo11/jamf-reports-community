@@ -115,6 +115,10 @@ final class RunTickTests: XCTestCase {
         // Managed only (no store): neither recorded is no warn; both stale warns.
         XCTAssertFalse(line(wake: nil, tick: nil, store: nil).contains("[warn]"))
         XCTAssertTrue(line(wake: old, tick: old, store: nil).hasPrefix("[warn]"))
+        // A Run now stamps `lastTick` and no wake: it does not vouch for an agent whose last
+        // wake is old.
+        XCTAssertTrue(line(wake: old, tick: 120, store: old).hasPrefix("[warn]"))
+        XCTAssertTrue(line(wake: old, tick: 120, store: nil).hasPrefix("[warn]"))
     }
 
     /// A run holding the lock past ten minutes turns every wake away; those stamp only

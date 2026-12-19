@@ -8,9 +8,10 @@ enum TickerWakeCheck {
     static let staleAfter: TimeInterval = 600
 
     /// The one `ticker:` line, without a newline. Warns only when no wake is recorded and the
-    /// stored schedules are old enough to have had one: `lastTick` joins the rule because a
-    /// `schedules run` stamps it and an upgrade leaves `lastWake` nil on a working agent. A Mac
-    /// with managed schedules only has no store to date, so it warns only on two stale stamps.
+    /// stored schedules are old enough to have had one: `lastTick` stands in for a wake only
+    /// while none is recorded, since an upgrade leaves `lastWake` nil on a working agent and a
+    /// Run now stamps `lastTick` without the agent. A Mac with managed schedules only has no
+    /// store to date, so it warns only on a stale wake.
     /// `blocked` is the latest wake a run holding the lock turned away (`.tick.blocked`), which
     /// stamps neither: during a long collect it is the wake. With `wantsTicker` false (no managed
     /// policy and no hand-built schedule, as `WorkspaceStore.wantsTicker`) a silent ticker is no
@@ -29,9 +30,10 @@ enum TickerWakeCheck {
         if let wake, !stale(lastWake) { return "\(prefix), \(wake)" }
         let silent: Bool
         if let storeModified {
-            silent = stale(state.lastTick) && now.timeIntervalSince(storeModified) > staleAfter
+            silent = (lastWake != nil || stale(state.lastTick))
+                && now.timeIntervalSince(storeModified) > staleAfter
         } else {
-            silent = lastWake != nil && state.lastTick != nil && stale(state.lastTick)
+            silent = lastWake != nil && state.lastTick != nil
         }
         guard silent else { return "\(prefix), \(wake ?? "no wake recorded yet")" }
         return "[warn] \(prefix), \(wake ?? "no wake recorded"); log out and in, or restart, "

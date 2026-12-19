@@ -424,7 +424,8 @@ ten minutes).
 - `schedules list` and `capabilities` print one `ticker:` line:
   - `ticker: <status>, last wake <time>` when `lastWake` is fresh.
   - `[warn] ticker: <status>, no wake recorded` or `[warn] ticker: <status>, last wake <time>`
-    only when all three hold: `lastWake` is nil or stale, `lastTick` is nil or stale, and
+    only when all three hold: `lastWake` is nil or stale, `lastTick` is nil or stale (read only
+    while `lastWake` is nil: a Run now stamps `lastTick` and no wake), and
     `schedules.json` (`ScheduleStore.defaultURL`) was last modified more than two intervals ago.
     The warn names the fix: log out and in, or reboot.
   - Otherwise `ticker: <status>, no wake recorded yet`, with no warn.
