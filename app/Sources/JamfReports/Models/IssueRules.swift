@@ -88,6 +88,8 @@ enum IssueFigure: String, CaseIterable, Sendable {
     /// percentage cannot be compared with a list count. On current OS opens the devices behind.
     /// A mobile figure lists mobile devices on Jamf School too: School's summary counts its Macs
     /// apart, so a list of every School device would hold more than the row's count.
+    /// A figure whose population the setting never narrows (patch compliance and the Protect
+    /// counts, `scopeReach` none) opens its list with unmanaged devices in, as its row counts them.
     func query(shown count: Int?, in products: EnvironmentProducts) -> DeviceQuery? {
         let mobile = DevicePlatform.mobile
         func list(
@@ -96,7 +98,8 @@ enum IssueFigure: String, CaseIterable, Sendable {
         ) -> DeviceQuery {
             DeviceQuery(
                 platforms: platforms, predicates: [predicate],
-                shown: figure.flatMap { kind in count.map { ShownFigure(count: $0, figure: kind) } })
+                shown: figure.flatMap { kind in count.map { ShownFigure(count: $0, figure: kind) } },
+                listsWholeFleet: metric.scopeReach == .none)
         }
         switch self {
         case .fileVault: return list([.macOS], .reading(.fileVault, .off))

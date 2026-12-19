@@ -2090,13 +2090,15 @@ private extension AuditFinding {
 }
 
 /// The devices behind a finding the app computes: a mobile finding's devices, or the Macs with a
-/// contact gap (every gap kind, so no count is carried). Nil for jamf-cli's counts.
+/// contact gap (every gap kind, so no count is carried; counted over the whole inventory, so the
+/// list keeps unmanaged Macs in). Nil for jamf-cli's counts.
 func auditActionQuery(for finding: AuditFinding, isSchool: Bool) -> DeviceQuery? {
     if let mobile = finding.mobileFilter.flatMap(MobileFinding.init(rawValue:)) {
         return mobile.query(shown: finding.affected, isSchool: isSchool)
     }
     guard finding.category.lowercased() == "contact gap" else { return nil }
-    return DeviceQuery(platforms: [.macOS], predicates: [.reason(.contactGap)])
+    return DeviceQuery(
+        platforms: [.macOS], predicates: [.reason(.contactGap)], listsWholeFleet: true)
 }
 
 /// Maps a finding to the screen that can show its underlying records. The app's own findings
