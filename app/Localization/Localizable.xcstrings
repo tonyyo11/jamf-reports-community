@@ -35190,6 +35190,46 @@
         }
       }
     },
+    "Active now counts the Macs with a date within %lld day. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Aktiv“ zählt jetzt die Macs mit einem Datum innerhalb des letzten %lld Tages. Vorher zählte es jeden Mac, der nicht veraltet war; ein Mac ohne Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary zählte also als aktiv."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace menos de %lld día. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Actif » compte désormais les Mac dont la date remonte à moins de %lld jour. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Attivo» ora conta i Mac con una data entro %lld giorno. Prima contava ogni Mac non obsoleto, quindi un Mac senza data, con una data nel futuro o senza binario Jamf contava come attivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「アクティブ」は、%lld日以内の日付がある Mac を数えるようになりました。以前は長期未接続でないすべての Mac を数えていたため、日付がない、日付が未来、または Jamf バイナリがない Mac もアクティブとして数えられていました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Ativo” agora conta os Macs com data dentro de %lld dia. Antes, contava todo Mac que não estava desatualizado, então um Mac sem data, com data no futuro ou sem binário do Jamf contava como ativo."
+          }
+        }
+      }
+    },
     "Active now counts the Macs with a date within %lld days. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active." : {
       "localizations" : {
         "de" : {

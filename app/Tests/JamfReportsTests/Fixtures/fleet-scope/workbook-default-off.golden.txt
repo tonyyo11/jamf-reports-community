@@ -8,7 +8,7 @@ Score — FileVault,82.8% · 27.6 pts
 Score — SIP,86.2% · 19.2 pts
 Score — Firewall,41.4% · 9.2 pts
 Score — Gatekeeper,86.2% · 9.6 pts
-Score — Checked in within 30 days,86.7% · 9.6 pts
+Score — Checked in within 30 days,86.2% · 9.6 pts
 Total Computers,30
 Managed Devices,24
 Patch Fleet Compliance,—
