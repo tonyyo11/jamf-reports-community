@@ -2297,8 +2297,7 @@ struct AccountNameReduceProgress: View {
 /// The Audit page opened on a stored sort, read from a defaults suite of its own so the preview
 /// never writes the app's.
 @MainActor private func sortedAuditPreview(key: String, stored: String, tab: Int) -> some View {
-    let defaults = UserDefaults(suiteName: "JRCPreview.\(key)") ?? UserDefaults()
-    defaults.set(stored, forKey: key)
+    let defaults = previewDefaults(suite: "JRCPreview.\(key)", sorts: [key: stored])
     return pagePreview(AuditView(selectedTab: tab)).defaultAppStorage(defaults)
 }
 

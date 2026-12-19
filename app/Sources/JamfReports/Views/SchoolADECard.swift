@@ -133,10 +133,8 @@ struct SchoolCopyItems: View {
 
 #if DEBUG
 private func adePreview(sorts: [String: String] = [:]) -> some View {
-    let suite = "JRCPreview.ade"
-    let defaults = UserDefaults(suiteName: suite) ?? UserDefaults()
-    defaults.removePersistentDomain(forName: suite)
-    for (key, value) in sorts { defaults.set(value, forKey: key) }
+    let defaults = previewDefaults(
+        suite: "JRCPreview.ade." + sorts.keys.sorted().joined(separator: ","), sorts: sorts)
     return SchoolADECard(devices: DemoData.schoolSnapshot.depDevices)
         .defaultAppStorage(defaults)
         .padding(.horizontal, Theme.Metrics.pagePadH)
