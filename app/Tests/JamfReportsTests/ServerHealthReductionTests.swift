@@ -301,6 +301,15 @@ final class ServerHealthReductionTests: XCTestCase {
             kind: "admin-accounts", payload: Data(#""text""#.utf8), now: now))
     }
 
+    func testAnEntryThatIsNotARecordIsNotAnAccountOrAnAPIClient() throws {
+        XCTAssertEqual(try counts("admin-accounts", Data(#"[{"accountType":"DEFAULT"},5,"x"]"#.utf8))["total"], 1)
+        XCTAssertEqual(try counts("api-integrations", Data(#"[{"enabled":true},5,null]"#.utf8))["total"], 1)
+        for kind in ["admin-accounts", "api-integrations"] {
+            XCTAssertNil(ServerHealthReduction.reduce(
+                kind: kind, payload: Data("[1,2]".utf8), now: now), kind)
+        }
+    }
+
     func testAPIClientCounts() throws {
         XCTAssertEqual(try counts("api-integrations", fixture("api-integrations-list.json")), [
             "total": 3, "disabled": 1, "enabledWithTokenOverOneDay": 1,
@@ -332,8 +341,11 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertEqual(try counts("laps-pending-rotations",
                                   Data(#"{"totalCount":2,"results":[{},{}]}"#.utf8)),
                        ["totalCount": 2])
-        XCTAssertEqual(try counts("laps-pending-rotations", Data(#"{"results":[1,2,3]}"#.utf8)),
-                       ["totalCount": 3])
+        XCTAssertEqual(try counts("laps-pending-rotations",
+                                  Data(#"{"results":[{},{},{},"x"]}"#.utf8)), ["totalCount": 3],
+                       "an entry that is not a record is not a pending rotation")
+        XCTAssertNil(ServerHealthReduction.reduce(
+            kind: "laps-pending-rotations", payload: Data(#"{"results":[1,2,3]}"#.utf8), now: now))
         // A bare list or null counts its rows, so `[]` is a measured zero (see the fallback test).
         for bad in ["\"x\"", #"{"totalCount":"2"}"#, #"{"totalCount":-1}"#, "{}"] {
             XCTAssertNil(ServerHealthReduction.reduce(
@@ -611,12 +623,19 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertEqual(try restrictedTotal(#"{"results":[]}"#), 0)
     }
 
-    func testRestrictedSoftwareCountsEveryRowWhateverItsKeys() throws {
+    func testRestrictedSoftwareCountsRecordRowsWhateverTheirKeys() throws {
         XCTAssertEqual(try restrictedTotal(#"{"results":[{"id":1}]}"#), 1)
         let out = try XCTUnwrap(ServerHealthReduction.reduce(
             kind: ReportEngine.restrictedSoftwareKind,
-            payload: Data(#"[{"id":1,"name":"Secret App","process_name":"x"},{},"odd"]"#.utf8)))
-        XCTAssertEqual(String(decoding: out, as: UTF8.self), #"{"total":3}"#)
+            payload: Data(#"[{"id":1,"name":"Secret App","process_name":"x"},{},"odd",3,null]"#.utf8)))
+        XCTAssertEqual(String(decoding: out, as: UTF8.self), #"{"total":2}"#,
+                       "an entry that is not a record is not a restricted-software record")
+    }
+
+    func testARestrictedSoftwareListWithNoRecordInItIsNotACount() throws {
+        for payload in [#"["odd"]"#, "[1,2]", "[null]", #"{"results":["x",2]}"#] {
+            XCTAssertNil(try restrictedTotal(payload), payload)
+        }
     }
 
     func testAnAnswerThatIsNotAListSavesNothingForRestrictedSoftware() throws {
