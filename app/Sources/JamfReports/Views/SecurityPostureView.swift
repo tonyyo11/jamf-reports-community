@@ -317,8 +317,10 @@ struct SecurityPostureView: View {
                     : L("Not reported"),
                 fillsHeight: true,
                 action: {
-                    DeviceQuery(platforms: [.macOS], shown: snapshot.hasTotal
-                        ? ShownFigure(count: snapshot.totalDevices, figure: .other) : nil).open()
+                    Self.tileQuery(
+                        shown: snapshot.hasTotal
+                            ? ShownFigure(count: snapshot.totalDevices, figure: .other) : nil,
+                        recounted: snapshot.wholeFleetCounts != nil).open()
                 },
                 actionHint: L("Opens Devices, every Mac in the latest inventory")
             )
@@ -341,7 +343,9 @@ struct SecurityPostureView: View {
                 // off, the rest of the Macs that report it. A control the policy ignores has
                 // no gap to list.
                 action: counted ? {
-                    DeviceQuery(platforms: [.macOS], predicates: [.reading(control.fact, .off)]).open()
+                    Self.tileQuery(
+                        .reading(control.fact, .off), recounted: snapshot.wholeFleetCounts != nil
+                    ).open()
                 } : nil,
                 actionHint: counted ? Self.controlDrillHint(
                     control, notReported: snapshot.fleetCounts.controls[control]?.notReported ?? 0)
@@ -514,6 +518,15 @@ struct SecurityPostureView: View {
                 Self.securityGapQuery.open()
             }
         }
+    }
+
+    /// A tile's Macs. The tiles count every Mac unless the scope recounted their shares over the
+    /// kept ones (`wholeFleetCounts` set), so the list holds unmanaged Macs in the first case.
+    nonisolated static func tileQuery(
+        _ predicate: DevicePredicate? = nil, shown: ShownFigure? = nil, recounted: Bool
+    ) -> DeviceQuery {
+        DeviceQuery(platforms: [.macOS], predicates: predicate.map { [$0] } ?? [], shown: shown,
+                    listsWholeFleet: !recounted)
     }
 
     /// Macs with any control or the bootstrap token reading off, as `securityGapCount` counts.

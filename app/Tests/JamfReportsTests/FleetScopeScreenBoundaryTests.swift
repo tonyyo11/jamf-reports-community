@@ -137,6 +137,35 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertEqual(query.shown?.count, 4)
     }
 
+    /// Every figure on these links counts every device (or every Mac a product reports) whatever
+    /// the switch says, so each opens the list with unmanaged devices in, and the list takes that
+    /// from the link. A link from a figure the scope narrowed does not.
+    func testEveryLinkFromAWholeFleetFigureOpensTheListWithUnmanagedDevicesIncluded() throws {
+        XCTAssertEqual(OverviewView.allMacsQuery(opensDeviceList: true)?.listsWholeFleet, true)
+        let finding = ProtectAgentHealth.Finding(
+            share: MobileSummary.Share(met: 2, of: 9), baseline: nil, notEvaluated: nil)
+        let protect = try XCTUnwrap(
+            ProtectAgentsCard.query(finding, .agentDisconnected, opensDeviceList: true))
+        XCTAssertTrue(protect.listsWholeFleet)
+        // The Trends cards: a Devices link is whole fleet exactly where the figure counts every
+        // device, and `scopeReach` is where that is said.
+        var devicesLinks = 0
+        for metric in TrendSeries.Metric.allCases {
+            for link in OverviewView.relatedDestinations(for: metric, shown: 3) where link.tab == .devices {
+                let query = try XCTUnwrap(link.query, "\(metric)")
+                XCTAssertEqual(query.listsWholeFleet, metric.scopeReach == .none, "\(metric)")
+                devicesLinks += 1
+            }
+        }
+        XCTAssertGreaterThanOrEqual(devicesLinks, 10)
+        // The Security Posture tiles count every Mac unless the scope recounted their shares.
+        XCTAssertTrue(SecurityPostureView.tileQuery(recounted: false).listsWholeFleet)
+        XCTAssertFalse(SecurityPostureView.tileQuery(
+            .reading(.fileVault, .off), recounted: true).listsWholeFleet)
+        XCTAssertTrue(DeviceListView.includesUnmanaged(opening: protect))
+        XCTAssertFalse(DeviceListView.includesUnmanaged(opening: DeviceQuery(platforms: [.macOS])))
+    }
+
     // MARK: The School Overview's note
 
     func testTheSchoolOverviewNoteFollowsTheSwitchAndSaysWhenConfigCouldNotBeRead() {

@@ -107,7 +107,9 @@ struct ManagementCard: Sendable, Equatable {
             value: L("\(figure.count) of \(figure.evaluated) Macs"), tone: tone,
             breakdown: breakdown, opens: marked ? DeviceQuery(
                 platforms: [.macOS], predicates: [.reason(.management(finding))],
-                shown: ShownFigure(count: figure.count, figure: .other)) : nil)
+                shown: ShownFigure(count: figure.count, figure: .other),
+                // Management health reads every Mac's record, scope or not.
+                listsWholeFleet: true) : nil)
     }
 
     private static func valuesRow(

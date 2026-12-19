@@ -76,9 +76,14 @@ struct DeviceListView: View {
             workspace.pendingDeviceQuery = nil
             query = pending
             linked = pending
-            includesUnmanaged = pending.listsWholeFleet
+            includesUnmanaged = Self.includesUnmanaged(opening: pending)
             page = nil
         }
+    }
+
+    /// A link opens with unmanaged devices in when its figure counts them whatever the switch says.
+    nonisolated static func includesUnmanaged(opening link: DeviceQuery) -> Bool {
+        link.listsWholeFleet
     }
 
     nonisolated static func pageID(_ page: DevicePageInput) -> String {

@@ -444,7 +444,7 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(
             ProtectAgentsCard.query(finding, .agentDisconnected, opensDeviceList: true),
             DeviceQuery(platforms: [.macOS], predicates: [.reason(.agentDisconnected)],
-                        shown: ShownFigure(count: 2, figure: .other)))
+                        shown: ShownFigure(count: 2, figure: .other), listsWholeFleet: true))
         XCTAssertNil(ProtectAgentsCard.query(finding, .agentDisconnected, opensDeviceList: false),
                      "a Jamf Protect-only workspace has no device list")
         let none = ProtectAgentHealth.Finding(

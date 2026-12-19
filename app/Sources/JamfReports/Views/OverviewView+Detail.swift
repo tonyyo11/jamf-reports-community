@@ -450,7 +450,10 @@ extension OverviewView {
         ) -> RelatedDestination {
             RelatedDestination(.devices, query: DeviceQuery(
                 platforms: platforms, predicates: predicate.map { [$0] } ?? [],
-                shown: figure.flatMap { kind in shown.map { ShownFigure(count: $0, figure: kind) } }))
+                shown: figure.flatMap { kind in shown.map { ShownFigure(count: $0, figure: kind) } },
+                // A figure that counts every device whatever the switch says opens a list that
+                // does too (`scopeReach` is the one place that says which).
+                listsWholeFleet: metric.scopeReach == .none))
         }
         let off: (DeviceFact) -> DevicePredicate = { .reading($0, .off) }
         switch metric {

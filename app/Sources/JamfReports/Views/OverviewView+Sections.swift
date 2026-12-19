@@ -106,7 +106,8 @@ extension OverviewView {
     }
 
     static func allMacsQuery(opensDeviceList: Bool) -> DeviceQuery? {
-        opensDeviceList ? DeviceQuery(platforms: [.macOS]) : nil
+        // The distribution above counts every Mac whatever the switch says, as its rows do.
+        opensDeviceList ? DeviceQuery(platforms: [.macOS], listsWholeFleet: true) : nil
     }
 
     var mobileDevicesSection: some View {
