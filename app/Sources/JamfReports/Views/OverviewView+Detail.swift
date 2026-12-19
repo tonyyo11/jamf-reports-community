@@ -324,6 +324,14 @@ extension OverviewView {
         .padding(.vertical, 4)
     }
 
+    /// What the Active card's detail says it counts: the window, and the dates when the stale
+    /// basis is more than the check-in.
+    static func activeDevicesHint(_ rule: StaleRule) -> String {
+        rule.usesDefaultBasis
+            ? L("Macs with a date within \(rule.days)d. Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+            : L("Macs with a date within \(rule.days)d (\(rule.basisPhrase)). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+    }
+
     private func detailHint(for metric: TrendSeries.Metric) -> some View {
         let latest = trendStore.filteredSummaries.last
         let text: String = switch metric {
@@ -337,9 +345,7 @@ extension OverviewView {
                 staleMeasured: latest?.staleCount != nil
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
-            workspace.configState.staleRule.usesDefaultBasis
-                ? L("Macs with a date within \(workspace.configState.staleRule.days)d. Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
-                : L("Macs with a date within \(workspace.configState.staleRule.days)d (\(workspace.configState.staleRule.basisPhrase)). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+            Self.activeDevicesHint(workspace.configState.staleRule)
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")

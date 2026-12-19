@@ -25,12 +25,13 @@ enum ScoreCardFigures {
     /// block's row for this figure (`crossedRow(for:in:)`); its level and age replace the
     /// comparison caption, so the card and the block never disagree. Present passes none: it
     /// reads no `OverviewHealth`. `unaged` is the newest day's Macs counted neither active nor
-    /// stale (`DailySummary.unagedMacs`); the Active card names them when there are any.
+    /// stale (`DailySummary.unagedMacs`); the Active card names them when there are any. It has no
+    /// default, so a new caller has to say where it reads it: nil is for demo data and tests.
     @MainActor
     static func make(
         metric: TrendSeries.Metric, points: [TrendPoint], demoValues: [Double]?,
         comparable: Bool, labels: MetricLabelInputs, format: PercentFormat, staleRule: StaleRule,
-        crossed: IssueRow? = nil, unaged: Int? = nil
+        crossed: IssueRow? = nil, unaged: Int?
     ) -> ScoreCardFigure {
         // points(), not values(): the delta compares the two most recent
         // samples, and the tile has to name WHICH day the older one is. That

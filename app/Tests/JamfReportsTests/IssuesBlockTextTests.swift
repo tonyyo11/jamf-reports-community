@@ -43,7 +43,8 @@ final class IssuesBlockTextTests: XCTestCase {
             metric: .fileVault, points: [], demoValues: [85, 84], comparable: true,
             labels: MetricLabelInputs(benchmarkLabel: "CIS", edrAgentName: nil, complianceIsProxy: false,
                                      staleDays: 30),
-            format: .standard, staleRule: StaleRule(days: 30), crossed: row)
+            format: .standard, staleRule: StaleRule(days: 30), crossed: row,
+            unaged: nil)
         XCTAssertTrue(card.isCrossed)
         XCTAssertEqual(card.subText, caption)
     }

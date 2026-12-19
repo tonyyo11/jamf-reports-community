@@ -28,7 +28,8 @@ final class ScoreCardFiguresTests: XCTestCase {
         ScoreCardFigures.make(
             metric: metric, points: store.currentPoints(metric: metric), demoValues: nil,
             comparable: store.latestValuesComparable(metric: metric), labels: labels,
-            format: .standard, staleRule: rule)
+            format: .standard, staleRule: rule,
+            unaged: nil)
     }
 
     func testAShareThatRoseIsBetterAndNamesTheDayItComparesWith() throws {
@@ -79,7 +80,8 @@ final class ScoreCardFiguresTests: XCTestCase {
         let figure = ScoreCardFigures.make(
             metric: .fileVault, points: one.currentPoints(metric: .fileVault), demoValues: nil,
             comparable: one.latestValuesComparable(metric: .fileVault), labels: labels,
-            format: .standard, staleRule: rule)
+            format: .standard, staleRule: rule,
+            unaged: nil)
         XCTAssertEqual(figure.valueText, PercentFormat.standard.text(85))
         XCTAssertNil(figure.deltaText)
         XCTAssertNil(figure.subText)
@@ -97,7 +99,8 @@ final class ScoreCardFiguresTests: XCTestCase {
             XCTAssertEqual(live.labelLineLimit, metric == .compliance ? 1 : 2, "\(metric)")
             let demoFigure = ScoreCardFigures.make(
                 metric: metric, points: [], demoValues: demo[metric] ?? [], comparable: true,
-                labels: labels, format: .standard, staleRule: rule)
+                labels: labels, format: .standard, staleRule: rule,
+                unaged: nil)
             let demoValues = demo[metric] ?? []
             XCTAssertEqual(demoFigure.sparkline, demoValues, "\(metric)")
             XCTAssertEqual(demoFigure.deltaText != nil, demoValues.count >= 2, "\(metric)")
@@ -136,7 +139,8 @@ final class ScoreCardFiguresTests: XCTestCase {
         ScoreCardFigures.make(
             metric: metric, points: fixtureStore.currentPoints(metric: metric), demoValues: nil,
             comparable: fixtureStore.latestValuesComparable(metric: metric), labels: labels,
-            format: .whole, staleRule: rule)
+            format: .whole, staleRule: rule,
+            unaged: nil)
     }
 
     func testProtectMatchedCardPrintsNinetyNineLive() {
@@ -154,7 +158,8 @@ final class ScoreCardFiguresTests: XCTestCase {
         let card = ScoreCardFigures.make(
             metric: .securityCloudMatched,
             points: store.currentPoints(metric: .securityCloudMatched),
-            demoValues: nil, comparable: true, labels: labels, format: .whole, staleRule: rule)
+            demoValues: nil, comparable: true, labels: labels, format: .whole, staleRule: rule,
+            unaged: nil)
         XCTAssertEqual(card.valueText, "99%")
     }
 
@@ -195,10 +200,22 @@ final class ScoreCardFiguresTests: XCTestCase {
                        "Not reported by this profile")
     }
 
+    /// The Active card's detail names the dates only when the basis is more than the check-in.
+    @MainActor
+    func testTheActiveDetailHintNamesTheDatesOnlyForANonDefaultBasis() {
+        let plain = OverviewView.activeDevicesHint(StaleRule(days: 30))
+        XCTAssertTrue(plain.hasPrefix("Macs with a date within 30d. Macs with no usable date"), plain)
+        let both = OverviewView.activeDevicesHint(
+            StaleRule(days: 45, basis: [.checkIn, .inventory]))
+        XCTAssertTrue(both.hasPrefix(
+            "Macs with a date within 45d (check-in or inventory update). Macs with no usable"), both)
+    }
+
     func testDemoPathIsUnchanged() {
         let demo = ScoreCardFigures.make(
             metric: .protectMatched, points: [], demoValues: [91, 92.6], comparable: true,
-            labels: labels, format: .whole, staleRule: rule)
+            labels: labels, format: .whole, staleRule: rule,
+            unaged: nil)
         XCTAssertEqual(demo.valueText, "93%")
         XCTAssertEqual(demo.sparkline, [91, 92.6])
     }
