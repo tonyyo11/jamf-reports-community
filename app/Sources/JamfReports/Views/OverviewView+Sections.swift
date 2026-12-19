@@ -304,6 +304,7 @@ extension OverviewView {
 #Preview("Overview: Mobile Devices") { overviewSectionPreview(.mobileDevices) }
 #Preview("Overview: Score Cards") { overviewSectionPreview(.scoreCards) }
 #Preview("Overview: Active card, Macs not counted") { activeCardNotCountedPreview() }
+#Preview("Overview: Active detail hint") { activeDetailHintPreview() }
 
 /// The Active card for a day whose ages leave Macs uncounted (no usable date or Jamf binary),
 /// which the demo fleet never does, so "Overview: Score Cards" never shows the caption. Each tile
@@ -349,6 +350,39 @@ func activeCardNotCountedPreview() -> some View {
         tile(unaged: 3)
     }
     .padding(16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The line under the Active drill-down's chart at `minSupportedWidth`: the hint beside the
+/// buttons `relatedDestinations` gives it, inside the detail page's side padding. The four
+/// hints are a day that counted only Macs with a date (the first two) and one that counted every
+/// Mac not stale, each under the default basis and a custom one. It repeats the row's `HStack`
+/// and footnote style from `metricDetail`, so a change to either is made in both.
+@MainActor
+func activeDetailHintPreview() -> some View {
+    let rules = [StaleRule(days: 30), StaleRule(days: 30, basis: [.checkIn, .contact])]
+    let buttons = OverviewView.relatedDestinations(for: .activeDevices, shown: 512)
+    return VStack(alignment: .leading, spacing: 16) {
+        ForEach([true, false], id: \.self) { dated in
+            ForEach(rules.indices, id: \.self) { index in
+                HStack {
+                    Text(OverviewView.activeDevicesHint(rule: rules[index], dated: dated))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(.standard))
+                    Spacer()
+                    ForEach(buttons) { destination in
+                        PNPButton(
+                            title: destination.title, icon: destination.tab.sfSymbol, size: .sm
+                        ) {}
+                    }
+                }
+            }
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .padding(.vertical, 16)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)

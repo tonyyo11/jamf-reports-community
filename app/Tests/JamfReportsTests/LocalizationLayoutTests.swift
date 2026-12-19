@@ -149,8 +149,12 @@ final class LocalizationLayoutTests: XCTestCase {
                    ("protect-overview", AnyView(ProtectView(asOverview: true)), workspace),
                    ("collecting-worst", AnyView(Self.worstCollectingLine), workspace),
                    ("changes-mobile-worst", AnyView(Self.worstMobileChanges), workspace),
-                   // The Active card names the Macs it does not count; demo data never does.
-                   ("active-card-unaged", AnyView(activeCardNotCountedPreview()), workspace)]
+                   // The Active card names the Macs it does not count and its drill-down names
+                   // the old count; demo data never does either. Both preview helpers fix their
+                   // frames, so the width check cannot fail on them: they give a person the
+                   // PNG of each language.
+                   ("active-card-unaged", AnyView(activeCardNotCountedPreview()), workspace),
+                   ("active-detail-hint", AnyView(activeDetailHintPreview()), workspace)]
             for (name, view, workspace) in pages {
                 // Each page's SwiftUI graph is freed before the next: tall pages otherwise
                 // exhaust the graph's tables and abort the process.
