@@ -302,6 +302,21 @@ enum SourceTimingService {
             "Source timing: \(record.commands.count) commands (\(words)); \(saved == .failed ? "not saved" : saved == .notKept ? "not kept" : "saved")")
     }
 
+    /// Removes the saved result of `profile`, for a workspace that is removed. A missing file is
+    /// fine; any other failure is logged and the removal stands.
+    static func forget(profile: String, dependencies: Dependencies = .live) {
+        do {
+            try FileManager.default.removeItem(
+                at: try fileURL(profile: profile, dependencies: dependencies))
+        } catch let error as NSError
+            where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
+            return
+        } catch {
+            AppLogger.event(
+                .collect, .error, "Source timing result not removed: \(error.englishDescription)")
+        }
+    }
+
     enum Loaded: Equatable, Sendable {
         case none
         case result(SourceTiming)

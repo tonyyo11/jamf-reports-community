@@ -379,6 +379,48 @@ final class SourceTimingServiceTests: XCTestCase {
                        .unreadable, "a link is never followed")
     }
 
+    // MARK: - A removed workspace
+
+    func testForgettingAWorkspaceRemovesItsSavedResultAndNothingElse() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let dependencies = timingDependencies(directory: folder)
+        _ = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            dependencies: dependencies)
+        let bundle = folder.appendingPathComponent("bundle.zip")
+        try Data("zip".utf8).write(to: bundle)
+        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+        XCTAssertEqual(SourceTimingService.load(profile: "lab", dependencies: dependencies), .none)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: bundle.path), "a bundle is the user's")
+        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+    }
+
+    func testRemovingAWorkspaceForgetsItsTimingResult() throws {
+        let root = try timingTempFolder()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("gone", isDirectory: true),
+            withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("trashed", isDirectory: true),
+            withIntermediateDirectories: true)
+        var forgotten: [String] = []
+        XCTAssertTrue(try ProfileService.removeLocalWorkspace(
+            profile: "gone", forgetTiming: { forgotten.append($0) }))
+        XCTAssertTrue(try ProfileService.trashLocalWorkspace(
+            profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
+            forgetTiming: { forgotten.append($0) }))
+        XCTAssertEqual(forgotten, ["gone", "trashed"])
+        XCTAssertFalse(try ProfileService.removeLocalWorkspace(
+            profile: "gone", forgetTiming: { forgotten.append($0) }), "already gone")
+        XCTAssertEqual(forgotten, ["gone", "trashed"], "nothing removed, nothing forgotten")
+    }
+
     // MARK: - The real executor
 
     func testTheDefaultExecutorReturnsStderrAndTheExitCodeWhateverItIs() async throws {
