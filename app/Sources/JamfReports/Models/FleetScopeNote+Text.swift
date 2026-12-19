@@ -138,9 +138,11 @@ extension FleetScopeNote {
     /// both sides, as the summary builds it: how many unmanaged Macs (and, unless `macsOnly`,
     /// mobile devices) the share and the counts beside it leave out. nil with the switch off.
     /// `wholeFleetFigure` names a share that is the store's own match, which counts every device
-    /// whatever the scope: it is added as the whole-fleet caption.
+    /// whatever the scope: it is added as the whole-fleet caption. `rebuilt` is a share the screen
+    /// rebuilt from the newest files (`readsNewestFiles`): every screen that rebuilds says so here.
     static func matchShare(
-        devices: [FleetDevice], scope: FleetScope, macsOnly: Bool, wholeFleetFigure: String? = nil
+        devices: [FleetDevice], scope: FleetScope, macsOnly: Bool, wholeFleetFigure: String? = nil,
+        rebuilt: Bool = false
     ) -> FleetScopeNote? {
         if scope.unreadable { return scope.unreadableNote }
         guard scope.excludesUnmanaged else { return nil }
@@ -163,7 +165,7 @@ extension FleetScopeNote {
             macsUnknown: macs.present ? macs.unknown : nil,
             mobileUnknown: mobile.present ? mobile.unknown : nil,
             wholeFleetFigures: wholeFleetFigure.map { [$0] } ?? [], macsAbsent: !macs.present,
-            mobileUncounted: mobile.present && mobile.count == nil)
+            mobileUncounted: mobile.present && mobile.count == nil, readsNewestFiles: rebuilt)
     }
 
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
@@ -208,6 +210,9 @@ extension FleetScopeNote {
             lines.append(lines.isEmpty
                 ? L("These figures count every device, unmanaged ones included: \(names).")
                 : L("Figures that count every device, unmanaged ones included: \(names)."))
+        }
+        if readsNewestFiles {
+            lines.append(L("This match reads the newest collected files, whatever their age."))
         }
         switch switchedSinceRun {
         case true?:

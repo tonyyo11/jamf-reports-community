@@ -227,6 +227,28 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         XCTAssertNil(made.note)
     }
 
+    /// A match the screen rebuilds reads the newest files of any age, where the day's summary
+    /// reads them under the cache limit, so both cards say so; the store's own match does not.
+    func testARebuiltMatchSaysItReadsTheNewestFilesWhateverTheirAge() throws {
+        try installComputers()
+        let sentence = "This match reads the newest collected files, whatever their age."
+        let rebuilt = ProtectPartModel.matchUnderScope(
+            protect: [try protectRow(uuid: "udid-kept")], profile: profile, demoMode: false,
+            school: false, devices: [mac("a", managed: true)], scope: on)
+        XCTAssertNotNil(rebuilt.match)
+        XCTAssertTrue(try XCTUnwrap(rebuilt.note).englishText.contains(sentence))
+        let stored = ProtectPartModel.matchUnderScope(
+            protect: [try protectRow(uuid: "udid-kept")], profile: profile, demoMode: false,
+            school: false, devices: [mac("a", managed: true)], scope: .whole)
+        XCTAssertNil(stored.note, "the switch off draws no note")
+        let direct = FleetScopeNote.matchShare(
+            devices: [mac("a", managed: true)], scope: on, macsOnly: true, rebuilt: true)
+        XCTAssertEqual(direct?.sentences.last, sentence)
+        XCTAssertFalse(try XCTUnwrap(FleetScopeNote.matchShare(
+            devices: [mac("a", managed: true)], scope: on, macsOnly: true)).englishText
+            .contains("newest collected files"))
+    }
+
     func testTheProtectScreenSaysItCountsEveryMacWhenTheScopedMatchCannotBeRead() throws {
         // No computers snapshot: the scoped entry point returns nil, the store's match stays,
         // and the note says that match counts every device.

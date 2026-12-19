@@ -160723,6 +160723,46 @@
         }
       }
     },
+    "This match reads the newest collected files, whatever their age." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Abgleich liest die neuesten erfassten Dateien, unabhängig von ihrem Alter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta comparación lee los archivos recopilados más recientes, sea cual sea su antigüedad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette correspondance lit les fichiers collectés les plus récents, quel que soit leur âge."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa corrispondenza legge i file raccolti più recenti, indipendentemente dalla loro età."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この照合は、収集済みの最新のファイルを、古さに関係なく読み込みます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta correspondência lê os arquivos coletados mais recentes, seja qual for a idade deles."
+          }
+        }
+      }
+    },
     "This prefix cannot start a file name, so reports keep jamf." : {
       "localizations" : {
         "de" : {
