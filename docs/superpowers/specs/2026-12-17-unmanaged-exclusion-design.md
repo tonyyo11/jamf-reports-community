@@ -402,8 +402,17 @@ Each decision gives the options, the recommendation first, and where the recomme
     *   Binary missing is computed before the partition and keeps its own line, Outreach count and
         Needs attention sentence; the left-out note adds "N of them have no Jamf binary and stay
         under Outreach".
+        The HTML report's stale note counts the Macs without the binary by the scope of the summary
+        that holds the stale figure: a whole-fleet day names every one, a scoped day the kept Macs'
+        when this run is scoped too, and none when it is not, since the run cannot say which Macs
+        that day left out.
     *   A kept count of zero is measured, not unmeasured: "all N Macs are unmanaged and left out"
         (Mac figures nil, marker and left-out count written), and likewise for mobile.
+        Every reader keeps that zero: the HTML header names the kept Mac total (an older summary's
+        total is read only when this run has no count), counts built over zero kept Macs report
+        nothing in place of the whole fleet's counts, and the coverage line, the mobile section and
+        the stale screen still say how many were left out. Whether an environment has Macs is a
+        whole-fleet fact, so a fleet whose Macs are all unmanaged is never read as mobile only.
 *   **B.** Show 0 or 100%. Fails "absent is not zero".
 
 ### Decision 7: collect planning and scans stay unfiltered

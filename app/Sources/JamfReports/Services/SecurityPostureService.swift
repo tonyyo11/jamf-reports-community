@@ -119,6 +119,12 @@ struct SecurityPostureService: Sendable {
             let factors = config?.resolvedScoreFactors
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
+            if var note = snapshot.scopeNote {
+                note.wholeFleetFigures = wholeFleetFigures(
+                    note.wholeFleetFigures, factors: factors,
+                    hasVersions: !snapshot.osVersions.isEmpty)
+                snapshot.scopeNote = note
+            }
             snapshot.scoreMeasures = measures(
                 for: factors, snapshot: snapshot, scope: scope, dataDir: dir, config: config)
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
@@ -133,6 +139,19 @@ struct SecurityPostureService: Sendable {
         } catch {
             return .failed(L("Couldn't read the latest security snapshot."))
         }
+    }
+
+    /// The figures the screen shows that count every Mac whatever the switch says: the note's own
+    /// (Action Items, Agent coverage), the version distribution card (its `os_version` rows are an
+    /// aggregate) and the score's patch and benchmark factors. Each once, in that order.
+    static func wholeFleetFigures(
+        _ named: [String], factors: [SecurityScoreFactor], hasVersions: Bool
+    ) -> [String] {
+        let kinds = Set(factors.map(\.kind))
+        let more = (hasVersions ? [L("macOS Version Distribution")] : [])
+            + (kinds.contains(.patchCompliance) ? [L("Patch compliance")] : [])
+            + (kinds.contains(.mscp) ? [L("Compliance benchmark")] : [])
+        return named + more.filter { !named.contains($0) }
     }
 
     /// What `factors` measured, the one read behind the Security Posture score and the Scoring
@@ -159,6 +178,14 @@ struct SecurityPostureService: Sendable {
         composition == .mobileOnly
             ? L("This workspace has no Macs. Posture covers Macs; mobile readings are on Fleet and Devices.")
             : nil
+    }
+
+    /// The line that stands in for the empty state when the scope left every Mac out: the Macs
+    /// are there and none is counted, so the screen must not ask for a collect (Decision 6). Called
+    /// only for a snapshot with a total of zero; nil when no Mac was left out.
+    static func allMacsLeftOutLine(_ note: FleetScopeNote?) -> String? {
+        (note?.macsLeftOut ?? 0) > 0
+            ? L("No Macs counted: every Mac is unmanaged and left out") : nil
     }
 
     /// The workspace's decoded config.yaml; nil when absent or unreadable (the score then

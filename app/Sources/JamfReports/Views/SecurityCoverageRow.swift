@@ -43,12 +43,15 @@ struct SecurityCoverageRow: View {
                 line.leftOut ?? line.managed,
                 note: line.managedNotReported > 0
                     ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil)
-            ForEach(line.layers, id: \.layer) { layer in layerRow(layer) }
-            figureRow(SecurityCoverageText.everyLayerLabel, line.everyLayer)
-            figureRow(SecurityCoverageText.missingLabel, line.missing)
-            figureRow(
-                SecurityCoverageText.noIdentifierLabel, line.noIdentifierOrAmbiguous,
-                help: SecurityCoverageText.noIdentifierHelp)
+            // A line the scope left no kept device has nothing to count layers over.
+            if line.devices.count > 0 {
+                ForEach(line.layers, id: \.layer) { layer in layerRow(layer) }
+                figureRow(SecurityCoverageText.everyLayerLabel, line.everyLayer)
+                figureRow(SecurityCoverageText.missingLabel, line.missing)
+                figureRow(
+                    SecurityCoverageText.noIdentifierLabel, line.noIdentifierOrAmbiguous,
+                    help: SecurityCoverageText.noIdentifierHelp)
+            }
         }
     }
 
@@ -163,5 +166,31 @@ func securityCoveragePreview() -> some View {
         .preferredColorScheme(.dark)
 }
 
+/// The row when the scope left every Mac and mobile device out: a sentence, a zero and the
+/// left-out counts, at the page's own side padding.
+@MainActor
+func securityCoverageAllLeftOutPreview() -> some View {
+    func device(_ key: String, _ platform: DevicePlatform) -> FleetDevice {
+        var device = FleetDevice(
+            key: key, source: platform == .macOS ? .jamfProComputer : .jamfProMobile,
+            platform: platform, name: key, sourceID: key, collected: Date())
+        device.readings[.managed] = FleetDevice.onOff(false)
+        device.layers[.securityCloud] = .record
+        return device
+    }
+    let coverage = SecurityCoverage.compute(
+        devices: [device("m1", .macOS), device("m2", .macOS), device("i1", .iOS)],
+        counted: [.securityCloud], inventory: .jamfPro, protect: nil, securityCloud: nil,
+        withheld: [:], dates: .init(), layerHistory: [], scope: FleetScope(excludesUnmanaged: true))
+    return SecurityCoverageRow(coverage: coverage, notice: nil)
+        .environment(WorkspaceStore(demoMode: true))
+        .padding(.horizontal, Theme.Metrics.pagePadH)
+        .padding(.vertical)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Security coverage, every device left out") { securityCoverageAllLeftOutPreview() }
 #Preview("Security coverage") { securityCoveragePreview() }
 #endif

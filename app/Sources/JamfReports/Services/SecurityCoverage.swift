@@ -54,7 +54,8 @@ enum SecurityCoverage {
         let layers: [LayerFigure]
         let everyLayer: Figure?
         let missing: Figure?
-        /// Set exactly when `everyLayer` and `missing` are nil.
+        /// Set exactly when `everyLayer` and `missing` are nil, but for a line with no kept
+        /// device, which has no layer figures and carries no reason.
         let notCombined: NotCombined?
         let noIdentifierOrAmbiguous: Figure
     }
@@ -236,7 +237,11 @@ enum SecurityCoverage {
             devices: devices, platforms: kind == .macs ? [.macOS] : DevicePlatform.mobile,
             scope: scope)
         let total = counter.figure([])
-        guard total.count > 0 else { return nil }
+        let leftOut = scope.excludesUnmanaged ? counter.figure([.reading(.managed, .off)]) : nil
+        // A line the scope left no kept device still draws its left-out figure: a kept count of
+        // zero is measured, not absent (Decision 6). No device of the platform at all is nil.
+        guard total.count > 0 || (leftOut?.count ?? 0) > 0 else { return nil }
+        let noneKept = total.count == 0
         let managedOn = DevicePredicate.reading(.managed, .on)
         // A query holding "managed is off" is never narrowed by the scope (it lists the
         // unmanaged devices), so with the scope on no denominator or branch may hold it: the
@@ -252,18 +257,19 @@ enum SecurityCoverage {
         // Every layer plus Missing a layer is `denominator`: each device in it is managed with
         // a record for every layer, or matches one branch of the OR.
         let denominator = [managedKnown] + layers.map(checked)
-        let every = reason == nil ? counter.figure(
+        let every = reason == nil && !noneKept ? counter.figure(
             denominator + [managedOn] + layers.map { .layerState($0, .record) },
             of: denominator) : nil
-        let missing = reason == nil ? counter.figure(
+        let missing = reason == nil && !noneKept ? counter.figure(
             denominator + [.anyOf((scoped ? [] : [.reading(.managed, .off)]) + layers.map {
                 .layerState($0, .noRecord)
             })], of: denominator) : nil
         return Line(
             kind: kind, devices: total, managed: counter.figure([managedOn], of: [managedKnown]),
-            leftOut: scoped ? counter.figure([.reading(.managed, .off)]) : nil,
+            leftOut: leftOut,
             managedNotReported: counter.figure([.reading(.managed, .notReported)]).count,
-            layers: results, everyLayer: every, missing: missing, notCombined: reason,
+            layers: noneKept ? [] : results, everyLayer: every, missing: missing,
+            notCombined: noneKept ? nil : reason,
             noIdentifierOrAmbiguous: counter.figure([.anyOf(layers.flatMap {
                 [.layerState($0, .noIdentifier), .layerState($0, .ambiguous)]
             })]))
@@ -365,6 +371,12 @@ enum SecurityCoverageText {
     /// The lead sentence of a line: Every layer over what it is read against, or the dash and
     /// why the two figures are not combined.
     static func leadText(_ line: SecurityCoverage.Line) -> String {
+        if line.devices.count == 0 {
+            switch line.kind {
+            case .macs: return L("No Macs counted: every Mac is unmanaged and left out")
+            case .mobile: return L("No mobile devices counted: every one is unmanaged and left out")
+            }
+        }
         guard let every = line.everyLayer, let of = every.of else {
             return line.notCombined.map(notCombinedText) ?? "—"
         }

@@ -194,8 +194,9 @@ struct SecurityPostureView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if let line = SecurityPostureService.mobileOnlyLine(
-            composition: workspace.environmentComposition) {
+        let line = SecurityPostureService.allMacsLeftOutLine(snapshot.scopeNote)
+            ?? SecurityPostureService.mobileOnlyLine(composition: workspace.environmentComposition)
+        if let line {
             Card(padding: 24) {
                 Text(line)
                     .font(.body)
@@ -804,3 +805,20 @@ struct ScoreBreakdownList: View {
 
     static func points(_ value: Double) -> String { String(format: "%.1f pts", value) }
 }
+
+#if DEBUG
+/// The scope note under the header with every whole-fleet figure the page shows, at the
+/// minimum page width.
+#Preview("Scope note, whole-fleet figures") {
+    ScopeFootnote(note: FleetScopeNote(
+        macsLeftOut: 4, macsUnknown: 2,
+        wholeFleetFigures: [
+            L("Action Items"), L("Agent coverage"), L("macOS Version Distribution"),
+            L("Patch compliance"), L("Compliance benchmark"),
+        ]))
+        .padding()
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif

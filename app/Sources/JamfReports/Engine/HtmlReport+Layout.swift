@@ -364,7 +364,9 @@ extension HtmlReport {
         case .breakdowns:
             parts = group.members.filter { shown.contains($0) }.map { $0.title.lowercased() }
         case .mobile:
-            if let mobile = inputs.mobile { parts = mobileHeadline(mobile) }
+            if let mobile = inputs.mobile {
+                parts = mobileHeadline(mobile, leftOut: inputs.mobileLeftOut)
+            }
         }
         return parts.joined(separator: " · ")
     }

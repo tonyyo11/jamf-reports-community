@@ -147,10 +147,11 @@ struct HtmlReport: Sendable {
         sipPct: Double?,
         firewallPct: Double?,
         gatekeeperPct: Double?,
-        fleet: SecurityFleetCounts?
+        fleet: SecurityFleetCounts?,
+        noneKept: Bool = false
     ) -> String {
         let tiles: [(String, String, Double?, SecurityControl?)] = [
-            ("Computers", total > 0 ? "\(total)" : "\u{2014}", nil, nil),
+            ("Computers", total > 0 || noneKept ? "\(total)" : "\u{2014}", nil, nil),
             ("FileVault", config.percentFormat.text(fileVaultPct), fileVaultPct, .fileVault),
             ("SIP", config.percentFormat.text(sipPct), sipPct, .sip),
             ("Firewall", config.percentFormat.text(firewallPct), firewallPct, .firewall),
@@ -222,7 +223,8 @@ struct HtmlReport: Sendable {
             sipPct: share(.sip, "sip_enabled"),
             firewallPct: share(.firewall, "firewall_enabled"),
             gatekeeperPct: share(.gatekeeper, "gatekeeper_enabled"),
-            fleet: inputs.fleet)
+            fleet: inputs.fleet,
+            noneKept: inputs.scopeRun?.keptMacs == 0)
         // Without fleet counts the sentence could only say it has none to word.
         let note = inputs.fleet.map { $0.totalDevices > 0 } == true
             ? "\n<p class=\"block-note\">"
