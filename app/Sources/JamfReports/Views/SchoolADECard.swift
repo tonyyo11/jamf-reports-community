@@ -135,8 +135,7 @@ struct SchoolCopyItems: View {
 
 #if DEBUG
 private func adePreview(sorts: [String: String] = [:]) -> some View {
-    let defaults = previewDefaults(
-        suite: "JRCPreview.ade." + sorts.keys.sorted().joined(separator: ","), sorts: sorts)
+    let defaults = previewDefaults(suite: previewSuite("JRCPreview.ade", sorts), sorts: sorts)
     return SchoolADECard(devices: DemoData.schoolSnapshot.depDevices)
         .defaultAppStorage(defaults)
         .padding(.horizontal, Theme.Metrics.pagePadH)

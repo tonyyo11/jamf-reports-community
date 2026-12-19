@@ -533,8 +533,10 @@ extension PolicyProfileView {
 }
 
 #if DEBUG
-#Preview("Policy and profiles") { pagePreview(PolicyProfileView()) }
-#Preview("Profile failures") { pagePreview(PolicyProfileView(selectedTab: .profiles)) }
+#Preview("Policy and profiles") { sortedPagePreview(PolicyProfileView(), sorts: [:]) }
+#Preview("Profile failures") {
+    sortedPagePreview(PolicyProfileView(selectedTab: .profiles), sorts: [:])
+}
 #Preview("Profile failures, sorted by errors") {
     sortedPagePreview(
         PolicyProfileView(selectedTab: .profiles),

@@ -2285,9 +2285,9 @@ struct AccountNameReduceProgress: View {
 }
 
 #if DEBUG
-#Preview("Instance Health Audit") { pagePreview(AuditView()) }
+#Preview("Instance Health Audit") { sortedPagePreview(AuditView(), sorts: [:]) }
 
-#Preview("Group hygiene") { pagePreview(AuditView(selectedTab: 1)) }
+#Preview("Group hygiene") { sortedPagePreview(AuditView(selectedTab: 1), sorts: [:]) }
 
 /// A narrow column sorted descending, to check its header keeps its title beside the chevron.
 #Preview("Group hygiene, sorted by Members") {
@@ -2298,11 +2298,9 @@ struct AccountNameReduceProgress: View {
     sortedAuditPreview(key: "tableSort.audit.findings", stored: "affected:desc", tab: 0)
 }
 
-/// The Audit page opened on a stored sort, read from a defaults suite of its own so the preview
-/// never writes the app's.
+/// The Audit page opened on a stored sort.
 @MainActor private func sortedAuditPreview(key: String, stored: String, tab: Int) -> some View {
-    let defaults = previewDefaults(suite: "JRCPreview.\(key)", sorts: [key: stored])
-    return pagePreview(AuditView(selectedTab: tab)).defaultAppStorage(defaults)
+    sortedPagePreview(AuditView(selectedTab: tab), sorts: [key: stored])
 }
 
 #Preview("Config Doctor, source not permitted") {

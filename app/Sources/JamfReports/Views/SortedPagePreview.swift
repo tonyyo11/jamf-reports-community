@@ -1,6 +1,13 @@
 #if DEBUG
 import SwiftUI
 
+/// A suite name for `sorts`: its keys and values, so two previews of one table sorted two ways
+/// never share a suite (the second would clear the first's keys).
+func previewSuite(_ base: String, _ sorts: [String: String]) -> String {
+    base + "." + sorts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        .joined(separator: ",")
+}
+
 /// A defaults suite of its own holding `sorts` (a `tableSort.<table>` key to its
 /// `<column>:asc|desc` value), so a preview never writes the app's. Name the suite for the
 /// preview: two previews sharing one would clear each other's keys.
@@ -20,8 +27,7 @@ func previewDefaults(suite: String, sorts: [String: String]) -> UserDefaults {
 func sortedPagePreview(
     _ page: some View, sorts: [String: String], height: CGFloat = 900
 ) -> some View {
-    let suite = "JRCPreview.sortedPage." + sorts.keys.sorted().joined(separator: ",")
-    let defaults = previewDefaults(suite: suite, sorts: sorts)
+    let defaults = previewDefaults(suite: previewSuite("JRCPreview.sortedPage", sorts), sorts: sorts)
     return page
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)

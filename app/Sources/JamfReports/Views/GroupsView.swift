@@ -579,7 +579,7 @@ struct SearchRowWrapper: Identifiable, Sendable {
     }
 }
 #if DEBUG
-#Preview("Groups & Searches") { pagePreview(GroupsView()) }
+#Preview("Groups & Searches") { sortedPagePreview(GroupsView(), sorts: [:], height: 2_000) }
 #Preview("Groups & Searches, sorted") {
     sortedPagePreview(
         GroupsView(),
