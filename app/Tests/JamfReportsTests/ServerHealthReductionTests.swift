@@ -405,6 +405,29 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertTrue(lines.texts.contains { $0.contains("unexpected payload shape") })
     }
 
+    /// What reaches the disk for restricted software is the count, not the records' names.
+    func testRestrictedSoftwareSavesOnlyTheCountOnDisk() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("shr-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        let kind = ReportEngine.restrictedSoftwareKind
+        let result = try ReportEngine.saveCollectedPayload(
+            kind: kind, data: fixture("restricted-software-list.json"),
+            outcome: ReportEngine.CollectOutcome(kind: kind, exitCode: 0),
+            isPartialFailure: false, dataDir: dataDir, recordManifest: false,
+            stateStore: StateFileStore(directory: dataDir.appendingPathComponent("state")),
+            collectStart: Date(), onLine: { _ in })
+        XCTAssertTrue(result.saved)
+        let file = try XCTUnwrap(FileManager.newestJSONFile(
+            in: dataDir.appendingPathComponent(kind, isDirectory: true)))
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(text.contains("Example"), "no record name reaches the disk")
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(text.utf8)) as? [String: Any])
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved["total"] as? Int, 2)
+    }
+
     // MARK: - Management settings
 
     private func settingsReduced(_ kind: String, history: Any?) throws -> [String: Any] {

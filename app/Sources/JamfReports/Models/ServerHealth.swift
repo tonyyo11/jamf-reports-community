@@ -396,7 +396,12 @@ struct ServerHealth: Sendable, Equatable {
             return (state, asOf)
         }
         guard failed else { return (planted ? .unreadable : .notCollected, nil) }
-        if store.isAdvisory(kind: kind) { return (.notPermitted(privilegeNames(cause?.names ?? [])), nil) }
+        if store.isAdvisory(kind: kind) {
+            // A Classic row lists no privilege, so a refusal may name none: the supplement does.
+            let named = cause?.names ?? []
+            let names = named.isEmpty ? CommandCatalog.supplementalNames(forKind: kind) : named
+            return (.notPermitted(privilegeNames(names)), nil)
+        }
         return (.failed(cause?.label ?? L("unknown cause")), nil)
     }
 }

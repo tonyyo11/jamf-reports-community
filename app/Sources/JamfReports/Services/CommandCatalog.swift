@@ -206,11 +206,23 @@ struct CommandCatalog: Sendable {
     /// The privileges this catalog lists for a matrix kind's command, else the supplement's;
     /// empty when neither has any.
     func privileges(forKind kind: String) -> [String] {
-        guard let argv = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
-            .first(where: { $0.kind == kind })?.args else { return [] }
-        let path = Self.invocation(of: argv, positionals: 0).path
-        if let listed = entry(for: path)?.privileges, !listed.isEmpty { return listed }
-        return Self.supplementalPrivileges[path.joined(separator: " ")] ?? []
+        guard let path = Self.commandPath(forKind: kind) else { return [] }
+        let row = entry(for: path)
+        if let listed = row?.privileges, !listed.isEmpty { return listed }
+        return Self.supplementalPrivileges[(row?.path ?? path).joined(separator: " ")] ?? []
+    }
+
+    /// The supplement for a matrix kind's command, for a reader with no catalog to ask: a
+    /// refusal that names no privilege (Classic rows list none) still says which one it needs.
+    static func supplementalNames(forKind kind: String) -> [String] {
+        commandPath(forKind: kind).flatMap { supplementalPrivileges[$0.joined(separator: " ")] }
+            ?? []
+    }
+
+    private static func commandPath(forKind kind: String) -> [String]? {
+        ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
+            .first(where: { $0.kind == kind })
+            .map { invocation(of: $0.args, positionals: 0).path }
     }
 
     /// The privileges the opt-in sources need, for the setup text's optional group.

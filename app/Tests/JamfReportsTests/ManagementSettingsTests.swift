@@ -208,6 +208,28 @@ final class ManagementSettingsTests: XCTestCase {
         XCTAssertEqual(lines, ["Restricted software: Not permitted: Read Restricted Software"])
     }
 
+    /// A Classic row lists no privilege, so jamf-cli's refusal may name none; the card and
+    /// Config Doctor still say which one the login needs.
+    func testARefusalThatNamesNoPrivilegeStillNamesTheSupplementedOne() throws {
+        let dir = try dataDir()
+        let store = StateFileStore(directory: dir.appendingPathComponent("state"))
+        store.record(
+            .failed(exitCode: 5), report: ReportEngine.restrictedSoftwareKind, at: now,
+            cause: FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5))
+        let state = ManagementSettings.load(dataDir: dir, maxCacheAgeHours: nil, now: now).groups
+            .first { $0.group == .restrictedSoftware }
+        XCTAssertEqual(state?.fact, .notPermitted(["Read Restricted Software"]))
+        XCTAssertEqual(
+            CommandCatalog.supplementalNames(forKind: ReportEngine.restrictedSoftwareKind),
+            ["Read Restricted Software"])
+        XCTAssertEqual(CommandCatalog.supplementalNames(forKind: "no-such-kind"), [])
+        let bare = FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5)
+        let row = ConfigDoctorService.serverHealthRows(
+            refused: [ReportEngine.restrictedSoftwareKind: bare],
+            catalogPrivileges: CommandCatalog.supplementalNames(forKind:)).first
+        XCTAssertEqual(row?.detail, "Restricted software needs Read Restricted Software")
+    }
+
     func testTheCountLeavesAMobileOnlyFleetAndNeverFeedsTheUnchangedCount() {
         let settings = restricted(counted(2))
         XCTAssertTrue(settings.shown(mobileOnly: true).isEmpty)
