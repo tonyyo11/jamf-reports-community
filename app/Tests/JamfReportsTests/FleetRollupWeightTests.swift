@@ -89,6 +89,36 @@ final class FleetRollupWeightTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(group.compliancePct), 50, accuracy: 0.0001)
     }
 
+    /// A managed-only aggregate is what the switch-off day weighed, so a patch figure over it
+    /// weighs the kept Macs on both sides of the flip.
+    func testAManagedOnlyAggregateWeighsAWholeFleetFigureByTheMacsItHeld() throws {
+        let managedOnly = day("2026-12-02", devices: 10, patch: 100, compliance: 100,
+                              scope: Self.managedOnly)
+        let other = day("2026-12-02", devices: 10, patch: 0, compliance: 0)
+        let rollup = FleetRollup.compute(groupName: "g", current: [managedOnly, other], previous: [])
+        XCTAssertEqual(try XCTUnwrap(metric(rollup, "patch").value), 50, accuracy: 0.0001)
+        let before = day("2026-12-01", devices: 10, patch: 100)
+        let flipped = FleetRollup.compute(
+            groupName: "g", current: [managedOnly, other], previous: [before, other])
+        XCTAssertEqual(try XCTUnwrap(metric(flipped, "patch").delta), 0, accuracy: 0.0001)
+        let bands = ["cis": MSCPBandCounts(pass: 1, low: 0, medLow: 0, medium: 0, high: 0, noData: 0)]
+        let withBands = day("2026-12-02", devices: 10, compliance: 100, bands: bands,
+                            scope: Self.managedOnly)
+        let otherBands = day("2026-12-02", devices: 10, compliance: 0, bands: bands)
+        let group = try XCTUnwrap(model([("a", [withBands]), ("b", [otherBands])]).bandGroups.first)
+        XCTAssertEqual(try XCTUnwrap(group.compliancePct), 50, accuracy: 0.0001)
+    }
+
+    /// Macs the writer could not scope record no left-out count: the day's total is the whole
+    /// aggregate for every reach.
+    func testAMarkerWithNoLeftOutCountWeighsTheDayTotal() throws {
+        let unscoped = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
+        let summary = day("2026-12-02", devices: 40, scope: unscoped)
+        for reach in [ScopeReach.macs, .none, .security] {
+            XCTAssertEqual(summary.rollupWeight(reach), 40, "\(reach)")
+        }
+    }
+
     // MARK: Finding 33: the left-out count is added only where the aggregate held those Macs
 
     func testAManagedOnlyAggregateIsNotWeighedPlusTheMacsItNeverHeld() throws {

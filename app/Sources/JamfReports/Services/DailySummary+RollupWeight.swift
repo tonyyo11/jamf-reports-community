@@ -7,24 +7,27 @@ extension DailySummary {
     static let managedOnlyBaseSuffix = ":managed-only"
 
     /// The Macs a figure of `reach` was measured over: the weight a rollup gives this day.
-    /// `totalDevices` is the kept count under the scope, so a whole-fleet figure adds the Macs
-    /// left out; a day that recorded none (no marker, or Macs it could not scope) weighs its total.
+    /// `totalDevices` is the kept count under the scope. A whole-fleet figure weighs the
+    /// aggregate the day would have counted with the switch off, so the day before a flip and
+    /// the day after weigh a workspace alike: the kept plus the left-out Macs, or the kept ones
+    /// alone when that aggregate was Managed Computers already (it never held the Macs left out).
+    /// A day that recorded no left-out count (no marker, or Macs it could not scope) weighs its
+    /// total, which is then the whole aggregate. The marker is peer-written: a wrong value moves
+    /// a weight, nothing else.
     func rollupWeight(_ reach: ScopeReach) -> Int {
         guard let scope = fleetScope, let leftOut = scope.macsLeftOut else { return totalDevices }
-        let wholeFleet = totalDevices + leftOut
+        let aggregate = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
+            ? totalDevices : totalDevices + leftOut
         switch reach {
-        case .macs, .mobile:
+        case .macs, .mobile:  // no caller weighs a mobile figure by Macs; `.mobile` completes the switch
             return totalDevices
         case .none:
-            return wholeFleet
+            return aggregate
         case .security:
-            // A share of a day whose rows could not be recounted is over its aggregate: every
-            // Mac, unless that aggregate was Managed Computers already, which never held the
-            // Macs left out. A recounted day's score also reads whole-fleet factors (patch,
-            // agents, mSCP), so no population fits it better than the kept Macs.
-            guard scope.securityWholeFleet else { return totalDevices }
-            let aggregateIsManagedOnly = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
-            return aggregateIsManagedOnly ? totalDevices : wholeFleet
+            // A share of a day whose rows could not be recounted is over its aggregate. A
+            // recounted day's score also reads whole-fleet factors (patch, agents, mSCP), so no
+            // population fits it better than the kept Macs.
+            return scope.securityWholeFleet ? aggregate : totalDevices
         }
     }
 }
