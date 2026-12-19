@@ -460,11 +460,18 @@ final class TableSortWiringTests: XCTestCase {
         let soon = schedule("soon", nextDate: base.addingTimeInterval(3_600))
         let later = schedule("later", nextDate: base.addingTimeInterval(86_400))
         let undated = schedule("undated")
-        XCTAssertEqual(SchedulesView.nextUp(in: [later, off, soon, undated])?.name, "soon")
-        XCTAssertEqual(SchedulesView.nextUp(in: [off, undated, later])?.name, "later")
-        XCTAssertEqual(SchedulesView.nextUp(in: [off, undated])?.name, "undated")
-        XCTAssertEqual(SchedulesView.nextUp(in: [off])?.name, "off", "nothing enabled: the first")
-        XCTAssertNil(SchedulesView.nextUp(in: []))
+        let now = base.addingTimeInterval(-60)
+        XCTAssertEqual(SchedulesView.nextUp(in: [later, off, soon, undated], after: now)?.name, "soon")
+        XCTAssertEqual(SchedulesView.nextUp(in: [off, undated, later], after: now)?.name, "later")
+        XCTAssertEqual(SchedulesView.nextUp(in: [off, undated], after: now)?.name, "undated")
+        XCTAssertEqual(SchedulesView.nextUp(in: [off], after: now)?.name, "off",
+                       "nothing enabled: the first")
+        XCTAssertNil(SchedulesView.nextUp(in: [], after: now))
+        // The health pass dates are frozen while the clock runs: one already past is not next.
+        let afterSoon = base.addingTimeInterval(7_200)
+        XCTAssertEqual(SchedulesView.nextUp(in: [soon, later], after: afterSoon)?.name, "later")
+        XCTAssertEqual(SchedulesView.nextUp(in: [soon, later], after: base.addingTimeInterval(172_800))?.name,
+                       "soon", "every date past: the earliest, shown as a dash by the countdown")
     }
 
     func testTheCountdownReadsDaysHoursAndMinutesAndADashWhenNothingIsAhead() {

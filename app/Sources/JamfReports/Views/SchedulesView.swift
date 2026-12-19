@@ -283,14 +283,18 @@ struct SchedulesView: View {
     /// into the following year.
     private var clockNow: Date { workspace.demoMode ? DemoData.referenceDate : now }
 
-    /// The enabled schedule that runs soonest, or the first enabled one when no
-    /// next run parses, as on a live Mac, whose schedules list "—".
-    private var nextUpSchedule: Schedule? { Self.nextUp(in: filteredSchedules) }
+    /// The enabled schedule that runs soonest after now, or, with every date past (the health
+    /// pass that sets them runs at launch, on foreground and after a change, so a date can pass
+    /// before the next one), the earliest of those; else the first enabled one when no next run
+    /// parses, as on a live Mac whose schedules list "—".
+    private var nextUpSchedule: Schedule? { Self.nextUp(in: filteredSchedules, after: clockNow) }
 
-    nonisolated static func nextUp(in schedules: [Schedule]) -> Schedule? {
+    nonisolated static func nextUp(in schedules: [Schedule], after now: Date) -> Schedule? {
         let enabled = schedules.filter(\.enabled)
         let dated = enabled.compactMap { schedule in schedule.nextDate.map { (schedule, $0) } }
-        return dated.min { $0.1 < $1.1 }?.0 ?? enabled.first ?? schedules.first
+        let ahead = dated.filter { $0.1 > now }
+        return (ahead.isEmpty ? dated : ahead).min { $0.1 < $1.1 }?.0
+            ?? enabled.first ?? schedules.first
     }
 
     private var nextUpCallout: some View {
@@ -506,7 +510,8 @@ struct SchedulesView: View {
                     // Three output pills are wider than the column; they wrap under each other.
                     WrappingRow(spacing: 4, lineSpacing: 4) {
                         if s.artifacts.isEmpty {
-                            Text("—").foregroundStyle(Theme.Text.tertiary(contrast)).spokenDash("—")
+                            Text("—").foregroundStyle(Theme.Text.tertiary(contrast))
+                                .spokenDash("—", nothing: true)
                         } else {
                             ForEach(s.artifacts, id: \.self) { Pill(text: $0, tone: .muted) }
                         }

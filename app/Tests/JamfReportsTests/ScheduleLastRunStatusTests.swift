@@ -84,6 +84,15 @@ final class ScheduleLastRunStatusTests: XCTestCase {
         XCTAssertNil(updated[2].nextDate)
         XCTAssertEqual(WorkspaceStore.withLastRuns([freshness], [:])[0].next, "—",
                        "no fires given: the row is as built")
+
+        // A row a pass found no fire for (disabled, refused) loses the date an earlier pass
+        // gave it; a row the pass did not list is left as it is.
+        let dated = WorkspaceStore.withLastRuns([freshness, scan], [:], nextFires: [label: fire])
+        let cleared = WorkspaceStore.withLastRuns(dated, [:], nextFires: [label: nil])
+        XCTAssertNil(cleared[0].nextDate)
+        XCTAssertEqual(cleared[0].next, "—")
+        let untouched = WorkspaceStore.withLastRuns(dated, [:], nextFires: [:])
+        XCTAssertEqual(untouched[0].nextDate, fire)
     }
 
     /// A disabled schedule, or one the product guard refuses, fires nowhere, as the earliest
@@ -101,7 +110,16 @@ final class ScheduleLastRunStatusTests: XCTestCase {
             input("on"), input("off", enabled: false), input("refused", refusal: "no"),
             input("manual", fire: nil),
         ])
-        XCTAssertEqual(fires, ["on": fire])
+        XCTAssertEqual(fires["on"], fire)
+        for label in ["off", "refused", "manual"] {
+            XCTAssertEqual(fires[label], .some(nil), "\(label) is listed with no date")
+        }
+        XCTAssertEqual(fires.count, 4)
+        // Two rows on one label: the earlier fire, and a row without one does not hide it.
+        let twice = WorkspaceStore.nextFires([
+            input("twice", fire: fire.addingTimeInterval(60)), input("twice"),
+            input("twice", fire: nil)])
+        XCTAssertEqual(twice["twice"], fire)
         XCTAssertEqual(
             WorkspaceStore.nextScheduledRun([input("on"), input("off", enabled: false)]), fire)
     }

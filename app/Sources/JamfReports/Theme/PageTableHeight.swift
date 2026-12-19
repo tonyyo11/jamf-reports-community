@@ -190,9 +190,14 @@ private struct PageTableHeightModifier: ViewModifier {
 
 extension View {
     /// A table cell that shows "—" where it has no value: VoiceOver says "Not available", not
-    /// the name of the dash. Any other text is left to read as it is.
+    /// the name of the dash, or "None" where the dash means there is nothing to report (no
+    /// error, nothing set). Any other text is left to read as it is.
     @ViewBuilder
-    func spokenDash(_ shown: String) -> some View {
-        if shown == "—" { accessibilityLabel(L("Not available")) } else { self }
+    func spokenDash(_ shown: String, nothing: Bool = false) -> some View {
+        if shown == "—" {
+            accessibilityLabel(nothing ? L("None") : L("Not available"))
+        } else {
+            self
+        }
     }
 }
