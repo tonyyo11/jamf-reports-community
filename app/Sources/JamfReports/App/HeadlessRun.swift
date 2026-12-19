@@ -957,7 +957,8 @@ func runSchedule(
     let names = profiles.map(\.name)
     if let continuing, !names.contains(where: { continuing.profiles.keys.contains($0) }) {
         fputs("[info] \(label ?? "all-profiles"): no profile left to continue\n", stderr)
-        return ScheduleRunOutcome(exitCode: 0, incomplete: false, considered: Set(names))
+        return ScheduleRunOutcome(
+            exitCode: 0, incomplete: false, considered: Set(names), outcome: .skipped)
     }
     let skip = continuing.map { split in
         Set(names).subtracting(split.profiles.keys) } ?? skipping

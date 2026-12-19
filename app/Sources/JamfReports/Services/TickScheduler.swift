@@ -379,7 +379,7 @@ struct ScheduleRunOutcome: Sendable {
             considered: considered,
             failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp), ranToEnd: ranToEnd,
             notRetiredReason: notRetiredReason,
-            outcome: RunOutcome.worst(all.map(\.resolvedOutcome)))
+            outcome: RunOutcome.worst(all.map(\.resolvedOutcome)) ?? .skipped)
     }
 
     /// The code the process exits with for this run (`RunOutcome.exitCode(passthrough:)`).
