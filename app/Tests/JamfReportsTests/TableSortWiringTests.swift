@@ -387,6 +387,116 @@ final class TableSortWiringTests: XCTestCase {
               SchoolADECard.sortValue)
     }
 
+    // MARK: - The sorted bodies
+
+    /// 130 findings: the cap keeps the worst 100 whatever the table is sorted by, and the sort
+    /// only orders those (D6). A sort over all 130 and then a cut would drop critical findings
+    /// from a table sorted by policy name.
+    func testTheCapPicksTheRowsAndTheSortOnlyOrdersThem() {
+        let critical = (0..<30).map { finding(String(format: "c%03d", $0), "critical") }
+        let warning = (0..<50).map { finding(String(format: "w%03d", $0), "warning") }
+        let info = (0..<50).map { finding(String(format: "i%03d", $0), "info") }
+        let input = info + warning + critical
+        let byName = TableSort<PolicyFinding>(column: "policy", order: .reverse)
+
+        let shown = PolicyProfileView.sortedShownFindings(input, by: byName)
+
+        XCTAssertEqual(shown.count, 100)
+        XCTAssertEqual(shown.filter { $0.severity == "critical" }.count, 30)
+        XCTAssertEqual(shown.filter { $0.severity == "warning" }.count, 50)
+        XCTAssertEqual(shown.filter { $0.severity == "info" }.count, 20)
+        XCTAssertEqual(
+            shown.map(\.policy),
+            shown.map(\.policy).sorted { $0.localizedStandardCompare($1) == .orderedDescending },
+            "the kept rows are in the sort's order")
+        XCTAssertEqual(
+            PolicyProfileView.sortedShownFindings(input, by: nil).map(\.id),
+            PolicyProfileView.shownFindings(input).map(\.id), "no sort: the cap's own order")
+    }
+
+    /// A group without an id keeps a row id of its position, and each row joins its own detail.
+    func testGroupRowsKeepTheirIndexAndJoinTheirDetail() {
+        let snapshot = GroupInventoryService.Snapshot(
+            advancedMobileSearches: [],
+            classicComputerGroups: [groupRow(nil, "loose"), groupRow(7, "seven")],
+            classicMobileGroups: [groupRow(7, "mobile seven")], decodedAnySource: true,
+            sourceFile: nil, snapshotDate: nil,
+            computerDetails: [7: detail(members: 4, unused: true)],
+            mobileDetails: [7: detail(members: 9)])
+
+        let computer = GroupsView.groupRows(
+            snapshot.classicComputerGroups, snapshot: snapshot, platform: .computer)
+        let mobile = GroupsView.groupRows(
+            snapshot.classicMobileGroups, snapshot: snapshot, platform: .mobile)
+
+        XCTAssertEqual(computer.map(\.id), ["group_index_0", "group_7"])
+        XCTAssertEqual(computer.map(\.index), [0, 1])
+        XCTAssertEqual(computer[0].detail, detail(members: nil), "no id: no detail")
+        XCTAssertEqual(computer[1].detail.memberCount, 4)
+        XCTAssertEqual(mobile[0].detail.memberCount, 9, "a mobile group joins the mobile details")
+    }
+
+    func testSearchRowsKeepTheirIndexWhenSorted() {
+        func search(_ id: String?, _ fields: [String]?) -> AdvancedMobileSearchRow {
+            AdvancedMobileSearchRow(
+                id: id, name: id ?? "loose", criteria: nil, displayFields: fields, siteId: nil)
+        }
+        let rows = [search("a", ["x"]), search(nil, ["x", "y", "z"]), search("c", nil)]
+
+        let sorted = GroupsView.sortedSearches(
+            rows, by: TableSort(column: "displayFields", order: .reverse))
+
+        XCTAssertEqual(sorted.map(\.index), [1, 0, 2], "most fields first, none last")
+        XCTAssertEqual(sorted.map(\.id), ["search_index_1", "search_a", "search_c"])
+        XCTAssertEqual(GroupsView.sortedSearches(rows, by: nil).map(\.index), [0, 1, 2])
+    }
+
+    /// The Next up callout names the enabled schedule that runs soonest, else the first enabled
+    /// one (a live Mac whose rows have no time yet), else the first row.
+    func testNextUpNamesTheSoonestEnabledSchedule() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        var off = schedule("off", nextDate: base.addingTimeInterval(60))
+        off.enabled = false
+        let soon = schedule("soon", nextDate: base.addingTimeInterval(3_600))
+        let later = schedule("later", nextDate: base.addingTimeInterval(86_400))
+        let undated = schedule("undated")
+        XCTAssertEqual(SchedulesView.nextUp(in: [later, off, soon, undated])?.name, "soon")
+        XCTAssertEqual(SchedulesView.nextUp(in: [off, undated, later])?.name, "later")
+        XCTAssertEqual(SchedulesView.nextUp(in: [off, undated])?.name, "undated")
+        XCTAssertEqual(SchedulesView.nextUp(in: [off])?.name, "off", "nothing enabled: the first")
+        XCTAssertNil(SchedulesView.nextUp(in: []))
+    }
+
+    func testTheCountdownReadsDaysHoursAndMinutesAndADashWhenNothingIsAhead() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func text(_ seconds: Double?) -> String {
+            SchedulesView.countdownString(now: now, next: seconds.map(now.addingTimeInterval))
+        }
+        XCTAssertEqual(text(2 * 86_400 + 3 * 3_600 + 5 * 60), "2d 03h 05m")
+        XCTAssertEqual(text(3 * 3_600 + 5 * 60), "03h 05m")
+        XCTAssertEqual(text(59), "00h 00m")
+        XCTAssertEqual(text(0), "—", "due now is not ahead")
+        XCTAssertEqual(text(-60), "—")
+        XCTAssertEqual(text(nil), "—")
+    }
+
+    /// The bar fills from the last run, or from a day before the next one, and stays in 0...1.
+    func testTheIntervalBarFillsBetweenTheLastAndTheNextRun() {
+        let next = Date(timeIntervalSince1970: 1_800_000_000)
+        let last = next.addingTimeInterval(-1_000)
+        func progress(at offset: Double, last: Date?) -> Double {
+            SchedulesView.intervalProgress(
+                now: next.addingTimeInterval(offset), next: next, last: last)
+        }
+        XCTAssertEqual(progress(at: -500, last: last), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(progress(at: -43_200, last: nil), 0.5, accuracy: 1e-9, "a day before")
+        XCTAssertEqual(progress(at: 100, last: last), 1, "past due: full")
+        XCTAssertEqual(progress(at: -5_000, last: last), 0, "before the last run: empty")
+        XCTAssertEqual(progress(at: 0, last: next), 0, "a last run at the next: nothing to fill")
+        XCTAssertEqual(
+            SchedulesView.intervalProgress(now: next, next: nil, last: last), 0)
+    }
+
     // MARK: - The seam
 
     func testStoredSortsRoundTripThroughEachTablesColumns() {
@@ -396,8 +506,12 @@ final class TableSortWiringTests: XCTestCase {
             (nil, GroupsView.searchColumns), (BackupsView.defaultSort.column, BackupsView.sortColumns),
             (ReportsView.defaultSort.column, ReportsView.sortColumns),
             (nil, SchedulesView.sortColumns), (nil, SchoolADECard.sortColumns),
+            (AuditView.findingDefaultSort.column, AuditView.findingColumns),
+            (AuditView.hygieneDefaultSort.column, AuditView.hygieneColumns),
+            (nil, AuditView.duplicateColumns),
         ]
         for table in tables {
+            XCTAssertFalse(table.columns.isEmpty, "a table with no columns round-trips nothing")
             XCTAssertEqual(Set(table.columns).count, table.columns.count)
             if let column = table.default { XCTAssertTrue(table.columns.contains(column), column) }
             for column in table.columns {

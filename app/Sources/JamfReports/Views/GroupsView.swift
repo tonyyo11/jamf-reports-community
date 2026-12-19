@@ -220,13 +220,26 @@ struct GroupsView: View {
 
     /// The wrappers are built, then sorted, so each row keeps its `index` id.
     private var sortedSearches: [SearchRowWrapper] {
-        let wrapped = snapshot.advancedMobileSearches.enumerated().map {
-            SearchRowWrapper(search: $0.element, index: $0.offset)
+        AppLogger.signpost("table-sort") {
+            Self.sortedSearches(snapshot.advancedMobileSearches, by: searchesSort.wrappedValue.first)
         }
-        return AppLogger.signpost("table-sort") {
-            TableSort.sorted(wrapped, by: searchesSort.wrappedValue.first) {
-                Self.searchSortValue($0.search, $1)
-            }
+    }
+
+    nonisolated static func sortedSearches(
+        _ searches: [AdvancedMobileSearchRow], by sort: TableSort<SearchRowWrapper>?
+    ) -> [SearchRowWrapper] {
+        let wrapped = searches.enumerated().map { SearchRowWrapper(search: $0.element, index: $0.offset) }
+        return TableSort.sorted(wrapped, by: sort) { searchSortValue($0.search, $1) }
+    }
+
+    /// One table row per group, built before any sort so each keeps its `index` id.
+    nonisolated static func groupRows(
+        _ groups: [ClassicGroupRow], snapshot: GroupInventoryService.Snapshot,
+        platform: GroupInventoryService.Platform
+    ) -> [GroupRowWrapper] {
+        groups.enumerated().map { offset, group in
+            GroupRowWrapper(
+                group: group, detail: snapshot.detail(for: group, platform), index: offset)
         }
     }
 
@@ -382,17 +395,29 @@ private struct GroupTableCard: View {
         TableSort.binding(raw: $sortRaw, default: nil, columns: GroupsView.groupColumns)
     }
 
-    /// The wrappers are built, then sorted, so each row keeps its `index` id.
-    private var rows: [GroupRowWrapper] {
-        let wrapped = groups.enumerated().map { offset, group in
-            GroupRowWrapper(
-                group: group, detail: snapshot.detail(for: group, platform), index: offset)
-        }
-        return AppLogger.signpost("table-sort") {
-            TableSort.sorted(wrapped, by: sort.wrappedValue.first) {
-                GroupsView.groupSortValue($0.group, $0.detail, $1)
-            }
-        }
+    /// A site's list of groups can run to thousands, so it sorts off the main actor and the table
+    /// shows the rows as they come until that lands (`SortedRows`).
+    @State private var sortedRows = SortedRows<GroupRowWrapper>()
+
+    private var sortStored: String { sort.wrappedValue.first?.stored ?? "" }
+
+    /// What the sorted rows were, or are to be, built from: either changing re-sorts.
+    private struct SortInput: Equatable {
+        let rows: [GroupRowWrapper]
+        let stored: String
+    }
+
+    private func resort(_ input: SortInput) async {
+        guard let built = await SortedRows.built(
+            source: input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
+        else { return }
+        sortedRows = built
+    }
+
+    nonisolated private static func sortValue(
+        _ wrapper: GroupRowWrapper, _ column: String
+    ) -> SortValue? {
+        GroupsView.groupSortValue(wrapper.group, wrapper.detail, column)
     }
 
     /// The first click sorts in `order`: a count opens largest first.
@@ -403,7 +428,8 @@ private struct GroupTableCard: View {
     }
 
     var body: some View {
-        let visible = rows
+        let source = GroupsView.groupRows(groups, snapshot: snapshot, platform: platform)
+        let visible = sortedRows.shown(for: source, sort: sortStored)
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(
@@ -417,6 +443,9 @@ private struct GroupTableCard: View {
                     table(visible)
                 }
             }
+        }
+        .task(id: SortInput(rows: source, stored: sortStored)) {
+            await resort(SortInput(rows: source, stored: sortStored))
         }
     }
 
@@ -509,7 +538,7 @@ private struct GroupTableCard: View {
 // MARK: - Table wrappers
 
 /// Wrapper to make ClassicGroupRow identifiable for Table
-private struct GroupRowWrapper: Identifiable {
+struct GroupRowWrapper: Identifiable, Equatable, Sendable {
     let group: ClassicGroupRow
     let detail: GroupInventoryService.GroupDetail
     let index: Int
@@ -524,7 +553,7 @@ private struct GroupRowWrapper: Identifiable {
 }
 
 /// Wrapper to make AdvancedMobileSearchRow identifiable for Table
-private struct SearchRowWrapper: Identifiable {
+struct SearchRowWrapper: Identifiable, Sendable {
     let search: AdvancedMobileSearchRow
     let index: Int
 

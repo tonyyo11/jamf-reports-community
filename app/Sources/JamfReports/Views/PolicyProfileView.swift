@@ -250,13 +250,17 @@ struct PolicyProfileView: View {
         }
     }
 
-    /// The cap picks the rows (the worst 100); the sort only orders them (D6).
     private var sortedFindings: [PolicyFinding] {
         AppLogger.signpost("table-sort") {
-            TableSort.sorted(
-                Self.shownFindings(snapshot.findings), by: findingsSort.wrappedValue.first,
-                value: Self.findingSortValue)
+            Self.sortedShownFindings(snapshot.findings, by: findingsSort.wrappedValue.first)
         }
+    }
+
+    /// The cap picks the rows (the worst 100); the sort only orders them (D6).
+    nonisolated static func sortedShownFindings(
+        _ findings: [PolicyFinding], by sort: TableSort<PolicyFinding>?, limit: Int = 100
+    ) -> [PolicyFinding] {
+        TableSort.sorted(shownFindings(findings, limit: limit), by: sort, value: findingSortValue)
     }
 
     private var findingsSort: Binding<[TableSort<PolicyFinding>]> {

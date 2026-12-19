@@ -285,10 +285,12 @@ struct SchedulesView: View {
 
     /// The enabled schedule that runs soonest, or the first enabled one when no
     /// next run parses, as on a live Mac, whose schedules list "—".
-    private var nextUpSchedule: Schedule? {
-        let enabled = filteredSchedules.filter(\.enabled)
+    private var nextUpSchedule: Schedule? { Self.nextUp(in: filteredSchedules) }
+
+    nonisolated static func nextUp(in schedules: [Schedule]) -> Schedule? {
+        let enabled = schedules.filter(\.enabled)
         let dated = enabled.compactMap { schedule in schedule.nextDate.map { (schedule, $0) } }
-        return dated.min { $0.1 < $1.1 }?.0 ?? enabled.first ?? filteredSchedules.first
+        return dated.min { $0.1 < $1.1 }?.0 ?? enabled.first ?? schedules.first
     }
 
     private var nextUpCallout: some View {
@@ -365,7 +367,7 @@ struct SchedulesView: View {
         }
     }
 
-    private static func countdownString(now: Date, next: Date?) -> String {
+    nonisolated static func countdownString(now: Date, next: Date?) -> String {
         guard let next, next > now else { return "—" }
         let total = Int(next.timeIntervalSince(now))
         let days = total / 86_400
@@ -375,7 +377,7 @@ struct SchedulesView: View {
         return String(format: "%02dh %02dm", hours, minutes)
     }
 
-    private static func intervalProgress(now: Date, next: Date?, last: Date?) -> Double {
+    nonisolated static func intervalProgress(now: Date, next: Date?, last: Date?) -> Double {
         guard let next else { return 0 }
         let start = last ?? next.addingTimeInterval(-86_400)
         let total = next.timeIntervalSince(start)
