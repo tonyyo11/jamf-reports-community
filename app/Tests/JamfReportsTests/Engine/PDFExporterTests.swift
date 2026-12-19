@@ -115,6 +115,22 @@ final class PDFExporterTests: XCTestCase {
         try PDFExporter.requirePDF(Data("%PDF-".utf8))
     }
 
+    /// The write step is where the check bites: bad bytes create no file, not even the folder,
+    /// and leave a report already at the path as it was.
+    func testWritePDFKeepsOutBadBytesAndLeavesAnExistingFileAlone() throws {
+        let fresh = outputDir.appendingPathComponent("new-folder/report.pdf")
+        XCTAssertThrowsError(try PDFExporter.writePDF(data: Data(), to: fresh))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fresh.path))
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: fresh.deletingLastPathComponent().path))
+
+        let existing = outputDir.appendingPathComponent("report.pdf")
+        let good = Data("%PDF-1.7\nold report".utf8)
+        try PDFExporter.writePDF(data: good, to: existing)
+        XCTAssertThrowsError(try PDFExporter.writePDF(data: Data("<html>".utf8), to: existing))
+        XCTAssertEqual(try Data(contentsOf: existing), good)
+    }
+
     // MARK: - Pagination
 
     private func exportedDocument(_ html: String, name: String) async throws -> PDFDocument {

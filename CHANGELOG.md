@@ -396,7 +396,7 @@ versions in this repository map to git tags.
 - Settings says "Up to date: 3.0.0 beta (2908)" instead of nesting one set of brackets in another.
 - A device's page says "Jamf Pro last contact" and shows it, and its last inventory, as a short date like the rest of the page.
 - A point prints one value on Trends, the Overview cards, Present and the exported Trends images, so a share of 2499 of 2500 reads 99%, not 100%.
-- A PDF report that came out empty or not as a PDF (WebKit can report a print done when it stalls under load) now fails the export with a message instead of being saved and listed as a report.
+- A PDF report that came out empty or not as a PDF (WebKit can report a print done when it stalls under load) now fails the export and logs why, instead of being saved and listed as a report.
 
 ## [2.12.0] - 2026-11-23
 

@@ -50,13 +50,13 @@ final class PDFExporter {
     ) async throws {
         let coordinator = Coordinator(paperSize: paperSize)
         let data = try await coordinator.render(htmlString: htmlString, baseURL: nil)
-        try requirePDF(data)
         try writePDF(data: data, to: outputURL)
     }
 
     /// WebKit reports a print as done when it stalls under load too, so the bytes it left are
     /// checked before they become the report: not empty, and a `%PDF-` header.
-    /// shortcut: no page-count, trailer or text check, those need their own design.
+    /// shortcut: a truncated file that still has the header passes; a page-count or `%%EOF`
+    /// check needs its own design, once we know what a stalled print leaves.
     nonisolated static func requirePDF(_ data: Data) throws {
         if data.isEmpty {
             throw PDFExportError.renderFailed("the print operation wrote an empty file")
@@ -66,9 +66,12 @@ final class PDFExporter {
         }
     }
 
-    // MARK: - Private helpers
+    // MARK: - Helpers
 
-    private static func writePDF(data: Data, to outputURL: URL) throws {
+    /// The one place a PDF reaches the destination: nothing is created or replaced unless the
+    /// bytes pass `requirePDF`.
+    static func writePDF(data: Data, to outputURL: URL) throws {
+        try requirePDF(data)
         let fm = FileManager.default
         try fm.createDirectory(
             at: outputURL.deletingLastPathComponent(),
