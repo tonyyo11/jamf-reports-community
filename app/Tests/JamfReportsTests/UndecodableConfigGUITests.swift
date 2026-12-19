@@ -308,6 +308,27 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertTrue(linkSurvives())
     }
 
+    /// Both save entry points check for a link with lstat before their `fileExists`, so a
+    /// dangling link is refused and kept, never replaced by a write.
+    func testTheConfigSavesRefuseADanglingLinkAndKeepIt() throws {
+        try linkDangling()
+        func refusedAsALink(_ body: () throws -> Void, _ what: String) {
+            XCTAssertThrowsError(try body(), what) { error in
+                guard case ConfigService.ConfigError.symlinkDestination = error else {
+                    return XCTFail("\(what): expected symlinkDestination, got \(error)")
+                }
+            }
+        }
+        refusedAsALink({
+            _ = try ConfigService.saveBlock(key: "notify", profile: profile) { _ in }
+        }, "saveBlock")
+        refusedAsALink({
+            _ = try ProfilesConfigWriter.save(
+                .platform, to: profile, workspace: profile, workspaceAuth: { _ in nil })
+        }, "ProfilesConfigWriter.save")
+        XCTAssertTrue(linkSurvives())
+    }
+
     /// The create is exclusive: whatever is at config.yaml when it lands (a peer's synced file, a
     /// link) is kept, and the call answers nil instead of replacing it.
     func testTheMinimalConfigIsCreatedOnlyWhereNothingIs() throws {
