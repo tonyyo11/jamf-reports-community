@@ -32,6 +32,57 @@ final class LocationNamesTests: XCTestCase {
         XCTAssertEqual(bare.department, "", "no names loaded leaves the field as it was")
     }
 
+    // MARK: an unreadable names file is reported, a missing one is not
+
+    private func namesFolder(_ files: [String: String]) throws -> (root: URL, data: URL) {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("locnames-\(UUID().uuidString)", isDirectory: true)
+        let data = base.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: base) }
+        for (name, text) in files {
+            try Data(text.utf8).write(to: data.appendingPathComponent(name))
+        }
+        let root = base.resolvingSymlinksInPath()
+        return (root, root.appendingPathComponent("jamf-cli-data", isDirectory: true))
+    }
+
+    func testAnUnreadableNamesFileAddsItsWarningAndTheOthersStillLoad() throws {
+        let folder = try namesFolder([
+            "departments.json": "not json",
+            "buildings.json": #"[{"id":3,"name":"HQ"}]"#,
+        ])
+        var warnings: [String] = []
+        let maps = LocationNames.load(dataDir: folder.data, root: folder.root, warnings: &warnings)
+        XCTAssertEqual(maps.buildings, ["3": "HQ"])
+        XCTAssertEqual(maps.departments, [:], "unreadable: no names")
+        XCTAssertEqual(maps.sites, [:], "absent: no names")
+        XCTAssertEqual(warnings.count, 1, "only the unreadable file says anything: \(warnings)")
+        XCTAssertTrue(warnings[0].contains("departments.json"), warnings[0])
+    }
+
+    func testNoNamesFilesAddNoWarning() throws {
+        let folder = try namesFolder([:])
+        var warnings: [String] = []
+        let maps = LocationNames.load(dataDir: folder.data, root: folder.root, warnings: &warnings)
+        XCTAssertEqual(maps, .empty)
+        XCTAssertEqual(warnings, [], "nothing collected is not a read failure")
+    }
+
+    func testTheInventoryReportsAnUnreadableNamesFileAmongItsWarnings() throws {
+        let fixture = try FleetScopeWorkspace(profile: "locnameswarn", test: self)
+        try fixture.install()
+        let sites = fixture.dataDir.appendingPathComponent("sites", isDirectory: true)
+        try FileManager.default.createDirectory(at: sites, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: sites.appendingPathComponent("sites_20261217-110000.json"))
+        let inventory = DeviceInventoryService.load(profile: "locnameswarn", demoMode: false)
+        XCTAssertEqual(
+            inventory.warnings.filter { $0.contains("sites_20261217-110000.json") }.count, 1,
+            "\(inventory.warnings)")
+        XCTAssertTrue(inventory.unreadable.isEmpty, "the computers file read fine")
+        XCTAssertFalse(inventory.devices.isEmpty)
+    }
+
     func testAMobileSiteIDDecodes() throws {
         let general = try JSONDecoder().decode(
             MobileDeviceGeneral.self, from: Data(#"{"displayName":"iPad","siteId":12}"#.utf8))

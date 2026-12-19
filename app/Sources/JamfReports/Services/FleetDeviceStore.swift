@@ -484,10 +484,13 @@ final class FleetDeviceStore {
         }
         let root = ProfileService.workspaceURL(for: profile) ?? dataDir
         facts.macSections = MacSectionFacts.load(dataDir: dataDir)
+        var siteWarnings: [String] = []
+        let sites = LocationNames.load(dataDir: dataDir, root: root, warnings: &siteWarnings).sites
         jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: patch,
-            mobile: MobileFleetService.load(dataDir: dataDir),
-            sites: LocationNames.load(dataDir: dataDir, root: root).sites, protect: protect)
+            mobile: MobileFleetService.load(dataDir: dataDir), sites: sites, protect: protect)
+        // The inventory's own load reports an unreadable names file too, once computers exist.
+        facts.readWarnings += siteWarnings.filter { !facts.readWarnings.contains($0) }
     }
 
     /// The Jamf Pro facts from snapshots already read; the demo passes its own.
