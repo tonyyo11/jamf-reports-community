@@ -159,7 +159,7 @@ struct OutreachView: View {
     }
 
     @ViewBuilder
-    private func emptyState(_ kind: EmptyKind) -> some View {
+    func emptyState(_ kind: EmptyKind) -> some View {
         Card(padding: 24) {
             switch kind {
             case .noInventory:
@@ -517,4 +517,12 @@ struct OutreachView: View {
 
 #if DEBUG
 #Preview("Outreach") { pagePreview(OutreachView()) }
+
+#Preview("Outreach: every Mac left out") {
+    pagePreview(OutreachView().emptyState(.everyMacLeftOut).padding(24))
+}
+
+#Preview("Outreach: no inventory") {
+    pagePreview(OutreachView().emptyState(.noInventory).padding(24))
+}
 #endif
