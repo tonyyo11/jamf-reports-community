@@ -54,7 +54,8 @@ final class FigureSourceTests: XCTestCase {
     }
 
     func testNamingStoredSourcesDirectlyAgreesWithNamingTheirDays() {
-        XCTAssertEqual(FigureSource.name(ofSources: ["csv", "jamf-cli"]), "jamf-cli snapshots + CSV export")
+        XCTAssertEqual(
+            FigureSource.name(ofSources: ["csv", "jamf-cli"]), "jamf-cli snapshots + CSV export")
         XCTAssertEqual(FigureSource.name(ofSources: []), "saved summaries")
         XCTAssertEqual(FigureSource.name(ofSources: ["jamf-cli"], demo: true), "demo data")
     }
@@ -93,7 +94,8 @@ final class FigureSourceTests: XCTestCase {
             UpdatesView.planStateFootnote(planTotal: 4, demo: false),
             "Source: pro report update-status · 4 plans tracked")
         XCTAssertEqual(
-            UpdatesView.planStateFootnote(planTotal: 4, demo: true), "Source: demo data · 4 plans tracked")
+            UpdatesView.planStateFootnote(planTotal: 4, demo: true),
+            "Source: demo data · 4 plans tracked")
         XCTAssertEqual(
             ProtectView.alertsFootnote(total: 1, demo: false),
             "Source: jamf-cli protect alerts · 1 open alert")
@@ -137,7 +139,8 @@ final class FigureSourceTests: XCTestCase {
             ("ProtectView.swift", [
                 #"footnote: Self\.alertsFootnote\([^)]*demo: workspace\.demoMode\)"#]),
             ("PatchView.swift", [
-                #"source: FigureSource\.named\(FigureSource\.jamfCLI, demo: workspace\.demoMode\)"#]),
+                #"source: FigureSource\.named\(FigureSource\.jamfCLI, "#
+                    + #"demo: workspace\.demoMode\)"#]),
             ("ExtensionAttributesView.swift", [
                 #"FigureSource\.named\("ea-results", demo: workspace\.demoMode\)"#]),
             ("TrendsView+Archive.swift", [
@@ -152,7 +155,8 @@ final class FigureSourceTests: XCTestCase {
                 return text?.contains("DashboardChartExport.run(") == true
                     || text?.contains("DashboardChartExport.render(") == true
             }
-        XCTAssertEqual(Set(exporting), listed, "a Views file runs an export this test does not list")
+        XCTAssertEqual(
+            Set(exporting), listed, "a Views file runs an export this test does not list")
         let literal = try NSRegularExpression(pattern: #"demo:\s*(true|false)\b"#)
         for (file, calls) in sites {
             let text = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)

@@ -785,7 +785,8 @@ private func exportCanvasPreview(isDemo: Bool) -> some View {
             eaName: "FileVault Status",
             top: [.init(value: "Enabled", count: 1_102), .init(value: "Disabled", count: 98)],
             otherCount: 34, distinctValueCount: 3),
-        totalDevices: 1_234, totalRowCount: 1_234, snapshotDate: Date(timeIntervalSince1970: 1_796_000_000),
+        totalDevices: 1_234, totalRowCount: 1_234,
+        snapshotDate: Date(timeIntervalSince1970: 1_796_000_000),
         source: FigureSource.named("ea-results", demo: isDemo))
         .preferredColorScheme(.dark)
 }

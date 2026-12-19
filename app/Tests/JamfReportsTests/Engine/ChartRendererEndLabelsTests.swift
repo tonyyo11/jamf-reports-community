@@ -242,11 +242,12 @@ final class ChartRendererEndLabelsTests: XCTestCase {
     /// fits one.
     func testLongNotesTakeMoreRowsInsteadOfBeingCut() throws {
         let size = ChartRenderer.defaultSize
-        let reason = "Unmanaged devices measured differently from 2026-11-12: Unmanaged devices are "
-            + "left out from this day. Before, every device counted, and those days could not be "
-            + "counted again."
+        let reason = "Unmanaged devices measured differently from 2026-11-12: Unmanaged "
+            + "devices are left out from this day. Before, every device counted, and those "
+            + "days could not be counted again."
         let takeaway = "Compliance rose 4.1 points over the 30 days drawn, from 71.2% to 75.3%."
-        let note = [reason, takeaway, "One day drawn"].joined(separator: ChartRenderer.noteSeparator)
+        let note = [reason, takeaway, "One day drawn"]
+            .joined(separator: ChartRenderer.noteSeparator)
         let maxWidth = size.width - 2 * ChartRenderer.Style.pad
         XCTAssertGreaterThan(
             ChartRenderer.textWidth(note, fontSize: ChartRenderer.Style.noteFont), maxWidth,
@@ -296,7 +297,8 @@ final class ChartRendererEndLabelsTests: XCTestCase {
     /// Every row of a wrapped footer is drawn, not only the first, at the slide's width and a
     /// narrow one: each row's strip of the image holds ink.
     func testEveryNoteRowIsDrawn() throws {
-        let note = [String(repeating: "A long definition-change reason, word after word. ", count: 3),
+        let note = [String(repeating: "A long definition-change reason, word after word. ",
+                           count: 3),
                     "A takeaway that follows it on a row of its own, also fairly long.",
                     "One day drawn"].joined(separator: ChartRenderer.noteSeparator)
         let lines = [series("Patch %", [60, 70, 80])]
