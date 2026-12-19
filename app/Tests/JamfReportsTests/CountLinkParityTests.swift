@@ -726,6 +726,27 @@ final class CountLinkParityTests: XCTestCase {
             + "device inventory.")
     }
 
+    /// A compliance row with a day count beside a `computers` row with no dates: the card's
+    /// binary-missing rule (the decoder's) and the Devices record's (the merged one) both say the
+    /// Mac has checked in, so the Active card and its list leave it out for the same reason. The
+    /// `computers` row alone is what reads never checked in, which is why the merge matters.
+    func testAComplianceDayCountBesideABareComputersRowIsOneVerdictOnCardAndList() throws {
+        let row = try JSONDecoder().decode(
+            DeviceComplianceRow.self,
+            from: Data(#"{"name":"M","serial":"S9","managed":false,"days_since_contact":"20"}"#.utf8))
+        let index = ComputerDateIndex([ComputerDates(jamfID: "9", serial: "S9", managedState: "false")])
+        XCTAssertFalse(row.isBinaryMissing(computers: index), "the card")
+
+        var merged = DeviceInventoryRecord.empty(id: "serial:s9", source: "computers.json")
+        (merged.serial, merged.managedState, merged.carriesDates) = ("S9", "false", true)
+        XCTAssertTrue(merged.isBinaryMissing, "set up: the computers row alone never checked in")
+        var compliance = DeviceInventoryRecord.empty(id: "serial:s9", source: "device-compliance.json")
+        (compliance.serial, compliance.managedState, compliance.daysSinceContact) = ("S9", "false", 20)
+        merged.merge(compliance)
+        XCTAssertEqual(merged.daysSinceContact, 20)
+        XCTAssertFalse(merged.isBinaryMissing, "the list")
+    }
+
     /// A macOS Distribution row opens the Macs on its release ("15.4" takes "15.4.0" too) with
     /// the row's count; a gap from the device store gets the list's sentence. The pooled row
     /// and a workspace with no device list open nothing.
