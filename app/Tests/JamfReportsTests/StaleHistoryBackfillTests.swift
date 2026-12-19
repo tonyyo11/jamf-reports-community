@@ -28,26 +28,30 @@ final class StaleHistoryBackfillTests: XCTestCase {
         return dir
     }
 
-    private func snapshot(_ day: String, in dir: URL) throws {
+    private func snapshot(_ day: String, in dir: URL, rows: [[String: Any]]? = nil) throws {
         let folder = dir.appendingPathComponent("data/device-compliance", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = day.replacingOccurrences(of: "-", with: "") + "T120000"
-        try JSONSerialization.data(withJSONObject: rows)
+        try JSONSerialization.data(withJSONObject: rows ?? self.rows)
             .write(to: folder.appendingPathComponent("device-compliance_\(stamp).json"))
     }
 
     /// A day as 2.13 writes it carries its ages; one from before carries neither.
-    private func summary(_ day: String, stale: Int, rule: StaleRule? = nil, in dir: URL) {
+    private func summary(
+        _ day: String, stale: Int, rule: StaleRule? = nil, in dir: URL, total: Int = 4,
+        rows: [[String: Any]]? = nil
+    ) {
         let ages = try? rule.map { rule in
             StaleAgeCounts.measure(
                 try JSONDecoder().decode(
-                    [DeviceComplianceRow].self, from: JSONSerialization.data(withJSONObject: rows)),
+                    [DeviceComplianceRow].self,
+                    from: JSONSerialization.data(withJSONObject: rows ?? self.rows)),
                 rule: rule, computers: nil, now: Date()).ages
         }
         let file = dir.appendingPathComponent("summaries/summary_\(day).json")
         XCTAssertTrue(ReportEngine.writeSummaryFile(
             DailySummary(
-                date: day, totalDevices: 4, fileVaultPct: 50, compliancePct: nil,
+                date: day, totalDevices: total, fileVaultPct: 50, compliancePct: nil,
                 staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
                 source: "jamf-cli", staleRule: rule.map(RecordedStaleRule.init),
                 staleAges: ages ?? nil),
@@ -109,6 +113,31 @@ final class StaleHistoryBackfillTests: XCTestCase {
         XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: recounted).isEmpty)
         XCTAssertTrue(TrendStore.definitionChangeDates(of: .activeDevices, in: recounted).isEmpty)
         XCTAssertTrue(recounted.allSatisfy { $0.activeDefinition == .dated })
+    }
+
+    /// Spec Decision 5: a day counted again from its snapshot reads the new definition, so a Mac
+    /// with no usable date that the old count included leaves Active, and with every older day
+    /// counted again Trends has no definition change to mark.
+    func testABackfilledDayLeavesAnUndatedMacOutOfActive() throws {
+        let undated: [String: Any] = [
+            "name": "Mac-4", "serial": "S4", "id": "5", "managed": true, "stale": false,
+            "os_version": "26.0"]
+        let five = rows + [undated]
+        let dir = try folder()
+        try snapshot("2026-02-24", in: dir, rows: five)
+        summary("2026-02-24", stale: 3, in: dir, total: 5)
+        try snapshot("2026-02-27", in: dir, rows: five)
+        summary("2026-02-27", stale: 3, rule: StaleRule(days: 30), in: dir, total: 5, rows: five)
+        let before = try XCTUnwrap(parsed(dir).first)
+        XCTAssertEqual(before.activeDefinition, .notStale, "set up: counts every Mac not stale")
+        XCTAssertEqual(before.activeDeviceCount, 2, "set up: 5 less 3 stale, the undated one in")
+        run(dir)
+        let after = parsed(dir)
+        XCTAssertEqual(after[0].activeDefinition, .dated)
+        XCTAssertEqual(after[0].activeDeviceCount, 1, "the Mac with no usable date is not counted")
+        XCTAssertEqual(after[0].unagedMacs, 1)
+        XCTAssertEqual(after[0].staleCount, 3, "the stale count is the one the day recorded")
+        XCTAssertTrue(TrendStore.definitionChangeDates(of: .activeDevices, in: after).isEmpty)
     }
 
     func testTheMarkerHoldsTheRunsDayNotTheClock() throws {
