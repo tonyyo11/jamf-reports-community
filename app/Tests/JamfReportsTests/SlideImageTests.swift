@@ -203,8 +203,18 @@ final class SlideImageTests: XCTestCase {
             let chart = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(source: stored))))
             let first = try XCTUnwrap(SlideImage.notes(for: chart).first)
             XCTAssertTrue(first.hasSuffix("Source: \(shown)"), first)
-            XCTAssertFalse(first.contains(stored == "odd-private-value" ? stored : "\u{0}"), first)
+            if shown == "saved summaries" { XCTAssertFalse(first.contains(stored), first) }
         }
+    }
+
+    /// A day without a stale count is not drawn, so its source is not named under the chart.
+    func testTheFooterNamesOnlyTheSourcesOfTheDaysItDraws() throws {
+        let undrawn = DailySummary(
+            date: "2026-12-06", totalDevices: 100, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "csv")
+        let chart = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays() + [undrawn])))
+        let first = try XCTUnwrap(SlideImage.notes(for: chart).first)
+        XCTAssertTrue(first.hasSuffix("Source: jamf-cli snapshots"), first)
     }
 
     func testADemoImageSaysItIsDemoData() throws {

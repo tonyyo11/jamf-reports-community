@@ -13,6 +13,15 @@ enum FigureSource {
     /// workspace, whose figures no command produced.
     static func named(_ live: String, demo isDemo: Bool) -> String { isDemo ? demo : live }
 
+    /// `name(of:demo:)` for the days a chart draws. A day without a figure for the chart's metric
+    /// is not drawn, so its source is not named.
+    static func name(
+        of summaries: [DailySummary], drawnOn days: [Date], demo isDemo: Bool = false
+    ) -> String {
+        let drawn = Set(days)
+        return name(of: summaries.filter { drawn.contains($0.parsedDate) }, demo: isDemo)
+    }
+
     /// The sources of `summaries`, each named once and joined by " + ": jamf-cli first, then the
     /// CSV export, demo data and any unknown value. Demo mode says demo data whatever the days
     /// carry, since a demo chart is drawn from demo series. No summaries name nothing known.

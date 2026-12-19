@@ -45,7 +45,7 @@ enum DashboardChartExport {
         title: String,
         subtitle: String? = nil,
         footnote: String? = nil,
-        source: String = FigureSource.jamfCLI,
+        source: String = FigureSource.saved,
         suggestedFilename: String,
         percentFormat: PercentFormat,
         @ViewBuilder content: @escaping () -> Content
@@ -207,7 +207,7 @@ struct DashboardExportCanvas<Content: View>: View {
     let subtitle: String?
     let footnote: String?
     /// What the default footer names as the figures' source; a `footnote` replaces the footer.
-    var source = FigureSource.jamfCLI
+    var source = FigureSource.saved
     @ViewBuilder let content: () -> Content
 
     var body: some View {

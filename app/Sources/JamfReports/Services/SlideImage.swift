@@ -40,7 +40,7 @@ enum SlideImage {
                 data: OSAdoptionChart.chartData(figures.bars),
                 footnote: OSAdoptionChart.footnote(figures.bars, hasFeed: figures.hasFeed),
                 // The inventory summary is a jamf-cli snapshot; only demo data is anything else.
-                source: figures.demo ? FigureSource.demo : FigureSource.jamfCLI,
+                source: FigureSource.named(FigureSource.jamfCLI, demo: figures.demo),
                 asOf: figures.asOf))
         }
     }
@@ -68,7 +68,9 @@ enum SlideImage {
                 yAxis: metric.unit == "%" ? .percent : .count,
                 definitionChangeDays: model.definitionChanges, definitionChangeReason: reason,
                 takeaway: model.takeawayText,
-                source: FigureSource.name(of: store.filteredSummaries, demo: session.demoMode),
+                source: FigureSource.name(
+                    of: store.filteredSummaries, drawnOn: series.flatMap { $0.points.map(\.date) },
+                    demo: snapshot.isDemo),
                 asOf: asOf, story: snapshot.story))
         }
     }
