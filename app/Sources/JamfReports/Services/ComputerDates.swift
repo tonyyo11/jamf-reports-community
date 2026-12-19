@@ -102,10 +102,13 @@ struct ComputerDates: Sendable, Hashable {
     /// The Macs of a `computers` snapshot: a bare array, or an envelope with `results`.
     /// Nil when the data is neither.
     static func decodeSnapshot(_ data: Data, security: Bool = false) -> [ComputerDates]? {
-        let object = try? JSONSerialization.jsonObject(with: data)
-        let items = (object as? [[String: Any]])
-            ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
-        return items?.map { ComputerDates(item: $0, security: security) }
+        ReportEngine.snapshotRows(data).map { decodeSnapshot(rows: $0, security: security) }
+    }
+
+    /// The Macs of rows `ReportEngine.snapshotRows` already parsed, for a caller that also needs
+    /// the raw rows and so parses the file once.
+    static func decodeSnapshot(rows: [[String: Any]], security: Bool = false) -> [ComputerDates] {
+        rows.map { ComputerDates(item: $0, security: security) }
     }
 }
 
