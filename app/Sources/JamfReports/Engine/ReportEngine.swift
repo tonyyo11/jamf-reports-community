@@ -551,8 +551,11 @@ struct ReportEngine: Sendable {
                 let upgradeMsg = "[info] summary_\(today).json rebuilt with fresher data"
                 AppLogger.collect.info("\(upgradeMsg, privacy: .private)")
                 onLine?(.init(timestamp: Date(), level: .info, text: upgradeMsg))
-                return Self.writeSummaryFile(fresh, to: summaryFile, onLine: onLine)
-                    ? .wrote : .writeFailed
+                if Self.writeSummaryFile(fresh, to: summaryFile, onLine: onLine) { return .wrote }
+                // The file still holds the earlier run's counts, so the keys built for the
+                // rebuild that did not land are not the ones to finalize it under.
+                Self.landedSources?.scopeKeys = nil
+                return .writeFailed
             }
             // The day on disk was counted by an earlier run, whose keys this one does not hold.
             Self.landedSources?.scopeKeys = nil

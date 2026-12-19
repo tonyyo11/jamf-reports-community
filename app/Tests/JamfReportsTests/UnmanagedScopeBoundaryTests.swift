@@ -364,6 +364,38 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertNil(landed.scopeKeys, "the day on disk was counted by an earlier run")
     }
 
+    /// The rebuild's write can fail (a full or locked-down volume); the file then still holds the
+    /// earlier run's counts, so the keys the rebuild built must not reach the finalize.
+    func testARebuildThatCannotBeWrittenLeavesNoKeysForTheFinalizeToCountUnder() throws {
+        try XCTSkipIf(getuid() == 0, "a read-only directory does not stop root")
+        try fixture.install()
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        XCTAssertNotNil(landed.scopeKeys, "set up: the first run built keys")
+        let summaries = fixture.workspace.appendingPathComponent(
+            "snapshots/summaries", isDirectory: true)
+        // Readable and traversable but not writable: the atomic write cannot make its temp file.
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o500], ofItemAtPath: summaries.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: summaries.path)
+        }
+        let engine = ReportEngine(
+            config: try ConfigLoader.loadFromString(FleetScopeWorkspace.configText),
+            dataDir: fixture.dataDir)
+        let outcome = ReportEngine.$landedSources.withValue(landed) {
+            engine.emitSummaryJSON(
+                summariesDir: summaries,
+                liveKinds: ["computers", "security", "mobile-devices-list"],
+                day: FleetScopeWorkspace.day)
+        }
+        XCTAssertEqual(outcome, .writeFailed)
+        XCTAssertNil(landed.scopeKeys, "the day on disk is still the earlier run's")
+    }
+
     func testADayRecordedWholeFleetStaysWholeUnderTheSwitch() throws {
         try fixture.install()
         try writeRiskRows()
