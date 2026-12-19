@@ -297,4 +297,40 @@ extension OverviewView {
 #Preview("Overview: Devices") { overviewSectionPreview(.managedDevices) }
 #Preview("Overview: Mobile Devices") { overviewSectionPreview(.mobileDevices) }
 #Preview("Overview: Score Cards") { overviewSectionPreview(.scoreCards) }
+#Preview("Overview: Active card, Macs not counted") { activeCardNotCountedPreview() }
+
+/// The Active card as a live workspace draws it when Macs have no usable date or Jamf binary,
+/// from two hand-built days: the demo fleet has no such Mac, so "Overview: Score Cards" never
+/// shows the caption. The first tile has none, the others one and three.
+@MainActor
+private func activeCardNotCountedPreview() -> some View {
+    let days = [("2026-10-01", 10), ("2026-10-02", 12)].map { date, stale in
+        DailySummary(
+            date: date, totalDevices: 524, fileVaultPct: nil, compliancePct: nil, staleCount: stale,
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
+    }
+    let store = TrendStore(summaries: days, range: .all)
+    let labels = MetricLabelInputs(
+        benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
+    func tile(_ unaged: Int?) -> some View {
+        let figure = ScoreCardFigures.make(
+            metric: .activeDevices, points: store.currentPoints(metric: .activeDevices),
+            demoValues: nil, comparable: true, labels: labels, format: .standard,
+            staleRule: StaleRule(days: 30), unaged: unaged)
+        return StatTile(figure: figure, showsTrendLine: true)
+            .help(figure.title)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(width: 220)
+    }
+    return HStack(alignment: .top, spacing: 12) {
+        tile(nil)
+        tile(1)
+        tile(3)
+    }
+    .padding(16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 #endif
