@@ -272,8 +272,10 @@ extension OverviewView {
         let caption = note.map {
             [$0.text, figure.subText].compactMap { $0 }.joined(separator: " · ")
         }
+        // The caption keeps to one line and elides, so the tooltip carries all of it.
         return StatTile(figure: figure, caption: caption, showsTrendLine: showsCardTrendLines)
-            .help(figure.title)
+            .help([figure.title, caption ?? figure.subText].compactMap { $0 }
+                .joined(separator: "\n"))
             // The label can be an operator-configured string (compliance baseline
             // name, EDR agent name) with no length guarantee — in the field these
             // are sometimes a raw audit-plist filename — so past two lines it elides
@@ -299,37 +301,48 @@ extension OverviewView {
 #Preview("Overview: Score Cards") { overviewSectionPreview(.scoreCards) }
 #Preview("Overview: Active card, Macs not counted") { activeCardNotCountedPreview() }
 
-/// The Active card as a live workspace draws it when Macs have no usable date or Jamf binary,
-/// from two hand-built days: the demo fleet has no such Mac, so "Overview: Score Cards" never
-/// shows the caption. The first tile has none, the others one and three, in the two columns of
-/// 285 pt that the grid gives at `minSupportedWidth`.
+/// The Active card for a day whose ages leave Macs uncounted (no usable date or Jamf binary),
+/// which the demo fleet never does, so "Overview: Score Cards" never shows the caption. Each tile
+/// has its own two days of `staleAges` (12 stale of 524 Macs), so the figure and the caption come
+/// from `unagedMacs` as in a live workspace: none, one and three Macs not counted. Tile layout in
+/// English at the 285 pt of the two-column grid at `minSupportedWidth`; the Button and the health
+/// chrome the Overview adds are not drawn.
 @MainActor
 private func activeCardNotCountedPreview() -> some View {
-    let days = [("2026-10-01", 10), ("2026-10-02", 12)].map { date, stale in
-        DailySummary(
+    let rule = StaleRule(days: 30)
+    func day(_ date: String, stale: Int, unaged: Int) -> DailySummary {
+        let json = """
+            {"days": {"2": \(524 - stale - unaged)}, "older": \(stale), "flagged": 0, "future": 0, \
+            "binaryMissing": {}, "undated": \(unaged)}
+            """
+        return DailySummary(
             date: date, totalDevices: 524, fileVaultPct: nil, compliancePct: nil, staleCount: stale,
-            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
+            staleRule: RecordedStaleRule(rule),
+            staleAges: try? JSONDecoder().decode(StaleAgeCounts.self, from: Data(json.utf8)))
     }
-    let store = TrendStore(summaries: days, range: .all)
     let labels = MetricLabelInputs(
         benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
-    func tile(_ unaged: Int?) -> some View {
+    func tile(unaged: Int) -> some View {
+        let days = [day("2026-10-01", stale: 10, unaged: unaged),
+                    day("2026-10-02", stale: 12, unaged: unaged)]
+        let store = TrendStore(summaries: days, range: .all)
         let figure = ScoreCardFigures.make(
             metric: .activeDevices, points: store.currentPoints(metric: .activeDevices),
             demoValues: nil, comparable: true, labels: labels, format: .standard,
-            staleRule: StaleRule(days: 30), unaged: unaged)
+            staleRule: rule, unaged: days.last?.unagedMacs)
         return StatTile(figure: figure, showsTrendLine: true)
-            .help(figure.title)
+            .help([figure.title, figure.subText].compactMap { $0 }.joined(separator: "\n"))
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(width: 285)
     }
     return VStack(alignment: .leading, spacing: 12) {
         HStack(alignment: .top, spacing: 12) {
-            tile(nil)
-            tile(1)
+            tile(unaged: 0)
+            tile(unaged: 1)
         }
-        tile(3)
+        tile(unaged: 3)
     }
     .padding(16)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
