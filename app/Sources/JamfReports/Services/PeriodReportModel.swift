@@ -71,9 +71,36 @@ struct PeriodReportModel: Sendable {
         }
     }
 
+    /// A figure whose definition on a day differs from the last day that measured it: the
+    /// devices it counted (`byScope`, unmanaged devices left out or counted again) or its own
+    /// rule (patch weighting, the score's inputs, the stale rule).
+    struct DayChange: Sendable, Equatable {
+        let metricID: String
+        let byScope: Bool
+    }
+
     struct DayPoint: Sendable, Equatable {
         let date: Date
         let values: [String: Double]
+        /// The figures that day is not comparable with the one measured before it, in the
+        /// order of the metrics; empty on the first day and on a day with no change.
+        var changes: [DayChange] = []
+    }
+
+    /// The Daily sheet's note for a day: which figures it counted over other devices and which
+    /// it measured by another rule. nil when nothing changed. Workbook text, English.
+    static func dayChangeNote(_ day: DayPoint, labels: [String: String]) -> String? {
+        func clause(_ byScope: Bool) -> String? {
+            let names = day.changes.filter { $0.byScope == byScope }
+                .map { labels[$0.metricID] ?? $0.metricID }
+            guard !names.isEmpty else { return nil }
+            return byScope
+                ? "\(names.joined(separator: ", ")) counted other devices than the day before "
+                    + "(unmanaged devices left out or counted again)"
+                : "\(names.joined(separator: ", ")) measured differently from the day before"
+        }
+        let clauses = [clause(true), clause(false)].compactMap { $0 }
+        return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
     }
 
     let period: ReportPeriod
@@ -132,12 +159,24 @@ struct PeriodReportModel: Sendable {
             }
         }
 
+        // Each figure is compared with the last day that measured it, as a chart's line is.
+        var lastMeasured: [String: DailySummary] = [:]
         let days = inPeriod.map { (date, s) in
             var v: [String: Double] = [:]
+            var changes: [DayChange] = []
             for m in metrics where m.source == .fleet {
-                if let value = fleetValue(m.id, s) { v[m.id] = value }
+                guard let value = fleetValue(m.id, s) else { continue }
+                v[m.id] = value
+                if let before = lastMeasured[m.id] {
+                    if !DailySummary.scopeComparable(Self.scopeReach(of: m.id), before, s) {
+                        changes.append(DayChange(metricID: m.id, byScope: true))
+                    } else if Self.definitionDiffers(m.id, before, s) {
+                        changes.append(DayChange(metricID: m.id, byScope: false))
+                    }
+                }
+                lastMeasured[m.id] = s
             }
-            return DayPoint(date: date, values: v)
+            return DayPoint(date: date, values: v, changes: changes)
         }
 
         return PeriodReportModel(period: period, profile: profile,

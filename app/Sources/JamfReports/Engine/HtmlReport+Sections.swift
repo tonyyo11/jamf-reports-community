@@ -1082,20 +1082,31 @@ extension HtmlReport {
                 + "could not be parsed.</p>"
             : ""
 
+        // One snapshot a day, as the chart draws it, so the table's marker is the chart's break.
+        let drawn = HtmlSectionFormatters.newestPerDay(summaries) { String($0.date.prefix(10)) }
+        let breaks = Self.timelineBreaks(drawn)
+        let breakNote = Self.timelineBreakNote(drawn)
         // Date + key metrics, oldest first.
         let tableRows: [[String]] = summaries.map { s in
             let fvStr = config.percentFormat.text(s.fileVaultPct)
             let sipStr = config.percentFormat.text(s.sipPct)
             let compStr = config.percentFormat.text(s.compliancePct)
             let macs = s.hasMacs ? "\(s.totalDevices)" : "—"
-            return [s.date, macs, fvStr, sipStr, compStr]
+            let day = String(s.date.prefix(10))
+            let changed = Self.timelineLines.filter { breaks[$0.metric]?.contains(day) == true }
+                .map(\.label).joined(separator: ", ")
+            return [s.date, macs, fvStr, sipStr, compStr] + (breakNote == nil ? [] : [changed])
         }
         let daily = f.disclosure(
             label: "Daily values (\(summaries.count))",
             body: f.renderTable(
-                headers: ["Date", "Macs", "FileVault", "SIP", "Compliance"],
+                headers: ["Date", "Macs", "FileVault", "SIP", "Compliance"]
+                    + (breakNote == nil ? [] : ["Measured differently"]),
                 rows: tableRows),
             expanded: expandAll)
+        let breakParagraph = breakNote.map {
+            "<p class=\"timeline-note\">\(f.escapeHTML($0)).</p>"
+        } ?? ""
 
         if summaries.count == 1 {
             return .shown(f.block(id: "timeline", title: "Historical trends", body: """
@@ -1111,6 +1122,7 @@ extension HtmlReport {
             summaries</p>
             \(skippedNote)
             \(renderTimelineSVG(summaries: summaries))
+            \(breakParagraph)
             \(daily)
             """))
     }
@@ -1126,6 +1138,10 @@ extension HtmlReport {
         let compliancePct: Double?
         /// The Macs the day's scope left out (its marker); nil for a whole-fleet day.
         var macsLeftOut: Int?
+        /// The same file read as a `DailySummary`, which the Trends rule for a changed definition
+        /// takes. nil for a hand-written file the decoder refuses: such a day has no basis, so
+        /// no line breaks at it.
+        var summary: DailySummary?
 
         /// A day whose kept count is zero still has the Macs it left out, and counts them as 0.
         var hasMacs: Bool { EnvironmentComposition.hasMacs(kept: totalDevices, leftOut: macsLeftOut) }
@@ -1187,7 +1203,8 @@ extension HtmlReport {
                 fileVaultPct: dblVal("fileVaultPct", "filevault_pct"),
                 sipPct:       dblVal("sipPct",       "sip_pct"),
                 compliancePct: dblVal("compliancePct", "compliance_pct"),
-                macsLeftOut: (dict["fleetScope"] as? [String: Any])?["macsLeftOut"] as? Int
+                macsLeftOut: (dict["fleetScope"] as? [String: Any])?["macsLeftOut"] as? Int,
+                summary: try? SummaryJSONParser.decode(data)
             ))
         }
 
@@ -1202,6 +1219,52 @@ extension HtmlReport {
 
     /// Series up to this many days get a dot on every point.
     static let timelineDotLimit = 31
+
+    /// The chart's lines: label, the metric whose definition the Trends rule compares, and the
+    /// figure read from a snapshot.
+    static var timelineLines: [(label: String, metric: TrendSeries.Metric,
+                                value: (SummarySnapshot) -> Double?)] {
+        [("FileVault %", .fileVault, { $0.fileVaultPct }),
+         ("SIP %", .sip, { $0.sipPct }),
+         ("Compliance %", .compliance, { $0.compliancePct })]
+    }
+
+    /// The days (`yyyy-MM-dd`) on which each line was measured differently from the day before
+    /// it, by the rule the Trends screen and the workbook's Charts sheet use
+    /// (`TrendStore.definitionChangeDates`): the line starts a new stroke there. `summaries` is
+    /// one snapshot a day, oldest first.
+    static func timelineBreaks(_ summaries: [SummarySnapshot]) -> [TrendSeries.Metric: Set<String>] {
+        let full = summaries.compactMap(\.summary)
+        let dayOf = Dictionary(
+            summaries.compactMap { snapshot in
+                snapshot.summary.map { ($0.parsedDate, String(snapshot.date.prefix(10))) }
+            }, uniquingKeysWith: { _, last in last })
+        return Dictionary(uniqueKeysWithValues: timelineLines.map { line in
+            let dates = TrendStore.definitionChangeDates(of: line.metric, in: full)
+            return (line.metric, Set(dates.compactMap { dayOf[$0] }))
+        })
+    }
+
+    /// "FileVault %, SIP % measured differently from Dec 2, 2026: <reason>", the sentence the
+    /// workbook's charts print, English; nil when no line broke. Without a full stop.
+    static func timelineBreakNote(_ summaries: [SummarySnapshot]) -> String? {
+        let full = summaries.compactMap(\.summary)
+        let lines = timelineLines.compactMap { line -> ChartSeries? in
+            let dates = TrendStore.definitionChangeDates(of: line.metric, in: full)
+            guard !dates.isEmpty else { return nil }
+            var series = ChartSeries(
+                label: line.label, color: ChartPalette.cgColor(forMetric: line.metric),
+                points: [], definitionChanges: dates)
+            series.definitionChangeReason = Localization.english {
+                TrendStore.definitionChangeReason(of: line.metric, in: full)
+            }
+            return series
+        }
+        let note = Localization.english {
+            ChartRenderer.definitionChangeNote(lines, calendar: ChartRenderer.chartCalendar())
+        }
+        return note.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
+    }
 
     /// Render an inline SVG multi-series line chart for summary trends.
     ///
@@ -1238,11 +1301,9 @@ extension HtmlReport {
         // colour on the light and the dark theme (`.chart-series`).
         let f = HtmlSectionFormatters.self
         typealias Series = (label: String, metric: TrendSeries.Metric, values: [Double?])
-        let allSeries: [Series] = [
-            ("FileVault %", .fileVault, summaries.map { $0.fileVaultPct }),
-            ("SIP %", .sip, summaries.map { $0.sipPct }),
-            ("Compliance %", .compliance, summaries.map { $0.compliancePct }),
-        ]
+        let allSeries: [Series] = Self.timelineLines.map { line in
+            (line.label, line.metric, summaries.map(line.value))
+        }
         func tint(_ metric: TrendSeries.Metric) -> String {
             String(format: "--c:#%06X;--c-dark:#%06X",
                    ChartPalette.hex(forMetric: metric, scheme: .light),
@@ -1250,6 +1311,8 @@ extension HtmlReport {
         }
         // Only include series that have at least one non-nil value.
         let activeSeries = allSeries.filter { $0.values.contains(where: { $0 != nil }) }
+        let breaks = Self.timelineBreaks(summaries)
+        let breakNote = Self.timelineBreakNote(summaries)
 
         // Y-axis grid lines (0, 25, 50, 75, 100)
         var gridLines = ""
@@ -1289,8 +1352,14 @@ extension HtmlReport {
             // Build point list; skip nil values by breaking the polyline.
             var segments: [[Int]] = []
             var current: [Int] = []
+            let brokenAt = breaks[series.metric] ?? []
             for i in 0 ..< n {
                 if series.values[i] != nil {
+                    // A day measured differently from the one before it starts a new stroke.
+                    if brokenAt.contains(String(summaries[i].date.prefix(10))), !current.isEmpty {
+                        if current.count >= 2 { segments.append(current) }
+                        current = []
+                    }
                     current.append(i)
                 } else {
                     if current.count >= 2 { segments.append(current) }
@@ -1349,6 +1418,7 @@ extension HtmlReport {
         let summary = "Historical metric trends: \(seriesNames) from "
             + "\(summaries[0].date.prefix(10)) to \(summaries[n - 1].date.prefix(10)). "
             + "The values by date are in the Daily values table below."
+            + (breakNote.map { " \($0)." } ?? "")
         return """
         <svg viewBox="0 0 \(Int(svgW)) \(Int(svgH))" class="history-svg"
           role="img" aria-label="\(f.escapeHTML(summary))">
