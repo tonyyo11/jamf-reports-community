@@ -28,7 +28,8 @@ func sortedPagePreview(
     _ page: some View, sorts: [String: String], height: CGFloat = 900,
     workspace: WorkspaceStore = WorkspaceStore(demoMode: true)
 ) -> some View {
-    let defaults = previewDefaults(suite: previewSuite("JRCPreview.sortedPage", sorts), sorts: sorts)
+    let suite = previewSuite("JRCPreview.sortedPage", sorts)
+    let defaults = previewDefaults(suite: suite, sorts: sorts)
     return page
         .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)

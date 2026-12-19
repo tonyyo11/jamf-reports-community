@@ -72,8 +72,10 @@ struct SchoolADECard: View {
                     .width(min: serial.min, ideal: serial.ideal)
                     TableColumn("Name", sortUsing: token(.name)) { dashedText(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
-                    TableColumn("Model", sortUsing: token(.model)) { dashedText(Self.cell($0.model)) }
-                        .width(min: 90, ideal: 90)
+                    TableColumn("Model", sortUsing: token(.model)) {
+                        dashedText(Self.cell($0.model))
+                    }
+                    .width(min: 90, ideal: 90)
                     TableColumn("Status", sortUsing: token(.status)) {
                         dashedText(Self.statusText($0.status))
                     }

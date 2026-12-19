@@ -225,14 +225,16 @@ struct GroupsView: View {
     /// The wrappers are built, then sorted, so each row keeps its `index` id.
     private var sortedSearches: [SearchRowWrapper] {
         AppLogger.signpost("table-sort") {
-            Self.sortedSearches(snapshot.advancedMobileSearches, by: searchesSort.wrappedValue.first)
+            Self.sortedSearches(
+                snapshot.advancedMobileSearches, by: searchesSort.wrappedValue.first)
         }
     }
 
     nonisolated static func sortedSearches(
         _ searches: [AdvancedMobileSearchRow], by sort: TableSort<SearchRowWrapper>?
     ) -> [SearchRowWrapper] {
-        let wrapped = searches.enumerated().map { SearchRowWrapper(search: $0.element, index: $0.offset) }
+        let wrapped = searches.enumerated()
+            .map { SearchRowWrapper(search: $0.element, index: $0.offset) }
         return TableSort.sorted(wrapped, by: sort) { searchSortValue($0.search, $1) }
     }
 
