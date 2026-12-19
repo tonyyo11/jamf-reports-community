@@ -1142,18 +1142,23 @@ func runSchoolCheck(profile: String) -> Int32 {
         }
         print("[ok] config.yaml decoded successfully")
         if let dataDir = try? WorkspacePaths.dataDir(for: profile) {
-            let missing = ProfileAuthMethod.resolve(profile: profile).map { !$0.hasTenantID }
-            schoolSnapshotLines(
-                profile: profile, installedVersion: JamfCLIInstaller.installedVersionProbe(),
-                platformFieldsMissing: missing ?? false
-            ) { FileManager.default.fileExists(atPath: dataDir.appendingPathComponent($0).path) }
-                .forEach { print($0) }
+            schoolCheckLines(profile: profile, dataDir: dataDir).forEach { print($0) }
         }
         return 0
     } catch {
         fputs(LogRedactor.redact("[error] \(error.englishDescription)") + "\n", stderr)
         return 1
     }
+}
+
+/// The `school-check` snapshot lines for a workspace: the installed jamf-cli (a source below
+/// its floor is skipped, not missing) and the Platform fields come from the machine.
+func schoolCheckLines(profile: String, dataDir: URL) -> [String] {
+    let missing = ProfileAuthMethod.resolve(profile: profile).map { !$0.hasTenantID }
+    return schoolSnapshotLines(
+        profile: profile, installedVersion: JamfCLIInstaller.installedVersionProbe(),
+        platformFieldsMissing: missing ?? false
+    ) { FileManager.default.fileExists(atPath: dataDir.appendingPathComponent($0).path) }
 }
 
 /// One `school-check` line per School source. A source collect skips (blueprints on a profile

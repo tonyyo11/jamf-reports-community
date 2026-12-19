@@ -342,9 +342,7 @@ enum SchoolFleetService {
 
     /// A whole count of the right type; a boolean, string or fraction is not one.
     private static func count(_ row: [String: Any], _ key: String) -> Int? {
-        guard let n = row[key] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
-              let value = Int(exactly: n.doubleValue), value >= 0 else { return nil }
-        return value
+        wholeCount(row[key])
     }
 
     private static func flag(_ row: [String: Any], _ key: String) -> Bool? {

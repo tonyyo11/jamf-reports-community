@@ -86,6 +86,19 @@ final class CLISubcommandTests: XCTestCase {
         XCTAssertEqual(current.filter { !$0.hasPrefix("[ok]") }, ["[miss] snapshot \(kind): missing"])
     }
 
+    /// `school-check` reads the installed jamf-cli itself: below 1.38.0 a missing user-groups
+    /// snapshot is a skip, not a miss.
+    func testSchoolCheckLinesReadTheInstalledJamfCLI() throws {
+        let saved = JamfCLIInstaller.installedVersionProbe
+        JamfCLIInstaller.installedVersionProbe = { "1.37.0" }
+        addTeardownBlock { JamfCLIInstaller.installedVersionProbe = saved }
+        let lines = schoolCheckLines(
+            profile: "school-ws", dataDir: try WorkspacePaths.dataDir(for: "school-ws"))
+        XCTAssertTrue(lines.contains(
+            "[skip] snapshot \(SchoolFleetService.userGroupsKind): needs jamf-cli 1.38.0 or later"),
+            "\(lines)")
+    }
+
     func testSchoolCheckPassesAJamfSchoolWorkspace() throws {
         try workspace("school-ws", config: "school_cli:\n  enabled: true\n  profile: school-ws\n")
         XCTAssertEqual(runSchoolCheck(profile: "school-ws"), 0)

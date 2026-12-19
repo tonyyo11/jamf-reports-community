@@ -745,6 +745,7 @@ files another Mac writes into a shared workspace.
 
 ### Fixed
 
+- A Jamf School collect where only a source that has never saved a snapshot fails (for example a key that does not allow one method), while the others are not due yet, now reads Partial instead of Failed. A source that saved before and now fails still reads Failed.
 - The School workbook shows a dash where Jamf School sent no count (device group members, class students and teachers, iBeacon major and minor), not 0, and a count that is not a whole number or is negative shows a dash instead of a rounded or wrong figure.
 - The Overview's Live Workspace card counts every trend summary, the same number as the sidebar's Trends badge, and says since when. The jamf-cli tile shows the version. File paths moved into the tiles' tooltips, so they stay off a presented or captured screen.
 - Counts of one no longer read "1 devices" or "1 versions" on the Overview, Compliance, Patch, Extension Attributes and Trends screens or in the profile menu. Recent Activity's count now names its unit ("10 of 482 Macs"), and the failing-rules link reads "View all 38 rules".

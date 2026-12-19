@@ -156,8 +156,9 @@ final class SchoolDeviceHealthTests: XCTestCase {
         XCTAssertTrue(h.items.contains(.usersNoDevice))
     }
 
-    /// A key that refuses the user-groups method leaves that one figure unread, never a class
-    /// or another figure (`Item.kinds` names the kind of each item).
+    /// A user-groups snapshot that is present but undecodable leaves that one figure unread,
+    /// never a class or another figure (`Item.kinds` names the kind of each item). A key that
+    /// refuses the method lands no snapshot at all, so the row is left out instead.
     func test_unreadableUserGroups_marksOnlyItsOwnItem() throws {
         try writeUnreadable(SchoolFleetService.userGroupsKind)
         try write([SchoolRows.row("school-classes", 1)], "school-classes")
@@ -230,5 +231,9 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             if case let .string(s) = $0.value { return s } else { return nil }
         }
         XCTAssertTrue(cells.contains(SchoolDeviceHealth.Item.userGroupsNoMembers.title))
+        let numbers = (book.sheet(named: "Device Health")?.dedupedCells ?? []).compactMap {
+            if case let .int(n) = $0.value { return n } else { return nil }
+        }
+        XCTAssertTrue(numbers.contains(1) && numbers.contains(2), "1 empty of 2: \(numbers)")
     }
 }

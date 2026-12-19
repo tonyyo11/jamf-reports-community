@@ -453,6 +453,24 @@ final class SchoolDashboardTests: XCTestCase {
         XCTAssertEqual(strings(in: "iBeacons", of: workbook).filter { $0 == dash }.count, 1)
     }
 
+    /// The Device Groups sort and the count cell read one value: largest first, a group with no
+    /// count last (below an empty one), never sorted among the zeros.
+    func testDeviceGroupsAreLargestFirstWithAnAbsentCountLast() throws {
+        let rows = [
+            SchoolRows.row("school-device-groups", 1, omitting: ["members"]),
+            SchoolRows.row("school-device-groups", 2, ["members": 5]),
+            SchoolRows.row("school-device-groups", 3, ["members": 0]),
+        ]
+        let workbook = Workbook()
+        try makeDashboard(
+            dataDir: try tempDataDir(writing: rows, kind: "school-device-groups"),
+            workbook: workbook).writeSchoolDeviceGroups()
+        XCTAssertEqual(
+            strings(in: "Device Groups", of: workbook).filter { $0.hasPrefix("School Group") },
+            ["School Group 002", "School Group 003", "School Group 001"])
+        XCTAssertEqual(ints(in: "Device Groups", of: workbook), [5, 0])
+    }
+
     // MARK: - User Groups
 
     private func userGroupsSheet(_ rows: [[String: Any]]) throws -> Workbook {

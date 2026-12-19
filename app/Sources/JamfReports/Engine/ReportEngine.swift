@@ -4857,7 +4857,9 @@ struct ReportEngine: Sendable {
         }
         // A source this jamf-cli cannot serve says so with the version it found. A source not
         // due gets the Jamf Pro loop's per-kind line too: `CollectHonestyWatcher` reads it as
-        // proof the server answered, so the one always-due kind failing alone is Partial.
+        // proof the server answered, so the one always-due kind failing alone is Partial. The
+        // other skips (tier, timeout hold, no Platform fields) stay in the `[plan]` lines, as
+        // before this change.
         for item in plan {
             guard let skip = item.skip, let detail = skip.skipDetail else { continue }
             if case .needsJamfCLI = skip {} else if !skip.isNotDue { continue }
