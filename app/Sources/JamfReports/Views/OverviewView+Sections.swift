@@ -309,10 +309,10 @@ extension OverviewView {
 /// which the demo fleet never does, so "Overview: Score Cards" never shows the caption. Each tile
 /// has its own two days of `staleAges` (12 stale of 524 Macs), so the figure and the caption come
 /// from `unagedMacs` as in a live workspace: none, one and three Macs not counted. Tile layout in
-/// English at the 285 pt of the two-column grid at `minSupportedWidth`; the Button and the health
-/// chrome the Overview adds are not drawn.
+/// the 285 pt of the two-column grid at `minSupportedWidth` (`LocalizationLayoutTests` draws it in
+/// every language); the Button and the health chrome the Overview adds are not drawn.
 @MainActor
-private func activeCardNotCountedPreview() -> some View {
+func activeCardNotCountedPreview() -> some View {
     let rule = StaleRule(days: 30)
     func day(_ date: String, stale: Int, unaged: Int) -> DailySummary {
         let json = """
