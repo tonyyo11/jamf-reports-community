@@ -9,6 +9,8 @@ struct BackupsView: View {
     /// The `dataSource` `backups` was listed for; the list and its Delete and Diff wait for it.
     @State private var loadedSource: String?
     @State private var selectedBackups = Set<BackupRecord.ID>()
+    /// The table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is its default.
+    @AppStorage("tableSort.backups") private var sortRaw = ""
     @State private var backupLabel = ""
     @State private var backupOutput: [CLIBridge.LogLine] = []
     @State private var diffOutput: [CLIBridge.LogLine] = []
@@ -395,13 +397,37 @@ struct BackupsView: View {
         proChoice = choices.1
     }
 
+    private var sort: Binding<[TableSort<BackupRecord>]> {
+        TableSort.binding(raw: $sortRaw, default: Self.defaultSort, columns: Self.sortColumns)
+    }
+
+    /// The table reads this copy. `backups` keeps the library's order, newest first, which
+    /// "latest" (`backups.first`), Diff and the totals read.
+    private var sortedBackups: [BackupRecord] {
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(backups, by: sort.wrappedValue.first, value: Self.sortValue)
+        }
+    }
+
+    /// The first click sorts in `order`: dates, counts and sizes open largest first.
+    private func token(
+        _ column: Column, order: SortOrder = .forward
+    ) -> TableSort<BackupRecord> {
+        TableSort(column: column.rawValue, order: order)
+    }
+
     private var backupsTable: some View {
         Card(padding: 0) {
             if backups.isEmpty {
                 emptyState
             } else {
-                Table(backups, selection: $selectedBackups) {
-                    TableColumn("Backup") { backup in
+                // Headers keep room for the sort chevron beside their title.
+                let files = PageTableMetrics.headerFit(
+                    L("Files"), min: 36, ideal: 44, max: 70, sortable: true)
+                let size = PageTableMetrics.headerFit(
+                    L("Size"), min: 56, ideal: 64, max: 90, sortable: true)
+                Table(sortedBackups, selection: $selectedBackups, sortOrder: sort) {
+                    TableColumn("Backup", sortUsing: token(.backup)) { backup in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(backup.label.isEmpty ? backup.name : backup.label)
                                 .font(.footnote.weight(.semibold))
@@ -427,18 +453,18 @@ struct BackupsView: View {
                         .accessibilityLabel(backup.accessibilityLabel)
                     }
                     .width(min: 100, ideal: 160)
-                    TableColumn("Created") { backup in
+                    TableColumn("Created", sortUsing: token(.created, order: .reverse)) { backup in
                         Mono(text: backup.createdLabel)
                     }
                     .width(min: 112, ideal: 120, max: 150)
-                    TableColumn("Files") { backup in
+                    TableColumn("Files", sortUsing: token(.files, order: .reverse)) { backup in
                         Mono(text: "\(backup.fileCount)")
                     }
-                    .width(min: 36, ideal: 44, max: 70)
-                    TableColumn("Size") { backup in
+                    .width(min: files.min, ideal: files.ideal, max: files.max)
+                    TableColumn("Size", sortUsing: token(.size, order: .reverse)) { backup in
                         Mono(text: backup.sizeLabel)
                     }
-                    .width(min: 56, ideal: 64, max: 90)
+                    .width(min: size.min, ideal: size.ideal, max: size.max)
                     // Full buttons while the column has room, icons alone below that, so no
                     // action is cut off at a narrow window.
                     TableColumn("") { backup in
@@ -463,7 +489,7 @@ struct BackupsView: View {
                 }
                 .pageTableHeight(
                     rows: backups.count, rowHeight: PageTableMetrics.backupRowHeight,
-                    columns: [160, 120, 44, 64, 120])
+                    columns: [160, 120, files.ideal, size.ideal, 120])
                 .scrollContentBackground(.hidden)
             }
         }
@@ -871,6 +897,28 @@ private struct DiffLineView: View {
 
     private enum DiffKind {
         case addition, deletion, unchanged, hunk, fileHeader
+    }
+}
+
+/// The sortable columns of the backups table and the value each sorts by. Column ids are fixed
+/// English ids: they are also stored (`TableSort.stored`), so a title never stands in.
+extension BackupsView {
+    enum Column: String, CaseIterable { case backup, created, files, size }
+
+    static let sortColumns = Column.allCases.map(\.rawValue)
+
+    /// The library lists newest first, and the table opens in that order.
+    static let defaultSort = TableSort<BackupRecord>(column: Column.created.rawValue, order: .reverse)
+
+    /// The Backup column sorts by what it shows: the label, or the folder name without one.
+    nonisolated static func sortValue(_ backup: BackupRecord, _ column: String) -> SortValue? {
+        switch Column(rawValue: column) {
+        case .backup: SortValue.nonEmpty(backup.label.isEmpty ? backup.name : backup.label)
+        case .created: .date(backup.created)
+        case .files: .number(Double(backup.fileCount))
+        case .size: .number(Double(backup.sizeBytes))
+        case nil: nil
+        }
     }
 }
 
