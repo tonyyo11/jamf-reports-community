@@ -579,7 +579,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             return allSummaries.contains { value(for: metric, in: $0) != nil }
         }
         // Presence is the whole fleet: a day that left every Mac out still has Macs.
-        return allSummaries.isEmpty || allSummaries.contains { $0.measuredMacs }
+        return allSummaries.isEmpty || allSummaries.contains { EnvironmentComposition.hasMacs($0) }
     }
 
     /// The newest summary and the one before it, by date, from everything loaded rather than

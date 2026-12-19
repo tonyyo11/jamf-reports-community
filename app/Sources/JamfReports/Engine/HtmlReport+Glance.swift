@@ -118,7 +118,7 @@ extension HtmlReport {
         guard current.totalDevices == 0 else {
             return "the daily summary has none of the six figures"
         }
-        return (current.fleetScope?.macsLeftOut ?? 0) > 0
+        return EnvironmentComposition.hasMacs(current)
             ? "every Mac is unmanaged and left out, and the six figures are Mac figures"
             : "the fleet has no Macs, and the six figures are Mac figures"
     }
