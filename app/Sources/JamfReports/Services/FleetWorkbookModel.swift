@@ -23,6 +23,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
     let trend: [TrendPoint]
     /// The rollup's "mixed basis" note, when some workspaces leave unmanaged devices out.
     var mixedScope: String? = nil
+    /// The days a workspace's trend figure was counted over other devices than on its day
+    /// before; the Fleet Trend line breaks there.
+    var scopeBreaks: [ScopeBreak] = []
 
     struct ProfileRow: Sendable, Equatable {
         let profile: String
@@ -54,6 +57,15 @@ struct FleetWorkbookModel: Sendable, Equatable {
     struct BandPoint: Sendable, Equatable {
         let date: String
         let bands: MSCPBandCounts
+    }
+
+    /// A day `date` on which one workspace's `metric` changed from the scope basis `from` to `to`
+    /// (`DailySummary.scopeBasis` values).
+    struct ScopeBreak: Sendable, Equatable {
+        let metric: TrendSeries.Metric
+        let date: String
+        let from: String
+        let to: String
     }
 
     struct TrendPoint: Sendable, Equatable {
@@ -102,7 +114,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             perProfile: latest.map { profileRow(profile: $0.profile, latest: $0.summary) },
             bandGroups: bandGroups(members),
             trend: trend(members),
-            mixedScope: rollup.mixedScope
+            mixedScope: rollup.mixedScope,
+            scopeBreaks: scopeBreaks(members)
         )
     }
 
@@ -173,6 +186,35 @@ struct FleetWorkbookModel: Sendable, Equatable {
     }
 
     // MARK: - Trend
+
+    /// Each measured day of a workspace whose figure was counted over other devices than its
+    /// measured day before, as `TrendStore.definitionChangeDates` compares one workspace's days.
+    /// A figure that counts the whole fleet either way has the one basis and never breaks.
+    private static func scopeBreaks(
+        _ members: [(profile: String, summaries: [DailySummary])]
+    ) -> [ScopeBreak] {
+        // Each trend figure with the `TrendSeries.Metric` whose scope reach decides its basis.
+        let trendFigures: [(metric: TrendSeries.Metric, value: KeyPath<DailySummary, Double?>)] = [
+            (.fileVault, \.fileVaultPct), (.sip, \.sipPct), (.firewall, \.firewallPct),
+            (.gatekeeper, \.gatekeeperPct), (.patch, \.patchPct), (.osCurrent, \.osCurrentPct),
+            (.securityScore, \.securityScore)]
+        var breaks: [ScopeBreak] = []
+        for figure in trendFigures {
+            let reach = figure.metric.scopeReach
+            for entry in members {
+                let measured = entry.summaries.sorted { $0.date < $1.date }
+                    .filter { $0[keyPath: figure.value] != nil }
+                for (before, day) in zip(measured, measured.dropFirst()) {
+                    let (from, to) = (before.scopeBasis(reach), day.scopeBasis(reach))
+                    if from != to {
+                        breaks.append(ScopeBreak(
+                            metric: figure.metric, date: day.date, from: from, to: to))
+                    }
+                }
+            }
+        }
+        return breaks
+    }
 
     private static func trend(
         _ members: [(profile: String, summaries: [DailySummary])]
