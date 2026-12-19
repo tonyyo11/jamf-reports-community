@@ -187,12 +187,31 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertEqual(warnings.count, 1)
 
         warnings = []
-        let padding = String(repeating: "# pad\n", count: 60_000)
+        // Over the loader's limit (`ConfigLoader.maxConfigBytes`), the one limit both read by.
+        let padding = String(repeating: "# pad\n", count: ConfigLoader.maxConfigBytes / 6 + 1)
         try (padding + "devices:\n  exclude_unmanaged: true\n")
             .write(to: file, atomically: true, encoding: .utf8)
         XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings),
                      "a file over the size limit is not off")
         XCTAssertEqual(warnings.count, 1, "the size refusal is named once")
+    }
+
+    /// The report reads a config up to `ConfigLoader.maxConfigBytes`; the screens must read the
+    /// same file the same way, not call it unreadable from 256 KiB.
+    func testAFileTheLoaderReadsIsReadByTheSavedFileReader() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        let file = root.appendingPathComponent("config.yaml")
+        let text = String(repeating: "# pad\n", count: 60_000)
+            + "devices:\n  exclude_unmanaged: true\n"
+        XCTAssertGreaterThan(text.utf8.count, 256 * 1024)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(try XCTUnwrap(ConfigLoader.loadFromString(text).devices?.excludeUnmanaged),
+                      "the loader reads it")
+        var warnings: [String] = []
+        let mapping = try XCTUnwrap(
+            DeviceInventoryService.configMapping(root: root, warnings: &warnings), "\(warnings)")
+        XCTAssertTrue(FleetScope(raw: mapping).excludesUnmanaged)
+        XCTAssertTrue(warnings.isEmpty)
     }
 
     func testAFolderWhereTheFileShouldBeIsNotOff() throws {

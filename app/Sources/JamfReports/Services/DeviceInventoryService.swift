@@ -275,7 +275,9 @@ extension DeviceInventoryService {
             return nil
         }
         let before = warnings.count
-        guard let text = readText(file, root: root, maxBytes: 256 * 1024, warnings: &warnings)
+        // The loader's own limit: the screens and the report must read the same file alike.
+        guard let text = readText(
+            file, root: root, maxBytes: ConfigLoader.maxConfigBytes, warnings: &warnings)
         else {
             // `readData` names a size or type refusal itself.
             if warnings.count == before {
