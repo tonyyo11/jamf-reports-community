@@ -429,7 +429,7 @@ final class ExistingCLISetupFlow {
                     onLine(line)
                 }
                 recorder?.finish(
-                    outcome: honesty.outcome(exitCode: exit, skipped: honesty.stoodDown),
+                    outcome: honesty.reportOutcome(exitCode: exit),
                     exitCode: exit)
                 return exit
             } catch {

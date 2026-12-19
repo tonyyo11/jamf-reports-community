@@ -752,11 +752,12 @@ final class CollectHonestyWatcher: Sendable {
             nothingLanded: nothingLanded, skipped: skipped)
     }
 
-    /// The outcome of a run whose report rendered after its collect. A stand-down skips the
-    /// collect and keeps the row skipped, but sheets that failed to write are this run's: a
+    /// The outcome of a run: its collect's `exitCode` and, when its report rendered after it,
+    /// the sheets that failed to write (a run that wrote none passes none). A stand-down skips
+    /// the collect and keeps the row skipped, but sheets that failed to write are this run's: a
     /// skip never hides them.
-    func reportOutcome(sheetFailures: Int) -> RunOutcome {
-        outcome(exitCode: 0, sheetFailures: sheetFailures,
+    func reportOutcome(exitCode: Int32 = 0, sheetFailures: Int = 0) -> RunOutcome {
+        outcome(exitCode: exitCode, sheetFailures: sheetFailures,
                 skipped: stoodDown && sheetFailures == 0)
     }
 
