@@ -481,7 +481,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
              .jamfProNotifications,
              .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
-                 .mobilePlatform:
+                 .mobilePlatform, .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment,
+                 .attested:
             return environmentValue(metric, in: summary)
         }
     }
@@ -499,7 +500,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .mobilePlatform(let word, let figure):
             return mobileValue(figure.metric, in: summary.mobile?.platforms?[word])
         case .protectComputers: return summary.protectComputerCount.map(Double.init)
-        case .protectMatched, .securityCloudMatched:
+        case .protectMatched, .securityCloudMatched, .mdmProfileNotExpired, .userApprovedMdm,
+             .automatedEnrollment, .attested:
             return share(metric, in: summary)?.pctOneDecimal
         case .protectOpenAlerts: return summary.protectOpenAlerts.map(Double.init)
         case .protectSignaturesBehind: return summary.protectSignaturesBehind.map { Double($0.met) }
@@ -547,6 +549,10 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             mobileShare(figure.metric, in: summary.mobile?.platforms?[word])
         case .protectMatched: summary.protectMatched
         case .securityCloudMatched: summary.securityCloudMatched
+        case .mdmProfileNotExpired: summary.management?.mdmProfileNotExpired
+        case .userApprovedMdm: summary.management?.userApprovedMdm
+        case .automatedEnrollment: summary.management?.automatedEnrollment
+        case .attested: summary.management?.attested
         default: nil
         }
     }
@@ -575,7 +581,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
 
     private func offersUncached(_ metric: TrendSeries.Metric) -> Bool {
         if metric.isMobile || metric.isPlatformLine || metric.isProtect || metric.isSecurityCloud
-            || metric.isServerHealth || metric.isDeployment {
+            || metric.isServerHealth || metric.isDeployment || metric.isManagement {
             return allSummaries.contains { value(for: metric, in: $0) != nil }
         }
         // Presence is the whole fleet: a day that left every Mac out still has Macs.
@@ -810,6 +816,10 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                 let group = deploymentGroup(metric, in: summary)
                 return (group.map { Double($0.atLevel) }, group?.basis)
             }
+        case .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested:
+            // Written once with the figure: a later change to a rule behind a share bumps
+            // `ManagementSummary.definition`, so two definitions are never compared.
+            read = { (share(metric, in: $0)?.pctOneDecimal, $0.management?.basis) }
         case .stale: read = { ($0.staleCount.map(Double.init), $0.staleRule?.key) }
         case .activeDevices: read = { ($0.activeDeviceCount.map(Double.init), $0.staleRule?.key) }
         case .mobileStale:

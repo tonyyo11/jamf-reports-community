@@ -49,6 +49,7 @@ final class TrendPickerTimingTests: XCTestCase {
     private func pickerPass(_ store: TrendStore) {
         let candidates = Metric.allCases + Metric.mobileMetrics + Metric.protectMetrics
             + Metric.securityCloudMetrics + Metric.serverHealthMetrics + Metric.deploymentMetrics
+            + Metric.managementMetrics
         let offer = TrendMetricGroups.pickerOffer(
             demoMode: false, demoPlatforms: [], livePlatforms: store.platforms,
             available: candidates,

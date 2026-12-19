@@ -359,6 +359,8 @@ extension TrendSeries.Metric {
             L("Needs the server health sources collected for this Jamf Pro server.")
         case .appInstallersAtLevel, .patchPoliciesAtLevel:
             L("Needs App Installers deployments or patch policies collected for this Jamf Pro server.")
+        case .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested:
+            L("Needs the computer inventory collected for this Jamf Pro server.")
         }
     }
 
@@ -382,7 +384,9 @@ extension TrendSeries.Metric {
         under policy: SecurityControlPolicy, in composition: EnvironmentComposition = .unknown
     ) -> Bool {
         // WorkspaceStore.isOffered checks the product
-        if isProtect || isSecurityCloud || isServerHealth || isDeployment { return true }
+        if isProtect || isSecurityCloud || isServerHealth || isDeployment || isManagement {
+            return true
+        }
         if isMobile || isPlatformLine { return composition.allowsMobile }
         guard composition.allowsMacs else { return false }
         guard let control = securityControl else { return true }

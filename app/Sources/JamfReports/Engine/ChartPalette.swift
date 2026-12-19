@@ -155,6 +155,11 @@ enum ChartPalette {
         case .gatekeeper:                         return hex(slot: 10, scheme: scheme)
         case .firewall, .mobileSupervised:        return hex(slot: 11, scheme: scheme)
         case .activeDevices:                      return neutralHex
+        // Reused hues, never a status colour; a screen draws one of these at a time.
+        case .mdmProfileNotExpired:               return hex(slot: 8, scheme: scheme)
+        case .userApprovedMdm:                    return hex(slot: 9, scheme: scheme)
+        case .automatedEnrollment:                return hex(slot: 10, scheme: scheme)
+        case .attested:                           return hex(slot: 11, scheme: scheme)
         case .mobilePlatform(_, let figure): return hex(forMetric: figure.metric, scheme: scheme)
         case .agent(let name):
             let hash = fnv1a("agent:" + normalized(name))

@@ -85,6 +85,7 @@ final class FleetScopeHistoryTests: XCTestCase {
         return TrendSeries.Metric.allCases + TrendSeries.Metric.mobileMetrics
             + TrendSeries.Metric.protectMetrics + TrendSeries.Metric.securityCloudMetrics
             + TrendSeries.Metric.serverHealthMetrics + TrendSeries.Metric.deploymentMetrics
+            + TrendSeries.Metric.managementMetrics
             + [.agent("Agent")] + lines
     }
 

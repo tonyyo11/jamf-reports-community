@@ -396,6 +396,8 @@ extension OverviewView {
             L("Open Health Audit to see the server and admin health card.")
         case .appInstallersAtLevel, .patchPoliciesAtLevel:
             L("Open Health Audit to see the deployments and patch policies card.")
+        case .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested:
+            L("Open Health Audit to see the management health card.")
         case .sip, .firewall, .gatekeeper:
             L("Open Security Posture for the per-control breakdown.")
         }
@@ -537,7 +539,8 @@ extension OverviewView {
              .securityCloudMediumRisk:
             return [.init(.securityCloud)]
         case .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
-             .appInstallersAtLevel, .patchPoliciesAtLevel:
+             .appInstallersAtLevel, .patchPoliciesAtLevel, .mdmProfileNotExpired,
+             .userApprovedMdm, .automatedEnrollment, .attested:
             return [.init(.audit)]
         case .sip:
             return [.init(.securityPosture), devices([.macOS], off(.sip))]

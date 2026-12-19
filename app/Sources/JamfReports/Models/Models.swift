@@ -1171,6 +1171,9 @@ struct TrendSeries: Identifiable, Sendable {
         /// App Installers deployments and patch policies at warning or critical (wave C),
         /// offered on a Jamf Pro workspace whose summaries carry them; never score cards.
         case appInstallersAtLevel, patchPoliciesAtLevel
+        /// Management Health's four shares of managed Macs (`DailySummary.management`), offered
+        /// on a Jamf Pro workspace whose summaries carry them; never score cards.
+        case mdmProfileNotExpired, userApprovedMdm, automatedEnrollment, attested
         /// One mobile platform's cut of a mobile figure (`platform` is a `mobile.platforms` key),
         /// read from that platform's entry on each day. Never in a stored list: its raw value is
         /// written for an id and a log, and `init?(rawValue:)` refuses it.
@@ -1220,6 +1223,12 @@ struct TrendSeries: Identifiable, Sendable {
         static let deploymentMetrics: [Metric] = [.appInstallersAtLevel, .patchPoliciesAtLevel]
 
         var isDeployment: Bool { Self.deploymentMetrics.contains(self) }
+
+        static let managementMetrics: [Metric] = [
+            .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested,
+        ]
+
+        var isManagement: Bool { Self.managementMetrics.contains(self) }
         var isMobile: Bool { Self.mobileMetrics.contains(self) }
         /// `isMobile` stays the all-mobile list, false for a platform line, so each `isMobile`
         /// reader names this beside it.
@@ -1253,7 +1262,8 @@ struct TrendSeries: Identifiable, Sendable {
             switch self {
             case .stability, .activeDevices, .compliance, .fileVault, .osCurrent, .edrAgent,
                  .stale, .patch, .securityScore, .mscpBandTrend, .managedDevices, .sip,
-                 .firewall, .gatekeeper, .agent: .macs
+                 .firewall, .gatekeeper, .agent, .mdmProfileNotExpired, .userApprovedMdm,
+                 .automatedEnrollment, .attested: .macs
             case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
                  .mobileDataProtection, .mobileStale, .mobileJailbroken: .allMobile
             case .protectComputers, .protectMatched, .protectOpenAlerts,
@@ -1282,7 +1292,8 @@ struct TrendSeries: Identifiable, Sendable {
             switch self {
             case .stability, .activeDevices, .compliance, .fileVault, .osCurrent, .edrAgent,
                  .stale, .patch, .securityScore, .mscpBandTrend, .managedDevices, .sip,
-                 .firewall, .gatekeeper, .agent: .macs
+                 .firewall, .gatekeeper, .agent, .mdmProfileNotExpired, .userApprovedMdm,
+                 .automatedEnrollment, .attested: .macs
             case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
                  .mobileDataProtection, .mobileStale, .mobileJailbroken: .allMobile
             case .protectComputers, .protectMatched, .protectOpenAlerts,
@@ -1342,6 +1353,10 @@ struct TrendSeries: Identifiable, Sendable {
             case .adeSyncFailing: return "adeSyncFailing"
             case .appInstallersAtLevel: return "appInstallersAtLevel"
             case .patchPoliciesAtLevel: return "patchPoliciesAtLevel"
+            case .mdmProfileNotExpired: return "mdmProfileNotExpired"
+            case .userApprovedMdm: return "userApprovedMdm"
+            case .automatedEnrollment: return "automatedEnrollment"
+            case .attested: return "attested"
             case .mobilePlatform(let word, let figure):
                 return Self.platformPrefix + Self.encoded(word)
                     .replacingOccurrences(of: ":", with: "%3A") + ":" + figure.rawValue
@@ -1358,7 +1373,8 @@ struct TrendSeries: Identifiable, Sendable {
                 return
             }
             guard let match = (Self.allCases + Self.mobileMetrics + Self.protectMetrics
-                + Self.securityCloudMetrics + Self.serverHealthMetrics + Self.deploymentMetrics)
+                + Self.securityCloudMetrics + Self.serverHealthMetrics + Self.deploymentMetrics
+                + Self.managementMetrics)
                 .first(where: { $0.rawValue == rawValue }) else {
                 return nil
             }
@@ -1416,6 +1432,10 @@ struct TrendSeries: Identifiable, Sendable {
             case .adeSyncFailing: return L("ADE syncs failing")
             case .appInstallersAtLevel: return L("App Installers deployments at a level")
             case .patchPoliciesAtLevel: return L("Patch policies at a level")
+            case .mdmProfileNotExpired: return L("MDM profile not expired")
+            case .userApprovedMdm: return L("User-approved MDM")
+            case .automatedEnrollment: return L("Automated Device Enrollment")
+            case .attested: return L("Attested")
             case .mobilePlatform(let word, let figure):
                 return L("\(LShown(word)): \(figure.metric.displayLabel)")
             }
@@ -1469,12 +1489,16 @@ struct TrendSeries: Identifiable, Sendable {
                  .securityCloudHighRisk, .securityCloudMediumRisk, .jamfProNotifications,
                  .lapsPending, .adeSyncFailing, .appInstallersAtLevel, .patchPoliciesAtLevel,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: .lowerIsBetter
+            // Both are shares, but an organization may enroll by hand on purpose and hardware or
+            // setup decides attestation (`ManagementHealth.Finding.kind`), so neither is a gap.
             case .activeDevices, .mscpBandTrend, .managedDevices, .mobileManaged,
-                 .protectComputers, .securityCloudDevices: .neutral
+                 .protectComputers, .securityCloudDevices, .automatedEnrollment, .attested:
+                .neutral
             case .stability, .compliance, .fileVault, .osCurrent, .edrAgent, .agent, .patch,
                  .securityScore, .sip, .firewall, .gatekeeper, .mobileOSCurrent, .mobilePasscode,
                  .mobileSupervised, .mobileDataProtection, .protectMatched,
-                 .securityCloudMatched, .serverCredentialSoonestDays: .higherIsBetter
+                 .securityCloudMatched, .serverCredentialSoonestDays, .mdmProfileNotExpired,
+                 .userApprovedMdm: .higherIsBetter
             case .mobilePlatform(_, let figure): figure.metric.polarity
             }
         }
@@ -1498,7 +1522,8 @@ struct TrendSeries: Identifiable, Sendable {
                  .mobileJailbroken, .protectComputers, .protectOpenAlerts,
                  .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk,
                  .jamfProNotifications, .lapsPending, .adeSyncFailing, .serverCredentialSoonestDays,
-                 .appInstallersAtLevel, .patchPoliciesAtLevel,
+                 .appInstallersAtLevel, .patchPoliciesAtLevel, .mdmProfileNotExpired,
+                 .userApprovedMdm, .automatedEnrollment, .attested,
                  .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected: return 0
             case .protectMatched, .securityCloudMatched: return 50
             case .mobileOSCurrent, .mobilePasscode, .mobileSupervised,

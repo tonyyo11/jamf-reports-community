@@ -9,7 +9,7 @@ final class TrendMetricGroupTests: XCTestCase {
         [
             (.allMobile, Metric.mobileMetrics), (.protect, Metric.protectMetrics),
             (.securityCloud, Metric.securityCloudMetrics), (.server, Metric.serverHealthMetrics),
-            (.deployment, Metric.deploymentMetrics),
+            (.deployment, Metric.deploymentMetrics), (.macs, Metric.managementMetrics),
         ]
     }
 
@@ -46,8 +46,10 @@ final class TrendMetricGroupTests: XCTestCase {
             (.serverCredentialSoonestDays, .server), (.jamfProNotifications, .server),
             (.lapsPending, .server), (.adeSyncFailing, .server),
             (.appInstallersAtLevel, .deployment), (.patchPoliciesAtLevel, .deployment),
+            (.mdmProfileNotExpired, .macs), (.userApprovedMdm, .macs),
+            (.automatedEnrollment, .macs), (.attested, .macs),
         ]
-        XCTAssertEqual(table.count, 37)
+        XCTAssertEqual(table.count, 41)
         for (metric, group) in table { XCTAssertEqual(metric.group, group, metric.rawValue) }
     }
 
@@ -94,9 +96,11 @@ final class TrendMetricGroupTests: XCTestCase {
             (.serverCredentialSoonestDays, .server), (.jamfProNotifications, .server),
             (.lapsPending, .macsFromServer), (.adeSyncFailing, .server),
             (.appInstallersAtLevel, .macsFromServer), (.patchPoliciesAtLevel, .macsFromServer),
+            (.mdmProfileNotExpired, .macs), (.userApprovedMdm, .macs),
+            (.automatedEnrollment, .macs), (.attested, .macs),
             (.mobilePlatform("iPadOS", .managed), .platform),
         ]
-        XCTAssertEqual(table.count, 38)
+        XCTAssertEqual(table.count, 42)
         for (metric, covers) in table { XCTAssertEqual(metric.covers, covers, metric.rawValue) }
     }
 }

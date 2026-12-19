@@ -91,11 +91,16 @@ extension DemoData {
     /// Built on each read, like `mobileAuditFindings`: `ManagementCard.build` stores `L` text,
     /// and a `let` kept the language of whichever screen first read it.
     static var managementCard: ManagementCard? { ManagementCard.build(
-        health: ManagementHealth(
+        health: managementHealth, tokens: enrollmentTokens, safetyNet: safetyNet) }
+
+    /// The one `ManagementHealth` over the demo fleet: the card reads it and so do the daily
+    /// summary's four management shares, so the newest Trends point is the card's own number.
+    /// The server version is the newest demo binary, so the comparison counts what the fleet one did.
+    static var managementHealth: ManagementHealth {
+        ManagementHealth(
             records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
-            // The newest demo binary, so the server comparison counts what the fleet one did.
-            serverVersion: BinaryVersion("11.33.0"), sections: macSections, diskLevels: .defaults),
-        tokens: enrollmentTokens, safetyNet: safetyNet) }
+            serverVersion: BinaryVersion("11.33.0"), sections: macSections, diskLevels: .defaults)
+    }
 
     /// The per-Mac section findings on the nine Macs the demo Devices screen lists (IDs 1001 to
     /// 1009, as in `fleetMacs` and `deviceSnapshot`), so a finding opens the Macs it counted:
