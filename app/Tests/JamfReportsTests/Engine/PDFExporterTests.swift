@@ -131,6 +131,52 @@ final class PDFExporterTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: existing), good)
     }
 
+    /// `export` is the path every report takes: a print that left empty or non-PDF bytes must
+    /// make it throw the render error and create nothing, not only fail `writePDF` on its own.
+    func testExportRefusesWhatAnEmptyOrStalledPrintLeftAndCreatesNothing() async throws {
+        let fresh = outputDir.appendingPathComponent("new-folder/report.pdf")
+        for (label, bytes) in [("empty", Data()), ("html", Data("<html>stalled</html>".utf8))] {
+            do {
+                try await PDFExporter.export(
+                    htmlString: "<p>x</p>", to: fresh, render: { _, _ in bytes })
+                XCTFail("\(label): export wrote a report from bytes that are not a PDF")
+            } catch let error as PDFExporter.PDFExportError {
+                guard case .renderFailed = error else { return XCTFail("\(label): \(error)") }
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: fresh.path), label)
+            XCTAssertFalse(FileManager.default.fileExists(
+                atPath: fresh.deletingLastPathComponent().path), label)
+        }
+    }
+
+    /// A refused print leaves the report already at the path as it was.
+    func testExportKeepsAnExistingReportWhenThePrintIsRefused() async throws {
+        let existing = outputDir.appendingPathComponent("report.pdf")
+        let good = Data("%PDF-1.7\nold report".utf8)
+        try await PDFExporter.export(htmlString: "<p>x</p>", to: existing, render: { _, _ in good })
+        do {
+            try await PDFExporter.export(
+                htmlString: "<p>x</p>", to: existing, render: { _, _ in Data() })
+            XCTFail("export replaced a report with an empty print")
+        } catch {}
+        XCTAssertEqual(try Data(contentsOf: existing), good)
+    }
+
+    /// The render step gets the HTML and the paper size `export` was given.
+    func testExportHandsTheRenderStepTheHTMLAndPaperSize() async throws {
+        let seen = ExportProbeBox()
+        let dest = outputDir.appendingPathComponent("probe.pdf")
+        try await PDFExporter.export(
+            htmlString: "<p>probe</p>", to: dest, paperSize: CGSize(width: 100, height: 200),
+            render: { html, size in
+                seen.html = html
+                seen.size = size
+                return Data("%PDF-1.7\n".utf8)
+            })
+        XCTAssertEqual(seen.html, "<p>probe</p>")
+        XCTAssertEqual(seen.size, CGSize(width: 100, height: 200))
+    }
+
     // MARK: - Pagination
 
     private func exportedDocument(_ html: String, name: String) async throws -> PDFDocument {
@@ -278,4 +324,10 @@ final class PDFExporterTests: XCTestCase {
         XCTAssertGreaterThan(colour.redComponent, 0.8)
         XCTAssertLessThan(colour.greenComponent, 0.3, "the background did not print")
     }
+}
+
+/// What the injected render step saw, read back after `export` returns.
+private final class ExportProbeBox: @unchecked Sendable {
+    var html: String?
+    var size: CGSize?
 }

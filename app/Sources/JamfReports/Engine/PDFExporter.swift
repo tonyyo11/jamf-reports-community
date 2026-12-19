@@ -43,14 +43,20 @@ final class PDFExporter {
     ///   - htmlString: Complete HTML document content.
     ///   - outputURL: Destination file URL. Parent directory is created if absent.
     ///   - paperSize: PDF page size in points. Defaults to US Letter (8.5×11 in at 72 dpi).
+    ///   - render: Prints the HTML to PDF bytes. WebKit unless a test supplies bytes; whatever it
+    ///     returns goes through `writePDF`, so a refused print creates nothing.
     static func export(
         htmlString: String,
         to outputURL: URL,
-        paperSize: CGSize = CGSize(width: 612, height: 792)
+        paperSize: CGSize = CGSize(width: 612, height: 792),
+        render: (String, CGSize) async throws -> Data = PDFExporter.printToPDF
     ) async throws {
-        let coordinator = Coordinator(paperSize: paperSize)
-        let data = try await coordinator.render(htmlString: htmlString, baseURL: nil)
+        let data = try await render(htmlString, paperSize)
         try writePDF(data: data, to: outputURL)
+    }
+
+    private static func printToPDF(_ htmlString: String, _ paperSize: CGSize) async throws -> Data {
+        try await Coordinator(paperSize: paperSize).render(htmlString: htmlString, baseURL: nil)
     }
 
     /// WebKit reports a print as done when it stalls under load too, so the bytes it left are
