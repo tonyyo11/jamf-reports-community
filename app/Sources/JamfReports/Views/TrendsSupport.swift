@@ -558,15 +558,19 @@ enum TrendAxis {
     }
 
     /// Every date the axis labels: the domain's first and last date, then the interior steps that
-    /// keep `endLabelClearance` from both. One date for a one-snapshot domain.
+    /// keep `endLabelClearance` from both. One date for a one-snapshot domain. A month label is
+    /// wider than 15% of a 26-week domain's days, so the 1st of the end's month can clear the end
+    /// and still print the same "Oct 2026"; an interior step whose label repeats an end's is left
+    /// out.
     static func labelledTicks(
         in domain: ClosedRange<Date>, step: (component: Calendar.Component, count: Int),
-        calendar: Calendar = .current
+        format: Date.FormatStyle, calendar: Calendar = .current
     ) -> [Date] {
         guard domain.lowerBound < domain.upperBound else { return [domain.lowerBound] }
-        return [domain.lowerBound]
-            + ticks(in: domain, step: step, edge: endLabelClearance, calendar: calendar)
-            + [domain.upperBound]
+        let endLabels = Set([domain.lowerBound, domain.upperBound].map { $0.formatted(format) })
+        let interior = ticks(in: domain, step: step, edge: endLabelClearance, calendar: calendar)
+            .filter { !endLabels.contains($0.formatted(format)) }
+        return [domain.lowerBound] + interior + [domain.upperBound]
     }
 
     /// "Apr 1" while a label is a day, "Apr 2026" once it is a month; nil for `.all`, where the
