@@ -59,7 +59,8 @@ struct DuplicateSerialsTable: View {
 
     /// The newest record's contact day, which the column sorts by; "—" when none parses.
     static func newestContactDisplay(_ group: DuplicateSerialService.SerialGroup) -> String {
-        AuditView.newestLastContact(group).map(FileDisplay.date) ?? "—"
+        AuditView.newestLastContact(group)
+            .map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—"
     }
 
     /// Every record's last contact as the CLI printed it, for the cell's tooltip.

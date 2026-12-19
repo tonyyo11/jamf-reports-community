@@ -115,8 +115,10 @@ final class AuditTableSortTests: XCTestCase {
         XCTAssertEqual(serials(.forward), ["B", "A", "C"])
         XCTAssertEqual(serials(.reverse), ["A", "B", "C"])
         // The cell shows the date the sort uses, and a dash when no record has one.
-        XCTAssertEqual(DuplicateSerialsTable.newestContactDisplay(groups[0]),
-                       FileDisplay.date(ISO8601Time.parse("2025-03-01T00:00:00Z")!))
+        XCTAssertEqual(
+            DuplicateSerialsTable.newestContactDisplay(groups[0]),
+            ISO8601Time.parse("2025-03-01T00:00:00Z")!
+                .formatted(date: .abbreviated, time: .omitted), "a year, as the card shows")
         XCTAssertEqual(DuplicateSerialsTable.newestContactDisplay(groups[2]), "—")
         XCTAssertEqual(DuplicateSerialsTable.lastContactDisplay(groups[0]),
                        "2025-01-01T00:00:00Z, 2025-03-01T00:00:00Z")
