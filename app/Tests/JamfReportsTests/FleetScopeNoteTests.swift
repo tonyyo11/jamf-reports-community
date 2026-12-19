@@ -5,6 +5,7 @@ import XCTest
 /// What a surface says about the devices a scope left out (spec Design 7): a count, "could not
 /// be counted" for a number that was never read (never 0), the sources it could not read and the
 /// devices kept with no managed state, from one place.
+@MainActor
 final class FleetScopeNoteTests: XCTestCase {
 
     private func note(
