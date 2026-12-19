@@ -39,6 +39,15 @@ struct CoreDashboard: Sendable {
     private let snapshotData = SnapshotDataCache()
     /// Protect agent currency, measured once per report on the computers file the tabs read.
     private let protectAgents = OnceCache<ProtectAgentHealthLoader.Result?>()
+    /// What the fleet scope counts (`CoreDashboard+FleetScope`), decided once per report; nil
+    /// with the switch off, so a report with it off reads nothing extra.
+    private let scopeRunCache = OnceCache<SummaryScopeRun?>()
+    var scopeRun: SummaryScopeRun? { scopeRunCache.value { makeScopeRun() } }
+    private let scopeNoteCache = OnceCache<FleetScopeNote?>()
+    /// What the scope left out, for the cells and prompts that say so; nil with the switch off.
+    var scopeNote: FleetScopeNote? { scopeNoteCache.value { makeScopeNote() } }
+    /// The same in English, written under a sheet's title; nil with the switch off.
+    var scopeNoteText: String? { scopeNote?.englishText }
 
     init(
         config: ReportConfig,
@@ -258,7 +267,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Security Posture"),
                                       subtitle: snapshotSubtitle(names: ["security"], generated: ts),
-                                      ncols: 5)
+                                      ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 12)
@@ -277,8 +286,9 @@ struct CoreDashboard: Sendable {
 
         // Summary block
         if let s = summaryData {
-            let total = s.totalDevices ?? 0
-            let fleet = securityFleet(items: items)
+            let basis = securityBasis(items: items)
+            let fleet = basis?.shares
+            let total = basis?.total ?? s.totalDevices ?? 0
             // Through the fleet counts: "—" where no Mac reported the control.
             func onLabel(_ control: SecurityControl, _ reported: Int?) -> String {
                 guard let fleet else { return percentLabel(reported, total: total) }
@@ -286,7 +296,8 @@ struct CoreDashboard: Sendable {
                     .map { percentLabel($0, total: total) } ?? "—"
             }
             var fields: [(String, String)] = [
-                ("Total Computers", s.totalDevices.map { "\($0)" } ?? "\u{2014}"),
+                ("Total Computers",
+                 (keptMacTotal ?? s.totalDevices).map { "\($0)" } ?? "\u{2014}"),
                 ("FileVault Encrypted", onLabel(.fileVault, s.fileVaultEncrypted)),
                 ("Gatekeeper Enabled", onLabel(.gatekeeper, s.gatekeeperEnabled)),
                 ("SIP Enabled", onLabel(.sip, s.sipEnabled)),
@@ -832,7 +843,7 @@ struct CoreDashboard: Sendable {
                                       subtitle: snapshotSubtitle(
                                           names: ["device-compliance", "device_compliance"],
                                           generated: ts),
-                                      ncols: 5)
+                                      ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 16)
         ws.setColumnWidth(2, 2, 10)
@@ -864,9 +875,16 @@ struct CoreDashboard: Sendable {
     /// Typed device-compliance rows from the newest snapshot. Throws `noCachedData` when there
     /// is none and the decode error when the file is corrupt, so a corrupt cache fails the
     /// sheet ([fail]) instead of skipping it.
-    private func loadDeviceComplianceRows() throws -> [DeviceComplianceRow] {
-        let data = try loadLatestJSONData(names: ["device-compliance", "device_compliance"])
+    private func loadAllDeviceComplianceRows() throws -> [DeviceComplianceRow] {
+        let data = try loadLatestJSONData(names: Self.complianceKinds)
         return try JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+    }
+
+    /// The rows a Mac figure counts: `loadAllDeviceComplianceRows` less the Macs the fleet scope
+    /// leaves out. A sheet that skips on "no snapshot" tests the whole list, so a fleet whose
+    /// Macs are all left out is a measured empty tab, not a skipped one.
+    private func loadDeviceComplianceRows() throws -> [DeviceComplianceRow] {
+        keptCompliance(try loadAllDeviceComplianceRows())
     }
 
     /// Whether a Mac is stale under the stale rule (`thresholds.stale_device_days` and
@@ -1178,16 +1196,17 @@ struct CoreDashboard: Sendable {
     // + classic-ios-profiles
 
     func writeMobileFleetSummary() throws {
-        let mobileRows = normalizeMobileInventory()
+        let everyMobileRow = normalizeMobileInventory()
+        let (mobileRows, mobileLeftOut) = keptMobile(everyMobileRow)
         let profileRows = normalizeMobileProfiles()
-        guard !mobileRows.isEmpty || !profileRows.isEmpty else {
+        guard !everyMobileRow.isEmpty || !profileRows.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
         }
 
         let ws = workbook.addSheet("Mobile Fleet Summary")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Fleet Summary"),
-                                      subtitle: "Generated: \(ts)", ncols: 3)
+                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 20)
@@ -1196,11 +1215,13 @@ struct CoreDashboard: Sendable {
         let summary = summarizeMobileInventory(mobileRows, staleDays: staleThreshold)
 
         var summaryPairs: [(String, Any)] = []
-        if !mobileRows.isEmpty {
+        if !everyMobileRow.isEmpty {
             summaryPairs += [
                 ("Inventory Rows Returned", summary.total),
                 ("Managed Rows", countCell(summary.managed)),
-                ("Unmanaged Rows", countCell(summary.unmanaged)),
+                fleetScope.excludesUnmanaged
+                    ? ("Unmanaged Rows Left Out", countCell(mobileLeftOut))
+                    : ("Unmanaged Rows", countCell(summary.unmanaged)),
                 ("Supervised Devices", countCell(summary.supervised)),
                 ("Shared iPad Devices", countCell(summary.sharedIPad)),
                 ("Assigned Users", summary.assigned),
@@ -1281,10 +1302,11 @@ struct CoreDashboard: Sendable {
     // Source: mobile-devices-list (or a newer legacy mobile-device-inventory-details)
 
     func writeMobileInventory() throws {
-        let rows = normalizeMobileInventory()
-        guard !rows.isEmpty else {
+        let everyRow = normalizeMobileInventory()
+        guard !everyRow.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
         }
+        let (rows, leftOut) = keptMobile(everyRow)
 
         let staleThreshold = config.thresholds?.resolvedStaleDays ?? 30
         let summary = summarizeMobileInventory(rows, staleDays: staleThreshold)
@@ -1292,12 +1314,14 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Inventory")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Inventory"),
-                                      subtitle: "Generated: \(ts)", ncols: 20)
+                                      subtitle: "Generated: \(ts)", ncols: 20, scope: scopeNoteText)
 
         var summaryPairs: [(String, Any)] = [
             ("Total Mobile Devices", summary.total),
             ("Managed", countCell(summary.managed)),
-            ("Unmanaged", countCell(summary.unmanaged)),
+            fleetScope.excludesUnmanaged
+                ? ("Unmanaged Left Out", countCell(leftOut))
+                : ("Unmanaged", countCell(summary.unmanaged)),
             ("Supervised", countCell(summary.supervised)),
             ("Shared iPad", countCell(summary.sharedIPad)),
             ("Assigned Users", summary.assigned),
@@ -1448,10 +1472,11 @@ struct CoreDashboard: Sendable {
     // Source: device-compliance rows (fallback path; no native checkin-status in fixtures).
 
     func writeCheckinHealth() throws {
-        guard let items = loadLatestTyped(names: ["device-compliance", "device_compliance"],
-                                          as: [DeviceComplianceRow].self), !items.isEmpty else {
+        guard let all = loadLatestTyped(
+                names: Self.complianceKinds, as: [DeviceComplianceRow].self), !all.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["device-compliance"])
         }
+        let items = keptCompliance(all)
 
         let threshold = config.thresholds?.resolvedCheckinOverdueDays ?? 7
         // The overdue window is its own threshold, counted over the dates `stale_basis` lists.
@@ -1461,7 +1486,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Check-in Health"),
             subtitle: "\(ruleSubtitle(overdueRule, window: "Threshold")) | Generated: \(ts)",
-            ncols: 6)
+            ncols: 6, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 18)
         ws.setColumnWidth(2, 2, 18)
@@ -1507,6 +1532,7 @@ struct CoreDashboard: Sendable {
               let computers = raw as? [[String: Any]] else { return }
         let gapDays = config.contactGapDays
         let now = self.now
+        let (scope, keys) = (macScope, macKeys)
         struct Entry {
             let name: String
             let serial: String
@@ -1524,6 +1550,12 @@ struct CoreDashboard: Sendable {
                 carriesDates: true)
             let age = overdueRule.age(of: inputs, now: now)
             let binaryMissing = BinaryMissing.isMissing(computer: item)
+            // A Mac with no Jamf binary is unmanaged by definition and stays: that finding is
+            // not a figure the scope counts. Any other left-out Mac is out of the list.
+            if !binaryMissing,
+               !scope.keeps(jamfID: dates.jamfID, serial: dates.serial, keys: keys).isKept {
+                return nil
+            }
             let gap = binaryMissing ? nil : ContactGap.of(
                 checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
                 staleDays: config.staleRule.days, gapDays: gapDays, now: now)
@@ -1682,10 +1714,11 @@ struct CoreDashboard: Sendable {
     // Source: device-compliance rows; counts non-stale devices.
 
     func writeActiveDevices() throws {
-        let items = try loadDeviceComplianceRows()
-        guard !items.isEmpty else {
+        let all = try loadAllDeviceComplianceRows()
+        guard !all.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["device-compliance"])
         }
+        let items = keptCompliance(all)
 
         let total = items.count
         let stale = items.filter(isStaleDevice).count
@@ -1696,17 +1729,23 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
-            subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2)
+            subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2,
+            scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 14)
 
-        let pairs: [(String, Int)] = [
+        var pairs: [(String, Int)] = [
             ("Total Computers", total),
             ("Active (non-stale)", active),
             ("Stale Devices", stale),
-            ("Managed", managed),
-            ("Unmanaged", total - managed),
         ]
+        // With the fleet scope on, the managed share has no meaning: every counted Mac is
+        // managed or unknown, so the two rows would print a measured 0 unmanaged.
+        if let leftOut = macsLeftOut {
+            pairs.append(("Unmanaged Left Out", leftOut))
+        } else {
+            pairs += [("Managed", managed), ("Unmanaged", total - managed)]
+        }
         for (label, value) in pairs {
             ws.write(label, row: row, col: 0, format: .cell)
             ws.write(value, row: row, col: 1, format: .cell)
@@ -1882,7 +1921,7 @@ struct CoreDashboard: Sendable {
     /// row with the same id, or from the devices-list alone. Fields are read through
     /// `MobileFleetService`, so the workbook and the mobile screens agree. A blank
     /// string means the snapshot does not report the field.
-    private func normalizeMobileInventory() -> [[String: Any]] {
+    func normalizeMobileInventory() -> [[String: Any]] {
         let rich = loadMobileInventoryRows()
         let light = loadLatestTyped(
             names: ["mobile-devices-list", "mobile_devices_list"],
@@ -1918,7 +1957,7 @@ struct CoreDashboard: Sendable {
             "Serial Number": MobileFleetService.serialNumber(of: device, listRow: listRow) ?? "",
             "Device Family": MobileFleetService.typeLabel(
                 for: factor, deviceType: device.deviceType),
-            "Managed": yesNoUnknown(general?.managed),
+            "Managed": yesNoUnknown(MobileSummary.managedFlag(of: device)),
             "Supervised": yesNoUnknown(general?.supervised),
             "Shared iPad": yesNoUnknown(general?.sharedIpad),
             "Model": MobileFleetService.model(of: device, listRow: listRow) ?? "",
@@ -2609,7 +2648,9 @@ struct CoreDashboard: Sendable {
             throw CoreDashboardError.noCachedData(names: ["patch-status"])
         }
 
-        let dcList = try loadDeviceComplianceRows()
+        // Whole fleet: the ratio rescales `patch-status` totals, which Jamf counts over every
+        // Mac and the scope cannot recount.
+        let dcList = try loadAllDeviceComplianceRows()
         guard !dcList.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["device-compliance"])
         }
@@ -2747,11 +2788,12 @@ struct CoreDashboard: Sendable {
     // Source: computers snapshot (SECURITY + diskEncryption sections).
 
     func writeDeviceSecurityState() throws {
-        let raw = try loadLatestJSON(names: ["computers", "computers-list", "computers_list"])
-        let items = (raw as? [[String: Any]]) ?? []
-        guard !items.isEmpty else {
+        let raw = try loadLatestJSON(names: Self.computersKinds)
+        let every = (raw as? [[String: Any]]) ?? []
+        guard !every.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["computers"])
         }
+        let items = keptComputers(every)
 
         struct DeviceSecurityRow {
             let name: String
@@ -2798,7 +2840,8 @@ struct CoreDashboard: Sendable {
                                         computer: item))
         }
 
-        guard !rows.isEmpty else {
+        // Every Mac left out is a measured empty tab, not a missing source.
+        guard !rows.isEmpty || items.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["computers"])
         }
 
@@ -2807,8 +2850,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Device Security State"),
             subtitle: "Source: computers (security sections) | Generated: \(ts)",
-            ncols: 7
-        )
+            ncols: 7, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 18)
         ws.setColumnWidth(2, 6, 16)
@@ -2888,10 +2930,11 @@ struct CoreDashboard: Sendable {
     // Per-family aggregate of supervised/unsupervised counts.
 
     func writeMobileSupervisionStatus() throws {
-        let mobileRows = normalizeMobileInventory()
-        guard !mobileRows.isEmpty else {
+        let everyRow = normalizeMobileInventory()
+        guard !everyRow.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
         }
+        let mobileRows = keptMobile(everyRow).kept
 
         var perFamily: [String: (total: Int, supervised: Int, unsupervised: Int)] = [:]
         for r in mobileRows {
@@ -2907,7 +2950,7 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Supervision Status")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Supervision Status"),
-                                      subtitle: "Generated: \(ts)", ncols: 5)
+                                      subtitle: "Generated: \(ts)", ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 22)
         ws.setColumnWidth(1, 4, 16)
 
@@ -3058,7 +3101,9 @@ struct CoreDashboard: Sendable {
     /// one `MobileSummary.device` judges the device against.
     private func mobileOSCounts() -> [String: [String: Int]] {
         var counts: [String: [String: Int]] = [:]
-        for item in loadMobileInventoryRows() {
+        let kept = fleetScope.partition(
+            loadMobileInventoryRows(), managed: MobileSummary.managedFlag(of:)).kept
+        for item in kept {
             let ver = item.general?.osVersion ?? ""
             guard OSVersionName.isMeasured(ver),
                   let feed = MobileSummary.device(item).os?.feed else { continue }
@@ -3082,6 +3127,9 @@ struct CoreDashboard: Sendable {
     struct ExecutiveSummaryMetrics: Sendable {
         var totalDevices: Int?
         var managedCount: Int?
+        /// Macs the fleet scope left out; nil when it left none out or could not count them.
+        /// Set, it replaces the managed count, which would read as every Mac counted.
+        var unmanagedLeftOut: Int?
         var securityScore: Double?
         var securityGrade: SecurityScore.Grade?
         /// The scored factors, listed under the score.
@@ -3101,6 +3149,9 @@ struct CoreDashboard: Sendable {
         /// Values P0 and P1 leave out because Jamf did not report them.
         var p0NotReported: Int?
         var p1NotReported: Int?
+        /// What the fleet scope left out, in English; nil with the switch off. The sheet's row
+        /// and the model's prompt read this one string.
+        var scopeNote: String?
     }
 
     /// Assemble `ExecutiveSummaryMetrics` from the cached jamf-cli snapshots in `dataDir`.
@@ -3110,6 +3161,7 @@ struct CoreDashboard: Sendable {
         applySecurityMetrics(to: &m)
         applyPatchMetric(to: &m)
         applyStaleAndManaged(to: &m)
+        m.scopeNote = scopeNoteText
         return m
     }
 
@@ -3129,12 +3181,12 @@ struct CoreDashboard: Sendable {
                                           as: [SecurityReportItem].self) else { return }
         for item in items {
             guard case .summary(let s) = item else { continue }
-            let total = s.data.totalDevices ?? 0
-            m.totalDevices = s.data.totalDevices
-            let fleet = securityFleet(items: items)
-            applySecurityControlPcts(to: &m, data: s.data, total: total, fleet: fleet)
-            if let fleet {
-                applySecurityScoreAndActions(to: &m, fleet: fleet)
+            let basis = securityBasis(items: items)
+            let total = basis?.total ?? s.data.totalDevices ?? 0
+            m.totalDevices = keptMacTotal ?? s.data.totalDevices
+            applySecurityControlPcts(to: &m, data: s.data, total: total, fleet: basis?.shares)
+            if let basis {
+                applySecurityScoreAndActions(to: &m, basis: basis)
             }
             break
         }
@@ -3142,12 +3194,15 @@ struct CoreDashboard: Sendable {
 
     /// The security snapshot's counts under the workspace's policy: what summary.json and the
     /// Security Posture screen take P0, P1 and the score from. Nil without a summary section.
-    private func securityFleet(items: [SecurityReportItem]) -> SecurityFleetCounts? {
+    func securityFleet(items: [SecurityReportItem]) -> SecurityFleetCounts? {
         let policy = config.resolvedSecurityPolicy
-        let hardware = hardwareIndex.value {
-            HardwareEncryption.index(dataDir: dataDir, for: policy)
-        }
-        return SecurityFleetCounts.build(items: items, hardware: hardware, policy: policy)
+        return SecurityFleetCounts.build(
+            items: items, hardware: hardwareFor(policy), policy: policy)
+    }
+
+    /// The hardware-encryption index under `policy`, read once per report.
+    func hardwareFor(_ policy: SecurityControlPolicy) -> [String: Bool] {
+        hardwareIndex.value { HardwareEncryption.index(dataDir: dataDir, for: policy) }
     }
 
     /// Populate per-control coverage percentages from a security summary.
@@ -3183,28 +3238,31 @@ struct CoreDashboard: Sendable {
     /// Compute the weighted security score, grade, and P0/P1 action item counts.
     private func applySecurityScoreAndActions(
         to m: inout ExecutiveSummaryMetrics,
-        fleet: SecurityFleetCounts
+        basis: SecurityBasis
     ) {
         // The same factors and inputs as summary.json's securityScore and the Security
-        // Posture screen.
+        // Posture screen. A recounted score reads the kept Macs' rows and keeps the agent
+        // factor over the whole fleet.
         let factors = config.resolvedScoreFactors
+        let sources = SecurityScoreInputs.load(
+            dataDir: dataDir, factors: factors, staleRule: config.staleRule,
+            scope: basis.recounted ? macScope : .whole, keys: basis.recounted ? macKeys : nil)
         let score = SecurityScoreCalculator.score(
             factors: factors,
             measures: SecurityScoreInputs.measures(
-                for: factors, fleet: fleet,
-                sources: SecurityScoreInputs.load(
-                    dataDir: dataDir, factors: factors, staleRule: config.staleRule),
-                config: config, now: now))
+                for: factors, fleet: basis.shares, wholeFleet: basis.recounted ? basis.whole : nil,
+                sources: sources, config: config, now: now))
         m.securityScoreParts = score.parts
         if !score.parts.isEmpty {
             m.securityScore = score.value
             m.securityGrade = score.grade
         }
-        m.actionItemsP0 = fleet.p0
-        m.actionItemsP1 = fleet.p1
-        m.p0NotReported = fleet.p0NotReported
-        m.p1NotReported = fleet.p1NotReported
-        m.fileVaultOffHardwareEncrypted = fleet.fileVaultOffHardwareEncrypted
+        // P0 and P1 are Jamf's own counts over every Mac, whatever the scope.
+        m.actionItemsP0 = basis.whole.p0
+        m.actionItemsP1 = basis.whole.p1
+        m.p0NotReported = basis.whole.p0NotReported
+        m.p1NotReported = basis.whole.p1NotReported
+        m.fileVaultOffHardwareEncrypted = basis.shares.fileVaultOffHardwareEncrypted
     }
 
     /// One "<control> not reported" row per control with Macs that did not report it, for the
@@ -3228,10 +3286,12 @@ struct CoreDashboard: Sendable {
     /// `stale_basis` lists, which is the row's check-in day count (`days_since_contact`, or
     /// legacy `days_since_checkin`) unless the basis counts more.
     private func applyStaleAndManaged(to m: inout ExecutiveSummaryMetrics) {
-        guard let items = loadLatestTyped(
-            names: ["device-compliance", "device_compliance"], as: [DeviceComplianceRow].self),
-              !items.isEmpty else { return }
-        m.managedCount = items.filter { $0.managed == true }.count
+        guard let all = loadLatestTyped(
+            names: Self.complianceKinds, as: [DeviceComplianceRow].self), !all.isEmpty
+        else { return }
+        let items = keptCompliance(all)
+        m.unmanagedLeftOut = macsLeftOut
+        m.managedCount = macsLeftOut == nil ? items.filter { $0.managed == true }.count : nil
         let rule = config.staleRule
         let computers = computerDates(for: rule)
         var tierCounts: [StaleDeviceService.Tier: Int] = [:]
@@ -3285,7 +3345,11 @@ struct CoreDashboard: Sendable {
         var metricRows: [(String, String)] = [
             ("Security Score", scoreLabel),
             ("Total Computers", fmtInt(m.totalDevices)),
-            ("Managed Devices", fmtInt(m.managedCount)),
+            m.unmanagedLeftOut.map { ("Unmanaged Left Out", fmtInt($0)) }
+                ?? ("Managed Devices", fmtInt(m.managedCount)),
+        ]
+        if let note = m.scopeNote { metricRows.append(("Unmanaged Devices", note)) }
+        metricRows += [
             ("Patch Fleet Compliance", fmtPct(m.patchFleetCompliancePct)),
             ("FileVault Coverage", fmtPct(m.fileVaultPct)),
             ("SIP Coverage", fmtPct(m.sipPct)),
@@ -3389,7 +3453,7 @@ struct CoreDashboard: Sendable {
         // Generation metadata block
         let profile = provenance?.profile
         let cliVersion = provenance?.jamfCLIVersion ?? "unknown"
-        let metadataRows: [(String, String)] = [
+        var metadataRows: [(String, String)] = [
             ("Generated", ts),
             ("Profile", (profile?.isEmpty ?? true) ? "default" : (profile ?? "default")),
             ("jamf-cli version", cliVersion),
@@ -3398,6 +3462,7 @@ struct CoreDashboard: Sendable {
             ("Operator", provenance?.operatorUserHost ?? "—"),
             ("Enrolled Devices", "see Fleet Overview sheet"),
         ]
+        if let note = scopeNoteText { metadataRows.append(("Unmanaged Devices", note)) }
         ws.write("Field", row: row, col: 0, format: .header)
         ws.write("Value", row: row, col: 1, format: .header)
         row += 1
@@ -3551,7 +3616,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         let framework = config.compliance?.resolvedFramework ?? ""
         var row = ws.writeSheetHeader(title: t("Compliance Posture"),
-                                      subtitle: "Generated: \(ts)", ncols: 3)
+                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 10)
@@ -3561,9 +3626,10 @@ struct CoreDashboard: Sendable {
         let secSummary: [String: Any] = securityData?
             .first(where: { ($0["section"] as? String) == "summary" })?["data"]
             as? [String: Any] ?? [:]
-        let totalDevices = asInt(secSummary["total_devices"]) ?? 0
-        let fleet = loadLatestTyped(names: ["security"], as: [SecurityReportItem].self)
-            .flatMap { securityFleet(items: $0) }
+        let basis = loadLatestTyped(names: ["security"], as: [SecurityReportItem].self)
+            .flatMap { securityBasis(items: $0) }
+        let totalDevices = basis?.total ?? asInt(secSummary["total_devices"]) ?? 0
+        let fleet = basis?.shares
 
         // Through the fleet counts: "—" where no Mac reported the control.
         func onLabel(_ control: SecurityControl, _ reported: Int?) -> String {
@@ -3579,6 +3645,13 @@ struct CoreDashboard: Sendable {
         let deviceTotal = deviceCompItems.count
         let compliancePct: Double = deviceTotal > 0
             ? Double(managedCount) / Double(deviceTotal) * 100 : 0
+        // With the fleet scope on, the managed share is not computed: the Macs counted are
+        // managed or unknown, so a percentage would read 100 by construction.
+        let complianceRow: (label: String, value: String, pct: Double?, control: SecurityControl?) =
+            macsLeftOut.map { ("Unmanaged Left Out", "\($0)", nil, nil) }
+            ?? ("Device Compliance (managed %)",
+                deviceTotal > 0 ? PercentFormat.whole.text(compliancePct) : "\u{2014}",
+                deviceTotal > 0 ? compliancePct : nil, nil)
 
         // Patch compliance snapshot
         let patchPct = loadLatestTyped(
@@ -3587,9 +3660,7 @@ struct CoreDashboard: Sendable {
 
         // Metric rows: (label, rawValue, pctValue for RAG, security control the policy grades)
         let metrics: [(label: String, value: String, pct: Double?, control: SecurityControl?)] = [
-            ("Device Compliance (managed %)",
-             deviceTotal > 0 ? PercentFormat.whole.text(compliancePct) : "\u{2014}",
-             deviceTotal > 0 ? compliancePct : nil, nil),
+            complianceRow,
             ("FileVault Encrypted",
              onLabel(.fileVault, asInt(secSummary["filevault_encrypted"])),
              nil, .fileVault),
@@ -3760,7 +3831,7 @@ struct CoreDashboard: Sendable {
     ///
     /// This is the typed successor to `loadLatestJSON(names:)`. Prefer this for all new
     /// sheet writers. Existing writers will be migrated incrementally via the recipe above.
-    private func loadLatestTyped<T: Decodable>(names: [String], as type: T.Type) -> T? {
+    func loadLatestTyped<T: Decodable>(names: [String], as type: T.Type) -> T? {
         let rawData: Data
         do {
             rawData = try loadLatestJSONData(names: names)

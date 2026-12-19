@@ -1,0 +1,265 @@
+import Foundation
+
+/// What one summary run counts under `devices.exclude_unmanaged`, decided once from the run's
+/// own snapshots: the keys that name the unmanaged Macs, the Mac counts, and the marker the day
+/// records. With the switch off nothing here is built and `recorded` is nil, so the summary
+/// carries no marker and every figure is the whole fleet's.
+struct SummaryScopeRun {
+    let scope: FleetScope
+    /// nil with the switch off, or when neither `computers` nor `device-compliance` was readable.
+    let keys: UnmanagedKeys?
+    /// The Mac counts; nil unless the keys exist and the aggregate holds at least one Mac.
+    private(set) var totals: FleetScope.MacTotals?
+    /// Which total the Mac count was made from: "security" or "inventory-summary".
+    private(set) var base = "security"
+
+    /// The whole-fleet Mac count: the denominator of a figure whose numerator counts every Mac
+    /// (agent coverage). Not the base of the `security` counts: see `aggregate`.
+    private(set) var wholeMacs: Int
+    /// The `security` summary's total (else the `inventory-summary` sum), the Mac count its
+    /// on-counts were taken over. A managed-only aggregate is smaller than `wholeMacs`, and a
+    /// count built over `wholeMacs` would read every left-out Mac as a failure.
+    let aggregate: Int
+
+    var mobileKey: String?
+    var mobileLeftOut: Int?
+    var mobileUnknown: Int?
+    /// The `security` shares are whole fleet because their rows could not be recounted.
+    var securityWholeFleet = false
+
+    init(
+        scope: FleetScope, keys: UnmanagedKeys?, aggregate: Int, base: String, overview: [Any]?
+    ) {
+        self.scope = scope
+        self.keys = keys
+        self.base = base
+        wholeMacs = aggregate
+        self.aggregate = aggregate
+        guard scope.excludesUnmanaged, let keys, aggregate > 0 else { return }
+        let made = FleetScope.keptMacTotal(
+            aggregate: aggregate, macsLeftOut: keys.unmanagedCount, overview: overview)
+        totals = made
+        wholeMacs = made.wholeFleet
+    }
+
+    /// Mac figures count the kept Macs. False when the switch is off, the keys could not be
+    /// built, or more rows are left out than the aggregate holds (then every Mac figure stays
+    /// whole fleet and the marker says the Macs could not be counted).
+    var macsScoped: Bool { totals?.kept != nil }
+    var keptMacs: Int? { totals?.kept }
+    /// Every Mac was left out: a measured day with no Mac figure, never an unmeasured one.
+    var allMacsLeftOut: Bool { keptMacs == 0 && (keys?.unmanagedCount ?? 0) > 0 }
+    var macsLeftOut: Int? { macsScoped ? keys?.unmanagedCount : nil }
+    var macsUnknown: Int? { macsScoped ? keys?.unknownCount : nil }
+
+    /// The unreadable sources as the marker names them; nil when both read.
+    private static func names(of sources: Set<UnmanagedKeys.Source>) -> [String]? {
+        let named = UnmanagedKeys.Source.allCases.filter(sources.contains).map(\.rawValue)
+        return named.isEmpty ? nil : named
+    }
+
+    /// The day's marker; nil with the switch off. A population this run could not scope has a
+    /// nil key, which is its own basis.
+    var recorded: RecordedFleetScope? {
+        guard scope.excludesUnmanaged else { return nil }
+        let macsKey = macsScoped ? RecordedFleetScope.unmanagedOut : nil
+        let anyScoped = macsKey != nil || mobileKey != nil
+        return RecordedFleetScope(
+            key: anyScoped ? RecordedFleetScope.unmanagedOut : nil, macsKey: macsKey,
+            mobileKey: mobileKey,
+            macsBase: macsScoped
+                ? base + (totals?.aggregateAlreadyExcluded == true ? ":managed-only" : "") : nil,
+            securityWholeFleet: securityWholeFleet,
+            macsLeftOut: macsLeftOut, mobileLeftOut: mobileLeftOut, macsUnknown: macsUnknown,
+            mobileUnknown: mobileUnknown,
+            unreadableSources: macsScoped ? keys.flatMap { Self.names(of: $0.unreadable) } : nil)
+    }
+}
+
+extension SummaryScopeRun {
+    /// The run a screen service counts under, from the newest snapshots in `dataDir` (a screen
+    /// applies no cache-age limit, as every screen read). The aggregate is the `security`
+    /// summary's total, else the `inventory-summary` sum, as the summary writer takes it. nil
+    /// with the switch off, which reads nothing.
+    static func screen(scope: FleetScope, dataDir: URL, securityTotal: Int?) -> SummaryScopeRun? {
+        guard scope.excludesUnmanaged else { return nil }
+        let inventory = ["inventory-summary", "inventory_summary"].lazy
+            .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
+            .compactMap { try? JSONDecoder().decode([InventorySummaryRow].self, from: $0) }.first
+        return SummaryScopeRun(
+            scope: scope, keys: keys(scope: scope, dataDir: dataDir),
+            aggregate: securityTotal ?? inventory?.reduce(0) { $0 + $1.count } ?? 0,
+            base: securityTotal != nil ? "security" : "inventory-summary",
+            overview: overviewRows(dataDir: dataDir))
+    }
+
+    /// The newest `pro overview` rows of any age, past the digest's source record: the overview
+    /// is not one of its inputs, and the scope reads it only to learn what the aggregate
+    /// counted. The summary, the screens, the workbook and the HTML report all read it this way,
+    /// so one run's kept Mac total is one figure everywhere.
+    static func overviewRows(dataDir: URL) -> [Any]? {
+        newest(["overview"], in: dataDir) as? [Any]
+    }
+
+    /// The keys alone, for a reader that has the kept Macs decided already (the score's sources).
+    static func keys(scope: FleetScope, dataDir: URL) -> UnmanagedKeys? {
+        scope.unmanagedKeys(
+            computers: ReportEngine.snapshotRows(
+                object: newest(CoreDashboard.computersKinds, in: dataDir)),
+            compliance: ReportEngine.snapshotRows(
+                object: newest(CoreDashboard.complianceKinds, in: dataDir)))
+    }
+
+    private static func newest(_ kinds: [String], in dataDir: URL) -> Any? {
+        kinds.lazy
+            .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
+            .compactMap { try? JSONSerialization.jsonObject(with: $0) }.first
+    }
+}
+
+extension ReportEngine {
+    /// The rows of a `computers` or `device-compliance` snapshot: a bare array, or an envelope
+    /// with `results`; nil when absent or neither, so "unreadable" is never an empty list.
+    static func snapshotRows(_ data: Data?) -> [[String: Any]]? {
+        guard let data, let object = try? JSONSerialization.jsonObject(with: data) else {
+            return nil
+        }
+        return snapshotRows(object: object)
+    }
+
+    /// The same, from a snapshot already parsed.
+    static func snapshotRows(object: Any?) -> [[String: Any]]? {
+        (object as? [[String: Any]])
+            ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
+    }
+
+    /// The `security` counts the shares and the score are taken over. `shares` is the recounted
+    /// fleet when the rows could, else the unscoped one; `whole` stays over the aggregate the
+    /// on-counts cover (P0, P1 and the agent factor are a product's own counts), which is what
+    /// the switch off would count.
+    struct SecurityBasis {
+        let shares: SecurityFleetCounts
+        let whole: SecurityFleetCounts
+        /// The Mac total the shares divide by.
+        let total: Int
+        let recounted: Bool
+    }
+
+    /// The workbook's and the HTML report's basis for a scoped run, from one decode of the
+    /// `security` snapshot. Nil without a summary section or its total.
+    static func securityBasis(
+        items: [SecurityReportItem], run: SummaryScopeRun, hardware: [String: Bool],
+        policy: SecurityControlPolicy
+    ) -> SecurityBasis? {
+        var summary: SecuritySummaryData?
+        var devices: [SecurityDevice] = []
+        for item in items {
+            switch item {
+            case .summary(let section): summary = section.data
+            case .device(let device): devices.append(device)
+            case .osVersion, .unknown: continue
+            }
+        }
+        guard let summary, let aggregate = summary.totalDevices else { return nil }
+        let onCounts = SecurityFleetCounts.onCounts(summary)
+        let whole = SecurityFleetCounts.build(
+            totalDevices: run.aggregate, onCounts: onCounts, devices: devices, hardware: hardware,
+            policy: policy)
+        let basis = securityShareBasis(
+            run: run, whole: whole, onCounts: onCounts, devices: devices, aggregate: aggregate,
+            fromSecurity: true, hardware: hardware, policy: policy)
+        return SecurityBasis(
+            shares: basis.fleet, whole: whole, total: basis.total, recounted: basis.recounted)
+    }
+
+    /// The counts a `security` share is taken over, and why.
+    struct SecurityShareBasis {
+        /// The fleet the shares and the score read; the whole fleet's when nothing was recounted.
+        let fleet: SecurityFleetCounts
+        /// Its Mac total: the kept Macs when recounted, else every Mac.
+        let total: Int
+        let onCounts: [SecurityControl: Int]
+        /// The rows left the left-out Macs out of the counts (Decision 4).
+        let recounted: Bool
+        /// The switch is on and the Mac counts could not be taken from the rows, so every share
+        /// is whole fleet and the day's marker says so.
+        let wholeFleet: Bool
+    }
+
+    /// The one place the `security` shares pick their base, for the daily summary and the
+    /// workbook alike. `whole` is the fleet over every Mac (P0, P1 and the agent factor stay on
+    /// it, being a product's own counts). With the switch off it is returned unchanged.
+    static func securityShareBasis(
+        run: SummaryScopeRun, whole: SecurityFleetCounts, onCounts: [SecurityControl: Int],
+        devices: [SecurityDevice], aggregate: Int, fromSecurity: Bool,
+        hardware: [String: Bool], policy: SecurityControlPolicy
+    ) -> SecurityShareBasis {
+        let unchanged = SecurityShareBasis(
+            fleet: whole, total: run.aggregate, onCounts: onCounts, recounted: false,
+            wholeFleet: run.scope.excludesUnmanaged)
+        guard run.macsScoped, fromSecurity, let kept = run.keptMacs,
+              let scoped = scopedSecurity(
+                run: run, onCounts: onCounts, devices: devices, aggregate: aggregate,
+                policy: policy)
+        else { return unchanged }
+        return SecurityShareBasis(
+            fleet: SecurityFleetCounts.build(
+                totalDevices: kept, onCounts: scoped.onCounts, devices: scoped.devices,
+                hardware: hardware, policy: policy),
+            total: kept, onCounts: scoped.onCounts, recounted: true, wholeFleet: false)
+    }
+
+    /// The `security` on-counts and device rows the shares are counted over, with the Macs the
+    /// scope leaves out removed. A left-out Mac that reads a control on lowers that control's
+    /// count; one that reads neither on nor off (not reported, never inventoried) lowers
+    /// nothing. When the aggregate already counted managed Macs alone nothing is lowered.
+    /// nil when the rows cannot recount: no per-Mac rows, or fewer rows than Macs.
+    static func scopedSecurity(
+        run: SummaryScopeRun, onCounts: [SecurityControl: Int], devices: [SecurityDevice],
+        aggregate: Int, policy: SecurityControlPolicy
+    ) -> (onCounts: [SecurityControl: Int], devices: [SecurityDevice])? {
+        guard let keys = run.keys, run.macsScoped, let totals = run.totals,
+              !devices.isEmpty,
+              totals.aggregateAlreadyExcluded || devices.count >= aggregate else { return nil }
+        var kept: [SecurityDevice] = []
+        var leftOut: [SecurityDevice] = []
+        for device in devices {
+            if run.scope.keeps(jamfID: nil, serial: device.serial, keys: keys) == .leftOut {
+                leftOut.append(device)
+            } else {
+                kept.append(device)
+            }
+        }
+        // Every Mac the scope leaves out must be a row here, or a left-out Mac that reads a
+        // control on would stay in its on-count and the share could pass its own kept total.
+        guard totals.aggregateAlreadyExcluded || leftOut.count == keys.unmanagedCount
+        else { return nil }
+        var lowered = onCounts
+        if !totals.aggregateAlreadyExcluded {
+            for (control, reported) in onCounts {
+                let onAmongLeftOut = leftOut.filter {
+                    $0.reading(of: control, policy: policy) == true
+                }.count
+                lowered[control] = max(reported - onAmongLeftOut, 0)
+            }
+        }
+        return (lowered, kept)
+    }
+}
+
+/// The change parts of a run, made once the run knows which scope its figures counted under.
+/// A struct, so a trailing closure at a call site still means `onLine`.
+struct ScopedChanges {
+    let make: (FleetScope) -> FleetChangeSummary?
+
+    init(_ make: @escaping (FleetScope) -> FleetChangeSummary?) { self.make = make }
+}
+
+extension DailySummary {
+    /// Sets the change parts, taken under the scope this day's Mac figures counted under: the
+    /// configured one when the day counted its Macs, the whole fleet when it could not tell
+    /// which are unmanaged (its drift could not either).
+    mutating func attach(_ changes: ScopedChanges?, under config: ReportConfig) {
+        self.changes = changes?.make(fleetScope?.macsKey != nil ? FleetScope(config: config) : .whole)
+    }
+}

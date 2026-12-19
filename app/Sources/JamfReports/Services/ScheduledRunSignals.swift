@@ -191,13 +191,19 @@ enum ScheduledRunSignals {
 
     /// The Mac counts, with the counts not measured named last.
     private static func macClause(_ computers: ComputerChanges, alone: Bool) -> String {
-        let counts: [(Int?, String)] = [
+        var counts: [(Int?, String)] = [
             (computers.joined, "enrolled"), (computers.left, "removed"),
             (computers.becameStale, "went stale"), (computers.noLongerStale, "came back"),
             (computers.fileVaultOff, "FileVault off"),
             (computers.fileVaultStoppedReporting, "FileVault not reported"),
             (computers.osChanged, "macOS changed"),
         ]
+        // Under the unmanaged scope a Mac that turned unmanaged left the counted fleet without
+        // being removed, and one managed again returned without being enrolled.
+        if computers.scope != nil {
+            counts.insert((computers.leftScope, "left scope"), at: 2)
+            counts.insert((computers.enteredScope, "back in scope"), at: 3)
+        }
         if computers.baselineUnreadable == true || counts.allSatisfy({ $0.0 == nil }) {
             return "Mac changes not measured"
         }

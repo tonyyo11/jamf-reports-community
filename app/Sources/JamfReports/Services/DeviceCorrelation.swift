@@ -153,9 +153,15 @@ struct ProtectProCorrelation: Sendable {
 
     /// Against Jamf School devices by `udid`, then serial. Every device can match, but only
     /// Macs can run Protect, so `proWithoutProtect` lists the Macs no Protect computer claimed.
+    ///
+    /// Under `scope` the Macs Jamf School marks unmanaged are not inventory, as the Jamf Pro
+    /// match leaves them out; every other platform stays, since the scope a day's Mac share
+    /// records is the Macs'.
     static func build(
-        protect: [ProtectComputerRow], school: [SchoolFleetService.Device]
+        protect: [ProtectComputerRow], school all: [SchoolFleetService.Device],
+        scope: FleetScope = .whole
     ) -> ProtectProCorrelation {
+        let school = all.filter { $0.platform != "macOS" || scope.keeps(managed: $0.isManaged) }
         // The position is the id: two School rows can share an `id` when neither has a udid.
         let records = school.enumerated().map { position, device in
             var record = DeviceInventoryRecord.empty(id: "\(position)", source: "school")
@@ -175,16 +181,17 @@ struct ProtectProCorrelation: Sendable {
     /// nil when there is no Jamf Pro `computers` snapshot (or, for Jamf School, no
     /// `school-devices` snapshot) to match against.
     static func load(
-        protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false
+        protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false,
+        scope: FleetScope = .whole
     ) -> ProtectProCorrelation? {
         if school, !demoMode {
             let snapshot = SchoolFleetService.load(profile: profile)
             guard snapshot.devicesDate != nil else { return nil }
-            return build(protect: protect, school: snapshot.devices)
+            return build(protect: protect, school: snapshot.devices, scope: scope)
         }
         let pro = demoMode
             ? DemoData.outreachRecords
-            : DeviceInventoryService.cachedComputerRecords(profile: profile)
+            : DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
         return pro.map { build(protect: protect, pro: $0) }
     }
 }
@@ -317,11 +324,14 @@ struct SecurityCloudCorrelation: Sendable {
     /// Against Jamf Pro: the `computers` snapshot plus the mobile devices' `general.udid`; nil
     /// when neither snapshot exists. Protect's match stays computers only.
     static func load(
-        rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot
+        rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole
     ) -> SecurityCloudCorrelation? {
-        let computers = DeviceInventoryService.cachedComputerRecords(profile: profile)
+        let computers = DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
         guard computers != nil || mobile.isDetected else { return nil }
-        let devices = mobile.richDevices.map { udidRecord($0.general?.udid, source: "mobile") }
+        let devices = mobileScope.partition(
+            mobile.richDevices, managed: MobileSummary.managedFlag(of:)).kept
+            .map { udidRecord($0.general?.udid, source: "mobile") }
         return build(rows: rows, inventory: (computers ?? []) + devices)
     }
 }

@@ -170,7 +170,8 @@ struct PresentSnapshotBuilder {
     private func deviceCounts() -> DeviceCounts? {
         if demo != nil {
             return DeviceCounts(
-                computers: DemoData.totalDevices, mobile: DemoData.mobileDeviceCount)
+                computers: DemoData.totalDevices,
+                mobile: DemoData.scoped(settings.scope).mobileCount)
         }
         return newest.map { DeviceCounts(computers: $0.totalDevices, mobile: $0.mobileDeviceCount) }
     }
@@ -191,7 +192,9 @@ struct PresentSnapshotBuilder {
         ScoreCardFigures.make(
             metric: metric,
             points: demo == nil ? store.currentPoints(metric: metric) : [],
-            demoValues: demo.map { DemoData.trends(for: $0)[metric] ?? [] },
+            demoValues: demo.map {
+                DemoData.trends(for: $0, scope: settings.scope)[metric] ?? []
+            },
             comparable: demo != nil || store.latestValuesComparable(metric: metric),
             labels: labels, format: settings.percentFormat, staleRule: settings.staleRule)
     }
@@ -204,7 +207,8 @@ struct PresentSnapshotBuilder {
         switch metric {
         case .protectOpenAlerts: Self.alertCaption(newest?.protectAlertCounts)
         case .mobileManaged:
-            Self.platformCaption(demo != nil ? DemoData.mobileSummary : newest?.mobile)
+            Self.platformCaption(
+                demo != nil ? DemoData.scoped(settings.scope).mobileSummary : newest?.mobile)
         default: nil
         }
     }
@@ -267,7 +271,7 @@ struct PresentSnapshotBuilder {
             hasPoints: { metric in
                 !TrendsHeroModel.points(
                     store: store, metric: metric, range: settings.openingRange,
-                    demoProfile: demo).isEmpty
+                    demoProfile: demo, demoScope: settings.scope).isEmpty
             })
     }
 
@@ -299,11 +303,12 @@ struct PresentSnapshotBuilder {
         let days = settings.staleRule.days
         if demo != nil {
             return .make(
-                snapshot: DemoData.schoolSnapshot, staleDays: days, now: DemoData.referenceDate)
+                snapshot: DemoData.schoolSnapshot, staleDays: days, now: DemoData.referenceDate,
+                scope: settings.scope)
         }
         // No device file read means no count, never "Devices 0" (SchoolOverviewView does the same).
         guard let school = load?.school, school.devicesDate != nil else { return nil }
-        return .make(snapshot: school, staleDays: days, now: settings.now)
+        return .make(snapshot: school, staleDays: days, now: settings.now, scope: settings.scope)
     }
 
     private static var schoolLeftOut: [LeftOut] {

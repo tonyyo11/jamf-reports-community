@@ -101,6 +101,7 @@ extension ReportEngine {
     static func protectSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = 168, now: Date = Date(),
+        scope: FleetScope = .whole,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> ProtectSummaryFigures? {
         func readable(_ kind: String) -> Bool {
@@ -119,7 +120,7 @@ extension ReportEngine {
             let matched = hasInventory && stale == nil
                 ? ProtectProCorrelation.load(
                     protect: snapshot.computers, profile: workspace.name, demoMode: false,
-                    school: school)?.matchedShare
+                    school: school, scope: scope)?.matchedShare
                 : nil
             figures.computers = .init(count: snapshot.computers.count, matched: matched)
         }
@@ -216,6 +217,7 @@ extension ReportEngine {
     static func securityCloudSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = 168, now: Date = Date(),
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> SecurityCloudSummaryFigures? {
         guard landed.contains(securityRiskKind),
@@ -231,7 +233,8 @@ extension ReportEngine {
                 logMatchLeftOut("Security Cloud", kind: stale, hours: maxCacheAgeHours, onLine)
             } else {
                 correlation = SecurityCloudCorrelation.load(
-                    rows: rows, profile: workspace.name, mobile: mobile)
+                    rows: rows, profile: workspace.name, mobile: mobile, scope: scope,
+                    mobileScope: mobileScope)
             }
         }
         return .init(rows: rows, correlation: correlation)
@@ -284,15 +287,20 @@ extension ReportEngine {
                 fresh: Dictionary(uniqueKeysWithValues: protectKinds.map { ($0, "live") }))
         }
         let slots = landed.filter { !$0.value.isEmpty }.map(\.key.slotName)
+        // The matched shares count the inventory the day's own marker counted: read from the
+        // summary, so a day recorded whole fleet stays whole under a later setting.
+        let macScope = FleetScope(excludesUnmanaged: summary.fleetScope?.macsKey != nil)
+        let mobileScope = FleetScope(excludesUnmanaged: summary.fleetScope?.mobileKey != nil)
         let figures = protectKinds.isEmpty
             ? nil : protectSummaryFigures(
                 dataDir: dataDir, workspace: workspace, landed: protectKinds,
                 school: environment.isSchool, hasInventory: environment.mdm != nil,
-                maxCacheAgeHours: maxCacheAgeHours, now: day, onLine: onLine)
+                maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope, onLine: onLine)
         let securityFigures = securityCloudSummaryFigures(
             dataDir: dataDir, workspace: workspace, landed: landed[.securityCloud] ?? [],
             school: environment.isSchool, hasInventory: environment.mdm != nil,
-            maxCacheAgeHours: maxCacheAgeHours, now: day, onLine: onLine)
+            maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope,
+            mobileScope: mobileScope, onLine: onLine)
         // Server health is a Jamf Pro matrix source: School and Protect-only environments run none.
         let serverFigures = environment.jamfPro == nil ? nil : serverHealthSummaryFigures(
             dataDir: dataDir, landed: landed[.jamfPro] ?? [],

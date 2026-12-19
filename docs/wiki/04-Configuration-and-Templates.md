@@ -35,7 +35,7 @@ only Thresholds, Output & Branding and From config.yaml:
 | Custom EAs | extra Extension-Attribute-driven sheets |
 | Thresholds | stale-device days, disk-usage and compliance bands |
 | Platform API | opt-in Jamf Platform API reporting |
-| Output & Branding | output directory, archiving, run retention, report branding |
+| Output & Branding | output directory, archiving, run retention, report branding, device scope (leave unmanaged devices out) |
 | Scoring | the Security Policy card and the Security Score's factors and weights |
 | From config.yaml | read-only: settings no tab edits, keys the app does not read, lines it skipped |
 
@@ -134,6 +134,50 @@ Audit lists both kinds with their Macs and a recommendation, Devices lists them 
 **Contact gap** reason and a Mac's page shows its last contact and inventory dates, the Check-in Health sheet lists the Macs with all
 three dates, and the HTML report names both under Needs attention. The daily summary records no
 contact-gap count, so there is no Trends series or alert key for it.
+
+### Leaving unmanaged devices out (`devices`)
+
+Every count and share the app prints includes the devices Jamf marks unmanaged, so a fleet with
+loaners, kiosks or inventory-only devices can never reach 100%. One switch changes that:
+
+```yaml
+devices:
+  exclude_unmanaged: false   # default; true leaves unmanaged devices out of the figures
+```
+
+Config › Output › **Device scope** has the switch **Leave unmanaged devices out**. It is shown
+on Jamf Pro and Jamf School workspaces and hidden on a Protect-only or Security Cloud-only
+workspace, which has no device record with a managed flag. On a shared workspace the setting is
+shared too: one Mac's change counts from every Mac's next run.
+
+**What it does.** A Mac or mobile device is unmanaged when Jamf's managed flag for it is
+explicitly false. With the switch on, those devices leave the totals, shares, charts, scores and
+tiles of the Overview, Fleet, Trends, the daily summary, the workbook and CSV folder, the HTML
+report and PDF, and the alerts. Every place that drops them says how many ("2 unmanaged mobile
+devices are left out of these figures."), and a count that could not be made says so instead of
+reading 0. A device with no readable managed state is kept and counted apart ("1 Mac reports no
+managed state and is counted").
+
+**What it does not do.**
+
+- The Devices list still lists every device. It opens with a removable "Unmanaged devices left
+  out" filter on the counts that follow the scope, so you can see the devices.
+- Jamf binary missing, the enrollment safety net, Management Health and the weekly device scan
+  keep seeing every Mac. Check-in age and the Jamf binary are not part of "unmanaged".
+- Figures Jamf computes for the whole server (patch coverage, group member counts, Jamf Pro's
+  overview counts) and figures whose rows carry no device ID (agent coverage, mSCP compliance)
+  keep counting every device.
+- The change is not retroactive. Days before you turned it on stay counted over every device, and
+  Trends marks the day it changed ("Unmanaged devices are left out from this day") instead of
+  drawing a fall in the fleet; a metric alert that compares across the change does not fire on
+  it. Turn it off and the same marker appears the other way.
+
+**In the workbook.** With the switch on, the Active Devices, Executive Summary and Compliance
+Posture tabs replace their managed-share rows with one "Unmanaged Left Out" row (a managed
+percentage would read 100 by construction), Mobile Inventory's "Unmanaged" row reads "Unmanaged
+Left Out", the Cover and Executive Summary add an "Unmanaged Devices" row, and each tab that prints
+a device total has a note under its title. With the switch off none of this appears and every
+tab is as before. Workbook, HTML, logs and webhook text stay in English.
 
 ### Compliance baselines (`compliance`)
 

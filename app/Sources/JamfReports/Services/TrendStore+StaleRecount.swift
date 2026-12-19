@@ -9,7 +9,10 @@ import Synchronization
 /// differs is a definition change. Days are counted again from the newest back until one
 /// cannot be, so the series changes definition once. A day written before 2.13 records no
 /// rule: it counts as measured under the first rule a later day records (the rule in force at
-/// the upgrade), so the upgrade alone moves no history.
+/// the upgrade), so the upgrade alone moves no history. A day that records a fleet scope is
+/// never measured again from a snapshot, which holds every Mac: its own `staleAges` are
+/// already over the devices it counted and answer a new threshold, and a day on any other
+/// basis keeps what it recorded.
 extension TrendStore {
     /// The rule a summary's stale count is read under: the workspace's, on Jamf School the
     /// threshold alone, since School counts the last check-in only.
@@ -57,7 +60,7 @@ extension TrendStore {
         var expected: [String: ExpectedStale] = [:]
         for summary in summaries {
             guard let count = summary.staleCount, recorded(summary) != rule,
-                  !sameBasis(summary, rule) else { continue }
+                  summary.fleetScope == nil, !sameBasis(summary, rule) else { continue }
             expected[summary.date] = ExpectedStale(
                 rule: recorded(summary), count: count, source: summary.staleSource)
         }

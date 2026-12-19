@@ -142,6 +142,10 @@ struct MobileSummary: Codable, Sendable, Equatable {
         !status.localizedCaseInsensitiveContains("none")
     }
 
+    /// A row's managed flag; nil is not reported. The one reader: the summary, the scope's
+    /// partition and the Devices list's reading all call it.
+    static func managedFlag(of item: MobileDeviceInventoryItem) -> Bool? { item.general?.managed }
+
     /// The Jamf Pro reading of one `mobile-devices-list` row (`MobileFleetService` accessors).
     /// The form factor picks the feed: an Apple TV is judged against tvOS, a Vision Pro against
     /// visionOS, and a device nothing places against iOS, as before tvOS and visionOS counted.
@@ -152,7 +156,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
         let platform = SummaryDeviceMaps.mobilePlatform(deviceType: item.deviceType, form: form)
         let feed = SOFAFeedService.mobileFeed(platform: platform) ?? "ios"
         return Device(
-            managed: item.general?.managed,
+            managed: managedFlag(of: item),
             supervised: item.general?.supervised,
             passcodeCompliant: MobileFleetService.passcodeCompliant(of: item),
             dataProtected: MobileFleetService.dataProtected(of: item),
@@ -188,6 +192,17 @@ struct MobileSummary: Codable, Sendable, Equatable {
     ) -> MobileSummary? {
         guard let rows = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
         else { return nil }
+        return fromInventory(
+            rows, latestByFeed: latestByFeed, staleDays: staleDays, now: now,
+            updateErrors: updateErrors)
+    }
+
+    /// The same figures from rows a caller has already decoded, and partitioned by scope when
+    /// the setting asks (`build` stays scope-free: School shares it).
+    static func fromInventory(
+        _ rows: [MobileDeviceInventoryItem], latestByFeed: [String: [Int: String]],
+        staleDays: Int, now: Date, updateErrors: Int? = nil
+    ) -> MobileSummary? {
         let devices = rows.filter(MobileFleetService.reportsPosture).map { device($0) }
         return build(
             devices, latestByFeed: latestByFeed, staleDays: staleDays, now: now,

@@ -21,7 +21,11 @@ extension HtmlReport {
         return parts
     }
 
-    func buildMobileFleet(_ mobile: MobileFleetService.Snapshot?) -> HtmlBlock {
+    /// `leftOut` is the unmanaged devices the scope removed from `mobile`; with the switch on the
+    /// Managed card would read "N of N", so it gives way to the count left out.
+    func buildMobileFleet(
+        _ mobile: MobileFleetService.Snapshot?, leftOut: Int? = nil
+    ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard let mobile, mobile.totalDevices > 0 else {
             return .omitted(mobileAbsenceReason(mobile))
@@ -35,8 +39,12 @@ extension HtmlReport {
         }
         let detailed = !mobile.richDevices.isEmpty
         if detailed {
-            cards.append(.init(
-                name: "Managed", value: "\(mobile.managedCount)", sublabel: "of \(total)"))
+            if let leftOut {
+                cards.append(.init(name: "Unmanaged left out", value: "\(leftOut)"))
+            } else {
+                cards.append(.init(
+                    name: "Managed", value: "\(mobile.managedCount)", sublabel: "of \(total)"))
+            }
             cards.append(.init(
                 name: "Supervised", value: "\(mobile.supervisedCount)", sublabel: "of \(total)"))
         }

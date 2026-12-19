@@ -4,9 +4,11 @@ extension ReportEngine {
     /// The change parts of today's summary (wave B2), from what this routed run saved. Nil when
     /// it saved neither `computers` nor `compliance-rules`. A part whose pair exists but a file
     /// of which cannot be read is stored as unreadable, with no counts, and logged once naming
-    /// the file; with no earlier-day file there is no part.
+    /// the file; with no earlier-day file there is no part. `scope` is the one the run's figures
+    /// counted under (whole fleet when it could not count the Macs); the configured scope when
+    /// the caller has none.
     static func fleetChanges(
-        landed: LandedSources, dataDir: URL, config: ReportConfig,
+        landed: LandedSources, dataDir: URL, config: ReportConfig, scope: FleetScope? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> FleetChangeSummary? {
         let computers = landed.computerFile.map { loadLanded($0, dataDir: dataDir) }
@@ -16,7 +18,9 @@ extension ReportEngine {
                 case .success(let snapshot)?:
                     return computerChanges(
                         landed: snapshot, dataDir: dataDir, rule: config.staleRule,
-                        policy: config.resolvedSecurityPolicy, onLine: onLine)
+                        policy: config.resolvedSecurityPolicy,
+                        scope: scope ?? FleetScope(config: config),
+                        onLine: onLine)
                 case .failure(let failure)?:
                     warn(failure, part: "Mac", onLine: onLine)
                     guard let baseline = SnapshotFleetDrift.baseline(
@@ -63,7 +67,8 @@ extension ReportEngine {
     /// with no counts.
     static func computerChanges(
         landed: LandedSources.LandedComputers, dataDir: URL, rule: StaleRule,
-        policy: SecurityControlPolicy, readLimit: Int = BoundedFile.inventoryLimit,
+        policy: SecurityControlPolicy, scope: FleetScope = .whole,
+        readLimit: Int = BoundedFile.inventoryLimit,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> ComputerChanges? {
         guard let baseline = SnapshotFleetDrift.baseline(dataDir: dataDir, before: landed.date)
@@ -71,9 +76,10 @@ extension ReportEngine {
         var changes = ComputerChanges(
             currentStamp: landed.stamp,
             baselineStamp: PatchReleaseDateService.snapshotStamp(of: baseline.url),
-            currentCount: landed.snapshot.rows.count,
+            currentCount: SnapshotFleetDrift.kept(landed.snapshot.rows, scope).count,
             staleDays: rule.days, staleBasis: rule.basis.map(\.rawValue),
-            fileVaultRule: policy.fileVaultFingerprint)
+            fileVaultRule: policy.fileVaultFingerprint,
+            scope: scope.excludesUnmanaged ? RecordedFleetScope.unmanagedOut : nil)
         let read = SnapshotPair.read(baseline.url, limit: readLimit, dataDir: dataDir)
             .flatMap { data in
                 ComputerDates.decodeComputerSnapshot(data).map { .success($0) }
@@ -90,11 +96,15 @@ extension ReportEngine {
         }
         let drift = SnapshotFleetDrift(
             current: landed.snapshot, currentAt: landed.date,
-            prior: prior, priorAt: baseline.date, rule: rule, policy: policy)
-        changes.priorCount = prior.rows.count
+            prior: prior, priorAt: baseline.date, rule: rule, policy: policy, scope: scope)
+        changes.priorCount = drift.priorCount
         changes.largeChangePercent = drift.largeChangePercent
         changes.joined = drift.joined.count
         changes.left = drift.left.count
+        if scope.excludesUnmanaged {
+            changes.leftScope = drift.leftScope.count
+            changes.enteredScope = drift.enteredScope.count
+        }
         changes.osChanged = drift.osChanged.count
         if !drift.staleNotCompared {
             changes.becameStale = drift.becameStale.count

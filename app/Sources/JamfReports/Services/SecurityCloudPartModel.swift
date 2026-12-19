@@ -84,7 +84,7 @@ struct SecurityCloudPartModel: Sendable, Equatable {
     static func make(
         read: SecurityRiskRead?, correlation: SecurityCloudCorrelation?, devices: [FleetDevice],
         withheldHours: Int?, skipReason: String?, confirmed: Bool, collected: Date?,
-        matchable: Bool, opensDeviceList: Bool
+        matchable: Bool, opensDeviceList: Bool, scope: FleetScope = .whole
     ) -> SecurityCloudPartModel {
         let state = state(
             read: read, skipReason: skipReason, confirmed: confirmed, collected: collected)
@@ -112,7 +112,8 @@ struct SecurityCloudPartModel: Sendable, Equatable {
         return SecurityCloudPartModel(
             state: state, totalRows: rows.count,
             categories: categories(
-                rows, devices: carriesDevices ? devices : nil, opensDeviceList: opensDeviceList),
+                rows, devices: carriesDevices ? devices.filter(scope.keeps) : nil,
+                opensDeviceList: opensDeviceList, scope: scope),
             noCategory: rows.filter { key(of: $0.riskCategory) == nil }.count,
             otherFields: otherFields(rows), match: match,
             overTime: overTime(rows, collected: collected))
@@ -144,7 +145,8 @@ struct SecurityCloudPartModel: Sendable, Equatable {
     }
 
     private static func categories(
-        _ rows: [SecurityRiskRow], devices: [FleetDevice]?, opensDeviceList: Bool
+        _ rows: [SecurityRiskRow], devices: [FleetDevice]?, opensDeviceList: Bool,
+        scope: FleetScope
     ) -> [Category] {
         var labels: [String: String] = [:]
         for row in rows {
@@ -163,9 +165,9 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             let matched = perCategory.map { $0[key] ?? 0 }
             let query = matched.flatMap { count in
                 opensDeviceList && count > 0
-                    ? DeviceQuery(
+                    ? scope.queryScope(DeviceQuery(
                         predicates: [.field(.securityCloudRisk, key)],
-                        shown: ShownFigure(count: count, figure: .other)) : nil
+                        shown: ShownFigure(count: count, figure: .other))) : nil
             }
             return Category(
                 label: labels[key] ?? key, key: key, rows: counts[key] ?? 0,

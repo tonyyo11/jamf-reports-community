@@ -298,6 +298,30 @@ display:
 
 
 # =============================================================================
+# DEVICES
+# =============================================================================
+# exclude_unmanaged: leave devices Jamf marks unmanaged out of the app's figures.
+#   false (default) counts every device and changes nothing. true leaves Macs and
+#   mobile devices (Jamf Pro and Jamf School) whose managed flag is false out of
+#   the totals, shares, charts, scores and tiles in the daily summary, the Overview,
+#   Trends, the workbook and CSV folder, the HTML report and PDF, and the alerts.
+#   Each surface says how many it left out ("N unmanaged left out"), and Trends marks
+#   the day the setting changed as a change of definition, not a fall in the fleet.
+#   Not left out: the Devices list (it opens with a removable "Unmanaged devices left
+#   out" filter), Jamf binary missing, the enrollment safety net, Management Health
+#   and the weekly device scan, which keep seeing every Mac. A device whose managed
+#   state is missing or unreadable is kept and counted apart; check-in age and the
+#   Jamf binary are not part of it. Figures Jamf computes for the whole server (patch
+#   coverage, group member counts, Jamf Pro's overview counts) and figures whose
+#   rows carry no device ID (agent coverage, mSCP compliance) keep counting every
+#   device. Any value other than true or false reads as false, and Config Doctor
+#   names it. Edited in Config > Output > Device scope (Jamf Pro and Jamf School).
+#
+devices:
+  exclude_unmanaged: false
+
+
+# =============================================================================
 # JAMF PROTECT
 # =============================================================================
 # Optional Jamf Protect data, collected after each Jamf Pro collect that runs:
@@ -798,8 +822,9 @@ custom_eas:
 thresholds:
 
   # A Mac is stale when any date listed in stale_basis (below) is MORE than this many
-  # whole days old: a Mac at exactly this many days is not stale. Stale Macs are treated
-  # as inactive and excluded from compliance/security agent counts.
+  # whole days old: a Mac at exactly this many days is not stale. A stale Mac is counted
+  # as stale and subtracted from the active-device count; compliance and security agent
+  # counts still run over every Mac.
   stale_device_days: 30
 
   # Which of the three dates Jamf Pro keeps for a Mac count toward stale. A list of:

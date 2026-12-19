@@ -45,6 +45,9 @@ enum SecurityCoverage {
         /// Every device of the line.
         let devices: Figure
         let managed: Figure
+        /// With the scope on, the devices it leaves out (a link to the unmanaged ones): Managed
+        /// would read every kept device as managed, so the row draws this in its place. Nil off.
+        var leftOut: Figure? = nil
         /// Devices whose managed reading is absent, drawn beside Managed when above 0.
         let managedNotReported: Int
         /// Each counted layer of the line, Protect first. A mobile line has no Protect.
@@ -166,12 +169,13 @@ enum SecurityCoverage {
 
     /// `devices` is the store's; `protect` and `securityCloud` its two matches, the latter nil
     /// when withheld or not run. A line with no device is nil. `layerHistory` is the set of
-    /// layers whose history the change log keeps (empty until it records any).
+    /// layers whose history the change log keeps (empty until it records any). `scope` leaves
+    /// unmanaged devices out of every figure and its link.
     static func compute(
         devices: [FleetDevice], counted: Set<SecurityLayer>,
         inventory: ProtectProCorrelation.Inventory, protect: ProtectProCorrelation?,
         securityCloud: SecurityCloudCorrelation?, withheld: [SecurityLayer: Int], dates: Dates,
-        layerHistory: Set<SecurityLayer>
+        layerHistory: Set<SecurityLayer>, scope: FleetScope = .whole
     ) -> Result {
         let held = withheld.filter { counted.contains($0.key) }
         let protectMatch = counted.contains(.protect) && held[.protect] == nil
@@ -182,9 +186,11 @@ enum SecurityCoverage {
             ($0 == .protect ? protectMatch : cloudMatch)?.isLowMatch == true
         }
         let macLayers = layerOrder.filter(counted.contains)
-        let macs = line(.macs, layers: macLayers, devices: devices, withheld: held, low: low)
+        let macs = line(
+            .macs, layers: macLayers, devices: devices, withheld: held, low: low, scope: scope)
         let mobile = counted.contains(.securityCloud)
-            ? line(.mobile, layers: [.securityCloud], devices: devices, withheld: held, low: low)
+            ? line(.mobile, layers: [.securityCloud], devices: devices, withheld: held, low: low,
+                   scope: scope)
             : nil
         let shown = Dates(
             inventory: dates.inventory, protect: counted.contains(.protect) ? dates.protect : nil,
@@ -223,15 +229,22 @@ enum SecurityCoverage {
 
     private static func line(
         _ kind: Line.Kind, layers: [SecurityLayer], devices: [FleetDevice],
-        withheld: [SecurityLayer: Int], low: [SecurityLayer]
+        withheld: [SecurityLayer: Int], low: [SecurityLayer], scope: FleetScope
     ) -> Line? {
         guard !layers.isEmpty else { return nil }
         let counter = Counter(
-            devices: devices, platforms: kind == .macs ? [.macOS] : DevicePlatform.mobile)
+            devices: devices, platforms: kind == .macs ? [.macOS] : DevicePlatform.mobile,
+            scope: scope)
         let total = counter.figure([])
         guard total.count > 0 else { return nil }
         let managedOn = DevicePredicate.reading(.managed, .on)
-        let managedKnown = DevicePredicate.anyOf([managedOn, .reading(.managed, .off)])
+        // A query holding "managed is off" is never narrowed by the scope (it lists the
+        // unmanaged devices), so with the scope on no denominator or branch may hold it: the
+        // kept devices are never off, and the every-layer and missing counts stay a split of
+        // the denominator.
+        let scoped = scope.excludesUnmanaged
+        let managedKnown = scoped
+            ? managedOn : DevicePredicate.anyOf([managedOn, .reading(.managed, .off)])
         let results = layers.map {
             LayerFigure(layer: $0, result: layerResult($0, counter: counter, withheld: withheld))
         }
@@ -243,11 +256,12 @@ enum SecurityCoverage {
             denominator + [managedOn] + layers.map { .layerState($0, .record) },
             of: denominator) : nil
         let missing = reason == nil ? counter.figure(
-            denominator + [.anyOf([.reading(.managed, .off)] + layers.map {
+            denominator + [.anyOf((scoped ? [] : [.reading(.managed, .off)]) + layers.map {
                 .layerState($0, .noRecord)
             })], of: denominator) : nil
         return Line(
             kind: kind, devices: total, managed: counter.figure([managedOn], of: [managedKnown]),
+            leftOut: scoped ? counter.figure([.reading(.managed, .off)]) : nil,
             managedNotReported: counter.figure([.reading(.managed, .notReported)]).count,
             layers: results, everyLayer: every, missing: missing, notCombined: reason,
             noIdentifierOrAmbiguous: counter.figure([.anyOf(layers.flatMap {
@@ -287,13 +301,16 @@ enum SecurityCoverage {
     private struct Counter {
         let devices: [FleetDevice]
         let platforms: Set<DevicePlatform>
+        let scope: FleetScope
 
         func figure(_ predicates: [DevicePredicate], of denominator: [DevicePredicate]? = nil)
             -> Figure {
-            var query = DeviceQuery(platforms: platforms, predicates: predicates)
+            var query = scope.queryScope(DeviceQuery(platforms: platforms, predicates: predicates))
             let count = query.count(in: devices, resolved: .none)
             query.shown = ShownFigure(count: count, figure: .other)
-            let ofQuery = denominator.map { DeviceQuery(platforms: platforms, predicates: $0) }
+            let ofQuery = denominator.map {
+                scope.queryScope(DeviceQuery(platforms: platforms, predicates: $0))
+            }
             return Figure(
                 count: count, of: ofQuery?.count(in: devices, resolved: .none), query: query,
                 ofQuery: ofQuery)
@@ -304,7 +321,7 @@ enum SecurityCoverage {
         /// instead (its state is in no figure's predicate); nil when the layer was read.
         func notCollectedReason(_ layer: SecurityLayer) -> NotCollectedReason? {
             var first: NotCollectedReason?
-            for device in devices where platforms.contains(device.platform) {
+            for device in devices where platforms.contains(device.platform) && scope.keeps(device) {
                 guard let state = device.layers[layer] else { continue }
                 guard case .notCollected(let reason) = state else { return nil }
                 first = first ?? reason
@@ -376,6 +393,8 @@ enum SecurityCoverageText {
     static var everyLayerLabel: String { L("Every layer") }
     static var missingLabel: String { L("Missing a layer") }
     static var managedLabel: String { L("Managed") }
+    /// Where Managed would read every kept device as managed (`Line.leftOut`).
+    static var leftOutLabel: String { L("Unmanaged left out") }
     static var noIdentifierLabel: String { L("No identifier or ambiguous") }
 
     static var noIdentifierHelp: String {

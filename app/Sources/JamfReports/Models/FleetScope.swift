@@ -1,0 +1,304 @@
+import Foundation
+
+/// The set of devices a figure counts: the whole fleet, or the fleet without the devices Jamf
+/// marks unmanaged (`devices.exclude_unmanaged`). One predicate says a device is unmanaged and
+/// one partition returns what a figure counts, what it left out and what it could not tell.
+/// With the switch off every function returns its input and counts nothing left out, so a
+/// caller never branches on the setting itself.
+struct FleetScope: Sendable, Equatable {
+    /// `devices.exclude_unmanaged`; false when absent or not a boolean.
+    var excludesUnmanaged: Bool
+    /// True when config.yaml was there and could not be read (`load`): the figures count every
+    /// device, and a screen with a footnote says the Macs could not be counted.
+    var unreadable = false
+
+    static let whole = FleetScope(excludesUnmanaged: false)
+
+    /// The note for a scope that could not be read; nil when it could.
+    var unreadableNote: FleetScopeNote? { unreadable ? FleetScopeNote(macsLeftOut: nil) : nil }
+
+    /// The saved config.yaml only, read the way the decoder reads it (`true` and `false` in any
+    /// case, quoted or not; anything else is off). Never an unsaved edit. When the file is there
+    /// and cannot be read the scope is whole with `unreadable` set, since a silent "off" would
+    /// count every device while the admin believes the switch is on.
+    static func load(profile: String) -> FleetScope {
+        // No workspace folder yet is a workspace with no config.yaml: nothing to be unreadable.
+        if let folder = ProfileService.workspaceURL(for: profile),
+           !FileManager.default.fileExists(atPath: folder.path) { return .whole }
+        guard let raw = DeviceInventoryService.savedConfigMapping(profile: profile) else {
+            AppLogger.event(
+                .platform, .error,
+                "devices.exclude_unmanaged: config.yaml could not be read, so the fleet scope is unknown")
+            var scope = FleetScope.whole
+            scope.unreadable = true
+            return scope
+        }
+        return FleetScope(raw: raw)
+    }
+
+    /// From a `ConfigLoader.rawMapping`.
+    init(raw root: [String: Any]) {
+        excludesUnmanaged =
+            ConfigLoader.rawValue(at: ["devices", "exclude_unmanaged"], in: root) as? Bool ?? false
+    }
+
+    init(excludesUnmanaged: Bool) { self.excludesUnmanaged = excludesUnmanaged }
+
+    init(config: ReportConfig?) {
+        excludesUnmanaged = config?.devices?.excludeUnmanaged ?? false
+    }
+
+    // MARK: - The predicate and the partition
+
+    /// Explicit false only; an unknown state is kept. Text goes through `BinaryMissing.managed`.
+    func keeps(managed: Bool?) -> Bool {
+        !excludesUnmanaged || managed != false
+    }
+
+    func keeps(managedText: String) -> Bool {
+        keeps(managed: BinaryMissing.managed(managedText))
+    }
+
+    /// The items a figure counts, how many it left out, and how many had no readable state (kept).
+    func partition<T>(
+        _ items: [T], managed: (T) -> Bool?
+    ) -> (kept: [T], leftOut: Int, unknown: Int) {
+        guard excludesUnmanaged else { return (items, 0, 0) }
+        var kept: [T] = []
+        var unknown = 0
+        for item in items {
+            switch managed(item) {
+            case false?: continue
+            case nil: unknown += 1; kept.append(item)
+            case true?: kept.append(item)
+            }
+        }
+        return (kept, items.count - kept.count, unknown)
+    }
+
+    // MARK: - Rows with no managed flag
+
+    /// Built only when the switch is on (building it reads `computers`, which records a source).
+    /// The Macs' managed state by the merge order of the Devices screen: the `computers` text
+    /// when it is not blank (parseable or not), else the `device-compliance` flag. A source the
+    /// caller could not read is nil, and nil when neither could be read: the figure then says so
+    /// instead of counting zero Macs left out.
+    func unmanagedKeys(
+        computers: [[String: Any]]?, compliance: [[String: Any]]?
+    ) -> UnmanagedKeys? {
+        guard excludesUnmanaged, computers != nil || compliance != nil else { return nil }
+        var unreadable: Set<UnmanagedKeys.Source> = []
+        if computers == nil { unreadable.insert(.computers) }
+        if compliance == nil { unreadable.insert(.compliance) }
+        return UnmanagedKeys(
+            computers: computers ?? [], compliance: compliance ?? [], unreadable: unreadable)
+    }
+
+    /// Whether a row of a source with no managed flag (a `security` device row, an EA row) is
+    /// kept. `.unmatched` rows are kept and counted by the caller: no key, a shared key, or a
+    /// Mac `computers` does not list.
+    func keeps(jamfID: String?, serial: String?, keys: UnmanagedKeys?) -> KeepResult {
+        guard excludesUnmanaged, let keys else { return .kept }
+        return keys.result(jamfID: jamfID, serial: serial)
+    }
+
+    /// The rows of a `computers` snapshot a figure counts: every row with the switch off or no
+    /// keys, else all but the Macs the keys name as unmanaged. A row that cannot be placed stays.
+    func keptComputers(_ items: [[String: Any]], keys: UnmanagedKeys?) -> [[String: Any]] {
+        guard excludesUnmanaged, let keys else { return items }
+        return items.filter {
+            let mac = ComputerDates(item: $0)
+            return keeps(jamfID: mac.jamfID, serial: mac.serial, keys: keys).isKept
+        }
+    }
+
+    enum KeepResult: Sendable, Equatable {
+        case kept, leftOut, unmatched
+
+        var isKept: Bool { self != .leftOut }
+    }
+
+    // MARK: - The Mac denominator
+
+    /// The one place a kept Mac total is made. `aggregate` is the `security` summary's
+    /// `total_devices` (else the `inventory-summary` sum); `macsLeftOut` counts the rows this
+    /// login can read; `overview` is the same run's `pro overview` rows. Whether the aggregate
+    /// already leaves unmanaged Macs out is read from those rows, never passed in: it does when
+    /// Jamf reports unmanaged Macs and the aggregate equals Managed Computers, and then nothing
+    /// is subtracted (they would be removed twice). With Macs left out and no readable overview
+    /// the base is unknown, so the kept total is nil too: subtracting could remove them twice
+    /// and not subtracting could leave them in. More rows left out than the aggregate holds
+    /// means the two disagree: the kept total is nil (a dash and the unreadable caption), never
+    /// a clamped zero.
+    static func keptMacTotal(
+        aggregate: Int, macsLeftOut: Int, overview: [Any]?
+    ) -> MacTotals {
+        let managed = SiteScope.fleetTotal(overview, resource: "Managed Computers")
+        let unmanaged = SiteScope.fleetTotal(overview, resource: "Unmanaged Computers")
+        if macsLeftOut > 0, managed == nil || unmanaged == nil {
+            return MacTotals(kept: nil, wholeFleet: aggregate, aggregateAlreadyExcluded: false)
+        }
+        let alreadyExcluded = unmanaged.map { $0 > 0 } == true && managed == aggregate
+        if alreadyExcluded {
+            return MacTotals(
+                kept: aggregate, wholeFleet: aggregate + macsLeftOut, aggregateAlreadyExcluded: true)
+        }
+        return MacTotals(
+            kept: macsLeftOut > aggregate ? nil : aggregate - macsLeftOut,
+            wholeFleet: aggregate, aggregateAlreadyExcluded: false)
+    }
+
+    /// The Mac counts one run's figures use under the scope.
+    struct MacTotals: Sendable, Equatable {
+        /// What a Mac figure counts; nil when the rows left out outnumber the aggregate.
+        let kept: Int?
+        /// Kept plus left out. The denominator of a figure whose numerator counts every Mac
+        /// (agent coverage), never `kept`.
+        let wholeFleet: Int
+        /// Display only: the aggregate was Managed Computers, so the scope subtracted nothing.
+        let aggregateAlreadyExcluded: Bool
+    }
+
+    // MARK: - The Devices list
+
+    /// The query with the scope added: managed is not off. `DevicePredicate` has no negation and
+    /// a new case would change the saved-query format, so it reads as "on, not reported or not
+    /// collected". A count and the list it opens both call this. A query that asks for the
+    /// unmanaged Macs, Macs with no Jamf binary or the enrollment safety net is returned as it
+    /// is: those lists keep seeing every Mac, and a Mac with no binary is often unmanaged too.
+    func queryScope(_ query: DeviceQuery) -> DeviceQuery {
+        guard excludesUnmanaged, !query.predicates.contains(Self.keptPredicate),
+              !query.predicates.contains(where: Self.seesEveryMac) else {
+            return query
+        }
+        var scoped = query
+        scoped.predicates.append(Self.keptPredicate)
+        return scoped
+    }
+
+    /// Predicates whose list the scope never narrows, looked for inside `anyOf` too.
+    static func seesEveryMac(_ predicate: DevicePredicate) -> Bool {
+        switch predicate {
+        case .reason(.noJamfBinary), .reason(.unmanaged), .noPrestage, .reading(.managed, .off):
+            true
+        case .anyOf(let options): options.contains(where: seesEveryMac)
+        default: false
+        }
+    }
+
+    /// Whether the Devices list counts the device: the same predicate `queryScope` adds.
+    func keeps(_ device: FleetDevice) -> Bool {
+        !excludesUnmanaged || Self.keptPredicate.matches(device, resolved: .none)
+    }
+
+    static let keptPredicate = DevicePredicate.anyOf([
+        .reading(.managed, .on), .reading(.managed, .notReported),
+        .reading(.managed, .notCollected),
+    ])
+}
+
+/// The Macs whose managed flag says false, found from a row that carries a Jamf ID, a serial or
+/// both, by the same rules as `ComputerDateIndex` (a shared identifier matches nothing).
+struct UnmanagedKeys: Sendable {
+    private let index: ComputerDateIndex
+    enum Source: String, Sendable, Hashable, CaseIterable { case computers, compliance }
+
+    /// Every Mac either source lists.
+    let macCount: Int
+    /// Macs the join can place by each identifier they carry. The two counts below cover these
+    /// only: a Mac that shares an identifier is `.unmatched` and kept by the rows keyed on it,
+    /// so counting it as left out would make the figures disagree.
+    let placedCount: Int
+    /// Placed Macs whose flag is false, by `computers` first and `device-compliance` second.
+    let unmanagedCount: Int
+    /// Placed Macs with no parseable flag in either source.
+    let unknownCount: Int
+    /// A source the caller could not read: the counts come from the other one alone, and the
+    /// screen says they could not be fully counted.
+    let unreadable: Set<Source>
+
+    fileprivate init(
+        computers: [[String: Any]], compliance: [[String: Any]], unreadable: Set<Source> = []
+    ) {
+        self.unreadable = unreadable
+        var byComplianceSerial: [String: String] = [:]
+        var sharedSerials: Set<String> = []
+        for row in compliance {
+            guard let serial = Self.key(row["serial"] as? String) else { continue }
+            if byComplianceSerial[serial] != nil { sharedSerials.insert(serial) }
+            byComplianceSerial[serial] = DeviceInventoryService.managedFlag(ofCompliance: row)
+        }
+        for serial in sharedSerials { byComplianceSerial[serial] = nil }
+        var macs: [ComputerDates] = []
+        var seenSerials: Set<String> = []
+        for row in computers {
+            var mac = ComputerDates(item: row)
+            var text = mac.managedFlag.text
+            if let serial = Self.key(mac.serial) {
+                seenSerials.insert(serial)
+                if text.isEmpty { text = byComplianceSerial[serial] ?? "" }
+            }
+            mac.managedFlag.text = text
+            macs.append(mac)
+        }
+        // A Mac only `device-compliance` lists: its flag is the only one there is.
+        for row in compliance {
+            guard let serial = Self.key(row["serial"] as? String), !seenSerials.contains(serial),
+                  !sharedSerials.contains(serial) else { continue }
+            seenSerials.insert(serial)
+            macs.append(ComputerDates(
+                serial: serial, managedState: byComplianceSerial[serial] ?? ""))
+        }
+        let index = ComputerDateIndex(macs)
+        let placed = macs.filter { Self.isPlaced($0, in: index) }
+        self.index = index
+        macCount = macs.count
+        placedCount = placed.count
+        unmanagedCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
+        unknownCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == nil }.count
+    }
+
+    /// Every identifier the Mac carries resolves to it alone, so a row keyed by either one
+    /// finds it; a Mac with a shared serial is `.unmatched` for a serial-keyed row and stays out
+    /// of the counts.
+    private static func isPlaced(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
+        let id = key(mac.jamfID), serial = key(mac.serial)
+        guard id != nil || serial != nil else { return false }
+        return (id == nil || index.match(jamfID: id, serial: nil) != nil)
+            && (serial == nil || index.match(jamfID: nil, serial: serial) != nil)
+    }
+
+    fileprivate func result(jamfID: String?, serial: String?) -> FleetScope.KeepResult {
+        guard Self.key(jamfID) != nil || Self.key(serial) != nil,
+              let mac = index.match(jamfID: jamfID, serial: serial) else { return .unmatched }
+        return BinaryMissing.managed(mac.managedFlag.text) == false ? .leftOut : .kept
+    }
+
+    private static func key(_ value: String?) -> String? {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed?.isEmpty == false ? trimmed : nil
+    }
+}
+
+/// What a surface says about the devices a scope left out. Every count is `Int?`: nil means the
+/// number could not be read (never 0), and the whole note is nil with the switch off, so a
+/// renderer that skips a nil note prints nothing then.
+struct FleetScopeNote: Sendable, Equatable {
+    var macsLeftOut: Int?
+    var mobileLeftOut: Int?
+    var macsUnknown: Int?
+    /// Mobile devices with no readable managed state, kept like the Macs in `macsUnknown`.
+    var mobileUnknown: Int?
+    /// Sources the Mac counts could not read; any entry means "could not be fully counted".
+    var unreadableSources: Set<UnmanagedKeys.Source> = []
+    /// Devices a row-level join could not place (devices, not device-by-EA rows).
+    var unmatched: Int?
+    /// Figures that stay whole-fleet, named for the caption.
+    var wholeFleetFigures: [String] = []
+    /// The workspace has no Macs: the note says nothing about them, where a nil `macsLeftOut`
+    /// would read "could not be counted".
+    var macsAbsent = false
+    /// Mobile devices exist and the scope could not tell any of them apart, so their
+    /// `mobileLeftOut` is nil because it could not be counted, not because there are none.
+    var mobileUncounted = false
+}

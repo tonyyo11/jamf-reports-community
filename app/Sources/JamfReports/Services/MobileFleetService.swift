@@ -38,7 +38,7 @@ struct MobileFleetService: Sendable {
     /// is unknown. Unmanaged wins over supervised, because an unmanaged
     /// device's supervised flag may be stale.
     static func supervisionRole(of device: MobileDeviceInventoryItem) -> SupervisionRole? {
-        guard let managed = device.general?.managed else { return nil }
+        guard let managed = MobileSummary.managedFlag(of: device) else { return nil }
         guard managed else { return .unmanaged }
         guard let supervised = device.general?.supervised else { return nil }
         return supervised ? .supervised : .unsupervised
@@ -333,7 +333,7 @@ struct MobileFleetService: Sendable {
         var visionProCount: Int { formFactorCount(.visionPro) }
 
         var managedCount: Int {
-            richDevices.filter { $0.general?.managed == true }.count
+            richDevices.filter { MobileSummary.managedFlag(of: $0) == true }.count
         }
 
         var unmanagedCount: Int {

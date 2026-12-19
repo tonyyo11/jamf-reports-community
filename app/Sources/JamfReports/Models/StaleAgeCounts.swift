@@ -168,16 +168,23 @@ extension DailySummary {
     /// absent or 0.
     var staleShare: Double? { StaleAgeCounts.share(stale: staleCount, of: totalDevices) }
 
-    /// Whether two days' stale counts compare: false only when both recorded a rule and the
-    /// rules differ, a day `TrendStore.resolvingStale` could not count again. A day written
-    /// before 2.13 records none and compares with any.
+    /// Whether two days' stale counts compare: false when they counted different devices
+    /// (`scopeBasis`), or when both recorded a rule and the rules differ, a day
+    /// `TrendStore.resolvingStale` could not count again. A day written before 2.13 records no
+    /// rule and compares with any on the rule alone.
     static func staleComparable(_ first: DailySummary?, _ second: DailySummary?) -> Bool {
+        scopeComparable(.macs, first, second) && staleRuleComparable(first, second)
+    }
+
+    /// `staleComparable` on the rule alone, for a caller that names the two causes apart.
+    static func staleRuleComparable(_ first: DailySummary?, _ second: DailySummary?) -> Bool {
         guard let one = first?.staleRule, let two = second?.staleRule else { return true }
         return (one.rule.map { $0 == two.rule } ?? false) || one == two
     }
 
     /// The same for the mobile stale count, by the threshold it was counted at.
     static func mobileStaleComparable(_ first: DailySummary?, _ second: DailySummary?) -> Bool {
+        guard scopeComparable(.mobile, first, second) else { return false }
         guard let one = first?.mobile?.staleDays, let two = second?.mobile?.staleDays else {
             return true
         }

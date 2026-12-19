@@ -33,6 +33,9 @@ struct PeriodReportModel: Sendable {
         /// True when both ends have a value but were recorded under different
         /// definitions of it; `change` is then nil, since the gap is the definition.
         var definitionChanged: Bool = false
+        /// True when the two ends counted other devices (unmanaged devices left out at one end);
+        /// `definitionChanged` is set with it.
+        var scopeChanged: Bool = false
     }
 
     /// The About-sheet note for a row whose `definitionChanged` is set.
@@ -46,6 +49,10 @@ struct PeriodReportModel: Sendable {
     static let staleDefinitionNote = "The stale rule (thresholds.stale_device_days or "
         + "stale_basis) changed during this period and the days at one end could not be counted "
         + "again from their snapshots; the change is not shown."
+
+    static let scopeDefinitionNote = "Unmanaged devices were left out at one end of this period "
+        + "and counted at the other, so a figure that counts devices is not compared across it; "
+        + "the change is not shown."
 
     /// The About-sheet note for a metric whose ends were recorded under different definitions.
     static func definitionNote(for metricID: String) -> String? {
@@ -97,14 +104,17 @@ struct PeriodReportModel: Sendable {
                 // nil is not zero: without both ends there is no defensible change.
                 // A patch figure from before `patchPctBasis` is a per-title mean, so its
                 // gap to a device-weighted end is the definition, not the fleet.
-                let changedDefinition = s != nil && e != nil
+                let changedScope = s != nil && e != nil
+                    && !DailySummary.scopeComparable(
+                        Self.scopeReach(of: metric.id), startSummary, endSummary)
+                let changedDefinition = changedScope || s != nil && e != nil
                     && Self.definitionDiffers(metric.id, startSummary, endSummary)
                 var change: Double?
                 if let s, let e, !changedDefinition { change = e - s }
                 return Row(metricID: metric.id, label: metric.label, unit: metric.unit,
                            startValue: s, endValue: e, change: change,
                            startDate: period.start.resolved, endDate: period.end.resolved,
-                           definitionChanged: changedDefinition)
+                           definitionChanged: changedDefinition, scopeChanged: changedScope)
             case .extensionAttribute(let name, let match):
                 return eaRow(metric: metric, name: name, match: match,
                              period: period, snapshots: eaSnapshots)
@@ -132,9 +142,24 @@ struct PeriodReportModel: Sendable {
         switch metricID {
         case "patchPct": return start?.patchPctBasis != end?.patchPctBasis
         case "securityScore": return start?.securityScoreBasis != end?.securityScoreBasis
-        case "staleCount": return !DailySummary.staleComparable(start, end)
+        case "staleCount": return !DailySummary.staleRuleComparable(start, end)
         default: return false
         }
+    }
+
+    /// The population each fleet metric counts, by its id. A metric not listed counts the whole
+    /// fleet; `PeriodReportModelTests` fails when `fleetValue` reads an id this lacks.
+    static let scopeReaches: [String: ScopeReach] = [
+        "totalDevices": .macs, "osCurrentPct": .macs, "staleCount": .macs,
+        "fileVaultPct": .security, "sipPct": .security, "firewallPct": .security,
+        "gatekeeperPct": .security, "secureBootPct": .security, "bootstrapPct": .security,
+        "xprotectPct": .security, "cvePct": .security, "securityScore": .security,
+        "compliancePct": ScopeReach.none, "patchPct": ScopeReach.none,
+        "mscpScorePct": ScopeReach.none, "crowdstrikePct": ScopeReach.none,
+    ]
+
+    static func scopeReach(of metricID: String) -> ScopeReach {
+        scopeReaches[metricID] ?? ScopeReach.none
     }
 
     static func fleetValue(_ id: String, _ s: DailySummary) -> Double? {
