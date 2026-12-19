@@ -2321,6 +2321,15 @@ struct AccountNameReduceProgress: View {
     sortedAuditPreview(key: "tableSort.audit.findings", stored: "affected:desc", tab: 0)
 }
 
+/// The two text columns whose headers a sort arrow sits beside at the narrowest window.
+#Preview("Findings, sorted by Severity") {
+    sortedAuditPreview(key: "tableSort.audit.findings", stored: "severity:asc", tab: 0)
+}
+
+#Preview("Findings, sorted by Category") {
+    sortedAuditPreview(key: "tableSort.audit.findings", stored: "category:asc", tab: 0)
+}
+
 /// The Audit page opened on a stored sort.
 @MainActor private func sortedAuditPreview(key: String, stored: String, tab: Int) -> some View {
     sortedPagePreview(AuditView(selectedTab: tab), sorts: [key: stored])
