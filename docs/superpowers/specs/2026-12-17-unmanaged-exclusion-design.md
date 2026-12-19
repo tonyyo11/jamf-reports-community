@@ -387,6 +387,9 @@ Each decision gives the options, the recommendation first, and where the recomme
     row that matches one of them by a unique identifier is that device's row and is not counted,
     and a row that matches none or more than one stays. The list rows of a mobile snapshot, which
     carry no flag, leave with the inventory device they join to; a list row nothing joins stays.
+*   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
+    identifier several of its records share is counted as ambiguous, not as moved by the scope,
+    as the counted list already treats it.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 

@@ -229,4 +229,42 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         XCTAssertEqual(twoRows.iPadCount, 1, "a left-out iPad's list row does not count as a kept iPad")
     }
 
+    // MARK: - Finding 30: a shared identifier is not a scope change
+
+    private func drift(
+        current: [ComputerDates], prior: [ComputerDates], scope: FleetScope
+    ) -> SnapshotFleetDrift {
+        let now = Date()
+        return SnapshotFleetDrift(
+            current: ComputerSnapshot(rows: current), currentAt: now,
+            prior: ComputerSnapshot(rows: prior), priorAt: now.addingTimeInterval(-86_400),
+            rule: StaleRule(days: 30), policy: SecurityControlPolicy(), scope: scope)
+    }
+
+    private func dated(_ id: String?, _ serial: String, _ flag: String) -> ComputerDates {
+        ComputerDates(jamfID: id, serial: serial, name: "Mac-\(serial)", managedState: flag)
+    }
+
+    func testAMacWhoseSerialLeftOutRecordsShareIsAmbiguousNotBackInScope() {
+        let prior = [dated(nil, "SHARED", "false"), dated(nil, "SHARED", "false"),
+                     dated("9", "OTHER", "true")]
+        let current = [dated(nil, "SHARED", "true"), dated("9", "OTHER", "true")]
+        let result = drift(current: current, prior: prior, scope: on)
+        XCTAssertTrue(result.enteredScope.isEmpty, "two records hold the serial: no unique Mac came back")
+        XCTAssertTrue(result.joined.isEmpty, "and it is not a new enrollment either")
+        XCTAssertEqual(result.ambiguous, 1)
+        let off = drift(current: current, prior: prior, scope: .whole)
+        XCTAssertTrue(off.enteredScope.isEmpty && off.leftScope.isEmpty, "the switch off moves nothing")
+    }
+
+    func testAMacWhoseSerialLeftOutRecordsNowShareIsAmbiguousNotLeftScope() {
+        let prior = [dated(nil, "SHARED", "true"), dated("9", "OTHER", "true")]
+        let current = [dated(nil, "SHARED", "false"), dated(nil, "SHARED", "false"),
+                       dated("9", "OTHER", "true")]
+        let result = drift(current: current, prior: prior, scope: on)
+        XCTAssertTrue(result.leftScope.isEmpty)
+        XCTAssertTrue(result.left.isEmpty, "it was not removed")
+        XCTAssertEqual(result.ambiguous, 1)
+    }
+
 }

@@ -90,20 +90,26 @@ struct SnapshotFleetDrift {
             index.match(jamfID: mac.jamfID, serial: mac.serial) == nil && !isNew(mac, in: index)
         }
         // A Mac the other day's whole snapshot lists was not enrolled or removed: the scope
-        // moved it, which is its own change.
+        // moved it, which is its own change. Only a Mac that snapshot places uniquely moved; one
+        // whose identifier several of its records hold is ambiguous, as in the counted list.
         let wholeCurrent = ComputerDateIndex(identified(currentSnapshot.rows))
         let wholePrior = ComputerDateIndex(identified(priorSnapshot.rows))
-        func inWhole(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
-            index.contains(jamfID: mac.jamfID, serial: mac.serial)
+        func placed(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
+            index.match(jamfID: mac.jamfID, serial: mac.serial) != nil
+        }
+        func absent(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
+            isNew(mac, in: index)
         }
         let newlyCounted = sortedByName(now.filter { isNew($0, in: priorIndex) })
         let nolongerCounted = sortedByName(before.filter { isNew($0, in: currentIndex) })
-        joined = newlyCounted.filter { !inWhole($0, wholePrior) }
-        enteredScope = newlyCounted.filter { inWhole($0, wholePrior) }
-        left = nolongerCounted.filter { !inWhole($0, wholeCurrent) }
-        leftScope = nolongerCounted.filter { inWhole($0, wholeCurrent) }
+        joined = newlyCounted.filter { absent($0, wholePrior) }
+        enteredScope = newlyCounted.filter { placed($0, wholePrior) }
+        left = nolongerCounted.filter { absent($0, wholeCurrent) }
+        leftScope = nolongerCounted.filter { placed($0, wholeCurrent) }
         ambiguous = now.filter { isAmbiguous($0, in: priorIndex) }.count
             + before.filter { isAmbiguous($0, in: currentIndex) }.count
+            + newlyCounted.filter { isAmbiguous($0, in: wholePrior) }.count
+            + nolongerCounted.filter { isAmbiguous($0, in: wholeCurrent) }.count
         func lacksDates(_ macs: [ComputerDates]) -> Bool {
             !macs.isEmpty && !macs.contains { $0.checkIn != nil || $0.inventory != nil }
         }
