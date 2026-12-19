@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The "Management settings" card on the Audit screen: which setting groups changed in the
-/// last 30 days, how many did not, and why any other group says nothing. It shows no values
-/// (the workbook tab has them) and judges none. Copy is a DRAFT for the visual pass.
+/// last 30 days, how many did not, and why any other group says nothing. It shows no setting
+/// values (the workbook tab has them), only the restricted-software record count, and judges
+/// none. Copy is a DRAFT for the visual pass.
 struct ManagementSettingsSection: View {
     let settings: ManagementSettings?
     let mobileOnly: Bool
@@ -87,7 +88,7 @@ struct ManagementSettingsSection: View {
 #Preview("Management settings") {
     ManagementSettingsSection(
         settings: DemoData.managementSettings, mobileOnly: false, now: DemoData.referenceDate)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .frame(width: PageTableMetrics.pageTableWidth)
         .padding()
         .preferredColorScheme(.dark)
 }

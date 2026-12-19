@@ -45,10 +45,11 @@ struct DuplicateSerialsTable: View {
                     .lineLimit(1)
             }
             TableColumn("Last Contact", sortUsing: token(.lastContact, order: .reverse)) { group in
-                Text(Self.lastContactDisplay(group))
+                Text(Self.newestContactDisplay(group))
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
+                    .help(Self.lastContactDisplay(group))
             }
         }
         .pageTableHeight(
@@ -56,6 +57,12 @@ struct DuplicateSerialsTable: View {
             columns: [140, 120, 160, 120])
     }
 
+    /// The newest record's contact day, which the column sorts by; "—" when none parses.
+    static func newestContactDisplay(_ group: DuplicateSerialService.SerialGroup) -> String {
+        AuditView.newestLastContact(group).map(FileDisplay.date) ?? "—"
+    }
+
+    /// Every record's last contact as the CLI printed it, for the cell's tooltip.
     static func lastContactDisplay(_ group: DuplicateSerialService.SerialGroup) -> String {
         group.records
             .map { $0.lastContact.isEmpty ? "—" : $0.lastContact }

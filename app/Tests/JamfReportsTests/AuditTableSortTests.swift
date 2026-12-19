@@ -44,6 +44,16 @@ final class AuditTableSortTests: XCTestCase {
         XCTAssertEqual(names(rows, .severity, .reverse), ["ok", "i", "w", "c"])
     }
 
+    /// Text that is none of the four words is absent, not ranked as Info (the row's own icon
+    /// already reads "Unknown severity").
+    func testAnUnknownSeveritySortsLastInBothDirections() {
+        let rows = [finding("odd", "SEVERE"), finding("c", "CRITICAL"), finding("i", "info ")]
+        XCTAssertEqual(names(rows, .severity), ["c", "i", "odd"])
+        XCTAssertEqual(names(rows, .severity, .reverse), ["i", "c", "odd"])
+        XCTAssertNil(AuditSeverity(known: ""))
+        XCTAssertEqual(AuditSeverity("SEVERE"), .informational, "the row's own reading is kept")
+    }
+
     /// `pro audit` names its count of commands "Failed MDM commands"; the table shows a longer
     /// label, and the column sorts by what it shows: by name it would come before "(b)".
     func testFindingSortsByTheLabelItShows() {
@@ -104,6 +114,12 @@ final class AuditTableSortTests: XCTestCase {
         }
         XCTAssertEqual(serials(.forward), ["B", "A", "C"])
         XCTAssertEqual(serials(.reverse), ["A", "B", "C"])
+        // The cell shows the date the sort uses, and a dash when no record has one.
+        XCTAssertEqual(DuplicateSerialsTable.newestContactDisplay(groups[0]),
+                       FileDisplay.date(ISO8601Time.parse("2025-03-01T00:00:00Z")!))
+        XCTAssertEqual(DuplicateSerialsTable.newestContactDisplay(groups[2]), "—")
+        XCTAssertEqual(DuplicateSerialsTable.lastContactDisplay(groups[0]),
+                       "2025-01-01T00:00:00Z, 2025-03-01T00:00:00Z")
     }
 
     /// A column whose value function returns nil for every row sorts nothing, and the other

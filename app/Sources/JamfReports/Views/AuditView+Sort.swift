@@ -18,7 +18,7 @@ extension AuditView {
     ) -> SortValue? {
         switch FindingColumn(rawValue: column) {
         case .finding: SortValue.nonEmpty(finding.label)
-        case .severity: .number(Double(AuditSeverity(finding.severity).rawValue))
+        case .severity: AuditSeverity(known: finding.severity).map { .number(Double($0.rawValue)) }
         case .category: SortValue.nonEmpty(LShown(finding.category).capitalized)
         case .affected: finding.reportedAffected.map { .number(Double($0)) }
         case nil: nil
@@ -47,10 +47,17 @@ extension AuditView {
         switch DuplicateColumn(rawValue: column) {
         case .serial: SortValue.nonEmpty(group.serial)
         case .names: SortValue.nonEmpty(group.records.map(\.name).joined(separator: ", "))
-        case .lastContact:
-            group.records.compactMap { ISO8601Time.parse($0.lastContact) }.max().map { .date($0) }
+        case .lastContact: newestLastContact(group).map { .date($0) }
         case nil: nil
         }
+    }
+
+    /// The newest record's last contact that parses; the cell shows it, so what a click sorts
+    /// by is what the row reads.
+    nonisolated static func newestLastContact(
+        _ group: DuplicateSerialService.SerialGroup
+    ) -> Date? {
+        group.records.compactMap { ISO8601Time.parse($0.lastContact) }.max()
     }
 
     nonisolated static func groupTypeLabel(_ type: String) -> String {

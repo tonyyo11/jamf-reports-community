@@ -2020,11 +2020,18 @@ enum AuditSeverity: Int, Comparable {
     case critical, warning, informational, passing
 
     init(_ raw: String) {
+        self = Self(known: raw) ?? .informational
+    }
+
+    /// nil for text that is none of the four words `pro audit` prints; a sort leaves it absent
+    /// instead of ranking it as Info.
+    init?(known raw: String) {
         switch raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
         case "CRITICAL": self = .critical
         case "WARNING": self = .warning
+        case "INFO": self = .informational
         case "OK": self = .passing
-        default: self = .informational
+        default: return nil
         }
     }
 
@@ -2250,6 +2257,13 @@ struct AccountNameReduceProgress: View {
 #Preview("Instance Health Audit") { pagePreview(AuditView()) }
 
 #Preview("Group hygiene") { pagePreview(AuditView(selectedTab: 1)) }
+
+/// A narrow column sorted descending, to check its header keeps its title beside the chevron.
+#Preview("Group hygiene, sorted by Members") {
+    let defaults = UserDefaults(suiteName: "JRCPreviewSort") ?? .standard
+    defaults.set("members:desc", forKey: "tableSort.audit.hygiene")
+    return pagePreview(AuditView(selectedTab: 1)).defaultAppStorage(defaults)
+}
 
 #Preview("Account-name removal running") {
     AccountNameReduceProgress(
