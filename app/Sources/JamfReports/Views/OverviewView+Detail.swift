@@ -324,12 +324,12 @@ extension OverviewView {
         .padding(.vertical, 4)
     }
 
-    /// Whether the latest day's Active count is the dated one. Only a day that has a count and
-    /// read the older definition says otherwise: demo mode, a profile before its first summary
-    /// and a day with no stale measure have none, and the tile counts them as it does today.
-    static func activeCountIsDated(_ day: DailySummary?) -> Bool {
-        guard let day, day.activeDeviceCount != nil else { return true }
-        return day.activeDefinition == .dated
+    /// Whether the latest day's Active count is the older one, which counted every Mac that was
+    /// not stale. Only a day that has a count and read that definition says so: demo mode, a
+    /// profile before its first summary and a day with no stale measure have none, and the
+    /// tile counts them as it does today. The hint and the Devices link both read this.
+    static func olderActive(in summaries: [DailySummary]) -> Bool {
+        summaries.last?.activeCountIsOlder ?? false
     }
 
     /// What the Active tile counts. "Not counted" names Macs only on a day that read the dated
@@ -361,7 +361,8 @@ extension OverviewView {
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
             Self.activeDevicesHint(
-                rule: workspace.configState.staleRule, dated: Self.activeCountIsDated(latest))
+                rule: workspace.configState.staleRule,
+                dated: !Self.olderActive(in: trendStore.filteredSummaries))
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")
@@ -449,13 +450,13 @@ extension OverviewView {
         Self.relatedDestinations(
             metric, latest: latest, opensDeviceList: workspace.opensDeviceList,
             staleDays: workspace.configState.staleRule.days,
-            olderActive: trendStore.filteredSummaries.last?.activeCountIsOlder ?? false)
+            olderActive: Self.olderActive(in: trendStore.filteredSummaries))
     }
 
     /// The drill-down's buttons on a workspace: no device list where it has none.
     nonisolated static func relatedDestinations(
         _ metric: TrendSeries.Metric, latest: Double?, opensDeviceList: Bool, staleDays: Int,
-        olderActive: Bool = false
+        olderActive: Bool
     ) -> [RelatedDestination] {
         relatedDestinations(
             for: metric, shown: latest.map { Int($0.rounded()) }, staleDays: staleDays,

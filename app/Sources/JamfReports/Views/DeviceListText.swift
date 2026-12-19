@@ -433,7 +433,10 @@ enum DeviceListText {
         case .activeMacs, .activeMacsNotStale:
             let counts = [L("The Overview shows \(shown.count), counted when data was collected."),
                           L("This list shows \(listed) from the device inventory.")]
-            guard shown.figure == .activeMacsNotStale else { return counts.joined(separator: " ") }
+            // The older count is the larger one: a list longer than it has another cause.
+            guard shown.figure == .activeMacsNotStale, listed < shown.count else {
+                return counts.joined(separator: " ")
+            }
             let older = L("That day's count is the older one, which includes Macs with no usable date, a date in the future or no Jamf binary; this list leaves them out.")
             return (counts + [older]).joined(separator: " ")
         case .other:
