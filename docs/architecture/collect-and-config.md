@@ -869,7 +869,7 @@ loop's old order) and `[plan] device scan: due | not due (last attempt: …) | t
 not selected (…)`. SOFA and `patch-release-dates`, fetched after the matrix on the tier set
 alone (`sourcesAfterMatrix`), are in the collecting list. Lists wrap onto `[plan]   ` lines
 under 200 characters. The per-kind `[skip]` lines keep their wording, built from the same
-reasons, and a skipped kind is still recorded nowhere. `schoolCollect` and `protectCollect` log the same collecting line for their fixed lists (School's lists `sofa` when it is fetched); a source of either that does not land logs the Pro loop's `[partial] … did not land` line and records a failure in the state files. A School run where every source fails, a launch failure included (`launchFailureExitCode`, as in the Pro loop), throws `collectDead`. A `state` folder either collect refuses logs one `[warn]` through `confinedFolderOrWarn`. A School devices snapshot that lands empty logs `[warn] Jamf School returned 0 devices`, never `[partial]`. The profile name is written as the
+reasons, and a skipped kind is still recorded nowhere. `schoolCollect` and `protectCollect` log the same collecting line for their fixed lists (School's lists `sofa` when it is fetched); a source of either that does not land logs the Pro loop's `[partial] … did not land` line and records a failure in the state files. A School run where every source fails, a launch failure included (`launchFailureExitCode`, as in the Pro loop), throws `collectDead`, unless a source was skipped as not due and every failed kind never landed: the always-due kind that fails alone (a key that does not allow a method) then reads Partial, as in the Pro loop, and School logs the per-kind `[skip] <kind>: not due (last: …)` line `CollectHonestyWatcher` reads as proof the server answered. A kind that landed before and now fails keeps the run dead, because School has no 401 probe. A `state` folder either collect refuses logs one `[warn]` through `confinedFolderOrWarn`. A School devices snapshot that lands empty logs `[warn] Jamf School returned 0 devices`, never `[partial]`. The profile name is written as the
 `[info] collecting <kind> for <profile>` lines write it. Neither
 `ExistingCLISetupFlow.ingest` nor Run History's status reads these lines.
 
@@ -945,8 +945,10 @@ sources an older jamf-cli cannot serve (`dashboard` 1.31.0, `protect-signature-v
 read it. Below the version, or with the version unknown, the source is skipped with
 `CollectSkipReason.needsJamfCLI` (`[skip] <kind>: needs jamf-cli <v> or later (installed: …)`),
 also on a forced run, recording nothing; `planCollect`, `planAddOn(installedVersion:)` (order:
-collect_skip, the gate, forced, hold, cadence), `WorkspaceStore.expectedKinds(jamfCLIVersion:)`
-(both its sites) and `CollectSourcesPlan` follow it. `protectCollect` reads the version itself
+collect_skip, the gate, forced, hold, cadence), `planSchoolCollect(installedVersion:)` (collect_skip,
+the gate, tier, hold, cadence; the first source gated in School is `school-user-groups`, 1.38.0),
+`WorkspaceStore.expectedKinds(jamfCLIVersion:)` (its Jamf Pro, Protect and School sites) and
+`CollectSourcesPlan` follow it. `protectCollect` reads the version itself
 (`readVersion`, default `JamfCLIInstaller.installedVersionOffMain` on the binary it located; tests
 inject it), only when a gated kind would run, so `CollectRouter` is unchanged. The dashboard's
 "every Protect source off" rule reads `ReportEngine.protectReportKinds`, the four original

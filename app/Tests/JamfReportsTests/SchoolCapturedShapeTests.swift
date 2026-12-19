@@ -72,7 +72,7 @@ final class SchoolCapturedShapeTests: XCTestCase {
         XCTAssertEqual(Set(SchoolRows.shapes.keys), [
             "school-overview", "school-devices", "school-device-groups", "school-users",
             "school-classes", "school-apps", "school-profiles", "school-locations",
-            "school-dep-devices",
+            "school-dep-devices", "school-user-groups",
         ], "school-ibeacons captured no rows and school-blueprints exits 1: no shape")
         for (kind, shape) in SchoolRows.shapes {
             let row = SchoolRows.row(kind)
@@ -154,6 +154,29 @@ final class SchoolCapturedShapeTests: XCTestCase {
         ) {
             try sheetText("school-users", $0, sheets: ["Users"]) { try $0.writeSchoolUsers() }
         }
+    }
+
+    func testUserGroupsSheet() throws {
+        try assertReads(
+            "school-user-groups", read: ["name", "userCount", "locationId"],
+            ignored: ["description", "id", "modified"]
+        ) {
+            try sheetText("school-user-groups", $0, sheets: ["User Groups"]) {
+                try $0.writeSchoolUserGroups()
+            }
+        }
+    }
+
+    /// The card's reader keeps the member count only, so the free-text `description` never
+    /// leaves the snapshot file.
+    func testUserGroupsFleetReaderReadsUserCount() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-school-shape-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let row = SchoolRows.row("school-user-groups", 1, ["userCount": 0])
+        try SchoolRows.write([row], kind: "school-user-groups", into: dir)
+        XCTAssertEqual(
+            SchoolFleetService.load(dataDir: dir).userGroups, [.init(members: 0)])
     }
 
     func testClassesSheet() throws {

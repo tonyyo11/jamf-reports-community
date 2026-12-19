@@ -139,14 +139,24 @@ final class SchoolWorkspaceTests: XCTestCase {
         try Data("school_cli:\n  enabled: true\n  profile: \"campus\"\n".utf8)
             .write(to: workspace.appendingPathComponent("config.yaml"))
         XCTAssertEqual(
-            WorkspaceStore.expectedKinds(profile: "campus", jamfCLIVersion: "1.33.0", auth: nil),
+            WorkspaceStore.expectedKinds(profile: "campus", jamfCLIVersion: "1.38.0", auth: nil),
             DataFreshnessHealth.schoolKinds + ["sofa"])
+        // `school groups list` needs jamf-cli 1.38.0: below it, or with no version, the run
+        // makes no such call, so the strip does not owe the snapshot.
+        let withoutUserGroups = DataFreshnessHealth.schoolKinds
+            .filter { $0 != SchoolFleetService.userGroupsKind } + ["sofa"]
+        XCTAssertTrue(DataFreshnessHealth.schoolKinds.contains(SchoolFleetService.userGroupsKind))
+        for version in ["1.37.0", nil] {
+            XCTAssertEqual(
+                WorkspaceStore.expectedKinds(profile: "campus", jamfCLIVersion: version, auth: nil),
+                withoutUserGroups, "\(version ?? "no version")")
+        }
         XCTAssertFalse(DataFreshnessHealth.schoolKinds.contains("school-blueprints"))
         XCTAssertEqual(DataFreshnessHealth.tier(forKind: "school-devices"), .refresh)
         try Data("school_cli:\n  enabled: true\n  profile: \"campus\"\njamf_cli:\n  collect_skip: [sofa]\n"
             .utf8).write(to: workspace.appendingPathComponent("config.yaml"))
         XCTAssertEqual(
-            WorkspaceStore.expectedKinds(profile: "campus", jamfCLIVersion: "1.33.0", auth: nil),
+            WorkspaceStore.expectedKinds(profile: "campus", jamfCLIVersion: "1.38.0", auth: nil),
             DataFreshnessHealth.schoolKinds)
 
         let pro = tempRoot.appendingPathComponent("prod", isDirectory: true)
@@ -183,8 +193,10 @@ final class SchoolWorkspaceTests: XCTestCase {
         XCTAssertEqual(expected(.protect), school + DataFreshnessHealth.protectKinds)
         XCTAssertEqual(expected(.school), school, "a protect.profile of another product is skipped")
         XCTAssertEqual(expected(.protect, pinAllows: false), school)
-        XCTAssertEqual(expected(.protect, version: "1.33.0"),
-                       school + ReportEngine.protectReportKinds, "gated sources are not owed")
+        XCTAssertEqual(
+            expected(.protect, version: "1.33.0"),
+            school.filter { $0 != SchoolFleetService.userGroupsKind }
+                + ReportEngine.protectReportKinds, "gated sources are not owed")
     }
 
     // MARK: - Generate

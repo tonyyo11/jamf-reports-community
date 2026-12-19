@@ -180,7 +180,7 @@ from `protect overview / alerts / computers / plans`.
 Jamf's education-focused MDM (a separate product from Jamf Pro, not just a
 mode). Collected rows are flat lowerCamelCase arrays, API key auth (not OAuth2), and
 its own resource model. JamfReports' school reports cover devices, groups,
-users, classes, apps, profiles, and locations.
+users, user groups, classes, apps, profiles, and locations.
 
 ---
 

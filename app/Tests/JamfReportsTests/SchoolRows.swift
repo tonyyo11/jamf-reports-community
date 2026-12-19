@@ -5,6 +5,7 @@ import XCTest
 /// `school <resource> list --output json` on 2026-10-28 (keys and JSON types only; no value was
 /// kept). A row carries exactly the captured keys with synthetic values, so a test that needs a
 /// key the capture lacks, or a type it contradicts, fails here instead of passing on a guess.
+/// `school-user-groups` was captured the same way on 2026-12-18 under jamf-cli 1.38.0.
 /// `school-ibeacons` captured zero rows, so it has no shape. `school-blueprints` needs Platform
 /// fields the captured profile lacks (exit 1), so it has none either.
 enum SchoolRows {
@@ -47,6 +48,10 @@ enum SchoolRows {
             "color": .string, "deviceName": .string, "id": .int, "locationId": .int,
             "model": .string, "profileName": .string, "serialNumber": .string,
             "status": .string,
+        ],
+        "school-user-groups": [
+            "description": .string, "id": .int, "locationId": .int, "modified": .string,
+            "name": .string, "userCount": .int,
         ],
     ]
 
@@ -104,6 +109,12 @@ enum SchoolRows {
                 "id": n, "serialNumber": "SCHOOL-SERIAL-\(tag)", "model": "iPad (10th generation)",
                 "color": "Silver", "status": "Assigned", "deviceName": "School DEP Device \(tag)",
                 "profileName": "School DEP Profile \(tag)", "locationId": 100 + n,
+            ]
+        case "school-user-groups":
+            return [
+                "id": n, "name": "School User Group \(tag)",
+                "description": "User group \(tag) description",
+                "modified": "2026-10-18 09:00:00", "userCount": 10 + n, "locationId": 100 + n,
             ]
         default:
             preconditionFailure("\(kind) has no captured shape")

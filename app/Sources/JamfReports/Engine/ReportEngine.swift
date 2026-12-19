@@ -3415,6 +3415,8 @@ struct ReportEngine: Sendable {
             (["-p", profile, "school", "device-groups", "list", "--output", "json"],
              "school-device-groups"),
             (["-p", profile, "school", "users", "list", "--output", "json"], "school-users"),
+            (["-p", profile, "school", "groups", "list", "--output", "json"],
+             SchoolFleetService.userGroupsKind),
             (["-p", profile, "school", "classes", "list", "--output", "json"], "school-classes"),
             (["-p", profile, "school", "apps", "list", "--output", "json"], "school-apps"),
             (["-p", profile, "school", "profiles", "list", "--output", "json"], "school-profiles"),
@@ -4825,8 +4827,11 @@ struct ReportEngine: Sendable {
         let scanPlan = landedSources?.schoolScanPlan ?? planSchoolDeviceScan(
             tiers: tiers, collectSkip: collectSkip, stateStore: stateStore, now: now)
         let lastDuration: (String) -> Int? = { stateStore?.lastDuration(for: $0) }
+        // One read serves the version gate and the quiet flags below.
+        let installedVersion = await JamfCLIInstaller.installedVersionOffMain(at: bin)
         let plan = slowLast(planSchoolCollect(
             profile: profile, tiers: tiers, force: force, collectSkip: collectSkip,
+            installedVersion: installedVersion,
             platformFieldsMissing: resolved.map { !$0.hasTenantID } ?? false,
             scanDue: scanPlan == .due,
             timeoutHold: { stateStore?.timeoutHoldUntil(report: $0, now: now) }) {
@@ -4850,10 +4855,18 @@ struct ReportEngine: Sendable {
                 timestamp: Date(), level: .info,
                 text: "[skip] \(kind): \(CollectSkipReason.collectSkip.skipDetail ?? "")"))
         }
+        // A source this jamf-cli cannot serve says so with the version it found. A source not
+        // due gets the Jamf Pro loop's per-kind line too: `CollectHonestyWatcher` reads it as
+        // proof the server answered, so the one always-due kind failing alone is Partial. The
+        // other skips (tier, timeout hold, no Platform fields) stay in the `[plan]` lines, as
+        // before this change.
+        for item in plan {
+            guard let skip = item.skip, let detail = skip.skipDetail else { continue }
+            if case .needsJamfCLI = skip {} else if !skip.isNotDue { continue }
+            onLine(.init(timestamp: Date(), level: .info, text: "[skip] \(item.kind): \(detail)"))
+        }
         // Same gate as the Pro loop.
-        let quiet = await JamfCLIInstaller.installedVersionOffMain(at: bin).map {
-            !JamfCLIInstaller.isBelowMinimumSupported($0)
-        } ?? false
+        let quiet = installedVersion.map { !JamfCLIInstaller.isBelowMinimumSupported($0) } ?? false
         let commands = plan.filter { $0.skip == nil }.map {
             (args: quiet ? $0.args + ["--no-hints", "--no-version-check"] : $0.args, kind: $0.kind)
         }
@@ -4939,7 +4952,18 @@ struct ReportEngine: Sendable {
         // still warm the cache. A launch failure (nil schoolResult) counts as
         // `launchFailureExitCode`, as in the Pro loop: an all-launch-failure run is an
         // outage, not a Partial run with exit 0.
-        if Self.isCollectDead(schoolOutcomes, savedKinds: schoolSaved) {
+        // A source skipped as not due proves the credential, as in the Pro loop: the kind that
+        // never landed is always due, so alone it must not read as a dead tenant. Only when
+        // every failure is such a kind: School has no 401 probe, so a kind that landed before
+        // and now fails keeps the run dead, as a revoked key would.
+        let onlyNeverLandedFailed = schoolOutcomes.allSatisfy {
+            stateStore?.lastRun(report: $0.kind) == nil
+        }
+        let judgedNotDue = onlyNeverLandedFailed
+            ? plan.filter { $0.skip?.isNotDue == true }.count : 0
+        if Self.isCollectDead(
+            schoolOutcomes, savedKinds: schoolSaved, skippedNotDueCount: judgedNotDue
+        ) {
             let failedCount = schoolOutcomes.count
             let deadCause = Self.deadRunCause(schoolOutcomes)
             let error = ReportEngineError.collectDead(

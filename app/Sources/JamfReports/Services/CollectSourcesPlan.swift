@@ -126,7 +126,7 @@ struct CollectSourcesPlan: Equatable, Sendable {
         case .jamfSchool:
             let plan = ReportEngine.planSchoolCollect(
                 profile: inputs.profile, tiers: Set(CollectionTier.allCases), force: true,
-                collectSkip: inputs.collectSkip,
+                collectSkip: inputs.collectSkip, installedVersion: inputs.installedVersion,
                 platformFieldsMissing: inputs.authMethod != nil && !inputs.hasTenantID
             ) { _ in nil }
             return plan.map {
