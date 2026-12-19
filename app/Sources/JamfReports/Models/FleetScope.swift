@@ -159,7 +159,8 @@ struct FleetScope: Sendable, Equatable {
         /// counts every Mac (agent coverage), never `kept`. With Macs left out and no readable
         /// overview the base is unknown and it is the aggregate, the count the switch off uses.
         let wholeFleet: Int
-        /// Display only: the aggregate was Managed Computers, so the scope subtracted nothing.
+        /// The aggregate was Managed Computers, so the scope subtracted nothing. Recorded as the
+        /// `:managed-only` suffix of `macsBase`, which a rollup weight reads.
         let aggregateAlreadyExcluded: Bool
     }
 

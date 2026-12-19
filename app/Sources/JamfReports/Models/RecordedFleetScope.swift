@@ -3,7 +3,8 @@ import Foundation
 /// The scope one day's figures were counted under, written to the daily summary only while
 /// `devices.exclude_unmanaged` is on. A summary with no marker counted the whole fleet; the
 /// marker is never back-filled. Only the keys and `securityWholeFleet` are a basis: a day-to-day
-/// change of a left-out count is the fleet moving, never a change of definition.
+/// change of a left-out count is the fleet moving, never a change of definition. `macsBase` and
+/// `macsLeftOut` also set the day's weight in a rollup.
 struct RecordedFleetScope: Codable, Sendable, Equatable {
     /// `key` and the population keys when the figures leave unmanaged devices out.
     static let unmanagedOut = "unmanaged-out"
@@ -15,7 +16,8 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
     var macsKey: String?
     /// The mobile population's key; nil where the mobile devices could not be scoped.
     var mobileKey: String?
-    /// Which total the Mac count was made from (Decision 4); display only, never compared.
+    /// Which total the Mac count was made from (Decision 4); never a basis. A `securityWholeFleet`
+    /// day's rollup weight reads its `:managed-only` suffix (`DailySummary.rollupWeight`).
     var macsBase: String?
     /// True when the `security` shares are whole fleet on this day because the rows could not be
     /// recounted, so a security figure compares with an unmarked day.

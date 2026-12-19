@@ -74,7 +74,8 @@ struct SummaryScopeRun {
             key: anyScoped ? RecordedFleetScope.unmanagedOut : nil, macsKey: macsKey,
             mobileKey: mobileKey,
             macsBase: macsScoped
-                ? base + (totals?.aggregateAlreadyExcluded == true ? ":managed-only" : "") : nil,
+                ? base + (totals?.aggregateAlreadyExcluded == true
+                    ? DailySummary.managedOnlyBaseSuffix : "") : nil,
             securityWholeFleet: securityWholeFleet,
             macsLeftOut: macsLeftOut, mobileLeftOut: mobileLeftOut, macsUnknown: macsUnknown,
             mobileUnknown: mobileUnknown,
