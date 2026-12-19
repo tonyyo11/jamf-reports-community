@@ -28,6 +28,20 @@ final class FleetScopeAuditMobileTests: XCTestCase {
         XCTAssertNotNil(audit.scopeNote)
     }
 
+    /// The note says devices were left out of the figures; the Not managed row beside it counts
+    /// those devices, so the note names that exception once instead of contradicting the row.
+    func testTheNoteNamesTheNotManagedRowAsTheExceptionToTheLeftOutCount() throws {
+        try fixture.install()
+        let audit = mobileDevicesFindings(
+            profile: profile, staleDays: 30, now: FleetScopeWorkspace.day,
+            scope: FleetScopeWorkspace.on)
+        let sentences = try XCTUnwrap(audit.scopeNote).sentences
+        XCTAssertEqual(sentences.first, "2 unmanaged mobile devices are left out of these figures.")
+        XCTAssertEqual(
+            sentences.last,
+            "These figures count every device, unmanaged ones included: Not managed.")
+    }
+
     func testTheSwitchOffKeepsEveryFindingAsBefore() throws {
         try fixture.install()
         let off = mobileDevicesFindings(

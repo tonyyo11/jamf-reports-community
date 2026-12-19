@@ -98,12 +98,14 @@ extension FleetScopeNote {
 
     /// The note for a list of mobile devices the scope partitioned (the Audit's mobile
     /// findings): its left-out count, or that it could not be counted when no device reports a
-    /// managed state or config.yaml could not be read. nil with the switch off.
+    /// managed state or config.yaml could not be read, and that the Not managed finding counts the
+    /// devices the scope left out (it is the finding about them). nil with the switch off.
     static func mobileList(leftOut: Int?, unknown: Int, scope: FleetScope) -> FleetScopeNote? {
         if scope.unreadable { return FleetScopeNote(macsAbsent: true, mobileUncounted: true) }
         guard scope.excludesUnmanaged else { return nil }
         return FleetScopeNote(
-            mobileLeftOut: leftOut, mobileUnknown: unknown, macsAbsent: true,
+            mobileLeftOut: leftOut, mobileUnknown: unknown,
+            wholeFleetFigures: [MobileFinding.unmanaged.name(staleDays: 0)], macsAbsent: true,
             mobileUncounted: leftOut == nil)
     }
 
