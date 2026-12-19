@@ -70,6 +70,7 @@ struct SecurityPostureView: View {
             }
         } else if snapshot.hasTotal, snapshot.totalDevices == 0 {
             emptyState
+            if Self.showsActionItemsWithNoKeptMac(snapshot) { actionItemsCard }
         } else {
             heroScoreCard
             kpiGrid
@@ -406,7 +407,7 @@ struct SecurityPostureView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Actively Exploited Vulnerabilities"), trailing: "SOFA")
                 if let exposure = snapshot.exposure {
-                    Text(Self.exposureHeadline(exposure, total: snapshot.totalDevices))
+                    Text(Self.exposureHeadline(exposure, total: Self.versionRowsTotal(snapshot)))
                         .font(.callout)
                         .foregroundStyle(exposure.exposedMacs > 0 ? Theme.Colors.fg : Theme.Colors.ok)
                         .fixedSize(horizontal: false, vertical: true)
@@ -484,6 +485,24 @@ struct SecurityPostureView: View {
         let head = cves.prefix(shown).joined(separator: ", ")
         let more = cves.count - shown
         return more > 0 ? L("\(head) and \(more) more") : head
+    }
+
+    /// Whether the empty state also draws Action Items. With every Mac left out nothing is kept,
+    /// but P0 and P1 are a product's own counts over every Mac, so they still stand.
+    static func showsActionItemsWithNoKeptMac(_ snapshot: SecurityPostureService.Snapshot) -> Bool {
+        SecurityPostureService.allMacsLeftOutLine(snapshot.scopeNote) != nil
+            && snapshot.wholeFleetCounts != nil
+    }
+
+    /// The Macs the `os_version` rows cover, an aggregate over every Mac whatever the scope says:
+    /// what the exposure headline and the version chart's export footnote count against.
+    static func versionRowsTotal(_ snapshot: SecurityPostureService.Snapshot) -> Int {
+        snapshot.wholeFleetMacs ?? snapshot.totalDevices
+    }
+
+    static func osChartFootnote(source: String, snapshot: SecurityPostureService.Snapshot) -> String {
+        snapshot.hasTotal
+            ? "Source: \(source) · \(versionRowsTotal(snapshot)) devices" : "Source: \(source)"
     }
 
     nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
@@ -602,13 +621,12 @@ struct SecurityPostureView: View {
 
     private func exportOSChart() {
         let rows = osChartRows
-        let total = snapshot.totalDevices
+        let total = Self.versionRowsTotal(snapshot)
         let source = FigureSource.named("pro report security", demo: workspace.demoMode)
         let result = DashboardChartExport.run(
             title: "macOS Version Distribution",
             subtitle: "Security Posture",
-            footnote: snapshot.hasTotal ? "Source: \(source) · \(total) devices"
-                : "Source: \(source)",
+            footnote: Self.osChartFootnote(source: source, snapshot: snapshot),
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {

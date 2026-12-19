@@ -46,8 +46,8 @@ extension FleetScopeNote {
         keepsWholeFleetFigures: Bool = false
     ) -> [FleetScopeNote] {
         var note = summary?.scopeNote
-        if let saved, !saved.unreadable, let summary {
-            let counted = summary.fleetScope != nil
+        if let saved, !saved.unreadable, let summary,
+           let counted = leftUnmanagedOut(summary, reach: reach) {
             if saved.excludesUnmanaged != counted {
                 // A day that counted the whole fleet has no note; only the change is said.
                 if note == nil { note = FleetScopeNote(macsAbsent: true) }
@@ -64,6 +64,22 @@ extension FleetScopeNote {
         return [note, unreadable].compactMap { $0 }
     }
 
+    /// Whether a day's figures for `reach` (nil: the page's) left unmanaged devices out: false for
+    /// a day with no marker, nil when the day could not say. A marker that confirms no exclusion
+    /// (`confirmsExclusion`) is a run that could not read config.yaml, and a population with no
+    /// key of its own could not be scoped: neither is evidence that devices were left out or that
+    /// the setting changed since. For a `reach` it follows `scopeBasis`, so a figure the day
+    /// counted whole is false here too.
+    private static func leftUnmanagedOut(_ summary: DailySummary, reach: ScopeReach?) -> Bool? {
+        guard let recorded = summary.fleetScope else { return false }
+        guard let reach else { return recorded.confirmsExclusion ? true : nil }
+        switch summary.scopeBasis(reach) {
+        case "": return false
+        case DailySummary.uncountedScope: return nil
+        default: return true
+        }
+    }
+
     /// The notes for one Trends metric: the page's, narrowed to the population the metric counts
     /// (`TrendSeries.Metric.scopeReach`), so a Mac figure says the Macs left out and a mobile
     /// figure the mobile devices. A figure that counts every device whatever the switch says (a
@@ -77,7 +93,8 @@ extension FleetScopeNote {
         let dayCountedWhole = reach == .security
             && summary?.fleetScope != nil && summary?.scopeBasis(.security) == ""
         if reach == .none || dayCountedWhole {
-            let on = summary?.fleetScope != nil || saved?.excludesUnmanaged == true
+            let on = summary.flatMap { leftUnmanagedOut($0, reach: nil) } == true
+                || saved?.excludesUnmanaged == true
             return on ? [wholeFleet([label])] : []
         }
         return forSummary(

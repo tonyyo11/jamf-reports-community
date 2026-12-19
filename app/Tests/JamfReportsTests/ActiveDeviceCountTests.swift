@@ -3,6 +3,7 @@ import XCTest
 
 /// `DailySummary.activeDeviceCount`: the Macs in contact within the recorded threshold when the
 /// day's ages can say, and every Mac that was not stale when they cannot.
+@MainActor
 final class ActiveDeviceCountTests: XCTestCase {
     private var ages: StaleAgeCounts { .tenMacs }
 
@@ -72,6 +73,28 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertEqual(kept.total, before.total)
         XCTAssertNil(kept.active(atDays: 30))
         XCTAssertEqual(older.withoutActivity().staleAges, older.staleAges)
+    }
+
+    /// The Detail hint says Macs with no usable date are "not counted" only for a day that read
+    /// the dated definition; the older count included them (as the caption beside it).
+    func testTheActiveHintNamesNoUncountedMacsOnADayThatCountedThem() {
+        let dated = day(ages: ages)
+        let older = day(ages: nil)
+        XCTAssertEqual(dated.activeDefinition, .dated, "set up")
+        XCTAssertEqual(older.activeDefinition, .notStale, "set up")
+        XCTAssertTrue(OverviewView.activeCountIsDated(dated))
+        XCTAssertFalse(OverviewView.activeCountIsDated(older))
+        // No day (demo mode, or before the first summary loads) and a day with no stale measure
+        // have no old-definition count to describe, so they keep the dated wording.
+        XCTAssertTrue(OverviewView.activeCountIsDated(nil))
+        XCTAssertTrue(OverviewView.activeCountIsDated(day(stale: nil, ages: nil)))
+        for rule in [StaleRule(days: 30), StaleRule(days: 30, basis: [.contact])] {
+            XCTAssertTrue(
+                OverviewView.activeDevicesHint(rule: rule, dated: true).contains("are not counted"))
+            let hint = OverviewView.activeDevicesHint(rule: rule, dated: false)
+            XCTAssertFalse(hint.contains("not counted"), hint)
+            XCTAssertTrue(hint.contains("not stale"), hint)
+        }
     }
 }
 

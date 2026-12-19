@@ -324,12 +324,27 @@ extension OverviewView {
         .padding(.vertical, 4)
     }
 
-    /// What the Active card's detail says it counts: the window, and the dates when the stale
-    /// basis is more than the check-in.
-    static func activeDevicesHint(_ rule: StaleRule) -> String {
-        rule.usesDefaultBasis
-            ? L("Macs with a date within \(rule.days)d. Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
-            : L("Macs with a date within \(rule.days)d (\(rule.basisPhrase)). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+    /// Whether the latest day's Active count is the dated one. Only a day that has a count and
+    /// read the older definition says otherwise: demo mode, a profile before its first summary
+    /// and a day with no stale measure have none, and the tile counts them as it does today.
+    static func activeCountIsDated(_ day: DailySummary?) -> Bool {
+        guard let day, day.activeDeviceCount != nil else { return true }
+        return day.activeDefinition == .dated
+    }
+
+    /// What the Active tile counts. "Not counted" names Macs only on a day that read the dated
+    /// definition; an older day's count included them.
+    static func activeDevicesHint(rule: StaleRule, dated: Bool) -> String {
+        switch (dated, rule.usesDefaultBasis) {
+        case (true, true):
+            L("Macs with a date within \(rule.days)d. Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+        case (true, false):
+            L("Macs with a date within \(rule.days)d (\(rule.basisPhrase)). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+        case (false, true):
+            L("Every Mac that is not stale at \(rule.days)d, including a Mac with no usable date or no Jamf binary. Open Devices to inspect records contributing to this count.")
+        case (false, false):
+            L("Every Mac that is not stale at \(rule.days)d (\(rule.basisPhrase)), including a Mac with no usable date or no Jamf binary. Open Devices to inspect records contributing to this count.")
+        }
     }
 
     private func detailHint(for metric: TrendSeries.Metric) -> some View {
@@ -345,7 +360,8 @@ extension OverviewView {
                 staleMeasured: latest?.staleCount != nil
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
-            Self.activeDevicesHint(workspace.configState.staleRule)
+            Self.activeDevicesHint(
+                rule: workspace.configState.staleRule, dated: Self.activeCountIsDated(latest))
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")

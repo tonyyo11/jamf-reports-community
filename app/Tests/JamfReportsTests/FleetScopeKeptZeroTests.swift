@@ -176,6 +176,25 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         XCTAssertNil(SecurityPostureService.allMacsLeftOutLine(whole.scopeNote))
     }
 
+    /// P0 and P1 are a product's own counts over every Mac, so they stand with no kept Mac; the
+    /// empty state cannot hide them behind a line about the Macs it counted.
+    func testThePostureEmptyStateKeepsTheWholeFleetActionItems() throws {
+        try fixture.install(allMacsOut: true)
+        let posture = SecurityPostureService.load(profile: profile, scope: FleetScopeWorkspace.on)
+        XCTAssertEqual(posture.totalDevices, 0, "set up: no Mac is kept")
+        XCTAssertNotNil(posture.wholeFleetCounts, "set up: the rows recounted the shares")
+        XCTAssertTrue(SecurityPostureView.showsActionItemsWithNoKeptMac(posture))
+        let items = SecurityPostureView.actionItems(posture)
+        let off = SecurityPostureService.load(profile: profile, scope: .whole)
+        let whole = SecurityPostureView.actionItems(off)
+        XCTAssertNotNil(whole.p0, "set up: the whole fleet has P0 gaps to show")
+        XCTAssertEqual(items.p0, whole.p0)
+        XCTAssertEqual(items.p1, whole.p1)
+        // No Mac was left out, or no snapshot at all: the empty state stands alone.
+        XCTAssertFalse(SecurityPostureView.showsActionItemsWithNoKeptMac(off))
+        XCTAssertFalse(SecurityPostureView.showsActionItemsWithNoKeptMac(.empty))
+    }
+
     func testTheWholeFleetCountsStillReadWhenTheSwitchIsOff() throws {
         try fixture.install(allMacsOut: true)
         let posture = SecurityPostureService.load(profile: profile, scope: .whole)
@@ -229,6 +248,37 @@ final class FleetScopeKeptZeroTests: XCTestCase {
             tiles)
         let timeline = report.buildTimelineSection().html
         XCTAssertTrue(timeline.contains("<td>0</td>"), timeline)
+    }
+
+    /// A control counted over zero Macs has no share. The HTML tiles read it through
+    /// `SecurityFleetCounts.onCount`, so they show a dash where they used to show 0%, with the
+    /// switch on (every Mac left out) and off (a fleet reporting no device).
+    func testTheSecurityTilesShowADashForAControlCountedOverZeroMacs() throws {
+        func assertDashes(_ tiles: String, _ context: String) {
+            XCTAssertFalse(tiles.contains("0%"), "\(context): \(tiles)")
+            for label in ["FileVault", "SIP", "Firewall", "Gatekeeper"] {
+                XCTAssertTrue(
+                    tiles.contains("<div class=\"tile-value\">\u{2014}</div>\n  <div class=\"tile-label\">\(label)"),
+                    "\(context): \(label) tile: \(tiles)")
+            }
+        }
+        try fixture.install(allMacsOut: true)
+        _ = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let (report, scoped) = try fixture.inputs()
+        XCTAssertEqual(scoped.scopeRun?.keptMacs, 0, "set up: every Mac is left out")
+        assertDashes(report.buildSecurityControls(scoped).html, "every Mac left out")
+
+        var off = HtmlReport.Inputs()
+        off.totalDevices = 0
+        off.security = [["section": "summary", "data": [
+            "total_devices": 0, "filevault_encrypted": 0, "sip_enabled": 0,
+            "firewall_enabled": 0, "gatekeeper_enabled": 0,
+        ] as [String: Any]]]
+        off.fleet = SecurityFleetCounts.build(
+            totalDevices: 0,
+            onCounts: [.fileVault: 0, .sip: 0, .firewall: 0, .gatekeeper: 0],
+            devices: [], hardware: [:], policy: .default)
+        assertDashes(try fixture.report("").buildSecurityControls(off).html, "switch off, no Macs")
     }
 
     // MARK: A3: whether the environment has Macs

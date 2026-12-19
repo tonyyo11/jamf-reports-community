@@ -323,6 +323,66 @@ final class FleetScopeNoteTests: XCTestCase {
             ScopeFootnote.text(notes), "Unmanaged Macs could not be counted this run.")
     }
 
+    /// A marker with no key is a run that could not read config.yaml (a School run writes one):
+    /// its scope is unknown, so it is never evidence that unmanaged devices were left out or that
+    /// the setting changed since. The same holds for a population whose own key is missing.
+    func testADayWhoseScopeWasUnknownSaysNeitherLeftOutNorTurnedOff() throws {
+        let unknown = day(marker: RecordedFleetScope(key: nil))
+        for saved in [FleetScope.whole, FleetScope(excludesUnmanaged: true)] {
+            let notes = FleetScopeNote.forSummary(unknown, saved: saved)
+            XCTAssertEqual(notes.map(\.switchedSinceRun), [nil], "nothing to compare the setting with")
+            XCTAssertFalse(ScopeFootnote.text(notes).contains("turned o"), ScopeFootnote.text(notes))
+        }
+        let whole = FleetScopeNote.forMetric(
+            .securityCloudDevices, label: "Security Cloud devices", summary: unknown, saved: .whole)
+        XCTAssertEqual(whole, [], "a day that may have counted either way does not say the switch was on")
+        let share = FleetScopeNote.forMetric(
+            .fileVault, label: "FileVault", summary: unknown, saved: .whole)
+        XCTAssertEqual(share.map(\.switchedSinceRun), [nil])
+
+        let mobileDay = DailySummary(
+            date: "2026-12-01", totalDevices: 26, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            mobileDeviceCount: 12,
+            fleetScope: RecordedFleetScope(macsKey: "unmanaged-out", macsLeftOut: 4))
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(mobileDay, saved: .whole, reach: .mobile).map(\.switchedSinceRun),
+            [nil], "the mobile devices could not be scoped, so nothing about them was left out")
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(mobileDay, saved: .whole, reach: .macs).map(\.switchedSinceRun),
+            [false], "the Macs were scoped, so the change is still said")
+
+        // The other way round: only the mobile devices were scoped.
+        let macsDay = day(marker: RecordedFleetScope(mobileKey: "unmanaged-out", mobileLeftOut: 2))
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(macsDay, saved: .whole, reach: .macs).map(\.switchedSinceRun),
+            [nil], "the Macs could not be scoped")
+
+        // A security share the day counted over every device left nothing out of it.
+        let wholeShare = day(marker: RecordedFleetScope(
+            macsKey: "unmanaged-out", securityWholeFleet: true, macsLeftOut: 3))
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(wholeShare, saved: .whole, reach: .security)
+                .map(\.switchedSinceRun), [nil])
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(wholeShare, saved: FleetScope(excludesUnmanaged: true),
+                                      reach: .security).map(\.switchedSinceRun),
+            [true], "turned on since the run, which counted the whole fleet")
+
+        // A figure that counts every device says so while the setting is on, whatever the day.
+        let whenOn = FleetScopeNote.forMetric(
+            .securityCloudDevices, label: "Security Cloud devices", summary: unknown,
+            saved: FleetScope(excludesUnmanaged: true))
+        XCTAssertEqual(whenOn.count, 1, "the setting is on now, so the whole-fleet note stands")
+
+        // What a School run writes (no key at all) reads back as unknown, not as left out.
+        let written = try JSONDecoder().decode(
+            RecordedFleetScope.self, from: JSONEncoder().encode(RecordedFleetScope(key: nil)))
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(day(marker: written), saved: .whole).map(\.switchedSinceRun),
+            [nil])
+    }
+
     func testTheTrendsSavedScopeIsReadAgainAfterARefresh() throws {
         XCTAssertNotEqual(
             TrendsView.savedScopeKey("k", reloads: 0), TrendsView.savedScopeKey("k", reloads: 1))

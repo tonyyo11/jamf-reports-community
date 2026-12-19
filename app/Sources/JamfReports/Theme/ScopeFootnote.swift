@@ -51,6 +51,14 @@ struct ScopeFootnote: View {
         .preferredColorScheme(.dark)
 }
 
+#Preview("Config unreadable") {
+    ScopeFootnote(note: FleetScopeNote(macsLeftOut: nil))
+        .padding()
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Whole-fleet figures") {
     ScopeFootnote(note: .wholeFleet(["Compliance posture", "Extension attributes"]))
         .padding()

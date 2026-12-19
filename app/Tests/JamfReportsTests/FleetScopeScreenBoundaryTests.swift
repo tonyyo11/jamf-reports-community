@@ -101,6 +101,41 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertEqual(offenders, [], "read the scope through ScreenLoad.scope(of:stillCurrent:)")
     }
 
+    /// Overview reads the saved scope inside its live-sections read, so the end of a config save
+    /// or a collect (each raises `overviewReloadCount`) has to restart that read, as it does for
+    /// Trends, Fleet and the School overview. `saveConfig` raising the count is the store's own
+    /// (`WorkspaceStore.swift`, "Re-saving drops the orphaned sequence items"); this covers the
+    /// key the read restarts on, with `noteBackgroundRunEnded` standing in for the bump.
+    func testOverviewReadsItsSavedScopeAgainWhenTheReloadCountMoves() throws {
+        let store = liveStore()
+        let before = OverviewView.liveTaskKey(
+            health: store.overviewHealthLoadKey, loaded: true, sections: "devices")
+        store.noteBackgroundRunEnded(for: profile)
+        XCTAssertNotEqual(
+            before,
+            OverviewView.liveTaskKey(
+                health: store.overviewHealthLoadKey, loaded: true, sections: "devices"))
+        // The wiring: the id is built from that key, and the live read restarts on the id.
+        func code(_ file: String) throws -> String {
+            try String(
+                contentsOf: URL(fileURLWithPath: #filePath)
+                    .deletingLastPathComponent().deletingLastPathComponent()
+                    .deletingLastPathComponent()
+                    .appendingPathComponent("Sources/JamfReports/Views/\(file)"),
+                encoding: .utf8)
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+        }
+        let body = try XCTUnwrap(code("OverviewView+Layout.swift")
+            .components(separatedBy: "var liveTaskID").last?
+            .components(separatedBy: "static func liveTaskKey").first)
+        XCTAssertTrue(
+            body.contains("health: workspace.overviewHealthLoadKey"),
+            "the live task's id is built from the key every other screen reloads on")
+        XCTAssertTrue(try code("OverviewView.swift").contains(".task(id: liveTaskID)"))
+    }
+
     // MARK: Links from whole-fleet figures
 
     /// A figure that counts every device opens a list that does too: the list's own switch

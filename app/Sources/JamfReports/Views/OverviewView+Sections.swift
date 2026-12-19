@@ -304,15 +304,16 @@ extension OverviewView {
 #Preview("Overview: Mobile Devices") { overviewSectionPreview(.mobileDevices) }
 #Preview("Overview: Score Cards") { overviewSectionPreview(.scoreCards) }
 #Preview("Overview: Active card, Macs not counted") { activeCardNotCountedPreview() }
+#Preview("Overview: Active detail hint") { activeDetailHintPreview() }
 
 /// The Active card for a day whose ages leave Macs uncounted (no usable date or Jamf binary),
 /// which the demo fleet never does, so "Overview: Score Cards" never shows the caption. Each tile
 /// has its own two days of `staleAges` (12 stale of 524 Macs), so the figure and the caption come
 /// from `unagedMacs` as in a live workspace: none, one and three Macs not counted. Tile layout in
-/// English at the 285 pt of the two-column grid at `minSupportedWidth`; the Button and the health
-/// chrome the Overview adds are not drawn.
+/// the 285 pt of the two-column grid at `minSupportedWidth` (`LocalizationLayoutTests` draws it in
+/// every language); the Button and the health chrome the Overview adds are not drawn.
 @MainActor
-private func activeCardNotCountedPreview() -> some View {
+func activeCardNotCountedPreview() -> some View {
     let rule = StaleRule(days: 30)
     func day(_ date: String, stale: Int, unaged: Int) -> DailySummary {
         let json = """
@@ -349,6 +350,39 @@ private func activeCardNotCountedPreview() -> some View {
         tile(unaged: 3)
     }
     .padding(16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The line under the Active drill-down's chart at `minSupportedWidth`: the hint beside the
+/// buttons `relatedDestinations` gives it, inside the detail page's side padding. The four
+/// hints are a day that counted only Macs with a date (the first two) and one that counted every
+/// Mac not stale, each under the default basis and a custom one. It repeats the row's `HStack`
+/// and footnote style from `metricDetail`, so a change to either is made in both.
+@MainActor
+func activeDetailHintPreview() -> some View {
+    let rules = [StaleRule(days: 30), StaleRule(days: 30, basis: [.checkIn, .contact])]
+    let buttons = OverviewView.relatedDestinations(for: .activeDevices, shown: 512)
+    return VStack(alignment: .leading, spacing: 16) {
+        ForEach([true, false], id: \.self) { dated in
+            ForEach(rules.indices, id: \.self) { index in
+                HStack {
+                    Text(OverviewView.activeDevicesHint(rule: rules[index], dated: dated))
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Text.tertiary(.standard))
+                    Spacer()
+                    ForEach(buttons) { destination in
+                        PNPButton(
+                            title: destination.title, icon: destination.tab.sfSymbol, size: .sm
+                        ) {}
+                    }
+                }
+            }
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .padding(.vertical, 16)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)
