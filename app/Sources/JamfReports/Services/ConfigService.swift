@@ -184,6 +184,9 @@ struct ConfigSaveReport: Equatable, Sendable {
     var droppedComments = false
     /// A block the save rewrote held a line the reader did not read, which it does not keep.
     var droppedUnreadLines = false
+    /// Blocks the save removed that the file also held an earlier copy of; the earlier copy goes
+    /// with the last one.
+    var droppedEarlierCopyOf: [String] = []
     /// Key paths of settings the app no longer reads (`ConfigSchema.retiredKeys`) that the
     /// save removed from a block it rewrote.
     var removedRetiredKeys: [String] = []
@@ -194,7 +197,8 @@ struct ConfigSaveReport: Equatable, Sendable {
     var notes: [String] {
         var lines = keptBlocks.map { key in
             key == "devices"
-                ? ConfigService.ConfigError.notASettingsBlock(key).errorDescription ?? key
+                // The save wrote the other keys: only this block's switch was not saved.
+                ? L("devices in config.yaml is not a set of settings, so it was left as typed and the “Leave unmanaged devices out” switch was not saved. Write its settings indented under \"devices:\", or remove that line.")
                 : L("\(key) in config.yaml is not a list, so it was left as typed and nothing was written to it. Write each entry as a \"- name:\" list item so the app can read and edit it.")
         }
         if !removedRetiredKeys.isEmpty {
@@ -212,6 +216,9 @@ struct ConfigSaveReport: Equatable, Sendable {
         }
         if droppedUnreadLines {
             lines.append(L("Lines this screen could not read inside the blocks it edits are not kept. A copy of the file as it was is at \(copy)."))
+        }
+        for key in droppedEarlierCopyOf {
+            lines.append(L("An earlier copy of \(key) in config.yaml was removed with the last one. A copy of the file as it was is at \(copy)."))
         }
         return lines
     }
@@ -259,9 +266,8 @@ struct ConfigFileStamp: Equatable, Sendable {
     func matches(_ url: URL) -> Bool {
         let now = Self.of(url)
         if now.modified == modified && now.size == size { return true }
-        guard let digest, let text = try? ConfigLoader.readText(at: url) else {
-            return false
-        }
+        guard let digest, let text = try? ConfigLoader.readText(at: url, followSymlinks: false)
+        else { return false }
         return Self.digest(text) == digest
     }
 
@@ -356,7 +362,17 @@ enum ConfigService {
     ) throws -> SavedConfig {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectSymlinkDestination(url)
-        if let stamp, !stamp.matches(url) { throw ConfigError.changedOnDisk }
+        if let stamp, !stamp.matches(url) {
+            // A second hard link fails the digest read too: say what the file is, not that it moved.
+            do {
+                _ = try ConfigLoader.readData(at: url, followSymlinks: false)
+            } catch let error as ConfigLoader.LoadError {
+                if case .linked = error { throw error }
+            } catch {
+                // Any other failure is what `changedOnDisk` already says.
+            }
+            throw ConfigError.changedOnDisk
+        }
 
         let manager = FileManager.default
         let directory = url.deletingLastPathComponent()
@@ -365,7 +381,8 @@ enum ConfigService {
 
         var document: YAMLCodec.YAMLDocument
         if manager.fileExists(atPath: url.path) {
-            document = try YAMLCodec.decode(ConfigLoader.readText(at: url))
+            document = try YAMLCodec.decode(
+                ConfigLoader.readText(at: url, followSymlinks: false))
             try rejectCredentialKeys(in: document.root)
         } else if let existingDocument {
             document = existingDocument
@@ -421,13 +438,13 @@ enum ConfigService {
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectSymlinkDestination(url)
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let directory = url.deletingLastPathComponent()
+        try WorkspacePaths.createFolder(directory, inside: directory)
 
         var stamp = ConfigFileStamp.of(url)
         var document = YAMLCodec.emptyDocument()
         if FileManager.default.fileExists(atPath: url.path) {
-            let text = try ConfigLoader.readText(at: url)
+            let text = try ConfigLoader.readText(at: url, followSymlinks: false)
             stamp.digest = ConfigFileStamp.digest(text)
             document = try YAMLCodec.decode(text)
             try rejectCredentialKeys(in: document.root)
@@ -475,11 +492,21 @@ enum ConfigService {
         let rewritten = YAMLCodec.replacedLines(
             document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed)
         report.droppedComments = YAMLCodec.hasComment(document, onLines: rewritten)
-        report.droppedUnreadLines = document.parseNotes.contains { note in
-            note.isUnread && rewritten.contains { $0.contains(note.line) }
+        // One set of the rewritten lines, so each note is a lookup and not a pass over every range
+        // (a file of repeated `devices:` lines has one range per copy).
+        let rewrittenLines = rewritten.reduce(into: IndexSet()) {
+            $0.insert(integersIn: $1.lowerBound..<($1.upperBound + 1))
         }
+        report.droppedUnreadLines = document.parseNotes.contains {
+            $0.isUnread && rewrittenLines.contains($0.line)
+        }
+        // Removing a block removes every copy of it, but the encoder keeps an earlier copy of a
+        // block it only rewrites: what was typed in that copy has no other home.
+        let lines = document.originalText.components(separatedBy: .newlines)
+        report.droppedEarlierCopyOf = removed
+            .filter { YAMLCodec.topLevelBlockRanges(of: $0, in: lines).count > 1 }.sorted()
         if report.droppedComments || report.droppedUnreadLines
-            || !report.removedRetiredKeys.isEmpty {
+            || !report.droppedEarlierCopyOf.isEmpty || !report.removedRetiredKeys.isEmpty {
             report.backupName = try backUp(url)?.lastPathComponent
         }
     }
@@ -582,11 +609,13 @@ enum ConfigService {
         guard manager.fileExists(atPath: url.path) else { return nil }
         let directory = url.deletingLastPathComponent()
         let prefix = url.lastPathComponent + ".bak-"
-        let text = scrubbedForBackup(try ConfigLoader.readData(at: url))
+        // The file itself: a link at its name would copy another file's text into this folder.
+        let text = scrubbedForBackup(try ConfigLoader.readData(at: url, followSymlinks: false))
         let copies = try backupNames(in: directory, prefix: prefix)
         var backup: URL
         if let same = copies.sorted().last(where: {
-            (try? ConfigLoader.readData(at: directory.appendingPathComponent($0))) == text
+            (try? ConfigLoader.readData(
+                at: directory.appendingPathComponent($0), followSymlinks: false)) == text
         }) {
             backup = directory.appendingPathComponent(same)
         } else {
@@ -693,7 +722,7 @@ enum ConfigService {
     /// What `scrubbedForBackup` took out of the copy at `backup`, worded for a note: the webhook
     /// URL and the timestamp authority address. Empty when neither was there.
     static func backupOmissions(_ backup: URL) -> [String] {
-        let text = (try? ConfigLoader.readText(at: backup)) ?? ""
+        let text = (try? ConfigLoader.readText(at: backup, followSymlinks: false)) ?? ""
         return [("notify.url", L("webhook URL")), ("output.timestamp_authority",
                                                 L("timestamp authority address"))]
             .filter { text.contains("# \($0.0) removed from this copy") }.map(\.1)

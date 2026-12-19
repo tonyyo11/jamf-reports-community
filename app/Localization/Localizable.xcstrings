@@ -39256,6 +39256,52 @@
         }
       }
     },
+    "An earlier copy of %@ in config.yaml was removed with the last one. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine frühere Kopie von %@ in config.yaml wurde zusammen mit der letzten entfernt. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "An earlier copy of %1$@ in config.yaml was removed with the last one. A copy of the file as it was is at %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha eliminado una copia anterior de %@ en config.yaml junto con la última. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une copie antérieure de %@ dans config.yaml a été supprimée avec la dernière. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una copia precedente di %@ in config.yaml è stata rimossa insieme all’ultima. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%@の以前のコピーは、最後のコピーとともに削除されました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma cópia anterior de %@ no config.yaml foi removida junto com a última. Uma cópia do arquivo como estava fica em %@."
+          }
+        }
+      }
+    },
     "An empty backup cannot be diffed" : {
       "localizations" : {
         "de" : {
@@ -177822,6 +177868,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dispositivos"
+          }
+        }
+      }
+    },
+    "devices in config.yaml is not a set of settings, so it was left as typed and the “Leave unmanaged devices out” switch was not saved. Write its settings indented under \"devices:\", or remove that line." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "devices in config.yaml ist kein Satz von Einstellungen und wurde daher unverändert gelassen; der Schalter „Nicht verwaltete Geräte ausschließen“ wurde nicht gespeichert. Schreiben Sie die Einstellungen eingerückt unter „devices:“ oder entfernen Sie diese Zeile."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "devices en config.yaml no es un conjunto de ajustes, así que se ha dejado tal como estaba y el interruptor «Excluir dispositivos no gestionados» no se ha guardado. Escriba sus ajustes con sangría bajo “devices:”, o elimine esa línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "devices dans config.yaml n’est pas un ensemble de réglages ; il a été laissé tel quel et le commutateur « Exclure les appareils non gérés » n’a pas été enregistré. Écrivez ses réglages en retrait sous « devices: », ou supprimez cette ligne."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "devices in config.yaml non è un insieme di impostazioni, quindi è stato lasciato com’era e l’interruttore «Escludi i dispositivi non gestiti» non è stato salvato. Scrivere le impostazioni con rientro sotto \"devices:\", oppure rimuovere quella riga."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlのdevicesは設定のまとまりではないため、入力されたまま残し、「管理対象外のデバイスを除外」のスイッチは保存されていません。設定を“devices:”の下にインデントして記述するか、その行を削除してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "devices no config.yaml não é um conjunto de configurações, então foi mantido como digitado e a opção “Excluir dispositivos não gerenciados” não foi salva. Escreva as configurações com recuo sob “devices:” ou remova essa linha."
           }
         }
       }

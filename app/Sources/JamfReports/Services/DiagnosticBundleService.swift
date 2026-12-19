@@ -1108,7 +1108,10 @@ enum DiagnosticBundleService {
         if isSymlink(configURL) {
             return [.skipped(path: "config.yaml", reason: "symlink — skipped")]
         }
-        guard let data = try? ConfigLoader.readData(at: configURL) else {
+        // No-follow as well: the check above and this read are two steps, and a second hard link
+        // is a way to another file's text that `isSymlink` does not see. These bytes go in a
+        // bundle.
+        guard let data = try? ConfigLoader.readData(at: configURL, followSymlinks: false) else {
             return [.skipped(path: "config.yaml", reason: "could not read config")]
         }
         var content = String(decoding: data, as: UTF8.self)

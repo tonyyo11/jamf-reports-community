@@ -432,6 +432,13 @@ versions in this repository map to git tags.
 - A PDF report that came out empty or not as a PDF (WebKit can report a print done when it stalls under load) now fails the export and logs why, instead of being saved and listed as a report.
 - `jamf-reports collect --profile <name>` for a Jamf School login that has no workspace yet is no longer refused as a Jamf School profile: it creates the workspace and collects School data on that first run, and `schedules add` and a schedule's first run accept such a login the same way. A Jamf Protect or Jamf Security Cloud login with no workspace is still refused before any folder is created.
 - A collect where every Jamf Pro source failed with exit code 2 now exits 1, not 7, when the only sources skipped as not due are Platform API, Jamf Protect or Jamf Security Cloud ones that run as a login of their own: that skip says nothing about the Jamf Pro login. A source skipped as not due on the Jamf Pro login itself still leaves the run partial.
+- Saving to config.yaml checks the file before it reads or copies it, and refuses one that is not an ordinary file, with a message that says so.
+- Turning **Leave unmanaged devices out** off keeps a copy of config.yaml, and says where, when it removes an earlier copy of the `devices` block along with the last one.
+- Saving over a config.yaml that repeats one key thousands of times no longer slows down in step with the square of the repeats.
+- A `devices` block in config.yaml that is not a set of settings now says that only the **Leave unmanaged devices out** switch was not saved, as the rest of the save was written.
+- A name typed on a screen and saved as a key in config.yaml (an extension attribute, sheet or column name) is written so that it reads back as one entry, whatever characters it holds. The folder the app creates when a settings block is the first thing saved is private to you.
+- When a compliance file is there but cannot be read, the log names the file and says the left-out Macs were placed by the inventory rows alone, for Fleet Drift and for the Protect match.
+- The screens read config.yaml as UTF-8 text only, as the report does: one in another encoding is skipped with a message, where the screens could read a device scope the report would not load.
 
 ## [2.12.0] - 2026-11-23
 
