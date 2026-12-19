@@ -9,9 +9,12 @@ import Foundation
 
 extension HtmlReport {
 
-    /// "42 devices · 30 iPad · 12 iPhone", the group's headline.
-    func mobileHeadline(_ mobile: MobileFleetService.Snapshot) -> [String] {
-        guard mobile.totalDevices > 0 else { return [] }
+    /// "42 devices · 30 iPad · 12 iPhone", the group's headline. With every device left out by
+    /// the scope it says so instead of going blank: a kept count of zero is measured.
+    func mobileHeadline(_ mobile: MobileFleetService.Snapshot, leftOut: Int? = nil) -> [String] {
+        guard mobile.totalDevices > 0 else {
+            return leftOut.flatMap { $0 > 0 ? [Self.allMobileLeftOut($0)] : nil } ?? []
+        }
         let f = HtmlSectionFormatters.self
         var parts = [f.plural(mobile.totalDevices, "device")]
         if mobile.iPadCount > 0 { parts.append("\(mobile.iPadCount) iPad") }
@@ -28,6 +31,7 @@ extension HtmlReport {
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard let mobile, mobile.totalDevices > 0 else {
+            if let leftOut, leftOut > 0 { return .omitted(Self.allMobileLeftOut(leftOut)) }
             return .omitted(mobileAbsenceReason(mobile))
         }
         let total = mobile.totalDevices
@@ -109,6 +113,12 @@ extension HtmlReport {
 
     /// Why the report has no mobile section: nothing collected (with the recorded cause of the
     /// last failed attempt, if there is one) or a snapshot that lists no device.
+    /// Why the section is empty when the scope left every mobile device out (Decision 6).
+    private static func allMobileLeftOut(_ count: Int) -> String {
+        count == 1 ? "the 1 mobile device is unmanaged and left out"
+            : "all \(count) mobile devices are unmanaged and left out"
+    }
+
     private func mobileAbsenceReason(_ mobile: MobileFleetService.Snapshot?) -> String {
         let collected = mobile?.sourceDates[MobileFleetService.deviceKind] != nil
             || !(mobile?.richDevices.isEmpty ?? true)

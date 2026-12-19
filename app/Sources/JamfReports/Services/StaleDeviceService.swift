@@ -152,9 +152,9 @@ struct StaleDeviceService: Sendable {
         }
         let records = split.kept
         guard !records.isEmpty else {
-            // Preserve dataCollectedDate so cacheSource reflects collection time
-            // even when no devices have been inventoried yet.
-            guard let collected = dataCollectedDate else { return .empty }
+            // Preserve dataCollectedDate so cacheSource reflects collection time even when no
+            // devices have been inventoried yet. The left-out Macs, the note and the binary-missing
+            // count are measured with or without a date (Decision 6).
             let base = Snapshot.empty
             return Snapshot(
                 totalDevices: base.totalDevices,
@@ -162,7 +162,7 @@ struct StaleDeviceService: Sendable {
                 devicesByTier: base.devicesByTier,
                 sourceFile: nil,
                 snapshotDate: nil,
-                dataCollectedDate: collected,
+                dataCollectedDate: dataCollectedDate,
                 staleBasis: staleBasis,
                 binaryMissingCount: binaryMissing,
                 macsLeftOut: split.leftOut,

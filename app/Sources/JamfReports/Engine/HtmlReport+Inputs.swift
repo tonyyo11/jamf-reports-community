@@ -101,6 +101,14 @@ extension HtmlReport {
         var complianceRows: [[String: Any]] { keptDeviceCompliance ?? deviceCompliance }
         var interventionRows: [[String: Any]] { interventionComputers ?? computers }
         var agentFleetDevices: Int { wholeFleetDevices ?? totalDevices }
+        /// The Macs the header names. With the switch on and a count this run, the kept total, a
+        /// measured zero included (Decision 6); else the first positive source, the stored
+        /// summary's total last.
+        var macCount: Int? {
+            if let kept = scopeRun?.keptMacs { return kept }
+            return [macRows.count, totalDevices, summaries.last?.totalDevices ?? 0]
+                .first { $0 > 0 }
+        }
         /// The binary-missing Macs the stale figure includes.
         var staleIncludedBinaryMissing: Int { keptBinaryMissingCount ?? binaryMissingCount }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.

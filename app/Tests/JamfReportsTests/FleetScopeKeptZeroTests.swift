@@ -1,0 +1,201 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// A kept count of zero is measured, not absent (unmanaged-exclusion design, Decision 6). Every
+/// Mac or mobile device of the fleet-scope fixture is made unmanaged, so the switch leaves none
+/// of that kind and each surface still has to say so: it never falls back to an older or
+/// whole-fleet number and never says there is no data.
+@MainActor
+final class FleetScopeKeptZeroTests: XCTestCase {
+
+    private var fixture: FleetScopeWorkspace!
+    private let profile = "fleetscopekeptzero"
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        fixture = try FleetScopeWorkspace(profile: profile, test: self)
+    }
+
+    /// The summary the engine writes with the switch off, one day before the run under test: an
+    /// older summary that holds every Mac.
+    private func writeOlderWholeFleetSummary() throws {
+        let earlier = FleetScopeWorkspace.day.addingTimeInterval(-86_400)
+        try fixture.install(day: earlier)
+        try fixture.writeSummary(config: "", day: earlier)
+    }
+
+    // MARK: 20: the HTML header's Mac count
+
+    func testTheHeaderCountsAMeasuredZeroNotAnOlderSummarysTotal() throws {
+        try writeOlderWholeFleetSummary()
+        try fixture.install(allMacsOut: true)
+        let (report, scoped) = try fixture.inputs()
+        XCTAssertEqual(scoped.scopeRun?.keptMacs, 0, "set up: every Mac is left out")
+        XCTAssertEqual(scoped.summaries.last?.totalDevices, 30, "set up: an older summary holds 30")
+        let macs = report.headerFacts(scoped, profile: "scope").first { $0.label == "Macs" }
+        XCTAssertEqual(macs?.value, "0", "this run measured no kept Mac")
+    }
+
+    func testTheHeaderStillFallsBackToTheSummaryWhenThisRunHasNoMacCount() throws {
+        try writeOlderWholeFleetSummary()
+        for kind in ["computers", "device-compliance", "security", "overview"] {
+            try FileManager.default.removeItem(at: fixture.dataDir.appendingPathComponent(kind))
+        }
+        let (report, scoped) = try fixture.inputs()
+        XCTAssertNil(scoped.scopeRun?.keptMacs)
+        let macs = report.headerFacts(scoped, profile: "scope").first { $0.label == "Macs" }
+        XCTAssertEqual(macs?.value, "30", "no count this run: the stored total is all there is")
+    }
+
+    // MARK: 22: the mobile section
+
+    func testAMobileSectionWithEveryDeviceLeftOutSaysSoNotThatTheSnapshotListsNone() throws {
+        try fixture.install(allMobileOut: true)
+        let (report, scoped) = try fixture.inputs()
+        XCTAssertEqual(scoped.mobile?.totalDevices, 0, "set up: none kept")
+        XCTAssertEqual(scoped.mobileLeftOut, 10)
+        let block = report.buildMobileFleet(scoped.mobile, leftOut: scoped.mobileLeftOut)
+        let reason = try XCTUnwrap(block.omission)
+        XCTAssertFalse(reason.contains("lists no devices"), reason)
+        XCTAssertTrue(reason.contains("10") && reason.contains("left out"), reason)
+        let headline = report.groupSummary(.mobile, shown: [.mobileFleet], inputs: scoped)
+        XCTAssertTrue(headline.contains("10") && headline.contains("left out"), headline)
+    }
+
+    func testAnEmptyMobileSnapshotStillSaysItListsNoDevices() throws {
+        try fixture.install()
+        try fixture.write("mobile-devices-list", rows: [])
+        let (report, scoped) = try fixture.inputs()
+        XCTAssertNil(scoped.mobileLeftOut, "set up: no device was left out")
+        let reason = try XCTUnwrap(
+            report.buildMobileFleet(scoped.mobile, leftOut: scoped.mobileLeftOut).omission)
+        XCTAssertTrue(reason.contains("lists no devices"), reason)
+        XCTAssertEqual(report.groupSummary(.mobile, shown: [.mobileFleet], inputs: scoped), "")
+    }
+
+    // MARK: 36: the coverage line
+
+    private func device(_ key: String, _ platform: DevicePlatform, managed: Bool?) -> FleetDevice {
+        var device = FleetDevice(
+            key: key, source: platform == .macOS ? .jamfProComputer : .jamfProMobile,
+            platform: platform, name: key, sourceID: key, collected: FleetScopeWorkspace.day)
+        device.readings[.managed] = FleetDevice.onOff(managed)
+        device.layers[.securityCloud] = .record
+        return device
+    }
+
+    private func coverage(_ devices: [FleetDevice]) -> SecurityCoverage.Result {
+        SecurityCoverage.compute(
+            devices: devices, counted: [.securityCloud], inventory: .jamfPro, protect: nil,
+            securityCloud: nil, withheld: [:], dates: .init(), layerHistory: [],
+            scope: FleetScopeWorkspace.on)
+    }
+
+    func testACoverageLineWithEveryDeviceLeftOutKeepsItsLeftOutFigure() throws {
+        let devices = [
+            device("m1", .macOS, managed: false), device("m2", .macOS, managed: false),
+            device("i1", .iOS, managed: false),
+        ]
+        let result = coverage(devices)
+        let macs = try XCTUnwrap(result.macs, "every Mac is left out: the line says so")
+        XCTAssertEqual(macs.devices.count, 0)
+        XCTAssertEqual(macs.leftOut?.count, 2)
+        let mobile = try XCTUnwrap(result.mobile)
+        XCTAssertEqual(mobile.devices.count, 0)
+        XCTAssertEqual(mobile.leftOut?.count, 1)
+    }
+
+    func testACoverageLineWithNoDeviceAtAllIsStillNothing() {
+        let result = coverage([])
+        XCTAssertNil(result.macs)
+        XCTAssertNil(result.mobile)
+    }
+
+    // MARK: 37: a recount of zero kept Macs
+
+    func testZeroKeptMacsCarryNoWholeFleetControlCountsOnTheSecurityPostureScreen() throws {
+        try fixture.install(allMacsOut: true)
+        let posture = SecurityPostureService.load(profile: profile, scope: FleetScopeWorkspace.on)
+        XCTAssertEqual(posture.totalDevices, 0, "set up: the rows recounted zero kept Macs")
+        XCTAssertEqual(posture.scopeNote?.macsLeftOut, 30)
+        XCTAssertNil(posture.fileVaultEncrypted, "no kept Mac reported it")
+        XCTAssertNil(posture.sipEnabled)
+        XCTAssertNil(posture.firewallEnabled)
+        XCTAssertNil(posture.gatekeeperEnabled)
+    }
+
+    /// The seam every reader of the summary counts goes through: the Security Posture screen, the
+    /// HTML report's shares and the workbook's Security tabs.
+    func testCountsBuiltOverZeroMacsReportNoOnCountAndFallBackOnlyWhenThereAreNone() {
+        let none = SecurityFleetCounts.build(
+            totalDevices: 0, onCounts: [.fileVault: 0, .sip: 0], devices: [], hardware: [:],
+            policy: .default)
+        XCTAssertNil(none.onCount(.fileVault, reported: 25), "no kept Mac reported it")
+        XCTAssertNil(none.summaryPct(.fileVault, reported: 83.3, reportedOn: 25))
+        XCTAssertEqual(none.onCount(.gatekeeper, reported: 7), 7, "no count for it: the report's own")
+        XCTAssertEqual(SecurityFleetCounts.empty.onCount(.fileVault, reported: 25), 25)
+    }
+
+    func testTheWholeFleetCountsStillReadWhenTheSwitchIsOff() throws {
+        try fixture.install(allMacsOut: true)
+        let posture = SecurityPostureService.load(profile: profile, scope: .whole)
+        XCTAssertEqual(posture.totalDevices, 30)
+        XCTAssertNotNil(posture.fileVaultEncrypted)
+    }
+
+    // MARK: 39: the stale service with no collection date
+
+    private func record(_ id: String, managedState: String) -> DeviceInventoryRecord {
+        var record = DeviceInventoryRecord.empty(id: id, source: "test")
+        record.name = id
+        record.managedState = managedState
+        record.daysSinceContact = 5
+        return record
+    }
+
+    func testNoCollectionDateStillReportsTheMacsTheScopeLeftOut() {
+        let records = (1...3).map { record("u\($0)", managedState: "Unmanaged") }
+        let snapshot = StaleDeviceService.snapshot(
+            from: records, dataCollectedDate: nil, scope: FleetScopeWorkspace.on)
+        XCTAssertEqual(snapshot.totalDevices, 0)
+        XCTAssertEqual(snapshot.macsLeftOut, 3)
+        XCTAssertEqual(snapshot.scopeNote?.macsLeftOut, 3)
+    }
+
+    func testNoCollectionDateAndNoRecordsIsStillAnEmptyResultWithTheSwitchOff() {
+        let snapshot = StaleDeviceService.snapshot(from: [], dataCollectedDate: nil, scope: .whole)
+        XCTAssertEqual(snapshot.totalDevices, 0)
+        XCTAssertEqual(snapshot.macsLeftOut, 0)
+        XCTAssertNil(snapshot.scopeNote)
+        XCTAssertNil(snapshot.dataCollectedDate)
+    }
+
+    // MARK: A3: whether the environment has Macs
+
+    private func summary(macs: Int, mobile: Int?, scope: RecordedFleetScope?) -> DailySummary {
+        DailySummary(
+            date: "2026-12-17", totalDevices: macs, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            mobileDeviceCount: mobile, fleetScope: scope)
+    }
+
+    func testAFleetWhoseMacsAreAllLeftOutStillHasMacs() {
+        let allOut = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security", macsLeftOut: 12)
+        let today = summary(macs: 0, mobile: 30, scope: allOut)
+        XCTAssertEqual(EnvironmentComposition(summary: today), .mixed, "Macs left out are Macs")
+        XCTAssertEqual(
+            EnvironmentComposition(summary: today, previous: today), .mixed,
+            "Macs left out are Macs: the Overview must not say there are none")
+        XCTAssertTrue(EnvironmentComposition(summary: today, previous: today).allowsMacs)
+    }
+
+    func testAFleetWithNoMacsAtAllIsStillMobileOnly() {
+        let none = RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 0)
+        let today = summary(macs: 0, mobile: 30, scope: none)
+        XCTAssertEqual(EnvironmentComposition(summary: today, previous: today), .mobileOnly)
+        let plain = summary(macs: 0, mobile: 30, scope: nil)
+        XCTAssertEqual(EnvironmentComposition(summary: plain, previous: plain), .mobileOnly)
+    }
+}

@@ -404,6 +404,11 @@ Each decision gives the options, the recommendation first, and where the recomme
         under Outreach".
     *   A kept count of zero is measured, not unmeasured: "all N Macs are unmanaged and left out"
         (Mac figures nil, marker and left-out count written), and likewise for mobile.
+        Every reader keeps that zero: the HTML header names the kept Mac total (an older summary's
+        total is read only when this run has no count), counts built over zero kept Macs report
+        nothing in place of the whole fleet's counts, and the coverage line, the mobile section and
+        the stale screen still say how many were left out. Whether an environment has Macs is a
+        whole-fleet fact, so a fleet whose Macs are all unmanaged is never read as mobile only.
 *   **B.** Show 0 or 100%. Fails "absent is not zero".
 
 ### Decision 7: collect planning and scans stay unfiltered

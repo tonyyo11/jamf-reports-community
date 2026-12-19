@@ -28,7 +28,7 @@ enum EnvironmentComposition: Equatable, Sendable {
             self = .unknown
             return
         }
-        let macs = summary.totalDevices > 0
+        let macs = Self.hasMacs(summary)
         let mobile = summary.mobile != nil || (summary.mobileDeviceCount ?? 0) > 0
         switch (macs, mobile) {
         case (true, true): self = .mixed
@@ -39,8 +39,14 @@ enum EnvironmentComposition: Equatable, Sendable {
                 self = .unknown
                 return
             }
-            self = previous.totalDevices > 0 ? .mixed : .mobileOnly
+            self = Self.hasMacs(previous) ? .mixed : .mobileOnly
         }
+    }
+
+    /// Whether the day's fleet holds Macs. Presence is the whole fleet: a Mac the unmanaged
+    /// scope left out is still a Mac, so a day whose kept count is zero still has them.
+    private static func hasMacs(_ summary: DailySummary) -> Bool {
+        summary.totalDevices > 0 || (summary.fleetScope?.macsLeftOut ?? 0) > 0
     }
 
     /// Mac sections and cards are offered unless the environment is known to have no Macs.
