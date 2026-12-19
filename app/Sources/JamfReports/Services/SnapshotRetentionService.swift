@@ -89,7 +89,7 @@ enum SnapshotRetentionService {
               let workspace = ProfileService.workspaceURL(for: profile) else { return 0 }
         // A retention change another Mac made to a shared config.yaml archives, never deletes.
         let config = SharedConfigPin.effectiveRetention(
-            loadRetentionConfig(workspace: workspace),
+            loadRetentionConfig(workspace: workspace, onLine: onLine),
             check: SharedConfigPin.check(profile: profile))
         let pol = policy(from: config)
         guard pol.isActive else { return 0 }
@@ -168,11 +168,22 @@ enum SnapshotRetentionService {
             reportsFolder: true)
     }
 
-    static func loadRetentionConfig(workspace: URL) -> RetentionConfig? {
-        let configURL = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: configURL.path),
-              let config = try? ConfigLoader.load(from: configURL) else { return nil }
-        return config.retention
+    static func loadRetentionConfig(
+        workspace: URL, onLine: @Sendable (CLIBridge.LogLine) -> Void = CLIBridge.noOpOnLine
+    ) -> RetentionConfig? {
+        // An unreadable config.yaml reads as no retention policy, which is off: nothing is removed.
+        let effect = "retention stays off and no snapshots are removed"
+        return ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"), defaultsEffect: effect,
+            warn: { effect, reason in
+                AppLogger.collect.warning("""
+                    config.yaml could not be read, so \(effect, privacy: .public): \
+                    \(reason, privacy: .private)
+                    """)
+                onLine(.init(timestamp: Date(), level: .warn, text: "[warn] retention: "
+                    + "config.yaml could not be read, so \(effect): "
+                    + ConfigSchema.displayText(reason)))
+            })?.retention
     }
 
     // MARK: - Core sweep (testable with explicit dirs)

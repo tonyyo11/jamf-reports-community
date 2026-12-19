@@ -13,9 +13,9 @@ import Foundation
 enum NotifyConfigLoader {
     static func load(profile: String) -> NotifyConfig {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return NotifyConfig() }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else { return NotifyConfig() }
-        return (try? ConfigLoader.load(from: url))?.notify ?? NotifyConfig()
+        return ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "notifications read as off")?.notify ?? NotifyConfig()
     }
 
     /// Only the `notify:` block of the config.yaml at `url`, for a config.yaml the full decode

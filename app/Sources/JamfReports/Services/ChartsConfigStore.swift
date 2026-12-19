@@ -25,9 +25,9 @@ struct ChartsOptions: Sendable, Equatable {
 enum ChartsConfigLoader {
     static func load(profile: String) -> ChartsOptions {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return .defaults }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let charts = (try? ConfigLoader.load(from: url))?.charts
+        guard let charts = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the chart options read as their defaults")?.charts
         else { return .defaults }
         return ChartsOptions(
             savePNGs: charts.savePng ?? ChartsOptions.defaults.savePNGs,

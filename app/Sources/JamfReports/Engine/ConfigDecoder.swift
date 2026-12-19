@@ -1653,6 +1653,27 @@ enum ConfigLoader {
         return try load(from: url)
     }
 
+    /// `loadIfPresent` for a screen or a sweep that falls back to defaults by design. A file that
+    /// is there but does not load is not an absent one, so it gives nil with one warning that
+    /// names the effect (`defaultsEffect`, English) and the cause. A run that writes or removes
+    /// something refuses on that failure instead of calling this.
+    static func loadBestEffort(
+        from url: URL, defaultsEffect: String,
+        warn: (_ effect: String, _ reason: String) -> Void = { effect, reason in
+            AppLogger.collect.warning("""
+                config.yaml could not be read, so \(effect, privacy: .public): \
+                \(reason, privacy: .private)
+                """)
+        }
+    ) -> ReportConfig? {
+        do {
+            return try loadIfPresent(from: url)
+        } catch {
+            warn(defaultsEffect, error.englishDescription)
+            return nil
+        }
+    }
+
     static func load(from url: URL) throws -> ReportConfig {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LoadError.fileNotFound(url)

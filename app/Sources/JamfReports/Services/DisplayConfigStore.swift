@@ -5,10 +5,9 @@ import Foundation
 enum DisplayConfigLoader {
     static func percentFormat(profile: String) -> PercentFormat {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return .standard }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let config = try? ConfigLoader.load(from: url)
-        else { return .standard }
+        guard let config = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "percentages show one decimal") else { return .standard }
         return config.percentFormat
     }
 }
