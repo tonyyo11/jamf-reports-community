@@ -223,6 +223,24 @@ struct LocalizationCatalogTests {
         #expect(found == 24)
     }
 
+    private static func japanese(_ keyPrefix: String) -> [String] {
+        catalog.filter { $0.key.hasPrefix(keyPrefix) }.compactMap { $0.units["ja"]?.first?.value }
+    }
+
+    /// The claim's expiry is "まもなく" (shortly) or a phrase that already ends in 後, so a particle
+    /// after the placeholder reads "まもなくに". A tile's "better" is the change that was made,
+    /// as "worse" is 悪化, and not 良好 (a good state).
+    @Test func japaneseExpiryTakesNoParticleAndBetterIsAChange() {
+        let expiry = Self.japanese("Its claim expires %@.")
+        #expect(expiry.count == 1)
+        #expect(expiry.allSatisfy { !$0.contains("%@に") && !$0.contains("%@ に") })
+        for key in ["down %@, better", "up %@, better"] {
+            let values = Self.japanese(key)
+            #expect(values.count == 1, "\(key)")
+            #expect(values.allSatisfy { $0.hasSuffix("改善") && !$0.contains("良好") }, "\(key)")
+        }
+    }
+
     @Test func noXMLEntitiesOrPlaceholdersInTranslations() {
         var problems: [String] = []
         for entry in Self.translatable {
