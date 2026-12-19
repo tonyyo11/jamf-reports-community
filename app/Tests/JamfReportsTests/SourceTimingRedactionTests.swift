@@ -37,8 +37,10 @@ final class SourceTimingRedactionTests: XCTestCase {
         ]
         let (text, paths) = try await runComputers(lines)
         XCTAssertEqual(paths, ["/api/v1/{id}/computers-inventory/{id}/{id}"])
+        // "/42", not "42": the saved text also holds the run's clock time and measured seconds,
+        // which contain "42" in about one run in fifty.
         for secret in ["tenant-host", Self.tenant, "a1b2c3d4", Self.udid, "ABCD1234", "C02XYZ123",
-                       "serialNumber", "filter", "general.name", "https", "42"] {
+                       "serialNumber", "filter", "general.name", "https", "/42"] {
             XCTAssertFalse(text.contains(secret), "\(secret) reached the record")
         }
         let record = try SourceTiming.decoder().decode(SourceTiming.self, from: Data(text.utf8))
