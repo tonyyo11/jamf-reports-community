@@ -29,8 +29,8 @@ final class QolOpsScreensTests: XCTestCase {
         }
     }
 
-    func testPatchPNGExportIsCappedAtTwelveRows() {
-        XCTAssertEqual(PatchView.pngExportRowCap, 12)
+    func testPatchPNGExportIsCappedAtNineRows() {
+        XCTAssertEqual(PatchView.pngExportRowCap, 9)
     }
 
     func testJailbreakTileFilterListsWhatTheTileCounts() throws {

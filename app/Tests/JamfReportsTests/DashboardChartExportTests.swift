@@ -136,6 +136,16 @@ final class DashboardChartExportTests: XCTestCase {
                     source: source) { Color.clear })
             try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
         }
+        // The Patch Titles table at the most rows the export draws, under its footer.
+        let capped = Self.patchRows(PatchView.pngExportRowCap)
+        let cappedPNG = DashboardChartExport.png(
+            DashboardExportCanvas(
+                title: "Patch Titles", subtitle: "Fleet patch compliance summary",
+                footnote: nil, source: FigureSource.named(FigureSource.jamfCLI, demo: true)) {
+                    PatchTitlesTableExport(titles: Array(capped), omitted: 7)
+                })
+        try XCTUnwrap(cappedPNG).write(
+            to: out.appendingPathComponent("export-canvas-patch-titles-capped.png"))
         // The Patch Titles table under its footer, live and in demo mode.
         let titles = DemoData.patchStatus.titles.prefix(6)
         for (name, demo) in [("patch-titles-live", false), ("patch-titles-demo", true)] {
@@ -157,6 +167,70 @@ final class DashboardChartExportTests: XCTestCase {
                         Color.clear
                     })
             try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
+        }
+    }
+
+    /// RGBA pixels of a PNG, top row first, with its pixel size.
+    private func pixels(_ png: Data) throws -> (bytes: [UInt8], width: Int, height: Int) {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let w = image.width, h = image.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = try XCTUnwrap(CGContext(
+            data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return (bytes, w, h)
+    }
+
+    /// Rows with a title and a version far wider than their columns, as the longest real ones.
+    private static func patchRows(_ count: Int) -> [PatchStatusRow] {
+        (0..<count).map { index in
+            PatchStatusRow(
+                title: "An application title far longer than its column, number \(index)",
+                id: "t\(index)", onLatest: 1_100, onOther: 134, total: 1_234,
+                latest: "2024.12.3.1234567-beta.2.rc1", compliancePct: "89.1%")
+        }
+    }
+
+    /// The Patch Titles table sits between the canvas's title and its source footer, at the most
+    /// rows the export draws with the "not shown" line under them: the title and the footer
+    /// have ink on the same pixel rows as the canvas drawn with no table at all (anti-aliasing
+    /// differs a little between two renders, so the rows are compared, not the pixels). The
+    /// table used to carry a 848x448 frame of its own and paint over both.
+    func testThePatchTitlesExportKeepsTheCanvasHeaderAndFooter() throws {
+        let rows = Self.patchRows(PatchView.pngExportRowCap)
+        func canvas(
+            _ titles: [PatchStatusRow], omitted: Int
+        ) throws -> (bytes: [UInt8], width: Int) {
+            let png = DashboardChartExport.png(DashboardExportCanvas(
+                title: "Patch Titles", subtitle: "Fleet patch compliance summary",
+                footnote: "Source: demo data · Generated 2027-01-15 08:00 UTC") {
+                    PatchTitlesTableExport(titles: titles, omitted: omitted)
+                })
+            let (bytes, width, _) = try pixels(try XCTUnwrap(png))
+            return (bytes, width)
+        }
+        let full = try canvas(rows, omitted: 7)
+        let empty = try canvas([], omitted: 0)
+        XCTAssertEqual(full.width, empty.width)
+        let rowBytes = full.width * 4
+        /// The pixel rows in `rows` with any pixel clearly off the canvas's background.
+        func inkRows(_ image: (bytes: [UInt8], width: Int), in rows: Range<Int>) -> [Int] {
+            rows.filter { y in
+                (0..<image.width).contains { x in
+                    let i = y * rowBytes + x * 4
+                    return abs(Int(image.bytes[i]) - 248) > 40
+                        || abs(Int(image.bytes[i + 1]) - 250) > 40
+                }
+            }
+        }
+        // Points to pixels at 2x: the title is the top 76 points, the footer the bottom 40.
+        for (name, rows) in [("title", 0..<(76 * 2)), ("footer", ((448 - 40) * 2)..<(448 * 2))] {
+            let expected = inkRows(empty, in: rows)
+            XCTAssertFalse(expected.isEmpty, "the canvas draws its \(name)")
+            XCTAssertEqual(inkRows(full, in: rows), expected, "the table covers the \(name)")
         }
     }
 

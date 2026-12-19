@@ -235,8 +235,10 @@ struct PatchView: View {
                     shown: ShownFigure(count: count, figure: .other), listsWholeFleet: true)
     }
 
-    /// Rows in the PNG export, which draws every row it is given into a fixed-height image.
-    nonisolated static let pngExportRowCap = 12
+    /// Rows in the PNG export: the most that fit between the canvas's title and its source
+    /// footer, with the "more titles not shown" line under them (`DashboardChartExportTests`
+    /// renders this many and compares those two strips).
+    nonisolated static let pngExportRowCap = 9
 
     /// The two title bands the KPI tiles count.
     enum TitleFilter {
@@ -792,17 +794,15 @@ struct PatchView: View {
 
 // MARK: - Patch Titles Table Export View
 
+/// The table inside `DashboardExportCanvas`, which draws the title above it and the source below,
+/// so it takes the room between them and carries no frame, title or background of its own.
 struct PatchTitlesTableExport: View {
     let titles: [PatchStatusRow]
     /// Titles past the export's row cap, named under the table.
     var omitted = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Patch Titles")
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.black)
-
+        VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 // Header row
                 HStack(spacing: 12) {
@@ -833,18 +833,22 @@ struct PatchTitlesTableExport: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.gray.opacity(0.1))
 
                 // Data rows
                 ForEach(Array(titles.enumerated()), id: \.element.id) { index, title in
                     HStack(spacing: 12) {
+                        // One line each, so every row is as tall as the cap assumes.
                         Text(title.title)
                             .font(.system(size: 11))
                             .foregroundStyle(.black)
+                            .lineLimit(1)
                             .frame(width: 200, alignment: .leading)
                         Text(title.latest)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.black)
+                            .lineLimit(1)
                             .frame(width: 120, alignment: .leading)
                         Text("\(title.onLatest)")
                             .font(.system(size: 11, weight: .medium))
@@ -882,9 +886,7 @@ struct PatchTitlesTableExport: View {
                     .foregroundStyle(.gray)
             }
         }
-        .padding(24)
-        .frame(width: 848, height: 448)
-        .background(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .colorScheme(.light)
     }
 }
