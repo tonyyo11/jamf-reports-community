@@ -27,6 +27,13 @@ stay visible, so review a bundle before you share it outside your organization. 
 what is removed is in
 [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#diagnostic-bundle-redaction-scope).
 
+To include how long your sources take to answer, time them first (jamf-cli 1.38.0 or later): on
+**Data Sources**, tick up to five commands under **Source timing** and choose **Time selected**. Each
+runs once, read-only, and stops at the time limit a collect gives it; leaving the screen stops a
+run. No collect starts while it runs. The result stays on this Mac and the next bundle includes it as
+`source-timing.json`: per call the method, a path with ids replaced by `{id}`, the page numbers, the
+status, times and sizes, never the server name or a query value.
+
 The headless equivalent is `jamf-reports diagnostic-bundle --profile <profile>` (see
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line)) — same redaction, no GUI required.
 

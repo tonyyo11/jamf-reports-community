@@ -123,7 +123,8 @@ which `FailureCause.serverTimeoutMarker` matches) and exit 1; only the hint chan
 the narrowing flags the command declares or saying to retry later, and the app replaces it with
 `FailureCause.serverTimeoutHint` anyway (jamf-cli #476). `-v` adds request and response body sizes
 and per-attempt response times, and `-vvv` no longer cuts SDK-transport bodies at 64 KB; the app
-passes no `-v`, but `-v` on a reporter's diagnostic now times each call without a proxy. New:
+passes `-v` only in Source timing (`CLICommand.timing`), which reads those lines to time each
+call without a proxy. New:
 `protect threat-prevention-versions list` (alias `tpv`; the signature versions the tenant
 publishes, newest first), collected since 2.13 as `protect-signature-versions` (see **Protect
 sources added in 2.13**). Output shapes and exit codes of the commands the app runs are unchanged.
