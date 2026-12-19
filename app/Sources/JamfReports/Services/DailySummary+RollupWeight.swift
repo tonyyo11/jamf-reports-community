@@ -17,14 +17,16 @@ extension DailySummary {
     func rollupWeight(_ reach: ScopeReach) -> Int {
         // No rollup weighs a mobile figure, and a Mac count would weigh it wrongly without a
         // word. A caller that needs one adds its population's count here.
-        if reach == .mobile || reach == .macsAndMobile {
+        switch reach {
+        case .mobile, .macsAndMobile:
             preconditionFailure("DailySummary.rollupWeight has no weight for a \(reach) figure")
+        case .macs, .none, .security: break
         }
         guard let scope = fleetScope, let leftOut = scope.macsLeftOut else { return totalDevices }
         let aggregate = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
             ? totalDevices : totalDevices + leftOut
         switch reach {
-        case .macs, .mobile, .macsAndMobile:
+        case .macs, .mobile, .macsAndMobile:   // a mobile reach has trapped above
             return totalDevices
         case .none:
             return aggregate
