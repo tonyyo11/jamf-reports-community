@@ -456,7 +456,7 @@ versions in this repository map to git tags.
 - A scheduled run that stood down for another Mac and then rendered a report with sheets that failed to write now records partial and exits 7, not skipped with exit 0. With every sheet written it stays skipped.
 - A schedule that ran no profile (every one skipped or left out) now shows as skipped, not ok, on the `tick:` line; its exit code is still 0.
 - `jamf-reports schedules add --tiers ,` (a list that names no tier) now stores no tiers, so the schedule's mode picks them, as the background item's own `--tiers` reads such a list. It used to store every tier, which ran a snapshot-only schedule's inventory and scan tiers.
-- The first scheduled run of a Jamf School login nobody has collected now creates its workspace and collects School data, as `jamf-reports collect` does. It used to fail with exit code 1 at every wake, saying the login was a Jamf School profile.
+- The first scheduled run of a Jamf School login nobody has collected now creates its workspace and collects School data, as `jamf-reports collect` does, and keeps that workspace out of Spotlight like any new one. It used to fail with exit code 1 at every wake, saying the login was a Jamf School profile.
 - A list from jamf-cli that holds an entry that is not a record (a bare string or number) is not saved, and the source now records why: output this app cannot read. Notifications, volume purchasing, log retention and ADE devices used to keep an empty record for such an entry, and several refusals recorded no cause.
 
 ## [2.12.0] - 2026-11-23
