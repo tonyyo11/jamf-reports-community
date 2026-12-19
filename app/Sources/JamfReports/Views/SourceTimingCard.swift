@@ -226,8 +226,10 @@ struct SourceTimingCard: View {
         _model = State(initialValue: model)
     }
 
-    /// About eight rows; the rest scroll.
+    /// About eight rows; the rest scroll. A fixed height, since a `ScrollView` offered no height
+    /// can collapse to nothing.
     private static let listHeight: CGFloat = 190
+    private static let rowHeight: CGFloat = 24
 
     private var rows: [CollectSourcesPlan.Source] { plan?.timeableSources ?? [] }
 
@@ -316,7 +318,7 @@ struct SourceTimingCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: Self.listHeight)
+            .frame(height: min(Self.listHeight, CGFloat(rows.count) * Self.rowHeight))
             Text("Pick up to \(SourceTiming.commandCap) commands. Leaving this screen stops a run.")
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
