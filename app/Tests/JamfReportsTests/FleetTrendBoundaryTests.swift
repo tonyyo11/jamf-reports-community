@@ -40,6 +40,14 @@ final class FleetTrendBoundaryTests: XCTestCase {
         })
     }
 
+    /// The chart's footnote reason: the sentence `FleetScope.changeReason` gives, English, with
+    /// the full stop the footnote's "; " join would otherwise follow.
+    private func reasonWithoutItsFullStop(from: String, to: String) -> String {
+        let reason = Localization.english { FleetScope.changeReason(from: from, to: to) }
+        XCTAssertTrue(reason.hasSuffix("."), reason)
+        return String(reason.dropLast())
+    }
+
     private let scopedLines = ["FileVault %", "SIP %", "Firewall %", "Gatekeeper %",
                                "OS Current %", "Security Score"]
 
@@ -52,7 +60,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         // The chart's one-line footnote has a clause per broken line: the reason rides on one.
         XCTAssertEqual(
             try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
-            FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut))
+            reasonWithoutItsFullStop(from: "", to: RecordedFleetScope.unmanagedOut))
         XCTAssertEqual(lines.values.filter { $0.definitionChangeReason != nil }.count, 1)
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [],
                        "patch counts the whole fleet either way")
@@ -65,7 +73,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
         XCTAssertEqual(line.definitionChangeReason,
-                       FleetScope.changeReason(from: RecordedFleetScope.unmanagedOut, to: ""))
+                       reasonWithoutItsFullStop(from: RecordedFleetScope.unmanagedOut, to: ""))
     }
 
     func testOneWorkspacesFlipBreaksTheGroupLineOnlyOnItsOwnDay() throws {
@@ -109,7 +117,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["OS Current %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")])
         XCTAssertEqual(line.definitionChangeReason,
-                       FleetScope.changeReason(from: "", to: DailySummary.uncountedScope))
+                       reasonWithoutItsFullStop(from: "", to: DailySummary.uncountedScope))
         XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [],
                        "the shares are over the aggregate on both days")
     }
@@ -135,5 +143,77 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.points.count, 2)
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+    }
+
+    // MARK: What the reader sees of a break
+
+    /// The flip of a workspace the group's lines break on: six lines break the same day.
+    private func flipped() throws -> FleetWorkbookModel {
+        try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g",
+            summariesByProfile: [("a", [day("2026-12-01"), day("2026-12-02", scope: Self.kept)])],
+            lookbackDays: 1, timestamp: "t"))
+    }
+
+    private static let flipReason =
+        "Unmanaged devices are left out from this day. Before, every device counted, and those "
+        + "days could not be counted again."
+
+    /// The chart's footnote joins one clause per broken line with "; ", so a reason that ends in
+    /// a full stop read ".;" (review of the Fleet Trend footnote).
+    func testTheFootnoteJoinsItsClausesWithNoStrayFullStop() throws {
+        let series = FleetWorkbookEmitter.trendSeries(try flipped())
+        let note = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote(series, calendar: ChartRenderer.chartCalendar()))
+        XCTAssertFalse(note.contains(".;"), note)
+        XCTAssertTrue(note.hasPrefix("FileVault % measured differently from Dec 2, 2026: "), note)
+        XCTAssertTrue(note.contains("could not be counted again; SIP % measured differently"), note)
+    }
+
+    /// The same sentence is the picture's alt text and a cell under the table, so a reader of the
+    /// cells learns the lines broke, and no line is cut from it as the one-line footnote cuts them.
+    func testTheBreakIsInTheAltTextAndInACellUnderTheTable() throws {
+        let model = try flipped()
+        let sentence = "FileVault %, SIP %, Firewall %, Gatekeeper %, OS Current %, Security Score "
+            + "measured differently from Dec 2, 2026. \(Self.flipReason)"
+        XCTAssertEqual(FleetWorkbookEmitter.trendBreakNote(model), sentence)
+        let sheet = try XCTUnwrap(FleetWorkbookEmitter.workbook(for: model).sheet(named: "Fleet Trend"))
+        let cells = sheet.cells.compactMap { cell -> (Int, String)? in
+            if case .string(let text) = cell.value { return (cell.row, text) }
+            return nil
+        }
+        let row = try XCTUnwrap(cells.first { $0.1 == "Note: " + sentence }?.0, "\(cells)")
+        XCTAssertGreaterThan(row, model.trend.count, "under the table")
+        let image = try XCTUnwrap(sheet.imageEmbeds.first)
+        XCTAssertGreaterThan(image.row, row, "the note is not under the picture")
+        XCTAssertEqual(image.description,
+                       "Line chart of fleet security controls over time. \(sentence)")
+    }
+
+    func testNoBreakMeansNoNoteAndTheFixedAltText() throws {
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g",
+            summariesByProfile: [("a", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")])],
+            lookbackDays: 1, timestamp: "t"))
+        XCTAssertNil(FleetWorkbookEmitter.trendBreakNote(model))
+        let sheet = try XCTUnwrap(FleetWorkbookEmitter.workbook(for: model).sheet(named: "Fleet Trend"))
+        XCTAssertEqual(sheet.imageEmbeds.first?.description,
+                       "Line chart of fleet security controls over time.")
+    }
+
+    /// The reason is report text, so it stays English whatever the app's language. Under test
+    /// the catalog is absent, so only the pseudo-localization marks a wrapper that is missing.
+    func testTheReasonStaysEnglishUnderPseudoLocalization() throws {
+        let model = try flipped()
+        Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut)
+                .contains("\u{27E6}"), "the control: unwrapped text is marked")
+            let reasons = FleetWorkbookEmitter.trendSeries(model).compactMap(\.definitionChangeReason)
+            XCTAssertEqual(reasons.count, 1)
+            XCTAssertFalse(reasons.joined().contains("\u{27E6}"), "\(reasons)")
+            let sentence = FleetWorkbookEmitter.trendBreakNote(model) ?? ""
+            XCTAssertFalse(sentence.isEmpty)
+            XCTAssertFalse(sentence.contains("\u{27E6}"), sentence)
+        }
     }
 }
