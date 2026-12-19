@@ -1144,7 +1144,8 @@ func runSchoolCheck(profile: String) -> Int32 {
         if let dataDir = try? WorkspacePaths.dataDir(for: profile) {
             let missing = ProfileAuthMethod.resolve(profile: profile).map { !$0.hasTenantID }
             schoolSnapshotLines(
-                profile: profile, platformFieldsMissing: missing ?? false
+                profile: profile, installedVersion: JamfCLIInstaller.installedVersionProbe(),
+                platformFieldsMissing: missing ?? false
             ) { FileManager.default.fileExists(atPath: dataDir.appendingPathComponent($0).path) }
                 .forEach { print($0) }
         }
@@ -1156,12 +1157,15 @@ func runSchoolCheck(profile: String) -> Int32 {
 }
 
 /// One `school-check` line per School source. A source collect skips (blueprints on a profile
-/// without Platform fields) reads as skipped with collect's reason, not as missing.
+/// without Platform fields, user groups on a jamf-cli before 1.38.0) reads as skipped with
+/// collect's reason, not as missing.
 func schoolSnapshotLines(
-    profile: String, platformFieldsMissing: Bool, exists: (String) -> Bool
+    profile: String, installedVersion: String?, platformFieldsMissing: Bool,
+    exists: (String) -> Bool
 ) -> [String] {
     ReportEngine.planSchoolCollect(
         profile: profile, tiers: Set(CollectionTier.allCases), force: true,
+        installedVersion: installedVersion,
         platformFieldsMissing: platformFieldsMissing) { _ in nil }
         .map { item in
             if exists(item.kind) { return "[ok] snapshot \(item.kind): present" }

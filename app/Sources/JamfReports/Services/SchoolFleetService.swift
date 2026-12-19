@@ -12,6 +12,8 @@ enum SchoolFleetService {
     static let depDevicesKind = "school-dep-devices"
     static let overviewKind = "school-overview"
     static let usersKind = "school-users"
+    /// `school groups list`: the tenant's user groups. A jamf-cli 1.38.0 source.
+    static let userGroupsKind = "school-user-groups"
     static let groupsKind = "school-device-groups"
     static let classesKind = "school-classes"
     static let deviceDetailKind = ReportEngine.schoolDeviceDetailKind
@@ -73,6 +75,7 @@ enum SchoolFleetService {
     /// The count fields `SchoolDeviceHealth` reads; nil when a row has none of the right type.
     struct UserRow: Sendable, Equatable { let deviceCount: Int? }
     struct GroupRow: Sendable, Equatable { let members: Int?; let isSmart: Bool? }
+    struct UserGroupRow: Sendable, Equatable { let members: Int? }
     struct ClassRow: Sendable, Equatable {
         let devices: Int?
         let students: Int?
@@ -93,8 +96,10 @@ enum SchoolFleetService {
         var trashedCount = 0
         var depDevices: [DEPDevice] = []
         var overview: [OverviewRow] = []
-        /// Users not in trash, device groups and classes; nil when no snapshot was read.
+        /// Users not in trash, user groups, device groups and classes; nil when no snapshot was
+        /// read.
         var users: [UserRow]?
+        var userGroups: [UserGroupRow]?
         var deviceGroups: [GroupRow]?
         var classes: [ClassRow]?
         /// Kinds whose newest snapshot exists but could not be read: unreadable, not empty.
@@ -174,6 +179,9 @@ enum SchoolFleetService {
             snap.users = partitionFleet(rows).members.map {
                 UserRow(deviceCount: count($0, "deviceCount"))
             }
+        }
+        read(userGroupsKind) { snap, rows, _ in
+            snap.userGroups = rows.map { UserGroupRow(members: count($0, "userCount")) }
         }
         read(groupsKind) { snap, rows, _ in
             snap.deviceGroups = rows.map {

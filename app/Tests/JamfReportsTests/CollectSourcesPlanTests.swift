@@ -108,6 +108,33 @@ final class CollectSourcesPlanTests: XCTestCase {
             .allSatisfy { $0.skipReason == nil })
     }
 
+    /// `school groups list` is a jamf-cli 1.38.0 source: below it, or with no version, the row
+    /// is listed with the reason and no switch; at 1.38.0 it is an ordinary switch.
+    func testSchoolUserGroupsSwitchFollowsTheJamfCLIFloorAndTheSkipList() throws {
+        func row(_ version: String?, skip: Set<String> = []) throws
+            -> (reason: String?, control: Plan.SourceSwitch) {
+            var inputs = Plan.Inputs(product: .jamfSchool, profile: "prod")
+            inputs.installedVersion = version
+            inputs.collectSkip = skip
+            let built = Plan.build(inputs)
+            let source = try XCTUnwrap(
+                built.sources.first { $0.kind == SchoolFleetService.userGroupsKind })
+            return (source.skipReason, built.switchState(for: source).control)
+        }
+        let on = try row("1.38.0")
+        XCTAssertNil(on.reason)
+        XCTAssertEqual(on.control, .on)
+        let old = try row("1.37.0")
+        XCTAssertEqual(old.reason, "needs jamf-cli 1.38.0 or later (installed: 1.37.0)")
+        XCTAssertEqual(old.control, .hidden)
+        let unknown = try row(nil)
+        XCTAssertEqual(unknown.reason, "needs jamf-cli 1.38.0 or later (installed: unknown)")
+        XCTAssertEqual(unknown.control, .hidden)
+        let off = try row("1.38.0", skip: [SchoolFleetService.userGroupsKind])
+        XCTAssertEqual(off.control, .off)
+        XCTAssertNotNil(off.reason)
+    }
+
     func testTheJamfProListIsTheCollectMatrixPlusTheScanAndTheLateSources() {
         let pro = plan()
         let matrix = ReportEngine.collectCommandMatrix(profile: "prod", staleDays: 30)

@@ -58,14 +58,32 @@ final class CLISubcommandTests: XCTestCase {
     func testSchoolSnapshotLinesSkipBlueprintsWithoutPlatformFields() {
         let blueprints = ReportEngine.schoolBlueprintsKind
         let without = schoolSnapshotLines(
-            profile: "school-ws", platformFieldsMissing: true) { $0 != blueprints }
+            profile: "school-ws", installedVersion: "1.38.0",
+            platformFieldsMissing: true) { $0 != blueprints }
         XCTAssertEqual(without.filter { !$0.hasPrefix("[ok]") }, [
             "[skip] snapshot \(blueprints): the School profile has no Platform API fields"])
         let with = schoolSnapshotLines(
-            profile: "school-ws", platformFieldsMissing: false) { $0 != blueprints }
+            profile: "school-ws", installedVersion: "1.38.0",
+            platformFieldsMissing: false) { $0 != blueprints }
         XCTAssertEqual(with.filter { !$0.hasPrefix("[ok]") }, [
             "[miss] snapshot \(blueprints): missing"])
         XCTAssertEqual(with.count, ReportEngine.schoolCommandMatrix(profile: "school-ws").count)
+    }
+
+    /// A jamf-cli before 1.38.0 never collects user groups, so their missing snapshot is a skip.
+    func testSchoolSnapshotLinesSkipUserGroupsBelowTheirJamfCLI() {
+        let kind = SchoolFleetService.userGroupsKind
+        for version in ["1.37.0", nil] {
+            let lines = schoolSnapshotLines(
+                profile: "school-ws", installedVersion: version,
+                platformFieldsMissing: false) { $0 != kind }
+            XCTAssertEqual(lines.filter { !$0.hasPrefix("[ok]") }, [
+                "[skip] snapshot \(kind): needs jamf-cli 1.38.0 or later"])
+        }
+        let current = schoolSnapshotLines(
+            profile: "school-ws", installedVersion: "1.38.0",
+            platformFieldsMissing: false) { $0 != kind }
+        XCTAssertEqual(current.filter { !$0.hasPrefix("[ok]") }, ["[miss] snapshot \(kind): missing"])
     }
 
     func testSchoolCheckPassesAJamfSchoolWorkspace() throws {

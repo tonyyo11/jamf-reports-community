@@ -772,7 +772,11 @@ extension WorkspaceStore {
         // School collect fetches as a Pro one does unless `collect_skip` lists it. Its own kinds count
         // too (#207), less `school-blueprints`, which needs Platform fields.
         if isSchool {
-            return DataFreshnessHealth.schoolKinds.filter { !collectSkip.contains($0) }
+            // A jamf-cli below a source's floor does not run it, so the strip does not expect it.
+            let schoolKinds = DataFreshnessHealth.schoolKinds.filter {
+                !collectSkip.contains($0) && ReportEngine.jamfCLIAllows($0, installed: jamfCLIVersion)
+            }
+            return schoolKinds
                 + (collectSkip.contains(ReportEngine.sofaKind) ? [] : [ReportEngine.sofaKind])
                 + (protectCollected ? protectKinds : []) + securityKinds
         }

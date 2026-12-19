@@ -553,10 +553,12 @@ extension ReportEngine {
     /// with only the scan tier collects `school-devices`, the device scan's input, and only
     /// when `scanDue`; otherwise it stays a no-op. Any run with the scan tier ignores
     /// `school-devices`' cadence while the scan is due, so an unforced one (a split collect's
-    /// continuation) still hands the scan the devices it needs.
+    /// continuation) still hands the scan the devices it needs. `installedVersion` gates the kinds
+    /// in `minimumJamfCLI` ahead of every other test, `force` included: the command does not
+    /// exist on an older jamf-cli. It has no default, so each caller says what it knows.
     static func planSchoolCollect(
         profile: String, tiers: Set<CollectionTier>, force: Bool,
-        collectSkip: Set<String> = [], now: Date = Date(),
+        collectSkip: Set<String> = [], installedVersion: String?, now: Date = Date(),
         platformFieldsMissing: Bool = false, scanDue: Bool = false,
         timeoutHold: (String) -> Date? = { _ in nil }, lastRun: (String) -> Date?
     ) -> [PlannedKind] {
@@ -565,6 +567,8 @@ extension ReportEngine {
             let skip: CollectSkipReason?
             if collectSkip.contains(kind) {
                 skip = .collectSkip
+            } else if let gate = jamfCLISkip(kind, installed: installedVersion) {
+                skip = gate
             } else if tiers.isDisjoint(with: [.refresh, .inventory]) {
                 skip = scanDue && tiers.contains(.scan) && kind == SchoolFleetService.devicesKind
                     ? nil : .tierNotSelected(.inventory)

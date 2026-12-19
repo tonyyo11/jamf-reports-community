@@ -292,7 +292,7 @@ final class CollectPlanTests: XCTestCase {
         let until = now.addingTimeInterval(3_600)
         func plan(force: Bool) -> [ReportEngine.PlannedKind] {
             ReportEngine.planSchoolCollect(
-                profile: "school", tiers: [.refresh], force: force, now: now,
+                profile: "school", tiers: [.refresh], force: force, installedVersion: "1.38.0", now: now,
                 timeoutHold: { $0 == SchoolFleetService.devicesKind ? until : nil }) { _ in nil }
         }
         XCTAssertEqual(

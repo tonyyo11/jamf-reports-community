@@ -60,6 +60,8 @@ extension ReportEngine {
         "laps-pending-rotations": "1.38.0",
         "admin-accounts": "1.38.0",
         "api-integrations": "1.38.0",
+        // `school groups list`: in the 1.38.0 catalog, the oldest the app holds.
+        SchoolFleetService.userGroupsKind: "1.38.0",
         // The oldest catalog the app ships (1.35.0) lists both; earlier versions are unchecked.
         "app-installers-deployments": "1.35.0",
         "patch-policies": "1.35.0",
