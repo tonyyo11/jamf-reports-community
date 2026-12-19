@@ -155,6 +155,22 @@ extension DailySummary {
         }
     }
 
+    /// The left-out count of each population of `reach` this day scoped (nil: left out, not
+    /// counted). Empty for a whole-fleet figure. The populations are read one by one because a
+    /// two-population basis is a joined string, never the plain key.
+    func leftOutCounts(_ reach: ScopeReach) -> [Int?] {
+        guard let scope = fleetScope else { return [] }
+        let macs = scope.macsKey == RecordedFleetScope.unmanagedOut ? [scope.macsLeftOut] : []
+        let mobile = scope.mobileKey == RecordedFleetScope.unmanagedOut ? [scope.mobileLeftOut] : []
+        switch reach {
+        case .none: return []
+        case .macs: return macs
+        case .security: return scope.securityWholeFleet ? [] : macs
+        case .mobile: return mobile
+        case .macsAndMobile: return macs + mobile
+        }
+    }
+
     /// Whether two days count `reach` over the same devices. A missing day has nothing to
     /// compare, so it does not differ (as `staleComparable`).
     static func scopeComparable(

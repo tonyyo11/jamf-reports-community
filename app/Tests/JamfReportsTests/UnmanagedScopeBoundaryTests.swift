@@ -55,6 +55,29 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
             "a fleet with no mobile devices has only the Mac population to compare")
     }
 
+    /// A joined two-population basis (`unmanaged-out+uncounted`) is not the plain key, so the
+    /// suffix is built from the populations and not from comparing the basis to one key.
+    func testTheAlertSuffixOnATwoPopulationShareCountsEachPopulationItScoped() throws {
+        let rule = AlertRule(
+            metric: "security_cloud_matched_pct", when: "below", threshold: 99, lookbackDays: nil)
+        func message(_ scope: RecordedFleetScope, mobileCount: Int? = 3) throws -> String {
+            let current = day("2026-12-02", scope: scope, mobileCount: mobileCount)
+            return try XCTUnwrap(MetricAlertEvaluator.evaluate(
+                rules: [rule], current: current, prior: nil).first).message
+        }
+        XCTAssertTrue(try message(Self.bothOut).hasSuffix("(6 unmanaged left out)"))
+        XCTAssertTrue(
+            try message(Self.macsOut).hasSuffix("(4 unmanaged left out)"),
+            "the mobile list could not be scoped: only the Macs were left out")
+        XCTAssertTrue(try message(Self.macsOut, mobileCount: nil).hasSuffix("(4 unmanaged left out)"))
+        let uncountedMobile = RecordedFleetScope(
+            macsKey: Self.out, mobileKey: Self.out, macsLeftOut: 4)
+        XCTAssertTrue(
+            try message(uncountedMobile).hasSuffix("(unmanaged left out)"),
+            "a population left out but not counted gives no sum")
+        XCTAssertFalse(try message(RecordedFleetScope(key: nil)).contains("unmanaged"))
+    }
+
     func testAMacFlipStillBreaksASecurityCloudShareAndAMobileOnlyFlipLeavesProtectAlone() {
         let whole = day("2026-12-01")
         let both = day("2026-12-02", scope: Self.bothOut)

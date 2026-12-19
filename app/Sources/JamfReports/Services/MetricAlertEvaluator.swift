@@ -475,14 +475,14 @@ enum MetricAlertEvaluator {
         metric: AlertMetric, current day: DailySummary, value: Double, prior: Double?,
         ruleDescription: String, message: String
     ) -> MetricAlertHit {
-        let reach = metric.scopeReach
-        let leftOut = day.scopeBasis(reach) == RecordedFleetScope.unmanagedOut
-        let count = reach == .mobile ? day.fleetScope?.mobileLeftOut : day.fleetScope?.macsLeftOut
-        let suffix = count.map { " (\($0) unmanaged left out)" } ?? " (unmanaged left out)"
+        let counts = day.leftOutCounts(metric.scopeReach)
+        let known = counts.compactMap { $0 }
+        let suffix = known.count == counts.count
+            ? " (\(known.reduce(0, +)) unmanaged left out)" : " (unmanaged left out)"
         return MetricAlertHit(
             metricLabel: metric.label, ruleDescription: ruleDescription,
             current: value, prior: prior,
-            message: leftOut ? message + suffix : message
+            message: counts.isEmpty ? message : message + suffix
         )
     }
 
