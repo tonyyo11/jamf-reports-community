@@ -1,0 +1,125 @@
+import XCTest
+@testable import JamfReports
+
+/// The diagnostic bundle's `source-timing.json` entry: staged through `BoundedFile` at the 1 MB
+/// cap, redacted again with the bundle's seeds, absent when there is no file and skipped by
+/// name when the file is a link, oversize or damaged.
+final class DiagnosticBundleSourceTimingTests: XCTestCase {
+
+    private func folder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bundle-timing-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func record(path: String) -> SourceTiming {
+        SourceTiming(
+            startedAt: Date(timeIntervalSince1970: 1_800_000_000), jamfCLIVersion: "1.38.0",
+            commands: [SourceTiming.Command(
+                kind: "computers", product: "pro", command: "pro computers list",
+                outcome: .finished, exitCode: 0, wallSeconds: 2, callsSeen: 1, droppedLines: 0,
+                throttleWaitSeconds: nil, approxBytesTotal: 10, nonSuccessCalls: 0,
+                retriedCalls: 0,
+                calls: [SourceTiming.Call(
+                    method: "GET", path: path, page: nil, pageSize: nil, status: 200,
+                    headersMs: 5, totalMs: 9, size: nil, approxBytes: nil, drained: nil,
+                    retry: nil)])])
+    }
+
+    private func write(_ record: SourceTiming, in dir: URL) throws -> URL {
+        let url = dir.appendingPathComponent(SourceTimingService.fileName)
+        try SourceTiming.encoder().encode(record).write(to: url)
+        return url
+    }
+
+    func testNoFileIsNoEntryAndNothingIsStaged() throws {
+        let staging = try folder()
+        XCTAssertTrue(DiagnosticBundleService.collectSourceTiming(
+            from: nil, into: staging, redactor: nil).isEmpty)
+        let missing = try folder().appendingPathComponent(SourceTimingService.fileName)
+        XCTAssertTrue(DiagnosticBundleService.collectSourceTiming(
+            from: missing, into: staging, redactor: DiagnosticRedactor()).isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: staging.path), [])
+    }
+
+    func testTheFileIsStagedAndTheBundlesSeedsAreAppliedAgain() throws {
+        let url = try write(record(path: "/api/v1/acme-keyed-tenant/scripts"), in: try folder())
+        let staging = try folder()
+        let redactor = DiagnosticRedactor()
+        redactor.seedScopeIDs(["acme-keyed-tenant"])
+        let entries = DiagnosticBundleService.collectSourceTiming(
+            from: url, into: staging, redactor: redactor)
+        XCTAssertEqual(entries.map(\.path), ["source-timing.json"])
+        XCTAssertEqual(entries.first?.redacted, true)
+        XCTAssertNil(entries.first?.skipped)
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("source-timing.json"), encoding: .utf8)
+        XCTAssertFalse(staged.contains("acme-keyed-tenant"))
+        XCTAssertTrue(staged.contains("computers"), "the rest of the record is kept")
+    }
+
+    func testWithRedactionOffTheFileIsStagedAsWritten() throws {
+        let url = try write(record(path: "/api/v1/{id}/scripts"), in: try folder())
+        let staging = try folder()
+        let entries = DiagnosticBundleService.collectSourceTiming(
+            from: url, into: staging, redactor: nil)
+        XCTAssertEqual(entries.first?.redacted, false)
+        let staged = try Data(contentsOf: staging.appendingPathComponent("source-timing.json"))
+        let back = try SourceTiming.decoder().decode(SourceTiming.self, from: staged)
+        XCTAssertEqual(back.commands, record(path: "/api/v1/{id}/scripts").commands)
+    }
+
+    func testALinkAnOversizeFileAndDamagedJSONAreSkippedByName() throws {
+        let dir = try folder()
+        let staging = try folder()
+        let url = dir.appendingPathComponent(SourceTimingService.fileName)
+
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try Data("{}".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
+        var entries = DiagnosticBundleService.collectSourceTiming(
+            from: url, into: staging, redactor: nil)
+        XCTAssertEqual(entries.first?.skipped, true, "a link is never followed")
+        XCTAssertTrue(entries.first?.reason?.contains("symlink") == true, "\(entries)")
+        try FileManager.default.removeItem(at: url)
+
+        try Data(count: BoundedFile.documentLimit + 1).write(to: url)
+        entries = DiagnosticBundleService.collectSourceTiming(from: url, into: staging, redactor: nil)
+        XCTAssertEqual(entries.first?.skipped, true)
+        XCTAssertTrue(entries.first?.reason?.contains("larger than") == true, "\(entries)")
+
+        try Data("not json".utf8).write(to: url)
+        entries = DiagnosticBundleService.collectSourceTiming(from: url, into: staging, redactor: nil)
+        XCTAssertEqual(entries.first?.reason, "could not parse source timing")
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: staging.appendingPathComponent("source-timing.json").path),
+            "a skipped file stages nothing")
+    }
+
+    func testStageFilesCarriesTheEntryFromTheSourcesURL() throws {
+        let root = try folder()
+        let logs = root.appendingPathComponent("automation/logs")
+        let summaries = root.appendingPathComponent("summaries")
+        let data = root.appendingPathComponent("jamf-cli-data")
+        for dir in [logs, summaries, data] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        try "foo: bar\n".write(
+            to: root.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        var sources = DiagnosticBundleService.Sources(
+            workspaceName: root.lastPathComponent, workspaceRoot: root, logsDir: logs,
+            summariesDir: summaries, configURL: root.appendingPathComponent("config.yaml"),
+            dataDir: data)
+        let staging = try folder()
+        let without = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: staging, redactor: nil, options: .init(), now: Date())
+        XCTAssertFalse(without.map(\.path).contains("source-timing.json"))
+
+        sources.sourceTiming = try write(record(path: "/api/v1/scripts"), in: try folder())
+        let with = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: try folder(), redactor: nil, options: .init(), now: Date())
+        XCTAssertTrue(with.map(\.path).contains("source-timing.json"))
+    }
+}
