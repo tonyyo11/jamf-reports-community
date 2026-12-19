@@ -557,8 +557,8 @@ Each decision gives the options, the recommendation first, and where the recomme
     that cannot read config.yaml keeps every device and records a marker with no `key`; a run that
     could scope no population records the same. That shape is never evidence that unmanaged devices
     were left out, so text that says devices were left out, or that the setting changed since the
-    run, needs `RecordedFleetScope.confirmsExclusion` (`key != nil`) for the marker as a whole and
-    the population's own key (`macsKey`, `mobileKey`) where the sentence is about one population.
+    run, needs `RecordedFleetScope.confirmsExclusion` (a `key`, `macsKey` or `mobileKey`) for the
+    marker as a whole and the population's own key where the sentence is about one population.
     Comparisons do not change: such a day is still a basis of its own (`uncountedScope`) and ends
     a comparable run. The fleet rollup counts it apart ("1 could not say"), not as a workspace that
     leaves unmanaged devices out.
