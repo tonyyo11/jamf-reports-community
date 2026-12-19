@@ -222,17 +222,26 @@ extension StaleAgeCounts {
         older = max(0, (try? container?.decodeIfPresent(Int.self, forKey: .older)) ?? nil ?? 0)
         flagged = max(0, (try? container?.decodeIfPresent(Int.self, forKey: .flagged)) ?? nil ?? 0)
         // Absent or damaged is nil, never 0: a day that cannot say is not a day with none.
+        // A count past `maxCount` is damaged too: `split` adds the overlays, and a sum must fit.
         future = ((try? container?.decodeIfPresent(Int.self, forKey: .future)) ?? nil)
-            .flatMap { $0 >= 0 ? $0 : nil }
+            .flatMap { Self.countRange.contains($0) ? $0 : nil }
         undated = ((try? container?.decodeIfPresent(Int.self, forKey: .undated)) ?? nil)
-            .flatMap { $0 >= 0 ? $0 : nil }
+            .flatMap { Self.countRange.contains($0) ? $0 : nil }
         binaryMissing = ((try? container?.decodeIfPresent([String: Int].self, forKey: .binaryMissing))
             ?? nil).flatMap { map in
                 map.allSatisfy { entry in
-                    entry.value >= 0 && (Int(entry.key).map { (0...Self.maxDays).contains($0) } ?? false)
+                    Self.countRange.contains(entry.value)
+                        && (Int(entry.key).map { (0...Self.maxDays).contains($0) } ?? false)
                 } ? map : nil
             }
     }
+
+    /// The range a count may take, the one the summary's range check allows.
+    private static let countRange = 0...SummaryJSONParser.maxSummaryNumber
+
+    /// Whether every count is in range, so no sum of them can overflow. The summary's range check
+    /// covers a summary file; a cached measurement is read without it and asks here.
+    var countsAreInRange: Bool { self.counts.allSatisfy { Self.countRange.contains($0) } }
 
     /// Every count, for the summary's range check.
     var counts: [Int] {

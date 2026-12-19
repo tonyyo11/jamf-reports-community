@@ -323,6 +323,8 @@ private final class StaleAgesStore: @unchecked Sendable {
             entries = (try? BoundedFile.read(
                 file, limit: BoundedFile.deviceDetailLimit, followSymlinks: false))
                 .flatMap { try? JSONDecoder().decode([String: StaleAgeCounts?].self, from: $0) }
+                // An entry with a count out of range is measured again, never summed.
+                .map { $0.filter { $0.value?.countsAreInRange ?? true } }
                 ?? [:]
         }
     }

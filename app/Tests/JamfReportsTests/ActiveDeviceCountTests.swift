@@ -48,6 +48,17 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertEqual(summary.activeDeviceCount, 5)
     }
 
+    /// A peer's damaged day must not chart more active Macs than the fleet has.
+    func testAnActiveCountAboveTheFleetIsNotTrusted() throws {
+        let huge = try JSONDecoder().decode(StaleAgeCounts.self, from: Data("""
+            {"days": {"3": 1000000}, "older": 0, "flagged": 0, "future": 0, "undated": 0,
+             "binaryMissing": {}}
+            """.utf8))
+        let summary = day(stale: 0, total: 10, ages: huge)
+        XCTAssertEqual(summary.activeDefinition, .notStale)
+        XCTAssertEqual(summary.activeDeviceCount, 10)
+    }
+
     func testTheOldDefinitionIsClampedAtZero() {
         XCTAssertEqual(day(stale: 12, total: 10, ages: nil).activeDeviceCount, 0)
     }

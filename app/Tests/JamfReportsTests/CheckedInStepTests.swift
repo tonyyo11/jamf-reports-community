@@ -29,6 +29,16 @@ final class CheckedInStepTests: XCTestCase {
         XCTAssertTrue(note.contains("Config › Scoring"), note)
     }
 
+    /// Only the checked-in word carries the mark; an `@7` on another factor is a different word.
+    func testAMarkOnAnotherFactorIsNotTheCheckedInStep() throws {
+        let note = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
+            in: [scored("2026-12-01", "filevault=20,checked_in=10"),
+                 scored("2026-12-02", "filevault@7=20,checked_in=10")], edrAgentName: nil))
+        XCTAssertTrue(note.contains("Config › Scoring"), note)
+        XCTAssertEqual(SecurityScoreFactor.labels(inBasis: "filevault@7=20,checked_in@2=10"),
+                       ["Checked in recently"])
+    }
+
     func testTheScoreIsNotComparedAcrossTheStep() {
         let days = [scored("2026-12-01", before), scored("2026-12-02", after, score: 80)]
         XCTAssertFalse(MetricAlertEvaluator.sameBasis(.securityScore, days[1], days[0]))

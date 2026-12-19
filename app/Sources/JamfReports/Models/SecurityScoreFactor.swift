@@ -137,10 +137,12 @@ struct SecurityScoreFactor: Sendable, Hashable {
     }
 
     /// An id as the basis writes it: the kind word without its `@<digits>` mark, and the name.
+    /// Only the checked-in word carries a mark; any other `@` is part of what was written.
     private static func idParts(_ id: String) -> (word: String, target: String?) {
         let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
         var word = parts.first ?? ""
-        if let mark = word.range(of: "@[0-9]+$", options: .regularExpression) {
+        if let mark = word.range(of: "@[0-9]+$", options: .regularExpression),
+           word[..<mark.lowerBound] == Kind.checkedIn.rawValue {
             word.removeSubrange(mark)
         }
         return (word, parts.count > 1 ? parts[1] : nil)

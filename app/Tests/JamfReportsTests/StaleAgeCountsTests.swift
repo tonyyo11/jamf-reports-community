@@ -247,12 +247,27 @@ final class StaleAgeCountsTests: XCTestCase {
                        #","future":0,"undated":0,"binaryMissing":{"abc":1}"#,
                        #","future":0,"undated":0,"binaryMissing":{"3":-1}"#,
                        #","future":0,"undated":0,"binaryMissing":{"2000":1}"#,
+                       #","future":9223372036854775807,"undated":0,"binaryMissing":{"3":1}"#,
+                       #","future":0,"undated":2000000000,"binaryMissing":{}"#,
+                       #","future":0,"undated":0,"binaryMissing":{"3":9223372036854775807}"#,
                        #","future":0,"undated":0,"binaryMissing":[1]"#] {
             let ages = try decode("{\(day)\(damage)}")
             XCTAssertNil(ages.active(atDays: 30), damage)
             XCTAssertNil(ages.unaged(atDays: 30), damage)
             XCTAssertEqual(ages.count(atDays: 30), 2, damage)
         }
+    }
+
+    /// A cached measurement is read without the summary's range check, so a count no sum can
+    /// hold is left for the cache to measure again; the sums never trap.
+    func testACountPastTheRangeIsNotSummed() throws {
+        let sum = try decode(
+            #"{"days":{"0":1},"older":0,"flagged":0,"future":9223372036854775807,"undated":0,"binaryMissing":{"0":1}}"#)
+        XCTAssertNil(sum.active(atDays: 30))
+        XCTAssertFalse(try decode(
+            #"{"days":{"3":9223372036854775807},"older":9223372036854775807,"flagged":0}"#)
+            .countsAreInRange)
+        XCTAssertTrue(StaleAgeCounts.tenMacs.countsAreInRange)
     }
 
     /// An overlay larger than the bucket it is part of is a damaged day: no figure, never a

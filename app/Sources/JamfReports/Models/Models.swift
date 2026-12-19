@@ -1625,12 +1625,14 @@ extension DailySummary {
         return staleAges?.unaged(atDays: days)
     }
 
-    /// `staleAges`' active count at the recorded threshold, when it can answer and agrees with
-    /// the recorded stale count (a damaged bucket would read as an empty fleet otherwise).
+    /// `staleAges`' active count at the recorded threshold, when it can answer, agrees with
+    /// the recorded stale count (a damaged bucket would read as an empty fleet otherwise) and
+    /// fits the fleet.
     private var datedActive: Int? {
         guard let staleCount, let days = staleRule?.days, let ages = staleAges,
-              ages.count(atDays: days) == staleCount else { return nil }
-        return ages.active(atDays: days)
+              ages.count(atDays: days) == staleCount,
+              let active = ages.active(atDays: days), active <= totalDevices else { return nil }
+        return active
     }
 }
 
