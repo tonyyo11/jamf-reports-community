@@ -230,19 +230,19 @@ struct ReportsView: View {
                             Mono(text: devices).spokenDash(devices)
                         }
                             .width(min: devices.min, ideal: devices.ideal, max: devices.max)
-                        TableColumn("Size", sortUsing: token(.size, order: .reverse)) { r in
-                            Mono(text: r.size).spokenDash(r.size)
-                        }
-                            .width(min: size.min, ideal: size.ideal, max: size.max)
                         TableColumn("Generated", sortUsing: token(.generated, order: .reverse)) { r in
                             Mono(text: r.date).spokenDash(r.date)
                         }
                             .width(min: generated.min, ideal: generated.ideal, max: generated.max)
+                        TableColumn("Size", sortUsing: token(.size, order: .reverse)) { r in
+                            Mono(text: r.size).spokenDash(r.size)
+                        }
+                            .width(min: size.min, ideal: size.ideal, max: size.max)
                     }
                     .pageTableHeight(
                         rows: filtered.count, rowHeight: PageTableMetrics.reportRowHeight,
                         columns: [lead.filename, lead.type, sheets.ideal, devices.ideal,
-                                  size.ideal, generated.ideal])
+                                  generated.ideal, size.ideal])
                     .scrollContentBackground(.hidden)
                     // Double-click or Return opens a report, as Open does.
                     .contextMenu(forSelectionType: Report.ID.self, menu: { selection in
