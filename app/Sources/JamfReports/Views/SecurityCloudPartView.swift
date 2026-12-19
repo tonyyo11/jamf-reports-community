@@ -305,13 +305,18 @@ extension SecurityCloudPartModel.FieldRow: Identifiable {
 #if DEBUG
 /// The demo part, dark, at the minimum page width.
 @MainActor
-func securityCloudPartPreview() -> some View {
-    PartHostView(selection: .constant(.securityCloud))
-        .environment(WorkspaceStore(demoMode: true))
+func securityCloudPartPreview(unmanagedLeftOut: Bool = false) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = unmanagedLeftOut
+    return PartHostView(selection: .constant(.securityCloud))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1000)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Jamf Security Cloud") { securityCloudPartPreview() }
+#Preview("Jamf Security Cloud: unmanaged left out") {
+    securityCloudPartPreview(unmanagedLeftOut: true)
+}
 #endif

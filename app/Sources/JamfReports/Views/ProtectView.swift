@@ -1421,13 +1421,16 @@ private struct ProtectAlertsSeverityExport: View {
 
 /// The demo part under the Security host, dark, at the minimum page width.
 @MainActor
-func protectPartPreview() -> some View {
-    PartHostView(selection: .constant(.protectDashboard))
-        .environment(WorkspaceStore(demoMode: true))
+func protectPartPreview(unmanagedLeftOut: Bool = false) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = unmanagedLeftOut
+    return PartHostView(selection: .constant(.protectDashboard))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Jamf Protect") { protectPartPreview() }
+#Preview("Jamf Protect: unmanaged left out") { protectPartPreview(unmanagedLeftOut: true) }
 #endif

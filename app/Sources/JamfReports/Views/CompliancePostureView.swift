@@ -775,4 +775,9 @@ private struct MSCPComplianceBandsDonutExport: View {
 
 #if DEBUG
 #Preview("Compliance Posture") { pagePreview(CompliancePostureView()) }
+#Preview("Compliance Posture: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(CompliancePostureView(), workspace: workspace)
+}
 #endif

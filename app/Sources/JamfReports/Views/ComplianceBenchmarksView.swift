@@ -505,6 +505,11 @@ struct ComplianceBenchmarksView: View {
 
 #if DEBUG
 #Preview("Compliance Benchmarks") { pagePreview(ComplianceBenchmarksView()) }
+#Preview("Compliance Benchmarks: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(ComplianceBenchmarksView(), workspace: workspace)
+}
 #Preview("Compliance Benchmarks: no device has reported") {
     let rules = (1...3).map {
         ComplianceBenchmarksService.Snapshot.Rule(

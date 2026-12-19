@@ -767,4 +767,9 @@ private struct BarChartExportView: View {
 
 #if DEBUG
 #Preview("Extension Attributes") { pagePreview(ExtensionAttributesView()) }
+#Preview("Extension Attributes: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(ExtensionAttributesView(), workspace: workspace)
+}
 #endif

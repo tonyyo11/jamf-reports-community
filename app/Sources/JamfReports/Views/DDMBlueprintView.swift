@@ -748,3 +748,11 @@ enum DeviceScanCoverage {
             : L("Scan in progress: \(n) of \(m) Macs scanned this round")
     }
 }
+
+#if DEBUG
+#Preview("DDM Blueprints: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(DDMBlueprintView(), workspace: workspace)
+}
+#endif
