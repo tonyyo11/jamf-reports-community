@@ -176,14 +176,16 @@ struct ReportsView: View {
     }
 
     var body: some View {
+        // Filtering reads every report's name, so a pass does it once.
+        let filtered = filteredReports
         PageScaffold(spacing: 16) {
-            header
+            header(shown: filtered.count)
             Card(padding: 0) {
                 if isLoading {
                     ScreenLoadingCard(what: L("reports"))
                 } else if reports.isEmpty {
                     emptyState
-                } else if filteredReports.isEmpty {
+                } else if filtered.isEmpty {
                     noFilterMatches
                 } else {
                     // A translated header keeps its width ("Tabellenblätter", "Appareils"), with
@@ -196,7 +198,7 @@ struct ReportsView: View {
                         L("Generated"), min: 96, ideal: 96, max: 140, sortable: true)
                     let lead = Self.leadWidths(sheets: sheets.ideal, devices: devices.ideal)
                     Table(
-                        sortedReports.shown(for: filteredReports, sort: sortStored),
+                        sortedReports.shown(for: filtered, sort: sortStored),
                         selection: $selectedReports, sortOrder: sort
                     ) {
                         TableColumn("Filename", sortUsing: token(.filename)) { r in
@@ -238,7 +240,7 @@ struct ReportsView: View {
                             .width(min: generated.min, ideal: generated.ideal, max: generated.max)
                     }
                     .pageTableHeight(
-                        rows: filteredReports.count, rowHeight: PageTableMetrics.reportRowHeight,
+                        rows: filtered.count, rowHeight: PageTableMetrics.reportRowHeight,
                         columns: [lead.filename, lead.type, sheets.ideal, devices.ideal,
                                   size.ideal, generated.ideal])
                     .scrollContentBackground(.hidden)
@@ -270,8 +272,8 @@ struct ReportsView: View {
             }
             summary
         }
-        .task(id: SortInput(rows: filteredReports, stored: sortStored)) {
-            await resort(SortInput(rows: filteredReports, stored: sortStored))
+        .task(id: SortInput(rows: filtered, stored: sortStored)) {
+            await resort(SortInput(rows: filtered, stored: sortStored))
         }
         .searchable(text: $searchText, placement: .toolbar, prompt: "Search reports...")
         .searchFocused($isSearchFocused)
@@ -314,13 +316,13 @@ struct ReportsView: View {
         .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(reloads)") { await reload() }
     }
 
-    private var header: some View {
+    private func header(shown: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             PageHeader(
                 kicker: L("Generated Reports"),
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
                 title: isLoading ? L("Reports")
-                    : Self.countTitle(shown: filteredReports.count, total: reports.count),
+                    : Self.countTitle(shown: shown, total: reports.count),
                 // Until the read lands the folder is unknown: output_dir may move it.
                 subtitle: isLoading ? L("Loading…") : reportsFolderDisplayPath,
                 wrapsTrailing: true
