@@ -72,8 +72,9 @@ struct PeriodReportModel: Sendable {
     }
 
     /// A figure whose definition on a day differs from the last day that measured it: the
-    /// devices it counted (`byScope`, unmanaged devices left out or counted again) or its own
-    /// rule (patch weighting, the score's inputs, the stale rule).
+    /// devices it counted (`byScope`: unmanaged devices left out or counted again, or a day
+    /// that could not be counted) or its own rule (patch weighting, the score's inputs, the
+    /// stale rule, compliance estimate or benchmark).
     struct DayChange: Sendable, Equatable {
         let metricID: String
         let byScope: Bool
@@ -95,8 +96,7 @@ struct PeriodReportModel: Sendable {
                 .map { labels[$0.metricID] ?? $0.metricID }
             guard !names.isEmpty else { return nil }
             return byScope
-                ? "\(names.joined(separator: ", ")) counted other devices than the day before "
-                    + "(unmanaged devices left out or counted again)"
+                ? "\(names.joined(separator: ", ")) counted over other devices than the day before"
                 : "\(names.joined(separator: ", ")) measured differently from the day before"
         }
         let clauses = [clause(true), clause(false)].compactMap { $0 }
@@ -185,11 +185,13 @@ struct PeriodReportModel: Sendable {
 
     /// Whether the two summaries recorded `metricID` under different definitions: patch
     /// compliance by `patchPctBasis`, the security score by `securityScoreBasis` (the metrics
-    /// it weighs), the stale count by the stale rule it was counted under.
+    /// it weighs), the stale count by the stale rule it was counted under, compliance by
+    /// `complianceIsProxy` (an estimate on one day, a benchmark score on the other).
     private static func definitionDiffers(
         _ metricID: String, _ start: DailySummary?, _ end: DailySummary?
     ) -> Bool {
         switch metricID {
+        case "compliancePct": return start?.complianceIsProxy != end?.complianceIsProxy
         case "patchPct": return start?.patchPctBasis != end?.patchPctBasis
         case "securityScore": return start?.securityScoreBasis != end?.securityScoreBasis
         case "staleCount": return !DailySummary.staleRuleComparable(start, end)

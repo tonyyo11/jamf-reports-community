@@ -16,7 +16,8 @@ final class HtmlTimelineBreakTests: XCTestCase {
         tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-html-break-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(
-            at: tmp.appendingPathComponent("snapshots/summaries"), withIntermediateDirectories: true)
+            at: tmp.appendingPathComponent("snapshots/summaries"),
+            withIntermediateDirectories: true)
         try FileManager.default.createDirectory(
             at: tmp.appendingPathComponent("jamf-cli-data"), withIntermediateDirectories: true)
     }
@@ -90,6 +91,23 @@ final class HtmlTimelineBreakTests: XCTestCase {
         let svg = report.renderTimelineSVG(summaries: snapshots)
         XCTAssertTrue(svg.contains("aria-label=\"Historical metric trends"), svg)
         XCTAssertTrue(svg.contains("measured differently from Dec 2, 2026"), svg)
+    }
+
+    /// The HTML report is English whatever the app's language. Under test the catalog is absent,
+    /// so only the pseudo-localization marks a reason or a sentence that escaped its wrapper.
+    func testTheSentenceAndTheReasonStayEnglishUnderPseudoLocalization() throws {
+        try write("2026-12-01", scope: nil)
+        try write("2026-12-02", scope: Self.kept)
+        try Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut)
+                .contains("\u{27E6}"), "the control: unwrapped text is marked")
+            let snapshots = report.loadSummarySnapshots().snapshots
+            let note = try XCTUnwrap(HtmlReport.timelineBreakNote(snapshots))
+            XCTAssertFalse(note.contains("\u{27E6}"), note)
+            let html = report.buildTimelineSection().html
+            XCTAssertTrue(html.contains("Measured differently"), html)
+            XCTAssertFalse(html.contains("\u{27E6}"), html)
+        }
     }
 
     func testAFleetThatNeverChangedHasNoNoteNoColumnAndOneStrokePerLine() throws {

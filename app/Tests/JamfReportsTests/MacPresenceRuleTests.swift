@@ -69,6 +69,10 @@ final class MacPresenceRuleTests: XCTestCase {
         XCTAssertEqual(allOut.macsLeftOut, 7)
         let uncounted = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
         XCTAssertTrue(try XCTUnwrap(day(macs: 0, scope: uncounted).scopeNote).macsAbsent)
+        // No marker the app writes has a left-out count and no key, but a hand-edited file can:
+        // it still counted Macs, so it is not "no Macs" (the key check does not hide the rule).
+        let handWritten = RecordedFleetScope(macsKey: nil, macsLeftOut: 7)
+        XCTAssertFalse(try XCTUnwrap(day(macs: 0, scope: handWritten).scopeNote).macsAbsent)
     }
 
     func testTheSecurityScreensEmptyLineIsForAFleetWhoseMacsWereAllLeftOut() {

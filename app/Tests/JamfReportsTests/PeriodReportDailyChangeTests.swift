@@ -90,8 +90,8 @@ final class PeriodReportDailyChangeTests: XCTestCase {
         XCTAssertEqual(
             PeriodReportModel.dayChangeNote(day, labels: [
                 "fileVaultPct": "FileVault %", "sipPct": "SIP %", "patchPct": "Patch %"]),
-            "FileVault %, SIP % counted other devices than the day before (unmanaged devices "
-                + "left out or counted again); Patch % measured differently from the day before")
+            "FileVault %, SIP % counted over other devices than the day before; "
+                + "Patch % measured differently from the day before")
         XCTAssertNil(PeriodReportModel.dayChangeNote(
             PeriodReportModel.DayPoint(date: d("2026-04-03"), values: [:]), labels: [:]))
     }
@@ -106,6 +106,23 @@ final class PeriodReportDailyChangeTests: XCTestCase {
         XCTAssertEqual(notes.count, 1)
         XCTAssertEqual(notes.first?.row, 2, "the second day's row")
         XCTAssertTrue(notes.first?.text.contains("FileVault") == true, "\(notes)")
+    }
+
+    /// Compliance recorded as an estimate on one day and as a benchmark score on the next is two
+    /// definitions, as the Trends screen, the alerts and the HTML trend already read it: the
+    /// Daily sheet notes the day, and the Summary row gives no change between the two.
+    func testAComplianceEstimateBecomingABenchmarkScoreIsMarkedAndGivesNoChange() throws {
+        func day(_ date: String, proxy: Bool) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 10, fileVaultPct: 90, compliancePct: 60,
+                staleCount: nil, osCurrentPct: 80, crowdstrikePct: nil, patchPct: 70,
+                source: "test", complianceIsProxy: proxy)
+        }
+        let built = model([day("2026-04-01", proxy: true), day("2026-04-02", proxy: false)])
+        XCTAssertEqual(try changes(built, "2026-04-02"), ["compliancePct": false])
+        let row = try XCTUnwrap(built.rows.first { $0.metricID == "compliancePct" })
+        XCTAssertTrue(row.definitionChanged)
+        XCTAssertNil(row.change)
     }
 
     func testAPeriodWithNoChangeHasNoNoteColumn() throws {

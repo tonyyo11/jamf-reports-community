@@ -1064,8 +1064,9 @@ extension HtmlReport {
     /// OS adoption and security metric trends from workspace `summary_*.json` snapshots.
     ///
     /// Reads from `<dataDir>/../snapshots/summaries/summary_*.json` — the same
-    /// directory `TrendStore` reads, but parsed independently (Engine layer must not
-    /// depend on Services). Plots available scalar series: FileVault %, SIP %, and
+    /// directory `TrendStore` reads. The plotted values are read here; each file is also
+    /// decoded as a full summary, only so `TrendStore`'s calculator can say where a figure's
+    /// definition changed. Plots available scalar series: FileVault %, SIP %, and
     /// compliance %. The chart is visible; the daily values sit in a nested block of their
     /// own, since a year of days is a table nobody scrolls.
     ///
@@ -1144,7 +1145,9 @@ extension HtmlReport {
         var summary: DailySummary?
 
         /// A day whose kept count is zero still has the Macs it left out, and counts them as 0.
-        var hasMacs: Bool { EnvironmentComposition.hasMacs(kept: totalDevices, leftOut: macsLeftOut) }
+        var hasMacs: Bool {
+            EnvironmentComposition.hasMacs(kept: totalDevices, leftOut: macsLeftOut)
+        }
     }
 
     /// Load and parse `summary_*.json` files from `<dataDir>/../snapshots/summaries/`.
@@ -1166,6 +1169,7 @@ extension HtmlReport {
             .filter { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
 
         var skipped = 0
+        var undecoded = 0
         var snapshots: [SummarySnapshot] = []
         for url in candidates {
             guard let data = BoundedFile.readLogged(
@@ -1197,6 +1201,8 @@ extension HtmlReport {
             guard let total = intVal("totalDevices", "total_devices") else {
                 skipped += 1; continue
             }
+            let decoded = try? SummaryJSONParser.decode(data)
+            if decoded == nil { undecoded += 1 }
             snapshots.append(SummarySnapshot(
                 date: date,
                 totalDevices: total,
@@ -1204,13 +1210,18 @@ extension HtmlReport {
                 sipPct:       dblVal("sipPct",       "sip_pct"),
                 compliancePct: dblVal("compliancePct", "compliance_pct"),
                 macsLeftOut: (dict["fleetScope"] as? [String: Any])?["macsLeftOut"] as? Int,
-                summary: try? SummaryJSONParser.decode(data)
+                summary: decoded
             ))
         }
 
         if skipped > 0 {
             AppLogger.report.warning(
                 "loadSummarySnapshots: \(skipped, privacy: .public) snapshot file(s) could not be parsed and were skipped"
+            )
+        }
+        if undecoded > 0 {
+            AppLogger.report.warning(
+                "loadSummarySnapshots: \(undecoded, privacy: .public) snapshot file(s) are drawn but could not be read as a full summary; a changed definition on those days is not marked"
             )
         }
 
@@ -1233,7 +1244,9 @@ extension HtmlReport {
     /// it, by the rule the Trends screen and the workbook's Charts sheet use
     /// (`TrendStore.definitionChangeDates`): the line starts a new stroke there. `summaries` is
     /// one snapshot a day, oldest first.
-    static func timelineBreaks(_ summaries: [SummarySnapshot]) -> [TrendSeries.Metric: Set<String>] {
+    static func timelineBreaks(
+        _ summaries: [SummarySnapshot]
+    ) -> [TrendSeries.Metric: Set<String>] {
         let full = summaries.compactMap(\.summary)
         let dayOf = Dictionary(
             summaries.compactMap { snapshot in

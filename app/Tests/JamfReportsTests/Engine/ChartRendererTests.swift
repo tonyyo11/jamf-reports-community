@@ -140,7 +140,8 @@ final class ChartRendererTests: XCTestCase {
             broken(["A", "B", "C", "D"], on: changed, reason: "Devices left out."), calendar: cal))
         XCTAssertEqual(
             note, "A, B and 2 more measured differently from "
-                + "\(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)): Devices left out.")
+                + "\(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)): "
+                + "Devices left out.")
     }
 
     /// Two days are two clauses, oldest first, and the full stop that ends a reason is dropped
