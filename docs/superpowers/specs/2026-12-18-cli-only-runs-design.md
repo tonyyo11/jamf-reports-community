@@ -208,8 +208,8 @@ kinds run apart, `sawPlatformNotDue` is false too. The engine writes the plan li
 Platform kind runs or is not due on a profile of its own; a log with no such line has no Platform
 kind that could prove another login.
 
-A Jamf School collect prints its not-due `[skip]` lines only when every source it attempts
-never landed (`vetoable` in `schoolCollect`), and `isCollectDead` reads the same value: a source
+A Jamf School collect prints its not-due `[skip]` lines only when every source it plans to
+attempt never landed (`vetoable` in `schoolCollect`), and `isCollectDead` reads the same value: a source
 that landed before and now fails keeps the run failed, as a revoked key would, whatever its exit
 code, instead of the other sources' recent landings rescuing it as partial. The skips stay in the
 `[plan]` lines, which the watcher ignores.

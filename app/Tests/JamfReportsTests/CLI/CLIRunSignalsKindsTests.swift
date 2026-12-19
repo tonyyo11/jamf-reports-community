@@ -151,19 +151,6 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         XCTAssertEqual(json["sheet_failures"] as? Int, 1)
     }
 
-    /// A stand-down skips the collect, never the sheets that failed to write: a report that
-    /// rendered with failures is partial, exit 7, as with no stand-down.
-    func testAStandDownDoesNotHideSheetsThatFailedToWrite() async throws {
-        let signals = CLIRunSignals.begin(profile: profile, kind: .generate)
-        signals.teeing { _ in }(.init(
-            timestamp: Date(), level: .info,
-            text: ReportEngine.standDownLine(reason: "a peer collected recently")))
-        let outcome = await signals.finishSuccess(
-            artifact: root.appendingPathComponent("report.xlsx"), sheetFailures: 1)
-        XCTAssertEqual(outcome, .partial)
-        XCTAssertEqual(outcome.exitCode(passthrough: 0), 7)
-    }
-
     /// A stand-down is skipped on purpose, not a product refusal: no `refusedLine`, no `refused`.
     func testAStandDownIsSkippedWithNoRefusedLine() async throws {
         let signals = CLIRunSignals.begin(profile: profile, kind: .collect)

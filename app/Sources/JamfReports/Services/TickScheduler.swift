@@ -379,6 +379,7 @@ struct ScheduleRunOutcome: Sendable {
             considered: considered,
             failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp), ranToEnd: ranToEnd,
             notRetiredReason: notRetiredReason,
+            // No profile ran (every one skipped or left out): nothing was done, not "ok".
             outcome: RunOutcome.worst(all.map(\.resolvedOutcome)) ?? .skipped)
     }
 

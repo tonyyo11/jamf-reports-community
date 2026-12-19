@@ -4878,8 +4878,8 @@ struct ReportEngine: Sendable {
                 timestamp: Date(), level: .info,
                 text: "[skip] \(kind): \(CollectSkipReason.collectSkip.skipDetail ?? "")"))
         }
-        // A source not due proves the login only when every source this run attempts never
-        // landed: one that landed before and now fails keeps the run dead, as a revoked key
+        // A source not due proves the login only when every source this run plans to attempt
+        // (a run that stops early still counts the ones it did not reach) never landed: one that landed before and now fails keeps the run dead, as a revoked key
         // would (School has no 401 probe). The one `vetoable` is read by the not-due lines below
         // and by `isCollectDead`, so `CollectHonestyWatcher` reaches the same verdict.
         let vetoable = plan.filter { $0.skip == nil }
