@@ -1032,7 +1032,7 @@ extension DeviceInventoryService {
     /// rows and the newest `device-compliance` snapshot): a match keeps the left-out Macs to
     /// tell an add-on row of a left-out Mac from a row no Mac owns.
     static func cachedComputerRecordsSplit(
-        profile: String, scope: FleetScope = .whole
+        profile: String, scope: FleetScope = .whole, keys resolved: UnmanagedKeys? = nil
     ) -> (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])? {
         guard let root = validatedWorkspaceRoot(profile: profile) else { return nil }
         var warnings: [String] = []
@@ -1048,21 +1048,26 @@ extension DeviceInventoryService {
             recordFromComputer($0, source: url.lastPathComponent, locations: locations)
         }
         guard scope.excludesUnmanaged else { return (records, []) }
-        let compliance = latestCachedJSON(
-            dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
-        ).flatMap { file -> [[String: Any]]? in
-            let before = warnings.count
-            let rows = jsonRows(from: file, root: root, warnings: &warnings)
-            if rows == nil {
-                // There, but not readable: the Macs are placed by the `computers` rows alone.
-                let why = warnings.dropFirst(before).last ?? "it could not be read"
-                AppLogger.event(.collect, .error,
-                    "device inventory: could not read \(file.lastPathComponent) for the left-out "
-                        + "Macs (\(why)); placed by the computers rows alone")
+        func complianceRows() -> [[String: Any]]? {
+            latestCachedJSON(
+                dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
+            ).flatMap { file -> [[String: Any]]? in
+                let before = warnings.count
+                let rows = jsonRows(from: file, root: root, warnings: &warnings)
+                if rows == nil {
+                    // There, but not readable: the Macs are placed by the `computers` rows alone.
+                    let why = warnings.dropFirst(before).last ?? "it could not be read"
+                    AppLogger.event(.collect, .error,
+                        "device inventory: could not read \(file.lastPathComponent) for the "
+                            + "left-out Macs (\(why)); placed by the computers rows alone")
+                }
+                return rows
             }
-            return rows
         }
-        let keys = scope.unmanagedKeys(computers: rows, compliance: compliance)
+        // The keys a day's summary resolved, when the caller has them: its figures and this split
+        // then leave out the same Macs, whatever the newest files say now.
+        let keys: UnmanagedKeys? = resolved
+            ?? scope.unmanagedKeys(computers: rows, compliance: complianceRows())
         func isKept(_ record: DeviceInventoryRecord) -> Bool {
             scope.keeps(jamfID: record.jamfID, serial: record.serial, keys: keys).isKept
         }

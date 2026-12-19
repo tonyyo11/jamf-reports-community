@@ -554,6 +554,8 @@ struct ReportEngine: Sendable {
                 return Self.writeSummaryFile(fresh, to: summaryFile, onLine: onLine)
                     ? .wrote : .writeFailed
             }
+            // The day on disk was counted by an earlier run, whose keys this one does not hold.
+            Self.landedSources?.scopeKeys = nil
             let msg = "[info] summary_\(today).json already exists — "
                 + "leaving existing file in place"
             AppLogger.collect.info("\(msg, privacy: .private)")
@@ -892,6 +894,8 @@ struct ReportEngine: Sendable {
                 computers: Self.snapshotRows(cachedData(kind: "computers")),
                 compliance: Self.snapshotRows(cachedData(kind: "device-compliance")))
             : nil
+        // The matched shares finalize adds count the Macs this summary did (`LandedSources`).
+        Self.landedSources?.scopeKeys = scopeKeys
         var totalFromSecurity = false
         // nil = source data absent or failed to decode; not the same as 0%.
         var fileVaultPct: Double? = nil

@@ -303,7 +303,7 @@ enum CollectRouter {
                     maxCacheAgeHours: ReportConfig.cacheAgeHours(config),
                     deploymentLevels: config?.thresholds?.resolvedDeploymentLevels ?? .defaults,
                     thresholds: config?.thresholds ?? ThresholdsConfig(),
-                    onLine: onLine)
+                    scopeKeys: landed.scopeKeys, onLine: onLine)
             }
             let watched: @Sendable (CLIBridge.LogLine) -> Void = { line in
                 if line.text.hasPrefix(ReportEngine.summaryNotWrittenMarker) {
@@ -610,6 +610,7 @@ enum CollectRouter {
         maxCacheAgeHours: Int,
         deploymentLevels: DeploymentHealth.Levels,
         thresholds: ThresholdsConfig,
+        scopeKeys: UnmanagedKeys? = nil,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) {
         guard let dataDir = try? workspacePaths.dataDir(for: workspace.name),
@@ -622,7 +623,7 @@ enum CollectRouter {
             summariesDir: summariesDir, dataDir: dataDir, environment: environment,
             workspace: workspace, landed: landed, day: day, announcesWrite: announcesWrite,
             maxCacheAgeHours: maxCacheAgeHours, deploymentLevels: deploymentLevels,
-            thresholds: thresholds, onLine: onLine)
+            thresholds: thresholds, scopeKeys: scopeKeys, onLine: onLine)
     }
 
     /// The Protect half of a Jamf Pro or Jamf School run. Never throws: a Protect failure is a

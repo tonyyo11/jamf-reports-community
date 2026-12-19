@@ -420,6 +420,17 @@ Each decision gives the options, the recommendation first, and where the recomme
 *   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
     identifier several of its records share is counted as ambiguous, not as moved by the scope,
     as the counted list already treats it.
+*   **One placement rule.** A Mac is placed when a row carrying all of its own identifiers finds
+    it (`ComputerDateIndex.match` over its Jamf ID and serial), and the left-out, unknown and
+    no-binary counts, `unplacedCount` and the row filter all use that rule, so the Macs a day
+    subtracts are the Macs its rows drop. A Mac whose serial another shares but whose ID is its
+    own is placed; a row keyed by the shared serial alone is still unmatched and kept, and a Mac
+    with neither identifier unique is unplaced. The matched shares finalize adds (Protect,
+    Security Cloud) take the keys the day's summary resolved (`LandedSources.scopeKeys`, held in
+    memory for the run, never stored) instead of rebuilding them from the newest files, so a
+    compliance file the summary ignored for its age cannot leave a different Mac out. A collect
+    run on its own, or a day the run kept as it was, has no keys to hand over and rebuilds them as
+    before.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 

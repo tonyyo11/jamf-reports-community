@@ -80,12 +80,13 @@ final class FleetScopeDisclosureTests: XCTestCase {
             $0.contains("Mac") || $0.contains("Outreach")
         }
         XCTAssertTrue(macLines.contains("1 of them has no Jamf binary and stays under Outreach."))
-        // The marker does not record the Macs the join could not place; the run's note does.
+        // The marker does not record the Macs the join could not place; the run's note does, and
+        // the fixture's Macs all have a Jamf ID of their own, so it names none.
         XCTAssertEqual(
             Array(macLines),
             try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: true)).sentences
-                .prefix { $0.contains("Mac") || $0.contains("Outreach") }.map { $0 }
-                + ["2 Macs could not be matched by serial or Jamf ID and are counted."])
+                .prefix { $0.contains("Mac") || $0.contains("Outreach") }.map { $0 })
+        XCTAssertFalse(macLines.contains { $0.contains("could not be matched") })
         let text = try XCTUnwrap(dash.scopeNoteText)
         XCTAssertTrue(text.contains("\(try XCTUnwrap(marker.macsLeftOut)) unmanaged Macs are left out"))
         XCTAssertTrue(text.contains("2 unmanaged mobile devices are left out"))

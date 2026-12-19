@@ -205,9 +205,9 @@ struct UnmanagedKeys: Sendable {
 
     /// Every Mac either source lists.
     let macCount: Int
-    /// Macs the join can place by each identifier they carry. The two counts below cover these
-    /// only: a Mac that shares an identifier is `.unmatched` and kept by the rows keyed on it,
-    /// so counting it as left out would make the figures disagree.
+    /// Macs a row carrying their own identifiers can place (`isPlaced`). The counts below cover
+    /// these only: a Mac no row can place is `.unmatched` and kept, so counting it as left out
+    /// would make the figures disagree.
     let placedCount: Int
     /// Placed Macs whose flag is false, by `computers` first and `device-compliance` second.
     let unmanagedCount: Int
@@ -273,14 +273,12 @@ struct UnmanagedKeys: Sendable {
         }.count
     }
 
-    /// Every identifier the Mac carries resolves to it alone, so a row keyed by either one
-    /// finds it; a Mac with a shared serial is `.unmatched` for a serial-keyed row and stays out
-    /// of the counts.
+    /// A row carrying all of the Mac's own identifiers finds it. This is the lookup `result`
+    /// makes for every row, so the Macs the counts subtract are the Macs the rows drop; a Mac
+    /// whose serial another shares but whose ID is its own is placed, and a row keyed by the
+    /// shared serial alone is still `.unmatched` and kept.
     private static func isPlaced(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
-        let id = key(mac.jamfID), serial = key(mac.serial)
-        guard id != nil || serial != nil else { return false }
-        return (id == nil || index.match(jamfID: id, serial: nil) != nil)
-            && (serial == nil || index.match(jamfID: nil, serial: serial) != nil)
+        index.match(jamfID: mac.jamfID, serial: mac.serial) != nil
     }
 
     fileprivate func result(jamfID: String?, serial: String?) -> FleetScope.KeepResult {
