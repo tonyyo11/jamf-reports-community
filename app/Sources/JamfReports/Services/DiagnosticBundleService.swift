@@ -616,12 +616,27 @@ enum DiagnosticBundleService {
 
     /// The folders a bundle for `profile` reads. A fixed workspace folder that is a symlink is
     /// left out and recorded as a skipped manifest entry, so the bundle still builds.
-    static func makeSources(profile: String, options: DiagnosticBundleOptions) throws -> Sources {
-        guard let workspace = ProfileService.workspaceURL(for: profile)?
-            .resolvingSymlinksInPath().standardizedFileURL else {
+    static func makeSources(
+        profile: String, options: DiagnosticBundleOptions,
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws -> Sources {
+        guard let named = ProfileService.workspaceURL(for: profile) else {
             throw DiagnosticBundleError.invalidProfile(profile)
         }
+        let workspace = named.resolvingSymlinksInPath().standardizedFileURL
         var refused: [ManifestEntry] = []
+        // The workspace link is followed for the folders below, but on shared storage it would
+        // stage another folder's config.yaml; the config is the one file read at that level.
+        let configURL: URL
+        if (try? ConfigService.rejectLinkedWorkspaceFolder(
+            named.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)) == nil {
+            refused.append(.skipped(
+                path: "config.yaml", reason: "workspace folder is a link on shared storage"))
+            // A nominal path that `collectConfig` finds nothing at.
+            configURL = URL(fileURLWithPath: "/dev/null/config.yaml")
+        } else {
+            configURL = workspace.appendingPathComponent("config.yaml")
+        }
         func folder(_ name: String, _ resolve: () throws -> URL) -> URL? {
             do { return try resolve() } catch {
                 let reason = WorkspacePaths.refusal(of: error)
@@ -643,7 +658,7 @@ enum DiagnosticBundleService {
             workspaceRoot: workspace,
             logsDir: logsDir ?? workspace.appendingPathComponent("automation/logs"),
             summariesDir: summariesDir ?? workspace.appendingPathComponent("summaries"),
-            configURL: workspace.appendingPathComponent("config.yaml"),
+            configURL: configURL,
             dataDir: try WorkspacePaths.dataDir(for: profile),
             cliProfile: profile,
             scopeIDs: options.redact ? scopeIDs(profile: profile) : [],

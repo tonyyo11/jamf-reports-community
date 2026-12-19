@@ -362,6 +362,7 @@ enum ConfigService {
     ) throws -> SavedConfig {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectSymlinkDestination(url)
+        try rejectLinkedWorkspaceFolder(url)
         if let stamp, !stamp.matches(url) {
             // A second hard link fails the digest read too: say what the file is, not that it moved.
             do {
@@ -438,6 +439,7 @@ enum ConfigService {
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectSymlinkDestination(url)
+        try rejectLinkedWorkspaceFolder(url)
         let directory = url.deletingLastPathComponent()
         try WorkspacePaths.createFolder(directory, inside: directory)
 
@@ -607,6 +609,7 @@ enum ConfigService {
     static func backUp(_ url: URL, now: Date = Date()) throws -> URL? {
         let manager = FileManager.default
         guard manager.fileExists(atPath: url.path) else { return nil }
+        try rejectLinkedWorkspaceFolder(url)
         let directory = url.deletingLastPathComponent()
         let prefix = url.lastPathComponent + ".bak-"
         // The file itself: a link at its name would copy another file's text into this folder.
@@ -760,6 +763,20 @@ enum ConfigService {
             .standardizedFileURL
 
         return config
+    }
+
+    /// A link at the workspace folder is read through everywhere on purpose (a moved or synced
+    /// folder works), but under a shared folder it is also a way for a peer to aim a save, a copy
+    /// or a rewrite at another folder on this Mac: `O_NOFOLLOW` covers only config.yaml's own
+    /// name. The parent decides whether the storage is shared, since a planted link leads to a
+    /// local folder.
+    static func rejectLinkedWorkspaceFolder(
+        _ config: URL, isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws {
+        let folder = config.deletingLastPathComponent()
+        guard FileManager.isLink(folder),
+              isSharedStorage(folder.deletingLastPathComponent()) else { return }
+        throw ConfigError.symlinkDestination(folder)
     }
 
     private static func rejectSymlinkDestination(_ url: URL) throws {
