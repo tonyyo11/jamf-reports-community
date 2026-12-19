@@ -203,10 +203,10 @@ final class ScoreCardFiguresTests: XCTestCase {
     /// The Active card's detail names the dates only when the basis is more than the check-in.
     @MainActor
     func testTheActiveDetailHintNamesTheDatesOnlyForANonDefaultBasis() {
-        let plain = OverviewView.activeDevicesHint(StaleRule(days: 30))
+        let plain = OverviewView.activeDevicesHint(rule: StaleRule(days: 30), dated: true)
         XCTAssertTrue(plain.hasPrefix("Macs with a date within 30d. Macs with no usable date"), plain)
         let both = OverviewView.activeDevicesHint(
-            StaleRule(days: 45, basis: [.checkIn, .inventory]))
+            rule: StaleRule(days: 45, basis: [.checkIn, .inventory]), dated: true)
         XCTAssertTrue(both.hasPrefix(
             "Macs with a date within 45d (check-in or inventory update). Macs with no usable"), both)
     }

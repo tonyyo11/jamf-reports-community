@@ -71506,6 +71506,92 @@
         }
       }
     },
+    "Every Mac that is not stale at %lldd (%@), including a Mac with no usable date or no Jamf binary. Open Devices to inspect records contributing to this count." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Mac, der bei %lld T (%@) nicht veraltet ist, einschließlich eines Macs ohne verwendbares Datum oder ohne Jamf-Binary. Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Every Mac that is not stale at %1$lldd (%2$@), including a Mac with no usable date or no Jamf binary. Open Devices to inspect records contributing to this count."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los Mac que no están obsoletos a %lld d (%@), incluidos los Mac sin fecha utilizable o sin binario de Jamf. Abra Dispositivos para revisar los registros que forman este recuento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les Mac qui ne sont pas obsolètes à %lld j (%@), y compris les Mac sans date exploitable ou sans binaire Jamf. Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i Mac non obsoleti a %lld g (%@), compresi i Mac senza data utilizzabile o senza binario Jamf. Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日（%@）の基準で長期未接続でないすべての Mac（利用できる日付または Jamf バイナリがない Mac を含む）。この件数に含まれるレコードは「デバイス」で確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os Macs que não estão desatualizados em %lld d (%@), inclusive os Macs sem data utilizável ou sem binário do Jamf. Abra Dispositivos para inspecionar os registros que compõem esta contagem."
+          }
+        }
+      }
+    },
+    "Every Mac that is not stale at %lldd, including a Mac with no usable date or no Jamf binary. Open Devices to inspect records contributing to this count." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Mac, der bei %lld T nicht veraltet ist, einschließlich eines Macs ohne verwendbares Datum oder ohne Jamf-Binary. Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los Mac que no están obsoletos a %lld d, incluidos los Mac sin fecha utilizable o sin binario de Jamf. Abra Dispositivos para revisar los registros que forman este recuento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les Mac qui ne sont pas obsolètes à %lld j, y compris les Mac sans date exploitable ou sans binaire Jamf. Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i Mac non obsoleti a %lld g, compresi i Mac senza data utilizzabile o senza binario Jamf. Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日の基準で長期未接続でないすべての Mac（利用できる日付または Jamf バイナリがない Mac を含む）。この件数に含まれるレコードは「デバイス」で確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os Macs que não estão desatualizados em %lld d, inclusive os Macs sem data utilizável ou sem binário do Jamf. Abra Dispositivos para inspecionar os registros que compõem esta contagem."
+          }
+        }
+      }
+    },
     "Every collected EA is already tracked." : {
       "localizations" : {
         "de" : {
