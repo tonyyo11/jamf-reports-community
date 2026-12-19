@@ -135,6 +135,7 @@ struct SortedRows<Row: Equatable & Sendable>: Equatable, Sendable {
         value: @escaping @Sendable (Row, String) -> SortValue?
     ) async -> SortedRows? {
         let rows = await TableSort.sortedOffMain(source, by: sort, value: value)
-        return Task.isCancelled ? nil : SortedRows(source: source, sort: sort?.stored ?? "", rows: rows)
+        return Task.isCancelled
+            ? nil : SortedRows(source: source, sort: sort?.stored ?? "", rows: rows)
     }
 }
