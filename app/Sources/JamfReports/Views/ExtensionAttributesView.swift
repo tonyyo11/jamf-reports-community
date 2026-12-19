@@ -604,6 +604,7 @@ struct ExtensionAttributesView: View {
         let totalDevices = snapshot.totalDevices
         let totalRowCount = snapshot.totalRowCount
         let snapshotDate = snapshot.snapshotDate
+        let source = FigureSource.named("ea-results", demo: workspace.demoMode)
         let result = DashboardChartExport.render(
             suggestedFilename: DashboardChartExport.filename(for: "ea-values-\(distribution.eaName)", profile: workspace.profile),
             percentFormat: percentFormat
@@ -612,7 +613,8 @@ struct ExtensionAttributesView: View {
                 distribution: distribution,
                 totalDevices: totalDevices,
                 totalRowCount: totalRowCount,
-                snapshotDate: snapshotDate
+                snapshotDate: snapshotDate,
+                source: source
             )
         }
         if case .failure(let error) = result {
@@ -641,6 +643,8 @@ private struct BarChartExportView: View {
     let totalDevices: Int
     let totalRowCount: Int
     let snapshotDate: Date?
+    /// What the footer names as the figures' source: ea-results, or demo data in demo mode.
+    let source: String
 
     private struct ExportBar: Identifiable {
         let index: Int
@@ -743,7 +747,7 @@ private struct BarChartExportView: View {
                 exportStat(L("Populated"), "\(totalPopulated)")
                 exportStat(L("Devices"), "\(totalDevices)")
                 Spacer()
-                Text("Source: ea-results · Rows: \(totalRowCount)")
+                Text(verbatim: "Source: \(source) · Rows: \(totalRowCount)")
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.Chart.textTertiary)
             }

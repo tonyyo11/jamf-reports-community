@@ -114,6 +114,14 @@ final class DashboardChartExportTests: XCTestCase {
             "Source: jamf-cli snapshots · Generated 2027-01-15 08:00 UTC")
     }
 
+    /// A canvas given no source says nothing a reader could take for a measured one.
+    func testACanvasGivenNoSourceNamesSavedSummaries() {
+        let canvas = DashboardExportCanvas(title: "T", subtitle: nil, footnote: nil) {
+            Color.clear
+        }
+        XCTAssertEqual(canvas.source, "saved summaries")
+    }
+
     /// Writes the export canvas with a CSV source to `JRC_CHART_PREVIEW_DIR` for a person to look
     /// at. Skipped unless that names a folder.
     func testWriteTheExportCanvasWhenAsked() throws {

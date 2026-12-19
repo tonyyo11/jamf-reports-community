@@ -393,8 +393,8 @@ extension ServerHealthReduction {
     /// `{total}`: how many restricted-software records the server holds. The names, ids and
     /// process names name the software an organization blocks and are not saved. `null` and `[]`
     /// are a real zero (jamf-cli prints an empty list as `null`; this command's own empty answer
-    /// is unseen). An entry that is not a record is not counted, and an answer that is not a
-    /// list of records saves nothing, so it reads as unreadable.
+    /// is unseen). A list with an entry that is not a record, and an answer that is not a list,
+    /// save nothing and the collect is recorded as failed.
     fileprivate static func restrictedSoftware(_ object: Any) -> Data? {
         guard let rows = recordRows(of: object) else { return nil }
         return try? JSONSerialization.data(withJSONObject: ["total": rows.count])

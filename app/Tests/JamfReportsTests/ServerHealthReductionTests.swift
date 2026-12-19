@@ -422,6 +422,27 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertTrue(lines.texts.contains { $0.contains("unexpected payload shape") })
     }
 
+    /// The same refusal through the collect landing for the readers `recordRows` serves: a list
+    /// with an entry that is not a record is not saved, and the failure is recorded.
+    func testAListWithAnEntryThatIsNotARecordIsNotSavedAndRecordsAFailure() throws {
+        for kind in [ServerHealth.accountsKind, ServerHealth.adeSyncsKind,
+                     ReportEngine.patchTitleConfigurationsKind] {
+            let dataDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("shr-\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: dataDir) }
+            let store = StateFileStore(directory: dataDir.appendingPathComponent("state"))
+            let result = try ReportEngine.saveCollectedPayload(
+                kind: kind, data: Data(#"[{"id":"a"},"x"]"#.utf8),
+                outcome: ReportEngine.CollectOutcome(kind: kind, exitCode: 0),
+                isPartialFailure: false, dataDir: dataDir, recordManifest: false,
+                stateStore: store, collectStart: Date(), onLine: { _ in })
+            XCTAssertFalse(result.saved, kind)
+            XCTAssertFalse(FileManager.default.fileExists(
+                atPath: dataDir.appendingPathComponent(kind).path), kind)
+            XCTAssertNotNil(store.failures(report: kind), "\(kind): a failure is recorded")
+        }
+    }
+
     /// What reaches the disk for restricted software is the count, not the records' names.
     func testRestrictedSoftwareSavesOnlyTheCountOnDisk() throws {
         let dataDir = FileManager.default.temporaryDirectory
