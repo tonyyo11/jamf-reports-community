@@ -15,11 +15,19 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
 
     /// Off the main actor: it reads config.yaml and the snapshots.
     static func load(profile: String) -> ScoreFactorsSnapshot {
+        // Read first, so a config.yaml that cannot be read still says so on the card. A file
+        // that reads but whose shares cannot (a refused data folder, a failed decode) leaves no
+        // share to show, so a saved switch is said to have counted nothing.
+        let scope = FleetScope.load(profile: profile)
         guard let workspace = ProfileService.workspaceURL(for: profile),
               let config = try? ConfigLoader.load(
                   from: workspace.appendingPathComponent("config.yaml")),
               let dataDir = try? WorkspacePaths.dataDir(for: profile)
-        else { return ScoreFactorsSnapshot() }
+        else {
+            return ScoreFactorsSnapshot(
+                scopeNote: scope.unreadableNote
+                    ?? (scope.excludesUnmanaged ? FleetScopeNote(macsLeftOut: nil) : nil))
+        }
         var snapshot = ScoreFactorsSnapshot()
         snapshot.agents = SecurityScoreInputs.namedAgents(in: config).map(\.name)
         snapshot.baselines = (config.compliance?.resolvedBaselines ?? []).map(\.name)
@@ -34,7 +42,6 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         }
         // The Security Posture screen's own read, over the candidates, so a factor shows the
         // share the score will count under the saved fleet scope.
-        let scope = FleetScope.load(profile: profile)
         let posture = SecurityPostureService.load(profile: profile, scope: scope)
         snapshot.measures = SecurityPostureService.measures(
             for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config)

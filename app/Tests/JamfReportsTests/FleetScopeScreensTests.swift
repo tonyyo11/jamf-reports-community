@@ -69,6 +69,38 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(note?.sentences.first, "4 unmanaged Macs are left out of these figures.")
     }
 
+    /// Every screen that reads the saved scope shows the unreadable-config note, including the
+    /// card whose own config read failed first: it used to return before it read the scope.
+    func testTheScoreFactorsCardStillSaysWhenConfigYamlCannotBeRead() throws {
+        // A folder where the file belongs is not a regular file: neither reader can open it.
+        let file = workspace.appendingPathComponent("config.yaml")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertTrue(FleetScope.load(profile: profile).unreadable, "set up: config.yaml is unreadable")
+        let snapshot = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertEqual(
+            snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
+        XCTAssertTrue(snapshot.agents.isEmpty, "nothing else was read from the file")
+    }
+
+    /// A config.yaml that reads, with the switch on, but whose data folder is refused: the card
+    /// has no share to show, and says the Macs could not be counted instead of nothing.
+    func testTheScoreFactorsCardSaysSoWhenTheSharesCannotBeReadWithTheSwitchOn() throws {
+        try (Self.configText + "jamf_cli:\n  data_dir: /private/etc\n").write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let scope = FleetScope.load(profile: profile)
+        XCTAssertFalse(scope.unreadable, "set up: the file reads")
+        XCTAssertTrue(scope.excludesUnmanaged, "set up: the switch is on")
+        XCTAssertThrowsError(try WorkspacePaths.dataDir(for: profile), "set up: the folder is refused")
+        let snapshot = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertEqual(
+            snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
+        // With the switch off there is nothing to say about it.
+        try "jamf_cli:\n  data_dir: /private/etc\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        XCTAssertNil(ScoreFactorsSnapshot.load(profile: profile).scopeNote)
+    }
+
     func testSecurityPostureCountsTheKeptMacsAndScoresAsTheSummaryDoes() throws {
         let kept = try summary(exclude: true)
         let posture = SecurityPostureService.load(profile: profile, scope: Self.on)
