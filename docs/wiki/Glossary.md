@@ -501,7 +501,9 @@ With Config › Output › Device scope › **Leave unmanaged devices out** on (
 a Mac or mobile device whose Jamf managed flag is false is left out of the app's totals, shares,
 charts and tiles, and each place says how many. A device with no readable managed state is kept
 and counted apart. The Devices list, Binary missing and the enrollment safety net still see every
-device. *see also: Binary missing.*
+device, and so do the figures that read Jamf's own aggregate: the Overview's OS distribution, the
+workbook's Inventory Summary and Hardware Models tabs, the OS adoption chart, Present and the
+Security Posture version distribution. *see also: Binary missing.*
 
 ### Measured day
 A day whose daily summary holds a figure. The Overview's issues block counts "3 measured
