@@ -203,6 +203,21 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
                           "the demo's unmanaged devices have Security Cloud rows, which leave the match")
     }
 
+    func testAProtectRowTwoMacsCouldBeStaysWhenOneIsLeftOut() throws {
+        func record(_ id: String) -> DeviceInventoryRecord {
+            var record = DeviceInventoryRecord.empty(id: id, source: "computers")
+            record.serial = "SHARED"
+            return record
+        }
+        let result = ProtectProCorrelation.build(
+            protect: [try protectRow(uuid: nil, serial: "SHARED")],
+            pro: [record("1")], leftOut: [record("2")])
+        XCTAssertEqual(result.protectCount, 1, "no unique left-out Mac owns the row, so it stays")
+        XCTAssertEqual(result.ambiguous, 1)
+        XCTAssertEqual(result.matched, 0)
+        XCTAssertEqual(result.ambiguousRecords, [0], "only a kept Mac's position is reported")
+    }
+
     // MARK: - Finding 14: the list rows follow the inventory rows
 
     func testAnUnmanagedDevicesListRowDoesNotClassifyTheKeptOnes() throws {
@@ -312,13 +327,55 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
     }
 
     func testTheDrillDownListsTheSameMacsAsTheCount() throws {
-        _ = try seedDrift()
+        let (today, _, _) = try seedDrift()
+        // Mac 4 is managed and new today, so it is the one Mac that joined; Mac 3 is new too but
+        // unmanaged by compliance, and Mac 1 left the count without leaving the file.
+        try installDay("computers", 0, today + [mac("Mac-4", id: "4", serial: "S4", managed: true)])
         let filter = ChangeFilter(
             kind: .joined, currentStamp: GoldenFleetClock.stamp(at(0)),
             baselineStamp: GoldenFleetClock.stamp(at(-1)), scope: RecordedFleetScope.unmanagedOut)
         let all = ChangeFilterResolver.resolveAll(
             filter, dataDir: dataDir, rule: StaleRule(days: 30), policy: SecurityControlPolicy())
-        XCTAssertEqual(all[.joined]?.outcome, .macs([]))
+        XCTAssertEqual(all[.joined]?.outcome, .macs([MacKey(jamfID: "4", serial: "S4")]))
         XCTAssertEqual(all[.left]?.outcome, .left([]))
+    }
+
+    private func decodeAt(_ day: Int, _ rows: [[String: Any]]) throws -> ComputerSnapshot {
+        let data = try JSONSerialization.data(withJSONObject: rows)
+        return try XCTUnwrap(
+            SnapshotFleetDrift.decode(data, at: at(day), dataDir: dataDir, scope: on))
+    }
+
+    func testADayWithNoComplianceFileIsKeyedByItsComputersRowsAlone() throws {
+        let snapshot = try decodeAt(0, [mac("Mac-1", id: "1", serial: "S1"),
+                                        mac("Mac-2", id: "2", serial: "S2", managed: false)])
+        XCTAssertEqual(snapshot.keys?.unreadable, [.compliance])
+        XCTAssertEqual(SnapshotFleetDrift.kept(snapshot, on).compactMap(\.serial), ["S1"],
+                       "a Mac with no flag is unknown, so kept; Mac 2's own flag still leaves it out")
+    }
+
+    func testAComplianceFileThatWillNotReadIsTheSameAsNoFile() throws {
+        let folder = dataDir.appendingPathComponent("device-compliance", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: folder.appendingPathComponent(
+            "device-compliance_\(GoldenFleetClock.stamp(at(0))).json"))
+        let snapshot = try decodeAt(0, [mac("Mac-1", id: "1", serial: "S1")])
+        XCTAssertEqual(snapshot.keys?.unreadable, [.compliance])
+        XCTAssertEqual(SnapshotFleetDrift.kept(snapshot, on).count, 1)
+    }
+
+    func testTheNewestComplianceFileOfTheDayDecidesTheKeys() throws {
+        func later(_ day: Int) -> String {
+            GoldenFleetClock.stamp(
+                GoldenFleetClock.timestamp(dayOffset: day, hour: 7, minute: 0, relativeTo: anchor))
+        }
+        // Day 0: the later file says managed, the earlier unmanaged. Day -1: the other way round.
+        try installDay("device-compliance", 0, [complianceRow("S1", managed: false)])
+        try install("device-compliance", [complianceRow("S1", managed: true)], stamp: later(0))
+        try installDay("device-compliance", -1, [complianceRow("S1", managed: true)])
+        try install("device-compliance", [complianceRow("S1", managed: false)], stamp: later(-1))
+        let rows = [mac("Mac-1", id: "1", serial: "S1")]
+        XCTAssertEqual(SnapshotFleetDrift.kept(try decodeAt(0, rows), on).count, 1)
+        XCTAssertEqual(SnapshotFleetDrift.kept(try decodeAt(-1, rows), on).count, 0)
     }
 }
