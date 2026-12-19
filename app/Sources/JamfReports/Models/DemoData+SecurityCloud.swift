@@ -36,13 +36,18 @@ extension DemoData {
 
     private static func makeSecurityCloudFigures(_ scope: FleetScope) -> SecurityCloudSummaryFigures {
         let fleet = scoped(scope)
-        let mobile = fleet.mobile.richDevices.map {
-            SecurityCloudCorrelation.udidRecord($0.general?.udid, source: "mobile")
+        func udid(_ device: MobileDeviceInventoryItem) -> DeviceInventoryRecord {
+            SecurityCloudCorrelation.udidRecord(device.general?.udid, source: "mobile")
         }
+        // The devices the scope leaves out are matched too, so their rows leave the figures.
+        let leftOut = makeDemoSnapshot().richDevices.filter {
+            !scope.keeps(managed: MobileSummary.managedFlag(of: $0))
+        }
+        let kept = fleet.macRecords + fleet.mobile.richDevices.map(udid)
         return SecurityCloudSummaryFigures(
             rows: securityRiskRows,
             correlation: SecurityCloudCorrelation.build(
-                rows: securityRiskRows, inventory: fleet.macRecords + mobile))
+                rows: securityRiskRows, inventory: kept, leftOut: leftOut.map(udid)))
     }
 
     /// One in twenty devices is HIGH; the first Mac is, and the first eight Macs show all four.

@@ -1118,6 +1118,9 @@ final class WorkspaceStore {
         if saved.report.keptBlocks.contains("security_agents") {
             configState.securityAgents = saved.state.securityAgents
         }
+        if saved.report.keptBlocks.contains("devices") {
+            configState.excludeUnmanaged = saved.state.excludeUnmanaged
+        }
         _savedState = configState
         configError = nil
         // Re-saving drops the orphaned sequence items, so the healed-keys note clears.

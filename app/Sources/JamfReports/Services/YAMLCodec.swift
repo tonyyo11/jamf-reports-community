@@ -206,14 +206,17 @@ enum YAMLCodec {
         return output.joined(separator: "\n") + "\n"
     }
 
-    /// The lines, counted from 1, that `encode` replaces for `keys`.
+    /// The lines, counted from 1, that `encode` replaces for `keys` or drops for `removed`.
     static func replacedLines(
-        _ document: YAMLDocument, replacingTopLevelKeys keys: Set<String>
+        _ document: YAMLDocument, replacingTopLevelKeys keys: Set<String>,
+        removingTopLevelKeys removed: Set<String> = []
     ) -> [ClosedRange<Int>] {
         guard case .mapping(let root) = document.root else { return [] }
         let lines = document.originalText.components(separatedBy: .newlines)
-        return replacedBlocks(in: lines, keys: keys, root: root)
-            .map { ($0.key + 1)...$0.value.end }
+        let dropped = removed.flatMap { topLevelBlockRanges(of: $0, in: lines) }
+            .map { ($0.lowerBound + 1)...$0.upperBound }
+        return (replacedBlocks(in: lines, keys: keys, root: root)
+            .map { ($0.key + 1)...$0.value.end } + dropped)
             .sorted { $0.lowerBound < $1.lowerBound }
     }
 
@@ -871,6 +874,7 @@ private struct Parser {
     private mutating func parseFlowMapping(_ value: String) -> YAMLCodec.YAMLValue? {
         let inner = String(value.dropFirst().dropLast())
         var entries: [YAMLCodec.YAMLEntry] = []
+        var seen = Set<String>()
         // Notes for a mapping that degrades to a string are taken back with it.
         let notesBefore = notes.count
         for part in splitFlowParts(inner) {
@@ -881,7 +885,7 @@ private struct Parser {
                 return nil
             }
             let key = unquoteFlowKey(parsed.key)
-            if entries.contains(where: { $0.key == key }) {
+            if !seen.insert(key).inserted {
                 note(valueLine, .duplicateKey(key, readLine: valueLine))
             }
             entries.append(.init(key: key, value: parseScalar(parsed.value)))

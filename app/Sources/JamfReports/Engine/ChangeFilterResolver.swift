@@ -54,13 +54,14 @@ enum ChangeFilterResolver {
         _ filter: ChangeFilter, dataDir: URL, rule: StaleRule, policy: SecurityControlPolicy
     ) -> Result<[ChangeKind: ChangeFilterResult], Failed> {
         do {
-            let current = try snapshot(stamp: filter.currentStamp, dataDir: dataDir)
-            let prior = try snapshot(stamp: filter.baselineStamp, dataDir: dataDir)
+            let scope = FleetScope(
+                excludesUnmanaged: filter.scope == RecordedFleetScope.unmanagedOut)
+            let current = try snapshot(stamp: filter.currentStamp, dataDir: dataDir, scope: scope)
+            let prior = try snapshot(stamp: filter.baselineStamp, dataDir: dataDir, scope: scope)
             let drift = SnapshotFleetDrift(
                 current: current.snapshot, currentAt: current.date,
                 prior: prior.snapshot, priorAt: prior.date, rule: rule, policy: policy,
-                scope: FleetScope(
-                    excludesUnmanaged: filter.scope == RecordedFleetScope.unmanagedOut))
+                scope: scope)
             try checkCancelled()
             func keys(_ macs: [ComputerDates]) -> ChangeFilterResult {
                 ChangeFilterResult(outcome: .macs(macs.map { MacKey(jamfID: $0.jamfID, serial: $0.serial) }))
@@ -87,7 +88,8 @@ enum ChangeFilterResolver {
     ) -> Result<[ChangeKind: ChangeFilterResult], Failed> {
         do {
             guard let computersStamp = filter.computersStamp else { throw Failed(outcome: .fileGone) }
-            let computers = try snapshot(stamp: computersStamp, dataDir: dataDir)
+            // The patch index joins failure rows to every Mac, so its rows are not scoped.
+            let computers = try snapshot(stamp: computersStamp, dataDir: dataDir, scope: .whole)
             let now = try patchRows(stamp: filter.currentStamp, dataDir: dataDir)
             let before = try patchRows(stamp: filter.baselineStamp, dataDir: dataDir)
             let drift = PatchFailureDrift(
@@ -144,12 +146,13 @@ enum ChangeFilterResolver {
     }
 
     private static func snapshot(
-        stamp: String, dataDir: URL
+        stamp: String, dataDir: URL, scope: FleetScope
     ) throws -> (snapshot: ComputerSnapshot, date: Date) {
         try checkCancelled()
         let found = try file(kind: "computers", stamp: stamp, dataDir: dataDir)
         let data = try read(found.url, limit: BoundedFile.inventoryLimit, dataDir: dataDir)
-        guard let decoded = ComputerDates.decodeComputerSnapshot(data) else {
+        guard let decoded = SnapshotFleetDrift.decode(
+            data, at: found.date, dataDir: dataDir, scope: scope) else {
             throw Failed(outcome: .unreadable(.undecodable))
         }
         try checkCancelled()

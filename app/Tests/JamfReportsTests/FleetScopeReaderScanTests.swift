@@ -70,7 +70,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine+FleetScope.swift": "the summary writer's scope: keys, kept rows, the marker",
         "Engine/ReportEngine+EnvironmentFinalize.swift": "matched shares count the inventory the day's marker counted",
         "Engine/ReportEngine+FleetChanges.swift": "drift counts take the setting's scope",
-        "Engine/SnapshotFleetDrift.swift": "each day's rows by their own managed flag",
+        "Engine/SnapshotFleetDrift.swift": "each day's rows by the summary's rule: UnmanagedKeys from the day's computers file and its same-day device-compliance file",
         "Services/MobileFleetService.swift": "the snapshot a caller scopes with `Snapshot.scoped(by:)` (the Audit card, the HTML report); the Devices list keeps every device",
         "Services/OverviewLiveData.swift": "Recent Activity lists the kept Macs; the OS distribution, failing rules and agent cards stay whole fleet (Decision 4)",
         "Services/SecurityPostureService.swift": "the shares and the score count the kept Macs where the rows recount them; P0 and P1 stay whole fleet",
@@ -81,7 +81,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Models/DemoData+FleetScope.swift": "the demo fleet through the same partition the writer uses (Decision 13)",
         "Engine/HtmlReport.swift": "the security tiles and compliance hero count the kept lists; P0 stays whole fleet",
         "Services/SummaryDeviceMaps.swift": "maps count the kept Macs and mobile devices",
-        "Services/DeviceInventoryService.swift": "loads every record and reads the managed flag in one place; its callers apply the scope",
+        "Services/DeviceInventoryService.swift": "loads every record and reads the managed flag in one place; its callers apply the scope, and the Protect and Security Cloud match splits the Macs by UnmanagedKeys (cachedComputerRecordsSplit)",
         "Services/FleetDeviceStore.swift": "keeps every device; the rules carry the scope the list, counts and no-binary figures follow",
         "Services/StaleDeviceService.swift": "the Outreach tiers take the scope; the binary-missing count stays over every record",
     ]

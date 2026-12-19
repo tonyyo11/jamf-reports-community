@@ -120,10 +120,15 @@ struct ManagedFlagText: Hashable, Sendable {
 struct ComputerSnapshot: Sendable {
     let rows: [ComputerDates]
     let fileVaultReported: Bool
+    /// Who the unmanaged scope leaves out of this file, as the daily summary decides it
+    /// (`UnmanagedKeys`: the file's own rows and that day's `device-compliance`). In memory only.
+    /// Nil when the file was read without a scope: each row then counts by its own flag.
+    let keys: UnmanagedKeys?
 
-    init(rows: [ComputerDates], fileVaultReported: Bool? = nil) {
+    init(rows: [ComputerDates], fileVaultReported: Bool? = nil, keys: UnmanagedKeys? = nil) {
         self.rows = rows
         self.fileVaultReported = fileVaultReported ?? rows.contains { $0.fileVault != nil }
+        self.keys = keys
     }
 }
 

@@ -199,7 +199,7 @@ enum ScheduledRunSignals {
             (computers.osChanged, "macOS changed"),
         ]
         // Under the unmanaged scope a Mac that turned unmanaged left the counted fleet without
-        // being removed, and one managed again returned without being enrolled.
+        // being removed, and one counted again returned without being enrolled.
         if computers.scope != nil {
             counts.insert((computers.leftScope, "left scope"), at: 2)
             counts.insert((computers.enteredScope, "back in scope"), at: 3)

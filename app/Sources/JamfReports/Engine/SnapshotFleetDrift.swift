@@ -15,7 +15,7 @@ struct SnapshotFleetDrift {
     let joined: [ComputerDates]
     let left: [ComputerDates]
     /// Macs in both snapshots that the scope counted on one day only: unmanaged since the
-    /// baseline (`leftScope`) or managed again (`enteredScope`). They are neither joined nor
+    /// baseline (`leftScope`) or counted again (`enteredScope`). They are neither joined nor
     /// left, and empty with the switch off.
     let leftScope: [ComputerDates]
     let enteredScope: [ComputerDates]
@@ -71,7 +71,7 @@ struct SnapshotFleetDrift {
         // Each day's rows by their own managed flag: a Mac that went unmanaged since the
         // baseline has left the counted fleet, and one that came back has joined it.
         let (current, prior) = (
-            Self.kept(currentSnapshot.rows, scope), Self.kept(priorSnapshot.rows, scope))
+            Self.kept(currentSnapshot, scope), Self.kept(priorSnapshot, scope))
         func identified(_ macs: [ComputerDates]) -> [ComputerDates] {
             macs.filter { $0.jamfID != nil || $0.serial != nil }
         }
@@ -90,20 +90,26 @@ struct SnapshotFleetDrift {
             index.match(jamfID: mac.jamfID, serial: mac.serial) == nil && !isNew(mac, in: index)
         }
         // A Mac the other day's whole snapshot lists was not enrolled or removed: the scope
-        // moved it, which is its own change.
+        // moved it, which is its own change. Only a Mac that snapshot places uniquely moved; one
+        // whose identifier several of its records hold is ambiguous, as in the counted list.
         let wholeCurrent = ComputerDateIndex(identified(currentSnapshot.rows))
         let wholePrior = ComputerDateIndex(identified(priorSnapshot.rows))
-        func inWhole(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
-            index.contains(jamfID: mac.jamfID, serial: mac.serial)
+        func placed(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
+            index.match(jamfID: mac.jamfID, serial: mac.serial) != nil
+        }
+        func absent(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
+            isNew(mac, in: index)
         }
         let newlyCounted = sortedByName(now.filter { isNew($0, in: priorIndex) })
         let nolongerCounted = sortedByName(before.filter { isNew($0, in: currentIndex) })
-        joined = newlyCounted.filter { !inWhole($0, wholePrior) }
-        enteredScope = newlyCounted.filter { inWhole($0, wholePrior) }
-        left = nolongerCounted.filter { !inWhole($0, wholeCurrent) }
-        leftScope = nolongerCounted.filter { inWhole($0, wholeCurrent) }
+        joined = newlyCounted.filter { absent($0, wholePrior) }
+        enteredScope = newlyCounted.filter { placed($0, wholePrior) }
+        left = nolongerCounted.filter { absent($0, wholeCurrent) }
+        leftScope = nolongerCounted.filter { placed($0, wholeCurrent) }
         ambiguous = now.filter { isAmbiguous($0, in: priorIndex) }.count
             + before.filter { isAmbiguous($0, in: currentIndex) }.count
+            + newlyCounted.filter { isAmbiguous($0, in: wholePrior) }.count
+            + nolongerCounted.filter { isAmbiguous($0, in: wholeCurrent) }.count
         func lacksDates(_ macs: [ComputerDates]) -> Bool {
             !macs.isEmpty && !macs.contains { $0.checkIn != nil || $0.inventory != nil }
         }
@@ -151,6 +157,41 @@ struct SnapshotFleetDrift {
         rows.filter { scope.keeps(managedText: $0.managedFlag.text) }
     }
 
+    /// The rows a scope counts of a snapshot read under it (`decode`): the summary's membership,
+    /// so the drift, the drill-down and the summary count the same Macs. Without keys, by flag.
+    static func kept(_ snapshot: ComputerSnapshot, _ scope: FleetScope) -> [ComputerDates] {
+        guard let keys = snapshot.keys else { return kept(snapshot.rows, scope) }
+        return snapshot.rows.filter {
+            scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept
+        }
+    }
+
+    /// A `computers` file read for the drift. With the switch on it carries the keys the summary
+    /// counts under, built from this file's rows and the newest `device-compliance` file stamped
+    /// on the same local day: a collect saves each kind seconds apart, so the day pairs them.
+    /// A day with no such file (or one that will not read) is keyed by the `computers` rows
+    /// alone, the same on every day. Every read of a file for the drift goes through here.
+    static func decode(
+        _ data: Data, at date: Date, dataDir: URL, scope: FleetScope
+    ) -> ComputerSnapshot? {
+        guard let plain = ComputerDates.decodeComputerSnapshot(data) else { return nil }
+        guard scope.excludesUnmanaged else { return plain }
+        let compliance = CoreDashboard.complianceKinds
+            .flatMap { TrendStore.datedSnapshots(of: $0, in: dataDir) }
+            .filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+            .max { $0.date < $1.date }
+            .flatMap { file -> [[String: Any]]? in
+                guard case .success(let bytes) = SnapshotPair.read(
+                    file.url, limit: BoundedFile.limit(forKind: "device-compliance"),
+                    dataDir: dataDir) else { return nil }
+                return ReportEngine.snapshotRows(bytes)
+            }
+        let keys = scope.unmanagedKeys(
+            computers: ReportEngine.snapshotRows(data), compliance: compliance)
+        return ComputerSnapshot(
+            rows: plain.rows, fileVaultReported: plain.fileVaultReported, keys: keys)
+    }
+
     enum FileVaultChange: Equatable { case turnedOff, stoppedReporting }
 
     /// The spec's transition table: on or warning to a gap is turned off; a reported value
@@ -195,10 +236,11 @@ extension CoreDashboard {
         }
         // Read inside the data folder like every other change read; a file that is there but
         // cannot be read says so, never "not collected".
-        func read(_ url: URL) throws -> ComputerSnapshot {
+        func read(_ url: URL, at date: Date) throws -> ComputerSnapshot {
             let result = SnapshotPair.read(url, limit: BoundedFile.inventoryLimit, dataDir: dataDir)
                 .flatMap { data in
-                    ComputerDates.decodeComputerSnapshot(data).map { .success($0) }
+                    SnapshotFleetDrift.decode(data, at: date, dataDir: dataDir, scope: fleetScope)
+                        .map { .success($0) }
                         ?? .failure(SnapshotReadFailure(.undecodable, file: url))
                 }
             switch result {
@@ -208,8 +250,8 @@ extension CoreDashboard {
                     "\(failure.file ?? "a computers snapshot") could not be read (\(failure.text))")
             }
         }
-        let current = try read(pair.current.url)
-        let prior = try read(pair.prior.url)
+        let current = try read(pair.current.url, at: pair.current.date)
+        let prior = try read(pair.prior.url, at: pair.prior.date)
         let rule = config.staleRule
         let drift = SnapshotFleetDrift(
             current: current, currentAt: pair.current.date,
@@ -286,7 +328,7 @@ extension CoreDashboard {
             // Not departures or enrollments: the Mac is still enrolled, and the setting leaves
             // unmanaged Macs out of every count.
             section("Left Scope (now unmanaged)", listHeaders, drift.leftScope.map(listing))
-            section("Back in Scope (managed again)", listHeaders, drift.enteredScope.map(listing))
+            section("Back in Scope", listHeaders, drift.enteredScope.map(listing))
         }
         let staleNote = drift.staleNotCompared
             ? "Not compared: a snapshot has no check-in or inventory dates" : nil

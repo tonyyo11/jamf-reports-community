@@ -129,6 +129,43 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertTrue(text.contains("future_key: 3"))
     }
 
+    /// The block goes with its last key, so its comments need the same copy of the file that a
+    /// rewritten block's get.
+    func testTurningItOffCopiesTheFileBeforeTheEmptiedBlocksCommentsGo() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        let typed = "devices:\n  # kept for the audit\n  exclude_unmanaged: true\n"
+        try write(typed, profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        var state = loaded.state
+        state.excludeUnmanaged = false
+        let result = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        XCTAssertFalse(try saved(profile: profile, root: root).contains("devices"))
+        XCTAssertTrue(result.report.droppedComments, "the dropped comment is reported")
+        let copy = try XCTUnwrap(result.report.backupName)
+        let folder = try ConfigService.configURL(for: profile, workspaceRoot: root)
+            .deletingLastPathComponent()
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent(copy), encoding: .utf8), typed,
+            "the copy holds the file as it was")
+    }
+
+    func testTurningItOffFromABlockWithNoCommentMakesNoCopy() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        try write("devices:\n  exclude_unmanaged: true\n", profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        var state = loaded.state
+        state.excludeUnmanaged = false
+        let result = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        XCTAssertFalse(result.report.droppedComments)
+        XCTAssertNil(result.report.backupName)
+    }
+
     // MARK: - The saved-file reader
 
     func testTheSavedFileReaderTellsAMissingFileFromOneItCannotRead() throws {
@@ -150,12 +187,31 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertEqual(warnings.count, 1)
 
         warnings = []
-        let padding = String(repeating: "# pad\n", count: 60_000)
+        // Over the loader's limit (`ConfigLoader.maxConfigBytes`), the one limit both read by.
+        let padding = String(repeating: "# pad\n", count: ConfigLoader.maxConfigBytes / 6 + 1)
         try (padding + "devices:\n  exclude_unmanaged: true\n")
             .write(to: file, atomically: true, encoding: .utf8)
         XCTAssertNil(DeviceInventoryService.configMapping(root: root, warnings: &warnings),
                      "a file over the size limit is not off")
         XCTAssertEqual(warnings.count, 1, "the size refusal is named once")
+    }
+
+    /// The report reads a config up to `ConfigLoader.maxConfigBytes`; the screens must read the
+    /// same file the same way, not call it unreadable from 256 KiB.
+    func testAFileTheLoaderReadsIsReadByTheSavedFileReader() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        let file = root.appendingPathComponent("config.yaml")
+        let text = String(repeating: "# pad\n", count: 60_000)
+            + "devices:\n  exclude_unmanaged: true\n"
+        XCTAssertGreaterThan(text.utf8.count, 256 * 1024)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(try XCTUnwrap(ConfigLoader.loadFromString(text).devices?.excludeUnmanaged),
+                      "the loader reads it")
+        var warnings: [String] = []
+        let mapping = try XCTUnwrap(
+            DeviceInventoryService.configMapping(root: root, warnings: &warnings), "\(warnings)")
+        XCTAssertTrue(FleetScope(raw: mapping).excludesUnmanaged)
+        XCTAssertTrue(warnings.isEmpty)
     }
 
     func testAFolderWhereTheFileShouldBeIsNotOff() throws {
