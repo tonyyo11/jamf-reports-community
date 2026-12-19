@@ -114,7 +114,8 @@ final class FleetTrendBoundaryTests: XCTestCase {
     }
 
     func testADayThatCouldNotBeCountedBreaksTheMacLineWithItsOwnReason() throws {
-        let lines = try series([("a", [day("2026-12-01"), day("2026-12-02", scope: Self.uncounted)])])
+        let lines = try series([
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.uncounted)])])
         let line = try XCTUnwrap(lines["OS Current %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")])
         XCTAssertEqual(line.definitionChangeReason,
@@ -144,6 +145,56 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.points.count, 2)
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+    }
+
+    // MARK: A workspace that stops counting while another still plots
+
+    /// The group point changes from A and B to B alone on the day A leaves every Mac out, and
+    /// back when A counts Macs again, so each of those days breaks the Mac lines; Patch, which
+    /// weighs the aggregate A still has, does not.
+    func testAWorkspaceThatStopsCountingBreaksTheGroupLineOnThatDayAndWhenItReturns() throws {
+        let members = [
+            ("a", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-02", scope: Self.kept, devices: 0),
+                   day("2026-12-03", scope: Self.kept, devices: 0),
+                   day("2026-12-04", scope: Self.kept)]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03"), day("2026-12-04")]),
+        ]
+        let lines = try series(members)
+        let fileVault = try XCTUnwrap(lines["FileVault %"])
+        XCTAssertEqual(fileVault.points.count, 4, "B plots every day")
+        XCTAssertEqual(fileVault.definitionChanges,
+                       [try date("2026-12-02"), try date("2026-12-04")])
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let note = try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+        XCTAssertTrue(note.contains("measured differently from Dec 2, 2026. "
+            + "A workspace counts no devices in this figure from this day"), note)
+        XCTAssertTrue(note.contains("Dec 4, 2026. A workspace counts devices in this figure "
+            + "again from this day"), note)
+        XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [])
+    }
+
+    /// With no other workspace the group has no point on the day A counts nothing, and the break
+    /// the basis compare finds on the return is the only one.
+    func testAWorkspaceThatStopsCountingAloneKeepsTheOneBreakOnItsReturn() throws {
+        let lines = try series([("a", [
+            day("2026-12-01"), day("2026-12-02", scope: Self.kept, devices: 0),
+            day("2026-12-03", scope: Self.kept)])])
+        let line = try XCTUnwrap(lines["FileVault %"])
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+    }
+
+    /// A workspace that was never scoped and loses its devices is a smaller fleet, not a change
+    /// in what a figure counts.
+    func testAnUnscopedWorkspaceThatEmptiesIsNotMarked() throws {
+        let lines = try series([
+            ("a", [day("2026-12-01"), day("2026-12-02", devices: 0), day("2026-12-03")]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]),
+        ])
+        for label in scopedLines {
+            XCTAssertEqual(try XCTUnwrap(lines[label]).definitionChanges, [], label)
+        }
     }
 
     // MARK: Breaks that are not a scope change

@@ -196,7 +196,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// Each measured day of a workspace whose figure was defined differently than on its day
     /// before, by the one calculator the Trends screen, the Charts sheet and the slides use.
     /// A figure that counts the whole fleet either way has the one scope and breaks only on its
-    /// own basis (patch, security score).
+    /// own basis (patch, security score). A workspace that stops counting devices in a figure
+    /// (every Mac left out), or counts them again, while another workspace still plots changes
+    /// the group point with no basis to compare, so that day breaks too.
     private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [DefinitionBreak] {
@@ -205,24 +207,59 @@ struct FleetWorkbookModel: Sendable, Equatable {
         var breaks: [DefinitionBreak] = []
         for metric in metrics {
             let reach = metric.scopeReach
-            for entry in members {
+            for (index, entry) in members.enumerated() {
                 // A day the group line has no point for (a weight of 0) is no "day before" and
-                // cannot carry a break.
+                // cannot carry a basis break.
                 let weighed = entry.summaries.filter { $0.rollupWeight(reach) > 0 }
+                var own: [DefinitionBreak] = []
                 for changed in TrendStore.definitionChangeDates(of: metric, in: weighed) {
                     guard let day = weighed.first(where: { $0.parsedDate == changed })?.date
                     else { continue }
                     // The reason names the latest change, so it reads the days up to this one.
                     let upToDay = weighed.filter { $0.date <= day }
-                    breaks.append(DefinitionBreak(
+                    own.append(DefinitionBreak(
                         metric: metric, date: day,
                         reason: Localization.english {
                             TrendStore.definitionChangeReason(of: metric, in: upToDay)
                         }))
                 }
+                let othersWeigh = Set(members.enumerated().filter { $0.offset != index }
+                    .flatMap { $0.element.summaries }
+                    .filter { $0.rollupWeight(reach) > 0 }.map(\.date))
+                for change in countChanges(entry.summaries, reach, othersWeigh: othersWeigh)
+                where !own.contains(where: { $0.date == change.date }) {
+                    own.append(DefinitionBreak(
+                        metric: metric, date: change.date,
+                        reason: change.counts ? Self.countsAgainReason : Self.stopsCountingReason))
+                }
+                breaks += own
             }
         }
         return breaks
+    }
+
+    private static let stopsCountingReason =
+        "A workspace counts no devices in this figure from this day, so it covers the other "
+        + "workspaces only."
+    private static let countsAgainReason =
+        "A workspace counts devices in this figure again from this day, so it covers that "
+        + "workspace again."
+
+    /// The days a scoped workspace went from counting devices in a figure of `reach` to none, or
+    /// back, while another workspace still weighed on the day the group line had its other
+    /// point: the line joins the two counts with nothing to say they cover different sets.
+    private static func countChanges(
+        _ summaries: [DailySummary], _ reach: ScopeReach, othersWeigh: Set<String>
+    ) -> [(date: String, counts: Bool)] {
+        let days = summaries.sorted { $0.date < $1.date }
+        return zip(days, days.dropFirst()).compactMap { before, day in
+            let counted = day.rollupWeight(reach) > 0
+            guard counted != (before.rollupWeight(reach) > 0),
+                  before.fleetScope != nil || day.fleetScope != nil,
+                  othersWeigh.contains(counted ? before.date : day.date)
+            else { return nil }
+            return (day.date, counted)
+        }
     }
 
     private static func trend(
