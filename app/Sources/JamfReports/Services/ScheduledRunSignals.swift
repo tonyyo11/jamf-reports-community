@@ -670,8 +670,10 @@ final class CollectHonestyWatcher: Sendable {
         }
         if line.hasPrefix("[skip] "),
            line.contains(": \(ReportEngine.CollectSkipReason.notDueDetailPrefix)") {
-            let kind = line.dropFirst("[skip] ".count).prefix { $0 != ":" }
-            let platform = ReportEngine.platformOnlyKinds.contains(String(kind))
+            let kind = String(line.dropFirst("[skip] ".count).prefix { $0 != ":" })
+            // Protect and Security Cloud log in as themselves: no proof of the Jamf Pro login.
+            if ReportEngine.addOnKinds.contains(kind) { return }
+            let platform = ReportEngine.platformOnlyKinds.contains(kind)
             flags.withLock {
                 if platform { $0.sawPlatformNotDue = true } else { $0.sawNotDue = true }
             }

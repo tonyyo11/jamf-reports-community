@@ -324,6 +324,18 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .partial)
     }
 
+    /// Protect and Security Cloud log in as their own profiles and print the same not-due line
+    /// (`planAddOn`); it proves their login, not the Jamf Pro one.
+    func testAnAddOnNotDueIsNoProofForJamfPro() {
+        for kind in ["protect-overview", ReportEngine.securityRiskKind] {
+            let watcher = CollectHonestyWatcher()
+            watcher.observe("[skip] \(kind): " + (ReportEngine.CollectSkipReason
+                .notDue(lastRun: nil, cadence: .seconds(86400)).skipDetail ?? ""))
+            watcher.observe(nothing)
+            XCTAssertTrue(watcher.nothingLanded, kind)
+        }
+    }
+
     func testAJamfProNotDueStillProvesItWhilePlatformRunsApart() {
         let watcher = CollectHonestyWatcher()
         [runsAs, platformNotDue, notDue, nothing].forEach(watcher.observe)
