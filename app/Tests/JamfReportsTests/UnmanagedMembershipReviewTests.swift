@@ -405,6 +405,62 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         }.count
     }
 
+    // MARK: - Entry 26: the Devices list counts the Macs the summary's membership counts
+
+    private func neverInventoried(_ row: [String: Any]) -> [String: Any] {
+        var row = row
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["reportDate"] = NSNull()
+        row["general"] = general
+        row["operatingSystem"] = ["version": NSNull()]
+        return row
+    }
+
+    /// `FleetDeviceStore.staleWithoutBinaryCount` and `noBinaryMacs` decide by the managed flag
+    /// each Devices record carries: the `computers` text, else the `device-compliance` flag, as
+    /// `UnmanagedKeys` merges them. A Mac with no flag of its own that only compliance marks
+    /// unmanaged is the case a per-row flag could miss, and two Macs on one serial that each carry
+    /// a flag are placed by Jamf ID. Two Macs on one serial with no flag of their own, which the
+    /// compliance list marks unmanaged, are not covered: the list keeps both and the summary
+    /// leaves both out (see the design note on the Devices list membership).
+    func testTheDeviceListCountsTheMacsTheSummaryMembershipKeeps() async throws {
+        let rows = [
+            neverInventoried(mac("Compliance-false", id: "401", serial: "SER401")),
+            neverInventoried(mac("Own-true", id: "402", serial: "SER402", managed: true)),
+            neverInventoried(mac("Compliance-true", id: "403", serial: "SER403")),
+            neverInventoried(mac("Twin-A", id: "404", serial: "SHARED", managed: false)),
+            neverInventoried(mac("Twin-B", id: "405", serial: "SHARED", managed: false)),
+        ]
+        let compliance = [
+            complianceRow("SER401", managed: false), complianceRow("SER403", managed: true),
+        ]
+        try install("computers", rows)
+        try install("device-compliance", compliance)
+        let keys = on.unmanagedKeys(computers: rows, compliance: compliance)
+        let kept = on.keptComputers(rows, keys: keys)
+            .compactMap { ($0["general"] as? [String: Any])?["name"] as? String }
+        XCTAssertEqual(Set(kept), ["Own-true", "Compliance-true"],
+                       "the summary leaves out the compliance-false Mac and both twins")
+
+        var products = EnvironmentProducts.demo
+        products.products = [.jamfPro]
+        func store(exclude: Bool) async -> FleetDeviceStore {
+            let store = FleetDeviceStore()
+            await store.load(
+                workspace: profile,
+                rules: DeviceRules(
+                    staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+                    certWarningDays: 30, diskLevels: .defaults, excludeUnmanaged: exclude),
+                demoMode: false, products: products)
+            return store
+        }
+        let off = await store(exclude: false), scoped = await store(exclude: true)
+        XCTAssertEqual(off.staleWithoutBinaryCount(), 5, "every never-inventoried Mac")
+        XCTAssertEqual(scoped.staleWithoutBinaryCount(), kept.count)
+        XCTAssertEqual(scoped.macRecords.filter(\.isBinaryMissing).count, 5,
+                       "the binary-missing finding keeps every Mac, as the scope says")
+    }
+
     func testTheNewestComplianceFileOfTheDayDecidesTheKeys() throws {
         func later(_ day: Int) -> String {
             GoldenFleetClock.stamp(

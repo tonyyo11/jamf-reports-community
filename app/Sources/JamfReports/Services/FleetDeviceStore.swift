@@ -227,6 +227,11 @@ final class FleetDeviceStore {
     /// Macs with no Jamf binary that the stale rule alone would call stale, judged at their
     /// snapshot date: the list leaves them out of Stale, the summary's stale count does not.
     /// Under the scope an unmanaged one is in neither, as the summary leaves it out.
+    /// A record's own managed text decides: the inventory merge already gave it the `computers`
+    /// flag, else the compliance one, as `UnmanagedKeys` does. They differ only for two Macs on
+    /// one serial with no flag of their own that the compliance list marks unmanaged (the merge
+    /// cannot tell which one the row describes; the keys give the flag to both): see
+    /// `docs/superpowers/specs/2026-12-19-devices-list-membership-by-keys-design.md`.
     /// Counted once per load: the list asks on every recount while it shows that figure.
     func staleWithoutBinaryCount() -> Int {
         if let cached = noBinaryCount, cached.revision == revision { return cached.count }
@@ -259,7 +264,8 @@ final class FleetDeviceStore {
         return count
     }
 
-    /// Bands each record as the summary does: its own age, not the store's `judged` copy.
+    /// Bands each record as the summary does: its own age, not the store's `judged` copy. The
+    /// scope is read from the record's managed text, as `staleWithoutBinaryCount` does.
     nonisolated static func noBinaryMacs(
         in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule, now: Date,
         scope: FleetScope = .whole
