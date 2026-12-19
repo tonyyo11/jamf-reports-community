@@ -320,20 +320,21 @@ enum SourceTimingService {
 
     /// The refusal and the plan from the workspace's config as it is now. Runs `jamf-cli config
     /// list` (cached per profile) and reads snapshot folders, so the caller is off the main actor.
-    private static func liveCurrent(
-        profile: String, installedVersion: String?
+    static func liveCurrent(
+        profile: String, installedVersion: String?, appSupport: URL = AppSupport.directory()
     ) -> (refusal: String?, current: Current) {
         let config = ProfileService.workspaceURL(for: profile).flatMap {
             try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
         }
         let refusal = CollectRouter.runRefusal(
-            profile: profile, operation: "Source timing", config: config)
+            profile: profile, operation: "Source timing", config: config, appSupport: appSupport)
         let assembled = CollectSourcesPlanAssembly.build(
             profile: profile, config: config, installedVersion: installedVersion,
             skipExpensive: UserDefaults.standard.bool(forKey: "skipExpensiveCollections"),
             authResolver: { ProfileAuthMethod.resolve(profile: $0) },
             advisoryCauses: { StateFileStore.advisoryCauses(profile: $0) },
-            fleetState: { FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile)) })
+            fleetState: { FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile)) },
+            appSupport: appSupport)
         return (refusal, Current(
             plan: assembled.plan, protectLogin: assembled.environment.protect,
             securityCloudLogin: assembled.environment.securityCloud,

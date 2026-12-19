@@ -41,12 +41,20 @@ enum CollectSourcesPlanAssembly {
         inputs.protectProfile = environment.protect
         inputs.protectOnly = environment.isConfirmedProtectOnly(
             workspace: profile, appSupport: appSupport)
+        // A login a peer changed in the shared config.yaml is held until it is confirmed on this
+        // Mac, as `CollectRouter` holds it: no row, and so no `-p` for it, in Data Sources or
+        // in Source timing.
         inputs.protectRefusal = environment.protect.flatMap { name in
-            authResolver(name)?.protectRefusal(profile: name)
+            SharedConfigPin.protectAllowed(profile: profile, name: name, appSupport: appSupport)
+                ? authResolver(name)?.protectRefusal(profile: name)
+                : CollectRouter.protectNotConfirmedReason(environment)
         }
         inputs.securityCloudProfile = environment.securityCloud
         inputs.securityCloudRefusal = environment.securityCloud.flatMap { name in
-            authResolver(name)?.securityCloudRefusal(profile: name)
+            SharedConfigPin.securityCloudAllowed(
+                profile: profile, name: name, appSupport: appSupport)
+                ? authResolver(name)?.securityCloudRefusal(profile: name)
+                : CollectRouter.securityCloudNotConfirmedReason
         }
         inputs.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
         inputs.installedVersion = installedVersion
