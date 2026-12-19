@@ -532,7 +532,8 @@ private func previewCall(_ path: String?, headers: Int, total: Int? = nil) -> So
 private func previewCommand(
     _ command: String, kind: String, outcome: SourceTiming.Outcome = .finished,
     wall: Double? = 12.4, exit: Int? = 0, calls: [SourceTiming.Call] = [], seen: Int? = nil,
-    dropped: Int = 0, waited: Double? = nil, failed: Int = 0, retried: Int = 0
+    dropped: Int = 0, waited: Double? = nil, failed: Int = 0, retried: Int = 0,
+    unanswered: Int? = nil
 ) -> SourceTiming.Command {
     let measured = wall != nil && (seen ?? calls.count) > 0
     return SourceTiming.Command(
@@ -540,7 +541,7 @@ private func previewCommand(
         wallSeconds: wall, callsSeen: seen ?? calls.count, droppedLines: dropped,
         throttleWaitSeconds: waited, approxBytesTotal: measured ? 3_400_000 : nil,
         nonSuccessCalls: wall == nil ? nil : failed, retriedCalls: wall == nil ? nil : retried,
-        calls: calls)
+        callsWithoutResponse: unanswered, calls: calls)
 }
 
 private func previewShown(
@@ -586,7 +587,7 @@ private func previewAllPhrases() -> SourceTimingCardModel.Shown {
             calls: [
                 previewCall("/api/v3/computers-inventory", headers: 410, total: 1_840),
                 previewCall("/api/v1/scripts", headers: 90, total: 120),
-            ], seen: 69, dropped: 3, waited: 4.5, failed: 3, retried: 2),
+            ], seen: 69, dropped: 3, waited: 4.5, failed: 3, retried: 2, unanswered: 2),
     ], saved: .failed)
 }
 
@@ -661,6 +662,8 @@ private func previewKinds(_ count: Int) -> Set<String> {
         previewCommand(
             previewLongRow().command, kind: previewLongRow().kind, outcome: .launchFailed,
             wall: nil),
+        // Exit 0 and log lines, but no call among them: amber, not a clean finish.
+        previewCommand("pro scripts list", kind: "scripts", wall: 3.1, dropped: 40),
     ], saved: .notKept)))
 }
 
