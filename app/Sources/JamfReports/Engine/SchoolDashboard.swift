@@ -7,7 +7,7 @@ import Foundation
 /// Missing snapshots are silently skipped — sheets that have no data do not appear.
 ///
 /// Sheet plan mirrors Python's `SchoolDashboard.sheet_plan()`:
-///   School Overview, Device Groups, Users, Classes, Apps, Profiles,
+///   School Overview, Device Groups, Users, User Groups, Classes, Apps, Profiles,
 ///   Locations, DEP Devices, iBeacons, Blueprints,
 ///   Device Inventory, OS Versions, Device Status, Stale Devices, Trends, then the Protect tabs.
 struct SchoolDashboard: Sendable {
@@ -97,19 +97,21 @@ struct SchoolDashboard: Sendable {
     /// The School tab names in their default order, for screens that list them without a
     /// workbook (the Generate sheet). `sheetPlan` writes the same names.
     static let sheetNames = [
-        "School Overview", "Device Groups", "Users", "Classes", "Apps", "Profiles", "Locations",
-        "DEP Devices", "iBeacons", "Blueprints", "Device Inventory", "OS Versions",
+        "School Overview", "Device Groups", "Users", "User Groups", "Classes", "Apps", "Profiles",
+        "Locations", "DEP Devices", "iBeacons", "Blueprints", "Device Inventory", "OS Versions",
         "Device Status", "Stale Devices", "Trends",
     ] + CoreDashboard.protectSheetNames + ["Device Health"]
 
     /// The School tabs in their default order, then the Jamf Pro workbook's Protect tabs, which
     /// are written while `protect.enabled` is on (2.11), under the same gate and names, then
-    /// Device Health, appended last so no existing tab moves relative to another.
+    /// Device Health, appended last so no existing tab moves relative to another. User Groups
+    /// sits after Users, so every tab from Classes on moves one place right.
     var sheetPlan: [(name: String, write: () throws -> Void)] {
         let school: [(name: String, write: () throws -> Void)] = [
             ("School Overview", writeSchoolOverview),
             ("Device Groups", writeSchoolDeviceGroups),
             ("Users", writeSchoolUsers),
+            ("User Groups", writeSchoolUserGroups),
             ("Classes", writeSchoolClasses),
             ("Apps", writeSchoolApps),
             ("Profiles", writeSchoolProfiles),
@@ -263,13 +265,10 @@ struct SchoolDashboard: Sendable {
         let hdrs = ["Group Name", "Device Count", "Location ID"]
         for (col, h) in hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
         row += 1
-        let sorted = items.sorted { lhs, rhs in
-            countFrom(lhs) > countFrom(rhs)
-        }
-        for item in sorted {
+        for item in sortedByCount(items, key: "members") {
             ws.write(stringField(item, ["name", "groupName", "group_name"]),
                      row: row, col: 0, format: .cell)
-            ws.write(countFrom(item), row: row, col: 1, format: .cell)
+            ws.writeCount(countField(item, ["members"]), row: row, col: 1, format: .cell)
             ws.write(stringField(item, ["locationId"]), row: row, col: 2, format: .cell)
             row += 1
         }
@@ -305,6 +304,32 @@ struct SchoolDashboard: Sendable {
         }
     }
 
+    // MARK: - User Groups
+
+    /// `school groups list`, a jamf-cli 1.38.0 source. The group's free-text description is not
+    /// written: an admin types it and it belongs in no report.
+    func writeSchoolUserGroups() throws {
+        let raw = try loadSchoolJSON(names: [SchoolFleetService.userGroupsKind])
+        let items = flattenSchoolList(raw)
+        let ws = workbook.addSheet("User Groups")
+        ws.setColumnWidth(0, 0, 40)
+        ws.setColumnWidth(1, 2, 14)
+        var row = ws.writeSheetHeader(
+            title: "User Groups",
+            subtitle: "Generated: \(ISO8601Time.string(now))",
+            ncols: 3
+        )
+        let hdrs = ["Group Name", "User Count", "Location ID"]
+        for (col, h) in hdrs.enumerated() { ws.write(h, row: row, col: col, format: .header) }
+        row += 1
+        for item in sortedByCount(items, key: "userCount") {
+            ws.write(stringField(item, ["name"]), row: row, col: 0, format: .cell)
+            ws.writeCount(countField(item, ["userCount"]), row: row, col: 1, format: .cell)
+            ws.write(stringField(item, ["locationId"]), row: row, col: 2, format: .cell)
+            row += 1
+        }
+    }
+
     // MARK: - Classes
 
     func writeSchoolClasses() throws {
@@ -324,9 +349,9 @@ struct SchoolDashboard: Sendable {
         row += 1
         for item in items {
             ws.write(stringField(item, ["name", "className"]), row: row, col: 0, format: .cell)
-            ws.write(intField(item, ["studentCount", "student_count", "students"]),
-                     row: row, col: 1, format: .cell)
-            ws.write(intField(item, ["teacherCount"]), row: row, col: 2, format: .cell)
+            ws.writeCount(countField(item, ["studentCount", "student_count", "students"]),
+                          row: row, col: 1, format: .cell)
+            ws.writeCount(countField(item, ["teacherCount"]), row: row, col: 2, format: .cell)
             ws.write(stringField(item, ["locationId"]), row: row, col: 3, format: .cell)
             row += 1
         }
@@ -463,8 +488,8 @@ struct SchoolDashboard: Sendable {
             ws.write(stringField(item, ["name"]), row: row, col: 0, format: .cell)
             ws.write(stringField(item, ["uuid", "UUID"]), row: row, col: 1, format: .cell)
             ws.write(stringField(item, ["description"]), row: row, col: 2, format: .cell)
-            ws.write(intField(item, ["major"]), row: row, col: 3, format: .cell)
-            ws.write(intField(item, ["minor"]), row: row, col: 4, format: .cell)
+            ws.writeCount(countField(item, ["major"]), row: row, col: 3, format: .cell)
+            ws.writeCount(countField(item, ["minor"]), row: row, col: 4, format: .cell)
             row += 1
         }
     }
@@ -760,15 +785,15 @@ struct SchoolDashboard: Sendable {
         return ""
     }
 
-    private func intField(_ item: [String: Any], _ keys: [String]) -> Int {
-        for key in keys {
-            if let n = item[key] as? Int { return n }
-            if let d = item[key] as? Double, let n = Int(exactly: d.rounded(.towardZero)) {
-                return n
-            }
-            if let s = item[key] as? String, let n = Int(s) { return n }
-        }
-        return 0
+    /// The first of `keys` that holds a count, by the rule the Device Health screen reads: a JSON
+    /// number, whole and not negative, never a boolean. Nil is a dash on the tab, not 0.
+    private func countField(_ item: [String: Any], _ keys: [String]) -> Int? {
+        keys.lazy.compactMap { wholeCount(item[$0]) }.first
+    }
+
+    /// Largest count first; a row with no count sorts last, under the dash it shows.
+    private func sortedByCount(_ items: [[String: Any]], key: String) -> [[String: Any]] {
+        items.sorted { (countField($0, [key]) ?? -1) > (countField($1, [key]) ?? -1) }
     }
 
     private func boolField(_ item: [String: Any], _ keys: [String]) -> String {
@@ -776,10 +801,6 @@ struct SchoolDashboard: Sendable {
             if let b = item[key] as? Bool { return b ? "Yes" : "No" }
         }
         return ""
-    }
-
-    private func countFrom(_ item: [String: Any]) -> Int {
-        intField(item, ["members"])
     }
 
     /// The platform and major version in jamf-cli's `os`, which reads "Prefix Version": "macOS

@@ -97,6 +97,31 @@ final class SchoolDeviceHealthTests: XCTestCase {
         XCTAssertEqual(h.figures[.classesNoTeacher], .init(count: 1, of: 2))
     }
 
+    func test_userGroups_countEmptyOnesAndLeaveAbsentAndWrongTypesOut() throws {
+        try write([
+            SchoolRows.row("school-user-groups", 1, ["userCount": 0]),
+            SchoolRows.row("school-user-groups", 2, ["userCount": 4]),
+            SchoolRows.row("school-user-groups", 3, omitting: ["userCount"]),
+            SchoolRows.row("school-user-groups", 4, malformed: ["userCount": true]),
+            SchoolRows.row("school-user-groups", 5, malformed: ["userCount": -1]),
+            SchoolRows.row("school-user-groups", 6, malformed: ["userCount": "0"]),
+        ], "school-user-groups")
+        let h = try XCTUnwrap(health())
+        XCTAssertEqual(h.figures[.userGroupsNoMembers], .init(count: 1, of: 2))
+        XCTAssertEqual(h.items, [.userGroupsNoMembers])
+    }
+
+    func test_userGroups_noSnapshotAndNoRowsGiveNoFigure() throws {
+        try write([SchoolRows.row("school-classes", 1)], "school-classes")
+        var h = try XCTUnwrap(health())
+        XCTAssertNil(h.figures[.userGroupsNoMembers])
+        XCTAssertFalse(h.items.contains(.userGroupsNoMembers))
+        try write([], "school-user-groups")
+        h = try XCTUnwrap(health())
+        XCTAssertNil(h.figures[.userGroupsNoMembers], "no groups is no figure, not 0 of 0")
+        XCTAssertFalse(h.items.contains(.userGroupsNoMembers))
+    }
+
     func test_eachFigureIsAbsentWhenItsSnapshotIsMissing() throws {
         try write([SchoolRows.row("school-classes", 1)], "school-classes")
         let h = try XCTUnwrap(health())
@@ -115,17 +140,41 @@ final class SchoolDeviceHealthTests: XCTestCase {
 
     // MARK: - Unreadable
 
-    func test_unreadableSnapshot_isSaidNotHidden() throws {
-        let kind = SchoolFleetService.usersKind
+    private func writeUnreadable(_ kind: String) throws {
         let folder = dir.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("not json".utf8)
             .write(to: folder.appendingPathComponent("\(kind)_20261019T080000.json"))
+    }
+
+    func test_unreadableSnapshot_isSaidNotHidden() throws {
+        try writeUnreadable(SchoolFleetService.usersKind)
         try write([SchoolRows.row("school-classes", 1)], "school-classes")
         let h = try XCTUnwrap(health())
         XCTAssertTrue(h.unreadable.contains(.usersNoDevice))
         XCTAssertNil(h.figures[.usersNoDevice])
         XCTAssertTrue(h.items.contains(.usersNoDevice))
+    }
+
+    /// A key that refuses the user-groups method leaves that one figure unread, never a class
+    /// or another figure (`Item.kinds` names the kind of each item).
+    func test_unreadableUserGroups_marksOnlyItsOwnItem() throws {
+        try writeUnreadable(SchoolFleetService.userGroupsKind)
+        try write([SchoolRows.row("school-classes", 1)], "school-classes")
+        let h = try XCTUnwrap(health())
+        XCTAssertEqual(h.unreadable, [.userGroupsNoMembers])
+        XCTAssertNil(h.figures[.userGroupsNoMembers])
+        XCTAssertTrue(h.items.contains(.userGroupsNoMembers))
+        XCTAssertNotNil(h.figures[.classesNoDevices])
+    }
+
+    func test_unreadableClasses_doesNotMarkUserGroups() throws {
+        try writeUnreadable(SchoolFleetService.classesKind)
+        try write([SchoolRows.row("school-user-groups", 1, ["userCount": 0])], "school-user-groups")
+        let h = try XCTUnwrap(health())
+        XCTAssertEqual(
+            h.unreadable, [.classesNoDevices, .classesNoStudents, .classesNoTeacher])
+        XCTAssertEqual(h.figures[.userGroupsNoMembers], .init(count: 1, of: 1))
     }
 }
 
@@ -167,5 +216,19 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             XCTAssertTrue(cells.contains(header), header)
         }
         XCTAssertFalse(cells.contains("SCHOOL-SERIAL-001"), "enrolled, so not listed")
+    }
+
+    func test_tabCarriesTheUserGroupsRow() throws {
+        let dir = try tempDir()
+        try SchoolRows.write([
+            SchoolRows.row("school-user-groups", 1, ["userCount": 0]),
+            SchoolRows.row("school-user-groups", 2, ["userCount": 5]),
+        ], kind: "school-user-groups", into: dir)
+        let book = Workbook()
+        try dash(dir, book).writeSchoolDeviceHealth()
+        let cells = (book.sheet(named: "Device Health")?.dedupedCells ?? []).compactMap {
+            if case let .string(s) = $0.value { return s } else { return nil }
+        }
+        XCTAssertTrue(cells.contains(SchoolDeviceHealth.Item.userGroupsNoMembers.title))
     }
 }
