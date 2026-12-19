@@ -429,7 +429,7 @@ struct BackupsView: View {
                 Table(sortedBackups, selection: $selectedBackups, sortOrder: sort) {
                     TableColumn("Backup", sortUsing: token(.backup)) { backup in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(backup.label.isEmpty ? backup.name : backup.label)
+                            Text(backup.displayName)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.Text.primary)
                             if backup.proFailed {
@@ -913,7 +913,7 @@ extension BackupsView {
     /// The Backup column sorts by what it shows: the label, or the folder name without one.
     nonisolated static func sortValue(_ backup: BackupRecord, _ column: String) -> SortValue? {
         switch Column(rawValue: column) {
-        case .backup: SortValue.nonEmpty(backup.label.isEmpty ? backup.name : backup.label)
+        case .backup: SortValue.nonEmpty(backup.displayName)
         case .created: .date(backup.created)
         case .files: .number(Double(backup.fileCount))
         case .size: .number(Double(backup.sizeBytes))

@@ -321,6 +321,11 @@ extension GroupsView {
     static let groupColumns = GroupColumn.allCases.map(\.rawValue)
     static let searchColumns = SearchColumn.allCases.map(\.rawValue)
 
+    /// What the Type cell shows and the column sorts by.
+    nonisolated static func typeLabel(_ group: ClassicGroupRow) -> String {
+        group.isSmart ? L("Smart") : L("Static")
+    }
+
     /// A group with no member count (the groups snapshot was not collected) is absent in Members,
     /// as its cell shows a dash. Status sorts as it reads: Empty, then Unused; blank is absent.
     nonisolated static func groupSortValue(
@@ -328,7 +333,7 @@ extension GroupsView {
     ) -> SortValue? {
         switch GroupColumn(rawValue: column) {
         case .name: SortValue.nonEmpty(group.name)
-        case .type: SortValue.nonEmpty(group.isSmart ? L("Smart") : L("Static"))
+        case .type: SortValue.nonEmpty(typeLabel(group))
         case .status: statusRank(detail)
         case .members: detail.memberCount.map { .number(Double($0)) }
         case .description: SortValue.nonEmpty(detail.description)
@@ -476,10 +481,10 @@ private struct GroupTableCard: View {
 
             TableColumn("Type", sortUsing: token(.type)) { wrapper in
                 Pill(
-                    text: wrapper.group.isSmart ? L("Smart") : L("Static"),
+                    text: GroupsView.typeLabel(wrapper.group),
                     tone: wrapper.group.isSmart ? .teal : .muted
                 )
-                .accessibilityLabel("\(wrapper.group.isSmart ? L("Smart") : L("Static")) group")
+                .accessibilityLabel("\(GroupsView.typeLabel(wrapper.group)) group")
             }
             .width(min: type, ideal: type)
 

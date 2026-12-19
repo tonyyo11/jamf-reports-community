@@ -304,19 +304,23 @@ struct PolicyProfileView: View {
     }
 
     private func severityTone(for severity: String) -> Pill.Tone {
-        let lower = severity.lowercased()
-        if lower.contains("critical") { return .danger }
-        if lower.contains("warning") { return .warn }
-        return .muted
+        switch Self.severityPriority(severity) {
+        case 0: .danger
+        case 1: .warn
+        default: .muted
+        }
     }
 
     private func severityIcon(for severity: String) -> String {
-        let lower = severity.lowercased()
-        if lower.contains("critical") { return Theme.Severity.critical.systemImage }
-        if lower.contains("warning") { return Theme.Severity.high.systemImage }
-        return Theme.Severity.low.systemImage
+        switch Self.severityPriority(severity) {
+        case 0: Theme.Severity.critical.systemImage
+        case 1: Theme.Severity.high.systemImage
+        default: Theme.Severity.low.systemImage
+        }
     }
 
+    /// The one rule for a finding's severity text: the cap, the sort, the pill and its icon all
+    /// read it, so a word that is neither critical nor warning is Info in every one of them.
     nonisolated static func severityPriority(_ severity: String) -> Int {
         let lower = severity.lowercased()
         if lower.contains("critical") { return 0 }

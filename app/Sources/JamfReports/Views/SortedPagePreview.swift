@@ -13,8 +13,9 @@ func previewDefaults(suite: String, sorts: [String: String]) -> UserDefaults {
     return defaults
 }
 
-/// A screen over the demo workspace opened on stored table sorts. `height` shows a page whose
-/// tables sit below the first screen.
+/// A screen over the demo workspace opened on stored table sorts; `sorts: [:]` opens every table
+/// unsorted, whatever the Mac running the preview has stored. `height` shows a page whose tables
+/// sit below the first screen.
 @MainActor
 func sortedPagePreview(
     _ page: some View, sorts: [String: String], height: CGFloat = 900
