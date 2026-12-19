@@ -564,4 +564,5 @@ func trendsPreview(
 #Preview("Trends: a product's own count") {
     trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)
 }
+#Preview("Trends: a management share") { trendsPreview(.userApprovedMdm) }
 #endif
