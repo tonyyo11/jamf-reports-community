@@ -346,6 +346,10 @@ final class PageTableMetricsTests: XCTestCase {
         let englishText = ProtectView.computerTextWidths(pills: english)
         XCTAssertEqual(englishText.computer, 140, "English keeps its widths")
         XCTAssertEqual(englishText.plan, 80)
+        // Under the plan the agent line began at 232 pt and ended 11 pt past the card (531).
+        let card = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad
+        XCTAssertGreaterThan(englishText.computer + englishText.plan + 12 + 310, card)
+        XCTAssertEqual(ProtectView.computerAgentIndent(text: englishText), card - 310)
         for language in Self.languages {
             func words(_ keys: [String]) -> [String] { keys.map { Self.translated($0, language) } }
             let web = words(["Active", "Inactive", "Unknown"])
@@ -366,6 +370,13 @@ final class PageTableMetricsTests: XCTestCase {
             XCTAssertLessThanOrEqual(identity, card, "\(language): the identity line fits")
             XCTAssertGreaterThanOrEqual(text.computer, 72, language)
             XCTAssertGreaterThanOrEqual(text.plan, 56, language)
+            // The agent line under it: its 310 pt end inside the card, whatever the pills took.
+            let agent = ProtectView.computerAgentWidths
+            let agentWidth = agent.lastConnection + agent.signatures + agent.lastDisconnection + 24
+            XCTAssertEqual(agentWidth, 310)
+            let indent = ProtectView.computerAgentIndent(text: text)
+            XCTAssertLessThanOrEqual(indent + agentWidth, card, "\(language): the agent line fits")
+            XCTAssertGreaterThanOrEqual(indent, 0, language)
             print("width \(language) protectComputers \(widths) text \(text) "
                   + "identityRow \(identity) of \(card)")
             let title = Self.translated("Last Run", language)
