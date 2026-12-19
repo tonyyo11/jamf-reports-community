@@ -226,6 +226,9 @@ struct SourceTimingCard: View {
         _model = State(initialValue: model)
     }
 
+    /// About eight rows; the rest scroll.
+    private static let listHeight: CGFloat = 190
+
     private var rows: [CollectSourcesPlan.Source] { plan?.timeableSources ?? [] }
 
     private var chosen: [String] {
@@ -293,19 +296,27 @@ struct SourceTimingCard: View {
         }
     }
 
+    /// A plan lists every command a collect can run (about fifty), so the list scrolls inside
+    /// the card instead of pushing the result off the screen.
     private var commandRows: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(rows) { row in
-                Toggle(isOn: tick(row.kind)) {
-                    Mono(text: row.command, color: Theme.Text.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(row.command)
+        VStack(alignment: .leading, spacing: 6) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(rows) { row in
+                        Toggle(isOn: tick(row.kind)) {
+                            Mono(text: row.command, color: Theme.Text.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(row.command)
+                        }
+                        .toggleStyle(.checkbox)
+                        .disabled(model.running || (!model.selected.contains(row.kind)
+                            && model.selected.count >= SourceTiming.commandCap))
+                    }
                 }
-                .toggleStyle(.checkbox)
-                .disabled(model.running || (!model.selected.contains(row.kind)
-                    && model.selected.count >= SourceTiming.commandCap))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxHeight: Self.listHeight)
             Text("Pick up to \(SourceTiming.commandCap) commands. Leaving this screen stops a run.")
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
