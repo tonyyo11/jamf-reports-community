@@ -722,9 +722,10 @@ struct SchoolDashboard: Sendable {
     enum TrendCell: Equatable { case count(Int), share(Double), text(String) }
 
     /// A summary's Trends row in `trendColumns` order; nil is a blank cell. A share is a
-    /// fraction (0.75) under the percent format. A day with no Macs leaves the Mac columns blank.
+    /// fraction (0.75) under the percent format. A day with no Macs leaves the Mac columns blank;
+    /// a day the scope left every Mac out has Macs, and its kept count of zero is measured.
     static func trendCells(_ s: DailySummary) -> [TrendCell?] {
-        let hasMacs = s.totalDevices > 0
+        let hasMacs = EnvironmentComposition.hasMacs(s)
         let mobile = s.mobile
         return [
             .text(s.date),

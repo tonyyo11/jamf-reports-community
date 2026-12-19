@@ -41,6 +41,14 @@ final class FleetScopeMacPresenceTests: XCTestCase {
         XCTAssertFalse(EnvironmentComposition.hasMacs(noMacsAtAll()))
     }
 
+    // MARK: The School workbook's Trends row
+
+    func testTheTrendsRowShowsAMeasuredZeroForADayEveryMacWasLeftOut() throws {
+        let leftOut = SchoolDashboard.trendCells(try allMacsLeftOut())
+        XCTAssertEqual(leftOut[1], .count(0), "the Macs column is the kept count, measured")
+        XCTAssertNil(SchoolDashboard.trendCells(noMacsAtAll())[1], "no Macs leaves it blank")
+    }
+
     // MARK: The Trends heading
 
     func testTheMacHeadingStaysWhenTheNewestDayLeftEveryMacOut() throws {
