@@ -187,11 +187,16 @@ final class TrendAxisTests: XCTestCase {
         XCTAssertEqual(labels.last, "Oct 2026")
     }
 
-    /// A domain that starts on a month's last day cannot repeat its start's month either.
+    /// A domain that starts on a month's last day cannot repeat its start's month either: May 1
+    /// is a day from the start, so the clearance drops it, and no interior step can name the
+    /// start's own month. The list is exact, so an empty result or a stray "May 2026" fails.
+    /// (The end-label rule is pinned by the Oct 31 test above; a start cannot reach it.)
     func testW26StartingOnAMonthsLastDayDoesNotLabelThatMonthTwice() {
         let (a, b) = (date(2026, 4, 30), date(2026, 10, 28))
         let labels = names(labelled(.w26, a, b), .w26, a, b)
-        XCTAssertEqual(Set(labels).count, labels.count, "\(labels)")
+        // Oct 1 is 27 days from the end, just inside 15% of the 181-day domain (27.15 days).
+        XCTAssertEqual(
+            labels, ["Apr 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026"])
     }
 
     func testOneSnapshotIsOneLabel() {
