@@ -54,7 +54,8 @@ enum ChangeFilterResolver {
         _ filter: ChangeFilter, dataDir: URL, rule: StaleRule, policy: SecurityControlPolicy
     ) -> Result<[ChangeKind: ChangeFilterResult], Failed> {
         do {
-            let scope = FleetScope(excludesUnmanaged: filter.scope == RecordedFleetScope.unmanagedOut)
+            let scope = FleetScope(
+                excludesUnmanaged: filter.scope == RecordedFleetScope.unmanagedOut)
             let current = try snapshot(stamp: filter.currentStamp, dataDir: dataDir, scope: scope)
             let prior = try snapshot(stamp: filter.baselineStamp, dataDir: dataDir, scope: scope)
             let drift = SnapshotFleetDrift(

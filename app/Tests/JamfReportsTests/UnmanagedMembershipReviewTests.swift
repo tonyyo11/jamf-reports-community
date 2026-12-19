@@ -68,7 +68,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
     private func mobileItem(_ id: String, udid: String, managed: Bool?) throws
         -> MobileDeviceInventoryItem {
         let flag = managed.map { #","managed":\#($0)"# } ?? ""
-        let json = #"{"mobileDeviceId":"\#(id)","deviceType":"iPadOS","general":{"udid":"\#(udid)"\#(flag)}}"#
+        let json = #"{"mobileDeviceId":"\#(id)","deviceType":"iPadOS","#
+            + #""general":{"udid":"\#(udid)"\#(flag)}}"#
         return try JSONDecoder().decode(MobileDeviceInventoryItem.self, from: Data(json.utf8))
     }
 
@@ -95,7 +96,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         let keys = on.unmanagedKeys(computers: rows, compliance: compliance)
         let expected = on.keptComputers(rows, keys: keys)
             .compactMap { ($0["general"] as? [String: Any])?["name"] as? String }
-        XCTAssertEqual(Set(kept.map(name)), Set(expected), "the Devices rule and the Protect inventory agree")
+        XCTAssertEqual(
+            Set(kept.map(name)), Set(expected), "the Devices rule and the Protect inventory agree")
         XCTAssertEqual(
             try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(profile: profile)).count, 3,
             "the switch off keeps every Mac")
@@ -139,7 +141,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
 
         let scoped = try XCTUnwrap(ProtectProCorrelation.load(
             protect: protect, profile: profile, demoMode: false, scope: on))
-        XCTAssertEqual(scoped.protectCount, 2, "the row of the left-out Mac is not a Protect Mac here")
+        XCTAssertEqual(
+            scoped.protectCount, 2, "the row of the left-out Mac is not a Protect Mac here")
         XCTAssertEqual(scoped.matchedShare, .init(met: 1, of: 2))
         XCTAssertEqual(scoped.notInPro.count, 1)
         XCTAssertEqual(scoped.pairs.map(\.protectIndex), [1],
@@ -200,7 +203,7 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         let whole = try XCTUnwrap(DemoData.securityCloudFigures(for: prod, scope: .whole)?.matched)
         let kept = try XCTUnwrap(DemoData.securityCloudFigures(for: prod, scope: on)?.matched)
         XCTAssertLessThan(kept.of, whole.of,
-                          "the demo's unmanaged devices have Security Cloud rows, which leave the match")
+                          "the demo's unmanaged devices have Security Cloud rows, which leave it")
     }
 
     func testAProtectRowTwoMacsCouldBeStaysWhenOneIsLeftOut() throws {
@@ -235,13 +238,14 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         XCTAssertEqual(leftOut, 1)
         XCTAssertEqual(scoped.totalDevices, 1)
         XCTAssertEqual(scoped.lightDevices.compactMap(\.id).sorted(), ["1", "9"],
-                       "the list row of the left-out device goes; a row the inventory does not join stays")
+                       "the left-out device's list row goes; a row no inventory device joins stays")
         // The row 9 is no part of the finding: with it out of the list, the form factors agree.
         let (twoRows, _) = MobileFleetService.Snapshot(
             isDetected: true, lightDevices: Array(light.prefix(2)), richDevices: rich, profiles: [],
             sourceFile: nil, snapshotDate: nil).scoped(by: on)
         XCTAssertEqual(twoRows.totalDevices, 1)
-        XCTAssertEqual(twoRows.iPadCount, 1, "a left-out iPad's list row does not count as a kept iPad")
+        XCTAssertEqual(
+            twoRows.iPadCount, 1, "a left-out iPad's list row does not count as a kept iPad")
     }
 
     // MARK: - Finding 30: a shared identifier is not a scope change
@@ -265,11 +269,13 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
                      dated("9", "OTHER", "true")]
         let current = [dated(nil, "SHARED", "true"), dated("9", "OTHER", "true")]
         let result = drift(current: current, prior: prior, scope: on)
-        XCTAssertTrue(result.enteredScope.isEmpty, "two records hold the serial: no unique Mac came back")
+        XCTAssertTrue(
+            result.enteredScope.isEmpty, "two records hold the serial: no unique Mac came back")
         XCTAssertTrue(result.joined.isEmpty, "and it is not a new enrollment either")
         XCTAssertEqual(result.ambiguous, 1)
         let off = drift(current: current, prior: prior, scope: .whole)
-        XCTAssertTrue(off.enteredScope.isEmpty && off.leftScope.isEmpty, "the switch off moves nothing")
+        XCTAssertTrue(
+            off.enteredScope.isEmpty && off.leftScope.isEmpty, "the switch off moves nothing")
     }
 
     func testAMacWhoseSerialLeftOutRecordsNowShareIsAmbiguousNotLeftScope() {
@@ -296,7 +302,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
 
     /// Mac 1 has no flag of its own: managed by compliance yesterday, unmanaged today. Mac 3 is
     /// new today and unmanaged by compliance.
-    private func seedDrift() throws -> (today: [[String: Any]], compliance: [[String: Any]], url: URL) {
+    private func seedDrift() throws
+        -> (today: [[String: Any]], compliance: [[String: Any]], url: URL) {
         let one = mac("Mac-1", id: "1", serial: "S1")
         let two = mac("Mac-2", id: "2", serial: "S2", managed: true)
         let three = mac("Mac-3", id: "3", serial: "S3")
@@ -322,7 +329,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
                        "the drift counts what the summary's membership counts")
         XCTAssertEqual(part.currentCount, 1)
         XCTAssertEqual(part.priorCount, 2)
-        XCTAssertEqual(part.joined, 0, "Mac 3 is unmanaged by compliance: never counted, so not enrolled")
+        XCTAssertEqual(
+            part.joined, 0, "Mac 3 is unmanaged by compliance: never counted, so not enrolled")
         XCTAssertEqual(part.leftScope, 1, "Mac 1 is still enrolled and left the counted set")
     }
 
@@ -351,7 +359,7 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
                                         mac("Mac-2", id: "2", serial: "S2", managed: false)])
         XCTAssertEqual(snapshot.keys?.unreadable, [.compliance])
         XCTAssertEqual(SnapshotFleetDrift.kept(snapshot, on).compactMap(\.serial), ["S1"],
-                       "a Mac with no flag is unknown, so kept; Mac 2's own flag still leaves it out")
+                       "a Mac with no flag is unknown, so kept; Mac 2's own flag leaves it out")
     }
 
     func testAComplianceFileThatWillNotReadIsTheSameAsNoFile() throws {

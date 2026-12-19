@@ -154,7 +154,8 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
     }
 
     /// A `devices:` block typed as a list holds no setting the screen can set: the save keeps it,
-    /// says so, and the screen goes back to what the file holds instead of calling the switch saved.
+    /// says so, and the screen goes back to what the file holds instead of calling the switch
+    /// saved.
     func testTheSwitchOverADevicesBlockTypedAsAListIsSaidNotSaved() async throws {
         let (store, config) = try await makeStore(typed + "devices: []\n")
         store.configState.excludeUnmanaged = true
@@ -186,7 +187,8 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         await load.value
 
         XCTAssertNotEqual(store.overviewHealthLoadKey, before, "a profile switch reloads Devices")
-        XCTAssertEqual(store.fleetDevices.factReads, 0, "the load for the old profile wrote nothing")
+        XCTAssertEqual(
+            store.fleetDevices.factReads, 0, "the load for the old profile wrote nothing")
         await store.loadFleetDevices()
         XCTAssertEqual(store.fleetDevices.factReads, 1, "the new profile's own load still runs")
     }
@@ -203,7 +205,8 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         await load.value
 
         XCTAssertNotEqual(store.overviewHealthLoadKey, before, "the demo flip reloads Devices")
-        XCTAssertEqual(store.fleetDevices.factReads, 0, "the load from before the flip wrote nothing")
+        XCTAssertEqual(
+            store.fleetDevices.factReads, 0, "the load from before the flip wrote nothing")
     }
 
     func testAReloadAfterARefusalLetsTheNextSaveWrite() async throws {
