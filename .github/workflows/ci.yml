@@ -52,6 +52,11 @@ jobs:
           # No step pushes; keep the job token out of .git/config.
           persist-credentials: false
 
+      # lockf and lsof are macOS tools, so the slot script's test runs here, once.
+      - name: Test the swift test slot script
+        if: matrix.os == 'macos-15'
+        run: zsh app/scripts/test-swift-test-slot.zsh
+
       # Pin the Xcode bundle (not a standalone Swift via
       # swift-actions/setup-swift) so the toolchain and SDK stay in sync —
       # mixing them produces frontend crashes like the SIGABRT we hit on
