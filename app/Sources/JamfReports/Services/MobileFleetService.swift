@@ -332,6 +332,10 @@ struct MobileFleetService: Sendable {
 
         var visionProCount: Int { formFactorCount(.visionPro) }
 
+        /// Devices the classifier names no family for (an iPod touch, a model it does not know),
+        /// so the family counts and this one add up to `totalDevices`.
+        var otherCount: Int { formFactorCount(.other) }
+
         var managedCount: Int {
             richDevices.filter { MobileSummary.managedFlag(of: $0) == true }.count
         }

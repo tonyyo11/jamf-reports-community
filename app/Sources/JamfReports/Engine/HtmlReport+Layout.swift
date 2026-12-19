@@ -321,9 +321,14 @@ extension HtmlReport {
                 parts.append(f.plural(config.exceptions?.count ?? 0, "exception"))
             }
         case .patching:
-            let behind = inputs.patchStatus.filter { (asInt($0["on_other"]) ?? 0) > 0 }.count
-            let weak = inputs.patchStatus.filter { (patchTitlePct($0) ?? 100) < 50 }.count
-            if !inputs.patchStatus.isEmpty {
+            // A title with no measured share is not "behind" or "under 50%": count the measured
+            // ones, and say so when none is.
+            let measured = inputs.patchStatus.filter { patchTitlePct($0) != nil }
+            if !inputs.patchStatus.isEmpty && measured.isEmpty {
+                parts.append("no title measured")
+            } else if !measured.isEmpty {
+                let behind = measured.filter { (asInt($0["on_other"]) ?? 0) > 0 }.count
+                let weak = measured.compactMap(patchTitlePct).filter { $0 < 50 }.count
                 parts.append(f.plural(behind, "title") + " behind")
                 parts.append("\(weak) under 50%")
             }

@@ -334,7 +334,12 @@ extension HtmlReport {
         let pending = patchStatus.filter { (asInt($0["on_other"]) ?? 0) > 0 }
             .sorted { (asInt($0["on_other"]) ?? 0) > (asInt($1["on_other"]) ?? 0) }
         guard !pending.isEmpty else {
-            return .omitted("every tracked patch title is on its latest version")
+            // A title with no measured share is not known to be on its latest version.
+            let measured = patchStatus.filter { patchTitlePct($0) != nil }.count
+            if measured == 0 { return .omitted("no patch title has a measured share") }
+            return .omitted(measured == patchStatus.count
+                ? "every tracked patch title is on its latest version"
+                : "every measured patch title is on its latest version")
         }
         let tableRows = pending.map { item -> [String] in
             [item["title"] as? String ?? "", item["latest"] as? String ?? "—",
