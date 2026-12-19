@@ -97,14 +97,18 @@ final class FleetScopeMatchScreensTests: XCTestCase {
     /// would print platform lines from a list the card says it is withholding.
     func testTheCoverageRowRebuildsNoWithheldLayerAndReadsNoRowsForIt() throws {
         try installComputers()
+        let protect = [try protectRow(uuid: "udid-left", serial: "SER301"),
+                       try protectRow(uuid: "udid-kept", serial: "SER302"),
+                       try protectRow(uuid: "udid-stranger", serial: "SER999")]
+        let stored = ProtectProCorrelation.load(protect: protect, profile: profile, demoMode: false)
         var read = false
         let matches = PartHostView.coverageMatches(
-            stored: (protect: nil, securityCloud: nil), counted: [.protect, .securityCloud],
+            stored: (protect: stored, securityCloud: nil), counted: [.protect],
             inventory: .jamfPro, profile: profile, demoMode: false, scope: on,
-            withheld: [.protect: 24, .securityCloud: 24],
-            protectRows: { read = true; return [] }, securityCloudRead: nil)
-        XCTAssertNil(matches.protect)
-        XCTAssertNil(matches.securityCloud)
+            withheld: [.protect: 24], protectRows: { read = true; return protect },
+            securityCloudRead: nil)
+        XCTAssertEqual(matches.protect?.matchedShare, stored?.matchedShare,
+                       "a rebuild over the kept devices would be 1 of 2")
         XCTAssertFalse(read)
     }
 
