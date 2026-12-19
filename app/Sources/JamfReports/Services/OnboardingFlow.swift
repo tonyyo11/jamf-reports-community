@@ -103,6 +103,9 @@ final class OnboardingFlow {
         case missingJamfCLI
         case missingWorkspace
         case workspaceHasConfig(String)
+        /// The workspace's config.yaml was already there and does not load. `detail` is the
+        /// decoder's key path and problem, nil when it names none.
+        case configUnreadable(workspace: String, detail: String?)
         case processFailed(String)
 
         var errorDescription: String? {
@@ -123,6 +126,12 @@ final class OnboardingFlow {
                 L("Create the workspace before running this step.")
             case .workspaceHasConfig(let name):
                 L("\(name) already has a config.yaml, so it was not made a Jamf Protect environment. Nothing was changed.")
+            case .configUnreadable(let name, let detail):
+                if let detail {
+                    L("\(name) already has a config.yaml that cannot be read (\(detail)), so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed.")
+                } else {
+                    L("\(name) already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed.")
+                }
             case .processFailed(let message):
                 message
             }

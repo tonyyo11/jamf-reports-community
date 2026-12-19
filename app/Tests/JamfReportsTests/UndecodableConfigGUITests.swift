@@ -301,10 +301,16 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertTrue(linkSurvives(), "no scaffold replaced the link")
     }
 
+    /// Kept, and said to be unreadable: onboarding does not call it a ready workspace
+    /// (`OnboardingUnreadableConfigTests` drives the step).
     func testTheJamfCLIOnlyWorkspaceKeepsADanglingLink() throws {
         try linkDangling()
-        XCTAssertFalse(try OnboardingFlow.createJamfCLIOnlyWorkspace(
-            for: profile, as: .init(platform: true)))
+        XCTAssertThrowsError(try OnboardingFlow.createJamfCLIOnlyWorkspace(
+            for: profile, as: .init(platform: true))) { error in
+            guard case OnboardingFlow.FlowError.configUnreadable = error else {
+                return XCTFail("expected configUnreadable, got \(error)")
+            }
+        }
         XCTAssertTrue(linkSurvives())
     }
 

@@ -2650,6 +2650,86 @@
         }
       }
     },
+    "%@ already has a config.yaml that cannot be read (%@), so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat bereits eine config.yaml, die nicht gelesen werden kann (%2$@); der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ya tiene un config.yaml que no se puede leer (%2$@), así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. No se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ possède déjà un config.yaml qui ne peut pas être lu (%2$@) ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Rien n’a été modifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ha già un config.yaml che non può essere letto (%2$@), quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Non è stato modificato nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@にはすでに読み取れない config.yaml があります（%2$@）。そのため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。変更はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ já tem um config.yaml que não pode ser lido (%2$@), então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Nada foi alterado."
+          }
+        }
+      }
+    },
+    "%@ already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat bereits eine config.yaml, die nicht gelesen werden kann; der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya tiene un config.yaml que no se puede leer, así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. No se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ possède déjà un config.yaml qui ne peut pas être lu ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Rien n’a été modifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha già un config.yaml che non può essere letto, quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Non è stato modificato nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にはすでに読み取れない config.yaml があるため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。変更はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ já tem um config.yaml que não pode ser lido, então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Nada foi alterado."
+          }
+        }
+      }
+    },
     "%@ already has a config.yaml, so it was not made a Jamf Protect environment. Nothing was changed." : {
       "localizations" : {
         "de" : {

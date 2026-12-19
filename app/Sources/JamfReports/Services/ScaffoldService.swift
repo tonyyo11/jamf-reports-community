@@ -48,11 +48,14 @@ enum ScaffoldService {
 
     /// The minimal config.yaml, created only if nothing is at `url`: nil when an entry (a file, or
     /// a link whose target is gone) is already there, including one a peer's sync landed between
-    /// a caller's check and this write. Never replaces anything.
+    /// a caller's check and this write. Never replaces anything. The entry is looked for first
+    /// (`lstat`, so a dangling link counts): the exclusive install stages its file before it
+    /// finds one, which on a full or read-only folder would throw where nothing needed writing.
     @discardableResult
     static func createMinimalConfigIfAbsent(
         at url: URL, profile: String, workspace: ProfilesConfigWriter.NewWorkspace
     ) throws -> String? {
+        guard !ConfigLoader.isPresent(url) else { return nil }
         do {
             return try writeMinimalConfig(
                 to: url, profile: profile, workspace: workspace, exclusive: true)
@@ -65,6 +68,8 @@ enum ScaffoldService {
     /// existing file is never replaced and a failed create leaves no half-written config.
     @discardableResult
     static func createProtectOnlyConfig(at url: URL, profile: String) throws -> String {
+        // The refusal for an existing entry, ahead of the staged write that could fail first.
+        guard !ConfigLoader.isPresent(url) else { throw CocoaError(.fileWriteFileExists) }
         let yaml = minimalConfigYAML(profile: profile, eas: [])
             + ProfilesConfigWriter.protectOnlyBlock(login: profile)
         try AtomicInstall.write(Data(yaml.utf8), to: url, mode: 0o600, exclusive: true)
