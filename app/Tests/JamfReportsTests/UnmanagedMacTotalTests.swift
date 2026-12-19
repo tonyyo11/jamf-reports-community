@@ -186,6 +186,38 @@ final class UnmanagedMacTotalTests: XCTestCase {
         XCTAssertEqual(day.securityScore, 10)
     }
 
+    /// The workbook's Security Score row and the Security Posture screen read the same agent
+    /// share as summary.json: 3 of the 66 Macs, not 3 of the 26 the managed-only aggregate counts.
+    @MainActor
+    func testTheWorkbookAndThePostureScreenScoreTheAgentOverTheSameWholeFleet() throws {
+        try setSecurityTotal(26)
+        try setOverview(managed: 26, unmanaged: 40)
+        try writeAgents(reporting: 3)
+        try Self.agentScoreYAML.write(
+            to: fixture.workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        let day = try fixture.writeSummary(config: Self.agentScoreYAML)
+        XCTAssertEqual(day.securityScore, 4.5, "set up: 3 of the 66 Macs")
+
+        let workbook = Workbook()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(Self.agentScoreYAML),
+            dataDir: fixture.dataDir, workbook: workbook, now: FleetScopeWorkspace.day)
+        let name = "Executive Summary"
+        try XCTUnwrap(dash.sheetPlan.first { $0.name == name }?.write)()
+        let rows = try XCTUnwrap(workbook.worksheets.first { $0.name == name }?.csvText())
+            .split(separator: "\n").map { $0.split(separator: ",").map(String.init) }
+        let sheetScore = rows.first { $0.first == "Security Score" }?.dropFirst().first
+        XCTAssertTrue(sheetScore?.hasPrefix("4.5 / 100") == true, "the workbook: \(sheetScore ?? "none")")
+
+        let posture = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
+        let screen = SecurityScoreCalculator.score(
+            factors: posture.scoreFactors, measures: posture.scoreMeasures)
+        XCTAssertEqual(screen.value, 4.5, "the screen")
+        let measure = try XCTUnwrap(posture.scoreMeasures.values.first { $0.evaluated == 66 })
+        XCTAssertEqual(measure.passing, 3)
+    }
+
     func testTheAgentFactorDividesByTheWholeFleetMacsItIsGiven() throws {
         let fleet = SecurityFleetCounts.build(
             totalDevices: 26, onCounts: [:], devices: [], hardware: [:], policy: .default)
