@@ -89,6 +89,63 @@ final class CLICommandTests: XCTestCase {
         XCTAssertEqual(SnapshotKind.schoolIBeacons.rawValue, "school-ibeacons")
     }
 
+    // MARK: - timing
+
+    func testTimingArgvIsTheRowsCollectArgvBehindVerboseWithTheQuietFlags() {
+        let command = CLICommand.timing(kind: "protect-computers", profile: "harbor", staleDays: 30)
+        XCTAssertEqual(command.argv, [
+            "-v", "-p", "harbor", "protect", "computers", "list", "--output", "json",
+            "--no-hints", "--no-version-check",
+        ])
+        XCTAssertEqual(command.profile, "harbor")
+        XCTAssertNil(command.snapshotKind)
+    }
+
+    func testTimingArgvIsBuiltForEveryMatrixFamily() {
+        for kind in ["computers", "school-devices", "protect-overview", ReportEngine.securityRiskKind] {
+            let argv = CLICommand.timing(kind: kind, profile: "p", staleDays: 30).argv
+            XCTAssertEqual(argv.first, "-v", kind)
+            XCTAssertEqual(Array(argv.suffix(2)), ["--no-hints", "--no-version-check"], kind)
+            XCTAssertTrue(argv.dropFirst().starts(with: ["-p", "p"]) ||
+                          argv.dropFirst().starts(with: ["-p", "p", "--no-input"]), kind)
+        }
+    }
+
+    func testTimingArgvIsEmptyForAnUnknownOrExcludedKind() {
+        let excluded = ReportEngine.platformOnlyKinds.union([
+            ReportEngine.dashboardKind, ReportEngine.adeDevicesKind,
+            ReportEngine.schoolBlueprintsKind, "no-such-kind", "",
+        ])
+        for kind in excluded {
+            XCTAssertEqual(
+                CLICommand.timing(kind: kind, profile: "p", staleDays: 30).argv, [], kind)
+            XCTAssertFalse(CLICommand.isTimeable(kind: kind), kind)
+        }
+    }
+
+    func testNoKindIsInTwoMatricesAndNoMatrixArgvCarriesAVerboseFlag() {
+        let rows = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
+            + ReportEngine.schoolCommandMatrix(profile: "p")
+            + ReportEngine.protectCommandMatrix(profile: "p")
+            + ReportEngine.securityCommandMatrix(profile: "p")
+        let kinds = rows.map(\.kind)
+        XCTAssertEqual(kinds.count, Set(kinds).count, "a kind in two matrices would time the first")
+        for row in rows {
+            XCTAssertFalse(
+                row.args.contains { $0 == "--verbose" || ($0.hasPrefix("-v") && !$0.hasPrefix("--")) },
+                "\(row.kind) already carries a verbose flag; -v is a count flag")
+        }
+    }
+
+    func testTimingArgvIsEmptyForAnInvalidProfile() throws {
+        #if DEBUG
+        throw XCTSkip("assertionFailure fires in debug — verified in release builds")
+        #else
+        XCTAssertEqual(
+            CLICommand.timing(kind: "computers", profile: "../escape", staleDays: 30).argv, [])
+        #endif
+    }
+
     // MARK: - Invalid profile guard
 
     /// Verifies the `[]` release safety-net return for invalid profiles.

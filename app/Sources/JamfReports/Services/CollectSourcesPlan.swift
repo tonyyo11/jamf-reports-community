@@ -105,6 +105,16 @@ struct CollectSourcesPlan: Equatable, Sendable {
 
     func sources(for product: Product) -> [Source] { sources.filter { $0.product == product } }
 
+    /// The rows Source timing can run alone: a collect runs the row today (no skip reason), its
+    /// command is a matrix row of one jamf-cli login that is not the Platform API's, and
+    /// `CLICommand.timing` has an argv for it. The device scans, SOFA, the patch walk and the
+    /// other sources fetched after the matrix are not matrix rows, so they never qualify.
+    var timeableSources: [Source] {
+        sources.filter {
+            $0.skipReason == nil && $0.product != .platformAPI && CLICommand.isTimeable(kind: $0.kind)
+        }
+    }
+
     static func build(_ inputs: Inputs) -> CollectSourcesPlan {
         var plan = CollectSourcesPlan(sources: sources(inputs))
         plan.listed = ReportEngine.listedSkipKinds(

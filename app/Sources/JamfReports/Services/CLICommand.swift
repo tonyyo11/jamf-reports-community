@@ -50,6 +50,12 @@ enum CLICommand: Sendable, Equatable {
     /// `jamf-cli -p <profile> school ibeacons list --output json` (v1.14+).
     case schoolIBeaconsList(profile: String)
 
+    /// `jamf-cli -v <the kind's collect argv> --no-hints --no-version-check` (v1.38+): one
+    /// Data Sources row run alone so its per-call timing lines on stderr can be read
+    /// (`SourceTimingService`). The argv is the row's own collect argv, so the timing is of the
+    /// call collect makes. Empty for a kind with no such row or one the timing leaves out.
+    case timing(kind: String, profile: String, staleDays: Int)
+
     /// Argv passed to `jamf-cli`; the executor prepends the resolved binary path.
     ///
     /// Returns an empty array when the profile slug fails validation. All construction
@@ -82,6 +88,8 @@ enum CLICommand: Sendable, Equatable {
             return ["-p", profile, "school", "dep-devices", "list", "--output", "json"]
         case .schoolIBeaconsList(let profile):
             return ["-p", profile, "school", "ibeacons", "list", "--output", "json"]
+        case .timing(let kind, let profile, let staleDays):
+            return Self.timingArgs(kind: kind, profile: profile, staleDays: staleDays) ?? []
         case .configList:
             // Unreachable — handled by the early switch above. Returning the
             // canonical argv here keeps the switch exhaustive without forcing
@@ -93,11 +101,38 @@ enum CLICommand: Sendable, Equatable {
         }
     }
 
+    /// Kinds the timing never runs: the Platform group and School blueprints reach the Platform
+    /// API through another login, and `dashboard` and `ade-devices` are not matrix rows.
+    private static let untimedKinds: Set<String> = ReportEngine.platformOnlyKinds.union([
+        ReportEngine.dashboardKind, ReportEngine.adeDevicesKind, ReportEngine.schoolBlueprintsKind,
+    ])
+
+    /// The argv for timing `kind`: `-v`, the row's collect argv from the first matrix that
+    /// holds it, then the quiet flags collect appends. Nil for an excluded or unknown kind, and
+    /// for a row whose argv already carries a verbose flag, since `-v` is a count flag and a
+    /// second one would raise the level past what the parser reads.
+    static func timingArgs(kind: String, profile: String, staleDays: Int) -> [String]? {
+        guard !untimedKinds.contains(kind) else { return nil }
+        let rows = ReportEngine.collectCommandMatrix(profile: profile, staleDays: staleDays)
+            + ReportEngine.schoolCommandMatrix(profile: profile)
+            + ReportEngine.protectCommandMatrix(profile: profile)
+            + ReportEngine.securityCommandMatrix(profile: profile)
+        guard let args = rows.first(where: { $0.kind == kind })?.args,
+              !args.contains(where: { $0 == "--verbose" || ($0.hasPrefix("-v") && !$0.hasPrefix("--")) })
+        else { return nil }
+        return ["-v"] + args + ["--no-hints", "--no-version-check"]
+    }
+
+    /// Whether `kind` has a row the timing can run.
+    static func isTimeable(kind: String) -> Bool {
+        timingArgs(kind: kind, profile: "probe", staleDays: 30) != nil
+    }
+
     /// Cache key under which JSON results should be persisted, when applicable.
     /// Returns `nil` for commands whose output is transient (e.g. token status).
     var snapshotKind: SnapshotKind? {
         switch self {
-        case .proAuthToken, .configList, .proHelp, .proDoctor:
+        case .proAuthToken, .configList, .proHelp, .proDoctor, .timing:
             return nil
         case .schoolDepDevicesList:
             return .schoolDepDevices
@@ -120,6 +155,22 @@ protocol CLIExecutor: Sendable {
     /// Executes `command` and returns the captured stdout.
     /// Throws if the command exits non-zero or the binary cannot be located.
     func execute(_ command: CLICommand) async throws -> Data
+
+    /// Runs `command` to its end, or to `timeout` seconds, and returns the exit code and every
+    /// stderr line, whatever the exit code (a timeout comes back as `CLIBridge.exitCodeTimedOut`
+    /// with the lines read so far). Throws only when the command cannot start: an invalid
+    /// profile, no binary, or a launch the bridge refuses.
+    func executeCapturingStderr(_ command: CLICommand, timeout: TimeInterval) async throws
+        -> CLICapture
+}
+
+/// What `CLIExecutor.executeCapturingStderr` returns. stdout is not kept: the timing reads
+/// stderr only, and the payload is the tenant's data.
+struct CLICapture: Sendable, Equatable {
+    let exitCode: Int32
+    let stderr: [String]
+    /// Lines past `DefaultCLIExecutor.stderrLineCap`, counted and not kept.
+    let droppedLines: Int
 }
 
 /// Errors surfaced by `DefaultCLIExecutor`.
@@ -159,9 +210,8 @@ struct DefaultCLIExecutor: CLIExecutor {
         try await execute(command, timeout: timeout)
     }
 
-    /// Executes `command`, stopping it after `timeout` seconds. A timeout throws
-    /// `nonZeroExit(code: CLIBridge.exitCodeTimedOut, ...)` with the limit named in `stderr`.
-    func execute(_ command: CLICommand, timeout: TimeInterval) async throws -> Data {
+    /// The binary and argv to launch for `command`, after the profile and binary checks.
+    private func launch(for command: CLICommand) throws -> (bin: URL, argv: [String]) {
         let profile = command.profile
         // `.configList` is profile-less and must skip slug validation. Every
         // other case carries a slug and must validate it before reaching argv.
@@ -180,6 +230,35 @@ struct DefaultCLIExecutor: CLIExecutor {
         guard let bin = executableOverride ?? ExecutableLocator.locate("jamf-cli") else {
             throw CLIExecutorError.binaryNotFound("jamf-cli")
         }
+        return (bin, argv)
+    }
+
+    /// stderr lines `executeCapturingStderr` keeps. A call prints two to four lines, so this
+    /// is far more than the 1,000 calls the timing keeps; the rest are counted.
+    static let stderrLineCap = 200_000
+
+    func executeCapturingStderr(_ command: CLICommand, timeout: TimeInterval) async throws
+        -> CLICapture {
+        let (bin, argv) = try launch(for: command)
+        let buffer = StderrAccumulator(cap: Self.stderrLineCap)
+        do {
+            let (exitCode, _) = try await bridge.runAndCapture(
+                executable: bin, arguments: argv, timeout: timeout,
+                onLine: { line in buffer.append(line.text) }
+            )
+            let kept = buffer.capture()
+            return CLICapture(exitCode: exitCode, stderr: kept.lines, droppedLines: kept.dropped)
+        } catch let bridgeError as CLIBridgeError {
+            throw CLIExecutorError.nonZeroExit(code: -1, stderr: bridgeError.localizedDescription)
+        } catch {
+            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.localizedDescription)
+        }
+    }
+
+    /// Executes `command`, stopping it after `timeout` seconds. A timeout throws
+    /// `nonZeroExit(code: CLIBridge.exitCodeTimedOut, ...)` with the limit named in `stderr`.
+    func execute(_ command: CLICommand, timeout: TimeInterval) async throws -> Data {
+        let (bin, argv) = try launch(for: command)
         // `runAndCapture` captures stdout into `data` and streams stderr via `onLine`.
         // We need stderr to classify auth/HTTP/network errors thrown by jamf-cli,
         // so accumulate it here rather than discarding it.
@@ -221,13 +300,27 @@ struct DefaultCLIExecutor: CLIExecutor {
 /// Thread-safe stderr line collector used by `DefaultCLIExecutor`. `runAndCapture`
 /// invokes `onLine` from a background `readabilityHandler` queue, so the buffer
 /// is locked on append. `snapshot()` joins lines back with newlines for pattern
-/// matching by the typed-error classifiers.
+/// matching by the typed-error classifiers. A line past `cap` is counted, not kept.
 private final class StderrAccumulator: Sendable {
-    private let lines = Mutex<[String]>([])
+    private struct State {
+        var lines: [String] = []
+        var dropped = 0
+    }
 
-    func append(_ line: String) { lines.withLock { $0.append(line) } }
+    private let state = Mutex(State())
+    private let cap: Int
 
-    func snapshot() -> String { lines.withLock { $0.joined(separator: "\n") } }
+    init(cap: Int = .max) { self.cap = cap }
+
+    func append(_ line: String) {
+        state.withLock {
+            if $0.lines.count < cap { $0.lines.append(line) } else { $0.dropped += 1 }
+        }
+    }
+
+    func snapshot() -> String { state.withLock { $0.lines.joined(separator: "\n") } }
+
+    func capture() -> (lines: [String], dropped: Int) { state.withLock { ($0.lines, $0.dropped) } }
 }
 
 extension CLICommand {
@@ -239,7 +332,8 @@ extension CLICommand {
         case .proAuthToken(let profile),
              .proDoctor(let profile),
              .schoolDepDevicesList(let profile),
-             .schoolIBeaconsList(let profile):
+             .schoolIBeaconsList(let profile),
+             .timing(_, let profile, _):
             return profile
         case .configList, .proHelp:
             return ""
