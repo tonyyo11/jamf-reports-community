@@ -320,6 +320,14 @@ final class FleetScopeSchoolTests: XCTestCase {
         XCTAssertEqual(kept.inventorySize, 11, "two unmanaged Macs out; the unmanaged iPad stays")
     }
 
+    /// A live device list of `null` is an empty list (jamf-cli's empty Go slice), so the scan has
+    /// no targets; one that is no list stays unreadable.
+    func testTheDeviceScanTargetsReadNullAsNoDevicesAndANumberAsUnreadable() {
+        XCTAssertEqual(ReportEngine.schoolScanTargets(listData: Data("null".utf8))?.count, 0)
+        XCTAssertNil(ReportEngine.schoolScanTargets(listData: Data("7".utf8)))
+        XCTAssertNil(ReportEngine.schoolScanTargets(listData: Data(#"{"a":1}"#.utf8)))
+    }
+
     // MARK: Not scoped
 
     func testTheDeviceScanTargetsAndTheLoadedUsersAreTheSameWithTheSwitchOnAndOff() throws {

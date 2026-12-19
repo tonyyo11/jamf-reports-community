@@ -34,9 +34,11 @@ enum SchoolPlatformCheck {
             return .undecided(reason: L("no answer within \(Int(ConnectionCheck.timeout)) seconds"))
         }
         if attempt.exitCode == 0 {
-            let list = ReportEngine.jsonPayload(from: attempt.stdout)
-                .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [Any]
-            return .accepted(blueprints: list?.count)
+            let list = ReportEngine.jsonPayload(from: attempt.stdout).flatMap {
+                try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
+            }
+            // `null` is an empty list: no blueprints, not an unknown count.
+            return .accepted(blueprints: list is NSNull ? 0 : (list as? [Any])?.count)
         }
         let cause = FailureCause.classify(exitCode: attempt.exitCode, stdout: attempt.stdout)
         switch cause.kind {

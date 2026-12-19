@@ -763,7 +763,13 @@ struct SchoolDashboard: Sendable {
         guard let data = BoundedFile.readLogged(newest, inside: dataDir) else {
             throw SchoolDashboardError.noCachedData(names: names)
         }
-        return try JSONSerialization.jsonObject(with: data)
+        // `null` is how jamf-cli saves an empty list; `flattenSchoolList` reads it as none. A
+        // number or a string is not a list and stays an error, as it was before.
+        let object = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        guard object is NSNull || JSONSerialization.isValidJSONObject(object) else {
+            throw CocoaError(.propertyListReadCorrupt)
+        }
+        return object
     }
 
     /// Normalize school JSON to a flat array of dicts, handling both array and

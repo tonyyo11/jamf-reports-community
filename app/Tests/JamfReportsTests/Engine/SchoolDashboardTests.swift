@@ -50,6 +50,27 @@ final class SchoolDashboardTests: XCTestCase {
         XCTAssertTrue(strings(in: "iBeacons", of: workbook).contains("Name"))
     }
 
+    /// jamf-cli prints an empty Go slice as `null`. The workbook reads it as an empty list, like
+    /// the device-health card does, so the tab is written with its header and no rows; a number
+    /// is no list and still fails the tab.
+    func testAUserGroupsListOfNullIsAnEmptyTabAndANumberStillFails() throws {
+        let dataDir = try tempDataDir()
+        let kind = SchoolFleetService.userGroupsKind
+        let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("\(kind)_20261019T080000.json")
+        try Data("null".utf8).write(to: file)
+        let workbook = Workbook()
+        let (written, failures) = makeDashboard(dataDir: dataDir, workbook: workbook).writeAll()
+        XCTAssertTrue(written.contains("User Groups"))
+        XCTAssertTrue(failures.isEmpty)
+        XCTAssertTrue(strings(in: "User Groups", of: workbook).contains("Group Name"))
+
+        try Data("7".utf8).write(to: file)
+        let (_, failed) = makeDashboard(dataDir: dataDir).writeAll()
+        XCTAssertEqual(failed.map(\.sheet), ["User Groups"])
+    }
+
     func testWriteSchoolIBeaconsThrowsOnEmpty() throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-empty-\(UUID().uuidString)")

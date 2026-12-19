@@ -152,12 +152,22 @@ final class SchoolDeviceHealthTests: XCTestCase {
         }
     }
 
-    func test_everyKindReadsNullAsAnEmptyList() throws {
+    func test_usersAndClassesReadNullAsAnEmptyList() throws {
         try write([SchoolRows.device(1)], "school-devices")
         try writeRaw("null", SchoolFleetService.usersKind)
         try writeRaw("null", SchoolFleetService.classesKind)
         let h = try XCTUnwrap(health())
         XCTAssertEqual(h.unreadable, [])
+    }
+
+    /// The device list reads through the same reader: `null` is an empty snapshot, a number is
+    /// no snapshot.
+    func test_devicesSnapshotReadsNullAsNoDevicesAndANumberAsUnreadable() throws {
+        try writeRaw("null", "school-devices")
+        let file = dir.appendingPathComponent("school-devices/school-devices_20261019T080000.json")
+        XCTAssertEqual(try XCTUnwrap(SchoolFleetService.devicesSnapshot(at: file)).devices.count, 0)
+        try writeRaw("7", "school-devices")
+        XCTAssertNil(SchoolFleetService.devicesSnapshot(at: file))
     }
 
     func test_userGroups_anAnswerThatIsNoListOfRowsIsUnreadable() throws {
