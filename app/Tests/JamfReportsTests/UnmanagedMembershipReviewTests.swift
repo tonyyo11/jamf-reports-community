@@ -89,8 +89,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         try install("computers", rows)
         try install("device-compliance", compliance)
 
-        let kept = try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(
-            profile: profile, scope: on))
+        let kept = try XCTUnwrap(DeviceInventoryService.cachedComputerRecordsSplit(
+            profile: profile, scope: on)).kept
         XCTAssertEqual(Set(kept.map(name)), ["Blank-true", "Own-true"],
                        "Blank-false is unmanaged by device-compliance: left out")
         let keys = on.unmanagedKeys(computers: rows, compliance: compliance)
@@ -99,7 +99,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         XCTAssertEqual(
             Set(kept.map(name)), Set(expected), "the Devices rule and the Protect inventory agree")
         XCTAssertEqual(
-            try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(profile: profile)).count, 3,
+            try XCTUnwrap(DeviceInventoryService.cachedComputerRecordsSplit(profile: profile))
+                .kept.count, 3,
             "the switch off keeps every Mac")
     }
 
@@ -110,8 +111,8 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
             mac("Plain", id: "320", serial: "SER320", managed: false),
         ]
         try install("computers", rows)
-        let kept = try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(
-            profile: profile, scope: on))
+        let kept = try XCTUnwrap(DeviceInventoryService.cachedComputerRecordsSplit(
+            profile: profile, scope: on)).kept
         let keys = on.unmanagedKeys(computers: rows, compliance: nil)
         let expected = on.keptComputers(rows, keys: keys)
             .compactMap { ($0["general"] as? [String: Any])?["name"] as? String }

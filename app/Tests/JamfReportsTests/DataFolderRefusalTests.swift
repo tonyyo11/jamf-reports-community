@@ -38,7 +38,7 @@ final class DataFolderRefusalTests: XCTestCase {
                         .count, 1, "\(inventory.warnings)")
         XCTAssertFalse(inventory.warnings.contains { $0.contains("/etc") }, "never the typed value")
         XCTAssertTrue(DeviceInventoryService.sourceDates(profile: profile, demoMode: false).isEmpty)
-        XCTAssertNil(DeviceInventoryService.cachedComputerRecords(profile: profile))
+        XCTAssertNil(DeviceInventoryService.cachedComputerRecordsSplit(profile: profile))
 
         XCTAssertTrue(SourcesView.newestSnapshots(kinds: ["computers"], profile: profile).isEmpty)
     }
